@@ -1,0 +1,220 @@
+type DashboardApiCacheEntry = {
+  url: string;
+  scope: string;
+  body: string;
+  status: number;
+  statusText: string;
+  headers: Array<[string, string]>;
+  requestHeaders: Array<[string, string]>;
+  credentials: RequestCredentials;
+  updatedAt: number;
+  freshUntil: number;
+  lastUsedAt: number;
+  inFlight?: Promise<void>;
+};
+
+const CACHE_TTL_MS = 30_000;
+const ACTIVE_WINDOW_MS = 90_000;
+const MAX_CACHE_ENTRIES = 300;
+const MAX_RESPONSE_CHARS = 2_000_000;
+const apiCache = new Map<string, DashboardApiCacheEntry>();
+const pendingInitialFetches = new Map<string, Promise<Response>>();
+let cacheInstalled = false;
+let nativeFetch: typeof window.fetch;
+let refreshEventTimer: number | null = null;
+
+function readStorage(key: string): string {
+  try { return localStorage.getItem(key) || sessionStorage.getItem(key) || ''; } catch { return ''; }
+}
+
+function hashText(value: string): string {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index++) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+function getUserCacheScope(headers: Headers): string {
+  const profileKeys = ['hoc_admin_user', 'hoc_member_user', 'hoc_rep_user', 'hoc_customer_user'];
+  let identity = '';
+  for (const key of profileKeys) {
+    const raw = readStorage(key);
+    if (!raw) continue;
+    try {
+      const user = JSON.parse(raw);
+      const id = user?.id || user?.memberId || user?.mobile;
+      if (id) {
+        identity = String(readStorage('hoc_member_role') || user?.role || key);
+        identity += ':' + String(id);
+        break;
+      }
+    } catch {}
+  }
+  const token = headers.get('Authorization') || headers.get('x-auth-token')
+    || readStorage('hoc_admin_token') || readStorage('hoc_member_token')
+    || readStorage('hoc_rep_token') || readStorage('hoc_customer_token');
+  const device = headers.get('x-hoc-device-id') || readStorage('hoc_device_id');
+  return (identity || 'anonymous') + ':session:' + hashText(token) + ':device:' + hashText(device);
+}
+
+function buildResponse(entry: DashboardApiCacheEntry): Response {
+  const headers = new Headers(entry.headers);
+  const body = entry.status === 204 || entry.status === 304 ? null : entry.body;
+  return new Response(body, { status: entry.status, statusText: entry.statusText, headers });
+}
+
+function notifyDashboardDataChanged(): void {
+  if (refreshEventTimer !== null) return;
+  refreshEventTimer = window.setTimeout(() => {
+    refreshEventTimer = null;
+    window.dispatchEvent(new Event('hoc-manual-app-refresh'));
+  }, 150);
+}
+
+function trimApiCache(): void {
+  if (apiCache.size <= MAX_CACHE_ENTRIES) return;
+  const oldest = Array.from(apiCache.entries()).sort((a, b) => a[1].lastUsedAt - b[1].lastUsedAt);
+  for (const [key] of oldest.slice(0, apiCache.size - MAX_CACHE_ENTRIES)) apiCache.delete(key);
+}
+
+async function storeResponse(key: string, url: string, scope: string, requestHeaders: Headers, credentials: RequestCredentials, response: Response, previous?: DashboardApiCacheEntry): Promise<boolean> {
+  if (!response.ok || response.status === 204 || response.status === 304) return false;
+  const contentType = response.headers.get('content-type') || '';
+  if (!contentType.toLowerCase().includes('application/json')) return false;
+  let body = '';
+  try { body = await response.clone().text(); } catch { return false; }
+  if (!body || body.length > MAX_RESPONSE_CHARS) return false;
+  const changed = Boolean(previous && previous.body !== body);
+  const now = Date.now();
+  apiCache.set(key, {
+    url,
+    scope,
+    body,
+    status: response.status,
+    statusText: response.statusText,
+    headers: Array.from(response.headers.entries()),
+    requestHeaders: Array.from(requestHeaders.entries()),
+    credentials,
+    updatedAt: now,
+    freshUntil: now + CACHE_TTL_MS,
+    lastUsedAt: now
+  });
+  trimApiCache();
+  return changed;
+}
+
+async function refreshEntry(key: string, entry: DashboardApiCacheEntry): Promise<void> {
+  if (!nativeFetch || entry.inFlight) return entry.inFlight;
+  const headers = new Headers(entry.requestHeaders);
+  const refresh = (async () => {
+    try {
+      const response = await nativeFetch(entry.url, {
+        method: 'GET',
+        headers,
+        credentials: entry.credentials,
+        cache: 'no-store'
+      });
+      const changed = await storeResponse(key, entry.url, entry.scope, headers, entry.credentials, response, entry);
+      if (changed) notifyDashboardDataChanged();
+    } catch {
+      // Keep the last successful dashboard snapshot visible during network outages.
+    } finally {
+      const current = apiCache.get(key);
+      if (current) current.inFlight = undefined;
+    }
+  })();
+  entry.inFlight = refresh;
+  return refresh;
+}
+
+function refreshActiveEntries(force = false): void {
+  if (document.visibilityState === 'hidden') return;
+  const now = Date.now();
+  for (const [key, entry] of apiCache) {
+    if (now - entry.lastUsedAt > ACTIVE_WINDOW_MS || entry.inFlight) continue;
+    if (force || now >= entry.freshUntil) void refreshEntry(key, entry);
+  }
+}
+
+function invalidateCurrentSessionCache(): void {
+  const now = Date.now();
+  for (const entry of apiCache.values()) {
+    if (now - entry.lastUsedAt <= ACTIVE_WINDOW_MS) entry.freshUntil = 0;
+  }
+  notifyDashboardDataChanged();
+  window.setTimeout(() => refreshActiveEntries(true), 250);
+}
+
+function requestInfo(input: RequestInfo | URL, init: RequestInit) {
+  const request = typeof Request !== 'undefined' && input instanceof Request ? input : null;
+  const rawUrl = request ? request.url : input instanceof URL ? input.toString() : String(input);
+  const method = String(init.method || request?.method || 'GET').toUpperCase();
+  const headers = new Headers(request?.headers);
+  new Headers(init.headers).forEach((value, key) => headers.set(key, value));
+  const credentials = init.credentials || request?.credentials || 'same-origin';
+  const hasAbortSignal = Boolean(init.signal || request?.signal);
+  const explicitNoStore = init.cache === 'no-store' || request?.cache === 'no-store'
+    || /\bno-store\b/i.test(headers.get('Cache-Control') || '');
+  return { rawUrl, method, headers, credentials, hasAbortSignal, explicitNoStore };
+}
+
+/**
+ * A session-scoped stale-while-revalidate cache for JSON dashboard GETs.
+ * Screens paint the last response immediately; active entries refresh every 30 seconds
+ * and publish the updated snapshot through the existing app data refresh event.
+ */
+export function installDashboardApiCache(): void {
+  if (cacheInstalled || typeof window === 'undefined' || typeof fetch === 'undefined') return;
+  cacheInstalled = true;
+  nativeFetch = window.fetch.bind(window);
+
+  window.fetch = (async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
+    const info = requestInfo(input, init);
+    let url: URL;
+    try { url = new URL(info.rawUrl, window.location.origin); } catch { return nativeFetch(input, init); }
+    const isSameOriginApi = url.origin === window.location.origin
+      && (url.pathname === '/api' || url.pathname.startsWith('/api/'));
+    const cacheable = isSameOriginApi && info.method === 'GET' && !info.hasAbortSignal && !info.explicitNoStore
+      && !url.pathname.startsWith('/api/events/')
+      && !url.pathname.startsWith('/api/auth/');
+    if (!cacheable) {
+      const response = await nativeFetch(input, init);
+      const isSuggestionWrite = url.pathname === '/api/crm/order-item-suggestions';
+      const isAlertAcknowledgement = /^\/api\/admin\/alerts\/[^/]+\/acknowledge$/.test(url.pathname);
+      if (isSameOriginApi && info.method !== 'GET' && response.ok && !url.pathname.startsWith('/api/auth/')
+        && !isSuggestionWrite && !isAlertAcknowledgement) {
+        invalidateCurrentSessionCache();
+      }
+      return response;
+    }
+
+    const scope = getUserCacheScope(info.headers);
+    const key = scope + '|' + url.toString();
+    const existing = apiCache.get(key);
+    if (existing) {
+      existing.lastUsedAt = Date.now();
+      if (Date.now() >= existing.freshUntil) void refreshEntry(key, existing);
+      return buildResponse(existing);
+    }
+
+    const pending = pendingInitialFetches.get(key);
+    if (pending) return (await pending).clone();
+
+    const requestPromise = (async () => {
+      const response = await nativeFetch(input, init);
+      await storeResponse(key, url.toString(), scope, info.headers, info.credentials, response);
+      return response;
+    })();
+    pendingInitialFetches.set(key, requestPromise);
+    try { return await requestPromise; }
+    finally { pendingInitialFetches.delete(key); }
+  }) as typeof window.fetch;
+
+  window.addEventListener('hoc-database-revision', () => invalidateCurrentSessionCache());
+  window.setInterval(() => refreshActiveEntries(), 5000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refreshActiveEntries();
+  });
+}

@@ -1,6 +1,6 @@
 import React from 'react';
 import OrderItemSuggestionInput from '../common/OrderItemSuggestionInput';
-import { Plus, Trash2 } from 'lucide-react';
+import { Ban, Plus, RotateCcw } from 'lucide-react';
 
 type Props = {
   items: any[];
@@ -81,7 +81,11 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
     status: 'active',
     isRejected: false
   }]);
-  const removeRow = (index: number) => onItemsChange(previous => previous.filter((_, row) => row !== index));
+  const toggleRejected = (index: number) => onItemsChange(previous => previous.map((item, row) => {
+    if (row !== index) return item;
+    const rejected = Boolean(item.isRejected || item.status === 'rejected' || item.rejected);
+    return { ...item, isRejected: !rejected, rejected: !rejected, status: rejected ? 'active' : 'rejected' };
+  }));
 
   return (
     <section className="w-full min-w-0 space-y-2">
@@ -112,26 +116,26 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
             const units = DEFAULT_UNITS.includes(unit) ? DEFAULT_UNITS : [...DEFAULT_UNITS, unit];
             const rejected = Boolean(item.isRejected || item.status === 'rejected' || item.rejected);
             return (
-              <div key={item.id || index} className={`p-2.5 space-y-2 lg:space-y-0 lg:grid lg:items-center lg:gap-2 ${showPriceFields ? 'lg:grid-cols-[2rem_7rem_minmax(0,1fr)_5rem_5.5rem_6rem_2.5rem]' : 'lg:grid-cols-[2rem_7rem_minmax(0,1fr)_5rem_5.5rem_2.5rem]'} ${rejected ? 'bg-rose-50/70' : 'bg-white'}`}>
-                <div className="grid grid-cols-[2.25rem_minmax(0,1fr)_2.75rem] items-center gap-2 lg:contents">
-                  <span className="w-8 h-8 rounded-lg bg-slate-900 text-amber-400 font-mono font-black text-sm inline-flex items-center justify-center lg:col-start-1 lg:row-start-1">{index + 1}</span>
+              <div key={item.id || index} data-rejected={rejected ? "true" : "false"} className={`order-edit-line-row p-2.5 space-y-2 lg:space-y-0 lg:grid lg:items-center lg:gap-2 ${showPriceFields ? 'lg:grid-cols-[3rem_7rem_minmax(0,1fr)_5rem_5.5rem_6rem_3rem]' : 'lg:grid-cols-[3rem_7rem_minmax(0,1fr)_5rem_5.5rem_3rem]'} ${rejected ? 'bg-rose-50/70' : 'bg-white'}`}>
+                <div className="grid grid-cols-[3rem_minmax(0,1fr)_3rem] items-center gap-2 lg:contents">
+                  <span className="order-edit-row-number w-12 h-12 rounded-lg bg-slate-900 text-amber-400 font-mono font-black text-sm inline-flex items-center justify-center lg:col-start-1 lg:row-start-1">{index + 1}</span>
                   <select
                     aria-label={`Item ${index + 1} supply type`}
                     value={supplyType}
                     onChange={event => updateSupplyType(index, event.target.value)}
-                    className="w-full min-w-0 px-3 py-2 lg:px-2 lg:py-1.5 bg-emerald-50 border border-emerald-300 rounded-xl text-xs font-black uppercase text-emerald-950 lg:col-start-2 lg:row-start-1"
+                    disabled={rejected} className="order-line-control w-full min-w-0 px-3 rounded-xl border border-emerald-300 rounded-xl text-xs font-black uppercase text-emerald-950 lg:col-start-2 lg:row-start-1"
                   >
                     <option value="">Select supply type</option>
                     <option value="Finish">Finish</option>
                     <option value="Housing">Housing</option>
                     {supplyType === 'SKD' && <option value="SKD" disabled>SKD (existing line)</option>}
                   </select>
-                  <button type="button" aria-label={`Delete item ${index + 1}`} onClick={() => removeRow(index)} className={`w-10 h-10 lg:w-9 lg:h-9 inline-flex items-center justify-center rounded-lg text-rose-600 hover:bg-rose-50 border border-rose-200 ${showPriceFields ? 'lg:col-start-7' : 'lg:col-start-6'} lg:row-start-1`}>
-                    <Trash2 className="w-4 h-4" />
+                  <button type="button" aria-pressed={rejected} aria-label={`${rejected ? "Restore" : "Reject"} order line ${index + 1}`} title={rejected ? "Restore order line" : "Reject order line"} onClick={() => toggleRejected(index)} className={`order-edit-reject-button w-12 h-12 inline-flex items-center justify-center rounded-lg border border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 ${showPriceFields ? 'lg:col-start-7' : 'lg:col-start-6'} lg:row-start-1`}>
+                    {rejected ? <RotateCcw className="w-4 h-4" /> : <Ban className="w-4 h-4" />}
                   </button>
                 </div>
 
-                <OrderItemSuggestionInput supplyType={supplyType || 'Finish'} value={description} onChange={value => updateDescription(index, value)} placeholder="Item description / technical specification" className="relative w-full lg:col-start-3 lg:row-start-1" disabled={rejected} ariaLabel={`Item ${index + 1} order line`} />
+                <OrderItemSuggestionInput supplyType={supplyType || 'Finish'} value={description} onChange={value => updateDescription(index, value)} placeholder="Item description / technical specification" className="relative w-full lg:col-start-3 lg:row-start-1" inputClassName={rejected ? "line-through decoration-rose-600 text-rose-800" : "text-slate-900"} disabled={rejected} ariaLabel={`Item ${index + 1} order line`} />
 
                 <div className={`grid items-center gap-2 ${showPriceFields ? 'grid-cols-[minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1.2fr)] lg:contents' : 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:contents'}`}>
                   <input
@@ -140,13 +144,13 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
                     aria-label={`Item ${index + 1} quantity`}
                     value={item.quantity ?? ''}
                     onChange={event => update(index, { quantity: Math.max(1, parseInt(event.target.value, 10) || 1) })}
-                    className="w-full min-w-0 min-h-11 px-3 py-2.5 lg:min-h-0 lg:h-9 lg:px-2 lg:py-1 bg-white border border-slate-300 rounded-xl text-sm lg:text-xs font-mono font-bold text-slate-900 lg:col-start-4 lg:row-start-1"
+                    disabled={rejected} className="order-line-control w-full min-w-0 px-3 rounded-xl border border-slate-300 rounded-xl text-sm lg:text-xs font-mono font-bold text-slate-900 lg:col-start-4 lg:row-start-1"
                   />
                   <select
                     aria-label={`Item ${index + 1} unit`}
                     value={unit}
                     onChange={event => update(index, { unit: event.target.value })}
-                    className="w-full min-w-0 min-h-11 px-3 py-2.5 lg:min-h-0 lg:h-9 lg:px-1.5 lg:py-1 bg-white border border-slate-300 rounded-xl text-sm lg:text-xs font-bold text-slate-800 lg:col-start-5 lg:row-start-1"
+                    disabled={rejected} className="order-line-control w-full min-w-0 px-3 rounded-xl border border-slate-300 rounded-xl text-sm lg:text-xs font-bold text-slate-800 lg:col-start-5 lg:row-start-1"
                   >
                     {units.map(option => <option key={option} value={option}>{option}</option>)}
                   </select>
@@ -163,7 +167,7 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
                         update(index, { quotedPrice: price });
                       }}
                       placeholder="₹ Price"
-                      className="w-full min-w-0 min-h-11 px-3 py-2.5 lg:min-h-0 lg:h-9 lg:px-1.5 lg:py-1 bg-amber-50 border border-amber-300 rounded-xl text-sm lg:text-xs font-mono font-bold text-amber-950 lg:col-start-6 lg:row-start-1"
+                      disabled={rejected} className="order-line-control w-full min-w-0 px-3 rounded-xl border border-amber-300 rounded-xl text-sm lg:text-xs font-mono font-bold text-amber-950 lg:col-start-6 lg:row-start-1"
                     />
                   )}
                 </div>

@@ -390,27 +390,31 @@ export const CrmManagementTab: React.FC = () => {
     return lockedStages.includes(stage) || status === 'dispatched' || status === 'completed';
   };
 
-  const handleDeleteOrder = async (orderId: string) => {
-    if (!confirm(`Are you sure you want to delete order #${orderId}? This action cannot be undone.`)) return;
+  const handleCancelOrder = async (order: OrderRecord) => {
+    const orderId = String(order.id || order.masterOrderId || '');
+    if (!orderId || !window.confirm(`Cancel order #${order.masterOrderId || orderId}? The order and its full history will be retained.`)) return;
+    const reason = window.prompt('Enter the reason for cancelling this order:')?.trim();
+    if (!reason) return;
     try {
-      const token = localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || '';
-      const res = await fetch(`/api/orders/${orderId}`, {
-        method: 'DELETE',
-        headers: token ? { Authorization: `Bearer ${token}`, 'x-auth-token': token } : undefined
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(orderId)}/cancel`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason })
       });
-      if (res.ok) {
-        setOrders(prev => prev.filter(o => o.id !== orderId));
-      } else {
-        const data = await res.json();
-        alert(data.error || 'Failed to delete order.');
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'Failed to cancel order.');
+        return;
       }
+      setOrders(previous => previous.map(item => item.id === order.id ? { ...item, ...data.order } : item));
+      alert(data.message || 'Order cancelled. Its history remains available.');
     } catch {
-      alert('Network error deleting order.');
+      alert('Network error cancelling order.');
     }
   };
 
   const handleDeleteInquiry = async (inquiryId: string) => {
-    if (!confirm(`Are you sure you want to delete inquiry #${inquiryId}? This action cannot be undone.`)) return;
+    if (!confirm(`Remove inquiry #${inquiryId} only if it is a duplicate? The matching inquiry must remain.`)) return;
     try {
       const res = await fetch(`/api/crm/enquiries/${inquiryId}`, {
         method: 'DELETE'
@@ -1818,10 +1822,10 @@ export const CrmManagementTab: React.FC = () => {
                         type="button"
                         onClick={() => handleDeleteInquiry(inq.id)}
                         className="ml-auto inline-flex min-h-9 items-center justify-center gap-1 rounded border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700"
-                        title="Delete Inquiry"
+                        title="Remove verified duplicate inquiry"
                         aria-label={"Delete inquiry " + (inq.referenceId || inq.id)}
                       >
-                        <Trash2 className="h-3.5 w-3.5" /> Delete
+                        <Trash2 className="h-3.5 w-3.5" /> Remove duplicate
                       </button>
                     </div>
                   </article>
@@ -1950,7 +1954,7 @@ export const CrmManagementTab: React.FC = () => {
                               type="button"
                               onClick={() => handleDeleteInquiry(inq.id)}
                               className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
-                              title="Delete inquiry"
+                              title="Remove verified duplicate inquiry"
                               aria-label={"Delete inquiry " + inq.id}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -2378,19 +2382,12 @@ export const CrmManagementTab: React.FC = () => {
                       {isOrderCancelled(ord) ? (
                         <>
                           <span className="rounded bg-rose-100 px-2 py-1 text-[9px] font-bold text-rose-800">CANCELLED — ACTIONS DISABLED</span>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteOrder(ord.id)}
-                            className="ml-auto inline-flex min-h-9 items-center justify-center gap-1 rounded border border-rose-300 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700"
-                            title="Permanently delete this cancelled order"
-                            aria-label={`Delete cancelled order ${ord.masterOrderId || ord.id}`}
-                          >
-                            <Trash2 className="h-4 w-4" /> Delete
-                          </button>
+                          
                         </>
                       ) : isOrderLocked(ord) ? (
                         <>
-                          <span className="rounded border border-slate-200 bg-slate-100 px-2 py-1 text-[9px] font-bold text-slate-600">Completed/Locked</span>
+                          <span className="rounded border border-slate-200 bg-slate-100 px-2 py-1 text-[9px] font-bold text-slate-600">Completed / Dispatched</span>
+                          <button type="button" onClick={() => handleStartEditOrderItems(ord)} className="inline-flex min-h-9 items-center justify-center gap-1 rounded border border-amber-300 bg-amber-100 px-3 py-1 text-xs font-bold text-amber-950" title="Admin: edit completed order lines"><Wrench className="h-3.5 w-3.5" /> Modify Items</button>
                           <a
                             href={`#order-detail/${ord.id}`}
                             onClick={(e) => {
@@ -2402,15 +2399,7 @@ export const CrmManagementTab: React.FC = () => {
                           >
                             <Edit className="h-3.5 w-3.5" /> Timeline
                           </a>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteOrder(ord.id)}
-                            className="ml-auto inline-flex min-h-9 items-center justify-center gap-1 rounded border border-rose-200 bg-rose-50 px-3 py-1 text-xs text-rose-700"
-                            title="Admin: Delete Completed/Locked Order"
-                            aria-label={`Delete completed order ${ord.masterOrderId || ord.id}`}
-                          >
-                            <Trash2 className="h-4 w-4" /> Delete
-                          </button>
+                          <button type="button" onClick={() => handleCancelOrder(ord)} className="ml-auto inline-flex min-h-9 items-center justify-center gap-1 rounded border border-rose-300 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700" title="Cancel order and retain its history" aria-label={`Cancel order ${ord.masterOrderId || ord.id}`}><XCircle className="h-4 w-4" /> Cancel Order</button>
                         </>
                       ) : (
                         <>
@@ -2433,15 +2422,7 @@ export const CrmManagementTab: React.FC = () => {
                           >
                             <Edit className="h-3.5 w-3.5" /> Timeline
                           </a>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteOrder(ord.id)}
-                            className="ml-auto inline-flex min-h-9 items-center justify-center gap-1 rounded border border-rose-200 bg-rose-50 px-3 py-1 text-xs text-rose-700"
-                            title="Delete Order"
-                            aria-label={`Delete order ${ord.masterOrderId || ord.id}`}
-                          >
-                            <Trash2 className="h-4 w-4" /> Delete
-                          </button>
+                          <button type="button" onClick={() => handleCancelOrder(ord)} className="ml-auto inline-flex min-h-9 items-center justify-center gap-1 rounded border border-rose-300 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700" title="Cancel order and retain its history" aria-label={`Cancel order ${ord.masterOrderId || ord.id}`}><XCircle className="h-4 w-4" /> Cancel Order</button>
                         </>
                       )}
                     </div>
@@ -2539,21 +2520,14 @@ export const CrmManagementTab: React.FC = () => {
                           {isOrderCancelled(ord) ? (
                             <div className="flex items-center justify-end gap-2 lg:gap-1 lg:overflow-hidden">
                               <span className="cancelled-status-badge lg:max-w-[6rem] lg:truncate" title="Cancelled orders cannot be modified or forwarded">CANCELLED — ACTIONS DISABLED</span>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteOrder(ord.id)}
-                                className="inline-flex items-center gap-1 rounded border border-rose-300 bg-rose-50 px-2 py-1 text-[11px] font-bold text-rose-700 transition-colors hover:bg-rose-100"
-                                title="Permanently delete this cancelled order"
-                                aria-label={`Delete cancelled order ${ord.masterOrderId || ord.id}`}
-                              >
-                                <Trash2 className="h-3.5 w-3.5" /> Delete
-                              </button>
+                              
                             </div>
                           ) : isOrderLocked(ord) ? (
                             <div className="flex flex-nowrap items-center justify-end gap-1 overflow-x-auto lg:overflow-visible text-[11px] whitespace-nowrap lg:gap-0.5">
-                              <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-100 text-slate-600 border border-slate-200 uppercase shrink-0" title="Locked / Completed order">
-                                Completed/Locked
+                              <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-100 text-slate-600 border border-slate-200 uppercase shrink-0" title="Completed / dispatched order">
+                                Completed / Dispatched
                               </span>
+                              <button type="button" onClick={() => handleStartEditOrderItems(ord)} className="px-2 py-1 lg:px-1 lg:py-0.5 bg-amber-100 text-amber-950 border border-amber-300 rounded text-[11px] lg:text-[9px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0" title="Admin: edit completed order lines"><Wrench className="w-3 h-3" /><span>Modify</span></button>
                               <a
                                 href={`#order-detail/${ord.id}`}
                                 onClick={(e) => {
@@ -2566,14 +2540,7 @@ export const CrmManagementTab: React.FC = () => {
                                 <Edit className="w-3 h-3" />
                                 <span>Timeline</span>
                               </a>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteOrder(ord.id)}
-                                className="px-2 py-1 lg:px-1 lg:py-0.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded text-[11px] inline-flex items-center cursor-pointer transition-colors shrink-0"
-                                title="Admin: Delete Completed/Locked Order"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                              <button type="button" onClick={() => handleCancelOrder(ord)} className="px-2 py-1 lg:px-1 lg:py-0.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors shrink-0" title="Cancel order and retain its history"><XCircle className="w-3.5 h-3.5" /><span>Cancel</span></button>
                             </div>
                           ) : (
                             <div className="flex flex-nowrap items-center justify-end gap-1 lg:gap-0.5 overflow-x-auto lg:overflow-visible text-[11px] whitespace-nowrap">
@@ -2598,14 +2565,7 @@ export const CrmManagementTab: React.FC = () => {
                                 <Edit className="w-3 h-3" />
                                 <span>Timeline</span>
                               </a>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteOrder(ord.id)}
-                                className="px-2 py-1 lg:px-1 lg:py-0.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded text-[11px] inline-flex items-center cursor-pointer transition-colors shrink-0"
-                                title="Delete Order"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                              <button type="button" onClick={() => handleCancelOrder(ord)} className="px-2 py-1 lg:px-1 lg:py-0.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors shrink-0" title="Cancel order and retain its history"><XCircle className="w-3.5 h-3.5" /><span>Cancel</span></button>
                             </div>
                           )}
                         </td>

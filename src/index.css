@@ -1,5 +1,30 @@
 @import "tailwindcss";
 
+/* Order line controls use one consistent touch height and theme-aware contrast. */
+#root .order-line-control {
+  box-sizing: border-box;
+  height: 3rem !important;
+  min-height: 3rem !important;
+}
+#root input.order-line-control,
+#root select.order-line-control,
+#root textarea.order-line-control,
+#root select {
+  background-color: var(--theme-input, #fff) !important;
+  color: var(--theme-input-text, #172033) !important;
+  border-color: var(--theme-input-border, #cbd5e1) !important;
+}
+#root input.order-line-control::placeholder,
+#root select.order-line-control::placeholder,
+#root textarea.order-line-control::placeholder {
+  color: var(--theme-input-placeholder, #475569) !important;
+}
+#root select option,
+#root select optgroup {
+  background-color: var(--theme-input, #fff) !important;
+  color: var(--theme-input-text, #172033) !important;
+}
+
 /* Keep cancelled order IDs unmistakable in every dashboard and history view. */
 .cancelled-order-id {
   display: inline-flex;
@@ -637,4 +662,26 @@ button[data-theme-button="warning"] { border-color:var(--theme-accent,#b8750b); 
 }
 .pcb-ledger-table :is(th, td) {
   border-color: var(--theme-surface-border-3, #cbd5e1);
+}
+
+
+/* Rejected order lines remain visible and auditable until a replacement is saved. */
+.order-edit-line-row[data-rejected="true"] {
+  background-color: #fff1f2 !important;
+  border-color: #fda4af !important;
+  color: #9f1239;
+}
+.order-edit-line-row[data-rejected="true"] .order-edit-row-number {
+  background-color: #be123c !important;
+  color: #fff !important;
+}
+.order-edit-line-row[data-rejected="true"] .order-line-control {
+  text-decoration-line: line-through;
+  text-decoration-color: #e11d48;
+  text-decoration-thickness: 2px;
+}
+.order-edit-line-row[data-rejected="true"] .order-edit-reject-button {
+  color: #475569;
+  border-color: #cbd5e1;
+  background-color: #f1f5f9;
 }

@@ -6,6 +6,9 @@ import { auditDateTime, auditDepartment } from '../src/utils/orderAuditUtils';
 import { getYearMonth, isItemInSelectedMonth } from '../src/utils/pipelineDateUtils';
 import { getOrderPartyDisplayName } from '../src/utils/orderNotificationUtils';
 import { isAccountingBillingPendingOrder } from '../src/utils/accountingBillingQueue';
+import { hasDuplicateInquiryRecord } from '../src/utils/inquiryDuplicateUtils';
+import { deleteFromR2ByKey, isR2Url } from './r2Storage';
+import { resolveHostingerPersistentUploadsDir } from './uploadStorageUtils';
 import { isOrderCancelled } from '../src/utils/universalOrderItemUtils';
 import { verifiedStockJvItems } from '../src/utils/stockJvUtils';
 import { summarizeMountingPcbAutomaticUsage, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../src/utils/mountingPcbUtils';
@@ -52,10 +55,11 @@ import {
   CctDriverRule,
   ComprehensiveCompatibilityLogic
 } from '../src/types';
-import { syncDocToFirestore } from './firestoreSync';
+import { syncDocToFirestore, deleteDocFromFirestore } from './firestoreSync';
 import { 
   deleteEnquiryFromMySQL,
   deleteOrderFromMySQL,
+  isMySQLConfigured,
   searchOrderItemSuggestions,
   saveOrderItemSuggestions,
   listOrderItemSuggestions,
@@ -1075,7 +1079,15 @@ export function applyOrderEditsAndAudit(
       }
     });
 
-    order.items = newMappedItems;
+    // A submitted order edit may reject a line, but it may never erase a line
+    // that was already placed. Keep omitted legacy rows intact; the editor's
+    // explicit rejected/status fields remain the only way to reject a line.
+    const submittedIds = new Set(newMappedItems.map((item: any) => String(item.id || '')));
+    const omittedExistingItems = oldItems.filter((item: any, index: number) => {
+      if (item.id) return !submittedIds.has(String(item.id));
+      return index >= updates.items!.length;
+    });
+    order.items = [...newMappedItems, ...omittedExistingItems];
   }
 }
 
@@ -2132,6 +2144,76 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       'PI review recommended after order edit', `Order #${id}: items changed by ${editor}; please check existing PI. This is an advisory, not an automatic rejection.`,
       { type: 'pi', masterOrderId: id });
   };
+  // Reopen completed accounting work after an order line change while preserving
+  // the original invoice, PI, and stock journal records as immutable history.
+  const reopenAccountingReviewAfterOrderEdit = (
+    db: ExtendedDatabase, order: OrderRecord, editor: string, beforeItems: string
+  ): boolean => {
+    if (beforeItems === JSON.stringify(order.items || [])) return false;
+    const now = new Date().toISOString();
+    const orderId = order.masterOrderId || order.id;
+    const wasBillingComplete = order.billingStatus === 'BILLING_COMPLETED' || Boolean(String(order.invoiceNumber || '').trim());
+    const wasStockJournalPosted = String(order.stockJournalStatus || '').toUpperCase() === 'POSTED';
+    const wasPiApproved = ['PI_APPROVED', 'PI_CREATED', 'PI_VERIFICATION_PENDING'].includes(String(order.piStatus || '').toUpperCase())
+      && Boolean(order.piFileUrl || (order.piRevisions || []).length);
+    if (!wasBillingComplete && !wasStockJournalPosted && !wasPiApproved) return false;
+
+    const changedAt = now;
+    const noticeParts: string[] = [];
+    if (wasBillingComplete) {
+      if (!Array.isArray(order.billingHistory)) order.billingHistory = [];
+      const invoiceNumber = String(order.invoiceNumber || '').trim();
+      const invoiceAmount = order.invoiceAmount ?? order.finalInvoiceAmount ?? order.billedAmount ?? order.totalAmount;
+      if (invoiceNumber && !order.billingHistory.some((entry: any) =>
+        String(entry.invoiceNumber || '').trim() === invoiceNumber && Number(entry.invoiceAmount || 0) === Number(invoiceAmount || 0))) {
+        order.billingHistory.push({
+          invoiceNumber,
+          invoiceAmount,
+          invoicePdfUrl: order.invoicePdfUrl,
+          approvedPiReference: approvedPiReference(order),
+          recordedAt: order.invoiceDate || now,
+          actorId: undefined,
+          retainedForOrderRevision: true
+        } as any);
+      }
+      // Keep the posted invoice fields/history visible, while an explicit review
+      // flag puts the order back into the pending queue for a revised invoice.
+      order.billingStatus = 'BILLING_PENDING';
+      (order as any).billingReviewRequired = true;
+      (order as any).billingReviewRequiredAt = changedAt;
+      (order as any).billingReviewReason = 'Order items changed after billing; issue a revised invoice.';
+      noticeParts.push('Billing returned to pending');
+    }
+    if (wasStockJournalPosted) {
+      order.stockJournalStatus = 'PENDING';
+      (order as any).stockJournalReviewRequired = true;
+      (order as any).stockJournalReviewRequiredAt = changedAt;
+      (order as any).stockJournalReviewReason = 'Order items changed after stock journal posting; review and repost.';
+      noticeParts.push('Stock Journal review required');
+    }
+    if (wasPiApproved) {
+      order.piStatus = 'PI_REVISION_REQUIRED';
+      order.piReviewRecommendedAt = changedAt;
+      order.piReviewReason = 'Order items changed after PI preparation; upload and approve a matching revision.';
+      noticeParts.push('PI revision required');
+    }
+
+    const notice = `Order #${orderId} was edited by ${editor}. ${noticeParts.join('; ')}. Review the changed order lines.`;
+    (order as any).accountingReviewNotice = notice;
+    (order as any).accountingReviewRequiredAt = changedAt;
+    (order as any).accountingReviewRequiredBy = editor;
+    appendOrderAudit(order, 'ACCOUNTING_REVIEW_REOPENED', 'Accounting Review Reopened After Order Edit',
+      notice, editor, 'MAIN_ADMIN', { changedAt, reasons: noticeParts });
+    for (const member of (db.members || []).filter((candidate: any) =>
+      candidate.status !== 'inactive' && String(candidate.role || '').toUpperCase() === 'ACCOUNTING')) {
+      addUserNotification(db, String(member.id), member.role, 'Order returned to Accounting review', notice, {
+        type: 'billing', masterOrderId: orderId,
+        customerShopName: order.customerShopName, customerName: order.customerName
+      });
+    }
+    return true;
+  };
+
   // Customer-request cancellation uses the same department/owner delivery
   // contract as the operational approval path, without notifying every user.
   const notifyCustomerRequestCancellation = (
@@ -4701,20 +4783,10 @@ identifier, password } = req.body;
     return res.json({ success: true, enquiry: item });
   });
 
-  // WIPE ALL ORDERS & RESET DATA TO ZERO
-  router.post('/crm/clear-all-orders-enquiries', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
-    const db = ensureCrmDataInitialized(getDatabase());
-    db.orders = [];
-    db.enquiries = [];
-    db.orderRequests = [];
-    db.materialRequests = [];
-    db.stockGeneral = [];
-    db.stockJvRecords = [];
-    db.approvalRequests = [];
-    db.orderCounters = {};
-    db.notifications = [];
-    saveDatabase(db);
-    return res.json({ success: true, message: 'All orders and test data reset to 0.' });
+  // Legacy destructive endpoint is intentionally disabled: orders are permanent,
+  // and inquiries may only be removed through duplicate-record review.
+  router.post('/crm/clear-all-orders-enquiries', requireRoles('MAIN_ADMIN'), (_req: Request, res: Response) => {
+    return res.status(409).json({ error: 'Bulk deletion is disabled. Cancel individual orders and remove only verified duplicate inquiries.' });
   });
 
   router.put('/crm/enquiries/:id/status', (req: Request, res: Response) => {
@@ -5527,23 +5599,24 @@ identifier, password } = req.body;
     return res.json({ success: true, enquiry });
   });
 
-  // Admin Delete Inquiry
-  router.delete('/crm/enquiries/:id', (req: Request, res: Response) => {
+  // Remove an inquiry only when a matching duplicate record exists.
+  router.delete('/crm/enquiries/:id', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-
-    const enquiryIndex = (db.enquiries || []).findIndex(e => e.id === id);
-    if (enquiryIndex === -1) {
-      return res.status(404).json({ error: 'Inquiry record not found.' });
-    }
+    const enquiryIndex = (db.enquiries || []).findIndex(record => record.id === id);
+    if (enquiryIndex < 0) return res.status(404).json({ error: 'Inquiry record not found.' });
+    const target: any = db.enquiries[enquiryIndex];
+    const duplicate = hasDuplicateInquiryRecord(db.enquiries || [], target);
+    if (!duplicate) return res.status(409).json({ error: 'This inquiry has no matching duplicate with the same customer and item details, so it was kept.' });
 
     const deleted = db.enquiries.splice(enquiryIndex, 1)[0];
     if (!db.deletedRecordIds) db.deletedRecordIds = [];
     if (!db.deletedRecordIds.includes(id)) db.deletedRecordIds.push(id);
-    logAudit(db, 'Main Admin', 'super_admin', 'ADMIN_ACTION', `Deleted Inquiry #${id} (${deleted.customerShopName || deleted.customerName})`, getClientIp(req));
+    logAudit(db, 'Main Admin', 'super_admin', 'ADMIN_ACTION',
+      `Removed duplicate Inquiry #${id} (${deleted.customerShopName || deleted.customerName}); matching inquiry retained.`, getClientIp(req));
     saveDatabase(db);
     deleteEnquiryFromMySQL(id).catch(() => {});
-    return res.json({ success: true, message: `Inquiry #${id} deleted successfully.` });
+    return res.json({ success: true, message: `Duplicate inquiry #${id} removed; its matching inquiry remains.` });
   });
 
   // Product Compatibility Rules CRUD Endpoints
@@ -7388,6 +7461,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
 
     recommendPiReviewAfterChange(db, order, 'Main Admin', previousItemSnapshot);
+    reopenAccountingReviewAfterOrderEdit(db, order, 'Main Admin', previousItemSnapshot);
     appendOrderAudit(
       order,
       'STAGE_UPDATE',
@@ -7402,24 +7476,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json({ success: true, order });
   });
 
-  // Admin Delete Order
-  router.delete('/orders/:id', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
-    const db = ensureCrmDataInitialized(getDatabase());
-    const { id } = req.params;
-
-    const orderIndex = (db.orders || []).findIndex(o => o.id === id || o.masterOrderId === id);
-    if (orderIndex === -1) {
-      return res.status(404).json({ error: 'Order not found.' });
-    }
-
-    const deleted = db.orders.splice(orderIndex, 1)[0];
-    // Keep a durable tombstone: deleting only from the in-memory snapshot lets
-    // an older relational orders row win again during the next MySQL hydrate.
-    db.deletedOrderIds = addDeletedRecordIds(db.deletedOrderIds, [String(deleted.id)]);
-    void deleteOrderFromMySQL(deleted.id);
-    logAudit(db, 'Main Admin', 'super_admin', 'ADMIN_ACTION', `Deleted Order #${deleted.masterOrderId || deleted.id} (${deleted.customerShopName || deleted.customerName})`, getClientIp(req));
-    saveDatabase(db);
-    return res.json({ success: true, message: `Order #${deleted.masterOrderId || deleted.id} deleted successfully.` });
+  // Orders are permanent business records. Cancel or archive them; never delete.
+  router.delete('/orders/:id', requireRoles('MAIN_ADMIN', 'ADMIN'), (_req: Request, res: Response) => {
+    return res.status(409).json({ error: 'Placed orders cannot be deleted. Cancel or archive this order to preserve its history.' });
   });
 
   // ==========================================
@@ -7635,6 +7694,13 @@ const oldName = order.responsibleMemberName || 'unassigned';
       }
       order.piStatus = 'PI_APPROVED';
       order.piRejectionReason = undefined;
+      order.piReviewRecommendedAt = undefined;
+      order.piReviewReason = undefined;
+      if (!(order as any).billingReviewRequired && !(order as any).stockJournalReviewRequired) {
+        (order as any).accountingReviewNotice = undefined;
+        (order as any).accountingReviewRequiredAt = undefined;
+        (order as any).accountingReviewRequiredBy = undefined;
+      }
       notifyFactoryPiApproved(db, order);
 
       appendOrderAudit(
@@ -7957,10 +8023,40 @@ const oldName = order.responsibleMemberName || 'unassigned';
     );
 
     recommendPiReviewAfterChange(db, order, String(updatedBy || 'Sales Rep'), previousItemSnapshot);
+    reopenAccountingReviewAfterOrderEdit(db, order, String(updatedBy || 'Sales Rep'), previousItemSnapshot);
     logAudit(db, updatedBy || 'Sales Rep', 'sales_rep', 'ADMIN_ACTION', `Edited pre-factory order ${id}`, getClientIp(req));
     appendWorkflowInstruction(order, factoryInstructions, 'FACTORY_ROUTING', 'Factory / delivery instructions', updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
     appendWorkflowInstruction(order, piInstructions, 'ORDER_PI', 'Order PI instructions', updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
     appendWorkflowInstruction(order, notes, 'ORDER_EDIT', 'Order edit instructions', updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
+
+    // A line rejection is still an order modification and must reach the
+    // operating dashboard even while the order is waiting for factory routing.
+    const division = order.factoryDivision || 'PRODUCTION_LINE';
+    const targetRole = division === 'RAW_MATERIAL' ? 'STORE_KEEPER_WAREHOUSE' : 'PRODUCTION_TEAM';
+    const targetDepartmentName = division === 'RAW_MATERIAL' ? 'Storehouse / Storekeeper' : 'Production Line';
+    if (!db.settings) db.settings = {};
+    if (!db.settings.dashboardAlerts) db.settings.dashboardAlerts = [];
+    const orderNumber = order.masterOrderId || order.id;
+    db.settings.dashboardAlerts.push({
+      id: `alert-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+      eventType: 'ORDER_MODIFIED',
+      orderId: order.id,
+      message: `Changes to Order #${orderNumber}`,
+      division,
+      targetDepartment: targetDepartmentName,
+      updatedBy: updatedBy || 'Sales Rep',
+      updatedByRole: 'SALES_REPRESENTATIVE',
+      recipientIds: (db.members || []).filter((member: any) => member.status !== 'inactive' && member.role === targetRole).map((member: any) => String(member.id)),
+      createdAt: new Date().toISOString(),
+      acknowledgedBy: []
+    });
+    const notificationMessage = `Order #${orderNumber} was modified before factory acceptance. Review the updated line items.`;
+    for (const member of (db.members || []).filter((candidate: any) => candidate.status !== 'inactive' && candidate.role === targetRole)) {
+      addUserNotification(db, String(member.id), member.role, 'Order items modified', notificationMessage, {
+        type: 'order', masterOrderId: orderNumber,
+        customerShopName: order.customerShopName, customerName: order.customerName
+      });
+    }
     saveDatabase(db);
 
     return res.json({ success: true, order });
@@ -9343,7 +9439,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
 
     const posted = (db.stockJvRecords || []).find((r: any) => (r.orderId === order.id || r.masterOrderId === (order.masterOrderId || order.id)) && r.recordType !== 'FINISHED_STOCK_CHANGE' && r.postedBy !== 'Store Keeper Pending');
-    if (posted || order.stockJournalStatus === 'POSTED') return res.status(409).json({ error: 'Stock JV is already posted. Historical ledger rows are retained.' });
+    const isStockJournalRevision = Boolean((order as any).stockJournalReviewRequired);
+    if ((posted || order.stockJournalStatus === 'POSTED') && !isStockJournalRevision) return res.status(409).json({ error: 'Stock JV is already posted. Historical ledger rows are retained.' });
 
     const jvRef = jvNumber || `JV-${Date.now().toString().slice(-6)}`;
     const now = new Date();
@@ -9392,6 +9489,14 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
     order.stockJournalStatus = 'POSTED';
     order.lastJvNumber = jvRef;
+    (order as any).stockJournalReviewRequired = false;
+    (order as any).stockJournalReviewRequiredAt = undefined;
+    (order as any).stockJournalReviewReason = undefined;
+    if (!(order as any).billingReviewRequired && !['PI_REVISION_REQUIRED', 'PI_REJECTED'].includes(String(order.piStatus || '').toUpperCase())) {
+      (order as any).accountingReviewNotice = undefined;
+      (order as any).accountingReviewRequiredAt = undefined;
+      (order as any).accountingReviewRequiredBy = undefined;
+    }
 
     appendOrderAudit(
       order,
@@ -10935,6 +11040,14 @@ const oldName = order.responsibleMemberName || 'unassigned';
     order.totalAmount = cleanAmount;
     order.invoicePdfUrl = invoicePdfUrl || undefined;
     order.billingStatus = 'BILLING_COMPLETED';
+    (order as any).billingReviewRequired = false;
+    (order as any).billingReviewRequiredAt = undefined;
+    (order as any).billingReviewReason = undefined;
+    if (!(order as any).stockJournalReviewRequired && !['PI_REVISION_REQUIRED', 'PI_REJECTED'].includes(String(order.piStatus || '').toUpperCase())) {
+      (order as any).accountingReviewNotice = undefined;
+      (order as any).accountingReviewRequiredAt = undefined;
+      (order as any).accountingReviewRequiredBy = undefined;
+    }
 
     appendOrderAudit(
       order,
@@ -11000,6 +11113,15 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
     if (billingNotes !== undefined) {
       order.billingNotes = billingNotes;
+    }
+    order.billingStatus = 'BILLING_COMPLETED';
+    (order as any).billingReviewRequired = false;
+    (order as any).billingReviewRequiredAt = undefined;
+    (order as any).billingReviewReason = undefined;
+    if (!(order as any).stockJournalReviewRequired && !['PI_REVISION_REQUIRED', 'PI_REJECTED'].includes(String(order.piStatus || '').toUpperCase())) {
+      (order as any).accountingReviewNotice = undefined;
+      (order as any).accountingReviewRequiredAt = undefined;
+      (order as any).accountingReviewRequiredBy = undefined;
     }
 
     appendOrderAudit(
@@ -12483,13 +12605,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     (db as any)._testAccountsExplicitlyDeleted = true;
     const deletedCount = initialCount - db.customers.length;
 
-    // Also remove test enquiries and orders created by these test accounts
-    if (db.enquiries) {
-      db.enquiries = db.enquiries.filter(e => !e.customerId || !testCustIds.has(e.customerId));
-    }
-    if (db.orders) {
-      db.orders = db.orders.filter(o => !o.customerId || !testCustIds.has(o.customerId));
-    }
+    // Keep inquiry and order history even when test customer accounts are removed.
 
     logAudit(db, 'Admin', 'super_admin', 'ADMIN_ACTION', `Deleted ${deletedCount} test customer accounts upon user command.`, getClientIp(req));
     saveDatabase(db);
@@ -13710,8 +13826,41 @@ const oldName = order.responsibleMemberName || 'unassigned';
     });
   });
 
+  // Admin-only cancellation keeps the placed order and its financial/workflow history.
+  router.post('/admin/orders/:id/cancel', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const order = (db.orders || []).find(item => item.id === req.params.id || item.masterOrderId === req.params.id);
+    if (!order) return res.status(404).json({ error: 'Order not found.' });
+    if (isTerminalCancelledOrder(order)) return res.json({ success: true, order, unchanged: true });
+
+    const reason = String(req.body?.reason || '').trim();
+    if (!reason) return res.status(400).json({ error: 'A cancellation reason is required.' });
+    const previousStage = String(order.factoryStage || '');
+    const previousDivision = String(order.factoryDivision || '');
+    const actor = (req as any).user || {};
+    const actorName = String(actor.name || actor.identifier || 'Main Admin');
+    order.orderStatus = 'cancelled';
+    order.factoryStage = 'cancelled';
+    order.cancellationStatus = 'APPROVED';
+    order.cancellationReason = reason;
+    order.isCancelled = true;
+    order.cancelledAt = new Date().toISOString();
+    for (const request of (db.materialRequests || []).filter((entry: any) =>
+      (entry.masterOrderId === (order.masterOrderId || order.id)) && !['ISSUED', 'COMPLETED'].includes(String(entry.status || '').toUpperCase()))) {
+      request.status = 'CANCELLED';
+    }
+    notifyCustomerRequestCancellation(db, order, previousStage, previousDivision, reason, 'Cancelled by Main Admin');
+    appendOrderAudit(order, 'ORDER_CANCELLED', 'Order Cancelled by Admin',
+      `Main Admin ${actorName} cancelled this order. Reason: ${reason}. The order record and history were retained.`,
+      actorName, 'MAIN_ADMIN', { reason, previousStage, previousDivision });
+    logAudit(db, actorName, 'super_admin', 'ORDER_CANCELLED',
+      `Cancelled Order #${order.masterOrderId || order.id}; record retained. Reason: ${reason}`, getClientIp(req));
+    saveDatabase(db);
+    return res.json({ success: true, order, message: 'Order cancelled. Its history remains available.' });
+  });
+
   // Admin / Sales Rep / Sales Head: Item-by-item Modification of running orders & triggering fullscreen blocking alerts
-  router.put('/admin/orders/:id/modify-items', requireRoles('SALES_HEAD', 'SALES_REPRESENTATIVE'), (req: Request, res: Response) => {
+  router.put('/admin/orders/:id/modify-items', requireRoles('MAIN_ADMIN', 'ADMIN', 'SALES_HEAD', 'SALES_REPRESENTATIVE'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { items, customerId, customerShopName, updatedBy } = req.body;
@@ -13733,13 +13882,15 @@ const oldName = order.responsibleMemberName || 'unassigned';
       ['APPROVED', 'CANCELLED', 'CANCELED'].includes(String(order.cancellationStatus || '').trim().toUpperCase());
     if (cancelled) return res.status(409).json({ error: 'This order is cancelled and cannot be modified.' });
 
-    // Verify order is not in locked stage (completed, dispatch, packing, packed, parcel_packed)
+    const actorRole = String((req as any).user?.role || '').toUpperCase();
+    const isAdminEditor = actorRole === 'MAIN_ADMIN' || actorRole === 'ADMIN';
+    // Completed and dispatched records remain editable by Admin for corrections.
     const lockedStages = ['packing', 'packed', 'parcel_packed', 'dispatch', 'completed'];
-    if (lockedStages.includes(order.factoryStage || '') || order.orderStatus === 'dispatched' || order.orderStatus === 'completed') {
-      return res.status(400).json({ error: 'Order is locked in packing, dispatch, or completed stage and cannot be modified.' });
+    if (!isAdminEditor && (lockedStages.includes(order.factoryStage || '') || order.orderStatus === 'dispatched' || order.orderStatus === 'completed')) {
+      return res.status(400).json({ error: 'This order is locked for non-admin edits after packing or dispatch.' });
     }
 
-    const isRepEdit = Boolean(req.body.isSalesRep || req.body.salesRepId || ((req as any).user && (req as any).user.role === 'SALES_REPRESENTATIVE'));
+    const isRepEdit = Boolean(req.body.isSalesRep || req.body.salesRepId || actorRole === 'SALES_REPRESENTATIVE');
     const editorName = updatedBy || (isRepEdit ? 'Sales Representative' : 'Super Admin');
     const editorRole = isRepEdit ? 'SALES_REPRESENTATIVE' : 'MAIN_ADMIN';
 
@@ -13833,6 +13984,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
     const actorLabel = isRepEdit ? `Sales Representative ${editorName}` : `Admin ${editorName}`;
     recommendPiReviewAfterChange(db, order, editorName, previousItemSnapshot);
+    reopenAccountingReviewAfterOrderEdit(db, order, editorName, previousItemSnapshot);
     appendOrderAudit(
       order,
       'ORDER_MODIFIED',
@@ -13933,72 +14085,46 @@ const oldName = order.responsibleMemberName || 'unassigned';
   // 12. ADMIN HISTORY CLEANER (30/60/90/120/180/365 DAYS RETENTION PURGE)
   // ==========================================
 
-  // Preview data eligible for deletion
-  router.get('/admin/history-cleaner/preview', (req: Request, res: Response) => {
+  // Preview date-eligible orders and related cleanup categories.
+  router.get('/admin/history-cleaner/preview', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
     try {
       const db = ensureCrmDataInitialized(getDatabase());
-      const days = parseInt(String(req.query.days || '30'), 10) || 30;
+      const days = Math.max(1, parseInt(String(req.query.days || '30'), 10) || 30);
       const protectActive = req.query.protectActive !== 'false';
       const cutoffTime = Date.now() - days * 24 * 60 * 60 * 1000;
-      const cutoffDateStr = new Date(cutoffTime).toISOString().slice(0, 10);
-
-      // 1. Eligible Orders
-      const eligibleOrders = (db.orders || []).filter((ord: any) => {
-        if (!ord) return false;
-        if (ord.archivedAt) return false; // archived history must remain recoverable
-        let ordTime = 0;
-        if (ord.createdAt) ordTime = new Date(ord.createdAt).getTime();
-        else if (ord.date) ordTime = new Date(ord.date).getTime();
-        if (!ordTime || ordTime > cutoffTime) return false;
-
-        // If protecting active orders, ONLY purge completed, dispatched, or cancelled orders
-        if (protectActive) {
-          const status = String(ord.orderStatus || ord.status || '').toLowerCase();
-          return status === 'completed' || status === 'dispatched' || status === 'cancelled' || status === 'rejected';
-        }
-        return true;
+      const cutoffDate = new Date(cutoffTime).toISOString().slice(0, 10);
+      const eligibleOrders = (db.orders || []).filter((order: any) => {
+        const createdAt = new Date(order?.createdAt || order?.date || 0).getTime();
+        if (!createdAt || createdAt > cutoffTime) return false;
+        if (!protectActive) return true;
+        const status = String(order.orderStatus || order.status || '').toLowerCase();
+        const stage = String(order.factoryStage || '').toLowerCase();
+        return ['completed', 'dispatched', 'cancelled', 'rejected'].includes(status) ||
+          ['completed', 'cancelled'].includes(stage);
       });
-
-      // 2. Eligible Inquiries
-      const eligibleInquiries = (db.enquiries || []).filter((inq: any) => {
-        if (!inq) return false;
-        let inqTime = 0;
-        if (inq.createdAt) inqTime = new Date(inq.createdAt).getTime();
-        else if (inq.date) inqTime = new Date(inq.date).getTime();
-        if (!inqTime || inqTime > cutoffTime) return false;
-
-        if (protectActive) {
-          const status = String(inq.status || '').toLowerCase();
-          return status === 'converted' || status === 'closed' || status === 'rejected' || status === 'completed';
-        }
-        return true;
+      const eligibleInquiries = (db.enquiries || []).filter((item: any) => {
+        const createdAt = new Date(item?.createdAt || item?.date || 0).getTime();
+        if (!createdAt || createdAt > cutoffTime) return false;
+        if (!protectActive) return true;
+        return ['converted', 'closed', 'rejected', 'completed'].includes(String(item.status || '').toLowerCase());
       });
-
-      // 3. Eligible Audit Logs
-      const eligibleLogs = (db.auditLogs || []).filter((log: any) => {
-        if (!log || !log.timestamp) return false;
-        const logTime = new Date(log.timestamp).getTime();
-        return logTime && logTime < cutoffTime;
-      });
-
-      // 4. Eligible Dashboard Alerts / Notifications
-      const eligibleAlerts = (db.settings?.dashboardAlerts || []).filter((alert: any) => {
-        if (!alert || !alert.createdAt) return false;
-        const alertTime = new Date(alert.createdAt).getTime();
-        return alertTime && alertTime < cutoffTime;
-      });
-
+      const countOld = (rows: any[], dateKey: string) => rows.filter(row => {
+        const time = row?.[dateKey] ? new Date(row[dateKey]).getTime() : 0;
+        return Boolean(time && time < cutoffTime);
+      }).length;
+      const auditLogs = countOld(db.auditLogs || [], 'timestamp');
+      const notifications = countOld(db.settings?.dashboardAlerts || [], 'createdAt');
+      const orderDataKb = eligibleOrders.reduce((sum: number, order: any) =>
+        sum + Buffer.byteLength(JSON.stringify(order), 'utf8') / 1024, 0);
       return res.json({
-        days,
-        cutoffDate: cutoffDateStr,
-        counts: {
-          orders: eligibleOrders.length,
-          inquiries: eligibleInquiries.length,
-          auditLogs: eligibleLogs.length,
-          notifications: eligibleAlerts.length,
-          total: eligibleOrders.length + eligibleInquiries.length + eligibleLogs.length + eligibleAlerts.length
-        },
-        estimatedStorageKb: Math.round((eligibleOrders.length * 4.5) + (eligibleInquiries.length * 2.1) + (eligibleLogs.length * 0.8) + (eligibleAlerts.length * 0.5))
+        days, cutoffDate,
+        counts: { orders: eligibleOrders.length, inquiries: eligibleInquiries.length, auditLogs, notifications,
+          total: eligibleOrders.length + eligibleInquiries.length + auditLogs + notifications },
+        estimatedStorageKb: Math.round(orderDataKb + auditLogs * 0.8 + notifications * 0.5),
+        estimatedStorageByCategoryKb: {
+          orders: Math.round(orderDataKb), auditLogs: Math.round(auditLogs * 0.8),
+          notifications: Math.round(notifications * 0.5)
+        }
       });
     } catch (error: any) {
       console.error('[API Error] /admin/history-cleaner/preview failed:', error);
@@ -14006,108 +14132,189 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
   });
 
-  // Execute permanent history purge
-  router.post('/admin/history-cleaner/execute', (req: Request, res: Response) => {
+  // Permanently purge selected, date-eligible orders and their order-owned data/media.
+  // Ordinary order endpoints remain protected from deletion.
+  router.post('/admin/history-cleaner/execute', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     try {
       const db = ensureCrmDataInitialized(getDatabase());
-      const { 
-        days = 30, 
-        categories = ['orders', 'inquiries', 'auditLogs', 'notifications'], 
-        protectActive = true,
-        adminName = 'Super Admin'
-      } = req.body;
-
-      const numDays = parseInt(String(days), 10) || 30;
-      const cutoffTime = Date.now() - numDays * 24 * 60 * 60 * 1000;
-      const cutoffDateStr = new Date(cutoffTime).toISOString().slice(0, 10);
-
-      const deletedCounts = {
-        orders: 0,
-        inquiries: 0,
-        auditLogs: 0,
-        notifications: 0
+      const days = Number.parseInt(String(req.body?.days ?? 30), 10);
+      if (!Number.isFinite(days) || days < 1 || days > 3650) {
+        return res.status(400).json({ error: 'Choose a valid cleanup period from 1 to 3650 days.' });
+      }
+      const categories = Array.isArray(req.body?.categories) ? req.body.categories : ['orders'];
+      const allowed = new Set(['orders', 'auditLogs', 'notifications']);
+      if (categories.some((category: unknown) => !allowed.has(String(category)))) {
+        return res.status(400).json({ error: 'Unsupported history cleaner category.' });
+      }
+      const protectActive = req.body?.protectActive !== false;
+      const adminName = String(req.body?.adminName || (req as any).user?.name || 'Administrator').slice(0, 120);
+      const cutoffTime = Date.now() - days * 24 * 60 * 60 * 1000;
+      const cutoffDate = new Date(cutoffTime).toISOString().slice(0, 10);
+      const isEligibleOrder = (order: any) => {
+        const createdAt = new Date(order?.createdAt || order?.date || 0).getTime();
+        if (!createdAt || createdAt > cutoffTime) return false;
+        if (!protectActive) return true;
+        const status = String(order.orderStatus || order.status || '').toLowerCase();
+        const stage = String(order.factoryStage || '').toLowerCase();
+        return ['completed', 'dispatched', 'cancelled', 'rejected'].includes(status) ||
+          ['completed', 'cancelled'].includes(stage);
       };
-
-      // 1. Wipe Orders
-      if (categories.includes('orders') && Array.isArray(db.orders)) {
-        const initialCount = db.orders.length;
-        db.orders = db.orders.filter((ord: any) => {
-          if (!ord) return false;
-          if (ord.archivedAt) return true; // don't purge intentionally archived historical order
-          let ordTime = 0;
-          if (ord.createdAt) ordTime = new Date(ord.createdAt).getTime();
-          else if (ord.date) ordTime = new Date(ord.date).getTime();
-          if (!ordTime || ordTime > cutoffTime) return true; // KEEP
-
-          if (protectActive) {
-            const status = String(ord.orderStatus || ord.status || '').toLowerCase();
-            const canDelete = status === 'completed' || status === 'dispatched' || status === 'cancelled' || status === 'rejected';
-            return !canDelete; // Keep if cannot delete
-          }
-          return false; // DELETE
+      const selected = categories.includes('orders') ? (db.orders || []).filter(isEligibleOrder) : [];
+      const selectedIds = new Set(selected.map((order: any) => String(order.id)));
+      const remaining = (db.orders || []).filter((order: any) => !selectedIds.has(String(order.id)));
+      const orderMedia = (order: any): string[] => [
+        order.deliveryProofUrl, order.packingPhotoUrl, ...(order.packingPhotoUrls || []),
+        order.parcelPhotoUrl, ...(order.parcelPhotoUrls || []), order.biltyPhotoUrl, order.biltyPhoto,
+        order.parcelLabelPhoto, order.materialIssuedPhoto, ...(order.materialIssuedPhotos || []),
+        ...(order.materialPhotoUrls || []), order.invoicePdfUrl, order.piFileUrl, order.inquiryPiFileUrl,
+        order.currentApprovedPi?.piFileUrl, order.customerVisiblePi?.piFileUrl,
+        ...(order.piRevisions || []).map((row: any) => row?.piFileUrl),
+        ...(order.billingHistory || []).map((row: any) => row?.invoicePdfUrl),
+        ...(order.deliveryParts || []).map((row: any) => row?.invoicePdfUrl),
+        ...(order.factoryPhotos || []).flatMap((row: any) => [row?.photoUrl, row?.thumbnailUrl, row?.thumbUrl])
+      ].filter((value: unknown): value is string => typeof value === 'string' && Boolean(value.trim()));
+      const retainedMedia = new Set(remaining.flatMap((order: any) => orderMedia(order).map(url => url.trim())));
+      for (const product of db.products || []) {
+        if (product?.mainImage) retainedMedia.add(String(product.mainImage).trim());
+        if (Array.isArray(product?.images)) product.images.forEach((url: unknown) => {
+          if (typeof url === 'string') retainedMedia.add(url.trim());
         });
-        deletedCounts.orders = initialCount - db.orders.length;
       }
+      const roots = Array.from(new Set([
+        process.env.UPLOAD_STORAGE_PATH, process.env.HOC_DATA_DIR, process.env.DATA_DIR,
+        process.env.HOC_DATA_DIR ? path.join(process.env.HOC_DATA_DIR, 'uploads') : undefined,
+        process.env.DATA_DIR ? path.join(process.env.DATA_DIR, 'uploads') : undefined,
+        resolveHostingerPersistentUploadsDir(process.cwd()),
+        path.join(process.cwd(), 'uploads'), path.join(process.cwd(), 'data', 'uploads'),
+        path.join(process.cwd(), 'public', 'uploads')
+      ].filter(Boolean).map((value: any) => path.resolve(String(value)))));
+      const mediaFailures = new Set<string>();
+      for (const url of new Set(selected.flatMap((order: any) => orderMedia(order)))) {
+        if (retainedMedia.has(url.trim()) || url.startsWith('data:')) continue;
+        if (isR2Url(url)) {
+          if (!(await deleteFromR2ByKey(url))) mediaFailures.add(url.trim());
+          continue;
+        }
+        let pathname = url;
+        try { if (/^https?:\/\//i.test(url)) pathname = new URL(url).pathname; } catch {}
+        try { pathname = decodeURIComponent(pathname); } catch {}
+        const match = pathname.replace(/\\/g, '/').match(/^\/?(?:data\/)?uploads\/(.+)$/i);
+        if (!match) continue;
+        const relative = match[1];
+        if (relative.split('/').some((part: string) => !part || part === '.' || part === '..')) {
+          mediaFailures.add(url.trim()); continue;
+        }
+        let failed = false;
+        for (const root of roots) {
+          const filePath = path.resolve(root, relative);
+          if (!filePath.startsWith(root + path.sep) || !fs.existsSync(filePath)) continue;
+          try { if (fs.statSync(filePath).isFile()) fs.unlinkSync(filePath); } catch { failed = true; }
+        }
+        if (failed) mediaFailures.add(url.trim());
+      }
+      const failedIds = new Set<string>();
+      for (const order of selected as any[]) {
+        if (orderMedia(order).some(url => mediaFailures.has(url.trim()))) failedIds.add(String(order.id));
+      }
+      const purged = (selected as any[]).filter(order => !failedIds.has(String(order.id)));
+      const purgedIds = new Set(purged.map(order => String(order.id)));
+      const purgedMasters = new Set(purged.map(order => String(order.masterOrderId || order.id)));
+      const retainedMastersAfterPurge = new Set((db.orders || [])
+        .filter((order: any) => !purgedIds.has(String(order.id)))
+        .map((order: any) => String(order.masterOrderId || order.id)));
+      const linkedPurgeIds = new Set([...purgedIds, ...Array.from(purgedMasters).filter(id => !retainedMastersAfterPurge.has(id))]);
+      const deleted = { orders: purged.length, inquiries: 0, auditLogs: 0, notifications: 0 };
+      const mysqlFailures: string[] = [];
+      let linkedAuditRemoved = 0;
+      let linkedNotificationsRemoved = 0;
 
-      // 2. Wipe Inquiries
-      if (categories.includes('inquiries') && Array.isArray(db.enquiries)) {
-        const initialCount = db.enquiries.length;
-        db.enquiries = db.enquiries.filter((inq: any) => {
-          if (!inq) return false;
-          let inqTime = 0;
-          if (inq.createdAt) inqTime = new Date(inq.createdAt).getTime();
-          else if (inq.date) inqTime = new Date(inq.date).getTime();
-          if (!inqTime || inqTime > cutoffTime) return true;
-
-          if (protectActive) {
-            const status = String(inq.status || '').toLowerCase();
-            const canDelete = status === 'converted' || status === 'closed' || status === 'rejected' || status === 'completed';
-            return !canDelete;
+      if (purged.length) {
+        db.orders = (db.orders || []).filter((order: any) => !purgedIds.has(String(order.id)));
+        if (!Array.isArray(db.deletedOrderIds)) db.deletedOrderIds = [];
+        for (const id of purgedIds) if (!db.deletedOrderIds.includes(id)) db.deletedOrderIds.push(id);
+        const removeLinked = (rows: any[] | undefined) => Array.isArray(rows)
+          ? rows.filter((row: any) => ![row?.orderId, row?.masterOrderId, row?.linkedOrderId, row?.parentOrderId]
+            .some((value: any) => value && linkedPurgeIds.has(String(value))))
+          : rows;
+        for (const key of ['orderRequests', 'materialRequests', 'stockGeneral', 'stockJvRecords',
+          'approvalRequests', 'crmCalls', 'crmVisits', 'crmProspects',
+          'crmOpportunities', 'crmFollowUps'] as const) {
+          (db as any)[key] = removeLinked((db as any)[key]);
+        }
+        if (Array.isArray(db.notifications)) {
+          const before = db.notifications.length;
+          db.notifications = removeLinked(db.notifications);
+          linkedNotificationsRemoved += before - db.notifications.length;
+        }
+        if (Array.isArray(db.settings?.dashboardAlerts)) {
+          const before = db.settings.dashboardAlerts.length;
+          db.settings.dashboardAlerts = db.settings.dashboardAlerts.filter((row: any) =>
+            ![row?.orderId, row?.masterOrderId, row?.linkedOrderId]
+              .some((value: any) => value && linkedPurgeIds.has(String(value))));
+          linkedNotificationsRemoved += before - db.settings.dashboardAlerts.length;
+        }
+        if (Array.isArray(db.auditLogs)) {
+          const before = db.auditLogs.length;
+          db.auditLogs = db.auditLogs.filter((row: any) =>
+            ![row?.orderId, row?.masterOrderId, row?.linkedOrderId]
+              .some((value: any) => value && linkedPurgeIds.has(String(value))));
+          linkedAuditRemoved = before - db.auditLogs.length;
+        }
+        if (isMySQLConfigured()) {
+          for (const id of purgedIds) {
+            try {
+              if (!(await deleteOrderFromMySQL(id))) mysqlFailures.push(id);
+            } catch (error: any) {
+              mysqlFailures.push(id);
+              console.error('[History Cleaner] MySQL order purge failed:', id, error?.message || error);
+            }
           }
-          return false;
-        });
-        deletedCounts.inquiries = initialCount - db.enquiries.length;
+        }
       }
-
-      // 3. Wipe Audit Logs
+      deleted.auditLogs += linkedAuditRemoved;
+      deleted.notifications += linkedNotificationsRemoved;
       if (categories.includes('auditLogs') && Array.isArray(db.auditLogs)) {
-        const initialCount = db.auditLogs.length;
-        db.auditLogs = db.auditLogs.filter((log: any) => {
-          if (!log || !log.timestamp) return true;
-          const logTime = new Date(log.timestamp).getTime();
-          return !logTime || logTime >= cutoffTime;
+        const before = db.auditLogs.length;
+        db.auditLogs = db.auditLogs.filter((row: any) => {
+          const time = row?.timestamp ? new Date(row.timestamp).getTime() : 0;
+          return !time || time >= cutoffTime;
         });
-        deletedCounts.auditLogs = initialCount - db.auditLogs.length;
+        deleted.auditLogs += before - db.auditLogs.length;
       }
-
-      // 4. Wipe Alerts / Notifications
-      if (categories.includes('notifications') && db.settings?.dashboardAlerts && Array.isArray(db.settings.dashboardAlerts)) {
-        const initialCount = db.settings.dashboardAlerts.length;
-        db.settings.dashboardAlerts = db.settings.dashboardAlerts.filter((alert: any) => {
-          if (!alert || !alert.createdAt) return true;
-          const alertTime = new Date(alert.createdAt).getTime();
-          return !alertTime || alertTime >= cutoffTime;
+      if (categories.includes('notifications') && Array.isArray(db.notifications)) {
+        const before = db.notifications.length;
+        db.notifications = db.notifications.filter((row: any) => {
+          const time = row?.createdAt ? new Date(row.createdAt).getTime() : 0;
+          return !time || time >= cutoffTime;
         });
-        deletedCounts.notifications = initialCount - db.settings.dashboardAlerts.length;
+        deleted.notifications += before - db.notifications.length;
       }
-
-      // Record immutable audit entry
-      logAudit(
-        db, 
-        adminName, 
-        'admin', 
-        'ADMIN_ACTION', 
-        `Admin History Cleaner executed for records older than ${numDays} days (Cutoff: ${cutoffDateStr}). Purged: ${deletedCounts.orders} orders, ${deletedCounts.inquiries} inquiries, ${deletedCounts.auditLogs} audit logs, ${deletedCounts.notifications} alerts.`, 
-        getClientIp(req)
-      );
-
+      if (categories.includes('notifications') && Array.isArray(db.settings?.dashboardAlerts)) {
+        const before = db.settings.dashboardAlerts.length;
+        db.settings.dashboardAlerts = db.settings.dashboardAlerts.filter((row: any) => {
+          const time = row?.createdAt ? new Date(row.createdAt).getTime() : 0;
+          return !time || time >= cutoffTime;
+        });
+        deleted.notifications += before - db.settings.dashboardAlerts.length;
+      }
+      const retained = {
+        orders: (db.orders || []).length,
+        inquiries: (db.enquiries || []).length,
+        ordersSkippedBecauseMediaDeleteFailed: failedIds.size,
+        mysqlOrderDeletionFailures: mysqlFailures.length
+      };
+      logAudit(db, adminName, 'admin', 'ADMIN_ACTION',
+        `History Cleaner permanently purged ${deleted.orders} eligible orders and order-owned data/photos. ${failedIds.size} order(s) retained because media deletion failed. Cutoff: ${cutoffDate}. Purged ${deleted.auditLogs} audit logs and ${deleted.notifications} alerts. Inquiries were retained.`,
+        getClientIp(req));
       saveDatabase(db);
-
+      for (const id of purgedIds) {
+        try { await deleteDocFromFirestore('orders', id); }
+        catch (error: any) { console.warn('[History Cleaner] Firestore order removal failed:', id, error?.message || error); }
+      }
       return res.json({
-        success: true,
-        days: numDays,
-        cutoffDate: cutoffDateStr,
-        deleted: deletedCounts,
+        success: true, days, cutoffDate: cutoffDate,
+        deleted, retained, failedMediaCleanup: mediaFailures.size,
+        failedOrderIds: Array.from(failedIds), mysqlFailureOrderIds: mysqlFailures,
         timestamp: new Date().toISOString()
       });
     } catch (error: any) {

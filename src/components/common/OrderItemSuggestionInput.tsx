@@ -20,6 +20,7 @@ type Props = {
   required?: boolean;
   placeholder?: string;
   className?: string;
+  inputClassName?: string;
   ariaLabel?: string;
 };
 
@@ -46,6 +47,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   required = false,
   placeholder,
   className,
+  inputClassName = '',
   ariaLabel = 'Item description / technical specification'
 }) => {
   const prefixMatch = value.trim().match(/^(finish(?:ed)?|housing|skd)\b/i);
@@ -150,7 +152,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
         aria-label={ariaLabel}
         aria-autocomplete="list"
         aria-expanded={showList}
-        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-amber-500 font-medium disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed disabled:border-slate-200"
+        className={`order-line-control w-full px-2.5 rounded-lg border text-xs focus:outline-hidden focus:ring-1 focus:ring-amber-500 font-medium disabled:cursor-not-allowed ${inputClassName}`}
       />
       {showList && (
         <div className="absolute left-0 right-0 top-full z-[70] mt-1 max-h-56 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-xl">

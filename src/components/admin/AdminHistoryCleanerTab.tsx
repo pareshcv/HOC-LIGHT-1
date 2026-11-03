@@ -37,6 +37,7 @@ export interface HistoryCleanerPreview {
   cutoffDate: string;
   counts: HistoryCleanerStats;
   estimatedStorageKb: number;
+  estimatedStorageByCategoryKb?: { orders?: number; auditLogs?: number; notifications?: number };
 }
 
 export const AdminHistoryCleanerTab: React.FC = () => {
@@ -56,7 +57,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
     notifications: boolean;
   }>({
     orders: true,
-    inquiries: true,
+    inquiries: false,
     auditLogs: true,
     notifications: true
   });
@@ -179,6 +180,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
         setLastPurgedAt(new Date().toLocaleTimeString());
         setShowConfirmModal(false);
         // Refresh preview after purge
+        alert(`History Cleaner finished: ${data.deleted?.orders || 0} orders and their associated order data/photos were permanently removed; ${data.deleted?.auditLogs || 0} audit logs and ${data.deleted?.notifications || 0} alerts were cleaned. ${data.failedOrderIds?.length || 0} order(s) were kept because photo/file cleanup failed. ${data.mysqlFailureOrderIds?.length || 0} database sync deletion(s) need review.`);
         fetchPreview(effectiveDays, protectActive);
       } else {
         const err = await res.json();
@@ -193,6 +195,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
   };
 
   const toggleCategory = (key: keyof typeof targetCategories) => {
+    if (key === 'inquiries') return;
     setTargetCategories(prev => ({
       ...prev,
       [key]: !prev[key]
@@ -441,17 +444,18 @@ export const AdminHistoryCleanerTab: React.FC = () => {
                   />
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  Completed, Dispatched, Cancelled, and Rejected orders older than cutoff.
+                  Permanently delete eligible old orders and their order data, linked files, and photos.
                 </p>
                 <div className="mt-2 text-[10px] font-bold text-indigo-700 bg-indigo-100/60 px-2 py-0.5 rounded-md inline-block">
-                  Eligible to wipe: {preview?.counts.orders ?? '...'} orders
+                  Eligible to wipe: {preview?.counts.orders ?? '...'} orders + related data
                 </div>
               </div>
 
               {/* Category 2: Inquiries & CRM */}
               <div 
                 onClick={() => toggleCategory('inquiries')}
-                className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                aria-disabled="true"
+                className={`p-4 rounded-xl border-2 cursor-not-allowed transition-all ${
                   targetCategories.inquiries 
                     ? 'border-indigo-600 bg-indigo-50/40 text-slate-900' 
                     : 'border-slate-200 bg-slate-50/30 text-slate-400'
@@ -465,15 +469,16 @@ export const AdminHistoryCleanerTab: React.FC = () => {
                   <input
                     type="checkbox"
                     checked={targetCategories.inquiries}
+                    disabled
                     onChange={() => {}}
                     className="w-4 h-4 text-indigo-600 rounded-md"
                   />
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  Won, Converted, Closed, and Rejected WhatsApp inquiries older than cutoff.
+                  Inquiry records are retained; only confirmed duplicates can be removed.
                 </p>
                 <div className="mt-2 text-[10px] font-bold text-indigo-700 bg-indigo-100/60 px-2 py-0.5 rounded-md inline-block">
-                  Eligible to wipe: {preview?.counts.inquiries ?? '...'} inquiries
+                  Only verified duplicates may be removed
                 </div>
               </div>
 
@@ -575,7 +580,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
               <div className="flex items-center justify-between py-2 border-b border-slate-100">
                 <span className="text-xs text-slate-600 flex items-center gap-1.5">
                   <ShoppingBag className="w-3.5 h-3.5 text-slate-400" />
-                  Eligible Orders
+                  Orders retained
                 </span>
                 <span className="text-xs font-black text-slate-900 font-mono">
                   {isLoadingPreview ? '...' : preview?.counts.orders || 0}
@@ -585,7 +590,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
               <div className="flex items-center justify-between py-2 border-b border-slate-100">
                 <span className="text-xs text-slate-600 flex items-center gap-1.5">
                   <MessageSquare className="w-3.5 h-3.5 text-slate-400" />
-                  Eligible Inquiries
+                  Inquiries retained
                 </span>
                 <span className="text-xs font-black text-slate-900 font-mono">
                   {isLoadingPreview ? '...' : preview?.counts.inquiries || 0}
@@ -615,10 +620,10 @@ export const AdminHistoryCleanerTab: React.FC = () => {
               <div className="p-3 bg-slate-950 text-white rounded-xl flex items-center justify-between shadow-inner">
                 <div>
                   <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider block">
-                    Total Records to Wipe
+                    Selected Records to Wipe
                   </span>
                   <span className="text-xl font-black text-rose-400 font-mono">
-                    {isLoadingPreview ? '...' : preview?.counts.total || 0} items
+                    {isLoadingPreview ? '...' : ((targetCategories.orders ? (preview?.counts.orders || 0) : 0) + (targetCategories.auditLogs ? (preview?.counts.auditLogs || 0) : 0) + (targetCategories.notifications ? (preview?.counts.notifications || 0) : 0))} items
                   </span>
                 </div>
                 <div className="text-right">
@@ -626,7 +631,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
                     Est. Space Freed
                   </span>
                   <span className="text-sm font-black text-emerald-400 font-mono">
-                    ~{preview?.estimatedStorageKb || 0} KB
+                    ~{(targetCategories.orders ? (preview?.estimatedStorageByCategoryKb?.orders || 0) : 0) + (targetCategories.auditLogs ? (preview?.estimatedStorageByCategoryKb?.auditLogs || 0) : 0) + (targetCategories.notifications ? (preview?.estimatedStorageByCategoryKb?.notifications || 0) : 0)} KB
                   </span>
                 </div>
               </div>
@@ -637,7 +642,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowConfirmModal(true)}
-                disabled={isExecuting || isLoadingPreview || (preview?.counts.total === 0)}
+                disabled={isExecuting || isLoadingPreview || (!preview || ((targetCategories.orders ? (preview.counts.orders || 0) : 0) + (targetCategories.auditLogs ? (preview.counts.auditLogs || 0) : 0) + (targetCategories.notifications ? (preview.counts.notifications || 0) : 0)) === 0)}
                 className={`w-full py-3.5 px-4 rounded-xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-md ${
                   preview?.counts.total === 0
                     ? 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'
@@ -695,18 +700,18 @@ export const AdminHistoryCleanerTab: React.FC = () => {
 
             <div className="bg-rose-50 p-4 rounded-xl text-xs text-rose-950 space-y-2 border border-rose-200">
               <p className="font-bold">
-                You are about to permanently delete <strong>{preview?.counts.total} records</strong> older than {selectedDays} days (Cutoff: {preview?.cutoffDate}).
+                You are about to permanently delete the selected records older than {selectedDays} days (Cutoff: {preview?.cutoffDate}). Eligible orders include their linked order data and photos. Inquiries will be retained.
               </p>
               <ul className="list-disc list-inside space-y-1 text-[11px] text-rose-800">
-                {targetCategories.orders && <li>{preview?.counts.orders} completed/cancelled orders</li>}
-                {targetCategories.inquiries && <li>{preview?.counts.inquiries} closed/won CRM inquiries</li>}
+                {targetCategories.orders && <li>{preview?.counts.orders} orders and linked order data/photos</li>}
+                {targetCategories.inquiries && <li>{preview?.counts.inquiries} inquiries (retained)</li>}
                 {targetCategories.auditLogs && <li>{preview?.counts.auditLogs} past activity logs</li>}
                 {targetCategories.notifications && <li>{preview?.counts.notifications} read dashboard alerts</li>}
               </ul>
               {protectActive && (
                 <p className="text-[11px] font-bold text-emerald-800 pt-1 flex items-center gap-1">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                  Active in-progress orders will remain safe.
+                  Active orders are excluded by the safeguard. Turn it off only when you intend to purge all old order stages.
                 </p>
               )}
             </div>
@@ -729,12 +734,12 @@ export const AdminHistoryCleanerTab: React.FC = () => {
                 {isExecuting ? (
                   <>
                     <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    <span>Wiping Data...</span>
+                    <span>Cleaning Selected History...</span>
                   </>
                 ) : (
                   <>
                     <Trash2 className="w-3.5 h-3.5" />
-                    <span>Yes, Wipe Data</span>
+                    <span>Clean Selected History</span>
                   </>
                 )}
               </button>

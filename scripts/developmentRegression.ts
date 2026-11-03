@@ -69,7 +69,7 @@ export const developmentTests = [
     assert(html.includes('Item 1 quantity'));
     assert(html.includes('Item 1 unit'));
     assert(html.includes('Item 1 quoted price'));
-    assert(html.includes('Delete item 1'));
+    assert(html.includes('Reject order line 1'));
     assert(!html.includes('Model Number'));
     assert(!html.includes('Product Name'));
     assert(!html.includes('Live Department Notification'));

@@ -80,7 +80,7 @@ export function cssThemeValues(theme: ThemeConfig): Record<string, string> {
     '--theme-button-info-hover': theme.colors.buttonInfoHover,
     '--theme-button-info-hover-text': ensureTextContrast(theme.colors.buttonInfoText,theme.colors.buttonInfoHover),
     '--theme-input': theme.colors.input,
-    '--theme-input-text': theme.colors.inputText,
+    '--theme-input-text': ensureTextContrast(theme.colors.inputText, theme.colors.input),
     '--theme-input-placeholder': ensureTextContrast(theme.colors.inputPlaceholder, theme.colors.input),
     '--theme-input-border': theme.colors.inputBorder,
     '--theme-input-focus': theme.colors.inputFocus,
