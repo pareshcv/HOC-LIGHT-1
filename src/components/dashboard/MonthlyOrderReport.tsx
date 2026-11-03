@@ -33,7 +33,7 @@ const orderDate = (order: MonthlyOrder) => {
   return Number.isNaN(date.getTime()) ? String(raw) : date.toLocaleDateString('en-IN');
 };
 
-export const MonthlyOrderReport: React.FC<{ salesRepId?: string }> = ({ salesRepId }) => {
+export const MonthlyOrderReport: React.FC<{ salesRepId?: string; onOpenOrder?: (orderId: string) => void }> = ({ salesRepId, onOpenOrder }) => {
   const [months, setMonths] = useState<MonthCount[]>([]);
   const [selectedMonth, setSelectedMonth] = useState<MonthCount | null>(null);
   const [selectedMonthKey, setSelectedMonthKey] = useState('');
@@ -121,7 +121,7 @@ export const MonthlyOrderReport: React.FC<{ salesRepId?: string }> = ({ salesRep
 
       {selectedMonth && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-3 sm:p-6" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="monthly-orders-title" className="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+          <section role="dialog" aria-modal="true" aria-labelledby="monthly-orders-title" data-theme-surface-level="2" className="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
             <header className="flex items-start justify-between gap-3 border-b border-slate-200 p-4">
               <div>
                 <h2 id="monthly-orders-title" className="text-base font-black text-slate-900">{monthLongLabel(selectedMonth.month)} Completed Orders</h2>
@@ -134,8 +134,8 @@ export const MonthlyOrderReport: React.FC<{ salesRepId?: string }> = ({ salesRep
               {loading && !records.length ? <p className="p-6 text-center text-sm text-slate-500">Loading completed orders…</p> : !records.length ? <p className="p-6 text-center text-sm text-slate-500">No completed orders found for this month.</p> : (
                 <div className="space-y-2">
                   {records.map(order => (
-                    <article key={order.id} className="grid gap-1 rounded-xl border border-slate-200 p-3 text-xs sm:grid-cols-[1.2fr_1.4fr_1fr_1fr] sm:items-center">
-                      <strong className="break-all text-slate-900">{order.masterOrderId || order.orderNumber || order.id}</strong>
+                    <article key={order.id} data-theme-surface-level="3" className="grid gap-1 rounded-xl border border-slate-200 p-3 text-xs sm:grid-cols-[1.2fr_1.4fr_1fr_1fr] sm:items-center">
+                      <strong className="break-all"><button type="button" onClick={() => { const orderId = String(order.id); setSelectedMonth(null); if (onOpenOrder) onOpenOrder(orderId); else window.location.hash = `order-detail/${orderId}`; }} className="text-left font-black text-[var(--theme-link)] underline decoration-current underline-offset-2" title="Open order timeline and history">{order.masterOrderId || order.orderNumber || order.id}</button></strong>
                       <span className="font-semibold text-slate-700">{order.customerShopName || order.shopName || order.customerName || 'Customer not recorded'}</span>
                       <span className="text-slate-600">{orderDate(order)}</span>
                       <span className="text-slate-600">{order.factoryStage || order.orderStatus || order.billingStatus || 'Completed'}</span>
