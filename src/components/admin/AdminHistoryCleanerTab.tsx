@@ -244,7 +244,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
         </div>
       </section>
       {/* Header Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-slate-950 to-rose-950 p-5 sm:p-7 rounded-2xl text-white border border-rose-900/40 shadow-xl relative overflow-hidden">
+      <div data-theme-surface-level="2" className="bg-gradient-to-r from-slate-900 via-slate-950 to-rose-950 p-5 sm:p-7 rounded-2xl text-white border border-rose-900/40 shadow-xl relative overflow-hidden">
         <div className="absolute right-0 top-0 translate-x-8 -translate-y-8 w-64 h-64 bg-rose-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1.5">
