@@ -508,3 +508,7 @@ button, a, input, select, textarea {
 [data-theme-surface-level] [class~="text-slate-300"]:not(button):not(a):not([class*="bg-"]) { color:var(--theme-surface-muted-2,#475569) !important; }
 [data-theme-surface-level] [class~="text-gray-300"]:not(button):not(a):not([class*="bg-"]) { color:var(--theme-surface-muted-2,#475569) !important; }
 [data-theme-selected="true"] { outline:2px solid var(--theme-accent,#b8750b); outline-offset:1px; }
+
+
+/* Semantic warning actions keep theme-aware text and border colors on yellow CTAs. */
+button[data-theme-button="warning"] { border-color:var(--theme-accent,#b8750b); }
