@@ -1131,7 +1131,7 @@ export const AdminMemberManagementTab: React.FC = () => {
               <div className="p-3 sm:p-4 border-t border-slate-100 bg-slate-50/80 sm:bg-white shrink-0 flex items-center justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setIsAddModalOpen(false)}
+                  onClick={closeMemberForm}
                   className="px-4 py-2 bg-white sm:bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl border border-slate-200 sm:border-transparent text-xs cursor-pointer transition-colors"
                 >
                   Cancel
@@ -1478,7 +1478,7 @@ export const AdminMemberManagementTab: React.FC = () => {
               <div className="p-3 sm:p-4 border-t border-slate-100 bg-slate-50/80 sm:bg-white shrink-0 flex items-center justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setEditingMember(null)}
+                  onClick={closeMemberForm}
                   className="px-4 py-2 bg-white sm:bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl border border-slate-200 sm:border-transparent text-xs cursor-pointer transition-colors"
                 >
                   Cancel
@@ -1608,7 +1608,7 @@ export const AdminMemberManagementTab: React.FC = () => {
             <div className="p-3 sm:p-4 border-t border-slate-100 bg-slate-50/80 sm:bg-white shrink-0 flex items-center justify-between gap-2">
               <button
                 type="button"
-                onClick={() => setCredentialDispatch(null)}
+                onClick={closeCredentialDispatch}
                 className="px-3.5 py-2 bg-white sm:bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs border border-slate-200 sm:border-transparent cursor-pointer transition-colors"
               >
                 Dismiss
@@ -1618,7 +1618,7 @@ export const AdminMemberManagementTab: React.FC = () => {
                 href={credentialDispatch.waShareUrl}
                 target="_blank"
                 rel="noreferrer"
-                onClick={() => setCredentialDispatch(null)}
+                onClick={closeCredentialDispatch}
                 className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-xs flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <MessageSquare className="w-4 h-4 shrink-0" />
