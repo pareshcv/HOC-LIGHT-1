@@ -60,18 +60,46 @@ button.record-status-inactive:hover { background: #8F1D16; }
   border-color: #fecaca;
 }
 
-/* Uniform outer card surface for the separated Accounting dashboard tabs. */
+/* Distinct, palette-aware cards for accounting queues and history records. */
 .accounting-card-neutral {
-  background-color: var(--theme-surface-2, #e2e8f0);
+  --theme-heading: var(--theme-surface-heading-2, #172033);
+  --theme-body: var(--theme-surface-body-2, #172033);
+  --theme-muted: var(--theme-surface-muted-2, #475569);
+  --theme-link: var(--theme-surface-link-2, #245b86);
+  background-color: color-mix(in srgb, var(--theme-surface-2, #e2e8f0) 90%, var(--theme-surface-text-2, #0f172a) 10%);
   color: var(--theme-surface-text-2, #0f172a);
-  border-color: transparent;
-  border-width: 0;
+}
+.accounting-card-neutral:not([class*="shadow-"]) {
+}
+
+/* Normalize neutral cards throughout every dashboard, not only the accounting queues. */
+:where(#admin-layout,#admin-dashboard-page,#operational-dashboard-layout,#customer-dashboard-layout,#rep-layout,#sales-rep-dashboard-main,#mounting-pcb-party-dashboard,#sales-head-dashboard,#universal-order-search-page)
+:is(div,section,article,li):is([class*="rounded-xl"],[class*="rounded-2xl"],[class*="rounded-3xl"]):not([data-theme-surface-level])[class~="bg-white"] {
+  --theme-surface-current-text: var(--theme-surface-text-2, #0f172a);
+  --theme-heading: var(--theme-surface-heading-2, #172033);
+  --theme-body: var(--theme-surface-body-2, #172033);
+  --theme-muted: var(--theme-surface-muted-2, #475569);
+  --theme-link: var(--theme-surface-link-2, #245b86);
+  background-color: color-mix(in srgb, var(--theme-surface-2, #e2e8f0) 90%, var(--theme-surface-text-2, #0f172a) 10%);
+  color: var(--theme-surface-text-2, #0f172a);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 12%), 0 0 0 1px color-mix(in srgb, var(--theme-surface-border-2, #cbd5e1) 72%, transparent);
+}
+:where(#admin-layout,#admin-dashboard-page,#operational-dashboard-layout,#customer-dashboard-layout,#rep-layout,#sales-rep-dashboard-main,#mounting-pcb-party-dashboard,#sales-head-dashboard,#universal-order-search-page)
+:is(div,section,article,li):is([class*="rounded-xl"],[class*="rounded-2xl"],[class*="rounded-3xl"]):not([data-theme-surface-level])
+:is([class~="bg-slate-50"],[class~="bg-slate-50/30"],[class~="bg-slate-50/50"],[class~="bg-slate-50/60"],[class~="bg-slate-50/70"],[class~="bg-slate-50/80"],[class~="bg-slate-50/90"],[class~="bg-slate-100"],[class~="bg-slate-100/70"],[class~="bg-slate-100/80"],[class~="bg-slate-100/90"],[class~="bg-gray-50"],[class~="bg-gray-100"]) {
+  --theme-surface-current-text: var(--theme-surface-text-3, #0f172a);
+  --theme-heading: var(--theme-surface-heading-3, #172033);
+  --theme-body: var(--theme-surface-body-3, #172033);
+  --theme-muted: var(--theme-surface-muted-3, #475569);
+  --theme-link: var(--theme-surface-link-3, #245b86);
+  background-color: color-mix(in srgb, var(--theme-surface-3, #f1f5f9) 90%, var(--theme-surface-text-3, #0f172a) 10%);
+  color: var(--theme-surface-text-3, #0f172a);
 }
 
 /* Global theme tokens; visual layers are applied only through explicit semantic markers. */
 :where(html, body, #root) { min-height:100%; background:var(--theme-canvas,#68717a); background-image:var(--theme-canvas-image,none); color:var(--theme-body,#f8fafc); }
 html[data-theme-ready="false"] #root { visibility:hidden; }
-:where(#admin-layout,#operational-dashboard-layout,#customer-dashboard-layout,#rep-layout,#sales-rep-dashboard-main,#mounting-pcb-party-dashboard,#sales-head-dashboard) { background:var(--theme-canvas,#68717a); background-image:var(--theme-canvas-image,none); color:var(--theme-body,#f8fafc); }
+:where(#admin-layout,#operational-dashboard-layout,#customer-dashboard-layout,#rep-layout,#sales-rep-dashboard-main,#mounting-pcb-party-dashboard,#sales-head-dashboard,#universal-order-search-page) { background:var(--theme-canvas,#68717a); background-image:var(--theme-canvas-image,none); color:var(--theme-body,#f8fafc); }
 
 [data-theme-surface-level="1"],[data-theme-surface-level="2"],[data-theme-surface-level="3"],[data-theme-surface-level="4"],[data-theme-surface-level="5"] {
   background-color:var(--theme-surface-current,#fff); background-image:var(--theme-surface-current-ambience,none);
@@ -126,7 +154,10 @@ button[data-theme-button="sign-in"]:hover { background:var(--theme-button-sign-i
 [data-theme-button="outline"] { background:transparent; color:var(--theme-link,#245b86); border-color:var(--theme-link,#245b86); }
 [data-theme-button="ghost"] { background:transparent; color:var(--theme-body,#172033); }
 [data-theme-button]:disabled { opacity:.55; cursor:not-allowed; }
-[data-theme-surface-level] [class~="text-white"]:not(button):not(a) { color:var(--theme-surface-current-text,#0f172a); }
+/* The Theme Manager keeps editable controls light, with a fixed dark foreground. */
+#theme-controller input:not([type="color"]),#theme-controller select { color:#172033; background-color:#fff; }
+#theme-controller button[class~="bg-white"] { color:#172033; background-color:#fff; }
+[data-theme-surface-level] [class~="text-white"]:not(button):not(a):not([data-theme-foreground="fixed"]) { color:var(--theme-surface-current-text,#0f172a); }
 [data-theme-overlay="true"] { background-color:color-mix(in srgb,var(--theme-overlay,#101820) 65%,transparent); }
 [class~="theme-button"] { background:var(--theme-button,#245b86); color:var(--theme-button-text,#fff); }
 [class~="operational-nav-item-active"] { background:var(--theme-button-menu,var(--theme-navigation-active,#d1d5db)); color:var(--theme-button-menu-text,var(--theme-navigation-active-text,#111827)); }

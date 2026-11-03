@@ -1410,7 +1410,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   All customer inquiries currently have approved estimate PIs.
                 </div>
               ) : (
-                <div className="divide-y divide-slate-100">
+                <div className="space-y-3">
                   {pendingInquiryPis
                     .filter(i => matchesSearch(i.id) || matchesSearch(i.customerName) || matchesSearch(i.customerShopName) || matchesSearch(i.companyName) || matchesSearch(i.city))
                     .map((inq) => {
@@ -1482,7 +1482,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   All active orders currently have valid approved Proforma Invoices.
                 </div>
               ) : (
-                <div className="divide-y divide-slate-100">
+                <div className="space-y-3">
                   {orderPiPendingOrders
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName))
                     .map((order, orderIndex) => {
@@ -1715,7 +1715,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   No orders currently awaiting tax invoices.
                 </div>
               ) : (
-                <div className="divide-y divide-slate-100">
+                <div className="space-y-3">
                   {billingPendingOrders
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName))
                     .map((order, orderIndex) => {
@@ -1742,7 +1742,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                               )}
                             </div>
 
-                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200/60 font-medium">
+                            <div data-theme-surface-level="3" className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200/60 font-medium">
                               <div>Source: <strong className="text-slate-900">{order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD' ? 'SKD Line (Packing)' : 'Production Line (QC)'}</strong></div>
                               <div>Ready Stock: <strong className="text-blue-700">{order.readyStockQty || 0}</strong></div>
                               <div>Produced: <strong className="text-purple-700">{order.producedQty || 0}</strong></div>
@@ -2194,7 +2194,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   No shipments currently in dispatch transit.
                 </div>
               ) : (
-                <div className="divide-y divide-slate-100">
+                <div className="space-y-3">
                   {dispatchOrders
                     .filter(o => activeNavTab === 'delivery_with_bill' ? Boolean(o.invoiceNumber) : !o.invoiceNumber)
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.invoiceNumber))
