@@ -1,11 +1,13 @@
-import React, { createContext, ReactNode, useContext, useLayoutEffect, useMemo, useState } from 'react';
+import React, { createContext, ReactNode, useContext, useLayoutEffect, useMemo, useState, useEffect } from 'react';
 import { useCatalogue } from '../context/CatalogueContext';
-import { DEFAULT_THEME_CONFIG, ensureTextContrast, normalizeThemeConfig, resolveThemeScope, surfaceTextColor, themeLinkColor, ThemeConfig, ThemeScopeId } from './themeConfig';
+import { DEFAULT_THEME_CONFIG, ensureTextContrast, normalizeThemeConfig, resolveThemeScope, surfaceTextColor, themeLinkColor, ThemeConfig, ThemeScopeId, THEME_PRESETS } from './themeConfig';
 
 interface ThemeContextValue {
   activeTheme: ThemeConfig;
   previewTheme: (theme: ThemeConfig | null) => void;
   clearPreview: () => void;
+  dashboardPresets: Partial<Record<ThemeScopeId,string>>;
+  selectDashboardPreset: (scope:ThemeScopeId,presetId:string)=>void;
 }
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
@@ -126,17 +128,19 @@ function applyValues(element: HTMLElement, values: Record<string, string>) {
   Object.entries(values).forEach(([key, value]) => element.style.setProperty(key, value));
 }
 
-function applyExplicitThemeScopes(root: HTMLElement, theme: ThemeConfig) {
+function applyExplicitThemeScopes(root: HTMLElement, theme: ThemeConfig, dashboardPresets: Partial<Record<ThemeScopeId,string>>) {
   root.querySelectorAll<HTMLElement>('[data-theme-scope]').forEach(element => {
     const scope = element.dataset.themeScope as ThemeScopeId | undefined;
     if (!scope) return;
-    applyValues(element, cssThemeValues(resolveThemeScope(theme, scope)));
+    applyValues(element, cssThemeValues(resolveThemeScope(theme, scope, dashboardPresets[scope])));
   });
 }
 
 export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { settings, settingsLoaded, settingsRemoteLoaded } = useCatalogue();
   const [preview, setPreview] = useState<ThemeConfig | null>(null);
+  const [dashboardPresets,setDashboardPresets]=useState<Partial<Record<ThemeScopeId,string>>>(()=>{try{return JSON.parse(localStorage.getItem('hoc-dashboard-theme-presets')||'{}')}catch{return {}}});
+  useEffect(()=>{try{localStorage.setItem('hoc-dashboard-theme-presets',JSON.stringify(dashboardPresets))}catch{}},[dashboardPresets]);
   const activeTheme = useMemo(() => settingsRemoteLoaded ? normalizeThemeConfig(settings.themeConfig || DEFAULT_THEME_CONFIG) : DEFAULT_THEME_CONFIG, [settings.themeConfig, settingsRemoteLoaded]);
   const resolvedTheme = preview || activeTheme;
 
@@ -148,7 +152,7 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     html.dataset.themePreset = resolvedTheme.presetId;
     html.dataset.themeVersion = String(resolvedTheme.version);
     const appRoot = document.getElementById('root');
-    if (appRoot instanceof HTMLElement) applyExplicitThemeScopes(appRoot, resolvedTheme);
+    if (appRoot instanceof HTMLElement) applyExplicitThemeScopes(appRoot, resolvedTheme, dashboardPresets);
     html.dataset.themeReady = 'true';
     let scheduled = false;
     const observer = appRoot && typeof MutationObserver !== 'undefined' ? new MutationObserver(() => {
@@ -161,16 +165,28 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     }) : null;
     if (appRoot) observer?.observe(appRoot, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-theme-scope'] });
     return () => observer?.disconnect();
-  }, [resolvedTheme, settingsLoaded, settingsRemoteLoaded]);
+  }, [resolvedTheme, settingsLoaded, settingsRemoteLoaded, dashboardPresets]);
 
   const value = useMemo<ThemeContextValue>(() => ({
     activeTheme,
     previewTheme: theme => setPreview(theme ? normalizeThemeConfig(theme) : null),
     clearPreview: () => setPreview(null),
-  }), [activeTheme]);
+    dashboardPresets,
+    selectDashboardPreset:(scope,presetId)=>setDashboardPresets(current=>({...current,[scope]:presetId||undefined})),
+  }), [activeTheme,dashboardPresets]);
 
   if (!settingsLoaded || !settingsRemoteLoaded) return null;
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  return <ThemeContext.Provider value={value}>{children}<DashboardThemePicker /></ThemeContext.Provider>;
+};
+
+
+const SCOPE_LABELS:Record<ThemeScopeId,string>={public:'Website',admin:'Admin',accounting:'Accounting',salesRep:'Sales Representative',salesHead:'Sales Head',customer:'Customer',factory:'Factory Head',production:'Production',storeKeeper:'Store Keeper',pcbMountingParty:'PCB Mounting'};
+const DashboardThemePicker:React.FC=()=>{
+  const {activeTheme,dashboardPresets,selectDashboardPreset}=useThemeController();
+  const [scope,setScope]=useState<ThemeScopeId|null>(null);
+  useEffect(()=>{const read=()=>{const node=document.querySelector<HTMLElement>('[data-theme-scope]');const next=node?.dataset.themeScope as ThemeScopeId|undefined;setScope(next&&next!=='public'?next:null)};read();const observer=new MutationObserver(read);observer.observe(document.getElementById('root')||document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-theme-scope']});return()=>observer.disconnect()},[]);
+  if(!scope)return null;
+  return <label className="fixed bottom-3 left-3 z-[110] flex items-center gap-2 rounded-lg border border-slate-300 bg-white/95 px-2.5 py-2 text-xs font-bold text-slate-800 shadow-lg"><span>{SCOPE_LABELS[scope]} theme</span><select aria-label={SCOPE_LABELS[scope]+' theme'} className="max-w-36 rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900" value={dashboardPresets[scope]||activeTheme.presetId} onChange={event=>selectDashboardPreset(scope,event.target.value)}>{THEME_PRESETS.map(preset=><option key={preset.presetId} value={preset.presetId}>{preset.name}</option>)}</select></label>;
 };
 
 export function useThemeController(): ThemeContextValue {
