@@ -8,7 +8,6 @@ import { getOrderPartyDisplayName } from '../src/utils/orderNotificationUtils';
 import { isAccountingBillingPendingOrder } from '../src/utils/accountingBillingQueue';
 import { hasDuplicateInquiryRecord } from '../src/utils/inquiryDuplicateUtils';
 import { deleteFromR2ByKey, isR2Url } from './r2Storage';
-import { deleteOrderFromMySQL, isMySQLConfigured } from './mysqlAdapter';
 import { resolveHostingerPersistentUploadsDir } from './uploadStorageUtils';
 import { isOrderCancelled } from '../src/utils/universalOrderItemUtils';
 import { verifiedStockJvItems } from '../src/utils/stockJvUtils';
@@ -59,6 +58,8 @@ import {
 import { syncDocToFirestore, deleteDocFromFirestore } from './firestoreSync';
 import { 
   deleteEnquiryFromMySQL,
+  deleteOrderFromMySQL,
+  isMySQLConfigured,
   searchOrderItemSuggestions,
   saveOrderItemSuggestions,
   listOrderItemSuggestions,
@@ -14265,13 +14266,15 @@ const oldName = order.responsibleMemberName || 'unassigned';
           }
         }
       }
+      deleted.auditLogs += linkedAuditRemoved;
+      deleted.notifications += linkedNotificationsRemoved;
       if (categories.includes('auditLogs') && Array.isArray(db.auditLogs)) {
         const before = db.auditLogs.length;
         db.auditLogs = db.auditLogs.filter((row: any) => {
           const time = row?.timestamp ? new Date(row.timestamp).getTime() : 0;
           return !time || time >= cutoffTime;
         });
-        deleted.auditLogs += linkedAuditRemoved + before - db.auditLogs.length;
+        deleted.auditLogs += before - db.auditLogs.length;
       }
       if (categories.includes('notifications') && Array.isArray(db.notifications)) {
         const before = db.notifications.length;
@@ -14279,7 +14282,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
           const time = row?.createdAt ? new Date(row.createdAt).getTime() : 0;
           return !time || time >= cutoffTime;
         });
-        deleted.notifications += linkedNotificationsRemoved + before - db.notifications.length;
+        deleted.notifications += before - db.notifications.length;
       }
       if (categories.includes('notifications') && Array.isArray(db.settings?.dashboardAlerts)) {
         const before = db.settings.dashboardAlerts.length;
