@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, ChevronDown, RotateCcw, Save, X } from 'lucide-react';
+import { Check, RotateCcw, Save, X } from 'lucide-react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { useThemeController } from '../../theme/ThemeProvider';
 import { DEFAULT_THEME_CONFIG, ensureTextContrast, hasThemeAaContrast, isValidThemeConfig, normalizeThemeConfig, readableTextColor, resolveThemeScope, THEME_PRESETS, THEME_SCOPES, ThemeColorConfig, ThemeConfig, ThemeScopeId, ThemeSurfaceConfig } from '../../theme/themeConfig';
@@ -43,7 +43,6 @@ export const ThemeController: React.FC = () => {
   const {activeTheme,previewTheme,clearPreview}=useThemeController();
   const [draft,setDraft]=useState<ThemeConfig>(()=>cloneTheme(activeTheme));
   const [dirty,setDirty]=useState(false);
-  const [open,setOpen]=useState(false);
   const [presetMenu,setPresetMenu]=useState(false);
   const [scope,setScope]=useState<'global'|ThemeScopeId>('global');
   const [element,setElement]=useState<ElementId>('canvas');
@@ -54,7 +53,7 @@ export const ThemeController: React.FC = () => {
   const [inheritScope,setInheritScope]=useState(true);
 
   useEffect(()=>{if(!dirty)setDraft(cloneTheme(activeTheme));},[activeTheme,dirty]);
-  useEffect(()=>{if(!open){clearPreview();return;}previewTheme(draft);return()=>clearPreview();},[draft,open,previewTheme,clearPreview]);
+  useEffect(()=>{previewTheme(draft);return()=>clearPreview();},[draft,previewTheme,clearPreview]);
   useEffect(()=>{if(scope==='global'){setInheritScope(true);return;}setInheritScope(draft.scopeOverrides[scope]?.inherit??true);},[scope,draft.scopeOverrides]);
 
   const effectiveTheme=useMemo(()=>scope==='global'?draft:resolveThemeScope(draft,scope),[draft,scope]);
@@ -73,7 +72,7 @@ export const ThemeController: React.FC = () => {
   };
   const patchColors=(patch:Partial<ThemeColorConfig>)=>{const values=patch.accent&&!patch.link?{...patch,link:patch.accent}:patch;edit(scope==='global'?{...draft,colors:{...effectiveTheme.colors,...values}}:updateOverride(draft,scope,{colors:values}));};
   const selectPreset=(preset:ThemeConfig)=>{const saved=draft.presetLibrary?.[preset.presetId];const selected=saved?{...draft,...saved}:cloneTheme(preset);edit({...selected,presetLibrary:draft.presetLibrary,scopeOverrides:draft.scopeOverrides});};
-  const cancel=()=>{setDraft(cloneTheme(activeTheme));setDirty(false);setError('');setMessage('Preview discarded.');setOpen(false);clearPreview();};
+  const cancel=()=>{setDraft(cloneTheme(activeTheme));setDirty(false);setError('');setMessage('Preview discarded.');clearPreview();};
   const saveAsCustom=()=>edit({...draft,presetId:'custom',basePresetId:draft.basePresetId||draft.presetId,name:draft.presetId==='custom'?draft.name:`${draft.name} Custom`.slice(0,80)});
   const resetElement=()=>{
     if(scope!=='global'){edit(clearOverrideElement(draft,scope,element,button));return;}
@@ -102,8 +101,8 @@ export const ThemeController: React.FC = () => {
   const previewText=surface?(surface.textMode==='auto'?readableTextColor(surface.background):surface.textColor):element==='canvas'?effectiveTheme.colors.pageText:effectiveTheme.surfaces[1].textColor;
   const warning=!hasThemeAaContrast(effectiveTheme);
 
-  return <details id="theme-controller" data-theme-surface-level="2" className="theme-controller rounded-xl border border-slate-300 bg-white p-3 text-slate-900 shadow-sm sm:p-4" onToggle={e=>setOpen(e.currentTarget.open)}>
-    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-black">Theme Manager <span className="text-xs font-semibold text-slate-500">{activeTheme.name} · 20 business presets</span></summary>
+  return <section id="theme-controller" data-theme-surface-level="2" className="theme-controller rounded-xl border border-slate-300 bg-white p-3 text-slate-900 shadow-sm sm:p-4" aria-labelledby="theme-controller-title">
+    <h2 id="theme-controller-title" className="flex items-center justify-between gap-3 text-sm font-black">Theme Manager <span className="text-xs font-semibold text-slate-500">{activeTheme.name} · 20 business presets</span></h2>
     <div className="mt-3 space-y-3">
       <div className="grid items-end gap-2 sm:grid-cols-[minmax(220px,1.4fr)_minmax(150px,1fr)_minmax(145px,1fr)_auto]">
         <div className="relative min-w-0">
@@ -117,7 +116,7 @@ export const ThemeController: React.FC = () => {
       </div>
 
       {scope!=='global'&&<label className="flex items-center gap-2 text-xs font-semibold text-slate-600"><input type="checkbox" checked={inheritScope} onChange={e=>setScopeInheritance(e.target.checked)}/>Inherit global theme for {THEME_SCOPES.find(x=>x.id===scope)?.label}</label>}
-      {open&&<div data-theme-surface-level="3" className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+      <div data-theme-surface-level="3" className="rounded-lg border border-slate-200 bg-slate-50 p-3">
         <div className="grid gap-x-5 gap-y-2 md:grid-cols-2">
           {element==='canvas'&&<><OptionField label="Background" value={effectiveTheme.canvas.mode} options={[["solid","Solid"],["gradient","Gradient"]]} onChange={v=>patchCanvas({mode:v as ThemeConfig['canvas']['mode']})}/><ColorField label="Start color" value={effectiveTheme.canvas.color} onChange={v=>patchCanvas({color:v})}/>{effectiveTheme.canvas.mode==='gradient'&&<ColorField label="End color" value={effectiveTheme.canvas.gradientTo} onChange={v=>patchCanvas({gradientTo:v})}/>}<NumberField label="Gradient angle" value={effectiveTheme.canvas.angle} min={0} max={360} onChange={v=>patchCanvas({angle:v})}/><OptionField label="Ambience" value={effectiveTheme.canvas.ambience} options={[["none","None"],["soft","Soft"],["glow","Glow"]]} onChange={v=>patchCanvas({ambience:v as ThemeConfig['canvas']['ambience']})}/><ColorField label="Ambience color" value={effectiveTheme.canvas.ambienceColor} onChange={v=>patchCanvas({ambienceColor:v})}/><NumberField label="Ambience strength (%)" value={Math.round(effectiveTheme.canvas.ambienceOpacity*100)} min={0} max={30} onChange={v=>patchCanvas({ambienceOpacity:v/100})}/></>}
           {surface&&<><ColorField label="Background" value={surface.background} onChange={v=>patchSurface(surfaceIndex,{background:v})}/><OptionField label="Foreground" value={surface.textMode} options={[["auto","Automatic AA readable"],["manual","Manual override"]]} onChange={v=>patchSurface(surfaceIndex,{textMode:v as ThemeSurfaceConfig['textMode']})}/>{surface.textMode==='manual'&&<ColorField label="Text color" value={surface.textColor} onChange={v=>patchSurface(surfaceIndex,{textColor:v})}/>}<OptionField label="Ambience" value={surface.ambience} options={[["none","None"],["soft","Soft"],["glow","Glow"]]} onChange={v=>patchSurface(surfaceIndex,{ambience:v as ThemeSurfaceConfig['ambience']})}/><ColorField label="Ambience color" value={surface.ambienceColor} onChange={v=>patchSurface(surfaceIndex,{ambienceColor:v})}/><NumberField label="Ambience strength (%)" value={Math.round(surface.ambienceOpacity*100)} min={0} max={30} onChange={v=>patchSurface(surfaceIndex,{ambienceOpacity:v/100})}/><label className="flex items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" checked={surface.borderEnabled} onChange={e=>patchSurface(surfaceIndex,{borderEnabled:e.target.checked})}/>Border on</label><ColorField label="Border color" value={surface.borderColor} onChange={v=>patchSurface(surfaceIndex,{borderColor:v})}/><NumberField label="Border width (px)" value={surface.borderWidth} min={0} max={8} onChange={v=>patchSurface(surfaceIndex,{borderWidth:v})}/><OptionField label="Border style" value={surface.borderStyle} options={[["solid","Solid"],["dashed","Dashed"],["dotted","Dotted"]]} onChange={v=>patchSurface(surfaceIndex,{borderStyle:v as ThemeSurfaceConfig['borderStyle']})}/><NumberField label="Radius (px)" value={surface.radius} min={0} max={40} onChange={v=>patchSurface(surfaceIndex,{radius:v})}/><NumberField label="Shadow / elevation (0–5)" value={surface.shadow} min={0} max={5} onChange={v=>patchSurface(surfaceIndex,{shadow:v})}/><ColorField label="Shadow color" value={surface.shadowColor} onChange={v=>patchSurface(surfaceIndex,{shadowColor:v})}/><NumberField label="Shadow strength (%)" value={Math.round(surface.shadowOpacity*100)} min={0} max={50} onChange={v=>patchSurface(surfaceIndex,{shadowOpacity:v/100})}/></>}
@@ -128,9 +127,9 @@ export const ThemeController: React.FC = () => {
           <div className="flex flex-wrap gap-1.5"><button type="button" onClick={resetElement} className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-[11px] font-bold"><RotateCcw className="h-3.5 w-3.5"/>Reset element</button></div>
         </div>
         {warning&&<p role="alert" className="mt-2 rounded-md bg-amber-50 px-2 py-1.5 text-[11px] font-semibold text-amber-950">Contrast warning: adjust manual text or button foregrounds to reach 4.5:1.</p>}
-      </div>}
+      </div>
       {(message||error)&&<div role={error?'alert':'status'} className={`rounded-md px-2.5 py-2 text-xs font-semibold ${error?'bg-rose-100 text-rose-900':'bg-emerald-100 text-emerald-900'}`}>{error||message}</div>}
       <div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={cancel} disabled={!dirty||saving} className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold disabled:opacity-50"><X className="h-3.5 w-3.5"/>Cancel / Discard</button><button type="button" onClick={()=>void save()} disabled={!dirty||saving} className="inline-flex items-center gap-1 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"><Save className="h-3.5 w-3.5"/>{saving?'Saving…':'Apply / Save globally'}</button>{!dirty&&<span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800"><Check className="h-3.5 w-3.5"/>Saved</span>}</div>
     </div>
-  </details>;
+  </section>;
 };
