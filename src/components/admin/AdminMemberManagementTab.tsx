@@ -614,27 +614,25 @@ export const AdminMemberManagementTab: React.FC = () => {
                 color: 'var(--theme-button-text, #ffffff)',
                 borderColor: 'var(--theme-accent, #d99019)',
                 boxShadow: '0 0 0 2px var(--theme-accent, #d99019)',
-                minHeight: 104
-              } : { minHeight: 104 }}
-              className={`w-full p-3 rounded-2xl border transition-all cursor-pointer select-none text-left flex flex-col justify-between ${
+                minHeight: 52
+              } : { minHeight: 52 }}
+              className={`w-full p-2 rounded-xl border transition-all cursor-pointer select-none text-left flex items-center gap-2 ${
                 isSelected ? 'shadow-xs' : 'bg-white border-slate-200 hover:border-slate-300'
               }`}
             >
-              <div className="flex items-center justify-between">
-                <Icon className={`w-4 h-4 ${isSelected ? 'text-current' : 'text-slate-500'}`} />
-                <span
-                  className={`text-xs font-black px-1.5 py-0.5 rounded ${isSelected ? '' : 'bg-slate-100 text-slate-700'}`}
-                  style={isSelected ? {
-                    backgroundColor: 'var(--theme-button-text, #ffffff)',
-                    color: 'var(--theme-button, #245b86)'
-                  } : undefined}
-                >
-                  {count}
-                </span>
-              </div>
-              <h4 className="text-sm font-bold mt-2 leading-snug whitespace-normal break-words">
+              <Icon className={`w-4 h-4 shrink-0 ${isSelected ? 'text-current' : 'text-slate-500'}`} />
+              <h4 className="min-w-0 flex-1 text-[15px] font-bold leading-tight whitespace-normal break-words">
                 {info.label}
               </h4>
+              <span
+                className={`shrink-0 text-xs font-black px-1.5 py-0.5 rounded ${isSelected ? '' : 'bg-slate-100 text-slate-700'}`}
+                style={isSelected ? {
+                  backgroundColor: 'var(--theme-button-text, #ffffff)',
+                  color: 'var(--theme-button, #245b86)'
+                } : undefined}
+              >
+                {count}
+              </span>
             </button>
           );
         })}
