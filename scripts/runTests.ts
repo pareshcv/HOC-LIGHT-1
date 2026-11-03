@@ -1713,6 +1713,7 @@ tests.push({
     const controllerSource = fs.readFileSync(path.join(process.cwd(), 'src/pages/admin/ThemeController.tsx'), 'utf8');
     const adminHeaderSource = fs.readFileSync(path.join(process.cwd(), 'src/pages/admin/AdminQuickControls.tsx'), 'utf8');
     const accountingSource = fs.readFileSync(path.join(process.cwd(), 'src/pages/AccountingDashboardPage.tsx'), 'utf8');
+    const orderHistorySource = fs.readFileSync(path.join(process.cwd(), 'src/pages/OrderDetailHistoryPage.tsx'), 'utf8');
     const themeCss = fs.readFileSync(path.join(process.cwd(), 'src/index.css'), 'utf8');
     assert.match(controllerSource, /<details id="theme-controller" data-theme-surface-level="2"/);
     assert.match(controllerSource, /data-theme-surface-level="3" className="rounded-lg border border-slate-200 bg-slate-50/);
@@ -1731,11 +1732,15 @@ tests.push({
     assert.match(themeCss, /#customer-dashboard-layout/);
     assert.match(themeCss, /#sales-head-dashboard/);
     assert.match(themeCss, /#universal-order-search-page/);
+    assert.match(themeCss, /#order-detail-history-page/);
+    assert.match(orderHistorySource, /id="order-detail-history-page"/);
     assert.match(themeCss, /\[data-theme-surface-level="1"\]/);
     assert.match(themeCss, /\[data-theme-surface-level="5"\]/);
     assert.match(themeCss, /--theme-table-alt-body/);
     assert(themeCss.includes('tbody tr:nth-child(even):not([class*="bg-"])'));
     assert(themeCss.includes('[class~="bg-slate-100"][class~="text-white"]'));
+    assert(themeCss.includes('[class~="bg-white/95"]'));
+    assert(themeCss.includes('[class~="bg-slate-200"]'));
     assert.match(themeCss, /tbody tr:nth-child\(even\):not\(\[class\*="bg-"\]\)/);
     assert.match(themeCss, /--theme-surface-current-text:#172033/);
     assert.equal((accountingSource.match(/<div className="space-y-3">/g) || []).length >= 4, true);
