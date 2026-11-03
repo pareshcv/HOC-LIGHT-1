@@ -280,7 +280,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
   return (
     <div id="universal-order-search-page" className="min-h-screen bg-slate-100 flex flex-col font-sans pb-16">
       {/* Top Header Navigation Bar */}
-      <header className="bg-slate-950 text-white border-b border-slate-800 sticky top-0 z-40 px-1.5 sm:px-6 py-3">
+      <header data-theme-navigation className="bg-slate-950 text-white border-b border-slate-800 sticky top-0 z-40 px-1.5 sm:px-6 py-3">
         <div className="w-full flex items-center justify-between gap-3">
           
           {/* Left: Back Button & Title */}
@@ -301,7 +301,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                 <DynamicBrandLogo type="hoc" className="h-4 w-auto max-w-[70px]" />
               </div>
               <div>
-                <h1 className="text-sm sm:text-base font-black text-white flex items-center gap-1.5">
+                <h1 data-theme-foreground="navigation" className="text-sm sm:text-base font-black text-white flex items-center gap-1.5">
                   <Search className="w-4 h-4 text-amber-400" />
                   Universal Order Search
                 </h1>
