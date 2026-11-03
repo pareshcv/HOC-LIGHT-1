@@ -7969,6 +7969,35 @@ const oldName = order.responsibleMemberName || 'unassigned';
     appendWorkflowInstruction(order, factoryInstructions, 'FACTORY_ROUTING', 'Factory / delivery instructions', updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
     appendWorkflowInstruction(order, piInstructions, 'ORDER_PI', 'Order PI instructions', updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
     appendWorkflowInstruction(order, notes, 'ORDER_EDIT', 'Order edit instructions', updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
+
+    // A line rejection is still an order modification and must reach the
+    // operating dashboard even while the order is waiting for factory routing.
+    const division = order.factoryDivision || 'PRODUCTION_LINE';
+    const targetRole = division === 'RAW_MATERIAL' ? 'STORE_KEEPER_WAREHOUSE' : 'PRODUCTION_TEAM';
+    const targetDepartmentName = division === 'RAW_MATERIAL' ? 'Storehouse / Storekeeper' : 'Production Line';
+    if (!db.settings) db.settings = {};
+    if (!db.settings.dashboardAlerts) db.settings.dashboardAlerts = [];
+    const orderNumber = order.masterOrderId || order.id;
+    db.settings.dashboardAlerts.push({
+      id: `alert-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+      eventType: 'ORDER_MODIFIED',
+      orderId: order.id,
+      message: `Changes to Order #${orderNumber}`,
+      division,
+      targetDepartment: targetDepartmentName,
+      updatedBy: updatedBy || 'Sales Rep',
+      updatedByRole: 'SALES_REPRESENTATIVE',
+      recipientIds: (db.members || []).filter((member: any) => member.status !== 'inactive' && member.role === targetRole).map((member: any) => String(member.id)),
+      createdAt: new Date().toISOString(),
+      acknowledgedBy: []
+    });
+    const notificationMessage = `Order #${orderNumber} was modified before factory acceptance. Review the updated line items.`;
+    for (const member of (db.members || []).filter((candidate: any) => candidate.status !== 'inactive' && candidate.role === targetRole)) {
+      addUserNotification(db, String(member.id), member.role, 'Order items modified', notificationMessage, {
+        type: 'order', masterOrderId: orderNumber,
+        customerShopName: order.customerShopName, customerName: order.customerName
+      });
+    }
     saveDatabase(db);
 
     return res.json({ success: true, order });
