@@ -1717,6 +1717,7 @@ tests.push({
     const themeCss = fs.readFileSync(path.join(process.cwd(), 'src/index.css'), 'utf8');
     const themeProviderSource = fs.readFileSync(path.join(process.cwd(), 'src/theme/ThemeProvider.tsx'), 'utf8');
     const pipelineCardsSource = fs.readFileSync(path.join(process.cwd(), 'src/components/dashboard/PipelineDistributionCards.tsx'), 'utf8');
+    const stageTabsSource = fs.readFileSync(path.join(process.cwd(), 'src/components/dashboard/PipelineStageTabs.tsx'), 'utf8');
     assert.match(controllerSource, /<details id="theme-controller" data-theme-surface-level="2"/);
     assert.match(controllerSource, /data-theme-surface-level="3" className="rounded-lg border border-slate-200 bg-slate-50/);
     assert.match(controllerSource, /data-theme-surface-level="3" role="listbox"/);
