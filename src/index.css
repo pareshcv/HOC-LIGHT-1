@@ -263,9 +263,9 @@ dialog,[role="dialog"] { color:var(--theme-surface-text-1,#172033); }
 :where([role="tab"][aria-selected="true"],[aria-pressed="true"],[data-selected="true"]) {
   background-color:var(--theme-button-menu,#d99112) !important;
   color:var(--theme-button-menu-text,#211a0b) !important;
-  border-color:var(--theme-button-menu,#d99112) !important;
-  outline:2px solid color-mix(in srgb,var(--theme-accent,#d99112) 58%,transparent);
-  outline-offset:1px;
+  border-color:var(--theme-card-border-color,var(--theme-button-menu,#d99112)) !important;
+  outline:none;
+  box-shadow:inset 0 0 0 2px var(--theme-accent,#d99112) !important;
 }
 :where([role="tab"][aria-selected="true"],[aria-pressed="true"],[data-selected="true"]) :where([class*="rounded-full"]) {
   background-color:var(--theme-button-menu-hover,var(--theme-button-menu,#b8750b)) !important;
@@ -449,4 +449,20 @@ button, a, input, select, textarea {
 [data-theme-scope="admin"] aside .operational-nav-item-inactive:hover {
   background-color: var(--theme-navigation, #0b1220);
   color: var(--theme-navigation-text, #f8fafc);
+}
+
+
+/* Dashboard cards share one theme-controlled border; nested surfaces still use their depth colors. */
+:where([data-theme-surface-level="1"],[data-theme-surface-level="2"],[data-theme-surface-level="3"],[data-theme-surface-level="4"],[data-theme-surface-level="5"],[data-order-id],[id^="order-card-"],.accounting-card-neutral) {
+  border-color:var(--theme-card-border-color,var(--theme-surface-border-2,#cbd5e1)) !important;
+  border-width:var(--theme-card-border-width,var(--theme-surface-border-width-2,1px)) !important;
+  border-style:var(--theme-card-border-style,var(--theme-surface-border-style-2,solid)) !important;
+}
+:where(.accounting-card-neutral) {
+  background-color:var(--theme-surface-2,#e2e8f0) !important;
+  color:var(--theme-surface-text-2,#172033) !important;
+  --theme-surface-current-text:var(--theme-surface-text-2,#172033);
+  --theme-heading:var(--theme-surface-heading-2,#172033);
+  --theme-body:var(--theme-surface-body-2,#1f2937);
+  --theme-muted:var(--theme-surface-muted-2,#475569);
 }
