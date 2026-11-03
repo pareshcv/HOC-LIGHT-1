@@ -160,7 +160,7 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       scheduled = true;
       requestAnimationFrame(() => {
         scheduled = false;
-        if (appRoot.isConnected) applyExplicitThemeScopes(appRoot, resolvedTheme);
+        if (appRoot.isConnected) applyExplicitThemeScopes(appRoot, resolvedTheme, dashboardPresets);
       });
     }) : null;
     if (appRoot) observer?.observe(appRoot, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-theme-scope'] });
