@@ -146,14 +146,14 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
   // If embedded in Admin Panel: render clean content without duplicate top bar
   if (embeddedInAdmin) {
     return (
-      <div id="operational-dashboard-layout" className="w-full font-sans">
+      <div id="operational-dashboard-layout" data-accounting-dashboard={departmentCode === 'HOC-ACC-101' ? 'true' : undefined} className="w-full font-sans">
         {dashboardContent}
       </div>
     );
   }
 
   return (
-    <div id="operational-dashboard-layout" className="min-h-screen md:h-dvh md:overflow-hidden bg-slate-100 flex flex-col md:flex-row font-sans">
+    <div id="operational-dashboard-layout" data-accounting-dashboard={departmentCode === 'HOC-ACC-101' ? 'true' : undefined} className="min-h-screen md:h-dvh md:overflow-hidden bg-slate-100 flex flex-col md:flex-row font-sans">
       {/* Mobile Top Header */}
       <div className="md:hidden bg-slate-950 text-white p-3 flex items-center justify-between border-b border-slate-800 sticky top-0 z-30">
         <div className="flex items-center gap-2">
