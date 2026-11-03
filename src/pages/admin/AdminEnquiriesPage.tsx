@@ -315,7 +315,7 @@ export const AdminEnquiriesPage: React.FC = () => {
                   data-theme-button="delete" className="px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs group"
                   title="Delete this enquiry directly"
                 >
-                  <Trash2 className="w-3.5 h-3.5 text-rose-500 group-hover:text-white transition-colors" />
+                  <Trash2 className="w-3.5 h-3.5 shrink-0" />
                   <span>Delete</span>
                 </button>
               </div>
