@@ -9450,7 +9450,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
 
     const posted = (db.stockJvRecords || []).find((r: any) => (r.orderId === order.id || r.masterOrderId === (order.masterOrderId || order.id)) && r.recordType !== 'FINISHED_STOCK_CHANGE' && r.postedBy !== 'Store Keeper Pending');
-    if (posted || order.stockJournalStatus === 'POSTED') return res.status(409).json({ error: 'Stock JV is already posted. Historical ledger rows are retained.' });
+    const isStockJournalRevision = Boolean((order as any).stockJournalReviewRequired);
+    if ((posted || order.stockJournalStatus === 'POSTED') && !isStockJournalRevision) return res.status(409).json({ error: 'Stock JV is already posted. Historical ledger rows are retained.' });
 
     const jvRef = jvNumber || `JV-${Date.now().toString().slice(-6)}`;
     const now = new Date();
@@ -9499,6 +9500,14 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
     order.stockJournalStatus = 'POSTED';
     order.lastJvNumber = jvRef;
+    (order as any).stockJournalReviewRequired = false;
+    (order as any).stockJournalReviewRequiredAt = undefined;
+    (order as any).stockJournalReviewReason = undefined;
+    if (!(order as any).billingReviewRequired && !['PI_REVISION_REQUIRED', 'PI_REJECTED'].includes(String(order.piStatus || '').toUpperCase())) {
+      (order as any).accountingReviewNotice = undefined;
+      (order as any).accountingReviewRequiredAt = undefined;
+      (order as any).accountingReviewRequiredBy = undefined;
+    }
 
     appendOrderAudit(
       order,
