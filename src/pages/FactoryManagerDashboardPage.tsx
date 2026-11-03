@@ -718,6 +718,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                   <button
                     key={s.id}
                     onClick={() => preserveProductionStageScroll(() => setActiveProdStage(s.id))}
+                    aria-pressed={isActive}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-all border ${
                       isActive 
                         ? 'bg-slate-900 text-amber-400 font-bold border-slate-900 shadow-xs' 
