@@ -1101,7 +1101,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                           <select
                             value={row.supplyType || ''}
                             onChange={(e) => handleRowChange(row.id, 'supplyType', e.target.value)}
-                            className={`w-full px-2 py-1.5 rounded-lg text-xs uppercase tracking-wider border cursor-pointer transition-colors ${
+                            className={`order-line-control w-full rounded-lg text-xs uppercase tracking-wider border cursor-pointer transition-colors ${
                               row.supplyType === 'Housing'
                                 ? 'bg-amber-50 text-amber-950 border-amber-300 font-black focus:ring-1 focus:ring-amber-500'
                                 : row.supplyType === 'Finish'
@@ -1146,7 +1146,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                             value={row.quantity}
                             onChange={(e) => handleRowChange(row.id, 'quantity', e.target.value)}
                             placeholder="Qty"
-                            className="w-full px-1.5 py-1.5 text-center bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-amber-500"
+                            className="order-line-control w-full px-1.5 text-center rounded-lg border text-xs font-bold focus:outline-hidden focus:ring-1 focus:ring-amber-500"
                           />
                         </div>
 
@@ -1155,7 +1155,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                           <select
                             value={row.unit}
                             onChange={(e) => handleRowChange(row.id, 'unit', e.target.value)}
-                            className="w-full px-1 py-1.5 bg-white border border-slate-300 rounded-lg text-[11px] font-semibold text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-amber-500 cursor-pointer"
+                            className="order-line-control w-full px-1 rounded-lg border text-[11px] font-semibold focus:outline-hidden focus:ring-1 focus:ring-amber-500 cursor-pointer"
                           >
                             {DEFAULT_UNITS.map(u => (
                               <option key={u} value={u}>{u}</option>
@@ -1175,7 +1175,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                               onChange={(e) => handleRowChange(row.id, 'quotedPrice', e.target.value)}
                               placeholder="Price"
                               aria-label={`Quoted price for item ${idx + 1}`}
-                              className="w-full rounded-lg border border-slate-300 bg-white py-1.5 pl-5 pr-1 text-right text-xs font-semibold text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-indigo-500"
+                              className="order-line-control w-full rounded-lg border py-1.5 pl-5 pr-1 text-right text-xs font-semibold focus:outline-hidden focus:ring-1 focus:ring-indigo-500"
                             />
                           </div>
                         )}
