@@ -86,7 +86,6 @@ import { ProformaInvoiceMatrixView } from '../components/dashboard/ProformaInvoi
 import { EnquiryReminderModal } from '../components/EnquiryReminderModal';
 import { FollowupReminderBanner } from '../components/dashboard/FollowupReminderBanner';
 import { NotificationCenter } from '../components/dashboard/NotificationCenter';
-import { DashboardThemePicker } from '../theme/ThemeProvider';
 import { formatOrderReceivedSubtitle } from '../utils/orderNotificationUtils';
 import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, NotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
 import { getAppNavigationSnapshotValue, isAppNavigationState, pushAppNavigationSnapshot, replaceAppNavigationSnapshot } from '../utils/appNavigationHistory';
@@ -1814,7 +1813,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               );
             })}
           </nav>
-          {!isSalesHead && <DashboardThemePicker scope="salesRep" />}
         </div>
 
         {/* Sidebar Footer Controls */}

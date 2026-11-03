@@ -10,7 +10,6 @@ import {
 } from 'lucide-react';
 import { DynamicBrandLogo } from '../logos/DynamicBrandLogo';
 import { NotificationCenter } from './NotificationCenter';
-import { DashboardThemePicker } from '../../theme/ThemeProvider';
 import { isAppNavigationState, pushAppNavigationSnapshot, replaceAppNavigationSnapshot } from '../../utils/appNavigationHistory';
 
 export interface NavItem {
@@ -140,12 +139,6 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
 
   // Keep Accounting's render diagnostics active in both standalone and embedded views.
   // Otherwise a child render failure inside the Admin panel can leave its content area blank.
-  const dashboardThemeScope: Record<string, 'accounting' | 'factory' | 'production' | 'storeKeeper'> = {
-    'HOC-ACC-101': 'accounting',
-    'HOC-FM-101': 'factory',
-    'HOC-PM-101': 'production',
-    'HOC-SK-101': 'storeKeeper',
-  };
   const dashboardContent = enableRenderErrorFallback
     ? <OperationalDashboardContentBoundary key={activeNavTab}>{children}</OperationalDashboardContentBoundary>
     : children;
@@ -294,7 +287,6 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
                 <span>Notifications</span>
               </div>
             </button>
-            {dashboardThemeScope[departmentCode] && <DashboardThemePicker scope={dashboardThemeScope[departmentCode]} />}
           </nav>
         </div>
 
