@@ -3,8 +3,10 @@
 /* Order line controls use one consistent touch height and theme-aware contrast. */
 #root .order-line-control {
   box-sizing: border-box;
-  height: 3rem !important;
-  min-height: 3rem !important;
+  height: 1.5rem !important;
+  min-height: 1.5rem !important;
+  padding-block: 0 !important;
+  line-height: 1rem !important;
 }
 #root input.order-line-control,
 #root select.order-line-control,
