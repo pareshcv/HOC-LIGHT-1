@@ -279,6 +279,14 @@ dialog,[role="dialog"] { color:var(--theme-surface-text-1,#172033); }
 #hoc-lighting-simulator-section { color:var(--theme-body,#172033); }
 #hoc-lighting-simulator-section > div[data-theme-surface-level] { color:var(--theme-surface-current-text,#172033); }
 
+:where(#root) :where([class~="bg-slate-100"][class~="text-white"]):not(button):not([data-theme-surface-level]):not([data-theme-background="brand"]):not([data-theme-background="fixed"]) {
+  --theme-surface-current-text:var(--theme-surface-text-4,#172033);
+  --theme-heading:var(--theme-surface-heading-4,#172033);
+  --theme-body:var(--theme-surface-body-4,#1f2937);
+  --theme-muted:var(--theme-surface-muted-4,#475569);
+  color:var(--theme-surface-text-4,#172033) !important;
+}
+
 .dashboard-card-outline { border-color:var(--theme-surface-current-border,var(--theme-surface-border-2,#cbd5e1)) !important; border-width:var(--theme-surface-current-border-width,1px) !important; border-style:var(--theme-surface-current-border-style,solid) !important; border-radius:var(--theme-surface-current-radius,12px); box-shadow:var(--theme-surface-current-shadow,none); }
 
 /* A single theme token contract keeps order-card borders and depth consistent across dashboards. */
