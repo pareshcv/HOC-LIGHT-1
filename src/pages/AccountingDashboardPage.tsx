@@ -313,6 +313,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [pcbMountingSmdItems, setPcbMountingSmdItems] = useState<any[]>([]);
   const [pendingPcbReturnCount, setPendingPcbReturnCount] = useState(0);
   const [inquiryPiCursor, setInquiryPiCursor] = useState<string | null>(null);
+  const pendingInquiryAutoLoadCursorRef = useRef<string | null | undefined>(undefined);
   const [inquiryPiHasMore, setInquiryPiHasMore] = useState(false);
   const [inquiryPiTotal, setInquiryPiTotal] = useState(0);
   const [inquiryPiPendingTotal, setInquiryPiPendingTotal] = useState(0);
@@ -403,6 +404,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           const data = Array.isArray(payload) ? payload : payload.records || [];
           if (Array.isArray(data)) {
             fetchedInq = data;
+            pendingInquiryAutoLoadCursorRef.current = undefined;
             setInquiryPis(data);
             setInquiryPiCursor(payload.nextCursor || null);
             setInquiryPiHasMore(Boolean(payload.hasMore));
@@ -460,6 +462,27 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       console.warn('Accounting data loading notice:', err);
     } finally {
       if (!isSilent) setLoading(false);
+    }
+  };
+
+  const loadOlderPendingInquiryPis = async () => {
+    if (!inquiryPiHasMore || !inquiryPiCursor || loadingAccountingHistory) return;
+    setLoadingAccountingHistory(true);
+    try {
+      const response = await fetch(`/api/crm/inquiry-pis?limit=50&cursor=${encodeURIComponent(inquiryPiCursor)}&q=${encodeURIComponent(searchQuery.trim())}`);
+      if (!response.ok) return;
+      const payload = await response.json();
+      const page: EnquiryRecord[] = Array.isArray(payload) ? payload : payload.records || [];
+      setInquiryPis(current => [...current, ...page.filter(row => !current.some(existing => existing.id === row.id))]);
+      setInquiryPiCursor(payload.nextCursor || null);
+      setInquiryPiHasMore(Boolean(payload.hasMore));
+      setInquiryPiTotal(Number(payload.totalMatches ?? inquiryPiTotal));
+      setInquiryPiPendingTotal(Number(payload.pendingTotal ?? inquiryPiPendingTotal));
+      setInquiryPiDoneTotal(Number(payload.doneTotal ?? inquiryPiDoneTotal));
+    } catch (error) {
+      console.warn('Unable to load older pending inquiry PI records:', error);
+    } finally {
+      setLoadingAccountingHistory(false);
     }
   };
 
@@ -741,6 +764,16 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       void loadOlderOrders();
     }
   }, [activeNavTab, searchQuery, loadingOlderOrders, hasOlderOrders, olderOrdersCursor, orderPiPendingOrders.length, ordersWithRevisions.length, billingPendingOrders.length, stockJvPendingOrders.length, finishedStockChangePendingOrders.length, accountingOrderCounts.orderPiPending, accountingOrderCounts.piRevisions, accountingOrderCounts.billingPending, accountingOrderCounts.stockJvPending, accountingOrderCounts.finishedStockChangePending, loadOlderOrders]);
+
+
+
+  useEffect(() => {
+    if (activeNavTab !== 'inquiry_pi' || searchQuery.trim() || loadingAccountingHistory || !inquiryPiHasMore || pendingInquiryPis.length >= inquiryPiPendingTotal) return;
+    const cursorKey = inquiryPiCursor || '__initial__';
+    if (pendingInquiryAutoLoadCursorRef.current === cursorKey) return;
+    pendingInquiryAutoLoadCursorRef.current = cursorKey;
+    void loadOlderPendingInquiryPis();
+  }, [activeNavTab, searchQuery, loadingAccountingHistory, inquiryPiHasMore, inquiryPiCursor, pendingInquiryPis.length, inquiryPiPendingTotal, loadOlderPendingInquiryPis]);
 
   const dispatchOrders = allOrdersForQueues.filter(o => 
     !isOrderCancelled(o) && (o.factoryStage === 'dispatch' || o.factoryStage === 'completed' || o.orderStatus === 'dispatched' || o.orderStatus === 'completed')
