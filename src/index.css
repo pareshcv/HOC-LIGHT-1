@@ -73,8 +73,7 @@ button.record-status-inactive:hover { background: #8F1D16; }
 
 /* Normalize neutral cards throughout every dashboard, not only the accounting queues. */
 :where(#admin-layout,#admin-dashboard-page,#operational-dashboard-layout,#customer-dashboard-layout,#rep-layout,#sales-rep-dashboard-main,#mounting-pcb-party-dashboard,#sales-head-dashboard)
-:is(div,section,article,li):is([class*="rounded-xl"],[class*="rounded-2xl"],[class*="rounded-3xl"]):not([data-theme-surface-level])
-:is([class~="bg-white"],[class*="bg-slate-50"],[class*="bg-slate-100"],[class*="bg-gray-50"],[class*="bg-gray-100"]) {
+:is(div,section,article,li):is([class*="rounded-xl"],[class*="rounded-2xl"],[class*="rounded-3xl"]):not([data-theme-surface-level])[class~="bg-white"] {
   --theme-surface-current-text: var(--theme-surface-text-2, #0f172a);
   --theme-heading: var(--theme-surface-heading-2, #172033);
   --theme-body: var(--theme-surface-body-2, #172033);
@@ -83,6 +82,18 @@ button.record-status-inactive:hover { background: #8F1D16; }
   background-color: color-mix(in srgb, var(--theme-surface-2, #e2e8f0) 90%, var(--theme-surface-text-2, #0f172a) 10%);
   color: var(--theme-surface-text-2, #0f172a);
   box-shadow: 0 1px 3px rgb(15 23 42 / 12%), 0 0 0 1px color-mix(in srgb, var(--theme-surface-border-2, #cbd5e1) 72%, transparent);
+}
+:where(#admin-layout,#admin-dashboard-page,#operational-dashboard-layout,#customer-dashboard-layout,#rep-layout,#sales-rep-dashboard-main,#mounting-pcb-party-dashboard,#sales-head-dashboard)
+:is(div,section,article,li):is([class*="rounded-xl"],[class*="rounded-2xl"],[class*="rounded-3xl"]):not([data-theme-surface-level])
+:is([class*="bg-slate-50"],[class*="bg-slate-100"],[class*="bg-gray-50"],[class*="bg-gray-100"]) {
+  --theme-surface-current-text: var(--theme-surface-text-3, #0f172a);
+  --theme-heading: var(--theme-surface-heading-3, #172033);
+  --theme-body: var(--theme-surface-body-3, #172033);
+  --theme-muted: var(--theme-surface-muted-3, #475569);
+  --theme-link: var(--theme-surface-link-3, #245b86);
+  background-color: color-mix(in srgb, var(--theme-surface-3, #f1f5f9) 90%, var(--theme-surface-text-3, #0f172a) 10%);
+  color: var(--theme-surface-text-3, #0f172a);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 10%), 0 0 0 1px color-mix(in srgb, var(--theme-surface-border-3, #cbd5e1) 72%, transparent);
 }
 
 /* Global theme tokens; visual layers are applied only through explicit semantic markers. */
