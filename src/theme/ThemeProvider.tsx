@@ -189,7 +189,8 @@ const DashboardThemePicker:React.FC=()=>{
   const {activeTheme,dashboardPresets,selectDashboardPreset}=useThemeController();
   const [scope,setScope]=useState<ThemeScopeId|null>(null);
   useEffect(()=>{const read=()=>{const node=document.querySelector<HTMLElement>('[data-theme-scope]');const next=node?.dataset.themeScope as ThemeScopeId|undefined;setScope(next&&next!=='public'?next:null)};read();const observer=new MutationObserver(read);observer.observe(document.getElementById('root')||document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-theme-scope']});return()=>observer.disconnect()},[]);
-  if(!scope)return null;
+  // Admin themes are managed centrally in Website Settings; avoid a floating picker covering Sign Out.
+  if(!scope||scope==='admin')return null;
   return <label className="fixed bottom-3 left-3 z-[110] flex items-center gap-2 rounded-lg border border-slate-300 bg-white/95 px-2.5 py-2 text-xs font-bold text-slate-800 shadow-lg"><span>{SCOPE_LABELS[scope]} theme</span><select aria-label={SCOPE_LABELS[scope]+' theme'} className="max-w-36 rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900" value={dashboardPresets[scope]||activeTheme.presetId} onChange={event=>selectDashboardPreset(scope,event.target.value)}>{THEME_PRESETS.map(preset=><option key={preset.presetId} value={preset.presetId}>{preset.name}</option>)}</select></label>;
 };
 
