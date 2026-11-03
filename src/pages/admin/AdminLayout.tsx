@@ -6,7 +6,6 @@ import { getNotificationCategory, getNotificationCategoryForTab, highlightNotifi
 import { AdminQuickControls } from './AdminQuickControls';
 import { useCustomerAuth } from '../../context/CustomerAuthContext';
 import { cssThemeValues, useThemeController } from '../../theme/ThemeProvider';
-import { resolveThemeScope } from '../../theme/themeConfig';
 import { 
   LayoutDashboard, 
   Layers, 
@@ -47,9 +46,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   onExitAdmin
 }) => {
   const { logoutAdmin, enquiries, products } = useCatalogue();
-  const { activeTheme, dashboardPresets } = useThemeController();
+  const { activeTheme } = useThemeController();
   const adminThemeStyle = {
-    ...cssThemeValues(resolveThemeScope(activeTheme, 'admin', dashboardPresets.admin)),
+    ...cssThemeValues(activeTheme),
     background: 'var(--theme-canvas, #68717a)',
     backgroundImage: 'var(--theme-canvas-image, none)',
     color: 'var(--theme-body, #f8fafc)',
