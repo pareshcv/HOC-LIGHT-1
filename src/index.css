@@ -131,6 +131,16 @@ button.record-status-inactive:hover { background: var(--theme-button-danger-hove
   box-shadow:none !important;
   color:inherit;
 }
+/* Also clear dark neutral utility tiles around text and icons. */
+:where(#root) :where(span,label,strong,b,em,small,i)[class*="bg-slate-"]:not([data-theme-background]):not([data-theme-badge]),
+:where(#root) :where(span,label,strong,b,em,small,i)[class*="bg-gray-"]:not([data-theme-background]):not([data-theme-badge]),
+:where(#root) button :where([class*="bg-slate-"],[class*="bg-gray-"]):not([data-theme-background]):not([data-theme-badge]) {
+  background-color:transparent !important;
+  background-image:none !important;
+  box-shadow:none !important;
+  border-color:transparent !important;
+  color:inherit;
+}
 /* Buttons own their fill; nested neutral icon/label wrappers stay transparent. */
 :where(#root) button :where([class~="bg-white"],[class~="bg-white/80"],[class~="bg-white/90"],[class~="bg-white/95"],[class~="bg-slate-50"],[class~="bg-slate-50/30"],[class~="bg-slate-50/50"],[class~="bg-slate-50/60"],[class~="bg-slate-50/70"],[class~="bg-slate-50/80"],[class~="bg-slate-50/90"],[class~="bg-gray-50"],[class~="bg-slate-100"],[class~="bg-slate-100/70"],[class~="bg-slate-100/80"],[class~="bg-slate-100/90"],[class~="bg-gray-100"],[class~="bg-slate-200"],[class~="bg-gray-200"])
 :not([data-theme-background]):not([data-theme-badge]) {
