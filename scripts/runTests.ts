@@ -1717,6 +1717,9 @@ tests.push({
     const themeCss = fs.readFileSync(path.join(process.cwd(), 'src/index.css'), 'utf8');
     const themeProviderSource = fs.readFileSync(path.join(process.cwd(), 'src/theme/ThemeProvider.tsx'), 'utf8');
     const pipelineCardsSource = fs.readFileSync(path.join(process.cwd(), 'src/components/dashboard/PipelineDistributionCards.tsx'), 'utf8');
+    const stageTabsSource = fs.readFileSync(path.join(process.cwd(), 'src/components/dashboard/PipelineStageTabs.tsx'), 'utf8');
+    const factoryDashboardSource = fs.readFileSync(path.join(process.cwd(), 'src/pages/FactoryManagerDashboardPage.tsx'), 'utf8');
+    const storeKeeperSource = fs.readFileSync(path.join(process.cwd(), 'src/pages/StoreKeeperDashboardPage.tsx'), 'utf8');
     assert.match(controllerSource, /<details id="theme-controller" data-theme-surface-level="2"/);
     assert.match(controllerSource, /data-theme-surface-level="3" className="rounded-lg border border-slate-200 bg-slate-50/);
     assert.match(controllerSource, /data-theme-surface-level="3" role="listbox"/);
@@ -1748,6 +1751,14 @@ tests.push({
     assert.equal((accountingSource.match(/<div className="space-y-3">/g) || []).length >= 4, true);
     assert.match(accountingSource, /data-theme-surface-level="3" className="grid grid-cols-2 sm:grid-cols-4/);
     assert.match(themeCss, /accounting-card-neutral/);
+    assert.match(themeCss, /single theme token contract keeps order-card borders/);
+    assert.match(themeCss, /aria-selected=\"true\"/);
+    assert.match(themeCss, /Administrator Dashboard Quick Controls.*theme-navigation/s);
+    assert(themeProviderSource.includes('values[`--theme-surface-${depth}`]'), 'theme provider generates scoped surface tokens for every depth');
+    assert.match(stageTabsSource, /aria-selected={isActive}/);
+    assert.match(factoryDashboardSource, /aria-pressed={runningFloorFilter === 'RAW_MATERIAL'}/);
+    assert.match(storeKeeperSource, /XCircle className=.*text-white/);
+
     assert.match(themeCss, /Global theme contrast audit: light neutral utility surfaces/);
     assert.match(themeCss, /:not\(\[data-theme-surface-level\]\)/);
     assert.match(themeCss, /\.dashboard-card-outline \{ border-color:var\(--theme-surface-current-border/);

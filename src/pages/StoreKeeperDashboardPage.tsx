@@ -1043,7 +1043,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                             className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 font-bold text-xs rounded-xl cursor-pointer flex items-center gap-1.5 active:scale-95 transition-all"
                             title="Reject/Cancel order with Admin approval"
                           >
-                            <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                            <XCircle className="w-3.5 h-3.5 text-white" />
                             <span>Cancel / Reject Order</span>
                           </button>
                         </div>

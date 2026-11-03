@@ -660,6 +660,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
               <button
                 type="button"
                 onClick={() => setRunningFloorFilter('ALL')}
+                aria-pressed={runningFloorFilter === 'ALL'}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all border ${
                   runningFloorFilter === 'ALL'
                     ? 'bg-slate-900 text-amber-400 border-slate-900 shadow-xs'
@@ -671,6 +672,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
               <button
                 type="button"
                 onClick={() => setRunningFloorFilter('PRODUCTION_LINE')}
+                aria-pressed={runningFloorFilter === 'PRODUCTION_LINE'}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all border flex items-center gap-1.5 ${
                   runningFloorFilter === 'PRODUCTION_LINE'
                     ? 'bg-indigo-700 text-white border-indigo-700 shadow-xs'
@@ -683,6 +685,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
               <button
                 type="button"
                 onClick={() => setRunningFloorFilter('RAW_MATERIAL')}
+                aria-pressed={runningFloorFilter === 'RAW_MATERIAL'}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all border flex items-center gap-1.5 ${
                   runningFloorFilter === 'RAW_MATERIAL'
                     ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
@@ -718,6 +721,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                   <button
                     key={s.id}
                     onClick={() => preserveProductionStageScroll(() => setActiveProdStage(s.id))}
+                    aria-pressed={isActive}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-all border ${
                       isActive 
                         ? 'bg-slate-900 text-amber-400 font-bold border-slate-900 shadow-xs' 
