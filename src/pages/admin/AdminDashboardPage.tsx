@@ -1193,16 +1193,16 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         {/* Total Products */}
         <div 
           onClick={() => setActiveTab('products')}
-          data-theme-surface-level="2" className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 cursor-pointer transition-all space-y-2"
+          data-theme-surface-level="2" className="admin-summary-stat-card bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 cursor-pointer transition-all space-y-2"
         >
           <div className="flex items-center justify-between text-slate-400">
-            <span className="text-sm font-bold text-slate-800">Total Products</span>
+            <span data-admin-summary-label className="text-sm font-bold text-slate-800">Total Products</span>
             <Package className="w-5 h-5 text-amber-600" />
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-slate-900">
+          <div data-admin-summary-value className="text-2xl sm:text-3xl font-black text-slate-900">
             {products.length}
           </div>
-          <div className="text-[11px] text-emerald-600 font-medium flex items-center gap-1">
+          <div data-admin-summary-support className="text-[11px] text-emerald-600 font-medium flex items-center gap-1">
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>{activeCount} Active in Catalogue</span>
           </div>
@@ -1211,16 +1211,16 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         {/* Hidden Products */}
         <div 
           onClick={() => setActiveTab('products')}
-          data-theme-surface-level="2" className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 cursor-pointer transition-all space-y-2"
+          data-theme-surface-level="2" className="admin-summary-stat-card bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 cursor-pointer transition-all space-y-2"
         >
           <div className="flex items-center justify-between text-slate-400">
-            <span className="text-sm font-bold text-slate-800">Hidden / Draft</span>
+            <span data-admin-summary-label className="text-sm font-bold text-slate-800">Hidden / Draft</span>
             <AlertCircle className="w-5 h-5 text-slate-400" />
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-slate-900">
+          <div data-admin-summary-value className="text-2xl sm:text-3xl font-black text-slate-900">
             {hiddenCount}
           </div>
-          <div className="text-xs text-slate-700 font-semibold">
+          <div data-admin-summary-support className="text-xs text-slate-700 font-semibold">
             Not visible on public site
           </div>
         </div>
@@ -1228,16 +1228,16 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         {/* Categories */}
         <div 
           onClick={() => setActiveTab('categories')}
-          data-theme-surface-level="2" className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 cursor-pointer transition-all space-y-2"
+          data-theme-surface-level="2" className="admin-summary-stat-card bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 cursor-pointer transition-all space-y-2"
         >
           <div className="flex items-center justify-between text-slate-400">
-            <span className="text-sm font-bold text-slate-800">Categories</span>
+            <span data-admin-summary-label className="text-sm font-bold text-slate-800">Categories</span>
             <Layers className="w-5 h-5 text-blue-600" />
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-slate-900">
+          <div data-admin-summary-value className="text-2xl sm:text-3xl font-black text-slate-900">
             {categories.length}
           </div>
-          <div className="text-[11px] text-blue-600 font-medium">
+          <div data-admin-summary-support className="text-[11px] text-blue-600 font-medium">
             Architectural Lighting Groups
           </div>
         </div>
@@ -1245,16 +1245,16 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         {/* Inquiries */}
         <div 
           onClick={() => setActiveTab('enquiries')}
-          data-theme-surface-level="2" className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 cursor-pointer transition-all space-y-2"
+          data-theme-surface-level="2" className="admin-summary-stat-card bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 cursor-pointer transition-all space-y-2"
         >
           <div className="flex items-center justify-between text-slate-400">
-            <span className="text-sm font-bold text-slate-800">WhatsApp Inquiries</span>
+            <span data-admin-summary-label className="text-sm font-bold text-slate-800">WhatsApp Inquiries</span>
             <MessageSquare className="w-5 h-5 text-emerald-600" />
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-slate-900">
+          <div data-admin-summary-value className="text-2xl sm:text-3xl font-black text-slate-900">
             {totalEnquiries}
           </div>
-          <div className="text-[11px] text-emerald-700 font-medium">
+          <div data-admin-summary-support className="text-[11px] text-emerald-700 font-medium">
             {pendingEnquiries} Pending Follow-up
           </div>
         </div>
@@ -1365,7 +1365,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       {/* Recent Enquiries & Top Products Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Recent WhatsApp Enquiries (7 Cols) */}
-        <div className="lg:col-span-12 bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
+        <div data-theme-surface-level="2" className="admin-recent-enquiries lg:col-span-12 bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <MessageSquare className="w-4 h-4 text-emerald-600" />
@@ -1386,10 +1386,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           ) : (
             <div className="divide-y divide-slate-100 text-xs">
               {recentEnquiries.map((enq) => (
-                <div key={enq.id} className="py-3 flex items-center justify-between gap-3">
+                <div key={enq.id} className="admin-dashboard-enquiry-row py-3 flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-slate-900 truncate">
+                      <span data-admin-enquiry-name className="font-bold text-slate-900 truncate">
                         {enq.customerShopName || enq.shopName || enq.companyName || enq.customerName || enq.createdByName || 'B2B Client'}
                       </span>
                       {enq.customerName && (enq.customerShopName || enq.shopName || enq.companyName) && enq.customerName.toLowerCase() !== (enq.customerShopName || enq.shopName || enq.companyName)?.toLowerCase() && (
@@ -1398,7 +1398,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] text-slate-500 mt-0.5 truncate">
+                    <div data-admin-enquiry-detail className="text-[11px] mt-0.5 truncate">
                       {enq.modelNumber} • {enq.productName}
                     </div>
                   </div>
