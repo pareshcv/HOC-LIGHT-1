@@ -179,6 +179,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
         setLastPurgedAt(new Date().toLocaleTimeString());
         setShowConfirmModal(false);
         // Refresh preview after purge
+        alert(`History Cleaner finished: ${data.deleted?.orders || 0} orders and their associated order data/photos were permanently removed; ${data.deleted?.auditLogs || 0} audit logs and ${data.deleted?.notifications || 0} alerts were cleaned. ${data.failedOrderIds?.length || 0} order(s) were kept because photo/file cleanup failed.`);
         fetchPreview(effectiveDays, protectActive);
       } else {
         const err = await res.json();
@@ -452,7 +453,8 @@ export const AdminHistoryCleanerTab: React.FC = () => {
               {/* Category 2: Inquiries & CRM */}
               <div 
                 onClick={() => toggleCategory('inquiries')}
-                className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                aria-disabled="true"
+                className={`p-4 rounded-xl border-2 cursor-not-allowed transition-all ${
                   targetCategories.inquiries 
                     ? 'border-indigo-600 bg-indigo-50/40 text-slate-900' 
                     : 'border-slate-200 bg-slate-50/30 text-slate-400'
@@ -466,6 +468,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
                   <input
                     type="checkbox"
                     checked={targetCategories.inquiries}
+                    disabled
                     onChange={() => {}}
                     className="w-4 h-4 text-indigo-600 rounded-md"
                   />
@@ -627,7 +630,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
                     Est. Space Freed
                   </span>
                   <span className="text-sm font-black text-emerald-400 font-mono">
-                    ~{preview?.estimatedStorageKb || 0} KB
+                    ~{(targetCategories.orders ? (preview?.estimatedStorageByCategoryKb?.orders || 0) : 0) + (targetCategories.auditLogs ? (preview?.estimatedStorageByCategoryKb?.auditLogs || 0) : 0) + (targetCategories.notifications ? (preview?.estimatedStorageByCategoryKb?.notifications || 0) : 0)} KB
                   </span>
                 </div>
               </div>
