@@ -3238,10 +3238,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
           {activeTab === 'orders' && (
             <div className="space-y-4">
               {/* Three Independent Factory Order Tabs: Running, Completed, Cancelled/Rejected */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/90 shadow-3xs">
+              <div data-theme-surface-level="2" className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/90 shadow-3xs">
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
+                    aria-pressed={factoryOrderSubTab === 'running'}
                     onClick={() => {
                       setFactoryOrderSubTab('running');
                       setOrderStatusFilter('ALL');
@@ -3262,6 +3263,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
                   <button
                     type="button"
+                    aria-pressed={factoryOrderSubTab === 'completed'}
                     onClick={() => {
                       setFactoryOrderSubTab('completed');
                       setOrderStatusFilter('ALL');
@@ -3282,6 +3284,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
                   <button
                     type="button"
+                    aria-pressed={factoryOrderSubTab === 'cancelled_rejected'}
                     onClick={() => {
                       setFactoryOrderSubTab('cancelled_rejected');
                       setOrderStatusFilter('ALL');
