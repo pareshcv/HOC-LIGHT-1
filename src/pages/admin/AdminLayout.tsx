@@ -240,7 +240,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       {/* Main Admin Content Container */}
       <main data-theme-surface-level="1" className="flex-1 min-h-0 min-w-0 w-full max-w-full overflow-y-auto overflow-x-hidden p-0 overscroll-contain">
         <AdminQuickControls activeTab={activeTab} setActiveTab={setActiveTab} />
-        <div className={activeTab === 'dashboard' ? 'px-1.5 py-1 sm:p-4' : 'px-1.5 py-1 sm:p-8'}>{children}</div>
+        <div className={activeTab === 'dashboard' ? 'px-1.5 py-1 sm:p-4' : 'px-1.5 py-1 sm:px-4 sm:py-4'}>{children}</div>
       </main>
     </div>
   );

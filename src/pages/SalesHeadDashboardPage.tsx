@@ -131,7 +131,7 @@ export const SalesHeadDashboardPage: React.FC<{ setCurrentView: (view: string) =
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1600px] space-y-5 px-4 py-5 sm:px-6 sm:py-7">
+      <main className="mx-auto w-full max-w-none space-y-5 px-4 py-5 sm:px-6 sm:py-7">
         {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-800">{error}</div>}
         {notice && <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm font-semibold text-sky-800">{notice}</div>}
 

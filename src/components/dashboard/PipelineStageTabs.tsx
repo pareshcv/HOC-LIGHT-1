@@ -84,14 +84,15 @@ export const PipelineStageTabs: React.FC<PipelineStageTabsProps> = ({
           return (
             <button
               key={stage.id}
+              data-theme-surface-level={isActive ? "4" : "3"}
               role="tab"
               aria-selected={isActive}
               onClick={() => preserveStageTabScroll(() => onSelectStage(stage.id))}
               title={stage.label}
               className={`flex items-center gap-1.5 sm:gap-2 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg sm:rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border ${compactDesktop ? 'xl:flex-1 xl:min-w-0 xl:justify-center xl:gap-1 xl:px-1.5 xl:py-1 xl:text-[10px]' : ''} ${mobileFixed ? 'min-w-0 justify-center gap-1 px-1 py-2 sm:px-3 sm:py-2' : ''} ${
                 isActive
-                  ? 'bg-slate-950 text-white font-black border-slate-950 shadow-xs'
-                  : 'bg-white text-slate-700 hover:bg-slate-50 border-slate-200 shadow-2xs'
+                  ? 'font-black border-amber-500 shadow-xs ring-2 ring-amber-200/70'
+                  : 'text-slate-700 border-slate-200 shadow-2xs'
               }`}
             >
               <span className={`min-w-0 truncate ${compactDesktop ? 'xl:min-w-0' : ''}`} title={stage.label}>{mobileFixed && stage.compactLabel ? <><span className="sm:hidden">{stage.compactLabel}</span><span className="hidden sm:inline">{stage.label}</span></> : stage.label}</span>

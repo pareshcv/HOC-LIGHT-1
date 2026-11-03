@@ -333,7 +333,7 @@ export const AccountingCustomerManagementPage: React.FC = () => {
   };
 
   return (
-    <section className="mx-auto w-full max-w-7xl space-y-4 p-2 sm:p-4 md:p-6">
+    <section className="mx-auto w-full max-w-none space-y-4 p-2 sm:p-4 md:p-6">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber-700">Accounting Department</p>
@@ -373,13 +373,13 @@ export const AccountingCustomerManagementPage: React.FC = () => {
         </label>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div data-theme-surface-level="2" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3"><h2 className="font-black text-slate-900">Customer Directory</h2><span className="text-xs font-bold text-slate-500">{customerTotal} matching accounts</span></div>
         {loading ? <div className="p-8 text-center text-sm font-semibold text-slate-500">Loading customer accounts…</div>
           : visibleCustomers.length === 0 ? <div className="p-8 text-center text-sm text-slate-500"><Building2 className="mx-auto mb-2 h-7 w-7 text-slate-300" />No customer accounts found.</div>
           : <div className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3">
             {visibleCustomers.map(customer => (
-              <article key={customer.id} className="flex min-w-0 flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:items-start">
+              <article key={customer.id} data-theme-surface-level="3" className="flex min-w-0 flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:items-start">
                 <div className="flex min-w-0 flex-1 items-start gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800"><Building2 className="h-5 w-5" /></div>
                   <div className="min-w-0 flex-1">
