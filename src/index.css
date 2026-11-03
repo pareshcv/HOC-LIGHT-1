@@ -95,7 +95,7 @@ button.record-status-inactive:hover { background: var(--theme-button-danger-hove
   color: var(--theme-surface-text-3, #0f172a);
 }
 
-/* Theme neutral utility backgrounds only apply to real page/panel containers.
+/* Fixed neutral utilities across the full app resolve to theme surfaces only on real page/panel containers.
    Inline labels and button icon wrappers keep a transparent background. */
 :where(#root) :is(section,article,aside,nav,main,header,form,fieldset,dialog,[role="dialog"],[role="tabpanel"],div:is([class*="rounded-lg"],[class*="rounded-xl"],[class*="rounded-2xl"],[class*="rounded-3xl"]):is([class*="p-"])):is([class~="bg-white"],[class~="bg-white/80"],[class~="bg-white/90"],[class~="bg-white/95"],[class~="bg-slate-50"],[class~="bg-slate-50/30"],[class~="bg-slate-50/50"],[class~="bg-slate-50/60"],[class~="bg-slate-50/70"],[class~="bg-slate-50/80"],[class~="bg-slate-50/90"],[class~="bg-gray-50"],[class~="bg-slate-100"],[class~="bg-slate-100/70"],[class~="bg-slate-100/80"],[class~="bg-slate-100/90"],[class~="bg-gray-100"],[class~="bg-slate-200"],[class~="bg-gray-200"])
 :not([data-theme-surface-level]):not([data-theme-background="brand"]):not([data-theme-background="fixed"]) {
