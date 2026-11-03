@@ -69,7 +69,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     total: number;
     items: OrderRecord[];
     loaded: boolean;
-  }>('admin-dashboard:orders', { total: 0, items: [], loaded: false });
+  }>('admin-dashboard:recent-orders-v2', { total: 0, items: [], loaded: false });
   const [ordersLoading, setOrdersLoading] = useState(!orderSnapshot.loaded);
   const [matrixOrder, setMatrixOrder] = useState<OrderRecord | null>(null);
   const recentOrders = orderSnapshot.items;
