@@ -6,6 +6,7 @@ import { auditDateTime, auditDepartment } from '../src/utils/orderAuditUtils';
 import { getYearMonth, isItemInSelectedMonth } from '../src/utils/pipelineDateUtils';
 import { getOrderPartyDisplayName } from '../src/utils/orderNotificationUtils';
 import { isAccountingBillingPendingOrder } from '../src/utils/accountingBillingQueue';
+import { hasDuplicateInquiryRecord } from '../src/utils/inquiryDuplicateUtils';
 import { isOrderCancelled } from '../src/utils/universalOrderItemUtils';
 import { verifiedStockJvItems } from '../src/utils/stockJvUtils';
 import { summarizeMountingPcbAutomaticUsage, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../src/utils/mountingPcbUtils';
@@ -5601,31 +5602,7 @@ identifier, password } = req.body;
     const enquiryIndex = (db.enquiries || []).findIndex(record => record.id === id);
     if (enquiryIndex < 0) return res.status(404).json({ error: 'Inquiry record not found.' });
     const target: any = db.enquiries[enquiryIndex];
-    const normalize = (value: unknown) => String(value || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
-    const mobileOf = (record: any) => String(record.customerMobile || record.customerPhone || record.phone || '').replace(/\D/g, '').slice(-10);
-    const customerOf = (record: any) => String(record.customerId || '').trim();
-    const identityMatches = (other: any) => {
-      const targetCustomer = customerOf(target), otherCustomer = customerOf(other);
-      const targetMobile = mobileOf(target), otherMobile = mobileOf(other);
-      return Boolean((targetCustomer && otherCustomer && targetCustomer === otherCustomer) ||
-        (targetMobile && otherMobile && targetMobile === otherMobile));
-    };
-    const itemSignature = (record: any) => {
-      const rows = Array.isArray(record.items) && record.items.length ? record.items : [record];
-      return rows.map((row: any) => [
-        row.supplyType || row.itemType, row.modelNumber || row.productModel || row.model,
-        row.productName || row.description || row.itemName, row.variant, row.wattage,
-        row.quantity || record.quantity, row.unit
-      ].map(normalize).join('|')).sort().join('||');
-    };
-    const targetSignature = itemSignature(target);
-    const targetTime = new Date(target.createdAt || target.timestamp || target.date || 0).getTime();
-    const duplicate = (db.enquiries || []).some((other: any) => {
-      if (other.id === target.id || !identityMatches(other) || !targetSignature) return false;
-      if (itemSignature(other) !== targetSignature) return false;
-      const otherTime = new Date(other.createdAt || other.timestamp || other.date || 0).getTime();
-      return !targetTime || !otherTime || Math.abs(targetTime - otherTime) <= 24 * 60 * 60 * 1000;
-    });
+    const duplicate = hasDuplicateInquiryRecord(db.enquiries || [], target);
     if (!duplicate) return res.status(409).json({ error: 'This inquiry has no matching duplicate with the same customer and item details, so it was kept.' });
 
     const deleted = db.enquiries.splice(enquiryIndex, 1)[0];
