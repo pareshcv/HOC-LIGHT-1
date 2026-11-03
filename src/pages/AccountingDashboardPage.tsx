@@ -741,39 +741,25 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   // Summary badges count all months, while the order list starts with a recent
   // page. Load older pages on demand until this pending queue is fully visible.
   useEffect(() => {
-    const pendingQueue = ['order_pi', 'pi_revisions', 'billing', 'stock_jv', 'finished_stock_change'].includes(activeNavTab);
+    const pendingQueue = ['order_pi', 'pi_revisions', 'billing', 'stock_jv', 'finished_stock_change', 'delivery_without_bill', 'delivery_with_bill'].includes(activeNavTab);
     if (!pendingQueue || searchQuery.trim() || loadingOlderOrders || !hasOlderOrders) return;
     const cursorKey = olderOrdersCursor || '__initial__';
     if (pendingQueueAutoLoadCursorRef.current === cursorKey) return;
-    const expectedCounts: Record<string, number> = {
-      order_pi: accountingOrderCounts.orderPiPending,
-      pi_revisions: accountingOrderCounts.piRevisions,
-      billing: accountingOrderCounts.billingPending,
-      stock_jv: accountingOrderCounts.stockJvPending,
-      finished_stock_change: accountingOrderCounts.finishedStockChangePending
-    };
-    const loadedCounts: Record<string, number> = {
-      order_pi: orderPiPendingOrders.length,
-      pi_revisions: ordersWithRevisions.length,
-      billing: billingPendingOrders.length,
-      stock_jv: stockJvPendingOrders.length,
-      finished_stock_change: finishedStockChangePendingOrders.length
-    };
-    if ((loadedCounts[activeNavTab] || 0) < (expectedCounts[activeNavTab] || 0)) {
-      pendingQueueAutoLoadCursorRef.current = cursorKey;
-      void loadOlderOrders();
-    }
-  }, [activeNavTab, searchQuery, loadingOlderOrders, hasOlderOrders, olderOrdersCursor, orderPiPendingOrders.length, ordersWithRevisions.length, billingPendingOrders.length, stockJvPendingOrders.length, finishedStockChangePendingOrders.length, accountingOrderCounts.orderPiPending, accountingOrderCounts.piRevisions, accountingOrderCounts.billingPending, accountingOrderCounts.stockJvPending, accountingOrderCounts.finishedStockChangePending, loadOlderOrders]);
+    // Active queues are not month-scoped. Keep paging until the API has no older records,
+    // even when a summary badge is stale or was calculated for a different month.
+    pendingQueueAutoLoadCursorRef.current = cursorKey;
+    void loadOlderOrders();
+  }, [activeNavTab, searchQuery, loadingOlderOrders, hasOlderOrders, olderOrdersCursor, loadOlderOrders]);
 
 
 
   useEffect(() => {
-    if (activeNavTab !== 'inquiry_pi' || searchQuery.trim() || loadingAccountingHistory || !inquiryPiHasMore || pendingInquiryPis.length >= inquiryPiPendingTotal) return;
+    if (activeNavTab !== 'inquiry_pi' || searchQuery.trim() || loadingAccountingHistory || !inquiryPiHasMore) return;
     const cursorKey = inquiryPiCursor || '__initial__';
     if (pendingInquiryAutoLoadCursorRef.current === cursorKey) return;
     pendingInquiryAutoLoadCursorRef.current = cursorKey;
     void loadOlderPendingInquiryPis();
-  }, [activeNavTab, searchQuery, loadingAccountingHistory, inquiryPiHasMore, inquiryPiCursor, pendingInquiryPis.length, inquiryPiPendingTotal, loadOlderPendingInquiryPis]);
+  }, [activeNavTab, searchQuery, loadingAccountingHistory, inquiryPiHasMore, inquiryPiCursor, loadOlderPendingInquiryPis]);
 
   const dispatchOrders = allOrdersForQueues.filter(o => 
     !isOrderCancelled(o) && (o.factoryStage === 'dispatch' || o.factoryStage === 'completed' || o.orderStatus === 'dispatched' || o.orderStatus === 'completed')
@@ -2334,8 +2320,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           ======================================================== */}
       {selectedInquiryForPi && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-12 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
-          <div className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[calc(100dvh-3.5rem)] sm:max-h-[92vh] flex flex-col">
-            <div className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+          <div data-theme-surface-level="2" className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[calc(100dvh-3.5rem)] sm:max-h-[92vh] flex flex-col">
+            <div data-theme-surface-level="3" className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-2">
                 <FileText className="w-5 h-5 text-amber-400" />
                 <div>
@@ -2438,8 +2424,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           ======================================================== */}
       {selectedOrderForPi && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-12 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
-          <div className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[calc(100dvh-3.5rem)] sm:max-h-[92vh] flex flex-col">
-            <div className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+          <div data-theme-surface-level="2" className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[calc(100dvh-3.5rem)] sm:max-h-[92vh] flex flex-col">
+            <div data-theme-surface-level="3" className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-2">
                 <Plus className="w-5 h-5 text-orange-400" />
                 <div>
@@ -2571,8 +2557,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
         return (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
-            <div className="bg-white w-full max-w-6xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
-              <div className="bg-slate-950 text-white p-3.5 sm:p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
+            <div data-theme-surface-level="2" className="bg-white w-full max-w-6xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
+              <div data-theme-surface-level="3" className="bg-slate-950 text-white p-3.5 sm:p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
                 <div className="flex items-center gap-2.5">
                   <div className="w-9 h-9 rounded-xl bg-blue-500/20 border border-blue-500/40 flex items-center justify-center text-blue-400 shrink-0">
                     <DollarSign className="w-5 h-5" />
@@ -2949,8 +2935,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           ======================================================== */}
       {selectedOrderForJvPosting && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
-          <div className="bg-white w-full max-w-6xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
-            <div className="bg-slate-950 text-white p-3.5 sm:p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
+          <div data-theme-surface-level="2" className="bg-white w-full max-w-6xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
+            <div data-theme-surface-level="3" className="bg-slate-950 text-white p-3.5 sm:p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-400 shrink-0">
                   <Boxes className="w-5 h-5" />
@@ -3169,8 +3155,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           ======================================================== */}
       {viewingRevisionOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
-          <div className="bg-white w-full max-w-xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
-            <div className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+          <div data-theme-surface-level="2" className="bg-white w-full max-w-xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
+            <div data-theme-surface-level="3" className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-2">
                 <Layers className="w-5 h-5 text-indigo-400" />
                 <div>
@@ -3254,8 +3240,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           ======================================================== */}
       {selectedJvForVoucher && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
-          <div className="bg-white w-full max-w-lg max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
-            <div className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+          <div data-theme-surface-level="2" className="bg-white w-full max-w-lg max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
+            <div data-theme-surface-level="3" className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-2">
                 <Printer className="w-5 h-5 text-purple-400" />
                 <div>
@@ -3379,8 +3365,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           ======================================================== */}
       {inspectingOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/80 backdrop-blur-xs">
-          <div className="bg-white w-full max-w-2xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+          <div data-theme-surface-level="2" className="bg-white w-full max-w-2xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div data-theme-surface-level="3" className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-2">
                 <FileText className="w-5 h-5 text-amber-400" />
                 <div>
@@ -3553,8 +3539,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           ======================================================== */}
       {editingBillingOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
-          <div className="bg-white w-full max-w-lg max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+          <div data-theme-surface-level="2" className="bg-white w-full max-w-lg max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div data-theme-surface-level="3" className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-2">
                 <Receipt className="w-5 h-5 text-amber-400" />
                 <div>
@@ -3767,8 +3753,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       )}
       {viewingInquiryRevision && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
-          <div className="bg-white w-full max-w-xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
-            <div className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+          <div data-theme-surface-level="2" className="bg-white w-full max-w-xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
+            <div data-theme-surface-level="3" className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-2">
                 <Layers className="w-5 h-5 text-indigo-400" />
                 <div>
