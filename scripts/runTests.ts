@@ -1718,6 +1718,8 @@ tests.push({
     const themeProviderSource = fs.readFileSync(path.join(process.cwd(), 'src/theme/ThemeProvider.tsx'), 'utf8');
     const pipelineCardsSource = fs.readFileSync(path.join(process.cwd(), 'src/components/dashboard/PipelineDistributionCards.tsx'), 'utf8');
     const stageTabsSource = fs.readFileSync(path.join(process.cwd(), 'src/components/dashboard/PipelineStageTabs.tsx'), 'utf8');
+    const factoryDashboardSource = fs.readFileSync(path.join(process.cwd(), 'src/pages/FactoryManagerDashboardPage.tsx'), 'utf8');
+    const storeKeeperSource = fs.readFileSync(path.join(process.cwd(), 'src/pages/StoreKeeperDashboardPage.tsx'), 'utf8');
     assert.match(controllerSource, /<details id="theme-controller" data-theme-surface-level="2"/);
     assert.match(controllerSource, /data-theme-surface-level="3" className="rounded-lg border border-slate-200 bg-slate-50/);
     assert.match(controllerSource, /data-theme-surface-level="3" role="listbox"/);
@@ -1754,6 +1756,8 @@ tests.push({
     assert.match(themeCss, /Administrator Dashboard Quick Controls.*theme-navigation/s);
     assert.match(themeProviderSource, /--theme-surface-3/);
     assert.match(stageTabsSource, /aria-selected={isActive}/);
+    assert.match(factoryDashboardSource, /aria-pressed={runningFloorFilter === 'RAW_MATERIAL'}/);
+    assert.match(storeKeeperSource, /XCircle className=.*text-white/);
 
     assert.match(themeCss, /Global theme contrast audit: light neutral utility surfaces/);
     assert.match(themeCss, /:not\(\[data-theme-surface-level\]\)/);
