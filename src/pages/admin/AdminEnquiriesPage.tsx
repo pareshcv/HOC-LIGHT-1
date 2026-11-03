@@ -69,10 +69,15 @@ export const AdminEnquiriesPage: React.FC = () => {
   }, [filterStatus, search]);
 
   const handleDeleteEnquiry = async (id: string) => {
-    await deleteEnquiry(id);
-    void loadEnquiryPage(false);
+    if (!window.confirm('Remove this inquiry only if it is a duplicate of another inquiry for the same customer and items? Non-duplicates are kept.')) return;
+    const removed = await deleteEnquiry(id);
+    if (removed) {
+      void loadEnquiryPage(false);
+      setToastMessage('Duplicate inquiry removed; matching inquiry retained.');
+    } else {
+      setToastMessage('This inquiry was kept. Only verified duplicate inquiries can be removed.');
+    }
     setConfirmDeleteId(null);
-    setToastMessage('Enquiry deleted successfully');
     setTimeout(() => {
       setToastMessage(null);
     }, 3000);
