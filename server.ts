@@ -18,6 +18,7 @@ import { generateProductPdf } from './server/productPdfGenerator';
 import { validateSceneImageDataUrl, hasEightValidSimulatorScenes } from './server/lightingSimulatorUtils';
 import { LIGHTING_SCENES } from './src/utils/lightingSimulator';
 import { isValidThemeConfig, normalizeThemeConfig } from './src/theme/themeConfig';
+import { hasDuplicateInquiryRecord } from './src/utils/inquiryDuplicateUtils';
 import { 
   pullDatabaseFromFirestore, 
   pushDatabaseToFirestore, 
@@ -2855,14 +2856,18 @@ app.post('/api/enquiries', (req: Request, res: Response) => {
 
 app.delete('/api/enquiries/:id', requireAdminAuth, (req: Request, res: Response) => {
   const db = getDatabase();
-  const { id } = req.params;
-  const targetId = String(id).trim();
+  const targetId = String(req.params.id).trim();
+  const target = (db.enquiries || []).find(e => String(e.id).trim() === targetId);
+  if (!target) return res.status(404).json({ error: 'Inquiry record not found.' });
+  if (!hasDuplicateInquiryRecord(db.enquiries || [], target)) {
+    return res.status(409).json({ error: 'Only a verified duplicate inquiry can be removed. This inquiry was kept.' });
+  }
   db.enquiries = (db.enquiries || []).filter(e => String(e.id).trim() !== targetId);
   if (!db.deletedRecordIds) db.deletedRecordIds = [];
   if (!db.deletedRecordIds.includes(targetId)) db.deletedRecordIds.push(targetId);
   saveDatabase(db);
   deleteEnquiryFromMySQL(targetId).catch(() => {});
-  res.json({ success: true, id: targetId });
+  res.json({ success: true, id: targetId, duplicateOnly: true });
 });
 
 
