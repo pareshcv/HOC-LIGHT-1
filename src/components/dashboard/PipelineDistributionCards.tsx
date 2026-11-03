@@ -19,6 +19,7 @@ export interface PipelineDistributionCardsProps {
   activeCardId?: string;
   compactDesktop?: boolean;
   mobileFixed?: boolean;
+  desktopBadgeLayout?: boolean;
 }
 
 export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps> = ({
@@ -29,7 +30,8 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
   manageAllText = 'Manage All',
   activeCardId,
   compactDesktop = false,
-  mobileFixed = false
+  mobileFixed = false,
+  desktopBadgeLayout = false
 }) => {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -168,20 +170,26 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
             return (
               <div
                 key={card.id}
+                role="button"
+                tabIndex={0}
+                aria-pressed={isActive}
+                onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelectCard(card.id); } }}
                 onClick={() => onSelectCard(card.id)}
                 title={card.label}
-                data-theme-surface-level="3" className={`bg-white p-2.5 sm:p-3 rounded-xl sm:rounded-2xl border transition-all cursor-pointer flex flex-col justify-between ${mobileFixed ? 'min-w-0 max-w-none shrink p-1.5 sm:min-w-[160px] sm:max-w-[220px] sm:shrink-0' : 'min-w-[140px] sm:min-w-[160px] max-w-[220px] shrink-0'} ${compactDesktop ? 'xl:min-w-0 xl:max-w-none xl:flex-1 xl:p-2' : ''} ${
+                data-theme-surface-level="3"
+                data-pipeline-stage-card
+                className={`bg-white p-2.5 sm:p-3 rounded-xl sm:rounded-2xl border transition-all cursor-pointer flex flex-col justify-between ${desktopBadgeLayout ? 'xl:flex-row xl:items-center xl:justify-between xl:gap-3' : ''} ${mobileFixed ? 'min-w-0 max-w-none shrink p-1.5 sm:min-w-[160px] sm:max-w-[220px] sm:shrink-0' : 'min-w-[140px] sm:min-w-[160px] max-w-[220px] shrink-0'} ${compactDesktop ? 'xl:min-w-0 xl:max-w-none xl:flex-1 xl:p-2' : ''} ${
                   isActive
                     ? 'border-amber-500 ring-2 ring-amber-200/70 shadow-sm bg-amber-50/20'
                     : 'border-slate-200/90 shadow-2xs hover:border-amber-400 hover:shadow-xs dashboard-card-outline'
                 }`}
               >
-                <span className={`text-xs sm:text-sm ${compactDesktop ? 'xl:text-[9px]' : ''} ${mobileFixed ? 'text-[11px] sm:text-xs' : ''} font-bold block truncate leading-tight ${colorClass}`} title={card.label}>
+                <span className={`text-xs sm:text-sm ${compactDesktop ? (desktopBadgeLayout ? 'xl:text-base' : 'xl:text-[9px]') : ''} ${mobileFixed ? 'text-[11px] sm:text-xs' : ''} font-bold block truncate leading-tight ${colorClass}`} title={card.label}>
                   {mobileFixed && card.compactLabel ? <><span className="sm:hidden">{card.compactLabel}</span><span className="hidden sm:inline">{card.label}</span></> : card.label}
                 </span>
-                <p className={`text-xl sm:text-3xl ${compactDesktop ? 'xl:text-lg xl:mt-1' : ''} font-black text-slate-900 mt-1.5 font-mono tabular-nums leading-none`}>
+                <span className={`text-xl sm:text-3xl ${compactDesktop ? (desktopBadgeLayout ? 'xl:text-xl xl:mt-0 xl:px-3 xl:py-1 xl:rounded-full' : 'xl:text-lg xl:mt-1') : ''} ${desktopBadgeLayout ? 'pipeline-stage-count-badge' : ''} font-black text-slate-900 mt-1.5 font-mono tabular-nums leading-none`}>
                   {card.count}
-                </p>
+                </span>
               </div>
             );
           })}
