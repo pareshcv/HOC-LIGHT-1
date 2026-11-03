@@ -73,7 +73,7 @@ button.record-status-inactive:hover { background: #8F1D16; }
 
 /* Normalize neutral cards throughout every dashboard, not only the accounting queues. */
 :where(#admin-layout,#admin-dashboard-page,#operational-dashboard-layout,#customer-dashboard-layout,#rep-layout,#sales-rep-dashboard-main,#mounting-pcb-party-dashboard,#sales-head-dashboard)
-:is(div,section,article,li)[class*="rounded-"]:not([class*="rounded-full"]):not([data-theme-surface-level])
+:is(div,section,article,li):is([class*="rounded-xl"],[class*="rounded-2xl"],[class*="rounded-3xl"]):not([data-theme-surface-level])
 :is([class~="bg-white"],[class*="bg-slate-50"],[class*="bg-slate-100"],[class*="bg-gray-50"],[class*="bg-gray-100"]) {
   --theme-surface-current-text: var(--theme-surface-text-2, #0f172a);
   --theme-heading: var(--theme-surface-heading-2, #172033);
