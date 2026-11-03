@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, RotateCcw, Save, X } from 'lucide-react';
+import { Check, ChevronDown, RotateCcw, Save, X } from 'lucide-react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { useThemeController } from '../../theme/ThemeProvider';
 import { DEFAULT_THEME_CONFIG, ensureTextContrast, hasThemeAaContrast, isValidThemeConfig, normalizeThemeConfig, readableTextColor, resolveThemeScope, THEME_PRESETS, THEME_SCOPES, ThemeColorConfig, ThemeConfig, ThemeScopeId, ThemeSurfaceConfig } from '../../theme/themeConfig';
