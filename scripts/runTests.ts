@@ -1710,12 +1710,26 @@ tests.push({
   name: 'theme manager header and admin navigation use scoped surfaces with readable colors',
   run: () => {
     const controllerSource = fs.readFileSync(path.join(process.cwd(), 'src/pages/admin/ThemeController.tsx'), 'utf8');
+    const adminHeaderSource = fs.readFileSync(path.join(process.cwd(), 'src/pages/admin/AdminQuickControls.tsx'), 'utf8');
+    const accountingSource = fs.readFileSync(path.join(process.cwd(), 'src/pages/AccountingDashboardPage.tsx'), 'utf8');
     const themeCss = fs.readFileSync(path.join(process.cwd(), 'src/index.css'), 'utf8');
     assert.match(controllerSource, /<details id="theme-controller" data-theme-surface-level="2"/);
+    assert.match(controllerSource, /data-theme-surface-level="3" className="rounded-lg border border-slate-200 bg-slate-50/);
+    assert.match(adminHeaderSource, /data-theme-foreground="fixed" className="text-lg font-black tracking-tight text-white"/);
+    assert.match(themeCss, /data-theme-foreground="fixed"/);
+    assert.match(themeCss, /theme-surface-heading-2/);
+    assert.match(themeCss, /theme-surface-heading-3/);
     assert.match(themeCss, /\[data-theme-scope="admin"\] aside \.operational-nav-item-active/);
     assert.match(themeCss, /\[data-theme-scope="admin"\] aside \.operational-nav-item-inactive:hover/);
+    assert.match(themeCss, /#operational-dashboard-layout/);
+    assert.match(themeCss, /#admin-layout/);
+    assert.match(themeCss, /#customer-dashboard-layout/);
+    assert.match(themeCss, /#sales-head-dashboard/);
     assert.match(themeCss, /\[data-theme-surface-level="1"\]/);
     assert.match(themeCss, /\[data-theme-surface-level="5"\]/);
+    assert.equal((accountingSource.match(/<div className="space-y-3">/g) || []).length >= 4, true);
+    assert.match(accountingSource, /data-theme-surface-level="3" className="grid grid-cols-2 sm:grid-cols-4/);
+    assert.match(themeCss, /accounting-card-neutral/);
   }
 });
 
