@@ -853,6 +853,8 @@ export interface OrderRecord {
   items: OrderItem[];
   totalQuantity?: string;
   orderStatus: 'pending' | 'confirmed' | 'dispatched' | 'completed' | 'cancelled' | 'HOLD';
+  isCancelled?: boolean;
+  cancelledAt?: string;
   date: string;
   time: string;
   notes?: string;
@@ -1101,7 +1103,7 @@ export interface MaterialRequest {
   availableQuantity: number;
   issuedQuantity: number;
   balanceQuantity: number;
-  status: 'PENDING' | 'PARTIALLY_ISSUED' | 'PARTIAL_ISSUED' | 'ISSUED' | 'FULL_ISSUED' | 'SHORTAGE' | 'NOT_APPLICABLE';
+  status: 'PENDING' | 'PARTIALLY_ISSUED' | 'PARTIAL_ISSUED' | 'ISSUED' | 'FULL_ISSUED' | 'SHORTAGE' | 'NOT_APPLICABLE' | 'CANCELLED';
   resolutionReason?: string;
   resolvedBy?: string;
   resolvedAt?: string;
