@@ -1,4 +1,5 @@
 import React, { createContext, ReactNode, useContext, useLayoutEffect, useMemo, useState, useEffect } from 'react';
+import { Palette } from 'lucide-react';
 import { useCatalogue } from '../context/CatalogueContext';
 import { DEFAULT_THEME_CONFIG, ensureTextContrast, normalizeThemeConfig, resolveThemeScope, surfaceTextColor, themeLinkColor, ThemeConfig, ThemeScopeId, THEME_PRESETS } from './themeConfig';
 
@@ -184,18 +185,22 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   }), [activeTheme,dashboardPresets]);
 
   if (!settingsLoaded || !settingsRemoteLoaded) return null;
-  return <ThemeContext.Provider value={value}>{children}<DashboardThemePicker /></ThemeContext.Provider>;
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 };
 
 
 const SCOPE_LABELS:Record<ThemeScopeId,string>={public:'Website',admin:'Admin',accounting:'Accounting',salesRep:'Sales Representative',salesHead:'Sales Head',customer:'Customer',factory:'Factory Head',production:'Production',storeKeeper:'Store Keeper',pcbMountingParty:'PCB Mounting'};
-const DashboardThemePicker:React.FC=()=>{
+export const DashboardThemePicker:React.FC<{scope:ThemeScopeId}>=({scope})=>{
   const {activeTheme,dashboardPresets,selectDashboardPreset}=useThemeController();
-  const [scope,setScope]=useState<ThemeScopeId|null>(null);
-  useEffect(()=>{const read=()=>{const node=document.querySelector<HTMLElement>('[data-theme-scope]');const next=node?.dataset.themeScope as ThemeScopeId|undefined;setScope(next&&next!=='public'?next:null)};read();const observer=new MutationObserver(read);observer.observe(document.getElementById('root')||document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-theme-scope']});return()=>observer.disconnect()},[]);
-  // Admin themes are managed centrally in Website Settings; avoid a floating picker covering Sign Out.
-  if(!scope||scope==='admin')return null;
-  return <label className="fixed bottom-3 left-3 z-[110] flex items-center gap-2 rounded-lg border border-slate-300 bg-white/95 px-2.5 py-2 text-xs font-bold text-slate-800 shadow-lg"><span>{SCOPE_LABELS[scope]} theme</span><select aria-label={SCOPE_LABELS[scope]+' theme'} className="max-w-36 rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900" value={dashboardPresets[scope]||activeTheme.presetId} onChange={event=>selectDashboardPreset(scope,event.target.value)}>{THEME_PRESETS.map(preset=><option key={preset.presetId} value={preset.presetId}>{preset.name}</option>)}</select></label>;
+  return <label className="flex w-full min-h-[46px] md:min-h-9 items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 md:px-3 md:py-2 text-sm md:text-xs font-semibold text-slate-300 hover:bg-slate-900 hover:text-white transition-colors cursor-pointer">
+    <span className="flex items-center gap-3 md:gap-2.5 min-w-0">
+      <Palette className="w-5 h-5 md:w-4 md:h-4 text-slate-400 shrink-0" />
+      <span className="truncate">Change Theme</span>
+    </span>
+    <select aria-label={SCOPE_LABELS[scope]+' theme'} className="max-w-32 min-w-0 rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white" value={dashboardPresets[scope]||activeTheme.presetId} onChange={event=>selectDashboardPreset(scope,event.target.value)}>
+      {THEME_PRESETS.map(preset=><option key={preset.presetId} value={preset.presetId}>{preset.name}</option>)}
+    </select>
+  </label>;
 };
 
 export function useThemeController(): ThemeContextValue {
