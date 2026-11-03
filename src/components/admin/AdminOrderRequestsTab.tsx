@@ -265,7 +265,8 @@ export const AdminOrderRequestsTab: React.FC = () => {
         <div className="flex items-center gap-1.5 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
           <button
             onClick={() => setStatusFilter('PENDING')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+            aria-pressed={statusFilter === 'PENDING'}
+            className={`theme-filter-tab px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
               statusFilter === 'PENDING'
                 ? 'bg-amber-500 text-slate-950 shadow-xs font-black'
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -275,7 +276,8 @@ export const AdminOrderRequestsTab: React.FC = () => {
           </button>
           <button
             onClick={() => setStatusFilter('APPROVED')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+            aria-pressed={statusFilter === 'APPROVED'}
+            className={`theme-filter-tab px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
               statusFilter === 'APPROVED'
                 ? 'bg-emerald-600 text-white shadow-xs'
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -285,7 +287,8 @@ export const AdminOrderRequestsTab: React.FC = () => {
           </button>
           <button
             onClick={() => setStatusFilter('REJECTED')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+            aria-pressed={statusFilter === 'REJECTED'}
+            className={`theme-filter-tab px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
               statusFilter === 'REJECTED'
                 ? 'bg-rose-600 text-white shadow-xs'
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -295,7 +298,8 @@ export const AdminOrderRequestsTab: React.FC = () => {
           </button>
           <button
             onClick={() => setStatusFilter('ALL')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+            aria-pressed={statusFilter === 'ALL'}
+            className={`theme-filter-tab px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
               statusFilter === 'ALL'
                 ? 'bg-slate-900 text-white shadow-xs'
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -330,7 +334,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
           <p className="text-xs text-slate-400 mt-1">All modification and approval gate tickets have been handled.</p>
         </div>
       ) : (
-        <div className="space-y-6">
+        <div data-theme-surface-level="2" className="space-y-6">
           {/* 1. Division Approval Gates Section */}
           {filteredApprovals.length > 0 && (
             <div className="space-y-3">
