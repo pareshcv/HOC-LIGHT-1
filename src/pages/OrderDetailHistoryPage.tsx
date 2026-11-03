@@ -388,7 +388,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   }
 
   return (
-    <div className="h-dvh min-h-0 overflow-hidden bg-slate-50 text-slate-900 flex flex-col font-sans selection:bg-amber-500 selection:text-slate-950">
+    <div id="order-detail-history-page" className="h-dvh min-h-0 overflow-hidden flex flex-col font-sans selection:bg-amber-500 selection:text-slate-950">
       {/* Top Sticky Navigation Bar - Strictly 3 Structured Rows */}
       <header className="relative z-[60] w-full shrink-0 bg-white/95 backdrop-blur-md border-b border-slate-200 px-3 py-2 sm:px-6 shadow-2xs">
         <div className="flex flex-col gap-2 w-full">
