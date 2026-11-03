@@ -2171,13 +2171,10 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
           retainedForOrderRevision: true
         } as any);
       }
+      // Keep the posted invoice fields/history visible, while an explicit review
+      // flag puts the order back into the pending queue for a revised invoice.
       order.billingStatus = 'BILLING_PENDING';
-      order.invoiceNumber = undefined;
-      order.invoiceAmount = undefined;
-      order.finalInvoiceAmount = undefined;
-      order.billedAmount = undefined;
-      order.invoicePdfUrl = undefined;
-      order.invoiceDate = undefined;
+      order.billingReviewRequired = true;
       order.billingReviewRequiredAt = changedAt;
       order.billingReviewReason = 'Order items changed after billing; issue a revised invoice.';
       noticeParts.push('Billing returned to pending');
@@ -7482,6 +7479,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
 
     recommendPiReviewAfterChange(db, order, 'Main Admin', previousItemSnapshot);
+    reopenAccountingReviewAfterOrderEdit(db, order, 'Main Admin', previousItemSnapshot);
     appendOrderAudit(
       order,
       'STAGE_UPDATE',
@@ -11044,6 +11042,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
     order.totalAmount = cleanAmount;
     order.invoicePdfUrl = invoicePdfUrl || undefined;
     order.billingStatus = 'BILLING_COMPLETED';
+    order.billingReviewRequired = false;
+    order.billingReviewRequiredAt = undefined;
+    order.billingReviewReason = undefined;
 
     appendOrderAudit(
       order,
@@ -11110,6 +11111,10 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (billingNotes !== undefined) {
       order.billingNotes = billingNotes;
     }
+    order.billingStatus = 'BILLING_COMPLETED';
+    order.billingReviewRequired = false;
+    order.billingReviewRequiredAt = undefined;
+    order.billingReviewReason = undefined;
 
     appendOrderAudit(
       order,
