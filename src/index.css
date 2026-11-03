@@ -97,7 +97,7 @@ button.record-status-inactive:hover { background: var(--theme-button-danger-hove
 
 /* Theme neutral utility backgrounds only apply to real page/panel containers.
    Inline labels and button icon wrappers keep a transparent background. */
-:where(#root) :where(section,article,aside,nav,main,header,form,fieldset,dialog,[role="dialog"],[role="tabpanel"]):is([class~="bg-white"],[class~="bg-white/80"],[class~="bg-white/90"],[class~="bg-white/95"],[class~="bg-slate-50"],[class~="bg-slate-50/30"],[class~="bg-slate-50/50"],[class~="bg-slate-50/60"],[class~="bg-slate-50/70"],[class~="bg-slate-50/80"],[class~="bg-slate-50/90"],[class~="bg-gray-50"],[class~="bg-slate-100"],[class~="bg-slate-100/70"],[class~="bg-slate-100/80"],[class~="bg-slate-100/90"],[class~="bg-gray-100"],[class~="bg-slate-200"],[class~="bg-gray-200"])
+:where(#root) :is(section,article,aside,nav,main,header,form,fieldset,dialog,[role="dialog"],[role="tabpanel"],div:is([class*="rounded-lg"],[class*="rounded-xl"],[class*="rounded-2xl"],[class*="rounded-3xl"]):is([class*="p-"])):is([class~="bg-white"],[class~="bg-white/80"],[class~="bg-white/90"],[class~="bg-white/95"],[class~="bg-slate-50"],[class~="bg-slate-50/30"],[class~="bg-slate-50/50"],[class~="bg-slate-50/60"],[class~="bg-slate-50/70"],[class~="bg-slate-50/80"],[class~="bg-slate-50/90"],[class~="bg-gray-50"],[class~="bg-slate-100"],[class~="bg-slate-100/70"],[class~="bg-slate-100/80"],[class~="bg-slate-100/90"],[class~="bg-gray-100"],[class~="bg-slate-200"],[class~="bg-gray-200"])
 :not([data-theme-surface-level]):not([data-theme-background="brand"]):not([data-theme-background="fixed"]) {
   background-color:var(--theme-surface-3,#e2e8f0) !important;
   color:var(--theme-surface-text-3,#172033);
@@ -107,7 +107,7 @@ button.record-status-inactive:hover { background: var(--theme-button-danger-hove
   --theme-muted:var(--theme-surface-muted-3,#475569);
   --theme-link:var(--theme-surface-link-3,#245b86);
 }
-:where(#root) :where(section,article,aside,nav,main,header,form,fieldset,dialog,[role="dialog"],[role="tabpanel"]):is([class~="bg-slate-950"],[class~="bg-slate-900"],[class~="bg-slate-800"],[class~="bg-gray-950"],[class~="bg-gray-900"],[class~="bg-gray-800"])
+:where(#root) :is(section,article,aside,nav,main,header,form,fieldset,dialog,[role="dialog"],[role="tabpanel"],div:is([class*="rounded-lg"],[class*="rounded-xl"],[class*="rounded-2xl"],[class*="rounded-3xl"]):is([class*="p-"])):is([class~="bg-slate-950"],[class~="bg-slate-900"],[class~="bg-slate-800"],[class~="bg-gray-950"],[class~="bg-gray-900"],[class~="bg-gray-800"])
 :not([data-theme-surface-level]):not([data-theme-background="brand"]):not([data-theme-background="fixed"]) {
   background-color:var(--theme-navigation,#0b1220) !important;
   color:var(--theme-navigation-text,#f8fafc);
@@ -116,7 +116,7 @@ button.record-status-inactive:hover { background: var(--theme-button-danger-hove
   --theme-muted:color-mix(in srgb,var(--theme-navigation-text,#f8fafc) 76%,var(--theme-navigation,#0b1220));
   --theme-link:var(--theme-navigation-text,#f8fafc);
 }
-:where(#root) :where(section,article,aside,nav,main,header,form,fieldset,dialog,[role="dialog"],[role="tabpanel"]):is([class~="from-slate-950"],[class~="from-slate-900"],[class~="from-gray-900"])
+:where(#root) :is(section,article,aside,nav,main,header,form,fieldset,dialog,[role="dialog"],[role="tabpanel"],div:is([class*="rounded-lg"],[class*="rounded-xl"],[class*="rounded-2xl"],[class*="rounded-3xl"]):is([class*="p-"])):is([class~="from-slate-950"],[class~="from-slate-900"],[class~="from-gray-900"])
 :not([data-theme-surface-level]):not([data-theme-background="brand"]):not([data-theme-background="fixed"]) {
   background-image:linear-gradient(120deg,var(--theme-navigation,#0b1220),color-mix(in srgb,var(--theme-navigation,#0b1220) 76%,var(--theme-accent,#d99112))) !important;
   color:var(--theme-navigation-text,#f8fafc);
