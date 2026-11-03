@@ -6793,7 +6793,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
       }
       const selectedMonth = String(req.query.month || 'ALL');
       const monthOrders = filtered.filter((order: any) => isItemInSelectedMonth(order, selectedMonth));
-      const orderPiPending = monthOrders.filter((order: any) => {
+      // Active queue work never expires at month-end: keep pending pipeline counts global.
+      const pendingOrders = filtered;
+      const orderPiPending = pendingOrders.filter((order: any) => {
         if (isOrderCancelled(order) || !order.piRequired) return false;
         if (order.piStatus === 'PI_APPROVED' || order.piStatus === 'PI_NOT_REQUIRED') return false;
         const hasPi = Boolean(order.piFileUrl) || (Array.isArray(order.piRevisions) && order.piRevisions.length > 0);
@@ -6803,7 +6805,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       }).length;
       const accountingOrderCounts = {
         orderPiPending,
-        stockJvPending: monthOrders.filter((order: any) =>
+        stockJvPending: pendingOrders.filter((order: any) =>
           !isOrderCancelled(order) &&
           order.stockJournalStatus !== 'POSTED' &&
           order.stockJournalStatus !== 'NOT_APPLICABLE' &&
@@ -6811,18 +6813,18 @@ const oldName = order.responsibleMemberName || 'unassigned';
           order.orderSource !== 'DIRECT_SKD' &&
           (order.stockJournalStatus === 'PENDING' || ['PARTIAL_ISSUED', 'FULL_ISSUED', 'ISSUED'].includes(order.materialStatus) || Boolean(order.materialIssuedQty))
         ).length,
-        finishedStockChangePending: monthOrders.filter((order: any) =>
+        finishedStockChangePending: pendingOrders.filter((order: any) =>
           !isOrderCancelled(order) && order.finishedStockChangeRequest?.status === 'PENDING'
         ).length,
-        billingPending: monthOrders.filter((order: any) => !isOrderCancelled(order) && isAccountingBillingPendingOrder(order)).length,
-        piRevisions: monthOrders.filter((order: any) =>
+        billingPending: pendingOrders.filter((order: any) => !isOrderCancelled(order) && isAccountingBillingPendingOrder(order)).length,
+        piRevisions: pendingOrders.filter((order: any) =>
           !isOrderCancelled(order) && order.piRequired && (Boolean(order.piFileUrl) || (Array.isArray(order.piRevisions) && order.piRevisions.length > 0))
         ).length,
         billingHistory: monthOrders.filter((order: any) => order.billingStatus === 'BILLING_COMPLETED' || Boolean(order.invoiceNumber)).length,
         billingTotalAmount: monthOrders
           .filter((order: any) => order.billingStatus === 'BILLING_COMPLETED' || Boolean(order.invoiceNumber))
           .reduce((total: number, order: any) => total + (Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount || order.totalAmount) || 0), 0),
-        dispatch: monthOrders.filter((order: any) =>
+        dispatch: pendingOrders.filter((order: any) =>
           !isOrderCancelled(order) && (order.factoryStage === 'dispatch' || order.factoryStage === 'completed' || order.orderStatus === 'dispatched' || order.orderStatus === 'completed')
         ).length
       };
