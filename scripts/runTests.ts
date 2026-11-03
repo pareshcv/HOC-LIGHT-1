@@ -1767,6 +1767,8 @@ tests.push({
     assert.match(accountingSource, /desktopBadgeLayout/);
     assert.match(accountingSource, /lg:text-base/);
     assert.match(accountingSource, /pendingQueueAutoLoadCursorRef\.current = undefined/);
+    assert.match(accountingSource, /loadOlderPendingInquiryPis/);
+    assert.match(accountingSource, /pendingInquiryAutoLoadCursorRef\.current = undefined/);
     assert.match(crmServerSource, /const pendingOrders = filtered/);
     assert.match(crmServerSource, /billingPending: pendingOrders\.filter/);
     assert.match(crmServerSource, /stockJvPending: pendingOrders\.filter/);
