@@ -1746,6 +1746,8 @@ tests.push({
     assert.equal((accountingSource.match(/<div className="space-y-3">/g) || []).length >= 4, true);
     assert.match(accountingSource, /data-theme-surface-level="3" className="grid grid-cols-2 sm:grid-cols-4/);
     assert.match(themeCss, /accounting-card-neutral/);
+    assert.match(themeCss, /Global theme contrast audit: light neutral utility surfaces/);
+    assert.match(themeCss, /:not\(\[data-theme-surface-level\]\)/);
   }
 });
 
