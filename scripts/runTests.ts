@@ -1759,7 +1759,7 @@ tests.push({
     assert(themeCss.includes('[class~="bg-white/95"]'));
     assert(themeCss.includes('[class~="bg-slate-200"]'));
     assert.match(themeCss, /tbody tr:nth-child\(even\):not\(\[class\*="bg-"\]\)/);
-    assert.match(themeCss, /--theme-surface-current-text:#172033/);
+    assert.match(themeCss, /--theme-surface-current-text:var\(--theme-surface-text-4/);
     assert(operationalLayoutSource.includes("departmentCode === 'HOC-ACC-101' ? 'true' : undefined"), 'Accounting dashboard has a dedicated edit-highlight scope');
     assert(themeCss.includes('[data-accounting-dashboard="true"] [data-order-edit-actor="sales"]') && themeCss.includes('box-shadow:none !important;'), 'Accounting edited order highlights retain their fill but have no outline');
     assert.equal((accountingSource.match(/<div className="space-y-3">/g) || []).length >= 4, true);
