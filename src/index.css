@@ -466,3 +466,13 @@ button, a, input, select, textarea {
   --theme-body:var(--theme-surface-body-2,#1f2937);
   --theme-muted:var(--theme-surface-muted-2,#475569);
 }
+
+
+.pipeline-stage-count-badge {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  background-color:var(--theme-surface-1,#f8fafc) !important;
+  color:var(--theme-surface-text-1,#172033) !important;
+  box-shadow:inset 0 0 0 1px var(--theme-card-border-color,#cbd5e1);
+}
