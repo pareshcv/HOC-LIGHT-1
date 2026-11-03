@@ -109,12 +109,12 @@ button.record-status-inactive:hover { background: #8F1D16; }
 
 :where(#admin-layout,#admin-dashboard-page,#operational-dashboard-layout,#customer-dashboard-layout,#rep-layout,#sales-rep-dashboard-main,#mounting-pcb-party-dashboard,#sales-head-dashboard,#universal-order-search-page,#order-detail-history-page)
 :where([class~="bg-white"][class~="text-white"],[class~="bg-white/80"][class~="text-white"],[class~="bg-white/90"][class~="text-white"],[class~="bg-white/95"][class~="text-white"],[class~="bg-slate-50"][class~="text-white"],[class~="bg-slate-50/80"][class~="text-white"],[class~="bg-slate-50/90"][class~="text-white"],[class~="bg-slate-100"][class~="text-white"],[class~="bg-slate-100/80"][class~="text-white"],[class~="bg-slate-100/90"][class~="text-white"],[class~="bg-slate-200"][class~="text-white"],[class~="bg-gray-50"][class~="text-white"],[class~="bg-gray-100"][class~="text-white"],[class~="bg-gray-200"][class~="text-white"]) {
-  color:#1f2937;
+  color:var(--theme-surface-current-text,#172033);
 }
 
 :where(#admin-layout,#admin-dashboard-page,#operational-dashboard-layout,#customer-dashboard-layout,#rep-layout,#sales-rep-dashboard-main,#mounting-pcb-party-dashboard,#sales-head-dashboard,#universal-order-search-page,#order-detail-history-page)
 :where([class~="bg-white"],[class~="bg-white/80"],[class~="bg-white/90"],[class~="bg-white/95"],[class~="bg-slate-50"],[class~="bg-slate-50/80"],[class~="bg-slate-50/90"],[class~="bg-slate-100"],[class~="bg-slate-100/80"],[class~="bg-slate-100/90"],[class~="bg-slate-200"],[class~="bg-gray-50"],[class~="bg-gray-100"],[class~="bg-gray-200"]) [class~="text-white"]:not(button):not(a):not([class*="bg-"]):not([data-theme-foreground="fixed"]) {
-  color:#1f2937;
+  color:var(--theme-surface-current-text,#172033);
 }
 
 /* Global theme tokens; visual layers are applied only through explicit semantic markers. */
