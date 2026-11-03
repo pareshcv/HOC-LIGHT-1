@@ -1790,7 +1790,7 @@ tests.push({
     assert.match(factoryDashboardSource, /aria-pressed={runningFloorFilter === 'RAW_MATERIAL'}/);
     assert.match(storeKeeperSource, /XCircle className=.*text-white/);
 
-    assert.match(themeCss, /Global theme contrast audit: light neutral utility surfaces/);
+    assert.match(themeCss, /Fixed neutral utilities across the full app resolve to theme surfaces/);
     assert.match(themeCss, /:not\(\[data-theme-surface-level\]\)/);
     assert.match(themeCss, /\.dashboard-card-outline \{ border-color:var\(--theme-surface-current-border/);
     assert.match(accountingSource, /text-\[11px\] font-bold transition-colors/);
