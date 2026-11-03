@@ -14161,6 +14161,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       };
       const selected = categories.includes('orders') ? (db.orders || []).filter(isEligibleOrder) : [];
       const selectedIds = new Set(selected.map((order: any) => String(order.id)));
+      const remaining = (db.orders || []).filter((order: any) => !selectedIds.has(String(order.id)));
       const orderMedia = (order: any): string[] => [
         order.deliveryProofUrl, order.packingPhotoUrl, ...(order.packingPhotoUrls || []),
         order.parcelPhotoUrl, ...(order.parcelPhotoUrls || []), order.biltyPhotoUrl, order.biltyPhoto,
