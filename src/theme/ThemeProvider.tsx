@@ -96,7 +96,7 @@ export function cssThemeValues(theme: ThemeConfig): Record<string, string> {
     '--theme-table-alt-muted': ensureTextContrast(theme.colors.muted, theme.colors.tableAlt),
     '--theme-table-alt-link': ensureTextContrast(theme.colors.link, theme.colors.tableAlt),
     '--theme-navigation': theme.colors.navigation,
-    '--theme-navigation-text': theme.colors.navigationText,
+    '--theme-navigation-text': ensureTextContrast(theme.colors.navigationText, theme.colors.navigation),
     '--theme-navigation-active': theme.colors.navigationActive,
     '--theme-navigation-active-text': ensureTextContrast(theme.colors.navigationActiveText,theme.colors.navigationActive),
     '--theme-overlay': theme.colors.overlay,
