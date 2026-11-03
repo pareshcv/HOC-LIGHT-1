@@ -55,7 +55,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
     auditLogs: boolean;
     notifications: boolean;
   }>({
-    orders: false,
+    orders: true,
     inquiries: false,
     auditLogs: true,
     notifications: true
@@ -193,7 +193,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
   };
 
   const toggleCategory = (key: keyof typeof targetCategories) => {
-    if (key === 'orders' || key === 'inquiries') return;
+    if (key === 'inquiries') return;
     setTargetCategories(prev => ({
       ...prev,
       [key]: !prev[key]
@@ -442,10 +442,10 @@ export const AdminHistoryCleanerTab: React.FC = () => {
                   />
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  Order records are retained permanently. Use cancel/reject to close orders.
+                  Permanently delete eligible old orders and their order data, linked files, and photos.
                 </p>
                 <div className="mt-2 text-[10px] font-bold text-indigo-700 bg-indigo-100/60 px-2 py-0.5 rounded-md inline-block">
-                  Protected from deletion
+                  Eligible to wipe: {preview?.counts.orders ?? '...'} orders + related data
                 </div>
               </div>
 
@@ -616,10 +616,10 @@ export const AdminHistoryCleanerTab: React.FC = () => {
               <div className="p-3 bg-slate-950 text-white rounded-xl flex items-center justify-between shadow-inner">
                 <div>
                   <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider block">
-                    Total Records to Wipe
+                    Selected Records to Wipe
                   </span>
                   <span className="text-xl font-black text-rose-400 font-mono">
-                    {isLoadingPreview ? '...' : preview?.counts.total || 0} items
+                    {isLoadingPreview ? '...' : ((targetCategories.orders ? (preview?.counts.orders || 0) : 0) + (targetCategories.auditLogs ? (preview?.counts.auditLogs || 0) : 0) + (targetCategories.notifications ? (preview?.counts.notifications || 0) : 0))} items
                   </span>
                 </div>
                 <div className="text-right">
@@ -638,7 +638,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowConfirmModal(true)}
-                disabled={isExecuting || isLoadingPreview || (preview?.counts.total === 0)}
+                disabled={isExecuting || isLoadingPreview || (!preview || ((targetCategories.orders ? (preview.counts.orders || 0) : 0) + (targetCategories.auditLogs ? (preview.counts.auditLogs || 0) : 0) + (targetCategories.notifications ? (preview.counts.notifications || 0) : 0)) === 0)}
                 className={`w-full py-3.5 px-4 rounded-xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-md ${
                   preview?.counts.total === 0
                     ? 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'
@@ -696,10 +696,10 @@ export const AdminHistoryCleanerTab: React.FC = () => {
 
             <div className="bg-rose-50 p-4 rounded-xl text-xs text-rose-950 space-y-2 border border-rose-200">
               <p className="font-bold">
-                You are about to remove selected audit logs and read alerts older than {selectedDays} days (Cutoff: {preview?.cutoffDate}). Orders and inquiries will be retained.
+                You are about to permanently delete the selected records older than {selectedDays} days (Cutoff: {preview?.cutoffDate}). Eligible orders include their linked order data and photos. Inquiries will be retained.
               </p>
               <ul className="list-disc list-inside space-y-1 text-[11px] text-rose-800">
-                {targetCategories.orders && <li>{preview?.counts.orders} orders (retained)</li>}
+                {targetCategories.orders && <li>{preview?.counts.orders} orders and linked order data/photos</li>}
                 {targetCategories.inquiries && <li>{preview?.counts.inquiries} inquiries (retained)</li>}
                 {targetCategories.auditLogs && <li>{preview?.counts.auditLogs} past activity logs</li>}
                 {targetCategories.notifications && <li>{preview?.counts.notifications} read dashboard alerts</li>}
@@ -707,7 +707,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
               {protectActive && (
                 <p className="text-[11px] font-bold text-emerald-800 pt-1 flex items-center gap-1">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                  Active in-progress orders will remain safe.
+                  Active orders are excluded by the safeguard. Turn it off only when you intend to purge all old order stages.
                 </p>
               )}
             </div>
