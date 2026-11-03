@@ -1,5 +1,5 @@
 import { onAppDataRefresh } from '../utils/appDataRefresh';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useLayoutEffect } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { 
   Search, 
@@ -60,6 +60,30 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
   const [copyToast, setCopyToast] = useState<string>('');
   const [isScannerOpen, setIsScannerOpen] = useState<boolean>(false);
   const [salesRepsList, setSalesRepsList] = useDashboardSnapshotState<{ id: string; name: string }[]>('universal-order-search:sales-reps', []);
+
+  const [stickyHeaderOffset, setStickyHeaderOffset] = useState(() => {
+    if (typeof document === 'undefined') return 0;
+    const adminControls = document.querySelector('[aria-label="Administrator Dashboard Quick Controls"]')?.closest('[data-theme-navigation]');
+    return adminControls?.getBoundingClientRect().height || 0;
+  });
+
+  useLayoutEffect(() => {
+    const adminControls = document.querySelector('[aria-label="Administrator Dashboard Quick Controls"]')?.closest('[data-theme-navigation]');
+    if (!adminControls) {
+      setStickyHeaderOffset(0);
+      return;
+    }
+
+    const syncOffset = () => setStickyHeaderOffset(adminControls.getBoundingClientRect().height);
+    syncOffset();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncOffset) : null;
+    observer?.observe(adminControls);
+    window.addEventListener('resize', syncOffset);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', syncOffset);
+    };
+  }, []);
 
   // Determine user display info
   const effectiveRole = staffRole || memberRole || (currentRep ? 'SALES_REPRESENTATIVE' : isAdminAuthed ? 'MAIN_ADMIN' : 'STAFF');
@@ -280,7 +304,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
   return (
     <div id="universal-order-search-page" className="min-h-screen bg-slate-100 flex flex-col font-sans pb-16">
       {/* Top Header Navigation Bar */}
-      <header data-theme-navigation className="bg-slate-950 text-white border-b border-slate-800 sticky top-0 z-30 px-1.5 sm:px-6 py-3">
+      <header data-theme-navigation className="bg-slate-950 text-white border-b border-slate-800 sticky z-30 px-1.5 sm:px-6 py-3" style={{ top: stickyHeaderOffset }}>
         <div className="w-full flex items-center justify-between gap-3">
           
           {/* Left: Back Button & Title */}
