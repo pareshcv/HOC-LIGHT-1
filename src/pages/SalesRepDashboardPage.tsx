@@ -3238,10 +3238,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
           {activeTab === 'orders' && (
             <div className="space-y-4">
               {/* Three Independent Factory Order Tabs: Running, Completed, Cancelled/Rejected */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/90 shadow-3xs">
+              <div data-theme-surface-level="2" className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/90 shadow-3xs">
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
+                    aria-pressed={factoryOrderSubTab === 'running'}
                     onClick={() => {
                       setFactoryOrderSubTab('running');
                       setOrderStatusFilter('ALL');
@@ -3262,6 +3263,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
                   <button
                     type="button"
+                    aria-pressed={factoryOrderSubTab === 'completed'}
                     onClick={() => {
                       setFactoryOrderSubTab('completed');
                       setOrderStatusFilter('ALL');
@@ -3282,6 +3284,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
                   <button
                     type="button"
+                    aria-pressed={factoryOrderSubTab === 'cancelled_rejected'}
                     onClick={() => {
                       setFactoryOrderSubTab('cancelled_rejected');
                       setOrderStatusFilter('ALL');
@@ -3333,7 +3336,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
               {/* Recharts Pie Chart - Order Status Distribution */}
               {orderStatusDistributionData.length > 0 && (
-                <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-sm">
+                <div data-theme-surface-level="2" className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-sm">
                   <div className="flex items-center justify-between mb-2">
                     <h3 className="font-black text-sm sm:text-base text-slate-900 flex items-center gap-2">
                       <span>My Running Orders Status Distribution</span>
@@ -3463,7 +3466,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     const isPiApproved = ord.piRequired && ord.piStatus === 'PI_APPROVED';
 
                     return (
-                      <div key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.masterOrderId || ord.id} className={`space-y-1.5 rounded-xl border border-slate-200 p-2.5 shadow-sm relative overflow-hidden ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}>
+                      <div key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.masterOrderId || ord.id} className={`space-y-1.5 rounded-xl border border-slate-200 p-2.5 shadow-sm relative overflow-hidden xl:rounded-2xl xl:p-4 xl:space-y-3 ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}>
                         <div className="flex flex-col gap-1.5 border-b border-slate-100 pb-1.5">
                           <div className="flex min-w-0 items-start justify-between gap-2">
                             <div className="min-w-0 flex-1">

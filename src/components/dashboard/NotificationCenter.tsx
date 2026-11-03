@@ -831,23 +831,23 @@ export const NotificationCenter: React.FC = () => {
           title="Open notifications (Hold and drag along edge)"
           className={`pointer-events-auto touch-none relative flex items-center justify-center rounded-full
             w-12 h-12 sm:w-16 sm:h-16
-            bg-gradient-to-b from-amber-300 via-amber-500 to-amber-600
+            theme-notification-bell-shell
             p-[2px] shadow-[0_10px_25px_-5px_rgba(245,158,11,0.5),0_8px_10px_-6px_rgba(0,0,0,0.3)]
             hover:shadow-[0_15px_30px_-5px_rgba(245,158,11,0.7),0_10px_12px_-5px_rgba(0,0,0,0.4)]
             hover:scale-105 active:scale-95 transition-all duration-200 cursor-grab active:cursor-grabbing
             group select-none`}
         >
           {/* Outer glowing halo ring */}
-          <span className={`absolute -inset-1 rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 opacity-75 blur-xs group-hover:opacity-100 transition-opacity ${unread > 0 ? 'animate-pulse' : ''}`} />
+          <span className={`absolute -inset-1 rounded-full theme-notification-bell-halo opacity-75 blur-xs group-hover:opacity-100 transition-opacity ${unread > 0 ? 'animate-pulse' : ''}`} />
           
           {/* Inner 3D glossy metallic sphere */}
-          <span className="relative w-full h-full rounded-full bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 border border-amber-400/50 flex items-center justify-center overflow-hidden shadow-inner">
+          <span className="relative w-full h-full rounded-full theme-notification-bell-core flex items-center justify-center overflow-hidden shadow-inner">
             {/* Top glossy light reflection curve */}
             <span className="absolute top-0 left-0 right-0 h-1/2 bg-gradient-to-b from-white/25 to-transparent rounded-t-full pointer-events-none" />
 
             {/* 3D Bell Icon with ringing animation when unread > 0 */}
             <svg 
-              className={`w-6 h-6 sm:w-8 sm:h-8 text-amber-400 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)] ${
+              className={`w-6 h-6 sm:w-8 sm:h-8 theme-notification-bell-icon ${
                 unread > 0 ? 'animate-[bounce_2s_infinite]' : 'group-hover:rotate-12 transition-transform'
               }`} 
               viewBox="0 0 24 24" 

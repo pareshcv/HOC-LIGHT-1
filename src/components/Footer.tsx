@@ -99,6 +99,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
     <footer 
       className="bg-slate-950 text-slate-300 border-t border-slate-800/80 pt-4 sm:pt-10 pb-0 overflow-visible relative" 
       id="main-footer"
+      data-theme-surface-level="1"
     >
       {/* Optional Top Value Banner (if enabled in settings) */}
       {Boolean(settings.footerShowValueHighlights) && highlightsToDisplay.length > 0 && (
@@ -126,7 +127,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
         {/* Compact Dual Brand Row */}
         <div className="grid grid-cols-2 gap-2">
           {/* HOC light */}
-          <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-2 flex items-center gap-2">
+          <div data-theme-surface-level="2" className="bg-slate-900/90 border border-slate-800 rounded-xl p-2 flex items-center gap-2">
             <div className="bg-white p-1.5 rounded-lg shrink-0 shadow-xs">
               <DynamicBrandLogo type="hoc" className="h-6 w-auto max-w-[78px]" />
             </div>
@@ -141,7 +142,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
           </div>
 
           {/* Lacto Enterprise */}
-          <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-2 flex items-center gap-2">
+          <div data-theme-surface-level="2" className="bg-slate-900/90 border border-slate-800 rounded-xl p-2 flex items-center gap-2">
             <div className="bg-white p-1.5 rounded-lg shrink-0 shadow-xs">
               <DynamicBrandLogo type="lacto" className="h-6 w-auto max-w-[78px]" showSubtitle={false} />
             </div>

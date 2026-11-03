@@ -70,7 +70,7 @@ export const UniversalOrderFilterBar: React.FC<UniversalOrderFilterBarProps> = (
   compact = false
 }) => {
   return (
-    <div className={`space-y-2.5 bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/90 shadow-2xs ${className}`}>
+    <div data-theme-surface-level="2" className={`space-y-2.5 bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/90 shadow-2xs ${className}`}>
       {/* Top Row: Search Bar & Primary Controls */}
       <div className="flex flex-col lg:flex-row gap-2.5 lg:items-center justify-between">
         {/* Search Input */}
@@ -186,6 +186,7 @@ export const UniversalOrderFilterBar: React.FC<UniversalOrderFilterBarProps> = (
                   <button
                     key={pill.id}
                     type="button"
+                    aria-pressed={isActive}
                     onClick={() => onStatusPillChange(pill.id)}
                     className={`px-3 py-1.5 rounded-xl font-bold transition-all whitespace-nowrap cursor-pointer shrink-0 ${
                       isActive

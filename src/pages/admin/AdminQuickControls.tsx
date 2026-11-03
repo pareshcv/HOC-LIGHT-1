@@ -140,14 +140,14 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
   };
 
   return (
-    <div className="sticky top-0 z-40 bg-slate-950 px-2 shadow-md sm:px-4">
+    <div data-theme-navigation className="sticky top-0 z-40 bg-slate-950 px-2 shadow-md sm:px-4">
       <section className="border-b border-slate-800 bg-slate-950 py-1.5 px-2 sm:px-3" aria-label="Administrator Dashboard Quick Controls">
         
         {/* ============================================================== */}
         {/* DESKTOP VIEW: STRICT SINGLE-ROW LAYOUT (All 7 items in 1 row) */}
         {/* ============================================================== */}
         <div className="hidden lg:flex items-center justify-between gap-3 w-full py-1">
-          <h1 className="text-base font-black tracking-tight text-white shrink-0 whitespace-nowrap lg:pl-[5.5rem]">
+          <h1 data-theme-foreground="navigation" className="text-base font-black tracking-tight text-white shrink-0 whitespace-nowrap lg:pl-[5.5rem]">
             Administrator Dashboard
           </h1>
 

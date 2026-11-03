@@ -283,9 +283,9 @@ export const AdminEnquiriesPage: React.FC = () => {
                     href={`https://wa.me/${enq.customerPhone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Hello ${enq.customerName || 'Sir/Madam'}, thank you for your enquiry regarding ${enq.modelNumber} on HOC Lighting Solution.`)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors"
+                    data-theme-button="success" className="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors"
                   >
-                    <MessageSquare className="w-3.5 h-3.5 fill-white" />
+                    <MessageSquare className="w-3.5 h-3.5" />
                     <span>WhatsApp Chat</span>
                   </a>
                 )}
@@ -312,7 +312,7 @@ export const AdminEnquiriesPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleDeleteEnquiry(enq.id)}
-                  className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-600 border border-rose-200 hover:border-rose-600 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs group"
+                  data-theme-button="delete" className="px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs group"
                   title="Delete this enquiry directly"
                 >
                   <Trash2 className="w-3.5 h-3.5 text-rose-500 group-hover:text-white transition-colors" />
