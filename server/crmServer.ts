@@ -8,7 +8,7 @@ import { getOrderPartyDisplayName } from '../src/utils/orderNotificationUtils';
 import { isAccountingBillingPendingOrder } from '../src/utils/accountingBillingQueue';
 import { hasDuplicateInquiryRecord } from '../src/utils/inquiryDuplicateUtils';
 import { deleteFromR2ByKey, isR2Url } from './r2Storage';
-import { deleteOrderFromMySQL } from './mysqlAdapter';
+import { deleteOrderFromMySQL, isMySQLConfigured } from './mysqlAdapter';
 import { resolveHostingerPersistentUploadsDir } from './uploadStorageUtils';
 import { isOrderCancelled } from '../src/utils/universalOrderItemUtils';
 import { verifiedStockJvItems } from '../src/utils/stockJvUtils';
@@ -56,7 +56,7 @@ import {
   CctDriverRule,
   ComprehensiveCompatibilityLogic
 } from '../src/types';
-import { syncDocToFirestore } from './firestoreSync';
+import { syncDocToFirestore, deleteDocFromFirestore } from './firestoreSync';
 import { 
   deleteEnquiryFromMySQL,
   searchOrderItemSuggestions,
@@ -14157,12 +14157,6 @@ const oldName = order.responsibleMemberName || 'unassigned';
       };
       const selected = categories.includes('orders') ? (db.orders || []).filter(isEligibleOrder) : [];
       const selectedIds = new Set(selected.map((order: any) => String(order.id)));
-      const remaining = (db.orders || []).filter((order: any) => !selectedIds.has(String(order.id)));
-      const selectedMasters = new Set(selected.map((order: any) => String(order.masterOrderId || order.id)));
-      const remainingMasters = new Set(remaining.map((order: any) => String(order.masterOrderId || order.id)));
-      const deletedMasters = new Set(Array.from(selectedMasters).filter(id => !remainingMasters.has(id)));
-      const linkedIds = new Set([...selectedIds, ...deletedMasters]);
-
       const orderMedia = (order: any): string[] => [
         order.deliveryProofUrl, order.packingPhotoUrl, ...(order.packingPhotoUrls || []),
         order.parcelPhotoUrl, ...(order.parcelPhotoUrls || []), order.biltyPhotoUrl, order.biltyPhoto,
@@ -14182,6 +14176,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
       }
       const roots = Array.from(new Set([
         process.env.UPLOAD_STORAGE_PATH, process.env.HOC_DATA_DIR, process.env.DATA_DIR,
+        process.env.HOC_DATA_DIR ? path.join(process.env.HOC_DATA_DIR, 'uploads') : undefined,
+        process.env.DATA_DIR ? path.join(process.env.DATA_DIR, 'uploads') : undefined,
         resolveHostingerPersistentUploadsDir(process.cwd()),
         path.join(process.cwd(), 'uploads'), path.join(process.cwd(), 'data', 'uploads'),
         path.join(process.cwd(), 'public', 'uploads')
@@ -14217,8 +14213,14 @@ const oldName = order.responsibleMemberName || 'unassigned';
       const purged = (selected as any[]).filter(order => !failedIds.has(String(order.id)));
       const purgedIds = new Set(purged.map(order => String(order.id)));
       const purgedMasters = new Set(purged.map(order => String(order.masterOrderId || order.id)));
-      const linkedPurgeIds = new Set([...purgedIds, ...Array.from(purgedMasters).filter(id => !remainingMasters.has(id))]);
+      const retainedMastersAfterPurge = new Set((db.orders || [])
+        .filter((order: any) => !purgedIds.has(String(order.id)))
+        .map((order: any) => String(order.masterOrderId || order.id)));
+      const linkedPurgeIds = new Set([...purgedIds, ...Array.from(purgedMasters).filter(id => !retainedMastersAfterPurge.has(id))]);
       const deleted = { orders: purged.length, inquiries: 0, auditLogs: 0, notifications: 0 };
+      const mysqlFailures: string[] = [];
+      let linkedAuditRemoved = 0;
+      let linkedNotificationsRemoved = 0;
 
       if (purged.length) {
         db.orders = (db.orders || []).filter((order: any) => !purgedIds.has(String(order.id)));
@@ -14229,23 +14231,38 @@ const oldName = order.responsibleMemberName || 'unassigned';
             .some((value: any) => value && linkedPurgeIds.has(String(value))))
           : rows;
         for (const key of ['orderRequests', 'materialRequests', 'stockGeneral', 'stockJvRecords',
-          'approvalRequests', 'notifications', 'crmCalls', 'crmVisits', 'crmProspects',
+          'approvalRequests', 'crmCalls', 'crmVisits', 'crmProspects',
           'crmOpportunities', 'crmFollowUps'] as const) {
           (db as any)[key] = removeLinked((db as any)[key]);
         }
+        if (Array.isArray(db.notifications)) {
+          const before = db.notifications.length;
+          db.notifications = removeLinked(db.notifications);
+          linkedNotificationsRemoved += before - db.notifications.length;
+        }
         if (Array.isArray(db.settings?.dashboardAlerts)) {
+          const before = db.settings.dashboardAlerts.length;
           db.settings.dashboardAlerts = db.settings.dashboardAlerts.filter((row: any) =>
             ![row?.orderId, row?.masterOrderId, row?.linkedOrderId]
               .some((value: any) => value && linkedPurgeIds.has(String(value))));
+          linkedNotificationsRemoved += before - db.settings.dashboardAlerts.length;
         }
         if (Array.isArray(db.auditLogs)) {
+          const before = db.auditLogs.length;
           db.auditLogs = db.auditLogs.filter((row: any) =>
             ![row?.orderId, row?.masterOrderId, row?.linkedOrderId]
               .some((value: any) => value && linkedPurgeIds.has(String(value))));
+          linkedAuditRemoved = before - db.auditLogs.length;
         }
-        for (const id of purgedIds) {
-          try { await deleteOrderFromMySQL(id); }
-          catch (error: any) { console.error('[History Cleaner] MySQL order purge failed:', id, error?.message || error); }
+        if (isMySQLConfigured()) {
+          for (const id of purgedIds) {
+            try {
+              if (!(await deleteOrderFromMySQL(id))) mysqlFailures.push(id);
+            } catch (error: any) {
+              mysqlFailures.push(id);
+              console.error('[History Cleaner] MySQL order purge failed:', id, error?.message || error);
+            }
+          }
         }
       }
       if (categories.includes('auditLogs') && Array.isArray(db.auditLogs)) {
@@ -14254,7 +14271,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
           const time = row?.timestamp ? new Date(row.timestamp).getTime() : 0;
           return !time || time >= cutoffTime;
         });
-        deleted.auditLogs = before - db.auditLogs.length;
+        deleted.auditLogs += linkedAuditRemoved + before - db.auditLogs.length;
       }
       if (categories.includes('notifications') && Array.isArray(db.notifications)) {
         const before = db.notifications.length;
@@ -14262,7 +14279,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
           const time = row?.createdAt ? new Date(row.createdAt).getTime() : 0;
           return !time || time >= cutoffTime;
         });
-        deleted.notifications = before - db.notifications.length;
+        deleted.notifications += linkedNotificationsRemoved + before - db.notifications.length;
       }
       if (categories.includes('notifications') && Array.isArray(db.settings?.dashboardAlerts)) {
         const before = db.settings.dashboardAlerts.length;
@@ -14275,20 +14292,22 @@ const oldName = order.responsibleMemberName || 'unassigned';
       const retained = {
         orders: (db.orders || []).length,
         inquiries: (db.enquiries || []).length,
-        ordersSkippedBecauseMediaDeleteFailed: failedIds.size
+        ordersSkippedBecauseMediaDeleteFailed: failedIds.size,
+        mysqlOrderDeletionFailures: mysqlFailures.length
       };
       logAudit(db, adminName, 'admin', 'ADMIN_ACTION',
         `History Cleaner permanently purged ${deleted.orders} eligible orders and order-owned data/photos. ${failedIds.size} order(s) retained because media deletion failed. Cutoff: ${cutoffDate}. Purged ${deleted.auditLogs} audit logs and ${deleted.notifications} alerts. Inquiries were retained.`,
         getClientIp(req));
       saveDatabase(db);
       for (const id of purgedIds) {
-        try { await syncDocToFirestore('orders', id, null); }
+        try { await deleteDocFromFirestore('orders', id); }
         catch (error: any) { console.warn('[History Cleaner] Firestore order removal failed:', id, error?.message || error); }
       }
       return res.json({
         success: true, days, cutoffDate: cutoffDate,
         deleted, retained, failedMediaCleanup: mediaFailures.size,
-        failedOrderIds: Array.from(failedIds), timestamp: new Date().toISOString()
+        failedOrderIds: Array.from(failedIds), mysqlFailureOrderIds: mysqlFailures,
+        timestamp: new Date().toISOString()
       });
     } catch (error: any) {
       console.error('[API Error] /admin/history-cleaner/execute failed:', error);
