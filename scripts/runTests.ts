@@ -1715,10 +1715,14 @@ tests.push({
     const themeCss = fs.readFileSync(path.join(process.cwd(), 'src/index.css'), 'utf8');
     assert.match(controllerSource, /<details id="theme-controller" data-theme-surface-level="2"/);
     assert.match(controllerSource, /data-theme-surface-level="3" className="rounded-lg border border-slate-200 bg-slate-50/);
+    assert.match(controllerSource, /data-theme-surface-level="3" role="listbox"/);
     assert.match(adminHeaderSource, /data-theme-foreground="fixed" className="text-lg font-black tracking-tight text-white"/);
     assert.match(themeCss, /data-theme-foreground="fixed"/);
     assert.match(themeCss, /theme-surface-heading-2/);
     assert.match(themeCss, /theme-surface-heading-3/);
+    assert.match(themeCss, /#theme-controller input:not\(\[type="color"\]\)/);
+    assert.match(themeCss, /\[class~="bg-white"\]/);
+    assert.match(themeCss, /\[class~="bg-slate-50\/80"\]/);
     assert.match(themeCss, /\[data-theme-scope="admin"\] aside \.operational-nav-item-active/);
     assert.match(themeCss, /\[data-theme-scope="admin"\] aside \.operational-nav-item-inactive:hover/);
     assert.match(themeCss, /#operational-dashboard-layout/);
