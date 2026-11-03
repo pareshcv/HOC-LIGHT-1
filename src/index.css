@@ -597,3 +597,26 @@ button[data-theme-button="warning"] { border-color:var(--theme-accent,#b8750b); 
   color:var(--theme-surface-heading-2,#172033) !important;
 }
 [data-accounting-sort-control] select { color:var(--theme-surface-heading-2,#172033) !important; }
+
+/* Theme-aware PCB movement tables: keep the table surface distinct from each data row. */
+.pcb-ledger-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  background-color: var(--theme-surface-2, #e2e8f0);
+  color: var(--theme-surface-body-2, #1f2937);
+}
+.pcb-ledger-table thead {
+  background-color: var(--theme-surface-3, #f1f5f9);
+  color: var(--theme-surface-heading-3, #172033);
+}
+.pcb-ledger-table tbody tr {
+  background-color: var(--theme-surface-3, #f1f5f9);
+  color: var(--theme-surface-body-3, #1f2937);
+}
+.pcb-ledger-table tbody tr:nth-child(even) {
+  background-color: var(--theme-surface-4, #e2e8f0);
+  color: var(--theme-surface-body-4, #1f2937);
+}
+.pcb-ledger-table :is(th, td) {
+  border-color: var(--theme-surface-border-3, #cbd5e1);
+}
