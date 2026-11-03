@@ -129,6 +129,7 @@ button[data-theme-button="sign-in"]:hover { background:var(--theme-button-sign-i
 [data-theme-button="outline"] { background:transparent; color:var(--theme-link,#245b86); border-color:var(--theme-link,#245b86); }
 [data-theme-button="ghost"] { background:transparent; color:var(--theme-body,#172033); }
 [data-theme-button]:disabled { opacity:.55; cursor:not-allowed; }
+[data-theme-surface-level] [class~="text-white"]:not(button):not(a):not([data-theme-foreground="fixed"]) { color:var(--theme-surface-current-text,#0f172a); }
 [data-theme-overlay="true"] { background-color:color-mix(in srgb,var(--theme-overlay,#101820) 65%,transparent); }
 [class~="theme-button"] { background:var(--theme-button,#245b86); color:var(--theme-button-text,#fff); }
 [class~="operational-nav-item-active"] { background:var(--theme-button-menu,var(--theme-navigation-active,#d1d5db)); color:var(--theme-button-menu-text,var(--theme-navigation-active-text,#111827)); }
