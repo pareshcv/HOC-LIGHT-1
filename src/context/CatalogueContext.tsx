@@ -698,19 +698,21 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
 
   const deleteEnquiry = async (id: string): Promise<boolean> => {
     const targetId = String(id).trim();
-    setEnquiries(prev => {
-      const updated = prev.filter(e => String(e.id).trim() !== targetId && e.id !== id);
-      try {
-        localStorage.setItem('hoc_enquiries', JSON.stringify(updated));
-      } catch (err) {}
-      return updated;
-    });
     try {
-      await fetch(`/api/enquiries/${encodeURIComponent(targetId)}`, { method: 'DELETE' });
+      const response = await fetch(`/api/enquiries/${encodeURIComponent(targetId)}`, { method: 'DELETE' });
+      if (!response.ok) return false;
+      setEnquiries(prev => {
+        const updated = prev.filter(e => String(e.id).trim() !== targetId && e.id !== id);
+        try {
+          localStorage.setItem('hoc_enquiries', JSON.stringify(updated));
+        } catch (err) {}
+        return updated;
+      });
+      return true;
     } catch (e) {
-      console.warn('Deleted enquiry locally');
+      console.warn('Could not remove inquiry');
+      return false;
     }
-    return true;
   };
 
   // Admin Auth: Mandatory ID (lactoenterprise2016@gmail.com or 6356771469) + Password
