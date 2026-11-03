@@ -1297,7 +1297,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 </span>
               </div>
               <div className="flex shrink-0 items-center gap-2">
-              <MonthlyOrderReport />
+              <MonthlyOrderReport onOpenOrder={(orderId) => { window.location.hash = `order-detail/${orderId}`; }} />
               <button
                 type="button"
                 onClick={handleSyncData}
