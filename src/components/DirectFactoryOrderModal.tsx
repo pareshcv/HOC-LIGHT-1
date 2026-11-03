@@ -637,7 +637,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
                     value={item.supplyType || 'Finish'}
                     onChange={(e) => handleItemChange(idx, 'supplyType', e.target.value)}
                     aria-label={`Order line ${idx + 1} supply type`}
-                    className="w-24 shrink-0 rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs font-bold text-slate-800"
+                    className="order-line-control w-24 shrink-0 rounded-xl border px-2 text-xs font-bold"
                   >
                     <option value="Finish">Finish</option>
                     <option value="Housing">Housing</option>
@@ -656,7 +656,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
                         placeholder="Qty"
                         value={item.quantity === '' ? '' : item.quantity}
                         onChange={(e) => handleItemChange(idx, 'quantity', e.target.value === '' ? '' : Math.max(1, Number(e.target.value) || 1))}
-                        className="w-full px-2.5 py-2 text-center bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 font-mono outline-none focus:border-blue-500"
+                        className="order-line-control w-full px-2.5 text-center rounded-xl border text-xs font-bold font-mono outline-none focus:border-blue-500"
                       />
                     </div>
 
@@ -664,7 +664,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
                       <select
                         value={item.unit || 'PCS'}
                         onChange={(e) => handleItemChange(idx, 'unit', e.target.value)}
-                        className="w-full px-2 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 font-mono text-center outline-none focus:border-blue-500 cursor-pointer"
+                        className="order-line-control w-full px-2 rounded-xl border text-xs font-semibold font-mono text-center outline-none focus:border-blue-500 cursor-pointer"
                       >
                         {DEFAULT_UNITS.map(u => (
                           <option key={u} value={u}>{u}</option>
