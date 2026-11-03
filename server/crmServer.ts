@@ -14120,8 +14120,11 @@ const oldName = order.responsibleMemberName || 'unassigned';
         days, cutoffDate,
         counts: { orders: eligibleOrders.length, inquiries: eligibleInquiries.length, auditLogs, notifications,
           total: eligibleOrders.length + eligibleInquiries.length + auditLogs + notifications },
-        estimatedStorageKb: Math.round(orderDataKb + eligibleInquiries.reduce((sum: number, item: any) =>
-          sum + Buffer.byteLength(JSON.stringify(item), 'utf8') / 1024, 0) + auditLogs * 0.8 + notifications * 0.5)
+        estimatedStorageKb: Math.round(orderDataKb + auditLogs * 0.8 + notifications * 0.5),
+        estimatedStorageByCategoryKb: {
+          orders: Math.round(orderDataKb), auditLogs: Math.round(auditLogs * 0.8),
+          notifications: Math.round(notifications * 0.5)
+        }
       });
     } catch (error: any) {
       console.error('[API Error] /admin/history-cleaner/preview failed:', error);
