@@ -95,56 +95,20 @@ button.record-status-inactive:hover { background: var(--theme-button-danger-hove
   color: var(--theme-surface-text-3, #0f172a);
 }
 
-/* Fixed neutral utilities across the full app resolve to theme surfaces and matching foreground tokens.
-   Explicit semantic surfaces, controls, buttons, logos, and intentional fixed/brand treatments are exempt. */
-:where(#root) :where([class~="bg-white"],[class~="bg-white/80"],[class~="bg-white/90"],[class~="bg-white/95"])
-:not(button):not(input):not(select):not(textarea):not([data-theme-surface-level]):not([data-theme-button]):not([data-theme-background="brand"]):not([data-theme-background="fixed"]) {
-  background-color:var(--theme-surface-2,#e2e8f0) !important;
-  --theme-surface-current-text:var(--theme-surface-text-2,#172033);
-  --theme-heading:var(--theme-surface-heading-2,#172033);
-  --theme-body:var(--theme-surface-body-2,#1f2937);
-  --theme-muted:var(--theme-surface-muted-2,#475569);
-  --theme-link:var(--theme-surface-link-2,#245b86);
-  color:var(--theme-surface-text-2,#172033);
-}
-:where(#root) :where([class~="bg-slate-50"],[class~="bg-slate-50/30"],[class~="bg-slate-50/50"],[class~="bg-slate-50/60"],[class~="bg-slate-50/70"],[class~="bg-slate-50/80"],[class~="bg-slate-50/90"],[class~="bg-gray-50"])
-:not(button):not(input):not(select):not(textarea):not([data-theme-surface-level]):not([data-theme-button]):not([data-theme-background="brand"]):not([data-theme-background="fixed"]) {
-  background-color:var(--theme-surface-3,#f1f5f9) !important;
+/* Theme neutral utility backgrounds only apply to real page/panel containers.
+   Inline labels and button icon wrappers keep a transparent background. */
+:where(#root) :where(section,article,aside,nav,main,header,form,fieldset,dialog,[role="dialog"],[role="tabpanel"]):is([class~="bg-white"],[class~="bg-white/80"],[class~="bg-white/90"],[class~="bg-white/95"],[class~="bg-slate-50"],[class~="bg-slate-50/30"],[class~="bg-slate-50/50"],[class~="bg-slate-50/60"],[class~="bg-slate-50/70"],[class~="bg-slate-50/80"],[class~="bg-slate-50/90"],[class~="bg-gray-50"],[class~="bg-slate-100"],[class~="bg-slate-100/70"],[class~="bg-slate-100/80"],[class~="bg-slate-100/90"],[class~="bg-gray-100"],[class~="bg-slate-200"],[class~="bg-gray-200"])
+:not([data-theme-surface-level]):not([data-theme-background="brand"]):not([data-theme-background="fixed"]) {
+  background-color:var(--theme-surface-3,#e2e8f0) !important;
+  color:var(--theme-surface-text-3,#172033);
   --theme-surface-current-text:var(--theme-surface-text-3,#172033);
   --theme-heading:var(--theme-surface-heading-3,#172033);
   --theme-body:var(--theme-surface-body-3,#1f2937);
   --theme-muted:var(--theme-surface-muted-3,#475569);
   --theme-link:var(--theme-surface-link-3,#245b86);
-  color:var(--theme-surface-text-3,#172033);
 }
-:where(#root) :where([class~="bg-slate-100"],[class~="bg-slate-100/70"],[class~="bg-slate-100/80"],[class~="bg-slate-100/90"],[class~="bg-gray-100"])
-:not(button):not(input):not(select):not(textarea):not([data-theme-surface-level]):not([data-theme-button]):not([data-theme-background="brand"]):not([data-theme-background="fixed"]) {
-  background-color:var(--theme-surface-4,#e2e8f0) !important;
-  --theme-surface-current-text:var(--theme-surface-text-4,#172033);
-  --theme-heading:var(--theme-surface-heading-4,#172033);
-  --theme-body:var(--theme-surface-body-4,#1f2937);
-  --theme-muted:var(--theme-surface-muted-4,#475569);
-  --theme-link:var(--theme-surface-link-4,#245b86);
-  color:var(--theme-surface-text-4,#172033);
-}
-:where(#root) :where([class~="bg-slate-200"],[class~="bg-gray-200"])
-:not(button):not(input):not(select):not(textarea):not([data-theme-surface-level]):not([data-theme-button]):not([data-theme-background="brand"]):not([data-theme-background="fixed"]) {
-  background-color:var(--theme-surface-5,#cbd5e1) !important;
-  --theme-surface-current-text:var(--theme-surface-text-5,#172033);
-  --theme-heading:var(--theme-surface-heading-5,#172033);
-  --theme-body:var(--theme-surface-body-5,#1f2937);
-  --theme-muted:var(--theme-surface-muted-5,#475569);
-  --theme-link:var(--theme-surface-link-5,#245b86);
-  color:var(--theme-surface-text-5,#172033);
-}
-:where(#root) :where([class~="bg-white"],[class~="bg-white/80"],[class~="bg-white/90"],[class~="bg-white/95"],[class~="bg-slate-50"],[class~="bg-slate-50/30"],[class~="bg-slate-50/50"],[class~="bg-slate-50/60"],[class~="bg-slate-50/70"],[class~="bg-slate-50/80"],[class~="bg-slate-50/90"],[class~="bg-gray-50"],[class~="bg-slate-100"],[class~="bg-slate-100/70"],[class~="bg-slate-100/80"],[class~="bg-slate-100/90"],[class~="bg-gray-100"],[class~="bg-slate-200"],[class~="bg-gray-200"])
-:not(button):not(input):not(select):not(textarea):not([data-theme-surface-level]):not([data-theme-button]):not([data-theme-background="brand"]):not([data-theme-background="fixed"])
-:where([class~="text-white"]):not(button):not(a):not([class*="bg-"]):not([data-theme-foreground="fixed"]) {
-  color:var(--theme-surface-current-text,#172033) !important;
-}
-/* Neutral dark panels and their text follow the active navigation palette sitewide. */
-:where(#root) :where([class~="bg-slate-950"],[class~="bg-slate-900"],[class~="bg-slate-800"],[class~="bg-gray-950"],[class~="bg-gray-900"],[class~="bg-gray-800"])
-:not(button):not([data-theme-surface-level]):not([data-theme-button]):not([data-theme-background="brand"]):not([data-theme-background="fixed"]) {
+:where(#root) :where(section,article,aside,nav,main,header,form,fieldset,dialog,[role="dialog"],[role="tabpanel"]):is([class~="bg-slate-950"],[class~="bg-slate-900"],[class~="bg-slate-800"],[class~="bg-gray-950"],[class~="bg-gray-900"],[class~="bg-gray-800"])
+:not([data-theme-surface-level]):not([data-theme-background="brand"]):not([data-theme-background="fixed"]) {
   background-color:var(--theme-navigation,#0b1220) !important;
   color:var(--theme-navigation-text,#f8fafc);
   --theme-heading:var(--theme-navigation-text,#f8fafc);
@@ -152,18 +116,29 @@ button.record-status-inactive:hover { background: var(--theme-button-danger-hove
   --theme-muted:color-mix(in srgb,var(--theme-navigation-text,#f8fafc) 76%,var(--theme-navigation,#0b1220));
   --theme-link:var(--theme-navigation-text,#f8fafc);
 }
-:where(#root) :where([class~="bg-slate-950"],[class~="bg-slate-900"],[class~="bg-slate-800"],[class~="bg-gray-950"],[class~="bg-gray-900"],[class~="bg-gray-800"])
-:not(button):not([data-theme-surface-level]):not([data-theme-button]):not([data-theme-background="brand"]):not([data-theme-background="fixed"])
-:where([class~="text-white"]):not(button):not(a):not([class*="bg-"]):not([data-theme-foreground="fixed"]) {
-  color:var(--theme-navigation-text,#f8fafc) !important;
-}
-:where(#root) :where([class~="from-slate-950"],[class~="from-slate-900"],[class~="from-gray-900"])
-:not(button):not([data-theme-surface-level]):not([data-theme-background="brand"]):not([data-theme-background="fixed"]) {
+:where(#root) :where(section,article,aside,nav,main,header,form,fieldset,dialog,[role="dialog"],[role="tabpanel"]):is([class~="from-slate-950"],[class~="from-slate-900"],[class~="from-gray-900"])
+:not([data-theme-surface-level]):not([data-theme-background="brand"]):not([data-theme-background="fixed"]) {
   background-image:linear-gradient(120deg,var(--theme-navigation,#0b1220),color-mix(in srgb,var(--theme-navigation,#0b1220) 76%,var(--theme-accent,#d99112))) !important;
   color:var(--theme-navigation-text,#f8fafc);
   --theme-heading:var(--theme-navigation-text,#f8fafc);
   --theme-body:var(--theme-navigation-text,#f8fafc);
   --theme-muted:color-mix(in srgb,var(--theme-navigation-text,#f8fafc) 76%,var(--theme-navigation,#0b1220));
+}
+/* Neutral utility fills on inline text fragments create the unwanted label-sized tiles. */
+:where(#root) :where(span,label,strong,b,em,small,i):is([class~="bg-white"],[class~="bg-white/80"],[class~="bg-white/90"],[class~="bg-white/95"],[class~="bg-slate-50"],[class~="bg-slate-50/30"],[class~="bg-slate-50/50"],[class~="bg-slate-50/60"],[class~="bg-slate-50/70"],[class~="bg-slate-50/80"],[class~="bg-slate-50/90"],[class~="bg-gray-50"],[class~="bg-slate-100"],[class~="bg-slate-100/70"],[class~="bg-slate-100/80"],[class~="bg-slate-100/90"],[class~="bg-gray-100"],[class~="bg-slate-200"],[class~="bg-gray-200"]) {
+  background-color:transparent !important;
+  background-image:none !important;
+  box-shadow:none !important;
+  color:inherit;
+}
+/* Buttons own their fill; nested neutral icon/label wrappers stay transparent. */
+:where(#root) button :where([class~="bg-white"],[class~="bg-white/80"],[class~="bg-white/90"],[class~="bg-white/95"],[class~="bg-slate-50"],[class~="bg-slate-50/30"],[class~="bg-slate-50/50"],[class~="bg-slate-50/60"],[class~="bg-slate-50/70"],[class~="bg-slate-50/80"],[class~="bg-slate-50/90"],[class~="bg-gray-50"],[class~="bg-slate-100"],[class~="bg-slate-100/70"],[class~="bg-slate-100/80"],[class~="bg-slate-100/90"],[class~="bg-gray-100"],[class~="bg-slate-200"],[class~="bg-gray-200"])
+:not([data-theme-background]):not([data-theme-badge]) {
+  background-color:transparent !important;
+  background-image:none !important;
+  box-shadow:none !important;
+  border-color:transparent !important;
+  color:inherit;
 }
 
 /* Global theme tokens; visual layers are applied only through explicit semantic markers. */
