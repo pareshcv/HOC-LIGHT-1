@@ -299,3 +299,25 @@ button, a, input, select, textarea {
   margin-block-start: 0.75rem;
 }
 
+
+
+/* Keep Admin navigation and the expandable Theme Manager header readable in every preset. */
+[data-theme-scope="admin"] aside {
+  background-color: var(--theme-navigation, #0b1220);
+  color: var(--theme-navigation-text, #f8fafc);
+}
+[data-theme-scope="admin"] aside .operational-nav-item {
+  background-color: transparent;
+  color: var(--theme-navigation-text, #f8fafc);
+}
+[data-theme-scope="admin"] aside .operational-nav-item-active {
+  background-color: var(--theme-button-menu, var(--theme-navigation-active, #d99112));
+  color: var(--theme-button-menu-text, var(--theme-navigation-active-text, #211a0b));
+}
+[data-theme-scope="admin"] aside .operational-nav-item-active:hover {
+  background-color: var(--theme-button-menu-hover, var(--theme-navigation-active, #d99112));
+}
+[data-theme-scope="admin"] aside .operational-nav-item-inactive:hover {
+  background-color: var(--theme-navigation, #0b1220);
+  color: var(--theme-navigation-text, #f8fafc);
+}
