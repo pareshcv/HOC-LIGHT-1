@@ -334,13 +334,13 @@ export const AdminOrderRequestsTab: React.FC = () => {
           <p className="text-xs text-slate-400 mt-1">All modification and approval gate tickets have been handled.</p>
         </div>
       ) : (
-        <div data-theme-surface-level="2" className="space-y-6">
+        <div data-theme-surface-level="2" className="space-y-6 rounded-2xl p-3 sm:p-4">
           {/* 1. Division Approval Gates Section */}
           {filteredApprovals.length > 0 && (
             <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <Factory className="w-4 h-4 text-amber-600" />
-                <h3 className="font-bold text-sm text-slate-900 uppercase tracking-wider">
+              <div className="flex min-h-8 items-center gap-2 py-1">
+                <Factory className="w-4 h-4 shrink-0 text-amber-600" />
+                <h3 className="font-bold text-sm leading-tight text-slate-900 uppercase tracking-wider">
                   Division Approval Gates ({filteredApprovals.length})
                 </h3>
               </div>

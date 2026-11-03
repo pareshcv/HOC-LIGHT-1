@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { pushAppNavigationSnapshot, replaceAppNavigationSnapshot } from '../../utils/appNavigationHistory';
 import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
 import { MemberUser, MemberRole } from '../../types';
 import { 
@@ -95,6 +96,33 @@ export const AdminMemberManagementTab: React.FC = () => {
     waShareUrl: string;
   } | null>(null);
 
+  const closeMemberForm = () => {
+    setIsAddModalOpen(false);
+    setEditingMember(null);
+    const state = window.history.state as { hocAdminMemberModal?: string } | null;
+    if (state?.hocAdminMemberModal === 'create' || state?.hocAdminMemberModal === 'edit') {
+      window.history.back();
+    }
+  };
+
+  const closeCredentialDispatch = () => {
+    setCredentialDispatch(null);
+    const state = window.history.state as { hocAdminMemberModal?: string } | null;
+    if (state?.hocAdminMemberModal === 'credentials') window.history.back();
+  };
+
+  useEffect(() => {
+    const handleMemberModalBack = () => {
+      const state = window.history.state as { hocAdminMemberModal?: string } | null;
+      if (state?.hocAdminMemberModal) return;
+      setIsAddModalOpen(false);
+      setEditingMember(null);
+      setCredentialDispatch(null);
+    };
+    window.addEventListener('popstate', handleMemberModalBack);
+    return () => window.removeEventListener('popstate', handleMemberModalBack);
+  }, []);
+
   const fetchMembers = async () => {
     setLoading(true);
     try {
@@ -155,6 +183,7 @@ export const AdminMemberManagementTab: React.FC = () => {
   }, []);
 
   const handleOpenAdd = () => {
+    pushAppNavigationSnapshot({ hocAdminMemberModal: 'create' });
     setFormData({
       memberId: '',
       name: '',
@@ -229,6 +258,7 @@ export const AdminMemberManagementTab: React.FC = () => {
         setFormError(data.error || 'Failed to create member.');
       } else {
         setIsAddModalOpen(false);
+        replaceAppNavigationSnapshot({ hocAdminMemberModal: 'credentials' });
         fetchMembers();
 
         // Create clean WhatsApp share link for admin
@@ -252,6 +282,7 @@ export const AdminMemberManagementTab: React.FC = () => {
   };
 
   const handleOpenEdit = (member: MemberUser) => {
+    pushAppNavigationSnapshot({ hocAdminMemberModal: 'edit' });
     setEditingMember(member);
     setEditCurrentPassword('');
     setEditNewPassword('');
@@ -341,7 +372,7 @@ export const AdminMemberManagementTab: React.FC = () => {
       if (!res.ok || !data.success) {
         setFormError(data.error || 'Failed to update member.');
       } else {
-        setEditingMember(null);
+        closeMemberForm();
         setEditCurrentPassword('');
         setEditNewPassword('');
         fetchMembers();
@@ -572,27 +603,39 @@ export const AdminMemberManagementTab: React.FC = () => {
           const isSelected = roleFilter === roleKey;
 
           return (
-            <div
+            <button
+              type="button"
               key={roleKey}
+              aria-pressed={isSelected}
               onClick={() => setRoleFilter(isSelected ? 'ALL' : roleKey)}
-              className={`p-3 rounded-2xl border transition-all cursor-pointer select-none ${
-                isSelected 
-                  ? 'bg-slate-900 border-amber-400 shadow-xs' 
-                  : 'bg-white border-slate-200 hover:border-slate-300'
+              data-theme-surface-level={isSelected ? '3' : '2'}
+              style={isSelected ? {
+                backgroundColor: 'var(--theme-button, #245b86)',
+                color: 'var(--theme-button-text, #ffffff)',
+                borderColor: 'var(--theme-accent, #d99019)',
+                boxShadow: '0 0 0 2px var(--theme-accent, #d99019)',
+                minHeight: 104
+              } : { minHeight: 104 }}
+              className={`w-full p-3 rounded-2xl border transition-all cursor-pointer select-none text-left flex flex-col justify-between ${
+                isSelected ? 'shadow-xs' : 'bg-white border-slate-200 hover:border-slate-300'
               }`}
             >
               <div className="flex items-center justify-between">
-                <Icon className={`w-4 h-4 ${isSelected ? 'text-amber-400' : 'text-slate-500'}`} />
-                <span className={`text-xs font-black px-1.5 py-0.5 rounded ${
-                  isSelected ? 'bg-amber-500 text-slate-950' : 'bg-slate-100 text-slate-700'
-                }`}>
+                <Icon className={`w-4 h-4 ${isSelected ? 'text-current' : 'text-slate-500'}`} />
+                <span
+                  className={`text-xs font-black px-1.5 py-0.5 rounded ${isSelected ? '' : 'bg-slate-100 text-slate-700'}`}
+                  style={isSelected ? {
+                    backgroundColor: 'var(--theme-button-text, #ffffff)',
+                    color: 'var(--theme-button, #245b86)'
+                  } : undefined}
+                >
                   {count}
                 </span>
               </div>
-              <h4 className={`text-xs font-bold mt-2 truncate ${isSelected ? 'text-white' : 'text-slate-900'}`}>
+              <h4 className="text-sm font-bold mt-2 leading-snug whitespace-normal break-words">
                 {info.label}
               </h4>
-            </div>
+            </button>
           );
         })}
       </div>
@@ -794,7 +837,7 @@ export const AdminMemberManagementTab: React.FC = () => {
               </h3>
               <button
                 type="button"
-                onClick={() => setIsAddModalOpen(false)}
+                onClick={closeMemberForm}
                 className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors shrink-0 cursor-pointer"
                 aria-label="Close modal"
               >
@@ -1088,7 +1131,7 @@ export const AdminMemberManagementTab: React.FC = () => {
               <div className="p-3 sm:p-4 border-t border-slate-100 bg-slate-50/80 sm:bg-white shrink-0 flex items-center justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setIsAddModalOpen(false)}
+                  onClick={closeMemberForm}
                   className="px-4 py-2 bg-white sm:bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl border border-slate-200 sm:border-transparent text-xs cursor-pointer transition-colors"
                 >
                   Cancel
@@ -1118,7 +1161,7 @@ export const AdminMemberManagementTab: React.FC = () => {
               </h3>
               <button
                 type="button"
-                onClick={() => setEditingMember(null)}
+                onClick={closeMemberForm}
                 className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors shrink-0 cursor-pointer"
                 aria-label="Close modal"
               >
@@ -1435,7 +1478,7 @@ export const AdminMemberManagementTab: React.FC = () => {
               <div className="p-3 sm:p-4 border-t border-slate-100 bg-slate-50/80 sm:bg-white shrink-0 flex items-center justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setEditingMember(null)}
+                  onClick={closeMemberForm}
                   className="px-4 py-2 bg-white sm:bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl border border-slate-200 sm:border-transparent text-xs cursor-pointer transition-colors"
                 >
                   Cancel
@@ -1542,7 +1585,7 @@ export const AdminMemberManagementTab: React.FC = () => {
               </div>
               <button
                 type="button"
-                onClick={() => setCredentialDispatch(null)}
+                onClick={closeCredentialDispatch}
                 className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors shrink-0 cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -1565,7 +1608,7 @@ export const AdminMemberManagementTab: React.FC = () => {
             <div className="p-3 sm:p-4 border-t border-slate-100 bg-slate-50/80 sm:bg-white shrink-0 flex items-center justify-between gap-2">
               <button
                 type="button"
-                onClick={() => setCredentialDispatch(null)}
+                onClick={closeCredentialDispatch}
                 className="px-3.5 py-2 bg-white sm:bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs border border-slate-200 sm:border-transparent cursor-pointer transition-colors"
               >
                 Dismiss
@@ -1575,7 +1618,7 @@ export const AdminMemberManagementTab: React.FC = () => {
                 href={credentialDispatch.waShareUrl}
                 target="_blank"
                 rel="noreferrer"
-                onClick={() => setCredentialDispatch(null)}
+                onClick={closeCredentialDispatch}
                 className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-xs flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <MessageSquare className="w-4 h-4 shrink-0" />

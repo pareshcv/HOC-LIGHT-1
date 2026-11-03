@@ -65,10 +65,14 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   const recentProducts = products.slice(0, 6);
 
   // Recent customer orders on the admin landing page.
-  const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('admin-dashboard:orders', []);
-  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [orderSnapshot, setOrderSnapshot] = useDashboardSnapshotState<{
+    total: number;
+    items: OrderRecord[];
+    loaded: boolean;
+  }>('admin-dashboard:recent-orders-v2', { total: 0, items: [], loaded: false });
+  const [ordersLoading, setOrdersLoading] = useState(!orderSnapshot.loaded);
   const [matrixOrder, setMatrixOrder] = useState<OrderRecord | null>(null);
-  const recentOrders = sortOrdersUniversally(orders, 'NEWEST_FIRST').slice(0, 5);
+  const recentOrders = orderSnapshot.items;
   useNotificationTargetListener(['admin'], target => {
     if (!(target.masterOrderId || target.orderId)) return;
     // Admin order notifications belong in the CRM Orders table, where the
@@ -82,7 +86,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       const res = await fetch('/api/orders');
       if (res.ok) {
         const data = await res.json();
-        if (Array.isArray(data)) setOrders(data);
+        if (Array.isArray(data)) {
+          const sorted = sortOrdersUniversally(data, 'NEWEST_FIRST');
+          setOrderSnapshot({ total: data.length, items: sorted.slice(0, 5), loaded: true });
+        }
       }
     } catch (e) {
       console.warn('Failed to fetch orders:', e);
@@ -1293,7 +1300,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-3">
         <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2 min-w-0"><Truck className="w-5 h-5 text-amber-600 shrink-0" /><h2 className="font-bold text-base sm:text-lg text-slate-900 tracking-tight">Recent Customer Orders</h2></div>
-          <button onClick={() => setActiveTab('crm')} className="text-xs font-bold text-amber-700 hover:text-amber-800 shrink-0">View All ({orders.length}) →</button>
+          <button onClick={() => setActiveTab('crm')} className="text-xs font-bold text-amber-700 hover:text-amber-800 shrink-0">View All ({orderSnapshot.total}) →</button>
         </div>
         {recentOrders.length === 0 ? (
           <div className="py-6 text-center text-xs text-slate-400">{ordersLoading ? 'Loading recent orders…' : 'No customer orders recorded yet.'}</div>
