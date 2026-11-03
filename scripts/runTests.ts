@@ -1754,7 +1754,7 @@ tests.push({
     assert.match(themeCss, /single theme token contract keeps order-card borders/);
     assert.match(themeCss, /aria-selected=\"true\"/);
     assert.match(themeCss, /Administrator Dashboard Quick Controls.*theme-navigation/s);
-    assert.match(themeProviderSource, /--theme-surface-3/);
+    assert(themeProviderSource.includes('values[`--theme-surface-${depth}`]'), 'theme provider generates scoped surface tokens for every depth');
     assert.match(stageTabsSource, /aria-selected={isActive}/);
     assert.match(factoryDashboardSource, /aria-pressed={runningFloorFilter === 'RAW_MATERIAL'}/);
     assert.match(storeKeeperSource, /XCircle className=.*text-white/);
