@@ -2174,15 +2174,16 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       // Keep the posted invoice fields/history visible, while an explicit review
       // flag puts the order back into the pending queue for a revised invoice.
       order.billingStatus = 'BILLING_PENDING';
-      order.billingReviewRequired = true;
-      order.billingReviewRequiredAt = changedAt;
-      order.billingReviewReason = 'Order items changed after billing; issue a revised invoice.';
+      (order as any).billingReviewRequired = true;
+      (order as any).billingReviewRequiredAt = changedAt;
+      (order as any).billingReviewReason = 'Order items changed after billing; issue a revised invoice.';
       noticeParts.push('Billing returned to pending');
     }
     if (wasStockJournalPosted) {
       order.stockJournalStatus = 'PENDING';
-      order.stockJournalReviewRequiredAt = changedAt;
-      order.stockJournalReviewReason = 'Order items changed after stock journal posting; review and repost.';
+      (order as any).stockJournalReviewRequired = true;
+      (order as any).stockJournalReviewRequiredAt = changedAt;
+      (order as any).stockJournalReviewReason = 'Order items changed after stock journal posting; review and repost.';
       noticeParts.push('Stock Journal review required');
     }
     if (wasPiApproved) {
@@ -2193,9 +2194,9 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     }
 
     const notice = `Order #${orderId} was edited by ${editor}. ${noticeParts.join('; ')}. Review the changed order lines.`;
-    order.accountingReviewNotice = notice;
-    order.accountingReviewRequiredAt = changedAt;
-    order.accountingReviewRequiredBy = editor;
+    (order as any).accountingReviewNotice = notice;
+    (order as any).accountingReviewRequiredAt = changedAt;
+    (order as any).accountingReviewRequiredBy = editor;
     appendOrderAudit(order, 'ACCOUNTING_REVIEW_REOPENED', 'Accounting Review Reopened After Order Edit',
       notice, editor, 'MAIN_ADMIN', { changedAt, reasons: noticeParts });
     for (const member of (db.members || []).filter((candidate: any) =>
@@ -7712,6 +7713,13 @@ const oldName = order.responsibleMemberName || 'unassigned';
       }
       order.piStatus = 'PI_APPROVED';
       order.piRejectionReason = undefined;
+      order.piReviewRecommendedAt = undefined;
+      order.piReviewReason = undefined;
+      if (!(order as any).billingReviewRequired && !(order as any).stockJournalReviewRequired) {
+        (order as any).accountingReviewNotice = undefined;
+        (order as any).accountingReviewRequiredAt = undefined;
+        (order as any).accountingReviewRequiredBy = undefined;
+      }
       notifyFactoryPiApproved(db, order);
 
       appendOrderAudit(
@@ -11051,9 +11059,14 @@ const oldName = order.responsibleMemberName || 'unassigned';
     order.totalAmount = cleanAmount;
     order.invoicePdfUrl = invoicePdfUrl || undefined;
     order.billingStatus = 'BILLING_COMPLETED';
-    order.billingReviewRequired = false;
-    order.billingReviewRequiredAt = undefined;
-    order.billingReviewReason = undefined;
+    (order as any).billingReviewRequired = false;
+    (order as any).billingReviewRequiredAt = undefined;
+    (order as any).billingReviewReason = undefined;
+    if (!(order as any).stockJournalReviewRequired && !['PI_REVISION_REQUIRED', 'PI_REJECTED'].includes(String(order.piStatus || '').toUpperCase())) {
+      (order as any).accountingReviewNotice = undefined;
+      (order as any).accountingReviewRequiredAt = undefined;
+      (order as any).accountingReviewRequiredBy = undefined;
+    }
 
     appendOrderAudit(
       order,
@@ -11121,9 +11134,14 @@ const oldName = order.responsibleMemberName || 'unassigned';
       order.billingNotes = billingNotes;
     }
     order.billingStatus = 'BILLING_COMPLETED';
-    order.billingReviewRequired = false;
-    order.billingReviewRequiredAt = undefined;
-    order.billingReviewReason = undefined;
+    (order as any).billingReviewRequired = false;
+    (order as any).billingReviewRequiredAt = undefined;
+    (order as any).billingReviewReason = undefined;
+    if (!(order as any).stockJournalReviewRequired && !['PI_REVISION_REQUIRED', 'PI_REJECTED'].includes(String(order.piStatus || '').toUpperCase())) {
+      (order as any).accountingReviewNotice = undefined;
+      (order as any).accountingReviewRequiredAt = undefined;
+      (order as any).accountingReviewRequiredBy = undefined;
+    }
 
     appendOrderAudit(
       order,
