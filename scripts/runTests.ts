@@ -1715,6 +1715,8 @@ tests.push({
     const accountingSource = fs.readFileSync(path.join(process.cwd(), 'src/pages/AccountingDashboardPage.tsx'), 'utf8');
     const orderHistorySource = fs.readFileSync(path.join(process.cwd(), 'src/pages/OrderDetailHistoryPage.tsx'), 'utf8');
     const themeCss = fs.readFileSync(path.join(process.cwd(), 'src/index.css'), 'utf8');
+    const themeProviderSource = fs.readFileSync(path.join(process.cwd(), 'src/theme/ThemeProvider.tsx'), 'utf8');
+    const pipelineCardsSource = fs.readFileSync(path.join(process.cwd(), 'src/components/dashboard/PipelineDistributionCards.tsx'), 'utf8');
     assert.match(controllerSource, /<details id="theme-controller" data-theme-surface-level="2"/);
     assert.match(controllerSource, /data-theme-surface-level="3" className="rounded-lg border border-slate-200 bg-slate-50/);
     assert.match(controllerSource, /data-theme-surface-level="3" role="listbox"/);
@@ -1748,6 +1750,13 @@ tests.push({
     assert.match(themeCss, /accounting-card-neutral/);
     assert.match(themeCss, /Global theme contrast audit: light neutral utility surfaces/);
     assert.match(themeCss, /:not\(\[data-theme-surface-level\]\)/);
+    assert.match(themeCss, /\.dashboard-card-outline \{ border-color:var\(--theme-surface-current-border/);
+    assert.match(accountingSource, /text-\[11px\] font-bold transition-colors/);
+    assert.match(pipelineCardsSource, /text-xl sm:text-3xl/);
+    assert.match(themeProviderSource, /hoc-dashboard-theme-presets/);
+    assert.match(themeProviderSource, /THEME_PRESETS\.map/);
+    assert.match(controllerSource, /presetLibrary/);
+    assert.doesNotMatch(controllerSource, /Save as Custom/);
   }
 });
 
