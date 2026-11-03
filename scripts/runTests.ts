@@ -1722,7 +1722,8 @@ tests.push({
     const factoryDashboardSource = fs.readFileSync(path.join(process.cwd(), 'src/pages/FactoryManagerDashboardPage.tsx'), 'utf8');
     const storeKeeperSource = fs.readFileSync(path.join(process.cwd(), 'src/pages/StoreKeeperDashboardPage.tsx'), 'utf8');
     const filterBarSource = fs.readFileSync(path.join(process.cwd(), 'src/components/dashboard/UniversalOrderFilterBar.tsx'), 'utf8');
-    assert.match(controllerSource, /<details id="theme-controller" data-theme-surface-level="2"/);
+    assert.match(controllerSource, /<section id="theme-controller" data-theme-surface-level="2"/);
+    assert.doesNotMatch(controllerSource, /<details id="theme-controller"/);
     assert.match(controllerSource, /data-theme-surface-level="3" className="rounded-lg border border-slate-200 bg-slate-50/);
     assert.match(controllerSource, /data-theme-surface-level="3" role="listbox"/);
     assert.match(adminHeaderSource, /data-theme-foreground="fixed" className="text-lg font-black tracking-tight text-white"/);
