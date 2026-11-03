@@ -4,10 +4,12 @@ import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { installSecureFetchInterceptor } from './security/secureFetchInterceptor';
 import { installUniversalWhatsAppShareInterceptor } from './utils/universalShare';
+import { installDashboardApiCache } from './utils/dashboardApiCache';
 import './index.css';
 
 // Initialize Secure Fetch Interceptor (attaches auth tokens to API requests)
 installSecureFetchInterceptor();
+installDashboardApiCache();
 installUniversalWhatsAppShareInterceptor();
 
 // Patch Node.prototype.removeChild and insertBefore to prevent crashes caused by Google Translate or browser translation extensions.
