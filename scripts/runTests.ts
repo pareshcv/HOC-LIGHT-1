@@ -1762,9 +1762,10 @@ tests.push({
     assert.match(themeCss, /box-shadow:inset 0 0 0 2px/);
     assert.match(filterBarSource, /aria-pressed={isActive}/);
     assert.match(filterBarSource, /data-theme-surface-level="2"/);
-    assert.match(pipelineCardsSource, /desktopBadgeLayout \? 'xl:text-base'/);
+    assert.match(pipelineCardsSource, /desktopBadgeLayout \? 'lg:text-base'/);
     assert.match(pipelineCardsSource, /pipeline-stage-count-badge/);
     assert.match(accountingSource, /desktopBadgeLayout/);
+    assert.match(accountingSource, /lg:text-base/);
     assert.match(accountingSource, /pendingQueueAutoLoadCursorRef\.current = undefined/);
     assert.match(crmServerSource, /const pendingOrders = filtered/);
     assert.match(crmServerSource, /billingPending: pendingOrders\.filter/);
