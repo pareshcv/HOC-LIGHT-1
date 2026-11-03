@@ -181,7 +181,10 @@ export function installDashboardApiCache(): void {
       && !url.pathname.startsWith('/api/auth/');
     if (!cacheable) {
       const response = await nativeFetch(input, init);
-      if (isSameOriginApi && info.method !== 'GET' && response.ok && !url.pathname.startsWith('/api/auth/')) {
+      const isSuggestionWrite = url.pathname === '/api/crm/order-item-suggestions';
+      const isAlertAcknowledgement = /^\/api\/admin\/alerts\/[^/]+\/acknowledge$/.test(url.pathname);
+      if (isSameOriginApi && info.method !== 'GET' && response.ok && !url.pathname.startsWith('/api/auth/')
+        && !isSuggestionWrite && !isAlertAcknowledgement) {
         invalidateCurrentSessionCache();
       }
       return response;
