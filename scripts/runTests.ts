@@ -1001,7 +1001,7 @@ const tests: Test[] = [
     }
   },
   {
-    name: 'only an administrator can delete a cancelled order and its durable tombstone is saved',
+    name: 'placed orders cannot be deleted through the order API, including cancelled orders',
     run: async () => {
       const db: any = {
         products: [], categories: [], settings: {}, enquiries: [], customers: [], salesReps: [],
@@ -1028,10 +1028,10 @@ const tests: Test[] = [
         assert.equal(db.orders.length, 1, 'sales roles cannot delete cancelled orders');
 
         const adminDelete = await fetch(endpoint, { method: 'DELETE', headers: { 'x-auth-token': 'admin_master_session' } });
-        assert.equal(adminDelete.status, 200);
-        assert.equal(db.orders.length, 0, 'the deleted order is removed from the canonical database');
-        assert.deepEqual(db.deletedOrderIds, ['order-cancel-1']);
-        assert.equal(persistedDb, db, 'the database save callback runs before successful deletion is returned');
+        assert.equal(adminDelete.status, 409);
+        assert.equal(db.orders.length, 1, 'placed orders remain in the canonical database');
+        assert.equal(db.deletedOrderIds, undefined, 'direct order deletion does not create a deletion tombstone');
+        assert.equal(persistedDb, null, 'rejected direct deletion does not persist a database mutation');
       } finally {
         await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
       }
