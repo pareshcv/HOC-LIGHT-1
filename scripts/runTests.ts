@@ -1705,6 +1705,20 @@ tests.push({
   }
 });
 
+
+tests.push({
+  name: 'theme manager header and admin navigation use scoped surfaces with readable colors',
+  run: () => {
+    const controllerSource = fs.readFileSync(path.join(process.cwd(), 'src/pages/admin/ThemeController.tsx'), 'utf8');
+    const themeCss = fs.readFileSync(path.join(process.cwd(), 'src/index.css'), 'utf8');
+    assert.match(controllerSource, /<details id="theme-controller" data-theme-surface-level="2"/);
+    assert.match(themeCss, /\[data-theme-scope="admin"\] aside \.operational-nav-item-active/);
+    assert.match(themeCss, /\[data-theme-scope="admin"\] aside \.operational-nav-item-inactive:hover/);
+    assert.match(themeCss, /\[data-theme-surface-level="1"\]/);
+    assert.match(themeCss, /\[data-theme-surface-level="5"\]/);
+  }
+});
+
 tests.push({
   name: 'global theme presets are versioned, readable, and safely fall back',
   run: () => {
