@@ -305,7 +305,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                   <Search className="w-4 h-4 text-amber-400" />
                   Universal Order Search
                 </h1>
-                <p className="text-[10px] text-slate-400 hidden sm:block">
+                <p data-theme-foreground="navigation" className="text-[10px] hidden sm:block opacity-80">
                   Cross-department lookup across all commercial pipelines
                 </p>
               </div>

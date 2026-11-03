@@ -504,10 +504,10 @@ export const AdminMemberManagementTab: React.FC = () => {
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
             <h2 className="text-lg sm:text-xl font-black text-white tracking-tight flex items-center gap-2">
-              <Users className="w-5 h-5 text-amber-400" />
+              <Users className="theme-accent-icon w-5 h-5" />
               <span>Staff & Member Management</span>
             </h2>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+            <span data-theme-badge="warning" className="px-2.5 py-0.5 rounded-full text-xs font-bold border">
               {members.length} Total Accounts
             </span>
           </div>
