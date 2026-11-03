@@ -6,12 +6,14 @@ export type AccountingBillingQueueOrder = {
   isCancelled?: boolean;
   cancelledAt?: string | null;
   cancellationStatus?: string | null;
+  billingReviewRequired?: boolean;
 };
 
 export const isAccountingBillingPendingOrder = (order: AccountingBillingQueueOrder): boolean => {
   const orderStatus = String(order.orderStatus || '').toLowerCase();
   const cancellationStatus = String(order.cancellationStatus || '').toLowerCase();
   if (order.isCancelled || order.cancelledAt || orderStatus === 'cancelled' || cancellationStatus === 'cancelled') return false;
+  if (order.billingReviewRequired) return true;
   if (order.billingStatus === 'BILLING_COMPLETED' || Boolean(String(order.invoiceNumber || '').trim())) return false;
 
   return order.billingStatus === 'BILLING_PENDING' ||
