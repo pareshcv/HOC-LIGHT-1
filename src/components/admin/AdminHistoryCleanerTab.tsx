@@ -55,8 +55,8 @@ export const AdminHistoryCleanerTab: React.FC = () => {
     auditLogs: boolean;
     notifications: boolean;
   }>({
-    orders: true,
-    inquiries: true,
+    orders: false,
+    inquiries: false,
     auditLogs: true,
     notifications: true
   });
@@ -193,6 +193,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
   };
 
   const toggleCategory = (key: keyof typeof targetCategories) => {
+    if (key === 'orders' || key === 'inquiries') return;
     setTargetCategories(prev => ({
       ...prev,
       [key]: !prev[key]
@@ -441,10 +442,10 @@ export const AdminHistoryCleanerTab: React.FC = () => {
                   />
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  Completed, Dispatched, Cancelled, and Rejected orders older than cutoff.
+                  Order records are retained permanently. Use cancel/reject to close orders.
                 </p>
                 <div className="mt-2 text-[10px] font-bold text-indigo-700 bg-indigo-100/60 px-2 py-0.5 rounded-md inline-block">
-                  Eligible to wipe: {preview?.counts.orders ?? '...'} orders
+                  Protected from deletion
                 </div>
               </div>
 
@@ -470,10 +471,10 @@ export const AdminHistoryCleanerTab: React.FC = () => {
                   />
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  Won, Converted, Closed, and Rejected WhatsApp inquiries older than cutoff.
+                  Inquiry records are retained; only confirmed duplicates can be removed.
                 </p>
                 <div className="mt-2 text-[10px] font-bold text-indigo-700 bg-indigo-100/60 px-2 py-0.5 rounded-md inline-block">
-                  Eligible to wipe: {preview?.counts.inquiries ?? '...'} inquiries
+                  Only verified duplicates may be removed
                 </div>
               </div>
 
@@ -575,7 +576,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
               <div className="flex items-center justify-between py-2 border-b border-slate-100">
                 <span className="text-xs text-slate-600 flex items-center gap-1.5">
                   <ShoppingBag className="w-3.5 h-3.5 text-slate-400" />
-                  Eligible Orders
+                  Orders retained
                 </span>
                 <span className="text-xs font-black text-slate-900 font-mono">
                   {isLoadingPreview ? '...' : preview?.counts.orders || 0}
@@ -585,7 +586,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
               <div className="flex items-center justify-between py-2 border-b border-slate-100">
                 <span className="text-xs text-slate-600 flex items-center gap-1.5">
                   <MessageSquare className="w-3.5 h-3.5 text-slate-400" />
-                  Eligible Inquiries
+                  Inquiries retained
                 </span>
                 <span className="text-xs font-black text-slate-900 font-mono">
                   {isLoadingPreview ? '...' : preview?.counts.inquiries || 0}
@@ -695,11 +696,11 @@ export const AdminHistoryCleanerTab: React.FC = () => {
 
             <div className="bg-rose-50 p-4 rounded-xl text-xs text-rose-950 space-y-2 border border-rose-200">
               <p className="font-bold">
-                You are about to permanently delete <strong>{preview?.counts.total} records</strong> older than {selectedDays} days (Cutoff: {preview?.cutoffDate}).
+                You are about to remove selected audit logs and read alerts older than {selectedDays} days (Cutoff: {preview?.cutoffDate}). Orders and inquiries will be retained.
               </p>
               <ul className="list-disc list-inside space-y-1 text-[11px] text-rose-800">
-                {targetCategories.orders && <li>{preview?.counts.orders} completed/cancelled orders</li>}
-                {targetCategories.inquiries && <li>{preview?.counts.inquiries} closed/won CRM inquiries</li>}
+                {targetCategories.orders && <li>{preview?.counts.orders} orders (retained)</li>}
+                {targetCategories.inquiries && <li>{preview?.counts.inquiries} inquiries (retained)</li>}
                 {targetCategories.auditLogs && <li>{preview?.counts.auditLogs} past activity logs</li>}
                 {targetCategories.notifications && <li>{preview?.counts.notifications} read dashboard alerts</li>}
               </ul>
@@ -729,12 +730,12 @@ export const AdminHistoryCleanerTab: React.FC = () => {
                 {isExecuting ? (
                   <>
                     <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    <span>Wiping Data...</span>
+                    <span>Cleaning Selected History...</span>
                   </>
                 ) : (
                   <>
                     <Trash2 className="w-3.5 h-3.5" />
-                    <span>Yes, Wipe Data</span>
+                    <span>Clean Selected History</span>
                   </>
                 )}
               </button>
