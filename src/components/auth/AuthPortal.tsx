@@ -403,14 +403,14 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
                 >
                   {loginLoading ? (
                     <>
-                      <RefreshCw className="w-4 h-4 animate-spin text-amber-400" />
+                      <RefreshCw className="w-4 h-4 animate-spin" />
                       <span>Authenticating...</span>
                     </>
                   ) : (
                     <>
-                      <ShieldCheck className="w-4 h-4 text-amber-400" />
+                      <ShieldCheck className="w-4 h-4" />
                       <span>Sign In</span>
-                      <ArrowRight className="w-4 h-4 text-amber-400" />
+                      <ArrowRight className="w-4 h-4" />
                     </>
                   )}
                 </button>
