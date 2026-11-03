@@ -1196,7 +1196,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           data-theme-surface-level="2" className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 cursor-pointer transition-all space-y-2"
         >
           <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-semibold text-slate-600">Total Products</span>
+            <span className="text-sm font-bold text-slate-800">Total Products</span>
             <Package className="w-5 h-5 text-amber-600" />
           </div>
           <div className="text-2xl sm:text-3xl font-black text-slate-900">
@@ -1214,13 +1214,13 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           data-theme-surface-level="2" className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 cursor-pointer transition-all space-y-2"
         >
           <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-semibold text-slate-600">Hidden / Draft</span>
+            <span className="text-sm font-bold text-slate-800">Hidden / Draft</span>
             <AlertCircle className="w-5 h-5 text-slate-400" />
           </div>
           <div className="text-2xl sm:text-3xl font-black text-slate-900">
             {hiddenCount}
           </div>
-          <div className="text-[11px] text-slate-500 font-medium">
+          <div className="text-xs text-slate-700 font-semibold">
             Not visible on public site
           </div>
         </div>
@@ -1231,7 +1231,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           data-theme-surface-level="2" className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 cursor-pointer transition-all space-y-2"
         >
           <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-semibold text-slate-600">Categories</span>
+            <span className="text-sm font-bold text-slate-800">Categories</span>
             <Layers className="w-5 h-5 text-blue-600" />
           </div>
           <div className="text-2xl sm:text-3xl font-black text-slate-900">
@@ -1248,7 +1248,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           data-theme-surface-level="2" className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 cursor-pointer transition-all space-y-2"
         >
           <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-semibold text-slate-600">WhatsApp Inquiries</span>
+            <span className="text-sm font-bold text-slate-800">WhatsApp Inquiries</span>
             <MessageSquare className="w-5 h-5 text-emerald-600" />
           </div>
           <div className="text-2xl sm:text-3xl font-black text-slate-900">

@@ -1165,7 +1165,7 @@ export const AdminSettingsPage: React.FC = () => {
         </section>
 
         {/* Section 1B: Progressive Web App (PWA) & Mobile Installation Icon Customization */}
-        <div className="bg-gradient-to-br from-slate-900 to-slate-950 text-white rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-xl space-y-6" id="pwa-mobile-app-settings">
+        <div data-theme-surface-level="2" className="rounded-3xl p-6 sm:p-8 border shadow-xl space-y-6" id="pwa-mobile-app-settings">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center border border-amber-500/30">
@@ -1188,7 +1188,7 @@ export const AdminSettingsPage: React.FC = () => {
                     </span>
                   )}
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-600">
                   Configure app name and icon displayed when installed on Android, iOS, or Chrome desktop
                 </p>
               </div>
@@ -1199,7 +1199,7 @@ export const AdminSettingsPage: React.FC = () => {
                 type="button"
                 onClick={() => handleApplyPwaIcon(true)}
                 disabled={isGeneratingPwa}
-                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-bold border border-slate-700 transition-colors cursor-pointer"
+                className="px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold border border-slate-300 transition-colors cursor-pointer"
                 title="Reset to default official HOC Light vector logo"
               >
                 Reset to HOC Logo
@@ -1237,7 +1237,7 @@ export const AdminSettingsPage: React.FC = () => {
             <div className="lg:col-span-2 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-300 mb-1">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
                     Application Full Name
                   </label>
                   <input
@@ -1245,7 +1245,7 @@ export const AdminSettingsPage: React.FC = () => {
                     value={pwaAppName}
                     onChange={(e) => setPwaAppName(e.target.value)}
                     placeholder="HOC Light • Lacto Enterprise"
-                    className="w-full p-2.5 bg-slate-800/80 border border-slate-700 rounded-xl text-white text-xs font-semibold focus:border-amber-400 focus:outline-hidden"
+                    className="w-full p-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 text-xs font-semibold focus:border-amber-400 focus:outline-hidden"
                   />
                   <p className="text-[10px] text-slate-500 mt-1">
                     Shown on splash screen &amp; install prompt dialog
@@ -1253,7 +1253,7 @@ export const AdminSettingsPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-300 mb-1">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
                     Short Name (Mobile Screen App Title)
                   </label>
                   <input
@@ -1261,7 +1261,7 @@ export const AdminSettingsPage: React.FC = () => {
                     value={pwaAppShortName}
                     onChange={(e) => setPwaAppShortName(e.target.value)}
                     placeholder="HOC Light"
-                    className="w-full p-2.5 bg-slate-800/80 border border-slate-700 rounded-xl text-white text-xs font-semibold focus:border-amber-400 focus:outline-hidden"
+                    className="w-full p-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 text-xs font-semibold focus:border-amber-400 focus:outline-hidden"
                   />
                   <p className="text-[10px] text-slate-500 mt-1">
                     Shown under the app icon on Android &amp; iOS home screens
@@ -1270,9 +1270,9 @@ export const AdminSettingsPage: React.FC = () => {
               </div>
 
               {/* Upload Custom Icon */}
-              <div className="bg-slate-800/60 border border-slate-700/80 rounded-2xl p-4 space-y-3">
+              <div data-theme-surface-level="3" className="rounded-2xl border p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-xs text-slate-200">
+                  <span className="font-bold text-xs text-slate-800">
                     Upload Custom Mobile App Icon
                   </span>
                   <span className="text-[10px] text-amber-400 font-medium">
@@ -1281,7 +1281,7 @@ export const AdminSettingsPage: React.FC = () => {
                 </div>
 
                 <div className="flex flex-col sm:flex-row items-center gap-3">
-                  <label className="w-full sm:w-auto flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-slate-900 border border-dashed border-slate-600 hover:border-amber-400 rounded-xl text-xs font-bold text-slate-300 hover:text-white transition-colors cursor-pointer">
+                  <label className="w-full sm:w-auto flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-white border border-dashed border-slate-300 hover:border-amber-400 rounded-xl text-xs font-bold text-slate-700 hover:text-slate-900 transition-colors cursor-pointer">
                     <Upload className="w-4 h-4 text-amber-400" />
                     <span>Choose PNG / SVG / JPG Icon File</span>
                     <input
@@ -1295,7 +1295,7 @@ export const AdminSettingsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleApplyPwaIcon(true)}
-                    className="px-3 py-3 bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 rounded-xl text-xs font-medium border border-slate-700 transition-colors"
+                    className="px-3 py-3 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 rounded-xl text-xs font-medium border border-slate-300 transition-colors"
                   >
                     Use Built-in HOC Logo
                   </button>

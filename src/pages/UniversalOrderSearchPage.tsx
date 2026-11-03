@@ -280,7 +280,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
   return (
     <div id="universal-order-search-page" className="min-h-screen bg-slate-100 flex flex-col font-sans pb-16">
       {/* Top Header Navigation Bar */}
-      <header data-theme-navigation className="bg-slate-950 text-white border-b border-slate-800 sticky top-0 z-40 px-1.5 sm:px-6 py-3">
+      <header data-theme-navigation className="bg-slate-950 text-white border-b border-slate-800 sticky top-14 md:top-16 z-30 px-1.5 sm:px-6 py-3">
         <div className="w-full flex items-center justify-between gap-3">
           
           {/* Left: Back Button & Title */}

@@ -781,13 +781,13 @@ export const CustomOrderFloatingModal: React.FC = () => {
               setSelectedCustomerId('');
               setIsOpen(true);
             }}
-            className="flex items-center gap-2.5 px-3.5 py-2 sm:px-4 sm:py-2.5 bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-black text-xs sm:text-sm rounded-2xl shadow-xl shadow-amber-500/25 hover:shadow-amber-500/40 hover:scale-[1.02] active:scale-98 transition-all duration-150 cursor-pointer border border-amber-300 shrink-0"
+            data-theme-button="warning" className="flex items-center gap-2.5 px-3.5 py-2 sm:px-4 sm:py-2.5 font-black text-xs sm:text-sm rounded-2xl shadow-lg hover:scale-[1.02] active:scale-98 transition-all duration-150 cursor-pointer border shrink-0"
             aria-label="Custom Factory Order"
             id="btn-place-custom-order"
           >
             <div className="flex items-center gap-1 shrink-0">
-              {canPlaceCustomOrder && <PackagePlus className="w-4 h-4 text-slate-950" />}
-              {canShowDirectFactoryOrder && <Factory className="w-3.5 h-3.5 text-slate-900" />}
+              {canPlaceCustomOrder && <PackagePlus className="w-4 h-4" />}
+              {canShowDirectFactoryOrder && <Factory className="w-3.5 h-3.5" />}
             </div>
             <span className="whitespace-nowrap tracking-tight font-extrabold text-xs sm:text-xs">
               {canPlaceCustomOrder && canShowDirectFactoryOrder ? 'Place Order / Factory Order' : canPlaceCustomOrder ? 'Place Custom Order' : 'Place Direct Order'}
@@ -801,18 +801,18 @@ export const CustomOrderFloatingModal: React.FC = () => {
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/85 backdrop-blur-md overscroll-contain overflow-y-auto animate-in fade-in duration-150">
           <div 
-            className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full lg:w-[70vw] lg:max-w-[45rem] overflow-hidden border border-slate-200 max-h-[calc(100dvh-4.5rem)] sm:max-h-[96vh] my-auto sm:my-0 flex flex-col"
+            data-theme-surface-level="2" className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full lg:w-[70vw] lg:max-w-[45rem] overflow-hidden border border-slate-200 max-h-[calc(100dvh-4.5rem)] sm:max-h-[96vh] my-auto sm:my-0 flex flex-col"
             onClick={(e) => e.stopPropagation()}
             id="custom-order-modal"
           >
             {/* Modal Header */}
-            <div className="bg-slate-950 text-white px-3 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between border-b border-slate-800 shrink-0">
+            <div data-theme-navigation className="px-3 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between border-b shrink-0">
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-500 to-amber-400 text-slate-950 flex items-center justify-center font-black shadow-md shrink-0">
                   <PackagePlus className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="font-black text-sm sm:text-base text-white tracking-tight">
+                  <h3 data-theme-foreground="navigation" className="font-black text-sm sm:text-base tracking-tight">
                     {isCartMode 
                       ? 'Add Custom Factory Items to Cart' 
                       : (isRepLoggedIn || isAdminLoggedIn ? 'Factory Order & Inquiry Portal' : 'Place Custom Factory Order')}
@@ -821,7 +821,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
               </div>
               <button 
                 onClick={handleClose}
-                className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                data-theme-foreground="navigation" className="p-2 rounded-xl hover:bg-black/10 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1371,27 +1371,27 @@ export const CustomOrderFloatingModal: React.FC = () => {
       {showSlaPriorityPopup && (
         <div role="dialog" aria-modal="true" aria-labelledby="factory-sla-priority-title" className="fixed inset-0 z-[70] flex items-start sm:items-center justify-center p-2 sm:p-3 pt-14 sm:pt-3 bg-slate-950/85 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150">
           <div 
-            className="bg-white rounded-3xl shadow-2xl max-w-lg w-full max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain border border-amber-300 flex flex-col my-auto sm:my-0"
+            data-theme-surface-level="2" className="bg-white rounded-3xl shadow-2xl max-w-lg w-full max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain border flex flex-col my-auto sm:my-0"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Popup Header */}
-            <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800">
+            <div data-theme-navigation className="p-4 flex items-center justify-between border-b">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-black shadow-md shrink-0">
                   <Factory className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 id="factory-sla-priority-title" className="font-black text-sm text-white tracking-tight">
+                  <h3 id="factory-sla-priority-title" data-theme-foreground="navigation" className="font-black text-sm tracking-tight">
                     Select Delivery Timeline & Emergency Priority
                   </h3>
-                  <p className="text-[11px] text-amber-400 font-semibold">
+                  <p data-theme-foreground="navigation" className="text-[11px] font-semibold opacity-80">
                     Direct Factory Dispatch Options
                   </p>
                 </div>
               </div>
               <button 
                 onClick={() => setShowSlaPriorityPopup(false)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                data-theme-foreground="navigation" className="p-1.5 rounded-xl hover:bg-black/10 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
