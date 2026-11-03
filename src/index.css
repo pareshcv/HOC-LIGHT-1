@@ -67,9 +67,8 @@ button.record-status-inactive:hover { background: #8F1D16; }
   --theme-muted: var(--theme-surface-muted-2, #475569);
   --theme-link: var(--theme-surface-link-2, #245b86);
   background-color: color-mix(in srgb, var(--theme-surface-2, #e2e8f0) 90%, var(--theme-surface-text-2, #0f172a) 10%);
+  --theme-surface-current-text: var(--theme-surface-text-2, #0f172a);
   color: var(--theme-surface-text-2, #0f172a);
-}
-.accounting-card-neutral:not([class*="shadow-"]) {
 }
 
 /* Normalize neutral cards throughout every dashboard, not only the accounting queues. */
@@ -94,6 +93,23 @@ button.record-status-inactive:hover { background: #8F1D16; }
   --theme-link: var(--theme-surface-link-3, #245b86);
   background-color: color-mix(in srgb, var(--theme-surface-3, #f1f5f9) 90%, var(--theme-surface-text-3, #0f172a) 10%);
   color: var(--theme-surface-text-3, #0f172a);
+}
+
+/* Fixed neutral utility backgrounds always use an AA-readable foreground.
+   Larger S2/S3 cards override these defaults with their matching theme foreground. */
+:where(#admin-layout,#admin-dashboard-page,#operational-dashboard-layout,#customer-dashboard-layout,#rep-layout,#sales-rep-dashboard-main,#mounting-pcb-party-dashboard,#sales-head-dashboard,#universal-order-search-page)
+:where([class~="bg-white"],[class~="bg-slate-50"],[class~="bg-slate-100"],[class~="bg-gray-50"],[class~="bg-gray-100"]) {
+  --theme-surface-current-text:#172033;
+  --theme-heading:#172033;
+  --theme-body:#1f2937;
+  --theme-muted:#475569;
+  --theme-link:#245b86;
+  color:#1f2937;
+}
+
+:where(#admin-layout,#admin-dashboard-page,#operational-dashboard-layout,#customer-dashboard-layout,#rep-layout,#sales-rep-dashboard-main,#mounting-pcb-party-dashboard,#sales-head-dashboard,#universal-order-search-page)
+:where([class~="bg-white"][class~="text-white"],[class~="bg-slate-50"][class~="text-white"],[class~="bg-slate-100"][class~="text-white"],[class~="bg-gray-50"][class~="text-white"],[class~="bg-gray-100"][class~="text-white"]) {
+  color:#1f2937;
 }
 
 /* Global theme tokens; visual layers are applied only through explicit semantic markers. */
@@ -157,7 +173,7 @@ button[data-theme-button="sign-in"]:hover { background:var(--theme-button-sign-i
 /* The Theme Manager keeps editable controls light, with a fixed dark foreground. */
 #theme-controller input:not([type="color"]),#theme-controller select { color:#172033; background-color:#fff; }
 #theme-controller button[class~="bg-white"] { color:#172033; background-color:#fff; }
-[data-theme-surface-level] [class~="text-white"]:not(button):not(a):not([data-theme-foreground="fixed"]) { color:var(--theme-surface-current-text,#0f172a); }
+[data-theme-surface-level] [class~="text-white"]:not(button):not(a):not([class*="bg-"]):not([data-theme-foreground="fixed"]) { color:var(--theme-surface-current-text,#0f172a); }
 [data-theme-overlay="true"] { background-color:color-mix(in srgb,var(--theme-overlay,#101820) 65%,transparent); }
 [class~="theme-button"] { background:var(--theme-button,#245b86); color:var(--theme-button-text,#fff); }
 [class~="operational-nav-item-active"] { background:var(--theme-button-menu,var(--theme-navigation-active,#d1d5db)); color:var(--theme-button-menu-text,var(--theme-navigation-active-text,#111827)); }
@@ -168,9 +184,43 @@ button[data-theme-button="sign-in"]:hover { background:var(--theme-button-sign-i
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),select,textarea { background-color:var(--theme-input,#fff); color:var(--theme-input-text,#111827); border-color:var(--theme-input-border,#cbd5e1); }
 input::placeholder,textarea::placeholder { color:var(--theme-input-placeholder,#64748b); }
 input:focus,select:focus,textarea:focus { outline-color:var(--theme-input-focus,#245b86); }
-table { color:var(--theme-table-text,#172033); }
-thead { background-color:var(--theme-table,#fff); }
-tbody tr:nth-child(even) { background-color:var(--theme-table-alt,#f1f5f9); }
+table { color:var(--theme-table-text,#172033); background-color:var(--theme-table,#fff); }
+thead tr[class*="bg-"] {
+  background-color:var(--theme-table,#fff);
+  --theme-surface-current-text:var(--theme-table-body,#172033);
+  --theme-heading:var(--theme-table-heading,#172033);
+  --theme-body:var(--theme-table-body,#172033);
+  --theme-muted:var(--theme-table-muted,#475569);
+  --theme-link:var(--theme-table-link,#245b86);
+  color:var(--theme-table-body,#172033);
+}
+thead {
+  background-color:var(--theme-table,#fff);
+  --theme-surface-current-text:var(--theme-table-body,#172033);
+  --theme-heading:var(--theme-table-heading,#172033);
+  --theme-body:var(--theme-table-body,#172033);
+  --theme-muted:var(--theme-table-muted,#475569);
+  --theme-link:var(--theme-table-link,#245b86);
+  color:var(--theme-table-body,#172033);
+}
+tbody tr:not([class*="bg-"]) {
+  background-color:var(--theme-table,#fff);
+  --theme-surface-current-text:var(--theme-table-body,#172033);
+  --theme-heading:var(--theme-table-heading,#172033);
+  --theme-body:var(--theme-table-body,#172033);
+  --theme-muted:var(--theme-table-muted,#475569);
+  --theme-link:var(--theme-table-link,#245b86);
+  color:var(--theme-table-body,#172033);
+}
+tbody tr:nth-child(even):not([class*="bg-"]) {
+  background-color:var(--theme-table-alt,#f1f5f9);
+  --theme-surface-current-text:var(--theme-table-alt-body,var(--theme-table-body,#172033));
+  --theme-heading:var(--theme-table-alt-heading,var(--theme-table-heading,#172033));
+  --theme-body:var(--theme-table-alt-body,var(--theme-table-body,#172033));
+  --theme-muted:var(--theme-table-alt-muted,var(--theme-table-muted,#475569));
+  --theme-link:var(--theme-table-alt-link,var(--theme-table-link,#245b86));
+  color:var(--theme-table-alt-body,var(--theme-table-body,#172033));
+}
 dialog,[role="dialog"] { color:var(--theme-surface-text-1,#172033); }
 #hoc-lighting-simulator-section { color:var(--theme-body,#172033); }
 #hoc-lighting-simulator-section > div[data-theme-surface-level] { color:var(--theme-surface-current-text,#172033); }

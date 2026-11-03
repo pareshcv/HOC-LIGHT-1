@@ -23,7 +23,8 @@ import { FileSessionRepository, MySQLSessionRepository, SessionStoreUnavailable 
 import { classifySessionResponse } from '../src/security/secureFetchInterceptor';
 import { getNotificationCategory } from '../src/utils/notificationNavigation';
 import { getAvailableMountingPcbFinishVariants, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../src/utils/mountingPcbUtils';
-import { DEFAULT_THEME_CONFIG, hasThemeAaContrast, isValidThemeConfig, normalizeThemeConfig, THEME_PRESETS } from '../src/theme/themeConfig';
+import { DEFAULT_THEME_CONFIG, contrastRatio, hasThemeAaContrast, isValidThemeConfig, normalizeThemeConfig, THEME_PRESETS } from '../src/theme/themeConfig';
+import { cssThemeValues } from '../src/theme/ThemeProvider';
 
 type Test = { name: string; run: () => void | Promise<void> };
 const tests: Test[] = [
@@ -1732,6 +1733,11 @@ tests.push({
     assert.match(themeCss, /#universal-order-search-page/);
     assert.match(themeCss, /\[data-theme-surface-level="1"\]/);
     assert.match(themeCss, /\[data-theme-surface-level="5"\]/);
+    assert.match(themeCss, /--theme-table-alt-body/);
+    assert(themeCss.includes('tbody tr:nth-child(even):not([class*="bg-"])'));
+    assert(themeCss.includes('[class~="bg-slate-100"][class~="text-white"]'));
+    assert.match(themeCss, /tbody tr:nth-child\(even\):not\(\[class\*="bg-"\]\)/);
+    assert.match(themeCss, /--theme-surface-current-text:#172033/);
     assert.equal((accountingSource.match(/<div className="space-y-3">/g) || []).length >= 4, true);
     assert.match(accountingSource, /data-theme-surface-level="3" className="grid grid-cols-2 sm:grid-cols-4/);
     assert.match(themeCss, /accounting-card-neutral/);
@@ -1745,6 +1751,14 @@ tests.push({
     assert.deepEqual(THEME_PRESETS.map(theme => theme.name), ['HOC Graphite Classic', 'Pearl Grey', 'Cool Silver', 'Steel Graphite', 'Black Titanium', 'HOC Amber & Charcoal', 'Executive Navy & Brass', 'Lacto Copper & Graphite', 'Corporate Blue', 'Slate Blue', 'Midnight Navy', 'Emerald Executive', 'Forest Green', 'Teal Industrial', 'Sandstone & Brass', 'Ivory & Champagne', 'Cobalt Executive', 'Burgundy Executive', 'Steel Blue & Copper', 'Black & Gold Executive']);
     assert.deepEqual(THEME_PRESETS.filter(theme => !isValidThemeConfig(theme)).map(theme => theme.name), [], 'shipped presets failing validation');
     assert(THEME_PRESETS.every(hasThemeAaContrast), 'all shipped presets must meet WCAG AA contrast');
+    for (const theme of THEME_PRESETS) {
+      const values = cssThemeValues(theme);
+      assert(contrastRatio(values['--theme-table-text'], theme.colors.table) >= 4.5, theme.name + ' table row text contrast');
+      assert(contrastRatio(values['--theme-table-alt-text'], theme.colors.tableAlt) >= 4.5, theme.name + ' alternate table row text contrast');
+    }
+    for (const background of ['#FFFFFF', '#F8FAFC', '#F1F5F9', '#F3F4F6']) {
+      assert(contrastRatio('#1F2937', background) >= 4.5, 'neutral badge foreground contrast on ' + background);
+    }
     assert.equal(DEFAULT_THEME_CONFIG.presetId, 'hoc-graphite-classic');
     assert.equal(normalizeThemeConfig({ version: 999 }).presetId, 'hoc-graphite-classic');
     const invalidTheme = { ...DEFAULT_THEME_CONFIG, canvas: { ...DEFAULT_THEME_CONFIG.canvas, color: 'not-a-color' } };
