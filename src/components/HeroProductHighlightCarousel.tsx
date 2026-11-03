@@ -192,6 +192,7 @@ export const HeroProductHighlightCarousel: React.FC<HeroProductHighlightCarousel
 
   return (
     <section 
+      data-theme-navigation
       className="relative bg-slate-950 text-white border-b border-slate-900 overflow-hidden"
       id="hero-product-highlight-slider"
       onMouseEnter={() => setIsPaused(true)}
@@ -290,7 +291,7 @@ export const HeroProductHighlightCarousel: React.FC<HeroProductHighlightCarousel
             {/* 2. SECONDARY INFORMATION PANEL (30-35% visual weight, minimal text) with smooth transition */}
             <div 
               key={`info-${product.id}`} 
-              className="lg:col-span-4 flex flex-col justify-center space-y-2.5 sm:space-y-3 px-1 sm:px-2 animate-in fade-in slide-in-from-right-3 duration-500"
+              data-theme-surface-level="3" className="lg:col-span-4 flex flex-col justify-center space-y-2.5 sm:space-y-3 rounded-2xl p-4 bg-white/90 text-slate-900 shadow-lg px-1 sm:px-2 animate-in fade-in slide-in-from-right-3 duration-500"
             >
               
               {/* Small Category / Highlight Label */}
