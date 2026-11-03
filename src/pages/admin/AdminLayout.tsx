@@ -5,6 +5,8 @@ import { NotificationCenter } from '../../components/dashboard/NotificationCente
 import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../../utils/notificationNavigation';
 import { AdminQuickControls } from './AdminQuickControls';
 import { useCustomerAuth } from '../../context/CustomerAuthContext';
+import { cssThemeValues, useThemeController } from '../../theme/ThemeProvider';
+import { resolveThemeScope } from '../../theme/themeConfig';
 import { 
   LayoutDashboard, 
   Layers, 
@@ -45,6 +47,13 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   onExitAdmin
 }) => {
   const { logoutAdmin, enquiries, products } = useCatalogue();
+  const { activeTheme, dashboardPresets } = useThemeController();
+  const adminThemeStyle = {
+    ...cssThemeValues(resolveThemeScope(activeTheme, 'admin', dashboardPresets.admin)),
+    background: 'var(--theme-canvas, #68717a)',
+    backgroundImage: 'var(--theme-canvas-image, none)',
+    color: 'var(--theme-body, #f8fafc)',
+  } as React.CSSProperties;
   const { silentLogout, memberUser } = useCustomerAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   useNotificationCategoryRead('MAIN_ADMIN', getNotificationCategoryForTab('MAIN_ADMIN', activeTab));
@@ -91,7 +100,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   };
 
   return (
-    <div className="h-dvh min-h-0 overflow-hidden bg-slate-100 flex flex-col md:flex-row text-slate-900 w-full max-w-full overflow-x-hidden" id="admin-layout" data-theme-scope="admin">
+    <div className="h-dvh min-h-0 overflow-hidden flex flex-col md:flex-row w-full max-w-full overflow-x-hidden" id="admin-layout" data-theme-scope="admin" style={adminThemeStyle}>
       <NotificationCenter />
       {/* Mobile Top Header */}
       <div className="md:hidden bg-slate-950 text-white p-3 flex items-center justify-between border-b border-slate-800 sticky top-0 z-30">
