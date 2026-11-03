@@ -598,16 +598,20 @@ button[data-theme-button="warning"] { border-color:var(--theme-accent,#b8750b); 
 }
 [data-accounting-sort-control] select { color:var(--theme-surface-heading-2,#172033) !important; }
 
-/* Theme-aware PCB movement tables: keep the table surface distinct from each data row. */
+/* Theme-aware PCB movement tables with individually inset, rounded ledger rows. */
 .pcb-ledger-table {
   border-collapse: separate;
-  border-spacing: 0;
+  border-spacing: 0 0.375rem;
   background-color: var(--theme-surface-2, #e2e8f0);
   color: var(--theme-surface-body-2, #1f2937);
 }
 .pcb-ledger-table thead {
   background-color: var(--theme-surface-3, #f1f5f9);
   color: var(--theme-surface-heading-3, #172033);
+}
+.pcb-ledger-table thead th {
+  padding: 0.55rem 0.75rem;
+  vertical-align: bottom;
 }
 .pcb-ledger-table tbody tr {
   background-color: var(--theme-surface-3, #f1f5f9);
@@ -616,6 +620,20 @@ button[data-theme-button="warning"] { border-color:var(--theme-accent,#b8750b); 
 .pcb-ledger-table tbody tr:nth-child(even) {
   background-color: var(--theme-surface-4, #e2e8f0);
   color: var(--theme-surface-body-4, #1f2937);
+}
+.pcb-ledger-table tbody td {
+  padding: 0.7rem 0.75rem;
+  vertical-align: middle;
+  border-top: 1px solid color-mix(in srgb, var(--theme-surface-border-3, #cbd5e1) 55%, var(--theme-surface-heading-3, #172033) 45%);
+  border-bottom: 1px solid color-mix(in srgb, var(--theme-surface-border-3, #cbd5e1) 55%, var(--theme-surface-heading-3, #172033) 45%);
+}
+.pcb-ledger-table tbody td:first-child {
+  border-left: 1px solid color-mix(in srgb, var(--theme-surface-border-3, #cbd5e1) 55%, var(--theme-surface-heading-3, #172033) 45%);
+  border-radius: 0.75rem 0 0 0.75rem;
+}
+.pcb-ledger-table tbody td:last-child {
+  border-right: 1px solid color-mix(in srgb, var(--theme-surface-border-3, #cbd5e1) 55%, var(--theme-surface-heading-3, #172033) 45%);
+  border-radius: 0 0.75rem 0.75rem 0;
 }
 .pcb-ledger-table :is(th, td) {
   border-color: var(--theme-surface-border-3, #cbd5e1);
