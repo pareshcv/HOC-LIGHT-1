@@ -244,7 +244,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
         </div>
       </section>
       {/* Header Banner */}
-      <div data-theme-surface-level="2" className="bg-gradient-to-r from-slate-900 via-slate-950 to-rose-950 p-5 sm:p-7 rounded-2xl text-white border border-rose-900/40 shadow-xl relative overflow-hidden">
+      <div data-theme-surface-level="2" className="p-5 sm:p-7 rounded-2xl border shadow-xl relative overflow-hidden">
         <div className="absolute right-0 top-0 translate-x-8 -translate-y-8 w-64 h-64 bg-rose-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1.5">
@@ -258,10 +258,10 @@ export const AdminHistoryCleanerTab: React.FC = () => {
                 Active Order Shield Active
               </span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
               All Pipelines & Dashboards History Cleaner
             </h1>
-            <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
+            <p className="text-xs sm:text-sm text-slate-700 max-w-2xl">
               Permanently wipe outdated history across all operational pipelines, accounting records, CRM inquiries, and audit logs. Safeguard active orders while keeping database size fast and optimized.
             </p>
           </div>
