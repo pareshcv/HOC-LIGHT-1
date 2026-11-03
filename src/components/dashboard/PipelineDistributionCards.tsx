@@ -176,10 +176,10 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
                     : 'border-slate-200/90 shadow-2xs hover:border-amber-400 hover:shadow-xs dashboard-card-outline'
                 }`}
               >
-                <span className={`text-[10px] sm:text-[11px] ${compactDesktop ? 'xl:text-[9px]' : ''} ${mobileFixed ? 'text-[9px] sm:text-[11px]' : ''} font-bold block truncate leading-tight ${colorClass}`} title={card.label}>
+                <span className={`text-xs sm:text-sm ${compactDesktop ? 'xl:text-[9px]' : ''} ${mobileFixed ? 'text-[11px] sm:text-xs' : ''} font-bold block truncate leading-tight ${colorClass}`} title={card.label}>
                   {mobileFixed && card.compactLabel ? <><span className="sm:hidden">{card.compactLabel}</span><span className="hidden sm:inline">{card.label}</span></> : card.label}
                 </span>
-                <p className={`text-lg sm:text-2xl ${compactDesktop ? 'xl:text-lg xl:mt-1' : ''} font-black text-slate-900 mt-1.5 font-mono tabular-nums leading-none`}>
+                <p className={`text-xl sm:text-3xl ${compactDesktop ? 'xl:text-lg xl:mt-1' : ''} font-black text-slate-900 mt-1.5 font-mono tabular-nums leading-none`}>
                   {card.count}
                 </p>
               </div>
