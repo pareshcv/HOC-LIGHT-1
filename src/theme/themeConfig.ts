@@ -31,6 +31,7 @@ export interface ThemeColorConfig {
 
 export interface ThemeScopeOverride {
   inherit: boolean;
+  presetId?: string;
   canvas?: Partial<ThemeCanvasConfig>;
   surfaces?: Partial<ThemeSurfaceConfig>[];
   colors?: Partial<ThemeColorConfig>;
@@ -42,7 +43,10 @@ export interface ThemeConfig {
   surfaces: [ThemeSurfaceConfig, ThemeSurfaceConfig, ThemeSurfaceConfig, ThemeSurfaceConfig, ThemeSurfaceConfig];
   colors: ThemeColorConfig;
   scopeOverrides: Partial<Record<ThemeScopeId, ThemeScopeOverride>>;
+  presetLibrary?: Record<string, ThemePresetSnapshot>;
 }
+
+export type ThemePresetSnapshot = Pick<ThemeConfig, 'presetId' | 'name' | 'canvas' | 'surfaces' | 'colors'>;
 
 type ThemeDefinition = {
   id: string; name: string; canvas: [string, string]; page: string;
@@ -159,10 +163,16 @@ export function isValidThemeConfig(value:unknown):value is ThemeConfig{return va
 
 export function applyThemeOverride(base:ThemeConfig,override?:ThemeScopeOverride):ThemeConfig {
   if(!override||override.inherit)return base;
-  const surfaces=base.surfaces.map((surface,index)=>({...surface,...(override.surfaces?.[index]||{})})) as ThemeConfig['surfaces'];
-  return {...base,canvas:{...base.canvas,...override.canvas},surfaces,colors:{...base.colors,...override.colors},scopeOverrides:base.scopeOverrides};
+  const preset=override.presetId ? (base.presetLibrary?.[override.presetId] || THEME_PRESETS.find(item=>item.presetId===override.presetId)) : undefined;
+  const source=preset ? {...base,...preset} : base;
+  const surfaces=source.surfaces.map((surface,index)=>({...surface,...(override.surfaces?.[index]||{})})) as ThemeConfig['surfaces'];
+  return {...source,canvas:{...source.canvas,...override.canvas},surfaces,colors:{...source.colors,...override.colors},scopeOverrides:base.scopeOverrides,presetLibrary:base.presetLibrary};
 }
-export function resolveThemeScope(theme:ThemeConfig,scope?:ThemeScopeId):ThemeConfig{return scope?applyThemeOverride(theme,theme.scopeOverrides[scope]):theme;}
+export function resolveThemeScope(theme:ThemeConfig,scope?:ThemeScopeId,presetId?:string):ThemeConfig {
+  if(!scope)return theme;
+  const override={...(theme.scopeOverrides[scope]||{inherit:false}),...(presetId?{inherit:false,presetId}:{})};
+  return applyThemeOverride(theme,override);
+}
 
 function upgradeLegacy(value:any):ThemeConfig {
   const base=DEFAULT_THEME_CONFIG;
