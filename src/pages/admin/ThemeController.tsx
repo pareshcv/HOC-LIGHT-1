@@ -72,7 +72,7 @@ export const ThemeController: React.FC = () => {
     const surfaces=[...draft.surfaces] as ThemeConfig['surfaces'];surfaces[index]={...surfaces[index],...patch};edit({...draft,surfaces});
   };
   const patchColors=(patch:Partial<ThemeColorConfig>)=>{const values=patch.accent&&!patch.link?{...patch,link:patch.accent}:patch;edit(scope==='global'?{...draft,colors:{...effectiveTheme.colors,...values}}:updateOverride(draft,scope,{colors:values}));};
-  const selectPreset=(preset:ThemeConfig)=>edit(cloneTheme(preset));
+  const selectPreset=(preset:ThemeConfig)=>{const saved=draft.presetLibrary?.[preset.presetId];const selected=saved?{...draft,...saved}:cloneTheme(preset);edit({...selected,presetLibrary:draft.presetLibrary,scopeOverrides:draft.scopeOverrides});};
   const cancel=()=>{setDraft(cloneTheme(activeTheme));setDirty(false);setError('');setMessage('Preview discarded.');setOpen(false);clearPreview();};
   const saveAsCustom=()=>edit({...draft,presetId:'custom',basePresetId:draft.basePresetId||draft.presetId,name:draft.presetId==='custom'?draft.name:`${draft.name} Custom`.slice(0,80)});
   const resetElement=()=>{
@@ -86,7 +86,7 @@ export const ThemeController: React.FC = () => {
   const save=async()=>{
     if(!isValidThemeConfig(draft)){setError('Theme settings are invalid or a text/button combination is below WCAG AA contrast.');return;}
     setSaving(true);setError('');setMessage('');
-    try{const result=await updateSettings({themeConfig:{...draft,version:3}});const saved=normalizeThemeConfig(result.themeConfig||draft);setDraft(cloneTheme(saved));setDirty(false);clearPreview();setMessage('Theme saved for the selected global and dashboard scopes.');}
+    try{const selectedPreset=THEME_PRESETS.find(preset=>preset.presetId===draft.presetId);const presetLibrary={...(draft.presetLibrary||{}),[draft.presetId]:{presetId:draft.presetId,name:selectedPreset?.name||draft.name,canvas:draft.canvas,surfaces:draft.surfaces,colors:draft.colors}};const payload={...draft,presetLibrary,version:3 as const};const result=await updateSettings({themeConfig:payload});const saved=normalizeThemeConfig(result.themeConfig||payload);setDraft(cloneTheme(saved));setDirty(false);clearPreview();setMessage('Theme saved for the selected global and dashboard scopes.');}
     catch(reason){setError(reason instanceof Error?reason.message:'Theme could not be saved.');}finally{setSaving(false);}
   };
   const surfaceIndex=element.startsWith('surface')?Number(element.slice(-1))-1:-1;
@@ -125,7 +125,7 @@ export const ThemeController: React.FC = () => {
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">
           <div className="min-w-0 flex-1 rounded-md border border-slate-200 px-3 py-2 text-xs font-semibold" style={{background:previewBg,color:previewText,borderColor:surface?.borderEnabled?surface.borderColor:undefined,borderRadius:surface?.radius}}><span className="mr-2 inline-block rounded px-2 py-1 text-[10px] font-black" style={{background:effectiveTheme.colors.button,color:ensureTextContrast(effectiveTheme.colors.buttonText,effectiveTheme.colors.button)}}>Sample action</span>Live theme sample · readable foreground</div>
-          <div className="flex flex-wrap gap-1.5"><button type="button" onClick={resetElement} className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-[11px] font-bold"><RotateCcw className="h-3.5 w-3.5"/>Reset element</button><button type="button" onClick={saveAsCustom} className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-[11px] font-bold">Save as Custom</button></div>
+          <div className="flex flex-wrap gap-1.5"><button type="button" onClick={resetElement} className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-[11px] font-bold"><RotateCcw className="h-3.5 w-3.5"/>Reset element</button></div>
         </div>
         {warning&&<p role="alert" className="mt-2 rounded-md bg-amber-50 px-2 py-1.5 text-[11px] font-semibold text-amber-950">Contrast warning: adjust manual text or button foregrounds to reach 4.5:1.</p>}
       </div>}
