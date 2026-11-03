@@ -159,10 +159,10 @@ export const AdminLightingSimulatorTab: React.FC = () => {
       {busy && <div className="flex items-center gap-2 text-xs font-semibold text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" /> Working with MySQL…</div>}
 
       <div className="grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
-        <aside data-theme-surface-level="2" className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <h2 className="px-1 text-sm font-bold text-slate-800">Simulators ({simulators.length})</h2>
-          {simulators.length === 0 && <p className="px-1 py-3 text-sm text-slate-500">No simulators created yet.</p>}
-          {simulators.map((item, index) => <button key={item.id} type="button" data-theme-surface-level="3" data-theme-selected={selectedId === item.id ? 'true' : undefined} onClick={() => setSelectedId(item.id)} className={`w-full rounded-xl border p-3 text-left transition-colors ${selectedId === item.id ? 'border-amber-400 bg-amber-50' : 'border-slate-200 hover:bg-slate-50'} ${item.isArchived ? 'opacity-60' : ''}`}><span className="block truncate text-sm font-bold text-slate-900">{item.name}</span><span className="mt-1 flex items-center justify-between gap-2"><span className="text-[11px] text-slate-500">{statusLabel(item)}</span><span className="flex gap-1"><span role="img" aria-label={`position ${index + 1}`} className="text-[10px] text-slate-400">#{index + 1}</span></span></span></button>)}
+        <aside data-theme-surface-level="2" className="simulator-list-panel space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <h2 data-simulator-heading className="px-1 text-sm font-bold text-slate-800">Simulators ({simulators.length})</h2>
+          {simulators.length === 0 && <p data-simulator-empty className="px-1 py-3 text-sm text-slate-500">No simulators created yet.</p>}
+          {simulators.map((item, index) => <button key={item.id} type="button" data-theme-surface-level="3" data-selected={selectedId === item.id ? 'true' : undefined} onClick={() => setSelectedId(item.id)} className={`simulator-list-item w-full rounded-xl border p-3 text-left transition-colors ${selectedId === item.id ? 'border-amber-400 bg-amber-50' : 'border-slate-200 hover:bg-slate-50'} ${item.isArchived ? 'opacity-60' : ''}`}><span data-simulator-name className="block truncate text-sm font-bold text-slate-900">{item.name}</span><span className="mt-1 flex items-center justify-between gap-2"><span data-simulator-status className="text-[11px] text-slate-500">{statusLabel(item)}</span><span className="flex gap-1"><span role="img" aria-label={`position ${index + 1}`} data-simulator-position className="text-[10px] text-slate-400">#{index + 1}</span></span></span></button>)}
         </aside>
 
         {selected && !selected.isArchived ? (
