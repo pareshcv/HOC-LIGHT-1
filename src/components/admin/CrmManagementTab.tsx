@@ -1982,14 +1982,15 @@ export const CrmManagementTab: React.FC = () => {
             <button
               type="button"
               onClick={() => preserveFactoryOrderTabScroll(() => { setFactoryOrderTab('running'); setOrderStatusFilter('ALL'); void loadCrmOrders('running', false); })}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
+              aria-pressed={factoryOrderTab === 'running'}
+              className={`theme-filter-tab px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
                 factoryOrderTab === 'running'
                   ? 'bg-slate-900 text-amber-400 font-black shadow-sm'
                   : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80'
               }`}
             >
               <span>Running Orders</span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+              <span data-theme-tab-count className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
                 factoryOrderTab === 'running' ? 'bg-amber-400/20 text-amber-300' : 'bg-slate-100 text-slate-700'
               }`}>
                 {factoryOrderCounts.running}
@@ -1999,14 +2000,15 @@ export const CrmManagementTab: React.FC = () => {
             <button
               type="button"
               onClick={() => preserveFactoryOrderTabScroll(() => { setFactoryOrderTab('completed'); setOrderStatusFilter('ALL'); void loadCrmOrders('completed', false); })}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
+              aria-pressed={factoryOrderTab === 'completed'}
+              className={`theme-filter-tab px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
                 factoryOrderTab === 'completed'
                   ? 'bg-slate-900 text-emerald-400 font-black shadow-sm'
                   : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80'
               }`}
             >
               <span>Completed Orders</span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+              <span data-theme-tab-count className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
                 factoryOrderTab === 'completed' ? 'bg-emerald-400/20 text-emerald-300' : 'bg-slate-100 text-slate-700'
               }`}>
                 {factoryOrderCounts.completed}
@@ -2016,14 +2018,15 @@ export const CrmManagementTab: React.FC = () => {
             <button
               type="button"
               onClick={() => preserveFactoryOrderTabScroll(() => { setFactoryOrderTab('cancelled_rejected'); setOrderStatusFilter('ALL'); void loadCrmOrders('cancelled_rejected', false); })}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
+              aria-pressed={factoryOrderTab === 'cancelled_rejected'}
+              className={`theme-filter-tab px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
                 factoryOrderTab === 'cancelled_rejected'
                   ? 'bg-slate-900 text-rose-400 font-black shadow-sm'
                   : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80'
               }`}
             >
               <span>Cancelled / Rejected</span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+              <span data-theme-tab-count className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
                 factoryOrderTab === 'cancelled_rejected' ? 'bg-rose-400/20 text-rose-300' : 'bg-slate-100 text-slate-700'
               }`}>
                 {cancelledOrders.length}
