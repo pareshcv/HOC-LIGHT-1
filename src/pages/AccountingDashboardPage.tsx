@@ -386,6 +386,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           setTotalOrderCount(fetchedOrderTotal);
           if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
           if (Array.isArray(data)) {
+            // Background refreshes replace the first page; allow pending queues to refill older months.
+            pendingQueueAutoLoadCursorRef.current = undefined;
             fetchedOrders = data;
             setOrders(data);
           }
@@ -1296,6 +1298,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 cards={distributionCards}
                 activeCardId={accountingStageForTab(activeNavTab)}
                 compactDesktop
+                desktopBadgeLayout
                 mobileFixed
                 onSelectCard={(id) => selectAccountingStage(id)}
               />
@@ -1330,11 +1333,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               const subtabs = tabsByStage[currentStage];
               return subtabs ? (
                 <div ref={accountingSubtabsScrollRef} onScroll={rememberAccountingSubtabsScroll} className="overflow-hidden border-b border-slate-100 px-1 py-2 sm:px-5 sm:overflow-x-auto" role="tablist" aria-label={currentStage + ' subtabs'}>
-                  <div className="grid w-full gap-1 sm:flex sm:w-max sm:min-w-max sm:gap-2" style={{ gridTemplateColumns: `repeat(${subtabs.length}, minmax(0, 1fr))` }}>
+                  <div className="grid w-full gap-1 sm:flex sm:w-full sm:min-w-0 sm:gap-2 lg:gap-3" style={{ gridTemplateColumns: `repeat(${subtabs.length}, minmax(0, 1fr))` }}>
                     {subtabs.map(tab => (
                       <button key={tab.id} type="button" role="tab" aria-selected={activeNavTab === tab.id} onClick={() => preserveAccountingSubtabScroll(() => setActiveNavTab(tab.id))}
-                        className={`inline-flex min-w-0 min-h-12 flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-[11px] font-bold transition-colors sm:min-w-max sm:flex-row sm:gap-2 sm:px-3 sm:py-2 sm:text-[11px] ${activeNavTab === tab.id ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
-                        <span className="min-w-0 truncate" title={tab.label}>{tab.compactLabel ? <><span className="hidden sm:inline">{tab.label}</span><span className="sm:hidden">{tab.compactLabel}</span></> : tab.label}</span><span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] sm:px-2 sm:text-xs ${activeNavTab === tab.id ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-600'}`}>{tab.count ?? 0}</span>
+                        className={`inline-flex min-w-0 min-h-12 flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-[11px] font-bold transition-colors sm:flex-1 sm:flex-row sm:gap-2 sm:px-3 sm:py-3 sm:text-sm lg:text-base ${activeNavTab === tab.id ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
+                        <span className="min-w-0 truncate" title={tab.label}>{tab.compactLabel ? <><span className="hidden sm:inline">{tab.label}</span><span className="sm:hidden">{tab.compactLabel}</span></> : tab.label}</span><span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-black tabular-nums sm:px-3 sm:py-1 sm:text-sm lg:text-base ${activeNavTab === tab.id ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-600'}`}>{tab.count ?? 0}</span>
                       </button>
                     ))}
                   </div>
