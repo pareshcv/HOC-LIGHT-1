@@ -29,6 +29,7 @@ import {
   Trash2,
   Download,
   Sliders,
+  Navigation,
   EyeOff,
   Search,
   Clock,
