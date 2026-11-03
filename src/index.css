@@ -154,6 +154,9 @@ button[data-theme-button="sign-in"]:hover { background:var(--theme-button-sign-i
 [data-theme-button="outline"] { background:transparent; color:var(--theme-link,#245b86); border-color:var(--theme-link,#245b86); }
 [data-theme-button="ghost"] { background:transparent; color:var(--theme-body,#172033); }
 [data-theme-button]:disabled { opacity:.55; cursor:not-allowed; }
+/* The Theme Manager keeps editable controls light, with a fixed dark foreground. */
+#theme-controller input:not([type="color"]),#theme-controller select { color:#172033; background-color:#fff; }
+#theme-controller button[class~="bg-white"] { color:#172033; background-color:#fff; }
 [data-theme-surface-level] [class~="text-white"]:not(button):not(a):not([data-theme-foreground="fixed"]) { color:var(--theme-surface-current-text,#0f172a); }
 [data-theme-overlay="true"] { background-color:color-mix(in srgb,var(--theme-overlay,#101820) 65%,transparent); }
 [class~="theme-button"] { background:var(--theme-button,#245b86); color:var(--theme-button-text,#fff); }
