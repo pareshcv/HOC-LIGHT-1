@@ -1725,6 +1725,7 @@ tests.push({
     assert.match(themeCss, /#admin-layout/);
     assert.match(themeCss, /#customer-dashboard-layout/);
     assert.match(themeCss, /#sales-head-dashboard/);
+    assert.match(themeCss, /#universal-order-search-page/);
     assert.match(themeCss, /\[data-theme-surface-level="1"\]/);
     assert.match(themeCss, /\[data-theme-surface-level="5"\]/);
     assert.equal((accountingSource.match(/<div className="space-y-3">/g) || []).length >= 4, true);
