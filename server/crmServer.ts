@@ -1075,7 +1075,15 @@ export function applyOrderEditsAndAudit(
       }
     });
 
-    order.items = newMappedItems;
+    // A submitted order edit may reject a line, but it may never erase a line
+    // that was already placed. Keep omitted legacy rows intact; the editor's
+    // explicit rejected/status fields remain the only way to reject a line.
+    const submittedIds = new Set(newMappedItems.map((item: any) => String(item.id || '')));
+    const omittedExistingItems = oldItems.filter((item: any, index: number) => {
+      if (item.id) return !submittedIds.has(String(item.id));
+      return index >= updates.items!.length;
+    });
+    order.items = [...newMappedItems, ...omittedExistingItems];
   }
 }
 
