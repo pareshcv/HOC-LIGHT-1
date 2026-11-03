@@ -40,7 +40,7 @@ function clearOverrideElement(theme:ThemeConfig,scope:ThemeScopeId,element:Eleme
 
 export const ThemeController: React.FC = () => {
   const {updateSettings}=useCatalogue();
-  const {activeTheme,previewTheme,clearPreview}=useThemeController();
+  const {activeTheme,previewTheme,clearPreview,clearDashboardPresets}=useThemeController();
   const [draft,setDraft]=useState<ThemeConfig>(()=>cloneTheme(activeTheme));
   const [dirty,setDirty]=useState(false);
   const [presetMenu,setPresetMenu]=useState(false);
@@ -71,7 +71,7 @@ export const ThemeController: React.FC = () => {
     const surfaces=[...draft.surfaces] as ThemeConfig['surfaces'];surfaces[index]={...surfaces[index],...patch};edit({...draft,surfaces});
   };
   const patchColors=(patch:Partial<ThemeColorConfig>)=>{const values=patch.accent&&!patch.link?{...patch,link:patch.accent}:patch;edit(scope==='global'?{...draft,colors:{...effectiveTheme.colors,...values}}:updateOverride(draft,scope,{colors:values}));};
-  const selectPreset=(preset:ThemeConfig)=>{const saved=draft.presetLibrary?.[preset.presetId];const selected=saved?{...draft,...saved}:cloneTheme(preset);edit({...selected,presetLibrary:draft.presetLibrary,scopeOverrides:draft.scopeOverrides});};
+  const selectPreset=(preset:ThemeConfig)=>{const saved=draft.presetLibrary?.[preset.presetId];const selected=saved?{...draft,...saved}:cloneTheme(preset);const globalSelection=scope==='global';if(globalSelection)clearDashboardPresets();edit({...selected,presetLibrary:draft.presetLibrary,scopeOverrides:globalSelection?{}:draft.scopeOverrides});};
   const cancel=()=>{setDraft(cloneTheme(activeTheme));setDirty(false);setError('');setMessage('Preview discarded.');clearPreview();};
   const saveAsCustom=()=>edit({...draft,presetId:'custom',basePresetId:draft.basePresetId||draft.presetId,name:draft.presetId==='custom'?draft.name:`${draft.name} Custom`.slice(0,80)});
   const resetElement=()=>{
@@ -85,7 +85,7 @@ export const ThemeController: React.FC = () => {
   const save=async()=>{
     if(!isValidThemeConfig(draft)){setError('Theme settings are invalid or a text/button combination is below WCAG AA contrast.');return;}
     setSaving(true);setError('');setMessage('');
-    try{const selectedPreset=THEME_PRESETS.find(preset=>preset.presetId===draft.presetId);const presetLibrary={...(draft.presetLibrary||{}),[draft.presetId]:{presetId:draft.presetId,name:selectedPreset?.name||draft.name,canvas:draft.canvas,surfaces:draft.surfaces,colors:draft.colors}};const payload={...draft,presetLibrary,version:3 as const};const result=await updateSettings({themeConfig:payload});const saved=normalizeThemeConfig(result.themeConfig||payload);setDraft(cloneTheme(saved));setDirty(false);clearPreview();setMessage('Theme saved for the selected global and dashboard scopes.');}
+    try{const selectedPreset=THEME_PRESETS.find(preset=>preset.presetId===draft.presetId);const presetLibrary={...(draft.presetLibrary||{}),[draft.presetId]:{presetId:draft.presetId,name:selectedPreset?.name||draft.name,canvas:draft.canvas,surfaces:draft.surfaces,colors:draft.colors}};const globalSave=scope==='global';if(globalSave)clearDashboardPresets();const payload={...draft,scopeOverrides:globalSave?{}:draft.scopeOverrides,presetLibrary,version:3 as const};const result=await updateSettings({themeConfig:payload});const saved=normalizeThemeConfig(result.themeConfig||payload);setDraft(cloneTheme(saved));setDirty(false);clearPreview();setMessage(globalSave?'Theme saved and applied across all dashboards.':'Theme saved for the selected dashboard scope.');}
     catch(reason){setError(reason instanceof Error?reason.message:'Theme could not be saved.');}finally{setSaving(false);}
   };
   const surfaceIndex=element.startsWith('surface')?Number(element.slice(-1))-1:-1;

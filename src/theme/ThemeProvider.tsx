@@ -8,6 +8,7 @@ interface ThemeContextValue {
   clearPreview: () => void;
   dashboardPresets: Partial<Record<ThemeScopeId,string>>;
   selectDashboardPreset: (scope:ThemeScopeId,presetId:string)=>void;
+  clearDashboardPresets: () => void;
 }
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
@@ -136,14 +137,16 @@ function applyExplicitThemeScopes(root: HTMLElement, theme: ThemeConfig, dashboa
   root.querySelectorAll<HTMLElement>('[data-theme-scope]').forEach(element => {
     const scope = element.dataset.themeScope as ThemeScopeId | undefined;
     if (!scope) return;
-    applyValues(element, cssThemeValues(resolveThemeScope(theme, scope, dashboardPresets[scope])));
+    // Admin uses the centrally selected site theme; discard legacy per-device Admin presets.
+    const scopedTheme = scope === 'admin' ? theme : resolveThemeScope(theme, scope, dashboardPresets[scope]);
+    applyValues(element, cssThemeValues(scopedTheme));
   });
 }
 
 export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { settings, settingsLoaded, settingsRemoteLoaded } = useCatalogue();
   const [preview, setPreview] = useState<ThemeConfig | null>(null);
-  const [dashboardPresets,setDashboardPresets]=useState<Partial<Record<ThemeScopeId,string>>>(()=>{try{return JSON.parse(localStorage.getItem('hoc-dashboard-theme-presets')||'{}')}catch{return {}}});
+  const [dashboardPresets,setDashboardPresets]=useState<Partial<Record<ThemeScopeId,string>>>(()=>{try{const saved=JSON.parse(localStorage.getItem('hoc-dashboard-theme-presets')||'{}');if(!saved||typeof saved!=='object'||Array.isArray(saved))return {};const {admin:_legacyAdminPreset,...presets}=saved;return presets;}catch{return {}}});
   useEffect(()=>{try{localStorage.setItem('hoc-dashboard-theme-presets',JSON.stringify(dashboardPresets))}catch{}},[dashboardPresets]);
   const activeTheme = useMemo(() => settingsRemoteLoaded ? normalizeThemeConfig(settings.themeConfig || DEFAULT_THEME_CONFIG) : DEFAULT_THEME_CONFIG, [settings.themeConfig, settingsRemoteLoaded]);
   const resolvedTheme = preview || activeTheme;
@@ -177,6 +180,7 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     clearPreview: () => setPreview(null),
     dashboardPresets,
     selectDashboardPreset:(scope,presetId)=>setDashboardPresets(current=>({...current,[scope]:presetId||undefined})),
+    clearDashboardPresets:()=>setDashboardPresets({}),
   }), [activeTheme,dashboardPresets]);
 
   if (!settingsLoaded || !settingsRemoteLoaded) return null;

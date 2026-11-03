@@ -1717,6 +1717,7 @@ tests.push({
     const orderHistorySource = fs.readFileSync(path.join(process.cwd(), 'src/pages/OrderDetailHistoryPage.tsx'), 'utf8');
     const themeCss = fs.readFileSync(path.join(process.cwd(), 'src/index.css'), 'utf8');
     const themeProviderSource = fs.readFileSync(path.join(process.cwd(), 'src/theme/ThemeProvider.tsx'), 'utf8');
+    const adminLayoutSource = fs.readFileSync(path.join(process.cwd(), 'src/pages/admin/AdminLayout.tsx'), 'utf8');
     const pipelineCardsSource = fs.readFileSync(path.join(process.cwd(), 'src/components/dashboard/PipelineDistributionCards.tsx'), 'utf8');
     const stageTabsSource = fs.readFileSync(path.join(process.cwd(), 'src/components/dashboard/PipelineStageTabs.tsx'), 'utf8');
     const factoryDashboardSource = fs.readFileSync(path.join(process.cwd(), 'src/pages/FactoryManagerDashboardPage.tsx'), 'utf8');
@@ -1724,6 +1725,11 @@ tests.push({
     const filterBarSource = fs.readFileSync(path.join(process.cwd(), 'src/components/dashboard/UniversalOrderFilterBar.tsx'), 'utf8');
     assert.match(controllerSource, /<section id="theme-controller" data-theme-surface-level="2"/);
     assert.doesNotMatch(controllerSource, /<details id="theme-controller"/);
+    assert(controllerSource.includes("scopeOverrides:globalSelection?{}:draft.scopeOverrides"), 'global preset selection clears per-dashboard overrides');
+    assert(controllerSource.includes("scopeOverrides:globalSave?{}:draft.scopeOverrides"), 'global theme save applies the selected theme to all dashboards');
+    assert(themeProviderSource.includes("scope === 'admin' ? theme : resolveThemeScope(theme, scope, dashboardPresets[scope])"), 'Admin ignores stale device-local theme presets');
+    assert(themeProviderSource.includes('clearDashboardPresets:()=>setDashboardPresets({})'), 'global theme changes clear device-local dashboard presets');
+    assert(adminLayoutSource.includes('...cssThemeValues(activeTheme)'), 'Admin layout renders the selected theme directly');
     assert.match(controllerSource, /data-theme-surface-level="3" className="rounded-lg border border-slate-200 bg-slate-50/);
     assert.match(controllerSource, /data-theme-surface-level="3" role="listbox"/);
     assert.match(adminHeaderSource, /data-theme-foreground="fixed" className="text-lg font-black tracking-tight text-white"/);
@@ -1737,6 +1743,8 @@ tests.push({
     assert.match(themeCss, /\[data-theme-scope="admin"\] aside \.operational-nav-item-inactive:hover/);
     assert.match(themeCss, /#operational-dashboard-layout/);
     assert.match(themeCss, /#admin-layout/);
+    assert(themeCss.includes('.theme-notification-bell-shell') && themeCss.includes('var(--theme-button'), 'notification bell shell uses the active theme');
+    assert(themeCss.includes('.theme-notification-bell-icon') && themeCss.includes('var(--theme-navigation-text'), 'notification bell icon uses the active theme');
     assert.match(themeCss, /#customer-dashboard-layout/);
     assert.match(themeCss, /#sales-head-dashboard/);
     assert.match(themeCss, /#universal-order-search-page/);
