@@ -1741,6 +1741,8 @@ tests.push({
     assert.equal((accountingSource.match(/<div className="space-y-3">/g) || []).length >= 4, true);
     assert.match(accountingSource, /data-theme-surface-level="3" className="grid grid-cols-2 sm:grid-cols-4/);
     assert.match(themeCss, /accounting-card-neutral/);
+    assert.match(themeCss, /Global theme contrast audit: light neutral utility surfaces/);
+    assert.match(themeCss, /:not\(\[data-theme-surface-level\]\)/);
   }
 });
 
@@ -1756,7 +1758,7 @@ tests.push({
       assert(contrastRatio(values['--theme-table-text'], theme.colors.table) >= 4.5, theme.name + ' table row text contrast');
       assert(contrastRatio(values['--theme-table-alt-text'], theme.colors.tableAlt) >= 4.5, theme.name + ' alternate table row text contrast');
     }
-    for (const background of ['#FFFFFF', '#F8FAFC', '#F1F5F9', '#F3F4F6']) {
+    for (const background of ['#FFFFFF', '#F8FAFC', '#F1F5F9', '#E2E8F0', '#F3F4F6', '#E5E7EB']) {
       assert(contrastRatio('#1F2937', background) >= 4.5, 'neutral badge foreground contrast on ' + background);
     }
     assert.equal(DEFAULT_THEME_CONFIG.presetId, 'hoc-graphite-classic');
