@@ -2488,15 +2488,17 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
         member?.memberId
       ].map(value => String(value || '').trim().toLowerCase().replace(/^member-/, '')).filter(Boolean));
       const repMobile = normalizeMobile(String(member?.mobile || r.mobile || ''));
-      const assignedCustomerCount = (db.customers || []).filter((customer: any) => {
-        const assignedId = String(customer.assignedSalesRepId || '').trim().toLowerCase().replace(/^member-/, '');
-        const assignmentMobiles = [
-          customer.assignedSalesRepId,
-          customer.assignedSalesRepMobile,
-          customer.referenceId
-        ].map((value: unknown) => normalizeMobile(String(value || '')));
-        return repIdentifiers.has(assignedId) || Boolean(repMobile && assignmentMobiles.includes(repMobile));
-      }).length;
+      const assignedCustomerCount = forAdmin && isAdmin
+        ? (db.customers || []).filter((customer: any) => {
+            const assignedId = String(customer.assignedSalesRepId || '').trim().toLowerCase().replace(/^member-/, '');
+            const assignmentMobiles = [
+              customer.assignedSalesRepId,
+              customer.assignedSalesRepMobile,
+              customer.referenceId
+            ].map((value: unknown) => normalizeMobile(String(value || '')));
+            return repIdentifiers.has(assignedId) || Boolean(repMobile && assignmentMobiles.includes(repMobile));
+          }).length
+        : undefined;
       return ({
         id: r.id,
         salesHeadId: r.salesHeadId,
