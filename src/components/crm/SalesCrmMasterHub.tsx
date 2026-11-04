@@ -154,18 +154,19 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
     const stampHeight = Math.max(136, Math.round(canvas.height * 0.24));
     ctx.fillStyle = 'rgba(5, 18, 38, 0.88)'; ctx.fillRect(0, canvas.height - stampHeight, canvas.width, stampHeight);
     ctx.fillStyle = '#fff';
-    const fontSize = Math.max(13, Math.min(22, Math.round(canvas.width * 0.018)));
+    const fontSize = Math.max(12, Math.min(18, Math.round(canvas.width * 0.015)));
     ctx.font = `600 ${fontSize}px sans-serif`;
     const time = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(new Date(gps.capturedAt));
     const altitudeText = gps.altitude == null ? 'ALT unavailable' : `ALT ${gps.altitude.toFixed(1)}m${gps.altitudeAccuracy == null ? '' : ` ±${gps.altitudeAccuracy.toFixed(1)}m`}`;
     const details = [
       'HOC LIGHT · SALES VISIT',
       `SHOP · ${visitForm.shopName.trim() || 'Shop name not entered'}`,
+      `NEARBY LOCATION · ${visitForm.area.trim() || 'See map preview'}`,
       `DATE & TIME · ${time} IST`,
       `LAT ${gps.latitude.toFixed(6)} · LON ${gps.longitude.toFixed(6)}`,
       `${altitudeText} · GPS ACC ±${Math.round(gps.accuracy)}m`
     ];
-    const mapSide = Math.min(stampHeight, Math.round(canvas.width * 0.34));
+    const mapSide = Math.min(stampHeight, Math.round(canvas.width * 0.48));
     const maxTextWidth = Math.max(96, canvas.width - mapSide - 36);
     const lineHeight = Math.max(18, Math.round(fontSize * 1.35));
     const stampLines = details.flatMap(detail => {
@@ -459,14 +460,16 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                 <div className="text-xs font-bold text-slate-700">Live shop photo with GPS stamp *</div>
                 <p className="text-[11px] text-slate-500">Use the live camera. Gallery uploads are not available. Current location and capture time are stamped on the photo.</p>
                 {!visitForm.photoUrl && <video ref={cameraVideoRef} autoPlay playsInline muted className={`w-full max-h-64 rounded-lg bg-slate-900 object-contain ${cameraReady ? '' : 'hidden'}`} />}
-                {visitForm.photoUrl && <div className="relative mx-auto w-full max-w-sm overflow-hidden rounded-lg">
-                  <img src={visitForm.photoUrl} alt="Shop visit photo with HOC Light visit details stamped into the image" className="block max-h-64 w-full object-contain" />
-                  {visitForm.gpsLocation && <iframe title="Nearby shops and Google Maps preview at the captured visit location" src={`https://maps.google.com/maps?q=shops+and+offices+near+${visitForm.gpsLocation.latitude},${visitForm.gpsLocation.longitude}&z=16&output=embed`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="absolute bottom-0 right-0 aspect-square h-[24%] rounded-bl-md border-2 border-slate-900 bg-slate-700" />}
+                {visitForm.photoUrl && <div className="relative mx-auto w-fit max-w-full overflow-hidden rounded-lg">
+                  <img src={visitForm.photoUrl} alt="Shop visit photo with HOC Light visit details stamped into the image" className="block max-h-64 max-w-full w-auto" />
+                  {visitForm.gpsLocation && <iframe title="Non-interactive nearby shops and Google Maps preview at the captured visit location" aria-hidden="true" tabIndex={-1} src={`https://maps.google.com/maps?q=shops+and+offices+near+${visitForm.gpsLocation.latitude},${visitForm.gpsLocation.longitude}&z=18&output=embed`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="pointer-events-none absolute bottom-0 right-0 aspect-square h-[24%] select-none rounded-bl-md border-2 border-slate-900 bg-slate-700" />}
                 </div>}
                 {!visitForm.photoUrl && !cameraReady && <button type="button" onClick={() => void startVisitCamera()} className="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">Enable Camera & Location</button>}
                 {cameraReady && !visitForm.photoUrl && <button type="button" onClick={captureVisitPhoto} className="rounded-lg bg-violet-700 px-3 py-2 text-xs font-bold text-white">Capture Stamped Photo</button>}
-                {visitForm.gpsLocation && <a className="inline-flex text-xs font-semibold text-blue-700 underline" href={visitForm.gpsLocation.mapUrl} target="_blank" rel="noreferrer">Open Google Maps</a>}
-                {visitForm.photoUrl && <button type="button" onClick={() => { setVisitForm(prev => ({ ...prev, photoUrl: '', gpsLocation: null })); setCameraError(''); }} className="text-xs font-semibold text-violet-700 underline">Retake live photo</button>}
+                {(visitForm.gpsLocation || visitForm.photoUrl) && <div className="flex items-center justify-between gap-3 pt-1">
+                  {visitForm.gpsLocation ? <a className="inline-flex text-xs font-semibold text-blue-700 underline" href={visitForm.gpsLocation.mapUrl} target="_blank" rel="noreferrer">Open Google Maps</a> : <span />}
+                  {visitForm.photoUrl && <button type="button" onClick={() => { setVisitForm(prev => ({ ...prev, photoUrl: '', gpsLocation: null })); setCameraError(''); }} className="ml-auto rounded-lg border border-violet-300 bg-violet-50 px-3 py-2 text-xs font-bold text-violet-800 shadow-sm">Retake live photo</button>}
+                </div>}
                 {cameraError && <p role="alert" className="text-xs font-semibold text-rose-700">{cameraError}</p>}
               </div>
               <div><label className="text-xs font-bold text-slate-700">Notes / Discussion</label><textarea rows={3} value={visitForm.notes} onChange={e => setVisitForm({ ...visitForm, notes: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" /></div>
