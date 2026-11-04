@@ -1702,12 +1702,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       )}
 
       {/* Mobile Top Header */}
-      <div className="md:hidden bg-slate-950 text-white p-3 flex items-center justify-between border-b border-slate-800 sticky top-0 z-40">
-        <div className="flex items-center gap-2">
-          <div className="bg-white px-2 py-1 rounded-lg flex items-center gap-1.5 shadow-2xs">
-            <DynamicBrandLogo type="hoc" className="h-4 w-auto max-w-[70px]" />
+      <div data-theme-navigation className="md:hidden bg-slate-950 text-white p-3 flex items-center justify-between border-b border-slate-800 sticky top-0 z-40">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="shrink-0 rounded-lg bg-white px-1.5 py-1 shadow-2xs flex items-center gap-1">
+            <DynamicBrandLogo type="hoc" className="h-4 w-auto max-w-[46px]" showSubtitle={false} />
+            <span className="h-5 w-px bg-slate-200" />
+            <DynamicBrandLogo type="lacto" className="h-4 w-auto max-w-[46px]" showSubtitle={false} />
           </div>
-          <span className="font-bold text-xs text-amber-400">{isSalesHead ? 'Sales Head CRM' : 'Sales CRM'}</span>
+          <span className="min-w-0 truncate font-bold text-xs text-[var(--theme-accent)]">{isSalesHead ? 'Sales Head CRM' : 'Sales CRM'}</span>
         </div>
 
         <div className="flex items-center gap-2">
@@ -1732,7 +1734,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       </div>
 
       {/* Sidebar Navigation */}
-      <aside className={`
+      <aside data-theme-navigation className={`
         ${mobileMenuOpen ? 'fixed inset-x-0 top-14 bottom-0 flex' : 'hidden'}
         md:static md:flex w-full md:w-64 max-h-[calc(100dvh-3.5rem)] md:h-full md:max-h-full md:min-h-0 bg-slate-950 text-white flex-col justify-between shrink-0 border-r border-slate-800 z-40 md:z-30 overflow-y-auto overscroll-contain touch-pan-y md:sticky md:top-0
       `}>
@@ -1859,7 +1861,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       {/* Main Content Area */}
       <main id="sales-rep-dashboard-main" className="flex-1 min-w-0 min-h-0 px-1.5 py-3 sm:p-6 lg:p-8 max-w-none mx-auto w-full md:h-full md:overflow-y-auto md:overscroll-contain">
         {/* Top Header Bar */}
-        <div className="mb-4 flex items-center justify-between bg-white px-4 py-3 rounded-2xl border border-slate-200 shadow-2xs">
+        <div data-theme-surface-level="2" className="mb-4 flex items-center justify-between px-4 py-3 rounded-2xl border shadow-2xs">
           <h2 className="text-lg sm:text-xl font-black text-slate-900 md:pl-[5.5rem]">
               {activeTab === 'overview' && 'Performance & Target Dashboard'}
             {activeTab === 'crm' && 'Sales Activity CRM Master'}
@@ -1891,9 +1893,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
         {/* TAB 0: OVERVIEW & TARGETS */}
         {activeTab === 'overview' && (
-          <div className="space-y-6">
+          <div className="space-y-4 sm:space-y-6">
             {/* Sales Rep Welcome Banner */}
-            <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-amber-950 text-white rounded-2xl p-5 sm:p-6 shadow-md border border-slate-700">
+            <div data-theme-surface-level="2" className="rounded-2xl p-3 sm:p-6 shadow-md border">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
                   <UserAvatar
@@ -1905,7 +1907,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                   />
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h2 className="text-lg sm:text-xl font-black">{salesRepUser.name}</h2>
+                      <h2 className="text-lg sm:text-xl font-black text-[var(--theme-heading)]">{salesRepUser.name}</h2>
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono">
                         {salesRepUser.employeeId}
                       </span>
@@ -1914,7 +1916,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                       </span>
                     </div>
                     <p className="text-xs text-slate-300 mt-1">
-                      Territory: <strong className="text-white">{salesRepUser.city}</strong> • Reference Mobile: <strong className="text-amber-400 font-mono">+91 {salesRepUser.mobile}</strong>
+                      Territory: <strong className="text-[var(--theme-heading)]">{salesRepUser.city}</strong>
                     </p>
                   </div>
                 </div>
@@ -1922,14 +1924,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 <div className="flex items-center gap-2 flex-wrap">
                   <button
                     onClick={() => setIsAddCustomerModalOpen(true)}
-                    className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+                    data-theme-button="success" className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
                   >
                     <UserPlus className="w-3.5 h-3.5" />
                     <span>+ Add Customer</span>
                   </button>
                   <button
                     onClick={() => setActiveTab('inquiries')}
-                    className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+                    data-theme-button="primary" className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
                   >
                     <MessageSquare className="w-3.5 h-3.5" />
                     <span>View Inquiries</span>
@@ -1939,71 +1941,41 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
             </div>
 
             {/* KPI Performance Metrics Grid (Overall Pipeline Stats) */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-              <div 
-                onClick={() => setActiveTab('customers')} 
-                data-theme-surface-level="2" className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 transition-all cursor-pointer group"
-              >
-                <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1 group-hover:text-amber-600">
-                  <Users className="w-3.5 h-3.5 text-slate-400 group-hover:text-amber-500" /> Customers
-                </span>
-                <p className="text-2xl font-black text-slate-900 mt-1">{totalCustomers}</p>
-                <span className="text-[10px] text-slate-400 font-medium">Assigned Retailers →</span>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3">
+              <div onClick={() => setActiveTab('customers')} data-theme-surface-level="2" className="group grid min-h-[4.25rem] grid-cols-[minmax(0,1fr)_auto] grid-rows-2 items-center gap-x-2 rounded-2xl border p-2 shadow-2xs transition-all cursor-pointer hover:border-[var(--theme-accent)] sm:block sm:min-h-0 sm:p-3.5">
+                <span className="col-start-1 row-start-1 flex min-w-0 items-center gap-1 whitespace-nowrap text-xs font-semibold text-[var(--theme-heading)] sm:text-[11px]"><Users className="h-3.5 w-3.5 shrink-0 text-[var(--theme-muted)]" />Customers</span>
+                <p className="col-start-2 row-span-2 row-start-1 text-2xl font-black text-[var(--theme-heading)] sm:mt-1">{totalCustomers}</p>
+                <span className="col-start-1 row-start-2 block text-[11px] leading-tight text-[var(--theme-muted)] sm:text-[10px]">Assigned Retailers →</span>
               </div>
 
-              <div 
-                onClick={() => { setActiveTab('inquiries'); setInquiryStatusFilter('all'); }} 
-                data-theme-surface-level="2" className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 transition-all cursor-pointer group"
-              >
-                <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1 group-hover:text-amber-600">
-                  <MessageSquare className="w-3.5 h-3.5 text-slate-400 group-hover:text-amber-500" /> Inquiries
-                </span>
-                <p className="text-2xl font-black text-amber-600 mt-1">{totalInquiries}</p>
-                <span className="text-[10px] text-amber-700 font-bold">{pendingInquiries} Pending →</span>
+              <div onClick={() => { setActiveTab('inquiries'); setInquiryStatusFilter('all'); }} data-theme-surface-level="2" className="group grid min-h-[4.25rem] grid-cols-[minmax(0,1fr)_auto] grid-rows-2 items-center gap-x-2 rounded-2xl border p-2 shadow-2xs transition-all cursor-pointer hover:border-[var(--theme-accent)] sm:block sm:min-h-0 sm:p-3.5">
+                <span className="col-start-1 row-start-1 flex min-w-0 items-center gap-1 whitespace-nowrap text-xs font-semibold text-[var(--theme-heading)] sm:text-[11px]"><MessageSquare className="h-3.5 w-3.5 shrink-0 text-[var(--theme-muted)]" />Inquiries</span>
+                <p className="col-start-2 row-span-2 row-start-1 text-2xl font-black text-amber-600 sm:mt-1">{totalInquiries}</p>
+                <span className="col-start-1 row-start-2 block text-[11px] leading-tight font-semibold text-[var(--theme-accent)] sm:text-[10px]">{pendingInquiries} Pending →</span>
               </div>
 
-              <div 
-                onClick={() => { setActiveTab('inquiries'); setInquiryStatusFilter('contacted'); }} 
-                data-theme-surface-level="2" className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs hover:border-blue-400 transition-all cursor-pointer group"
-              >
-                <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1 group-hover:text-blue-600">
-                  <Phone className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-500" /> Contacted
-                </span>
-                <p className="text-2xl font-black text-blue-600 mt-1">{contactedInquiries}</p>
-                <span className="text-[10px] text-blue-700 font-medium">Calls Done →</span>
+              <div onClick={() => { setActiveTab('inquiries'); setInquiryStatusFilter('contacted'); }} data-theme-surface-level="2" className="group grid min-h-[4.25rem] grid-cols-[minmax(0,1fr)_auto] grid-rows-2 items-center gap-x-2 rounded-2xl border p-2 shadow-2xs transition-all cursor-pointer hover:border-[var(--theme-accent)] sm:block sm:min-h-0 sm:p-3.5">
+                <span className="col-start-1 row-start-1 flex min-w-0 items-center gap-1 whitespace-nowrap text-xs font-semibold text-[var(--theme-heading)] sm:text-[11px]"><Phone className="h-3.5 w-3.5 shrink-0 text-[var(--theme-muted)]" />Contacted</span>
+                <p className="col-start-2 row-span-2 row-start-1 text-2xl font-black text-blue-600 sm:mt-1">{contactedInquiries}</p>
+                <span className="col-start-1 row-start-2 block text-[11px] leading-tight text-[var(--theme-muted)] sm:text-[10px]">Calls Done →</span>
               </div>
 
-              <div 
-                onClick={() => { setActiveTab('inquiries'); setInquiryStatusFilter('followup_1'); }} 
-                data-theme-surface-level="2" className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs hover:border-purple-400 transition-all cursor-pointer group"
-              >
-                <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1 group-hover:text-purple-600">
-                  <Clock className="w-3.5 h-3.5 text-slate-400 group-hover:text-purple-500" /> Follow-ups
-                </span>
-                <p className="text-2xl font-black text-purple-600 mt-1">{followupInquiries}</p>
-                <span className="text-[10px] text-purple-700 font-medium">In Pipeline →</span>
+              <div onClick={() => { setActiveTab('inquiries'); setInquiryStatusFilter('followup_1'); }} data-theme-surface-level="2" className="group grid min-h-[4.25rem] grid-cols-[minmax(0,1fr)_auto] grid-rows-2 items-center gap-x-2 rounded-2xl border p-2 shadow-2xs transition-all cursor-pointer hover:border-[var(--theme-accent)] sm:block sm:min-h-0 sm:p-3.5">
+                <span className="col-start-1 row-start-1 flex min-w-0 items-center gap-1 whitespace-nowrap text-xs font-semibold text-[var(--theme-heading)] sm:text-[11px]"><Clock className="h-3.5 w-3.5 shrink-0 text-[var(--theme-muted)]" />Follow-ups</span>
+                <p className="col-start-2 row-span-2 row-start-1 text-2xl font-black text-purple-600 sm:mt-1">{followupInquiries}</p>
+                <span className="col-start-1 row-start-2 block text-[11px] leading-tight text-[var(--theme-muted)] sm:text-[10px]">In Pipeline →</span>
               </div>
 
-              <div 
-                onClick={() => { setActiveTab('inquiries'); setInquiryStatusFilter('converted'); }} 
-                data-theme-surface-level="2" className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs hover:border-emerald-400 transition-all cursor-pointer group"
-              >
-                <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1 group-hover:text-emerald-600">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-500" /> Converted
-                </span>
-                <p className="text-2xl font-black text-emerald-600 mt-1">{convertedInquiries}</p>
-                <span className="text-[10px] text-emerald-700 font-bold">{conversionRate}% Won Rate</span>
+              <div onClick={() => { setActiveTab('inquiries'); setInquiryStatusFilter('converted'); }} data-theme-surface-level="2" className="group grid min-h-[4.25rem] grid-cols-[minmax(0,1fr)_auto] grid-rows-2 items-center gap-x-2 rounded-2xl border p-2 shadow-2xs transition-all cursor-pointer hover:border-[var(--theme-accent)] sm:block sm:min-h-0 sm:p-3.5">
+                <span className="col-start-1 row-start-1 flex min-w-0 items-center gap-1 whitespace-nowrap text-xs font-semibold text-[var(--theme-heading)] sm:text-[11px]"><CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--theme-muted)]" />Converted</span>
+                <p className="col-start-2 row-span-2 row-start-1 text-2xl font-black text-emerald-600 sm:mt-1">{convertedInquiries}</p>
+                <span className="col-start-1 row-start-2 block text-[11px] leading-tight text-[var(--theme-muted)] sm:text-[10px]">{conversionRate}% Won Rate</span>
               </div>
 
-              <div 
-                onClick={() => { setActiveTab('inquiries'); setInquiryStatusFilter('rejected'); }} 
-                data-theme-surface-level="2" className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs hover:border-red-400 transition-all cursor-pointer group"
-              >
-                <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1 group-hover:text-red-600">
-                  <XCircle className="w-3.5 h-3.5 text-slate-400 group-hover:text-red-500" /> Rejected
-                </span>
-                <p className="text-2xl font-black text-red-600 mt-1">{rejectedInquiries}</p>
-                <span className="text-[10px] text-red-700 font-medium">With Reasons →</span>
+              <div onClick={() => { setActiveTab('inquiries'); setInquiryStatusFilter('rejected'); }} data-theme-surface-level="2" className="group grid min-h-[4.25rem] grid-cols-[minmax(0,1fr)_auto] grid-rows-2 items-center gap-x-2 rounded-2xl border p-2 shadow-2xs transition-all cursor-pointer hover:border-[var(--theme-accent)] sm:block sm:min-h-0 sm:p-3.5">
+                <span className="col-start-1 row-start-1 flex min-w-0 items-center gap-1 whitespace-nowrap text-xs font-semibold text-[var(--theme-heading)] sm:text-[11px]"><XCircle className="h-3.5 w-3.5 shrink-0 text-[var(--theme-muted)]" />Rejected</span>
+                <p className="col-start-2 row-span-2 row-start-1 text-2xl font-black text-red-600 sm:mt-1">{rejectedInquiries}</p>
+                <span className="col-start-1 row-start-2 block text-[11px] leading-tight text-[var(--theme-muted)] sm:text-[10px]">With Reasons →</span>
               </div>
             </div>
 
@@ -2134,7 +2106,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
             {/* Target & Pipeline Highlights */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-4">
+              <div data-theme-surface-level="2" className="lg:col-span-2 rounded-2xl border p-3 sm:p-5 shadow-2xs space-y-2 sm:space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
                     <TrendingUp className="w-4 h-4 text-amber-500" />
@@ -2149,17 +2121,19 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                   </button>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2.5">
                   {PIPELINE_STAGES.filter(s => s.id !== 'all').map(stage => {
                     const count = inquiries.filter(i => (stage.id === 'pending' ? (i.status === 'pending' || !i.status) : i.status === stage.id)).length;
                     return (
                       <div 
                         key={stage.id} 
                         onClick={() => { setActiveTab('inquiries'); setInquiryStatusFilter(stage.id); }}
-                        className={`p-3 rounded-xl border border-slate-200/80 hover:border-amber-400 cursor-pointer transition-all ${stage.bg}/30`}
+                        data-theme-surface-level="3"
+                        style={{ backgroundColor: 'color-mix(in srgb, var(--theme-surface-3) 84%, var(--theme-accent) 16%)' }}
+                        className="p-2 sm:p-3 rounded-xl border cursor-pointer transition-all hover:border-[var(--theme-accent)]"
                       >
-                        <span className={`text-[11px] font-bold block ${stage.color}`}>{stage.labelEn}</span>
-                        <span className="text-xl font-black text-slate-900 mt-1 block">{count}</span>
+                        <span className={`text-[13px] sm:text-sm font-bold block leading-tight ${stage.color}`}>{stage.labelEn}</span>
+                        <span className="mt-0.5 block text-xl font-black text-[var(--theme-heading)]">{count}</span>
                       </div>
                     );
                   })}
