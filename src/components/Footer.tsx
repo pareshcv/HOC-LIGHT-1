@@ -170,7 +170,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
             </div>
             <div className="min-w-0 flex-1">
               <span className="text-[8px] sm:text-[9px] uppercase font-bold text-slate-400 block tracking-wider truncate">Call</span>
-              <span className="text-[10px] sm:text-[11px] font-bold text-[var(--theme-body)] block truncate">
+              <span className="text-[9px] leading-tight font-bold text-[var(--theme-body)] block whitespace-normal">
                 {settings.phone}
               </span>
             </div>
@@ -188,7 +188,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
             </div>
             <div className="min-w-0 flex-1">
               <span className="text-[8px] sm:text-[9px] uppercase font-bold text-slate-400 block tracking-wider truncate">WhatsApp</span>
-              <span className="text-[10px] sm:text-[11px] font-bold text-[var(--theme-link)] block truncate">
+              <span className="text-[9px] leading-tight font-bold text-[var(--theme-link)] block whitespace-normal">
                 {settings.whatsappNumber}
               </span>
             </div>
@@ -204,7 +204,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
             </div>
             <div className="min-w-0 flex-1">
               <span className="text-[8px] sm:text-[9px] uppercase font-bold text-slate-400 block tracking-wider truncate">Email</span>
-              <span className="text-[10px] sm:text-[11px] font-bold text-[var(--theme-body)] block truncate">
+              <span className="text-[9px] leading-tight font-bold text-[var(--theme-body)] block whitespace-normal">
                 {settings.email}
               </span>
             </div>
@@ -212,12 +212,12 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
         </div>
 
         {/* Operating Hours Note */}
-        <div data-theme-surface-level="2" className="flex items-center justify-between text-[10px] pt-1 border-t">
-          <span className="flex items-center gap-1">
+        <div data-theme-surface-level="2" className="mt-1 rounded-xl border px-2.5 py-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[9px] leading-tight">
+          <span className="flex min-w-0 flex-1 items-center gap-1">
             <Clock className="w-3 h-3 text-[var(--theme-accent)]" />
             <span>{settings.businessHours || 'Mon - Sat: 9:00 AM - 7:30 PM'}</span>
           </span>
-          <span className="text-[var(--theme-muted)]">Sun: Weekly Off</span>
+          <span className="shrink-0 text-[var(--theme-muted)]">Sun: Weekly Off</span>
         </div>
       </div>
 
