@@ -3218,16 +3218,8 @@ export const CrmManagementTab: React.FC = () => {
                         {rep.status}
                       </span>
                     </div>
-                    <div className="text-xs text-slate-300 mt-0.5 flex items-center gap-2 flex-wrap">
+                    <div className="text-xs text-slate-300 mt-0.5">
                       <span>📍 Territory: <strong>{rep.city}</strong></span>
-                      <span>•</span>
-                      <span>📱 +91 {rep.mobile}</span>
-                      {rep.whatsappNumber && (
-                        <>
-                          <span>•</span>
-                          <span>💬 WhatsApp: +91 {rep.whatsappNumber}</span>
-                        </>
-                      )}
                     </div>
                   </div>
                 </div>
@@ -3514,10 +3506,7 @@ export const CrmManagementTab: React.FC = () => {
               </div>
 
               {/* Modal Footer */}
-              <div data-theme-surface-level="2" className="border-t p-3 sm:p-4 flex items-center justify-between shrink-0">
-                <div className="text-xs text-slate-500">
-                  Sales Representative ID: <strong>{rep.employeeId}</strong> • Registered Mobile: <strong>+91 {rep.mobile}</strong>
-                </div>
+              <div data-theme-surface-level="2" className="border-t p-3 sm:p-4 flex items-center justify-end shrink-0">
                 <button
                   type="button"
                   onClick={() => setSelectedRepPerformance(null)}
