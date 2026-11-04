@@ -282,7 +282,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
         Follow-up alert: {followups.filter(f => matchesFollowupView(f, 'overdue', localToday)).length} overdue · {followups.filter(f => matchesFollowupView(f, 'today', localToday)).length} due today
       </button>}
       {/* Primary CRM sections */}
-      <div className="grid grid-cols-4 gap-1.5 border-b border-slate-200 pb-3">
+      <div role="tablist" aria-label="Sales activity sections" className="grid grid-cols-4 gap-1.5 border-b border-slate-200 pb-3">
         {[
           { id: 'calls', label: 'Calls', icon: Phone },
           { id: 'visits', label: 'Visits', icon: MapPin },
