@@ -787,7 +787,7 @@ export const CrmManagementTab: React.FC = () => {
 
       const [statsRes, repsRes, custRes, inqRes, ordRes, auditRes, membersRes] = await Promise.all([
         fetch('/api/crm/stats').catch(() => null),
-        fetch('/api/sales-reps?all=true').catch(() => null),
+        fetch('/api/sales-reps?all=true&forAdmin=true').catch(() => null),
         fetch(`/api/customers?limit=50${currentView.customerSearch.trim() ? `&q=${encodeURIComponent(currentView.customerSearch.trim())}` : ''}`).catch(() => null),
         fetch(`/api/crm/enquiries?limit=50${currentView.inquirySearch.trim() ? `&q=${encodeURIComponent(currentView.inquirySearch.trim())}` : ''}`).catch(() => null),
         fetch(`/api/orders?window=initial&factoryBucket=${currentView.factoryOrderTab}&q=${encodeURIComponent(currentView.orderSearchQuery.trim())}`).catch(() => null),
@@ -1383,7 +1383,9 @@ export const CrmManagementTab: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {salesReps.map((rep) => {
-                  const repCusts = countCustomersAssignedToRep(customers, rep);
+                  const repCusts = typeof rep.assignedCustomerCount === 'number'
+                    ? rep.assignedCustomerCount
+                    : countCustomersAssignedToRep(customers, rep);
                   const repInqs = inquiries.filter(i => i.salesRepId === rep.id);
                   const converted = repInqs.filter(i => i.status === 'converted').length;
                   const repOrdersList = orders.filter(o => o.salesRepId === rep.id || (o as any).assignedSalesRepId === rep.id || (rep.mobile && o.customerMobile === rep.mobile));
