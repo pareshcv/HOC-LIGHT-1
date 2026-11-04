@@ -781,16 +781,25 @@ export const CustomOrderFloatingModal: React.FC = () => {
               setSelectedCustomerId('');
               setIsOpen(true);
             }}
-            data-theme-button="warning" className="flex w-[9rem] min-h-[3.25rem] flex-col justify-center gap-1 px-2 py-1.5 text-[11px] font-black text-center rounded-2xl shadow-lg hover:scale-[1.02] active:scale-98 transition-all duration-150 cursor-pointer border sm:w-auto sm:min-h-0 sm:flex-row sm:gap-2.5 sm:px-4 sm:py-2.5 sm:text-sm"
+            data-theme-button="warning" className="flex w-[16rem] min-h-[4.5rem] flex-col justify-center gap-0.5 px-2.5 py-1.5 text-sm font-black text-center rounded-2xl shadow-lg hover:scale-[1.02] active:scale-98 transition-all duration-150 cursor-pointer border sm:w-auto sm:min-h-0 sm:flex-row sm:gap-2.5 sm:px-4 sm:py-2.5 sm:text-sm"
             aria-label="Custom Factory Order"
             id="btn-place-custom-order"
           >
-            <div className="flex items-center gap-1 shrink-0">
+            <div className="flex items-center justify-center gap-2 sm:hidden">
+              {canPlaceCustomOrder && <PackagePlus className="w-6 h-6 shrink-0" />}
+              {canShowDirectFactoryOrder && <Factory className="w-6 h-6 shrink-0" />}
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-700 animate-pulse shrink-0" />
+              <span className="text-[15px] leading-none font-extrabold">Place</span>
+            </div>
+            <span className="sm:hidden whitespace-nowrap text-[15px] leading-tight font-extrabold">
+              {canPlaceCustomOrder && canShowDirectFactoryOrder ? 'Inquiry / Order' : canPlaceCustomOrder ? 'Inquiry' : 'Order'}
+            </span>
+            <div className="hidden sm:flex items-center gap-1 shrink-0">
               {canPlaceCustomOrder && <PackagePlus className="w-4 h-4" />}
               {canShowDirectFactoryOrder && <Factory className="w-3.5 h-3.5" />}
               <span className="w-2 h-2 rounded-full bg-emerald-700 animate-pulse shrink-0 ml-0.5" />
             </div>
-            <span className="whitespace-nowrap tracking-[-0.035em] font-extrabold text-[9px] leading-tight sm:tracking-tight sm:text-xs">
+            <span className="hidden sm:inline whitespace-nowrap tracking-tight font-extrabold text-xs">
               {canPlaceCustomOrder && canShowDirectFactoryOrder ? 'Place Order / Factory Order' : canPlaceCustomOrder ? 'Place Custom Order' : 'Place Direct Order'}
             </span>
           </button>

@@ -2154,9 +2154,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     const orderId = order.masterOrderId || order.id;
     const wasBillingComplete = order.billingStatus === 'BILLING_COMPLETED' || Boolean(String(order.invoiceNumber || '').trim());
     const wasStockJournalPosted = String(order.stockJournalStatus || '').toUpperCase() === 'POSTED';
-    const wasPiApproved = ['PI_APPROVED', 'PI_CREATED', 'PI_VERIFICATION_PENDING'].includes(String(order.piStatus || '').toUpperCase())
-      && Boolean(order.piFileUrl || (order.piRevisions || []).length);
-    if (!wasBillingComplete && !wasStockJournalPosted && !wasPiApproved) return false;
+    if (!wasBillingComplete && !wasStockJournalPosted) return false;
 
     const changedAt = now;
     const noticeParts: string[] = [];
@@ -2191,13 +2189,6 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       (order as any).stockJournalReviewReason = 'Order items changed after stock journal posting; review and repost.';
       noticeParts.push('Stock Journal review required');
     }
-    if (wasPiApproved) {
-      order.piStatus = 'PI_REVISION_REQUIRED';
-      order.piReviewRecommendedAt = changedAt;
-      order.piReviewReason = 'Order items changed after PI preparation; upload and approve a matching revision.';
-      noticeParts.push('PI revision required');
-    }
-
     const notice = `Order #${orderId} was edited by ${editor}. ${noticeParts.join('; ')}. Review the changed order lines.`;
     (order as any).accountingReviewNotice = notice;
     (order as any).accountingReviewRequiredAt = changedAt;
@@ -6889,7 +6880,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       // Active queue work never expires at month-end: keep pending pipeline counts global.
       const pendingOrders = filtered;
       const orderPiPending = pendingOrders.filter((order: any) => {
-        if (isOrderCancelled(order) || !order.piRequired) return false;
+        if (isOrderCancelled(order) || !order.piRequired || order.billingReviewRequired) return false;
         if (order.piStatus === 'PI_APPROVED' || order.piStatus === 'PI_NOT_REQUIRED') return false;
         const hasPi = Boolean(order.piFileUrl) || (Array.isArray(order.piRevisions) && order.piRevisions.length > 0);
         return hasPi
