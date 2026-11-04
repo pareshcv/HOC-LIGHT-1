@@ -1196,13 +1196,6 @@ export const CrmManagementTab: React.FC = () => {
             <span>Sync CRM</span>
           </button>
 
-          <button
-            onClick={handleOpenAddRep}
-            className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold rounded-lg shadow-sm flex items-center gap-1.5 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Sales Rep</span>
-          </button>
         </div>
       </div>
 
@@ -1351,19 +1344,6 @@ export const CrmManagementTab: React.FC = () => {
       {/* 1. SALES REPRESENTATIVES MODULE */}
       {subTab === 'reps' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-slate-500">
-              Each Sales Representative possesses a unique 10-digit mobile Reference ID required by prospective customers during registration.
-            </p>
-            <button
-              onClick={handleOpenAddRep}
-              className="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold rounded-lg shadow-sm flex items-center gap-1 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Create New Representative</span>
-            </button>
-          </div>
-
           <details className="rounded-xl border border-slate-200 bg-white p-3 text-xs"><summary className="cursor-pointer font-bold">Sales Head team assignments</summary>
             <p className="my-2 text-slate-500">Assign representatives to an active Sales Head. Unassigned representatives are visible only within their own scope and to administrators.</p>
             {teamAssignmentMessage && <p role="status" className="mb-2 font-semibold">{teamAssignmentMessage}</p>}
@@ -1384,7 +1364,7 @@ export const CrmManagementTab: React.FC = () => {
                   <th className="p-3.5 min-w-[130px]">Order Target</th>
                   <th className="p-3.5 min-w-[150px]">Revenue Target</th>
                   <th className="p-3.5 min-w-[110px]">Status</th>
-                  <th className="p-3.5 min-w-[180px] text-right">Actions</th>
+                  <th className="p-3.5 min-w-[180px] text-right">Pipeline</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1442,38 +1422,9 @@ export const CrmManagementTab: React.FC = () => {
                               <span className="text-sm font-extrabold whitespace-nowrap">{rep.name}</span>
                               <TrendingUp className="w-3.5 h-3.5 text-amber-500 opacity-80 group-hover:opacity-100 transition-opacity shrink-0" />
                             </button>
-                            <div className="text-[11px] text-slate-400 whitespace-nowrap">{rep.email}</div>
-                            <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-                              <span 
-                                className={`font-mono font-bold px-2 py-0.5 rounded text-[10px] border flex items-center gap-1 ${
-                                  revealedPasswords[rep.id] === 'Unavailable—reset required'
-                                    ? 'bg-rose-50 text-rose-700 border-rose-200'
-                                    : revealedPasswords[rep.id]
-                                    ? 'bg-amber-50 text-amber-800 border-amber-300'
-                                    : 'bg-slate-100 text-slate-600 border-slate-200'
-                                }`}
-                                title={revealedPasswords[rep.id] ? "Current verified login password" : "Password is encrypted on server - click to reveal"}
-                              >
-                                <span>Pass:</span>
-                                <span className="tracking-wider">
-                                  {revealingIds[rep.id]
-                                    ? 'Decrypting...'
-                                    : (revealedPasswords[rep.id] || '••••••••')}
-                                </span>
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => handleToggleRevealPassword(rep)}
-                                disabled={revealingIds[rep.id]}
-                                className="p-1 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded transition-colors cursor-pointer"
-                                title={revealedPasswords[rep.id] ? "Mask password" : "Reveal verified password"}
-                              >
-                                {revealedPasswords[rep.id] ? (
-                                  <EyeOff className="w-3.5 h-3.5" />
-                                ) : (
-                                  <Eye className="w-3.5 h-3.5" />
-                                )}
-                              </button>
+                            <div className="text-xs font-medium text-slate-500 whitespace-nowrap">
+                              <Phone className="inline-block w-3 h-3 mr-1" />
+                              +91 {rep.mobile}
                             </div>
                           </div>
                         </div>
@@ -1533,20 +1484,6 @@ export const CrmManagementTab: React.FC = () => {
                           >
                             <TrendingUp className="w-3.5 h-3.5 text-amber-600" />
                             <span>8-Stage Pipeline</span>
-                          </button>
-                          <button
-                            onClick={() => handleOpenEditRep(rep)}
-                            className="p-1.5 hover:bg-slate-100 text-slate-600 rounded-lg transition-colors cursor-pointer"
-                            title="Edit Representative"
-                          >
-                            <Edit className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteRep(rep.id)}
-                            className="p-1.5 hover:bg-red-50 text-red-600 rounded-lg transition-colors cursor-pointer"
-                            title="Deactivate / Delete"
-                          >
-                            <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
                       </td>
