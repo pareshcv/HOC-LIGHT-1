@@ -152,16 +152,34 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
     const ctx = canvas.getContext('2d'); if (!ctx) { setCameraError('Could not prepare the stamped photo.'); return; }
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
     const stampHeight = Math.max(136, Math.round(canvas.height * 0.24));
-    ctx.fillStyle = 'rgba(5, 18, 38, 0.84)'; ctx.fillRect(0, canvas.height - stampHeight, canvas.width, stampHeight);
+    ctx.fillStyle = 'rgba(5, 18, 38, 0.88)'; ctx.fillRect(0, canvas.height - stampHeight, canvas.width, stampHeight);
     ctx.fillStyle = '#fff';
-    const fontSize = Math.max(15, Math.round(canvas.width * 0.022));
-    ctx.font = `700 ${fontSize}px sans-serif`;
+    const fontSize = Math.max(13, Math.min(22, Math.round(canvas.width * 0.018)));
+    ctx.font = `600 ${fontSize}px sans-serif`;
     const time = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(new Date(gps.capturedAt));
     const altitudeText = gps.altitude == null ? 'ALT unavailable' : `ALT ${gps.altitude.toFixed(1)}m${gps.altitudeAccuracy == null ? '' : ` ±${gps.altitudeAccuracy.toFixed(1)}m`}`;
-    ctx.fillText('HOC LIGHT · SALES VISIT', 14, canvas.height - stampHeight + Math.round(fontSize * 1.35), canvas.width - 28);
-    ctx.font = `600 ${fontSize}px sans-serif`;
-    ctx.fillText(`DATE & TIME · ${time} IST`, 14, canvas.height - stampHeight + Math.round(fontSize * 2.65), canvas.width - 28);
-    ctx.fillText(`LAT ${gps.latitude.toFixed(6)} · LON ${gps.longitude.toFixed(6)} · ${altitudeText} · ACC ±${Math.round(gps.accuracy)}m`, 14, canvas.height - stampHeight + Math.round(fontSize * 3.95), canvas.width - 28);
+    const details = [
+      'HOC LIGHT · SALES VISIT',
+      `SHOP · ${visitForm.shopName.trim() || 'Shop name not entered'}`,
+      `DATE & TIME · ${time} IST`,
+      `LAT ${gps.latitude.toFixed(6)} · LON ${gps.longitude.toFixed(6)}`,
+      `${altitudeText} · GPS ACC ±${Math.round(gps.accuracy)}m`
+    ];
+    const mapSide = Math.min(stampHeight, Math.round(canvas.width * 0.34));
+    const maxTextWidth = Math.max(96, canvas.width - mapSide - 36);
+    const lineHeight = Math.max(18, Math.round(fontSize * 1.35));
+    const stampLines = details.flatMap(detail => {
+      const words = detail.split(/\s+/); const wrapped: string[] = []; let line = '';
+      for (const word of words) {
+        const next = line ? `${line} ${word}` : word;
+        if (line && ctx.measureText(next).width > maxTextWidth) { wrapped.push(line); line = word; } else line = next;
+      }
+      if (line) wrapped.push(line);
+      return wrapped;
+    });
+    const maxLines = Math.max(1, Math.floor((stampHeight - 16) / lineHeight));
+    const visibleLines = stampLines.slice(0, maxLines);
+    visibleLines.forEach((line, index) => ctx.fillText(line, 14, canvas.height - stampHeight + 10 + lineHeight * (index + 1), maxTextWidth));
     setVisitForm(prev => ({ ...prev, photoUrl: canvas.toDataURL('image/jpeg', 0.78) })); setCameraError(''); stopVisitCamera();
   };
 
@@ -441,19 +459,13 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                 <div className="text-xs font-bold text-slate-700">Live shop photo with GPS stamp *</div>
                 <p className="text-[11px] text-slate-500">Use the live camera. Gallery uploads are not available. Current location and capture time are stamped on the photo.</p>
                 {!visitForm.photoUrl && <video ref={cameraVideoRef} autoPlay playsInline muted className={`w-full max-h-64 rounded-lg bg-slate-900 object-contain ${cameraReady ? '' : 'hidden'}`} />}
-                {visitForm.photoUrl && <img src={visitForm.photoUrl} alt="Shop visit photo stamped with HOC Light branding, date, time and GPS coordinates" className="w-full max-h-64 rounded-lg object-contain" />}
+                {visitForm.photoUrl && <div className="relative mx-auto w-full max-w-sm overflow-hidden rounded-lg">
+                  <img src={visitForm.photoUrl} alt="Shop visit photo with HOC Light visit details stamped into the image" className="block max-h-64 w-full object-contain" />
+                  {visitForm.gpsLocation && <iframe title="Nearby shops and Google Maps preview at the captured visit location" src={`https://maps.google.com/maps?q=shops+and+offices+near+${visitForm.gpsLocation.latitude},${visitForm.gpsLocation.longitude}&z=16&output=embed`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="absolute bottom-0 right-0 aspect-square h-[24%] rounded-bl-md border-2 border-slate-900 bg-slate-700" />}
+                </div>}
                 {!visitForm.photoUrl && !cameraReady && <button type="button" onClick={() => void startVisitCamera()} className="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">Enable Camera & Location</button>}
                 {cameraReady && !visitForm.photoUrl && <button type="button" onClick={captureVisitPhoto} className="rounded-lg bg-violet-700 px-3 py-2 text-xs font-bold text-white">Capture Stamped Photo</button>}
-                {visitForm.gpsLocation && <div className="grid min-h-[132px] grid-cols-[minmax(0,1fr)_128px] items-center gap-3 overflow-hidden rounded-lg border border-slate-200 bg-slate-900 p-2 text-white">
-                  <div className="min-w-0 space-y-1 text-[11px] leading-snug">
-                    <div className="font-bold tracking-wide">HOC LIGHT · SALES VISIT</div>
-                    <div>{new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(new Date(visitForm.gpsLocation.capturedAt))} IST</div>
-                    <div className="break-words">LAT {visitForm.gpsLocation.latitude.toFixed(6)} · LON {visitForm.gpsLocation.longitude.toFixed(6)}</div>
-                    <div>{visitForm.gpsLocation.altitude == null ? 'ALT unavailable' : `ALT ${visitForm.gpsLocation.altitude.toFixed(1)}m`}{visitForm.gpsLocation.altitudeAccuracy == null ? '' : ` (±${visitForm.gpsLocation.altitudeAccuracy.toFixed(1)}m)`} · GPS ±{Math.round(visitForm.gpsLocation.accuracy)}m</div>
-                    <a className="inline-block text-sky-200 underline" href={visitForm.gpsLocation.mapUrl} target="_blank" rel="noreferrer">Open Google Maps</a>
-                  </div>
-                  <iframe title="Google Maps preview of shop visit GPS point" src={`https://maps.google.com/maps?q=${visitForm.gpsLocation.latitude},${visitForm.gpsLocation.longitude}&z=16&output=embed`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="h-28 w-32 rounded-md border-0 bg-slate-700" />
-                </div>}
+                {visitForm.gpsLocation && <a className="inline-flex text-xs font-semibold text-blue-700 underline" href={visitForm.gpsLocation.mapUrl} target="_blank" rel="noreferrer">Open Google Maps</a>}
                 {visitForm.photoUrl && <button type="button" onClick={() => { setVisitForm(prev => ({ ...prev, photoUrl: '', gpsLocation: null })); setCameraError(''); }} className="text-xs font-semibold text-violet-700 underline">Retake live photo</button>}
                 {cameraError && <p role="alert" className="text-xs font-semibold text-rose-700">{cameraError}</p>}
               </div>
