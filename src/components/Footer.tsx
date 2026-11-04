@@ -169,8 +169,8 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
               <Phone className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </div>
             <div className="min-w-0 flex-1">
-              <span className="text-[8px] sm:text-[9px] uppercase font-bold text-slate-400 block tracking-wider truncate">Call</span>
-              <span className="text-[9px] leading-tight font-bold text-[var(--theme-body)] block whitespace-normal">
+              <span className="text-[10px] uppercase font-bold text-[var(--theme-muted)] block tracking-normal whitespace-nowrap">Call</span>
+              <span className="text-[7px] leading-tight font-bold text-[var(--theme-body)] block whitespace-nowrap">
                 {settings.phone}
               </span>
             </div>
@@ -187,8 +187,8 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
               <MessageSquare className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </div>
             <div className="min-w-0 flex-1">
-              <span className="text-[8px] sm:text-[9px] uppercase font-bold text-slate-400 block tracking-wider truncate">WhatsApp</span>
-              <span className="text-[9px] leading-tight font-bold text-[var(--theme-link)] block whitespace-normal">
+              <span className="text-[10px] uppercase font-bold text-[var(--theme-muted)] block tracking-normal whitespace-nowrap">WhatsApp</span>
+              <span className="text-[7px] leading-tight font-bold text-[var(--theme-link)] block whitespace-nowrap">
                 {settings.whatsappNumber}
               </span>
             </div>
@@ -197,14 +197,14 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
           {/* Email Inquiry */}
           <a
             href={`mailto:${settings.email}`}
-            data-theme-surface-level="2" className="p-2 rounded-xl flex items-center gap-1.5 transition-all"
+            data-theme-surface-level="2" className="p-2 rounded-xl flex flex-col items-start gap-1.5 transition-all"
           >
-            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg border flex items-center justify-center shrink-0 text-[var(--theme-accent)]">
-              <Mail className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+            <div className="w-6 h-6 rounded-lg border flex items-center justify-center shrink-0 text-[var(--theme-accent)]">
+              <Mail className="w-3 h-3" />
             </div>
-            <div className="min-w-0 flex-1">
-              <span className="text-[8px] sm:text-[9px] uppercase font-bold text-slate-400 block tracking-wider truncate">Email</span>
-              <span className="text-[9px] leading-tight font-bold text-[var(--theme-body)] block whitespace-normal">
+            <div className="min-w-0 w-full flex-1">
+              <span className="text-[10px] uppercase font-bold text-[var(--theme-muted)] block tracking-normal">Email</span>
+              <span className="text-[8px] leading-tight font-bold text-[var(--theme-body)] block break-all">
                 {settings.email}
               </span>
             </div>
