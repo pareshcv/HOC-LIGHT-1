@@ -699,6 +699,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     if (isOrderCancelled(o)) return false;
     // Only orders where PI is required
     if (!o.piRequired) return false;
+    // Completed billing returned for review does not require another PI revision.
+    if ((o as any).billingReviewRequired) return false;
     // If order PI has already been approved, it's not pending PI
     if (o.piStatus === 'PI_APPROVED' || o.piStatus === 'PI_NOT_REQUIRED') return false;
     // If order already has an uploaded PI or revision:

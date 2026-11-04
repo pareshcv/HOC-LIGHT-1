@@ -2191,7 +2191,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
 
 
-        <div className="bg-white rounded-2xl shadow-2xs border border-slate-200 p-1.5 sm:p-5 mt-4 sm:mt-6">
+        {activeTab !== 'overview' && (
+        <div data-theme-surface-level="2" className="bg-white rounded-2xl shadow-2xs border border-slate-200 p-1.5 sm:p-5 mt-4 sm:mt-6">
 
           {/* TAB 1: 8-STAGE INQUIRIES PIPELINE */}
           {activeTab === 'inquiries' && (
@@ -3817,6 +3818,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
           )}
 
         </div>
+        )}
 
       </main>
 
