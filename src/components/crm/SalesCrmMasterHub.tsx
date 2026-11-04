@@ -22,7 +22,8 @@ import {
   X,
   MessageSquare,
   Building,
-  Target
+  Target,
+  Camera
 } from 'lucide-react';
 import { Customer } from '../../types';
 
@@ -280,23 +281,23 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       {followups.some(f => matchesFollowupView(f, 'overdue', localToday) || matchesFollowupView(f, 'today', localToday)) && <button type="button" onClick={() => { setActiveSubTab('followups'); setFollowupView('overdue'); }} className="w-full rounded-xl border border-amber-300 bg-amber-50 p-3 text-left text-sm font-semibold text-amber-900">
         Follow-up alert: {followups.filter(f => matchesFollowupView(f, 'overdue', localToday)).length} overdue · {followups.filter(f => matchesFollowupView(f, 'today', localToday)).length} due today
       </button>}
-      {activeSubTab === 'customer360' && <div className="space-y-3">{customer360.length === 0 ? <p className="p-4 text-slate-500">No customers in your assigned scope.</p> : customer360.map(entry => <details key={entry.customer.id} className="rounded-xl border border-slate-200 bg-white p-4">
-        <summary className="cursor-pointer font-bold">{entry.customer.shopName || entry.customer.fullName} · {entry.customer.mobile}</summary>
-        <p className="mt-2 text-xs text-slate-500">Activity is linked using Customer ID. Unlinked historical activity remains in its register.</p>
-        {['orders', 'enquiries', 'calls', 'visits', 'opportunities', 'followups'].map(kind => <div key={kind} className="mt-3"><h4 className="text-sm font-bold capitalize">{kind} ({entry[kind].length})</h4>{entry[kind].map((row: any) => <div key={row.id} className="border-b border-slate-100 py-1 text-xs">{row.title || row.purpose || row.stage || row.orderStatus || row.status || kind} · {row.timestamp || row.createdAt || row.date} {kind === 'orders' && <a className="text-blue-700 underline" href={`#order-detail/${encodeURIComponent(row.masterOrderId || row.id)}`}>#{row.masterOrderId || row.id}</a>}</div>)}</div>)}
-      </details>)}</div>}
-
       {/* Primary CRM sections */}
-      <div className="grid grid-cols-4 gap-1.5 border-b border-slate-200 pb-3">
+      <div role="tablist" aria-label="Sales activity sections" className="grid grid-cols-4 gap-1.5 border-b border-slate-200 pb-3">
         {[
           { id: 'calls', label: 'Calls', icon: Phone },
           { id: 'visits', label: 'Visits', icon: MapPin },
           { id: 'analytics', label: 'Analytics', icon: Target },
           { id: 'customer360', label: 'Customer 360', icon: Store }
-        ].map(tab => <button key={tab.id} onClick={() => setActiveSubTab(tab.id as any)} className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[10px] font-bold transition sm:flex-row sm:gap-2 sm:px-3 sm:text-xs ${activeSubTab === tab.id ? 'bg-slate-900 text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>
+        ].map(tab => <button key={tab.id} type="button" role="tab" aria-selected={activeSubTab === tab.id} aria-pressed={activeSubTab === tab.id} data-selected={activeSubTab === tab.id} onClick={() => setActiveSubTab(tab.id as any)} className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[10px] font-bold transition sm:flex-row sm:gap-2 sm:px-3 sm:text-xs ${activeSubTab === tab.id ? 'bg-slate-900 text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>
           <tab.icon className="h-4 w-4 shrink-0" /><span className="truncate">{tab.label}</span>
         </button>)}
       </div>
+
+      {activeSubTab === 'customer360' && <div className="space-y-3">{customer360.length === 0 ? <p className="p-4 text-slate-500">No customers in your assigned scope.</p> : customer360.map(entry => <details key={entry.customer.id} className="rounded-xl border border-slate-200 bg-white p-4">
+        <summary className="cursor-pointer font-bold">{entry.customer.shopName || entry.customer.fullName} · {entry.customer.mobile}</summary>
+        <p className="mt-2 text-xs text-slate-500">Activity is linked using Customer ID. Unlinked historical activity remains in its register.</p>
+        {['orders', 'enquiries', 'calls', 'visits', 'opportunities', 'followups'].map(kind => <div key={kind} className="mt-3"><h4 className="text-sm font-bold capitalize">{kind} ({entry[kind].length})</h4>{entry[kind].map((row: any) => <div key={row.id} className="border-b border-slate-100 py-1 text-xs">{row.title || row.purpose || row.stage || row.orderStatus || row.status || kind} · {row.timestamp || row.createdAt || row.date} {kind === 'orders' && <a className="text-blue-700 underline" href={`#order-detail/${encodeURIComponent(row.masterOrderId || row.id)}`}>#{row.masterOrderId || row.id}</a>}</div>)}</div>)}
+      </details>)}</div>}
 
       {/* Sub-tab 1: Calling Register */}
       {activeSubTab === 'calls' && (
@@ -470,8 +471,8 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                   <img src={visitForm.photoUrl} alt="Shop visit photo with HOC Light visit details stamped into the image" className="block max-h-64 max-w-full w-auto" />
                   {visitForm.gpsLocation && <iframe title="Non-interactive Google Maps preview centered on the captured visit location" aria-hidden="true" tabIndex={-1} src={`https://maps.google.com/maps?q=${visitForm.gpsLocation.latitude},${visitForm.gpsLocation.longitude}&z=14&output=embed`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="pointer-events-none absolute bottom-0 right-0 aspect-square w-[43%] select-none rounded-bl-md border-2 border-slate-900 bg-slate-700" />}
                 </div>}
-                {!visitForm.photoUrl && !cameraReady && <button type="button" onClick={() => void startVisitCamera()} className="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">Enable Camera & Location</button>}
-                {cameraReady && !visitForm.photoUrl && <button type="button" onClick={captureVisitPhoto} className="rounded-lg bg-violet-700 px-3 py-2 text-xs font-bold text-white">Capture Stamped Photo</button>}
+                {!visitForm.photoUrl && !cameraReady && <button type="button" onClick={() => void startVisitCamera()} className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-sm hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"><Camera className="h-4 w-4" /> Attach Selfie</button>}
+                {cameraReady && !visitForm.photoUrl && <button type="button" onClick={captureVisitPhoto} className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-sm hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"><Camera className="h-4 w-4" /> Capture & Attach Selfie</button>}
                 {(visitForm.gpsLocation || visitForm.photoUrl) && <div className="flex items-center justify-between gap-3 pt-1">
                   {visitForm.gpsLocation ? <a className="inline-flex text-xs font-semibold text-blue-700 underline" href={visitForm.gpsLocation.mapUrl} target="_blank" rel="noreferrer">Open Google Maps</a> : <span />}
                   {visitForm.photoUrl && <button type="button" onClick={() => { setVisitForm(prev => ({ ...prev, photoUrl: '', gpsLocation: null })); setCameraError(''); }} className="ml-auto rounded-lg border border-violet-300 bg-violet-50 px-3 py-2 text-xs font-bold text-violet-800 shadow-sm">Retake live photo</button>}
