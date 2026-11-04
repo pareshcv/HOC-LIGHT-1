@@ -687,3 +687,16 @@ button[data-theme-button="warning"] { border-color:var(--theme-accent,#b8750b); 
   border-color: #cbd5e1;
   background-color: #f1f5f9;
 }
+
+
+/* Hide only page-level horizontal scrollbar rails that appear as empty mobile strips.
+   Intentional nested table/list scrollers remain visible and usable. */
+:where(#admin-layout,#admin-dashboard-page,#operational-dashboard-layout,#customer-dashboard-layout,#rep-layout,#sales-rep-dashboard-main,#mounting-pcb-party-dashboard,#sales-head-dashboard,#universal-order-search-page,#order-detail-history-page),
+#rep-layout > div {
+  scrollbar-width: none;
+}
+:where(#admin-layout,#admin-dashboard-page,#operational-dashboard-layout,#customer-dashboard-layout,#rep-layout,#sales-rep-dashboard-main,#mounting-pcb-party-dashboard,#sales-head-dashboard,#universal-order-search-page,#order-detail-history-page)::-webkit-scrollbar:horizontal,
+#rep-layout > div::-webkit-scrollbar:horizontal {
+  display: none;
+  height: 0;
+}
