@@ -2480,6 +2480,23 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     // Return sanitized reps (excluding password hashes, exclude plainPassword for public/unauthenticated callers)
     const sanitized = reps.map(r => {
       const member = findMemberForSalesRep(db, r);
+      const repIdentifiers = new Set([
+        r.id,
+        `member-${r.id}`,
+        r.employeeId,
+        member?.id,
+        member?.memberId
+      ].map(value => String(value || '').trim().toLowerCase().replace(/^member-/, '')).filter(Boolean));
+      const repMobile = normalizeMobile(String(member?.mobile || r.mobile || ''));
+      const assignedCustomerCount = (db.customers || []).filter((customer: any) => {
+        const assignedId = String(customer.assignedSalesRepId || '').trim().toLowerCase().replace(/^member-/, '');
+        const assignmentMobiles = [
+          customer.assignedSalesRepId,
+          customer.assignedSalesRepMobile,
+          customer.referenceId
+        ].map((value: unknown) => normalizeMobile(String(value || '')));
+        return repIdentifiers.has(assignedId) || Boolean(repMobile && assignmentMobiles.includes(repMobile));
+      }).length;
       return ({
         id: r.id,
         salesHeadId: r.salesHeadId,
@@ -2494,6 +2511,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
         monthlyInquiryTarget: member?.monthlyInquiryTarget ?? r.monthlyInquiryTarget ?? 50,
         monthlyOrderTarget: member?.monthlyOrderTarget ?? r.monthlyOrderTarget ?? 20,
         monthlyAmountTarget: member?.monthlyAmountTarget ?? r.monthlyAmountTarget ?? 500000,
+        ...(forAdmin && isAdmin ? { assignedCustomerCount } : {}),
         role: member?.role === 'SALES_HEAD' ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE',
         canPlaceCustomOrder: member?.canPlaceCustomOrder ?? r.canPlaceCustomOrder ?? true,
         canPlaceDirectFactoryOrder: member?.canPlaceDirectFactoryOrder ?? r.canPlaceDirectFactoryOrder ?? true,
