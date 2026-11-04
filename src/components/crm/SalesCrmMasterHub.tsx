@@ -161,7 +161,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
     const details = [
       'HOC LIGHT · SALES VISIT',
       `SHOP · ${visitForm.shopName.trim() || 'Shop name not entered'}`,
-      `NEARBY LOCATION · ${visitForm.area.trim() || 'See map preview'}`,
+      `NEARBY LOCATION · ${visitForm.area.trim() || `${gps.latitude.toFixed(5)}, ${gps.longitude.toFixed(5)}`}`,
       `DATE & TIME · ${time} IST`,
       `LAT ${gps.latitude.toFixed(6)} · LON ${gps.longitude.toFixed(6)}`,
       `${altitudeText} · GPS ACC ±${Math.round(gps.accuracy)}m`
@@ -462,7 +462,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                 {!visitForm.photoUrl && <video ref={cameraVideoRef} autoPlay playsInline muted className={`w-full max-h-64 rounded-lg bg-slate-900 object-contain ${cameraReady ? '' : 'hidden'}`} />}
                 {visitForm.photoUrl && <div className="relative mx-auto w-fit max-w-full overflow-hidden rounded-lg">
                   <img src={visitForm.photoUrl} alt="Shop visit photo with HOC Light visit details stamped into the image" className="block max-h-64 max-w-full w-auto" />
-                  {visitForm.gpsLocation && <iframe title="Non-interactive nearby shops and Google Maps preview at the captured visit location" aria-hidden="true" tabIndex={-1} src={`https://maps.google.com/maps?q=shops+and+offices+near+${visitForm.gpsLocation.latitude},${visitForm.gpsLocation.longitude}&z=18&output=embed`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="pointer-events-none absolute bottom-0 right-0 aspect-square h-[24%] select-none rounded-bl-md border-2 border-slate-900 bg-slate-700" />}
+                  {visitForm.gpsLocation && <iframe title="Non-interactive Google Maps preview centered on the captured visit location" aria-hidden="true" tabIndex={-1} src={`https://maps.google.com/maps?q=${visitForm.gpsLocation.latitude},${visitForm.gpsLocation.longitude}&z=16&output=embed`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="pointer-events-none absolute bottom-0 right-0 aspect-square h-[24%] select-none rounded-bl-md border-2 border-slate-900 bg-slate-700" />}
                 </div>}
                 {!visitForm.photoUrl && !cameraReady && <button type="button" onClick={() => void startVisitCamera()} className="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">Enable Camera & Location</button>}
                 {cameraReady && !visitForm.photoUrl && <button type="button" onClick={captureVisitPhoto} className="rounded-lg bg-violet-700 px-3 py-2 text-xs font-bold text-white">Capture Stamped Photo</button>}
