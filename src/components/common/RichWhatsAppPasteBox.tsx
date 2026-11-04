@@ -80,58 +80,70 @@ export const RichWhatsAppPasteBox: React.FC<RichWhatsAppPasteBoxProps> = ({
 
   const currentTheme = colorMap[accentColor] || colorMap.amber;
 
-  // Helper to upload data URL to server or return as data URL
-  const uploadDataUrl = async (dataUrl: string, name: string): Promise<string> => {
-    try {
-      const res = await fetch('/api/upload', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dataUrl, name })
+  // Verify that the uploaded resource can actually be rendered before attaching it to a PI.
+  const verifyPreview = async (url: string, mimeType: string): Promise<void> => {
+    if (mimeType.startsWith('image/')) {
+      await new Promise<void>((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => image.naturalWidth > 0 && image.naturalHeight > 0
+          ? resolve()
+          : reject(new Error('The uploaded image has no readable preview.'));
+        image.onerror = () => reject(new Error('The uploaded image preview could not be loaded.'));
+        image.src = url;
       });
-      if (res.ok) {
-        const d = await res.json();
-        if (d.url) return d.url;
-      }
-    } catch (err) {
-      console.warn('Server upload fallback to data URL:', err);
+      return;
     }
-    return dataUrl;
+    if (mimeType === 'application/pdf') {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('The uploaded PDF could not be opened.');
+      const header = new Uint8Array(await response.arrayBuffer()).slice(0, 5);
+      if (String.fromCharCode(...header) !== '%PDF-') throw new Error('The uploaded PDF is invalid or unreadable.');
+      return;
+    }
+    throw new Error('Upload a previewable PDF/image, or paste the Excel content as a table.');
   };
 
-  // Process standard file input or drop
+  // Upload succeeds only when the server returns a file that can be previewed.
+  const uploadDataUrl = async (dataUrl: string, name: string): Promise<string> => {
+    const res = await fetch('/api/upload', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataUrl, name })
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok || !d.url) throw new Error(d.error || 'The document upload failed.');
+    const mimeType = dataUrl.slice(5, dataUrl.indexOf(';'));
+    await verifyPreview(d.url, mimeType);
+    return d.url;
+  };
+
+  const readFileAsDataUrl = (file: File): Promise<string> => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read this file.'));
+    reader.onerror = () => reject(new Error('Could not read this file.'));
+    reader.readAsDataURL(file);
+  });
+
+  // Process standard file input or drop. A new selection clears the previous PI attachment first.
   const handleFile = async (file: File) => {
     if (!file) return;
+    onFileSelect('', '', '');
     setIsProcessing(true);
     setStatusNote(`Processing ${file.name}...`);
 
     try {
-      if (file.type.startsWith('image/')) {
-        const compressed = await compressImageFile(file, { maxDimension: 1200, quality: 0.82 });
-        const finalUrl = await uploadDataUrl(compressed.dataUrl, file.name);
-        onFileSelect(finalUrl, file.name, 'image');
-        setStatusNote(`✓ Image attached: ${file.name}`);
-      } else if (file.type === 'application/pdf') {
-        const reader = new FileReader();
-        reader.onload = async (e) => {
-          const res = e.target?.result as string;
-          const finalUrl = await uploadDataUrl(res, file.name);
-          onFileSelect(finalUrl, file.name, 'pdf');
-          setStatusNote(`✓ PDF document attached: ${file.name}`);
-        };
-        reader.readAsDataURL(file);
-      } else {
-        const reader = new FileReader();
-        reader.onload = async (e) => {
-          const res = e.target?.result as string;
-          const finalUrl = await uploadDataUrl(res, file.name);
-          onFileSelect(finalUrl, file.name, file.type);
-          setStatusNote(`✓ Document attached: ${file.name}`);
-        };
-        reader.readAsDataURL(file);
+      if (!file.type.startsWith('image/') && file.type !== 'application/pdf') {
+        throw new Error('Choose a PDF or image, or paste Excel content to create a previewable PI.');
       }
+      const dataUrl = file.type.startsWith('image/')
+        ? (await compressImageFile(file, { maxDimension: 1200, quality: 0.82 })).dataUrl
+        : await readFileAsDataUrl(file);
+      const finalUrl = await uploadDataUrl(dataUrl, file.name);
+      onFileSelect(finalUrl, file.name, file.type.startsWith('image/') ? 'image' : 'pdf');
+      setStatusNote(`✓ ${file.type.startsWith('image/') ? 'Image' : 'PDF document'} attached: ${file.name}`);
     } catch (err) {
       console.error('File process error:', err);
-      setStatusNote('Error processing file');
+      setStatusNote(err instanceof Error ? `Error: ${err.message}` : 'Error processing file');
     } finally {
       setIsProcessing(false);
     }

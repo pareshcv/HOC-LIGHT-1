@@ -799,12 +799,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       const blob = await response.blob();
       const extension = blob.type.includes('png') ? 'png' : 'jpg';
       const file = new File([blob], `PI-${inq.id || 'inquiry'}.${extension}`, { type: blob.type || 'image/jpeg' });
-      const inquiryNumber = inq.id || 'Inquiry';
-      const shared = await shareContent({
-        title: `PI photo for ${inquiryNumber}`,
-        text: `PI photo for inquiry #${inquiryNumber}${inq.customerShopName ? ` • ${inq.customerShopName}` : ''}`,
-        files: [file]
-      });
+      const shared = await shareContent({ files: [file] });
       setCopyToast(shared ? 'PI photo shared through the app chooser.' : 'Choose Share to send the PI photo.');
     } catch (error) {
       console.warn('Could not share PI photo:', error);
