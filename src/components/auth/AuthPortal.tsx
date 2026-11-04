@@ -232,13 +232,15 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
 
   return (
     <div 
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-1.5 sm:p-4 overflow-y-auto cursor-pointer"
+      data-theme-scope="admin"
+      data-theme-overlay="true"
+      className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-md p-1.5 sm:p-4 overflow-y-auto cursor-pointer"
       onClick={handleClose}
       id="auth-portal-backdrop"
     >
       {loginError && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/55 p-4" onClick={event => event.stopPropagation()}>
-          <div role="alertdialog" aria-modal="true" aria-labelledby="login-error-title" aria-describedby="login-error-description" className="w-full max-w-sm rounded-2xl border border-red-200 bg-white p-5 shadow-2xl animate-in fade-in zoom-in-95">
+        <div data-theme-overlay="true" className="fixed inset-0 z-[70] flex items-center justify-center p-4" onClick={event => event.stopPropagation()}>
+          <div role="alertdialog" aria-modal="true" aria-labelledby="login-error-title" aria-describedby="login-error-description" data-theme-surface-level="2" className="w-full max-w-sm rounded-2xl p-5 shadow-2xl animate-in fade-in zoom-in-95">
             <div className="flex items-start gap-3">
               <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-700">
                 <AlertCircle className="h-5 w-5" />
@@ -253,12 +255,12 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
         </div>
       )}
       <div 
-        className="relative w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto cursor-default animate-in fade-in zoom-in-95 duration-200"
+        data-theme-surface-level="2" className="relative w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden my-auto cursor-default animate-in fade-in zoom-in-95 duration-200"
         id="auth-portal-card"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header Banner */}
-        <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-amber-950 text-white px-4 py-3 sm:px-5 sm:py-3.5 border-b border-slate-800">
+        <div data-theme-surface-level="3" className="px-4 py-3 sm:px-5 sm:py-3.5 border-b">
           <div className="flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="bg-white px-1.5 py-0.5 rounded-lg border border-slate-200/80 shadow-xs shrink-0 flex items-center justify-center">
@@ -266,7 +268,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <h2 className="text-xs sm:text-sm font-bold text-white tracking-tight leading-snug">
+                  <h2 className="text-xs sm:text-sm font-bold text-[var(--theme-heading)] tracking-tight leading-snug">
                     Lacto Enterprise & HOC Light
                   </h2>
                 </div>
@@ -280,7 +282,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
             <button
               type="button"
               onClick={handleClose}
-              className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/15 active:scale-95 transition-all cursor-pointer border border-white/10 flex items-center justify-center shrink-0 shadow-xs"
+              data-theme-button="ghost" className="p-1.5 rounded-lg text-[var(--theme-body)] hover:text-[var(--theme-heading)] active:scale-95 transition-all cursor-pointer border flex items-center justify-center shrink-0 shadow-xs"
               title="Close (Esc)"
               aria-label="Close"
               id="auth-portal-close-btn"
@@ -291,7 +293,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
         </div>
 
         {/* Content Body */}
-        <div className="p-4 sm:p-5 max-h-[82vh] overflow-y-auto">
+        <div data-theme-surface-level="2" className="p-4 sm:p-5 max-h-[82vh] overflow-y-auto">
 
           {/* 1. SINGLE UNIVERSAL SIGN IN (NO TABS, SHORT & CLEAN) */}
           {authMode === 'login' && (
@@ -330,7 +332,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
                       enterKeyHint="next"
                       value={loginIdentifier}
                       onChange={(e) => setLoginIdentifier(e.target.value)}
-                      className="bg-white text-slate-900 placeholder:text-slate-400 w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all shadow-xs"
+                      className="w-full pl-9 pr-3 py-2 text-sm border rounded-xl focus:ring-2 focus:border-[var(--theme-input-focus)] outline-none transition-all shadow-xs"
                       id="universal-login-identifier"
                     />
                   </div>
@@ -349,7 +351,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
                         setForgotMessage('');
                         setAuthMode('forgot_password');
                       }}
-                      className="text-[11px] text-amber-700 hover:text-amber-800 font-semibold hover:underline cursor-pointer"
+                      className="text-[11px] text-[var(--theme-link)] font-semibold hover:underline cursor-pointer"
                     >
                       Forgot Password?
                     </button>
@@ -365,7 +367,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
                       placeholder="Enter password"
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
-                      className="bg-white text-slate-900 placeholder:text-slate-400 w-full pl-9 pr-9 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all shadow-xs"
+                      className="w-full pl-9 pr-9 py-2 text-sm border rounded-xl focus:ring-2 focus:border-[var(--theme-input-focus)] outline-none transition-all shadow-xs"
                       id="universal-login-password"
                     />
                     <button
@@ -385,7 +387,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
                       type="checkbox"
                       checked={rememberMe}
                       onChange={(e) => setRememberMe(e.target.checked)}
-                      className="rounded border-slate-300 text-amber-600 focus:ring-amber-500 w-3.5 h-3.5 cursor-pointer"
+                      style={{ accentColor: 'var(--theme-accent)' }} className="rounded border-slate-300 w-3.5 h-3.5 cursor-pointer"
                     />
                     <span className="text-[11px]">Remember my session</span>
                   </label>
@@ -394,19 +396,19 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
                 <button
                   type="submit"
                   disabled={loginLoading}
-                  className="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 active:scale-98 text-amber-400 font-bold rounded-xl transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70 text-sm mt-1"
+                  data-theme-button="sign-in" className="w-full py-2.5 px-4 active:scale-98 text-[var(--theme-button-sign-in-text)] font-bold rounded-xl transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70 text-sm mt-1"
                   id="universal-login-submit-btn"
                 >
                   {loginLoading ? (
                     <>
-                      <RefreshCw className="w-4 h-4 animate-spin text-amber-400" />
+                      <RefreshCw className="w-4 h-4 animate-spin text-[var(--theme-button-sign-in-text)]" />
                       <span>Authenticating...</span>
                     </>
                   ) : (
                     <>
-                      <ShieldCheck className="w-4 h-4 text-amber-400" />
+                      <ShieldCheck className="w-4 h-4 text-[var(--theme-button-sign-in-text)]" />
                       <span>Sign In</span>
-                      <ArrowRight className="w-4 h-4 text-amber-400" />
+                      <ArrowRight className="w-4 h-4 text-[var(--theme-button-sign-in-text)]" />
                     </>
                   )}
                 </button>
@@ -588,12 +590,12 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
         </div>
 
         {/* Footer Notes & Back to Website */}
-        <div className="bg-slate-50 px-5 py-3 border-t border-slate-200 flex items-center justify-between gap-2 text-[11px] text-slate-500">
+        <div data-theme-surface-level="3" className="px-5 py-3 border-t flex items-center justify-between gap-2 text-[11px] text-[var(--theme-muted)]">
           <span className="truncate">🔒 HOC Light & Lacto Enterprise B2B</span>
           <button
             type="button"
             onClick={handleClose}
-            className="text-amber-700 hover:text-amber-900 font-bold hover:underline cursor-pointer flex items-center gap-1 text-xs shrink-0"
+            className="text-[var(--theme-link)] hover:underline font-bold cursor-pointer flex items-center gap-1 text-xs shrink-0"
           >
             ← Back to Website
           </button>
