@@ -159,9 +159,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
     const time = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(new Date(gps.capturedAt));
     const altitudeText = gps.altitude == null ? 'ALT unavailable' : `ALT ${gps.altitude.toFixed(1)}m${gps.altitudeAccuracy == null ? '' : ` ±${gps.altitudeAccuracy.toFixed(1)}m`}`;
     const details = [
-      'HOC LIGHT · SALES VISIT',
       `SHOP · ${visitForm.shopName.trim() || 'Shop name not entered'}`,
-      `NEARBY LOCATION · ${visitForm.area.trim() || `${gps.latitude.toFixed(5)}, ${gps.longitude.toFixed(5)}`}`,
       `DATE & TIME · ${time} IST`,
       `LAT ${gps.latitude.toFixed(6)} · LON ${gps.longitude.toFixed(6)}`,
       `${altitudeText} · GPS ACC ±${Math.round(gps.accuracy)}m`
@@ -178,9 +176,18 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       if (line) wrapped.push(line);
       return wrapped;
     });
-    const maxLines = Math.max(1, Math.floor((stampHeight - 16) / lineHeight));
+    const title = 'HOC LIGHT · SALES VISIT';
+    const titleFontSize = Math.max(fontSize + 4, Math.min(56, Math.round(canvas.width * 0.043)));
+    const stampTop = canvas.height - stampHeight;
+    ctx.font = `700 ${titleFontSize}px sans-serif`;
+    ctx.fillStyle = '#f4c451';
+    ctx.fillText(title, 14, stampTop + titleFontSize + 8, maxTextWidth);
+
+    ctx.font = `600 ${fontSize}px sans-serif`;
+    ctx.fillStyle = '#fff';
+    const maxLines = Math.max(1, Math.floor((stampHeight - titleFontSize - 22) / lineHeight));
     const visibleLines = stampLines.slice(0, maxLines);
-    visibleLines.forEach((line, index) => ctx.fillText(line, 14, canvas.height - stampHeight + 10 + lineHeight * (index + 1), maxTextWidth));
+    visibleLines.forEach((line, index) => ctx.fillText(line, 14, stampTop + titleFontSize + 16 + lineHeight * (index + 1), maxTextWidth));
     setVisitForm(prev => ({ ...prev, photoUrl: canvas.toDataURL('image/jpeg', 0.78) })); setCameraError(''); stopVisitCamera();
   };
 
