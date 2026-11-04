@@ -128,7 +128,7 @@ export const IndiaStateCityFields: React.FC<IndiaStateCityFieldsProps> = ({
   return (
     <>
       <SearchableListInput
-        label="State *"
+        label={stateRequired ? "State *" : "State (optional)"}
         value={state}
         options={[...INDIAN_STATES_AND_UTS]}
         placeholder="Search or select state"
@@ -142,7 +142,7 @@ export const IndiaStateCityFields: React.FC<IndiaStateCityFieldsProps> = ({
         }}
       />
       <SearchableListInput
-        label="City *"
+        label={cityRequired ? "City *" : "City (optional)"}
         value={city}
         options={cities}
         placeholder={state ? 'Search or enter city' : 'Select a state first'}

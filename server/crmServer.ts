@@ -167,6 +167,7 @@ export interface ExtendedDatabase {
   };
   crmCalls?: any[];
   crmVisits?: any[];
+  crmContacts?: any[];
   crmProspects?: any[];
   crmOpportunities?: any[];
   crmFollowUps?: any[];
@@ -14353,7 +14354,11 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const db = ensureCrmDataInitialized(getDatabase());
     if (req.body?.customerId) {
       const customer = db.customers.find(c => c.id === req.body.customerId);
-      if (!customer || !canAccessSalesRecord(db, actor, customer, ['assignedSalesRepId'])) return res.status(403).json({ error: 'Customer is outside your sales scope.' });
+      const contact = (db.crmContacts || []).find((row: any) => row.id === req.body.customerId);
+      const linked = customer
+        ? canAccessSalesRecord(db, actor, customer, ['assignedSalesRepId'])
+        : contact && canAccessSalesRecord(db, actor, contact, ['userId']);
+      if (!linked) return res.status(403).json({ error: 'Customer is outside your sales scope.' });
     }
     if (req.body?.linkedOrderId) {
       const order = db.orders.find(o => o.id === req.body.linkedOrderId || o.masterOrderId === req.body.linkedOrderId);
@@ -14361,6 +14366,64 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
     for (const key of ['nextFollowUpDate', 'followUpDate']) if (req.body?.[key] && !isValidFollowupDate(req.body[key])) return res.status(400).json({ error: 'Invalid follow-up date.' });
     return next();
+  });
+
+  const normalizeCrmDigits = (value: unknown) => String(value || '').replace(/\\D/g, '');
+  const normalizeCrmName = (value: unknown) => String(value || '').trim().toLocaleLowerCase('en-IN').replace(/\\s+/g, ' ');
+  const upsertCrmContact = (db: ExtendedDatabase, user: any, details: any) => {
+    const contacts = db.crmContacts || (db.crmContacts = []);
+    const shopName = String(details.shopName || '').trim();
+    const mobileNumber = String(details.mobileNumber || details.contactPerson || '').trim();
+    const phoneDigits = normalizeCrmDigits(mobileNumber);
+    const userId = String(user.userId || user.id || 'rep-1');
+    const matching = contacts.find((row: any) => {
+      if (!canAccessSalesRecord(db, user, row, ['userId'])) return false;
+      const samePhone = phoneDigits && normalizeCrmDigits(row.mobileNumber) === phoneDigits;
+      const sameShopAndLocation = normalizeCrmName(row.shopName) === normalizeCrmName(shopName) &&
+        normalizeCrmName(row.city) === normalizeCrmName(details.city) &&
+        normalizeCrmName(row.state) === normalizeCrmName(details.state);
+      return Boolean(samePhone || sameShopAndLocation);
+    });
+    const now = new Date().toISOString();
+    const values = {
+      shopName,
+      contactPerson: String(details.contactPerson || '').trim(),
+      mobileNumber,
+      city: String(details.city || '').trim(),
+      state: String(details.state || '').trim(),
+      area: String(details.area || '').trim(),
+      userId,
+      userName: user.name || user.identifier || 'Sales Rep',
+      updatedAt: now
+    };
+    if (matching) {
+      Object.assign(matching, Object.fromEntries(Object.entries(values).filter(([, value]) => value !== '')));
+      return matching;
+    }
+    const contact = { id: `crm-contact-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, ...values, createdAt: now };
+    contacts.unshift(contact);
+    return contact;
+  };
+  const updateLinkedCrmContact = (db: ExtendedDatabase, user: any, id: string, details: any) => {
+    const contact = (db.crmContacts || []).find((row: any) => row.id === id);
+    if (!contact || !canAccessSalesRecord(db, user, contact, ['userId'])) return null;
+    Object.assign(contact, {
+      shopName: String(details.shopName || contact.shopName || '').trim(),
+      contactPerson: String(details.contactPerson || contact.contactPerson || '').trim(),
+      mobileNumber: String(details.mobileNumber || contact.mobileNumber || '').trim(),
+      city: String(details.city || contact.city || '').trim(),
+      state: String(details.state || contact.state || '').trim(),
+      area: String(details.area || contact.area || '').trim(),
+      updatedAt: new Date().toISOString()
+    });
+    return contact;
+  };
+
+  router.get('/crm/contacts', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const actor = (req as any).user || {};
+    const contacts = (db.crmContacts || []).filter((row: any) => canAccessSalesRecord(db, actor, row, ['userId']));
+    return res.json({ contacts: contacts.map((row: any) => publicCustomer(row)) });
   });
 
   router.get('/crm/customer-360', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD'), (req: Request, res: Response) => {
@@ -14398,15 +14461,20 @@ const oldName = order.responsibleMemberName || 'unassigned';
   router.post('/crm/calls', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
-    const { customerId, shopName, contactPerson, purpose, outcome, notes, productInterest, nextFollowUpDate, linkedEnquiryId, linkedOrderId } = req.body;
+    const { customerId, shopName, contactPerson, mobileNumber, city, state, purpose, outcome, notes, productInterest, nextFollowUpDate, linkedEnquiryId, linkedOrderId } = req.body;
     if (!shopName || !purpose) {
       return res.status(400).json({ error: 'Shop name and purpose are required.' });
     }
+    const linkedContact = customerId ? updateLinkedCrmContact(db, user, customerId, { shopName, mobileNumber, city, state }) : upsertCrmContact(db, user, { shopName, mobileNumber, city, state });
+    const resolvedCustomerId = customerId || linkedContact?.id || '';
     const newCall = {
       id: `call-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
-      customerId: customerId || '',
+      customerId: resolvedCustomerId,
       shopName,
       contactPerson: contactPerson || '',
+      mobileNumber: mobileNumber || '',
+      city: city || '',
+      state: state || '',
       purpose,
       outcome: outcome || 'Connected',
       notes: notes || '',
@@ -14422,7 +14490,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     db.crmCalls.unshift(newCall);
     if (nextFollowUpDate) db.crmFollowUps.unshift({
       id: `fup-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, title: 'Call follow-up',
-      customerId: customerId || '', shopName, dueDate: nextFollowUpDate, status: 'Pending', type: 'call',
+      customerId: resolvedCustomerId, shopName, dueDate: nextFollowUpDate, status: 'Pending', type: 'call',
       sourceActivityId: newCall.id, userId: newCall.userId, userName: newCall.userName, createdAt: new Date().toISOString()
     });
     saveDatabase(db);
@@ -14436,11 +14504,16 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const call = (db.crmCalls || []).find((row: any) => row.id === req.params.id);
     if (!call) return res.status(404).json({ error: 'Call record not found.' });
     if (!canAccessSalesRecord(db, user, call, ['userId'])) return res.status(403).json({ error: 'Call is outside your sales scope.' });
-    const { customerId, shopName, contactPerson, purpose, outcome, notes, productInterest, nextFollowUpDate } = req.body || {};
+    const { customerId, shopName, contactPerson, mobileNumber, city, state, purpose, outcome, notes, productInterest, nextFollowUpDate } = req.body || {};
     if (!shopName || !purpose) return res.status(400).json({ error: 'Shop name and purpose are required.' });
-    if (customerId && !canAccessSalesRecord(db, user, db.customers.find((row: any) => row.id === customerId), ['assignedSalesRepId'])) return res.status(403).json({ error: 'Customer is outside your sales scope.' });
+    if (customerId) {
+      const customer = db.customers.find((row: any) => row.id === customerId);
+      const contact = (db.crmContacts || []).find((row: any) => row.id === customerId);
+      if (customer ? !canAccessSalesRecord(db, user, customer, ['assignedSalesRepId']) : !contact || !canAccessSalesRecord(db, user, contact, ['userId'])) return res.status(403).json({ error: 'Customer is outside your sales scope.' });
+    }
     if (nextFollowUpDate && !isValidFollowupDate(nextFollowUpDate)) return res.status(400).json({ error: 'Invalid follow-up date.' });
-    Object.assign(call, { customerId: customerId || '', shopName, contactPerson: contactPerson || '', purpose, outcome: outcome || 'Connected', notes: notes || '', productInterest: productInterest || '', nextFollowUpDate: nextFollowUpDate || '' });
+    const linkedContact = customerId ? updateLinkedCrmContact(db, user, customerId, { shopName, mobileNumber, city, state }) : upsertCrmContact(db, user, { shopName, mobileNumber, city, state });
+    Object.assign(call, { customerId: customerId || linkedContact?.id || '', shopName, contactPerson: contactPerson || '', mobileNumber: mobileNumber || '', city: city || '', state: state || '', purpose, outcome: outcome || 'Connected', notes: notes || '', productInterest: productInterest || '', nextFollowUpDate: nextFollowUpDate || '' });
     saveDatabase(db);
     return res.json({ success: true, call });
   });
@@ -14469,19 +14542,28 @@ const oldName = order.responsibleMemberName || 'unassigned';
   router.post('/crm/visits', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
-    const { customerId, shopName, contactPerson, area, purpose, response, notes, photoUrl, productInterest, followUpDate, gpsLocation } = req.body;
+    const { customerId, shopName, contactPerson, mobileNumber, city, state, area, purpose, response, interestStatus, orderStatus, nextVisitRequired, conversationQuality, notes, photoUrl, productInterest, followUpDate, gpsLocation } = req.body;
     if (!shopName || !area) {
       return res.status(400).json({ error: 'Shop name and area are required.' });
     }
     if (!photoUrl || !String(photoUrl).startsWith('data:image/jpeg;base64,') || !gpsLocation || !Number.isFinite(Number(gpsLocation.latitude)) || !Number.isFinite(Number(gpsLocation.longitude)) || !gpsLocation.capturedAt) return res.status(400).json({ error: 'A live GPS-stamped shop photo is required.' });
+    const linkedContact = customerId ? updateLinkedCrmContact(db, user, customerId, { shopName, contactPerson, mobileNumber, city, state, area }) : upsertCrmContact(db, user, { shopName, contactPerson, mobileNumber, city, state, area });
+    const resolvedCustomerId = customerId || linkedContact?.id || '';
     const newVisit = {
       id: `visit-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
-      customerId: customerId || '',
+      customerId: resolvedCustomerId,
       shopName,
       contactPerson: contactPerson || '',
+      mobileNumber: mobileNumber || '',
+      city: city || '',
+      state: state || '',
       area,
       purpose: purpose || 'Shop Visit',
       response: response || 'Positive',
+      interestStatus: interestStatus || '',
+      orderStatus: orderStatus || '',
+      nextVisitRequired: nextVisitRequired || '',
+      conversationQuality: conversationQuality || '',
       notes: notes || '',
       photoUrl: photoUrl || '',
       productInterest: productInterest || '',
@@ -14495,7 +14577,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     db.crmVisits.unshift(newVisit);
     if (followUpDate) db.crmFollowUps.unshift({
       id: `fup-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, title: 'Visit follow-up',
-      customerId: customerId || '', shopName, dueDate: followUpDate, status: 'Pending', type: 'visit',
+      customerId: resolvedCustomerId, shopName, dueDate: followUpDate, status: 'Pending', type: 'visit',
       sourceActivityId: newVisit.id, userId: newVisit.userId, userName: newVisit.userName, createdAt: new Date().toISOString()
     });
     saveDatabase(db);
@@ -14508,11 +14590,16 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const visit = (db.crmVisits || []).find((row: any) => row.id === req.params.id);
     if (!visit) return res.status(404).json({ error: 'Shop visit not found.' });
     if (!canAccessSalesRecord(db, user, visit, ['userId'])) return res.status(403).json({ error: 'Shop visit is outside your sales scope.' });
-    const { customerId, shopName, contactPerson, area, purpose, response, notes, photoUrl, productInterest, followUpDate, gpsLocation } = req.body || {};
+    const { customerId, shopName, contactPerson, mobileNumber, city, state, area, purpose, response, interestStatus, orderStatus, nextVisitRequired, conversationQuality, notes, photoUrl, productInterest, followUpDate, gpsLocation } = req.body || {};
     if (!shopName || !area) return res.status(400).json({ error: 'Shop name and area are required.' });
-    if (customerId && !canAccessSalesRecord(db, user, db.customers.find((row: any) => row.id === customerId), ['assignedSalesRepId'])) return res.status(403).json({ error: 'Customer is outside your sales scope.' });
+    if (customerId) {
+      const customer = db.customers.find((row: any) => row.id === customerId);
+      const contact = (db.crmContacts || []).find((row: any) => row.id === customerId);
+      if (customer ? !canAccessSalesRecord(db, user, customer, ['assignedSalesRepId']) : !contact || !canAccessSalesRecord(db, user, contact, ['userId'])) return res.status(403).json({ error: 'Customer is outside your sales scope.' });
+    }
     if (followUpDate && !isValidFollowupDate(followUpDate)) return res.status(400).json({ error: 'Invalid follow-up date.' });
-    Object.assign(visit, { customerId: customerId || '', shopName, contactPerson: contactPerson || '', area, purpose: purpose || 'Shop Visit', response: response || 'Positive', notes: notes || '', ...(photoUrl ? { photoUrl } : {}), productInterest: productInterest || '', followUpDate: followUpDate || '', ...(gpsLocation ? { gpsLocation } : {}) });
+    const linkedContact = customerId ? updateLinkedCrmContact(db, user, customerId, { shopName, contactPerson, mobileNumber, city, state, area }) : upsertCrmContact(db, user, { shopName, contactPerson, mobileNumber, city, state, area });
+    Object.assign(visit, { customerId: customerId || linkedContact?.id || '', shopName, contactPerson: contactPerson || '', mobileNumber: mobileNumber || '', city: city || '', state: state || '', area, purpose: purpose || 'Shop Visit', response: response || 'Positive', interestStatus: interestStatus || '', orderStatus: orderStatus || '', nextVisitRequired: nextVisitRequired || '', conversationQuality: conversationQuality || '', notes: notes || '', ...(photoUrl ? { photoUrl } : {}), productInterest: productInterest || '', followUpDate: followUpDate || '', ...(gpsLocation ? { gpsLocation } : {}) });
     saveDatabase(db);
     return res.json({ success: true, visit });
   });

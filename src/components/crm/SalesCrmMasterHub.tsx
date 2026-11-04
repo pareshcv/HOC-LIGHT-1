@@ -26,6 +26,7 @@ import {
   Camera
 } from 'lucide-react';
 import { Customer } from '../../types';
+import { IndiaStateCityFields } from '../common/IndiaStateCityFields';
 
 const CALL_OUTCOME_OPTIONS = [
   'Interested',
@@ -52,6 +53,22 @@ const normalizeCallOutcome = (outcome?: string) => {
 const isConnectedCallOutcome = (outcome?: string) =>
   ['Interested', 'Not Interested', 'Callback Requested'].includes(normalizeCallOutcome(outcome));
 
+const splitInterestRows = (value?: string) => {
+  const rows = String(value || '').split(/\n|,/).map(item => item.trim()).filter(Boolean);
+  return rows.length ? rows : [''];
+};
+const createCallForm = () => ({
+  customerId: '', shopName: '', mobileNumber: '', city: '', state: '', purpose: 'New Inquiry',
+  outcome: 'Interested', notes: '', productInterestRows: [''], nextFollowUpDate: ''
+});
+const createVisitForm = () => ({
+  customerId: '', shopName: '', contactPerson: '', mobileNumber: '', city: '', state: '', area: '',
+  purpose: 'Shop Visit', response: 'Positive', interestStatus: 'Interested', orderStatus: 'Not Placed',
+  nextVisitRequired: 'No', conversationQuality: 'Good', notes: '', photoUrl: '',
+  productInterestRows: [''], followUpDate: '',
+  gpsLocation: null as null | { latitude: number; longitude: number; accuracy: number; altitude: number | null; altitudeAccuracy: number | null; capturedAt: string; mapUrl: string }
+});
+
 export interface SalesCrmMasterHubProps {
   currentUser: any;
   isSalesHead?: boolean;
@@ -71,6 +88,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
   const localToday = indianDateKey();
   const filteredFollowups = followups.filter(f => matchesFollowupView(f, followupView, localToday));
   const [customer360, setCustomer360] = useDashboardSnapshotState<any[]>('sales-crm:customer-360', []);
+  const [crmContacts, setCrmContacts] = useDashboardSnapshotState<any[]>('sales-crm:virtual-contacts', []);
   const [rescheduleDates, setRescheduleDates] = useState<Record<string, string>>({});
   const [targetDrafts, setTargetDrafts] = useState<Record<string, string>>({});
   const [analyticsMonth, setAnalyticsMonth] = useState(indianDateKey().slice(0, 7));
@@ -89,8 +107,8 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
   const [showFollowupModal, setShowFollowupModal] = useState(false);
 
   // Form inputs
-  const [callForm, setCallForm] = useState({ customerId: '', shopName: '', contactPerson: '', purpose: 'New Inquiry', outcome: 'Interested', notes: '', productInterest: '', nextFollowUpDate: '' });
-  const [visitForm, setVisitForm] = useState({ customerId: '', shopName: '', contactPerson: '', area: '', purpose: 'Shop Visit', response: 'Positive', notes: '', photoUrl: '', productInterest: '', followUpDate: '', gpsLocation: null as null | { latitude: number; longitude: number; accuracy: number; altitude: number | null; altitudeAccuracy: number | null; capturedAt: string; mapUrl: string } });
+  const [callForm, setCallForm] = useState(createCallForm);
+  const [visitForm, setVisitForm] = useState(createVisitForm);
   const [followupForm, setFollowupForm] = useState({ customerId: '', title: '', shopName: '', dueDate: indianDateKey(), type: 'call', description: '' });
 
   const loadCrmData = async () => {
@@ -112,8 +130,12 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       if (vRes.ok) setVisits(vData.visits || []);
       if (fRes.ok) setFollowups(fData.followups || []);
       if (aRes.ok) setAnalytics(aData);
-      const customerRes = await fetch('/api/crm/customer-360', { headers });
+      const [customerRes, contactsRes] = await Promise.all([
+        fetch('/api/crm/customer-360', { headers }),
+        fetch('/api/crm/contacts', { headers })
+      ]);
       if (customerRes.ok) setCustomer360((await customerRes.json()).customers || []);
+      if (contactsRes.ok) setCrmContacts((await contactsRes.json()).contacts || []);
       const failed = [cRes, vRes, fRes, aRes].find(response => !response.ok);
       if (failed) throw new Error(`CRM data request failed (${failed.status}).`);
 
@@ -132,11 +154,11 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
     e.preventDefault();
     try {
       const token = localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_customer_token') || '';
-      const res = await fetch(editingCallId ? `/api/crm/calls/${encodeURIComponent(editingCallId)}` : '/api/crm/calls', { method: editingCallId ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(callForm) });
+      const res = await fetch(editingCallId ? `/api/crm/calls/${encodeURIComponent(editingCallId)}` : '/api/crm/calls', { method: editingCallId ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ ...callForm, productInterest: callForm.productInterestRows.filter(value => value.trim()).join('\n') }) });
       const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Failed to save call.');
       setSuccessMsg(editingCallId ? 'Call updated successfully.' : 'Call logged successfully.');
       setShowCallModal(false); setEditingCallId(null);
-      setCallForm({ customerId: '', shopName: '', contactPerson: '', purpose: 'New Inquiry', outcome: 'Interested', notes: '', productInterest: '', nextFollowUpDate: '' }); void loadCrmData();
+      setCallForm(createCallForm()); void loadCrmData();
     } catch (err: any) { setError(err?.message || 'Failed to save call.'); }
   };
 
@@ -145,11 +167,11 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
     if (!editingVisitId && (!visitForm.photoUrl || !visitForm.gpsLocation)) { setError('Capture a live shop photo with location before saving this visit.'); return; }
     try {
       const token = localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_customer_token') || '';
-      const res = await fetch(editingVisitId ? `/api/crm/visits/${encodeURIComponent(editingVisitId)}` : '/api/crm/visits', { method: editingVisitId ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(visitForm) });
+      const res = await fetch(editingVisitId ? `/api/crm/visits/${encodeURIComponent(editingVisitId)}` : '/api/crm/visits', { method: editingVisitId ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ ...visitForm, productInterest: visitForm.productInterestRows.filter(value => value.trim()).join('\n') }) });
       const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Failed to save shop visit.');
       setSuccessMsg(editingVisitId ? 'Shop visit updated successfully.' : 'Shop visit logged successfully.');
       stopVisitCamera(); setShowVisitModal(false); setEditingVisitId(null);
-      setVisitForm({ customerId: '', shopName: '', contactPerson: '', area: '', purpose: 'Shop Visit', response: 'Positive', notes: '', photoUrl: '', productInterest: '', followUpDate: '', gpsLocation: null }); void loadCrmData();
+      setVisitForm(createVisitForm()); void loadCrmData();
     } catch (err: any) { setError(err?.message || 'Failed to save shop visit.'); }
   };
 
@@ -295,8 +317,8 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="mb-3"><h2 className="text-lg font-black tracking-tight text-slate-900">Sales Activity CRM Master</h2><p className="text-xs text-slate-500">Manage calls, shop visits and follow-up actions</p></div>
         <div className="grid grid-cols-3 gap-2">
-          <button onClick={() => { setEditingCallId(null); setCallForm({ customerId: '', shopName: '', contactPerson: '', purpose: 'New Inquiry', outcome: 'Interested', notes: '', productInterest: '', nextFollowUpDate: '' }); setShowCallModal(true); }} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-2 py-2.5 text-xs font-bold text-white"><Phone className="h-4 w-4" /> Log Call</button>
-          <button onClick={() => { setEditingVisitId(null); setVisitForm({ customerId: '', shopName: '', contactPerson: '', area: '', purpose: 'Shop Visit', response: 'Positive', notes: '', photoUrl: '', productInterest: '', followUpDate: '', gpsLocation: null }); setCameraError(''); setShowVisitModal(true); }} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-violet-600 px-2 py-2.5 text-xs font-bold text-white"><MapPin className="h-4 w-4" /> Shop Visit</button>
+          <button onClick={() => { setEditingCallId(null); setCallForm(createCallForm()); setShowCallModal(true); }} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-2 py-2.5 text-xs font-bold text-white"><Phone className="h-4 w-4" /> Log Call</button>
+          <button onClick={() => { setEditingVisitId(null); setVisitForm(createVisitForm()); setCameraError(''); setShowVisitModal(true); }} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-violet-600 px-2 py-2.5 text-xs font-bold text-white"><MapPin className="h-4 w-4" /> Shop Visit</button>
           <button onClick={() => { setFollowupForm({ customerId: '', title: '', shopName: '', dueDate: indianDateKey(), type: 'call', description: '' }); setShowFollowupModal(true); }} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-2 py-2.5 text-xs font-bold text-white"><Calendar className="h-4 w-4" /> Follow-up</button>
         </div>
       </div>
@@ -323,7 +345,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
         <summary className="cursor-pointer font-bold">{entry.customer.shopName || entry.customer.fullName} · {entry.customer.mobile}</summary>
         <p className="mt-2 text-xs text-slate-500">Activity is linked using Customer ID. Unlinked historical activity remains in its register.</p>
         {['orders', 'enquiries', 'calls', 'visits', 'opportunities', 'followups'].map(kind => <div key={kind} className="mt-3"><h4 className="text-sm font-bold capitalize">{kind} ({entry[kind].length})</h4>{entry[kind].map((row: any) => <div key={row.id} className="border-b border-slate-100 py-1 text-xs">{row.title || row.purpose || row.stage || row.orderStatus || row.status || kind} · {row.timestamp || row.createdAt || row.date} {kind === 'orders' && <a className="text-blue-700 underline" href={`#order-detail/${encodeURIComponent(row.masterOrderId || row.id)}`}>#{row.masterOrderId || row.id}</a>}</div>)}</div>)}
-      </details>)}</div>}
+      </details>)}<section className="rounded-xl border border-slate-200 bg-white p-4"><h3 className="text-sm font-black text-slate-900">Saved CRM Contacts ({crmContacts.length})</h3>{crmContacts.length === 0 ? <p className="mt-2 text-xs text-slate-500">New contacts entered in calls and visits will appear here for reuse.</p> : <div className="mt-2 divide-y divide-slate-100">{crmContacts.map(contact => <div key={contact.id} className="py-2 text-xs"><div className="font-bold text-slate-900">{contact.shopName}</div><div className="text-slate-600">{[contact.contactPerson, contact.mobileNumber, contact.area, contact.city, contact.state].filter(Boolean).join(' · ') || 'No extra contact details'}</div><div className="mt-1 text-slate-500">Calls {calls.filter(row => row.customerId === contact.id).length} · Visits {visits.filter(row => row.customerId === contact.id).length}</div></div>)}</div>}</section></div>}
 
       {/* Sub-tab 1: Calling Register */}
       {activeSubTab === 'calls' && (
@@ -332,9 +354,11 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
             <h3 className="text-sm font-black text-slate-900">Calling Register</h3>
           </div>
           <div className="overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full min-w-[1310px] table-fixed border-collapse text-left text-xs">
+            <table className="w-full min-w-[1510px] table-fixed border-collapse text-left text-xs">
               <colgroup>
                 <col className="w-[220px]" />
+                <col className="w-[145px]" />
+                <col className="w-[145px]" />
                 <col className="w-[150px]" />
                 <col className="w-[150px]" />
                 <col className="w-[180px]" />
@@ -346,7 +370,8 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-100 text-slate-700">
                   <th className="whitespace-nowrap px-3 py-3 font-bold">Shop / Customer</th>
-                  <th className="whitespace-nowrap px-3 py-3 font-bold">Contact Person</th>
+                  <th className="whitespace-nowrap px-3 py-3 font-bold">Mobile Number</th>
+                  <th className="whitespace-nowrap px-3 py-3 font-bold">City / State</th>
                   <th className="whitespace-nowrap px-3 py-3 font-bold">Purpose</th>
                   <th className="whitespace-nowrap px-3 py-3 font-bold">Outcome</th>
                   <th className="whitespace-nowrap px-3 py-3 font-bold">Product Interest</th>
@@ -356,16 +381,17 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {calls.length === 0 ? <tr><td colSpan={8} className="px-4 py-6 text-center text-slate-400">No call records found.</td></tr> : calls.map(c => <tr key={c.id} className="h-14 hover:bg-slate-50">
+                {calls.length === 0 ? <tr><td colSpan={9} className="px-4 py-6 text-center text-slate-400">No call records found.</td></tr> : calls.map(c => <tr key={c.id} className="h-14 hover:bg-slate-50">
                   <td className="whitespace-nowrap px-3 py-3 font-bold text-slate-900"><span className="block max-w-[205px] truncate" title={c.shopName}>{c.shopName}</span></td>
-                  <td className="whitespace-nowrap px-3 py-3 text-slate-600"><span className="block max-w-[135px] truncate" title={c.contactPerson || '—'}>{c.contactPerson || '—'}</span></td>
+                  <td className="whitespace-nowrap px-3 py-3 text-slate-600">{c.mobileNumber || '—'}</td>
+                  <td className="whitespace-nowrap px-3 py-3 text-slate-600">{[c.city, c.state].filter(Boolean).join(', ') || '—'}</td>
                   <td className="whitespace-nowrap px-3 py-3 font-semibold text-blue-700"><span className="block max-w-[135px] truncate" title={c.purpose}>{c.purpose}</span></td>
                   <td className="whitespace-nowrap px-3 py-3"><span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700">{normalizeCallOutcome(c.outcome)}</span></td>
                   <td className="whitespace-nowrap px-3 py-3 text-slate-600"><span className="block max-w-[165px] truncate" title={c.productInterest || '—'}>{c.productInterest || '—'}</span></td>
                   <td className="whitespace-nowrap px-3 py-3 text-slate-600"><span className="block max-w-[115px] truncate" title={c.userName}>{c.userName || '—'}</span></td>
                   <td className="whitespace-nowrap px-3 py-3 text-slate-500">{new Date(c.timestamp).toLocaleString('en-IN')}</td>
                   <td className="whitespace-nowrap px-3 py-3"><div className="flex items-center gap-1">
-                    <button type="button" onClick={() => { setEditingCallId(c.id); setCallForm({ customerId: c.customerId || '', shopName: c.shopName || '', contactPerson: c.contactPerson || '', purpose: c.purpose || '', outcome: normalizeCallOutcome(c.outcome), notes: c.notes || '', productInterest: c.productInterest || '', nextFollowUpDate: c.nextFollowUpDate || '' }); setShowCallModal(true); }} aria-label="Edit call" className="rounded-lg p-2 text-blue-700 hover:bg-blue-50"><Pencil className="h-4 w-4" /></button>
+                    <button type="button" onClick={() => { setEditingCallId(c.id); setCallForm({ ...createCallForm(), customerId: c.customerId || '', shopName: c.shopName || '', mobileNumber: c.mobileNumber || '', city: c.city || '', state: c.state || '', purpose: c.purpose || '', outcome: normalizeCallOutcome(c.outcome), notes: c.notes || '', productInterestRows: splitInterestRows(c.productInterest), nextFollowUpDate: c.nextFollowUpDate || '' }); setShowCallModal(true); }} aria-label="Edit call" className="rounded-lg p-2 text-blue-700 hover:bg-blue-50"><Pencil className="h-4 w-4" /></button>
                     <button type="button" onClick={() => void deleteActivity('calls', c.id)} aria-label="Delete call" className="rounded-lg p-2 text-rose-700 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
                   </div></td>
                 </tr>)}
@@ -383,10 +409,12 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
             <button onClick={() => setShowVisitModal(true)} className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-violet-600 px-3 py-1.5 text-xs font-bold text-white"><Plus className="h-3.5 w-3.5" /> Log Visit</button>
           </div>
           <div className="overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full min-w-[1310px] table-fixed border-collapse text-left text-xs">
+            <table className="w-full min-w-[1600px] table-fixed border-collapse text-left text-xs">
               <colgroup>
-                <col className="w-[190px]" />
-                <col className="w-[170px]" />
+                <col className="w-[175px]" />
+                <col className="w-[135px]" />
+                <col className="w-[135px]" />
+                <col className="w-[180px]" />
                 <col className="w-[140px]" />
                 <col className="w-[150px]" />
                 <col className="w-[220px]" />
@@ -397,7 +425,9 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-100 text-slate-700">
                   <th className="whitespace-nowrap px-3 py-3 font-bold">Shop Name</th>
-                  <th className="whitespace-nowrap px-3 py-3 font-bold">Area / Location</th>
+                  <th className="whitespace-nowrap px-3 py-3 font-bold">Contact Person</th>
+                  <th className="whitespace-nowrap px-3 py-3 font-bold">Mobile Number</th>
+                  <th className="whitespace-nowrap px-3 py-3 font-bold">Area / City / State</th>
                   <th className="whitespace-nowrap px-3 py-3 font-bold">Purpose</th>
                   <th className="whitespace-nowrap px-3 py-3 font-bold">Response</th>
                   <th className="whitespace-nowrap px-3 py-3 font-bold">Notes / Instructions</th>
@@ -407,17 +437,19 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {visits.length === 0 ? <tr><td colSpan={8} className="px-4 py-6 text-center text-slate-400">No shop visits recorded.</td></tr> : visits.map(v => <tr key={v.id} className="h-14 hover:bg-slate-50">
+                {visits.length === 0 ? <tr><td colSpan={10} className="px-4 py-6 text-center text-slate-400">No shop visits recorded.</td></tr> : visits.map(v => <tr key={v.id} className="h-14 hover:bg-slate-50">
                   <td className="whitespace-nowrap px-3 py-3 font-bold text-slate-900"><span className="block max-w-[175px] truncate" title={v.shopName}>{v.shopName}</span></td>
-                  <td className="whitespace-nowrap px-3 py-3 text-slate-600"><span className="block max-w-[155px] truncate" title={v.area}>{v.area || '—'}</span></td>
+                  <td className="whitespace-nowrap px-3 py-3 text-slate-600"><span className="block max-w-[135px] truncate" title={v.contactPerson || '—'}>{v.contactPerson || '—'}</span></td>
+                  <td className="whitespace-nowrap px-3 py-3 text-slate-600">{v.mobileNumber || '—'}</td>
+                  <td className="whitespace-nowrap px-3 py-3 text-slate-600"><span className="block max-w-[155px] truncate" title={[v.area, v.city, v.state].filter(Boolean).join(', ')}>{[v.area, v.city, v.state].filter(Boolean).join(', ') || '—'}</span></td>
                   <td className="whitespace-nowrap px-3 py-3 font-semibold text-violet-700"><span className="block max-w-[125px] truncate" title={v.purpose}>{v.purpose}</span></td>
-                  <td className="whitespace-nowrap px-3 py-3"><span className="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">{v.response || '—'}</span></td>
-                  <td className="whitespace-nowrap px-3 py-3 text-slate-600"><span className="block max-w-[205px] truncate" title={v.notes || '—'}>{v.notes || '—'}</span></td>
+                  <td className="whitespace-nowrap px-3 py-3"><div className="flex max-w-[145px] flex-col items-start gap-1"><span className="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">{v.response || '—'}</span>{v.interestStatus && <span className="text-[10px] text-slate-600">{v.interestStatus} · {v.orderStatus || 'Order unknown'}</span>}{v.nextVisitRequired === 'Yes' && <span className="text-[10px] font-bold text-amber-700">Next visit needed</span>}</div></td>
+                  <td className="whitespace-nowrap px-3 py-3 text-slate-600"><span className="block max-w-[205px] truncate" title={[v.productInterest && `Products: ${v.productInterest}`, v.notes].filter(Boolean).join(' · ') || '—'}>{[v.productInterest, v.notes].filter(Boolean).join(' · ') || '—'}</span></td>
                   <td className="whitespace-nowrap px-3 py-3 text-slate-600"><span className="block max-w-[115px] truncate" title={v.userName || '—'}>{v.userName || '—'}</span></td>
                   <td className="whitespace-nowrap px-3 py-3 text-slate-500">{new Date(v.timestamp).toLocaleString('en-IN')}</td>
                   <td className="whitespace-nowrap px-3 py-3"><div className="flex items-center gap-1">
                     {v.photoUrl && <a href={v.photoUrl} target="_blank" rel="noreferrer" className="rounded-lg px-2 py-1 text-blue-700 underline">Photo</a>}
-                    <button type="button" onClick={() => { setEditingVisitId(v.id); setVisitForm({ customerId: v.customerId || '', shopName: v.shopName || '', contactPerson: v.contactPerson || '', area: v.area || '', purpose: v.purpose || '', response: v.response || '', notes: v.notes || '', photoUrl: v.photoUrl || '', productInterest: v.productInterest || '', followUpDate: v.followUpDate || '', gpsLocation: v.gpsLocation || null }); setCameraError(''); setShowVisitModal(true); }} aria-label="Edit shop visit" className="rounded-lg p-2 text-blue-700 hover:bg-blue-50"><Pencil className="h-4 w-4" /></button>
+                    <button type="button" onClick={() => { setEditingVisitId(v.id); setVisitForm({ ...createVisitForm(), customerId: v.customerId || '', shopName: v.shopName || '', contactPerson: v.contactPerson || '', mobileNumber: v.mobileNumber || '', city: v.city || '', state: v.state || '', area: v.area || '', purpose: v.purpose || '', response: v.response || 'Positive', interestStatus: v.interestStatus || 'Interested', orderStatus: v.orderStatus || (v.response === 'Order Placed' ? 'Placed' : 'Not Placed'), nextVisitRequired: v.nextVisitRequired || 'No', conversationQuality: v.conversationQuality || 'Good', notes: v.notes || '', photoUrl: v.photoUrl || '', productInterestRows: splitInterestRows(v.productInterest), followUpDate: v.followUpDate || '', gpsLocation: v.gpsLocation || null }); setCameraError(''); setShowVisitModal(true); }} aria-label="Edit shop visit" className="rounded-lg p-2 text-blue-700 hover:bg-blue-50"><Pencil className="h-4 w-4" /></button>
                     <button type="button" onClick={() => void deleteActivity('visits', v.id)} aria-label="Delete shop visit" className="rounded-lg p-2 text-rose-700 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
                   </div></td>
                 </tr>)}
@@ -507,7 +539,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                   : calls.filter(call => selectedCallOutcome === 'CONNECTED' ? isConnectedCallOutcome(call.outcome) : normalizeCallOutcome(call.outcome) === selectedCallOutcome).map(call => <article key={call.id} className="grid grid-cols-1 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:grid-cols-[minmax(0,1fr)_auto]">
                     <div className="min-w-0">
                       <div className="truncate text-sm font-bold text-slate-900">{call.shopName || 'Unnamed shop'} <span className="ml-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600">{normalizeCallOutcome(call.outcome)}</span></div>
-                      <div className="mt-1 text-xs text-slate-600">{[call.contactPerson, call.purpose, call.productInterest].filter(Boolean).join(' · ') || 'No additional call details'}</div>
+                      <div className="mt-1 text-xs text-slate-600">{[call.mobileNumber, [call.city, call.state].filter(Boolean).join(', '), call.purpose, call.productInterest].filter(Boolean).join(' · ') || 'No additional call details'}</div>
                       {call.notes && <p className="mt-1 whitespace-pre-wrap text-xs text-slate-700">{call.notes}</p>}
                     </div>
                     <time className="text-xs text-slate-500 sm:text-right">{call.timestamp ? new Date(call.timestamp).toLocaleString('en-IN') : 'Date not recorded'}</time>
@@ -525,17 +557,22 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
             <h3 className="text-base font-black text-slate-900">{editingCallId ? 'Edit Call' : 'Log New Call'}</h3>
             <form onSubmit={handleCreateCall} className="mt-4 space-y-4">
               <label className="block text-xs font-bold">Next follow-up date (optional)<input type="date" value={callForm.nextFollowUpDate} onChange={e => setCallForm({ ...callForm, nextFollowUpDate: e.target.value })} className="mt-1 w-full rounded border border-slate-300 p-2" /></label>
-              <label className="block text-xs font-bold">Link Customer (optional)<select value={callForm.customerId} onChange={e => { const customer = customer360.find(entry => entry.customer.id === e.target.value)?.customer; setCallForm({ ...callForm, customerId: e.target.value, ...(customer ? { shopName: customer.shopName || customer.fullName } : {}) }); }} className="mt-1 w-full rounded border border-slate-300 p-2"><option value="">Unlinked activity</option>{customer360.map(entry => <option key={entry.customer.id} value={entry.customer.id}>{entry.customer.shopName || entry.customer.fullName}</option>)}</select></label>
-              <div><label className="text-xs font-bold text-slate-700">Shop / Customer Name *</label><input required value={callForm.shopName} onChange={e => setCallForm({ ...callForm, shopName: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" placeholder="Enter shop name" /></div>
+              <label className="block text-xs font-bold">Link Customer (optional)<select value={callForm.customerId} onChange={e => { const id = e.target.value; const customer = customer360.find(entry => entry.customer.id === id)?.customer; const contact = crmContacts.find(entry => entry.id === id); const linked = customer || contact; setCallForm({ ...callForm, customerId: id, ...(linked ? { shopName: linked.shopName || linked.fullName || '', mobileNumber: linked.mobileNumber || linked.mobile || '', city: linked.city || '', state: linked.state || '' } : {}) }); }} className="mt-1 w-full rounded border border-slate-300 p-2"><option value="">New / unlinked contact</option><optgroup label="Existing customers">{customer360.map(entry => <option key={entry.customer.id} value={entry.customer.id}>{entry.customer.shopName || entry.customer.fullName}</option>)}</optgroup><optgroup label="Saved CRM contacts">{crmContacts.map(contact => <option key={contact.id} value={contact.id}>{contact.shopName}{contact.mobileNumber ? ` · ${contact.mobileNumber}` : ''}</option>)}</optgroup></select></label>
+              <div><label className="text-xs font-bold text-slate-700">Shop / Customer Name *</label><input required value={callForm.shopName} onChange={e => setCallForm({ ...callForm, shopName: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" placeholder="Enter shop or customer name" /></div>
               <div className="grid grid-cols-2 gap-3">
-                <div><label className="text-xs font-bold text-slate-700">Contact Person</label><input value={callForm.contactPerson} onChange={e => setCallForm({ ...callForm, contactPerson: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" /></div>
-                <div><label className="text-xs font-bold text-slate-700">Purpose</label><select value={callForm.purpose} onChange={e => setCallForm({ ...callForm, purpose: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"><option>New Inquiry</option><option>Follow-up</option><option>Payment Reminder</option><option>Complaint</option><option>General</option></select></div>
+                <div><label className="text-xs font-bold text-slate-700">Mobile Number</label><input type="tel" inputMode="numeric" autoComplete="tel" value={callForm.mobileNumber} onChange={e => setCallForm({ ...callForm, mobileNumber: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" placeholder="Mobile number" /></div>
+                <div><label className="text-xs font-bold text-slate-700">Purpose *</label><select required value={callForm.purpose} onChange={e => setCallForm({ ...callForm, purpose: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"><option>New Inquiry</option><option>Follow-up</option><option>Payment Reminder</option><option>Order Related</option><option>Inquiry Related</option><option>Complaint</option><option>General</option></select></div>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div><label className="text-xs font-bold text-slate-700">Outcome</label><select value={callForm.outcome} onChange={e => setCallForm({ ...callForm, outcome: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs">{CALL_OUTCOME_OPTIONS.map(outcome => <option key={outcome} value={outcome}>{outcome}</option>)}</select></div>
-                <div><label className="text-xs font-bold text-slate-700">Product Interest</label><input value={callForm.productInterest} onChange={e => setCallForm({ ...callForm, productInterest: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" placeholder="e.g. 18W Downlight" /></div>
+                <IndiaStateCityFields state={callForm.state} city={callForm.city} onStateChange={state => setCallForm({ ...callForm, state, city: '' })} onCityChange={city => setCallForm({ ...callForm, city })} stateInputClassName="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" cityInputClassName="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" labelClassName="text-xs font-bold text-slate-700" stateRequired={false} cityRequired={false} />
               </div>
-              <div><label className="text-xs font-bold text-slate-700">Notes</label><textarea rows={3} value={callForm.notes} onChange={e => setCallForm({ ...callForm, notes: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" /></div>
+              <div><label className="text-xs font-bold text-slate-700">Outcome</label><select value={callForm.outcome} onChange={e => setCallForm({ ...callForm, outcome: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">{CALL_OUTCOME_OPTIONS.map(outcome => <option key={outcome} value={outcome}>{outcome}</option>)}</select></div>
+              <div className="space-y-2">
+                <div className="text-xs font-bold text-slate-700">Product Interest</div>
+                {callForm.productInterestRows.map((product, index) => <div key={index} className="flex items-start gap-2"><textarea rows={2} value={product} onChange={e => setCallForm({ ...callForm, productInterestRows: callForm.productInterestRows.map((row, rowIndex) => rowIndex === index ? e.target.value : row) })} className="min-h-14 w-full resize-y rounded-xl border border-slate-200 px-3 py-2 text-sm" placeholder={index === 0 ? 'Add product(s) the customer is interested in' : 'Additional product interest'} aria-label={`Product interest ${index + 1}`} />{callForm.productInterestRows.length > 1 && <button type="button" onClick={() => setCallForm({ ...callForm, productInterestRows: callForm.productInterestRows.filter((_, rowIndex) => rowIndex !== index) })} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600" aria-label={`Remove product interest ${index + 1}`}>Remove</button>}</div>)}
+                <button type="button" onClick={() => setCallForm({ ...callForm, productInterestRows: [...callForm.productInterestRows, ''] })} className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-800">+ Add product</button>
+              </div>
+              <div><label className="text-xs font-bold text-slate-700">Notes</label><textarea rows={3} value={callForm.notes} onChange={e => setCallForm({ ...callForm, notes: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></div>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowCallModal(false)} data-theme-button="danger" className="rounded-xl border border-rose-700 bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700">Cancel</button>
                 <button type="submit" className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white">{editingCallId ? 'Save Changes' : 'Save Call'}</button>
@@ -551,11 +588,30 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
             <h3 className="text-base font-black text-slate-900">Log Shop Visit</h3>
             <form onSubmit={handleCreateVisit} className="mt-4 space-y-4">
               <label className="block text-xs font-bold">Next follow-up date (optional)<input type="date" value={visitForm.followUpDate} onChange={e => setVisitForm({ ...visitForm, followUpDate: e.target.value })} className="mt-1 w-full rounded border border-slate-300 p-2" /></label>
-              <label className="block text-xs font-bold">Link Customer (optional)<select value={visitForm.customerId} onChange={e => { const customer = customer360.find(entry => entry.customer.id === e.target.value)?.customer; setVisitForm({ ...visitForm, customerId: e.target.value, ...(customer ? { shopName: customer.shopName || customer.fullName } : {}) }); }} className="mt-1 w-full rounded border border-slate-300 p-2"><option value="">Unlinked activity</option>{customer360.map(entry => <option key={entry.customer.id} value={entry.customer.id}>{entry.customer.shopName || entry.customer.fullName}</option>)}</select></label>
-              <div><label className="text-xs font-bold text-slate-700">Shop Name *</label><input required value={visitForm.shopName} onChange={e => setVisitForm({ ...visitForm, shopName: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" /></div>
+              <label className="block text-xs font-bold">Link Customer (optional)<select value={visitForm.customerId} onChange={e => { const id = e.target.value; const customer = customer360.find(entry => entry.customer.id === id)?.customer; const contact = crmContacts.find(entry => entry.id === id); const linked = customer || contact; setVisitForm({ ...visitForm, customerId: id, ...(linked ? { shopName: linked.shopName || linked.fullName || '', mobileNumber: linked.mobileNumber || linked.mobile || '', contactPerson: linked.contactPerson || '', city: linked.city || '', state: linked.state || '', area: linked.area || '' } : {}) }); }} className="mt-1 w-full rounded border border-slate-300 p-2"><option value="">New / unlinked contact</option><optgroup label="Existing customers">{customer360.map(entry => <option key={entry.customer.id} value={entry.customer.id}>{entry.customer.shopName || entry.customer.fullName}</option>)}</optgroup><optgroup label="Saved CRM contacts">{crmContacts.map(contact => <option key={contact.id} value={contact.id}>{contact.shopName}{contact.mobileNumber ? ` · ${contact.mobileNumber}` : ''}</option>)}</optgroup></select></label>
+              <div><label className="text-xs font-bold text-slate-700">Shop Name *</label><input required value={visitForm.shopName} onChange={e => setVisitForm({ ...visitForm, shopName: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" placeholder="Enter shop name" /></div>
               <div className="grid grid-cols-2 gap-3">
-                <div><label className="text-xs font-bold text-slate-700">Area / Location *</label><input required value={visitForm.area} onChange={e => setVisitForm({ ...visitForm, area: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" /></div>
-                <div><label className="text-xs font-bold text-slate-700">Response</label><select value={visitForm.response} onChange={e => setVisitForm({ ...visitForm, response: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"><option>Positive</option><option>Neutral</option><option>Negative</option><option>Order Placed</option><option>Sample Given</option></select></div>
+                <div><label className="text-xs font-bold text-slate-700">Contact Person</label><input value={visitForm.contactPerson} onChange={e => setVisitForm({ ...visitForm, contactPerson: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></div>
+                <div><label className="text-xs font-bold text-slate-700">Mobile Number</label><input type="tel" inputMode="numeric" autoComplete="tel" value={visitForm.mobileNumber} onChange={e => setVisitForm({ ...visitForm, mobileNumber: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" placeholder="Mobile number" /></div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <IndiaStateCityFields state={visitForm.state} city={visitForm.city} onStateChange={state => setVisitForm({ ...visitForm, state, city: '' })} onCityChange={city => setVisitForm({ ...visitForm, city })} stateInputClassName="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" cityInputClassName="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" labelClassName="text-xs font-bold text-slate-700" stateRequired={false} cityRequired={false} />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div><label className="text-xs font-bold text-slate-700">Area / Location *</label><input required value={visitForm.area} onChange={e => setVisitForm({ ...visitForm, area: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></div>
+                <div><label className="text-xs font-bold text-slate-700">Purpose</label><select value={visitForm.purpose} onChange={e => setVisitForm({ ...visitForm, purpose: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"><option>Shop Visit</option><option>New Inquiry</option><option>Follow-up</option><option>Payment Reminder</option><option>Order Related</option><option>General</option></select></div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div><label className="text-xs font-bold text-slate-700">Response</label><select value={visitForm.response} onChange={e => setVisitForm({ ...visitForm, response: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"><option>Positive</option><option>Neutral</option><option>Negative</option><option>Order Placed</option><option>Sample Given</option></select></div>
+                <div><label className="text-xs font-bold text-slate-700">Interest</label><select value={visitForm.interestStatus} onChange={e => setVisitForm({ ...visitForm, interestStatus: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"><option>Interested</option><option>Not Interested</option></select></div>
+                <div><label className="text-xs font-bold text-slate-700">Order Status</label><select value={visitForm.orderStatus} onChange={e => setVisitForm({ ...visitForm, orderStatus: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"><option>Not Placed</option><option>Placed</option></select></div>
+                <div><label className="text-xs font-bold text-slate-700">Next Visit</label><select value={visitForm.nextVisitRequired} onChange={e => setVisitForm({ ...visitForm, nextVisitRequired: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"><option>No</option><option>Yes</option></select></div>
+                <div className="col-span-2"><label className="text-xs font-bold text-slate-700">Conversation Quality</label><select value={visitForm.conversationQuality} onChange={e => setVisitForm({ ...visitForm, conversationQuality: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"><option>Good</option><option>Average</option><option>Difficult</option></select></div>
+              </div>
+              <div className="space-y-2">
+                <div className="text-xs font-bold text-slate-700">Product Interest</div>
+                {visitForm.productInterestRows.map((product, index) => <div key={index} className="flex items-start gap-2"><textarea rows={2} value={product} onChange={e => setVisitForm({ ...visitForm, productInterestRows: visitForm.productInterestRows.map((row, rowIndex) => rowIndex === index ? e.target.value : row) })} className="min-h-14 w-full resize-y rounded-xl border border-slate-200 px-3 py-2 text-sm" placeholder={index === 0 ? 'Add products discussed or requested' : 'Additional product interest'} aria-label={`Product interest ${index + 1}`} />{visitForm.productInterestRows.length > 1 && <button type="button" onClick={() => setVisitForm({ ...visitForm, productInterestRows: visitForm.productInterestRows.filter((_, rowIndex) => rowIndex !== index) })} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600" aria-label={`Remove product interest ${index + 1}`}>Remove</button>}</div>)}
+                <button type="button" onClick={() => setVisitForm({ ...visitForm, productInterestRows: [...visitForm.productInterestRows, ''] })} className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-800">+ Add product</button>
               </div>
               <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
                 <div className="text-xs font-bold text-slate-700">Live shop photo with GPS stamp *</div>
@@ -573,7 +629,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                 </div>}
                 {cameraError && <p role="alert" className="text-xs font-semibold text-rose-700">{cameraError}</p>}
               </div>
-              <div><label className="text-xs font-bold text-slate-700">Notes / Discussion</label><textarea rows={3} value={visitForm.notes} onChange={e => setVisitForm({ ...visitForm, notes: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" /></div>
+              <div><label className="text-xs font-bold text-slate-700">Notes / Discussion</label><textarea rows={3} value={visitForm.notes} onChange={e => setVisitForm({ ...visitForm, notes: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></div>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => { stopVisitCamera(); setShowVisitModal(false); setEditingVisitId(null); }} data-theme-button="danger" className="rounded-xl border border-rose-700 bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700">Cancel</button>
                 <button type="submit" className="rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white">{editingVisitId ? 'Save Changes' : 'Save Visit'}</button>
@@ -588,7 +644,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
           <div className="w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-2xl bg-white p-6 shadow-2xl">
             <h3 className="text-base font-black text-slate-900">Schedule Follow-up</h3>
             <form onSubmit={handleCreateFollowup} className="mt-4 space-y-4">
-              <label className="block text-xs font-bold">Link Customer (optional)<select value={followupForm.customerId} onChange={e => { const customer = customer360.find(entry => entry.customer.id === e.target.value)?.customer; setFollowupForm({ ...followupForm, customerId: e.target.value, ...(customer ? { shopName: customer.shopName || customer.fullName } : {}) }); }} className="mt-1 w-full rounded border border-slate-300 p-2"><option value="">Unlinked activity</option>{customer360.map(entry => <option key={entry.customer.id} value={entry.customer.id}>{entry.customer.shopName || entry.customer.fullName}</option>)}</select></label>
+              <label className="block text-xs font-bold">Link Customer (optional)<select value={followupForm.customerId} onChange={e => { const id = e.target.value; const customer = customer360.find(entry => entry.customer.id === id)?.customer; const contact = crmContacts.find(entry => entry.id === id); const linked = customer || contact; setFollowupForm({ ...followupForm, customerId: id, ...(linked ? { shopName: linked.shopName || linked.fullName || '' } : {}) }); }} className="mt-1 w-full rounded border border-slate-300 p-2"><option value="">Unlinked activity</option><optgroup label="Existing customers">{customer360.map(entry => <option key={entry.customer.id} value={entry.customer.id}>{entry.customer.shopName || entry.customer.fullName}</option>)}</optgroup><optgroup label="Saved CRM contacts">{crmContacts.map(contact => <option key={contact.id} value={contact.id}>{contact.shopName}{contact.mobileNumber ? ` · ${contact.mobileNumber}` : ''}</option>)}</optgroup></select></label>
               <div><label className="text-xs font-bold text-slate-700">Shop Name *</label><input required value={followupForm.shopName} onChange={e => setFollowupForm({ ...followupForm, shopName: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" /></div>
               <div className="grid grid-cols-2 gap-3">
                 <div><label className="text-xs font-bold text-slate-700">Title / Purpose *</label><input required value={followupForm.title} onChange={e => setFollowupForm({ ...followupForm, title: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" /></div>
