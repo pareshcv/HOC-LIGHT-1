@@ -3250,7 +3250,7 @@ export const CrmManagementTab: React.FC = () => {
                   <div data-theme-surface-level="3" className="p-2 rounded-2xl text-center">
                     <span className="text-[11px] font-bold text-slate-500 uppercase block tracking-tight">Total Inquiries</span>
                     <span className="text-2xl font-black text-[var(--theme-heading)] mt-0.5 block">{repInquiryTotal}</span>
-                    <span className="text-[10px] text-amber-700 font-bold mt-0.5 block">{stageCount('pending', newInqs.length)} New / Uncontacted</span>
+                    <span className="text-[10px] text-[var(--theme-muted)] font-bold mt-0.5 block">{stageCount('pending', newInqs.length)} New / Uncontacted</span>
                   </div>
 
                   <div data-theme-surface-level="3" className="p-2 rounded-2xl text-center">
@@ -3258,19 +3258,19 @@ export const CrmManagementTab: React.FC = () => {
                     <span className="text-2xl font-black text-[var(--theme-link)] mt-0.5 block">
                       {stageCount('contacted', contactedInqs.length) + stageCount('pricing_shared', pricingInqs.length) + totalFollowups}
                     </span>
-                    <span className="text-[10px] text-indigo-600 font-bold mt-0.5 block">Stages 2 through 6</span>
+                    <span className="text-[10px] text-[var(--theme-link)] font-bold mt-0.5 block">Stages 2 through 6</span>
                   </div>
 
                   <div data-theme-surface-level="3" className="p-2 rounded-2xl text-center">
                     <span className="text-[11px] font-bold text-slate-500 uppercase block tracking-tight">Won Deals</span>
                     <span className="text-2xl font-black text-[var(--theme-button-success)] mt-0.5 block">{convertedCount}</span>
-                    <span className="text-[10px] text-emerald-700 font-bold mt-0.5 block">{conversionRate}% Win Rate</span>
+                    <span className="text-[10px] text-[var(--theme-button-success)] font-bold mt-0.5 block">{conversionRate}% Win Rate</span>
                   </div>
 
                   <div data-theme-surface-level="3" className="p-2 rounded-2xl text-center">
                     <span className="text-[11px] font-bold text-slate-500 uppercase block tracking-tight">Lost / Rejected</span>
                     <span className="text-2xl font-black text-[var(--theme-button-danger)] mt-0.5 block">{rejectedCount}</span>
-                    <span className="text-[10px] text-red-700 font-bold mt-0.5 block">Closed Lost</span>
+                    <span className="text-[10px] text-[var(--theme-button-danger)] font-bold mt-0.5 block">Closed Lost</span>
                   </div>
                 </div>
 
@@ -3293,7 +3293,7 @@ export const CrmManagementTab: React.FC = () => {
                     <div data-theme-surface-level="3" className="p-2 rounded-xl">
                       <div className="flex justify-between items-center mb-1">
                         <span className="text-slate-300">Inquiry Target:</span>
-                        <span className="font-bold text-amber-400 font-mono">{repInquiryTotal} / {inquiryTgt}</span>
+                        <span className="font-bold text-[var(--theme-link)] font-mono">{repInquiryTotal} / {inquiryTgt}</span>
                       </div>
                       <div data-theme-surface-level="4" className="w-full h-1.5 rounded-full overflow-hidden">
                         <div className="h-1.5 rounded-full bg-[var(--theme-link)]" style={{ width: `${inquiryProgress}%` }} />
@@ -3304,7 +3304,7 @@ export const CrmManagementTab: React.FC = () => {
                     <div data-theme-surface-level="3" className="p-2 rounded-xl">
                       <div className="flex justify-between items-center mb-1">
                         <span className="text-slate-300">Order Target:</span>
-                        <span className="font-bold text-indigo-400 font-mono">{repOrds.length} / {orderTgt}</span>
+                        <span className="font-bold text-[var(--theme-link)] font-mono">{repOrds.length} / {orderTgt}</span>
                       </div>
                       <div data-theme-surface-level="4" className="w-full h-1.5 rounded-full overflow-hidden">
                         <div className="h-1.5 rounded-full bg-[var(--theme-link)]" style={{ width: `${orderProgress}%` }} />
@@ -3315,7 +3315,7 @@ export const CrmManagementTab: React.FC = () => {
                     <div data-theme-surface-level="3" className="p-2 rounded-xl">
                       <div className="flex justify-between items-center mb-1">
                         <span className="text-slate-300">Revenue Goal:</span>
-                        <span className="font-bold text-emerald-400 font-mono">₹{repBilledRevenue.toLocaleString()} / ₹{amountTgt.toLocaleString()}</span>
+                        <span className="font-bold text-[var(--theme-button-success)] font-mono">₹{repBilledRevenue.toLocaleString()} / ₹{amountTgt.toLocaleString()}</span>
                       </div>
                       <div data-theme-surface-level="4" className="w-full h-1.5 rounded-full overflow-hidden">
                         <div className="h-1.5 rounded-full bg-[var(--theme-button-success)]" style={{ width: `${revenueProgress}%` }} />
@@ -3332,7 +3332,7 @@ export const CrmManagementTab: React.FC = () => {
                       <span>8-Stage Sales Pipeline Stages</span>
                     </h4>
                     <span className="text-[11px] text-slate-500">
-                      Tap any stage below to inspect assigned leads
+                      Select a stage to inspect assigned leads
                     </span>
                   </div>
 
