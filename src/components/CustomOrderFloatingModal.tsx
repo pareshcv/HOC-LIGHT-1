@@ -774,32 +774,32 @@ export const CustomOrderFloatingModal: React.FC = () => {
       )}
       {/* 1. SINGLE UNIFIED FLOATING ACTION BUTTON (BOTTOM RIGHT) */}
       {isAnyUserLoggedIn && (canPlaceCustomOrder || canShowDirectFactoryOrder) && (
-        <div className="fixed bottom-20 sm:bottom-6 right-3 sm:right-6 z-40 flex items-center group">
+        <div className="fixed bottom-3 sm:bottom-6 right-2 sm:right-6 z-40 flex items-center group">
           <button
             onClick={() => {
               setIsCartMode(false);
               setSelectedCustomerId('');
               setIsOpen(true);
             }}
-            data-theme-button="warning" className="flex items-center gap-2.5 px-3.5 py-2 sm:px-4 sm:py-2.5 font-black text-xs sm:text-sm rounded-2xl shadow-lg hover:scale-[1.02] active:scale-98 transition-all duration-150 cursor-pointer border shrink-0"
+            data-theme-button="warning" className="flex w-[8.25rem] min-h-[3.25rem] flex-col justify-center gap-1.5 px-2 py-1.5 text-[11px] font-black text-center rounded-2xl shadow-lg hover:scale-[1.02] active:scale-98 transition-all duration-150 cursor-pointer border sm:w-auto sm:min-h-0 sm:flex-row sm:gap-2.5 sm:px-4 sm:py-2.5 sm:text-sm"
             aria-label="Custom Factory Order"
             id="btn-place-custom-order"
           >
             <div className="flex items-center gap-1 shrink-0">
               {canPlaceCustomOrder && <PackagePlus className="w-4 h-4" />}
               {canShowDirectFactoryOrder && <Factory className="w-3.5 h-3.5" />}
+              <span className="w-2 h-2 rounded-full bg-emerald-700 animate-pulse shrink-0 ml-0.5" />
             </div>
-            <span className="whitespace-nowrap tracking-tight font-extrabold text-xs sm:text-xs">
+            <span className="whitespace-normal break-words tracking-tight font-extrabold text-[11px] leading-tight sm:whitespace-nowrap sm:text-xs">
               {canPlaceCustomOrder && canShowDirectFactoryOrder ? 'Place Order / Factory Order' : canPlaceCustomOrder ? 'Place Custom Order' : 'Place Direct Order'}
             </span>
-            <span className="w-2 h-2 rounded-full bg-emerald-700 animate-pulse shrink-0 ml-0.5" />
           </button>
         </div>
       )}
 
       {/* 2. IDENTICAL FORM MODAL (ACCESSED BOTH FROM FLOATING BUTTON & CART DRAWER) */}
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/85 backdrop-blur-md overscroll-contain overflow-y-auto animate-in fade-in duration-150">
+        <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/85 backdrop-blur-md overscroll-contain overflow-y-auto animate-in fade-in duration-150">
           <div 
             data-theme-surface-level="2" className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full lg:w-[70vw] lg:max-w-[45rem] overflow-hidden border border-slate-200 max-h-[calc(100dvh-4.5rem)] sm:max-h-[96vh] my-auto sm:my-0 flex flex-col"
             onClick={(e) => e.stopPropagation()}
