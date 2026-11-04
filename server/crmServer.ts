@@ -14429,6 +14429,34 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json({ success: true, call: newCall });
   });
 
+
+  router.put('/crm/calls/:id', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const user = (req as any).user || {};
+    const call = (db.crmCalls || []).find((row: any) => row.id === req.params.id);
+    if (!call) return res.status(404).json({ error: 'Call record not found.' });
+    if (!canAccessSalesRecord(db, user, call, ['userId'])) return res.status(403).json({ error: 'Call is outside your sales scope.' });
+    const { customerId, shopName, contactPerson, purpose, outcome, notes, productInterest, nextFollowUpDate } = req.body || {};
+    if (!shopName || !purpose) return res.status(400).json({ error: 'Shop name and purpose are required.' });
+    if (customerId && !canAccessSalesRecord(db, user, db.customers.find((row: any) => row.id === customerId), ['assignedSalesRepId'])) return res.status(403).json({ error: 'Customer is outside your sales scope.' });
+    if (nextFollowUpDate && !isValidFollowupDate(nextFollowUpDate)) return res.status(400).json({ error: 'Invalid follow-up date.' });
+    Object.assign(call, { customerId: customerId || '', shopName, contactPerson: contactPerson || '', purpose, outcome: outcome || 'Connected', notes: notes || '', productInterest: productInterest || '', nextFollowUpDate: nextFollowUpDate || '' });
+    saveDatabase(db);
+    return res.json({ success: true, call });
+  });
+
+  router.delete('/crm/calls/:id', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const user = (req as any).user || {};
+    const index = (db.crmCalls || []).findIndex((row: any) => row.id === req.params.id);
+    if (index < 0) return res.status(404).json({ error: 'Call record not found.' });
+    if (!canAccessSalesRecord(db, user, db.crmCalls[index], ['userId'])) return res.status(403).json({ error: 'Call is outside your sales scope.' });
+    db.crmCalls.splice(index, 1);
+    (db.crmFollowUps || []).forEach((row: any) => { if (row.sourceActivityId === req.params.id && row.status === 'Pending') row.status = 'Cancelled'; });
+    saveDatabase(db);
+    return res.json({ success: true });
+  });
+
   // Shop Visit Register
   router.get('/crm/visits', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
@@ -14445,6 +14473,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (!shopName || !area) {
       return res.status(400).json({ error: 'Shop name and area are required.' });
     }
+    if (!photoUrl || !String(photoUrl).startsWith('data:image/jpeg;base64,') || !gpsLocation || !Number.isFinite(Number(gpsLocation.latitude)) || !Number.isFinite(Number(gpsLocation.longitude)) || !gpsLocation.capturedAt) return res.status(400).json({ error: 'A live GPS-stamped shop photo is required.' });
     const newVisit = {
       id: `visit-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
       customerId: customerId || '',
@@ -14472,6 +14501,34 @@ const oldName = order.responsibleMemberName || 'unassigned';
     saveDatabase(db);
     return res.json({ success: true, visit: newVisit });
   });
+
+  router.put('/crm/visits/:id', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const user = (req as any).user || {};
+    const visit = (db.crmVisits || []).find((row: any) => row.id === req.params.id);
+    if (!visit) return res.status(404).json({ error: 'Shop visit not found.' });
+    if (!canAccessSalesRecord(db, user, visit, ['userId'])) return res.status(403).json({ error: 'Shop visit is outside your sales scope.' });
+    const { customerId, shopName, contactPerson, area, purpose, response, notes, photoUrl, productInterest, followUpDate, gpsLocation } = req.body || {};
+    if (!shopName || !area) return res.status(400).json({ error: 'Shop name and area are required.' });
+    if (customerId && !canAccessSalesRecord(db, user, db.customers.find((row: any) => row.id === customerId), ['assignedSalesRepId'])) return res.status(403).json({ error: 'Customer is outside your sales scope.' });
+    if (followUpDate && !isValidFollowupDate(followUpDate)) return res.status(400).json({ error: 'Invalid follow-up date.' });
+    Object.assign(visit, { customerId: customerId || '', shopName, contactPerson: contactPerson || '', area, purpose: purpose || 'Shop Visit', response: response || 'Positive', notes: notes || '', ...(photoUrl ? { photoUrl } : {}), productInterest: productInterest || '', followUpDate: followUpDate || '', ...(gpsLocation ? { gpsLocation } : {}) });
+    saveDatabase(db);
+    return res.json({ success: true, visit });
+  });
+
+  router.delete('/crm/visits/:id', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const user = (req as any).user || {};
+    const index = (db.crmVisits || []).findIndex((row: any) => row.id === req.params.id);
+    if (index < 0) return res.status(404).json({ error: 'Shop visit not found.' });
+    if (!canAccessSalesRecord(db, user, db.crmVisits[index], ['userId'])) return res.status(403).json({ error: 'Shop visit is outside your sales scope.' });
+    db.crmVisits.splice(index, 1);
+    (db.crmFollowUps || []).forEach((row: any) => { if (row.sourceActivityId === req.params.id && row.status === 'Pending') row.status = 'Cancelled'; });
+    saveDatabase(db);
+    return res.json({ success: true });
+  });
+
 
   // Prospect Management
   router.get('/crm/prospects', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
