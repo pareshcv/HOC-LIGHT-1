@@ -64,6 +64,21 @@ type CrmDataSnapshot = {
 
 const CRM_SNAPSHOT_STORAGE_PREFIX = 'hoc_crm_snapshot_v2:';
 const CRM_SNAPSHOT_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+
+function countCustomersAssignedToRep(customers: Customer[], rep: SalesRepresentative): number {
+  const normalizeId = (value: unknown) => String(value || '').trim().toLowerCase().replace(/^member-/, '');
+  const normalizeMobile = (value: unknown) => String(value || '').replace(/\D/g, '').slice(-10);
+  const identifiers = new Set([rep.id, rep.employeeId].map(normalizeId).filter(Boolean));
+  const mobile = normalizeMobile(rep.mobile);
+
+  return customers.filter(customer => {
+    const assignedId = normalizeId(customer.assignedSalesRepId);
+    const assignedIdMobile = normalizeMobile(customer.assignedSalesRepId);
+    const assignedMobile = normalizeMobile(customer.assignedSalesRepMobile);
+    const referenceMobile = normalizeMobile(customer.referenceId);
+    return identifiers.has(assignedId) || Boolean(mobile && [assignedIdMobile, assignedMobile, referenceMobile].includes(mobile));
+  }).length;
+}
 const crmDataSnapshots = new Map<string, { savedAt: number; data: Partial<CrmDataSnapshot> }>();
 
 function getCrmDataCacheKey(): string | null {
@@ -1368,7 +1383,7 @@ export const CrmManagementTab: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {salesReps.map((rep) => {
-                  const repCusts = customers.filter(c => c.assignedSalesRepId === rep.id).length;
+                  const repCusts = countCustomersAssignedToRep(customers, rep);
                   const repInqs = inquiries.filter(i => i.salesRepId === rep.id);
                   const converted = repInqs.filter(i => i.status === 'converted').length;
                   const repOrdersList = orders.filter(o => o.salesRepId === rep.id || (o as any).assignedSalesRepId === rep.id || (rep.mobile && o.customerMobile === rep.mobile));
@@ -3096,7 +3111,7 @@ export const CrmManagementTab: React.FC = () => {
       {/* SALES REPRESENTATIVE COMPREHENSIVE 8-STAGE PIPELINE MODAL */}
       {selectedRepPerformance && (() => {
         const rep = selectedRepPerformance;
-        const repCusts = customers.filter(c => c.assignedSalesRepId === rep.id);
+        const repCusts = countCustomersAssignedToRep(customers, rep);
         const repInqs = inquiries.filter(i => i.salesRepId === rep.id || (i.referenceId && i.referenceId.includes(rep.mobile)));
         const repOrds = orders.filter(o => o.salesRepId === rep.id || (o.referenceId && o.referenceId.includes(rep.mobile)) || (rep.mobile && o.customerMobile === rep.mobile));
         
@@ -3178,9 +3193,9 @@ export const CrmManagementTab: React.FC = () => {
 
         return (
           <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/75 backdrop-blur-sm p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto touch-pan-y overscroll-y-auto">
-            <div className="w-full max-w-4xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] overflow-hidden my-auto sm:my-0">
+            <div data-theme-surface-level="1" className="w-full max-w-4xl rounded-2xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] overflow-hidden my-auto sm:my-0">
               {/* Modal Header */}
-              <div className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between shrink-0">
+              <div data-theme-surface-level="2" className="p-4 sm:p-5 flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-3">
                   <UserAvatar
                     src={rep.photoUrl || rep.avatarUrl}
@@ -3191,10 +3206,10 @@ export const CrmManagementTab: React.FC = () => {
                   />
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="font-black text-base sm:text-lg text-white">
+                      <h3 className="font-black text-base sm:text-lg text-[var(--theme-heading)]">
                         {rep.name}
                       </h3>
-                      <span className="text-xs font-mono font-bold bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded border border-amber-400/30">
+                      <span data-theme-surface-level="3" className="text-xs font-mono font-bold px-2 py-0.5 rounded border">
                         {rep.employeeId}
                       </span>
                           <span className={`record-status-badge ${rep.status === 'active' ? 'record-status-active' : 'record-status-inactive'}`}>
@@ -3228,82 +3243,82 @@ export const CrmManagementTab: React.FC = () => {
               </div>
 
               {/* Scrollable Modal Content */}
-              <div className="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1 touch-pan-y overscroll-y-auto">
+              <div data-theme-surface-level="1" className="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1 touch-pan-y overscroll-y-auto">
                 
                 {/* 4 High-Level Performance Metrics */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
-                  <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 text-center">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
+                  <div data-theme-surface-level="3" className="p-2 rounded-2xl text-center">
                     <span className="text-[11px] font-bold text-slate-500 uppercase block tracking-tight">Total Inquiries</span>
-                    <span className="text-2xl font-black text-slate-900 mt-0.5 block">{repInquiryTotal}</span>
-                    <span className="text-[10px] text-amber-700 font-bold mt-0.5 block">{stageCount('pending', newInqs.length)} New / Uncontacted</span>
+                    <span className="text-2xl font-black text-[var(--theme-heading)] mt-0.5 block">{repInquiryTotal}</span>
+                    <span className="text-[10px] text-[var(--theme-muted)] font-bold mt-0.5 block">{stageCount('pending', newInqs.length)} New / Uncontacted</span>
                   </div>
 
-                  <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 text-center">
+                  <div data-theme-surface-level="3" className="p-2 rounded-2xl text-center">
                     <span className="text-[11px] font-bold text-slate-500 uppercase block tracking-tight">Active Pipeline</span>
-                    <span className="text-2xl font-black text-indigo-700 mt-0.5 block">
+                    <span className="text-2xl font-black text-[var(--theme-link)] mt-0.5 block">
                       {stageCount('contacted', contactedInqs.length) + stageCount('pricing_shared', pricingInqs.length) + totalFollowups}
                     </span>
-                    <span className="text-[10px] text-indigo-600 font-bold mt-0.5 block">Stages 2 through 6</span>
+                    <span className="text-[10px] text-[var(--theme-link)] font-bold mt-0.5 block">Stages 2 through 6</span>
                   </div>
 
-                  <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 text-center">
+                  <div data-theme-surface-level="3" className="p-2 rounded-2xl text-center">
                     <span className="text-[11px] font-bold text-slate-500 uppercase block tracking-tight">Won Deals</span>
-                    <span className="text-2xl font-black text-emerald-600 mt-0.5 block">{convertedCount}</span>
-                    <span className="text-[10px] text-emerald-700 font-bold mt-0.5 block">{conversionRate}% Win Rate</span>
+                    <span className="text-2xl font-black text-[var(--theme-button-success)] mt-0.5 block">{convertedCount}</span>
+                    <span className="text-[10px] text-[var(--theme-button-success)] font-bold mt-0.5 block">{conversionRate}% Win Rate</span>
                   </div>
 
-                  <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 text-center">
+                  <div data-theme-surface-level="3" className="p-2 rounded-2xl text-center">
                     <span className="text-[11px] font-bold text-slate-500 uppercase block tracking-tight">Lost / Rejected</span>
-                    <span className="text-2xl font-black text-red-600 mt-0.5 block">{rejectedCount}</span>
-                    <span className="text-[10px] text-red-700 font-bold mt-0.5 block">Closed Lost</span>
+                    <span className="text-2xl font-black text-[var(--theme-button-danger)] mt-0.5 block">{rejectedCount}</span>
+                    <span className="text-[10px] text-[var(--theme-button-danger)] font-bold mt-0.5 block">Closed Lost</span>
                   </div>
                 </div>
 
                 {/* Monthly Targets Card */}
-                <div className="bg-slate-900 text-white p-4 rounded-2xl shadow-sm space-y-3">
+                <div data-theme-surface-level="2" className="p-3 rounded-2xl shadow-sm space-y-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Target className="w-4 h-4 text-amber-400" />
-                      <h4 className="text-xs font-black uppercase tracking-wider text-amber-400">
+                      <h4 className="text-xs font-black uppercase tracking-wider text-[var(--theme-heading)]">
                         Monthly Sales Targets & Realization
                       </h4>
                     </div>
                     <span className="text-xs font-mono text-slate-400">
-                      Billed Revenue: <strong className="text-emerald-400">₹{repBilledRevenue.toLocaleString()}</strong>
+                      Billed Revenue: <strong className="text-[var(--theme-button-success)]">₹{repBilledRevenue.toLocaleString()}</strong>
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                     {/* Inquiry Target */}
-                    <div className="bg-slate-800/80 p-2.5 rounded-xl border border-slate-700">
+                    <div data-theme-surface-level="3" className="p-2 rounded-xl">
                       <div className="flex justify-between items-center mb-1">
                         <span className="text-slate-300">Inquiry Target:</span>
-                        <span className="font-bold text-amber-400 font-mono">{repInquiryTotal} / {inquiryTgt}</span>
+                        <span className="font-bold text-[var(--theme-link)] font-mono">{repInquiryTotal} / {inquiryTgt}</span>
                       </div>
-                      <div className="w-full bg-slate-700 h-1.5 rounded-full overflow-hidden">
-                        <div className="bg-amber-400 h-1.5 rounded-full" style={{ width: `${inquiryProgress}%` }} />
+                      <div data-theme-surface-level="4" className="w-full h-1.5 rounded-full overflow-hidden">
+                        <div className="h-1.5 rounded-full bg-[var(--theme-link)]" style={{ width: `${inquiryProgress}%` }} />
                       </div>
                     </div>
 
                     {/* Order Target */}
-                    <div className="bg-slate-800/80 p-2.5 rounded-xl border border-slate-700">
+                    <div data-theme-surface-level="3" className="p-2 rounded-xl">
                       <div className="flex justify-between items-center mb-1">
                         <span className="text-slate-300">Order Target:</span>
-                        <span className="font-bold text-indigo-400 font-mono">{repOrds.length} / {orderTgt}</span>
+                        <span className="font-bold text-[var(--theme-link)] font-mono">{repOrds.length} / {orderTgt}</span>
                       </div>
-                      <div className="w-full bg-slate-700 h-1.5 rounded-full overflow-hidden">
-                        <div className="bg-indigo-400 h-1.5 rounded-full" style={{ width: `${orderProgress}%` }} />
+                      <div data-theme-surface-level="4" className="w-full h-1.5 rounded-full overflow-hidden">
+                        <div className="h-1.5 rounded-full bg-[var(--theme-link)]" style={{ width: `${orderProgress}%` }} />
                       </div>
                     </div>
 
                     {/* Revenue Target */}
-                    <div className="bg-slate-800/80 p-2.5 rounded-xl border border-slate-700">
+                    <div data-theme-surface-level="3" className="p-2 rounded-xl">
                       <div className="flex justify-between items-center mb-1">
                         <span className="text-slate-300">Revenue Goal:</span>
-                        <span className="font-bold text-emerald-400 font-mono">₹{repBilledRevenue.toLocaleString()} / ₹{amountTgt.toLocaleString()}</span>
+                        <span className="font-bold text-[var(--theme-button-success)] font-mono">₹{repBilledRevenue.toLocaleString()} / ₹{amountTgt.toLocaleString()}</span>
                       </div>
-                      <div className="w-full bg-slate-700 h-1.5 rounded-full overflow-hidden">
-                        <div className="bg-emerald-400 h-1.5 rounded-full" style={{ width: `${revenueProgress}%` }} />
+                      <div data-theme-surface-level="4" className="w-full h-1.5 rounded-full overflow-hidden">
+                        <div className="h-1.5 rounded-full bg-[var(--theme-button-success)]" style={{ width: `${revenueProgress}%` }} />
                       </div>
                     </div>
                   </div>
@@ -3317,33 +3332,24 @@ export const CrmManagementTab: React.FC = () => {
                       <span>8-Stage Sales Pipeline Stages</span>
                     </h4>
                     <span className="text-[11px] text-slate-500">
-                      Tap any stage below to inspect assigned leads
+                      Select a stage to inspect assigned leads
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-1.5 sm:gap-2">
-                    {STAGES.map((stg) => {
-                      const isActive = pipelineStageFilter === stg.id;
-                      return (
-                        <button
-                          key={stg.id}
-                          type="button"
-                          onClick={() => setPipelineStageFilter(stg.id)}
-                          className={`p-2 rounded-xl border text-center flex flex-col items-center justify-between transition-all cursor-pointer min-h-[58px] ${
-                            isActive
-                              ? `${stg.activeBg} border-transparent shadow-md scale-102 ring-2 ring-amber-400/50`
-                              : `${stg.bg} hover:brightness-95 border-slate-200 text-slate-800`
-                          }`}
-                        >
-                          <span className="text-[10px] font-black leading-tight line-clamp-1">
-                            {stg.label}
-                          </span>
-                          <span className={`text-base font-black font-mono mt-0.5 ${isActive ? 'text-inherit' : stg.color}`}>
-                            {stg.count}
-                          </span>
-                        </button>
-                      );
-                    })}
+                  <div data-theme-surface-level="3" className="rounded-xl p-2">
+                    <label className="sr-only" htmlFor="rep-pipeline-stage-filter">Filter inquiries by pipeline stage</label>
+                    <select
+                      id="rep-pipeline-stage-filter"
+                      value={pipelineStageFilter}
+                      onChange={event => setPipelineStageFilter(event.target.value)}
+                      className="w-full rounded-lg border px-3 py-2 text-sm font-semibold"
+                    >
+                      {STAGES.map(stage => (
+                        <option key={stage.id} value={stage.id}>
+                          {stage.label} - {stage.count} INQ
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
 
@@ -3370,7 +3376,7 @@ export const CrmManagementTab: React.FC = () => {
                   </div>
 
                   {displayedInquiries.length === 0 ? (
-                    <div className="p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-300 text-slate-500">
+                    <div data-theme-surface-level="3" className="p-8 text-center rounded-2xl border border-dashed text-slate-500">
                       <p className="text-xs font-medium">
                         No inquiries currently in this stage for <strong>{rep.name}</strong>.
                       </p>
@@ -3399,7 +3405,8 @@ export const CrmManagementTab: React.FC = () => {
                         return (
                           <div
                             key={inq.id}
-                            className="pt-2.5 pb-2 bg-white hover:bg-slate-50/80 rounded-xl p-3 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors"
+                            data-theme-surface-level="3"
+                            className="rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors"
                           >
                             <div className="space-y-1 min-w-0">
                               <div className="flex items-center gap-2 flex-wrap">
@@ -3505,14 +3512,14 @@ export const CrmManagementTab: React.FC = () => {
               </div>
 
               {/* Modal Footer */}
-              <div className="bg-slate-50 border-t border-slate-200 p-3 sm:p-4 flex items-center justify-between shrink-0">
+              <div data-theme-surface-level="2" className="border-t p-3 sm:p-4 flex items-center justify-between shrink-0">
                 <div className="text-xs text-slate-500">
                   Sales Representative ID: <strong>{rep.employeeId}</strong> • Registered Mobile: <strong>+91 {rep.mobile}</strong>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSelectedRepPerformance(null)}
-                  className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl cursor-pointer ml-auto"
+                  data-theme-button="primary" className="px-5 py-2 font-bold text-xs rounded-xl cursor-pointer ml-auto"
                 >
                   Close Pipeline
                 </button>
