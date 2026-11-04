@@ -49,6 +49,9 @@ const normalizeCallOutcome = (outcome?: string) => {
   return (CALL_OUTCOME_OPTIONS as readonly string[]).includes(normalized) ? normalized : 'Other';
 };
 
+const isConnectedCallOutcome = (outcome?: string) =>
+  ['Interested', 'Not Interested', 'Callback Requested'].includes(normalizeCallOutcome(outcome));
+
 export interface SalesCrmMasterHubProps {
   currentUser: any;
   isSalesHead?: boolean;
@@ -72,6 +75,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
   const [targetDrafts, setTargetDrafts] = useState<Record<string, string>>({});
   const [analyticsMonth, setAnalyticsMonth] = useState(indianDateKey().slice(0, 7));
   const [analytics, setAnalytics] = useDashboardSnapshotState<any>('sales-crm:analytics', null);
+  const [selectedCallOutcome, setSelectedCallOutcome] = useState<string | null>(null);
 
   // Modals & form state
   const [showCallModal, setShowCallModal] = useState(false);
@@ -373,33 +377,49 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
 
       {/* Sub-tab 2: Shop Visit Register */}
       {activeSubTab === 'visits' && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="mb-4 flex items-center justify-between">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-5 shadow-sm">
+          <div className="mb-4 flex items-center justify-between gap-3">
             <h3 className="text-sm font-black text-slate-900">Shop Visit Register</h3>
-            <button onClick={() => setShowVisitModal(true)} className="inline-flex items-center gap-1 rounded-xl bg-violet-600 px-3 py-1.5 text-xs font-bold text-white"><Plus className="h-3.5 w-3.5" /> Log Visit</button>
+            <button onClick={() => setShowVisitModal(true)} className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-violet-600 px-3 py-1.5 text-xs font-bold text-white"><Plus className="h-3.5 w-3.5" /> Log Visit</button>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+          <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <table className="w-full min-w-[1310px] table-fixed border-collapse text-left text-xs">
+              <colgroup>
+                <col className="w-[190px]" />
+                <col className="w-[170px]" />
+                <col className="w-[140px]" />
+                <col className="w-[150px]" />
+                <col className="w-[220px]" />
+                <col className="w-[130px]" />
+                <col className="w-[180px]" />
+                <col className="w-[130px]" />
+              </colgroup>
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-slate-500">
-                  <th className="p-3 font-bold">Shop Name</th>
-                  <th className="p-3 font-bold">Area / Location</th>
-                  <th className="p-3 font-bold">Purpose</th>
-                  <th className="p-3 font-bold">Response</th>
-                  <th className="p-3 font-bold">Notes</th>
-                  <th className="p-3 font-bold">Sales Rep</th>
-                  <th className="p-3 font-bold">Date</th><th className="p-3 font-bold">Photo / Actions</th>
+                <tr className="border-b border-slate-200 bg-slate-100 text-slate-700">
+                  <th className="whitespace-nowrap px-3 py-3 font-bold">Shop Name</th>
+                  <th className="whitespace-nowrap px-3 py-3 font-bold">Area / Location</th>
+                  <th className="whitespace-nowrap px-3 py-3 font-bold">Purpose</th>
+                  <th className="whitespace-nowrap px-3 py-3 font-bold">Response</th>
+                  <th className="whitespace-nowrap px-3 py-3 font-bold">Notes / Instructions</th>
+                  <th className="whitespace-nowrap px-3 py-3 font-bold">Sales Rep</th>
+                  <th className="whitespace-nowrap px-3 py-3 font-bold">Date &amp; Time</th>
+                  <th className="whitespace-nowrap px-3 py-3 font-bold">Photo / Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {visits.length === 0 ? <tr><td colSpan={8} className="p-6 text-center text-slate-400">No shop visits recorded.</td></tr> : visits.map(v => <tr key={v.id} className="hover:bg-slate-50">
-                  <td className="p-3 font-bold text-slate-900">{v.shopName}</td>
-                  <td className="p-3 text-slate-600">{v.area}</td>
-                  <td className="p-3 font-semibold text-violet-700">{v.purpose}</td>
-                  <td className="p-3"><span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">{v.response}</span></td>
-                  <td className="p-3 text-slate-600 truncate max-w-[200px]">{v.notes || '—'}</td>
-                  <td className="p-3 text-slate-600">{v.userName}</td>
-                  <td className="p-3 text-slate-500">{new Date(v.timestamp).toLocaleDateString()}</td><td className="p-3"><div className="flex items-center gap-1">{v.photoUrl && <a href={v.photoUrl} target="_blank" rel="noreferrer" className="text-blue-700 underline">Photo</a>}<button type="button" onClick={() => { setEditingVisitId(v.id); setVisitForm({ customerId: v.customerId || '', shopName: v.shopName || '', contactPerson: v.contactPerson || '', area: v.area || '', purpose: v.purpose || '', response: v.response || '', notes: v.notes || '', photoUrl: v.photoUrl || '', productInterest: v.productInterest || '', followUpDate: v.followUpDate || '', gpsLocation: v.gpsLocation || null }); setCameraError(''); setShowVisitModal(true); }} aria-label="Edit shop visit" className="rounded-lg p-2 text-blue-700 hover:bg-blue-50"><Pencil className="h-4 w-4" /></button><button type="button" onClick={() => void deleteActivity('visits', v.id)} aria-label="Delete shop visit" className="rounded-lg p-2 text-rose-700 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button></div></td>
+                {visits.length === 0 ? <tr><td colSpan={8} className="px-4 py-6 text-center text-slate-400">No shop visits recorded.</td></tr> : visits.map(v => <tr key={v.id} className="h-14 hover:bg-slate-50">
+                  <td className="whitespace-nowrap px-3 py-3 font-bold text-slate-900"><span className="block max-w-[175px] truncate" title={v.shopName}>{v.shopName}</span></td>
+                  <td className="whitespace-nowrap px-3 py-3 text-slate-600"><span className="block max-w-[155px] truncate" title={v.area}>{v.area || '—'}</span></td>
+                  <td className="whitespace-nowrap px-3 py-3 font-semibold text-violet-700"><span className="block max-w-[125px] truncate" title={v.purpose}>{v.purpose}</span></td>
+                  <td className="whitespace-nowrap px-3 py-3"><span className="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">{v.response || '—'}</span></td>
+                  <td className="whitespace-nowrap px-3 py-3 text-slate-600"><span className="block max-w-[205px] truncate" title={v.notes || '—'}>{v.notes || '—'}</span></td>
+                  <td className="whitespace-nowrap px-3 py-3 text-slate-600"><span className="block max-w-[115px] truncate" title={v.userName || '—'}>{v.userName || '—'}</span></td>
+                  <td className="whitespace-nowrap px-3 py-3 text-slate-500">{new Date(v.timestamp).toLocaleString('en-IN')}</td>
+                  <td className="whitespace-nowrap px-3 py-3"><div className="flex items-center gap-1">
+                    {v.photoUrl && <a href={v.photoUrl} target="_blank" rel="noreferrer" className="rounded-lg px-2 py-1 text-blue-700 underline">Photo</a>}
+                    <button type="button" onClick={() => { setEditingVisitId(v.id); setVisitForm({ customerId: v.customerId || '', shopName: v.shopName || '', contactPerson: v.contactPerson || '', area: v.area || '', purpose: v.purpose || '', response: v.response || '', notes: v.notes || '', photoUrl: v.photoUrl || '', productInterest: v.productInterest || '', followUpDate: v.followUpDate || '', gpsLocation: v.gpsLocation || null }); setCameraError(''); setShowVisitModal(true); }} aria-label="Edit shop visit" className="rounded-lg p-2 text-blue-700 hover:bg-blue-50"><Pencil className="h-4 w-4" /></button>
+                    <button type="button" onClick={() => void deleteActivity('visits', v.id)} aria-label="Delete shop visit" className="rounded-lg p-2 text-rose-700 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
+                  </div></td>
                 </tr>)}
               </tbody>
             </table>
@@ -441,22 +461,60 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       {/* Sub-tab 7: Analytics & Targets */}
       {activeSubTab === 'analytics' && (
         <div className="space-y-4">
-          <label className="flex items-center gap-2 text-sm font-bold">Analytics month (IST)<input type="month" value={analyticsMonth} onChange={e => setAnalyticsMonth(e.target.value)} className="rounded border border-slate-300 p-2" /></label>
+          <label className="flex items-center gap-2 text-sm font-bold">Analytics month (IST)<input type="month" value={analyticsMonth} onChange={e => { setAnalyticsMonth(e.target.value); setSelectedCallOutcome(null); }} className="rounded border border-slate-300 p-2" /></label>
           <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm">This month: {analytics?.monthly?.calls ?? 0} calls · {analytics?.monthly?.visits ?? 0} visits · {analytics?.monthly?.orders ?? 0} orders
-          <div className="mt-2">{analytics?.targets?.map((target: any) => <div key={target.id}>{target.name} · Monthly target: {target.monthlyTarget ?? 'Not recorded'} {(isSalesHead || ['MAIN_ADMIN', 'ADMIN'].includes(currentUser?.role)) && <span className="ml-2 inline-flex gap-2"><input type="number" min="0" aria-label={`Target for ${target.name}`} value={targetDrafts[target.id] ?? target.monthlyTarget ?? ''} onChange={e => setTargetDrafts(prev => ({ ...prev, [target.id]: e.target.value }))} className="w-24 rounded border border-slate-300 p-1" /><button type="button" onClick={() => void handleUpdateTarget(target.id, target.monthlyTarget)} className="rounded bg-blue-100 px-2 text-blue-900">Save target</button></span>}</div>)}</div></div>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            {[
-              { label: 'Total Calls', value: analytics?.totalCalls ?? 0, color: 'text-blue-700', bg: 'bg-blue-50' },
-              { label: 'Connected Calls', value: analytics?.connectedCalls ?? 0, color: 'text-emerald-700', bg: 'bg-emerald-50' },
-              { label: 'Shop Visits', value: analytics?.totalVisits ?? 0, color: 'text-violet-700', bg: 'bg-violet-50' },
-              { label: 'Productive Visits', value: analytics?.productiveVisits ?? 0, color: 'text-indigo-700', bg: 'bg-indigo-50' },
-              { label: 'Total Opportunities', value: analytics?.totalOpportunities ?? 0, color: 'text-amber-700', bg: 'bg-amber-50' },
-              { label: 'Won Opportunities', value: analytics?.wonOpportunities ?? 0, color: 'text-emerald-700', bg: 'bg-emerald-50' },
-            ].map(card => <div key={card.label} className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-sm ${card.span || ''}`}>
-              <div className="text-xs font-semibold text-slate-500">{card.label}</div>
-              <div className={`mt-2 text-2xl font-black ${card.color}`}>{card.value}</div>
-            </div>)}
+            <div className="mt-2">{analytics?.targets?.map((target: any) => <div key={target.id}>{target.name} · Monthly target: {target.monthlyTarget ?? 'Not recorded'} {(isSalesHead || ['MAIN_ADMIN', 'ADMIN'].includes(currentUser?.role)) && <span className="ml-2 inline-flex gap-2"><input type="number" min="0" aria-label={`Target for ${target.name}`} value={targetDrafts[target.id] ?? target.monthlyTarget ?? ''} onChange={e => setTargetDrafts(prev => ({ ...prev, [target.id]: e.target.value }))} className="w-24 rounded border border-slate-300 p-1" /><button type="button" onClick={() => void handleUpdateTarget(target.id, target.monthlyTarget)} className="rounded bg-blue-100 px-2 text-blue-900">Save target</button></span>}</div>)}</div>
           </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm">
+              <div className="text-xs font-semibold text-slate-500">Total Calls</div>
+              <div className="mt-2 text-2xl font-black text-blue-700">{analytics?.totalCalls ?? calls.length}</div>
+            </div>
+            <button type="button" aria-pressed={selectedCallOutcome === 'CONNECTED'} onClick={() => setSelectedCallOutcome(prev => prev === 'CONNECTED' ? null : 'CONNECTED')} className={`rounded-2xl border p-4 text-left shadow-sm transition sm:p-5 ${selectedCallOutcome === 'CONNECTED' ? 'border-emerald-700 bg-emerald-50 ring-2 ring-emerald-600' : 'border-slate-200 bg-white hover:border-emerald-400'}`}>
+              <div className="text-xs font-semibold text-slate-500">Connected Calls</div>
+              <div className="mt-2 text-2xl font-black text-emerald-700">{analytics?.connectedCalls ?? calls.filter(call => isConnectedCallOutcome(call.outcome)).length}</div>
+            </button>
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm">
+              <div className="text-xs font-semibold text-slate-500">Shop Visits</div>
+              <div className="mt-2 text-2xl font-black text-violet-700">{analytics?.totalVisits ?? visits.length}</div>
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm">
+              <div className="text-xs font-semibold text-slate-500">Productive Visits</div>
+              <div className="mt-2 text-2xl font-black text-indigo-700">{analytics?.productiveVisits ?? 0}</div>
+            </div>
+          </div>
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h3 className="text-sm font-black text-slate-900">Call Outcomes</h3>
+              {selectedCallOutcome && <button type="button" onClick={() => setSelectedCallOutcome(null)} className="text-xs font-bold text-blue-700 underline">Clear selection</button>}
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {CALL_OUTCOME_OPTIONS.map((outcome, index) => {
+                const count = calls.filter(call => normalizeCallOutcome(call.outcome) === outcome).length;
+                const selected = selectedCallOutcome === outcome;
+                const colors = ['text-emerald-700', 'text-rose-700', 'text-blue-700', 'text-slate-700', 'text-amber-700', 'text-orange-700', 'text-violet-700', 'text-slate-700'];
+                return <button key={outcome} type="button" aria-pressed={selected} onClick={() => setSelectedCallOutcome(prev => prev === outcome ? null : outcome)} className={`rounded-xl border p-3 text-left transition ${selected ? 'border-blue-700 bg-blue-50 ring-2 ring-blue-600' : 'border-slate-200 bg-slate-50 hover:bg-slate-100'}`}>
+                  <span className="block text-[11px] font-semibold text-slate-600">{outcome}</span>
+                  <span className={`mt-1 block text-xl font-black ${colors[index]}`}>{count}</span>
+                </button>;
+              })}
+            </div>
+            {selectedCallOutcome && <div className="mt-4 border-t border-slate-200 pt-4">
+              <h4 className="mb-2 text-sm font-bold text-slate-900">{selectedCallOutcome === 'CONNECTED' ? 'Connected Calls' : selectedCallOutcome} · {selectedCallOutcome === 'CONNECTED' ? calls.filter(call => isConnectedCallOutcome(call.outcome)).length : calls.filter(call => normalizeCallOutcome(call.outcome) === selectedCallOutcome).length}</h4>
+              <div className="space-y-2">
+                {calls.filter(call => selectedCallOutcome === 'CONNECTED' ? isConnectedCallOutcome(call.outcome) : normalizeCallOutcome(call.outcome) === selectedCallOutcome).length === 0
+                  ? <p className="rounded-xl bg-slate-50 p-4 text-center text-xs text-slate-500">No calls match this outcome.</p>
+                  : calls.filter(call => selectedCallOutcome === 'CONNECTED' ? isConnectedCallOutcome(call.outcome) : normalizeCallOutcome(call.outcome) === selectedCallOutcome).map(call => <article key={call.id} className="grid grid-cols-1 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-bold text-slate-900">{call.shopName || 'Unnamed shop'} <span className="ml-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600">{normalizeCallOutcome(call.outcome)}</span></div>
+                      <div className="mt-1 text-xs text-slate-600">{[call.contactPerson, call.purpose, call.productInterest].filter(Boolean).join(' · ') || 'No additional call details'}</div>
+                      {call.notes && <p className="mt-1 whitespace-pre-wrap text-xs text-slate-700">{call.notes}</p>}
+                    </div>
+                    <time className="text-xs text-slate-500 sm:text-right">{call.timestamp ? new Date(call.timestamp).toLocaleString('en-IN') : 'Date not recorded'}</time>
+                  </article>)}
+              </div>
+            </div>}
+          </section>
         </div>
       )}
 
