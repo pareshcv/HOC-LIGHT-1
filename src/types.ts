@@ -672,6 +672,7 @@ export interface SalesRepresentative {
   name: string;
   employeeId: string;
   mobile: string; // Used as the Reference ID
+  assignedCustomerCount?: number; // Server-calculated from all customer records for admin CRM.
   whatsappNumber: string;
   email: string;
   city: string;
