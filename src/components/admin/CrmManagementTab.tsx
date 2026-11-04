@@ -67,15 +67,16 @@ const CRM_SNAPSHOT_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
 function countCustomersAssignedToRep(customers: Customer[], rep: SalesRepresentative): number {
   const normalizeId = (value: unknown) => String(value || '').trim().toLowerCase().replace(/^member-/, '');
-  const normalizeMobile = (value: unknown) => String(value || '').replace(/\\D/g, '').slice(-10);
-  const identifiers = new Set([rep.id, rep.employeeId, rep.mobile].map(normalizeId).filter(Boolean));
+  const normalizeMobile = (value: unknown) => String(value || '').replace(/\D/g, '').slice(-10);
+  const identifiers = new Set([rep.id, rep.employeeId].map(normalizeId).filter(Boolean));
   const mobile = normalizeMobile(rep.mobile);
 
   return customers.filter(customer => {
     const assignedId = normalizeId(customer.assignedSalesRepId);
+    const assignedIdMobile = normalizeMobile(customer.assignedSalesRepId);
     const assignedMobile = normalizeMobile(customer.assignedSalesRepMobile);
     const referenceMobile = normalizeMobile(customer.referenceId);
-    return identifiers.has(assignedId) || Boolean(mobile && (assignedMobile === mobile || referenceMobile === mobile));
+    return identifiers.has(assignedId) || Boolean(mobile && [assignedIdMobile, assignedMobile, referenceMobile].includes(mobile));
   }).length;
 }
 const crmDataSnapshots = new Map<string, { savedAt: number; data: Partial<CrmDataSnapshot> }>();
@@ -3405,7 +3406,7 @@ export const CrmManagementTab: React.FC = () => {
                           <div
                             key={inq.id}
                             data-theme-surface-level="3"
-                            className="pt-2.5 pb-2 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors"
+                            className="rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors"
                           >
                             <div className="space-y-1 min-w-0">
                               <div className="flex items-center gap-2 flex-wrap">
