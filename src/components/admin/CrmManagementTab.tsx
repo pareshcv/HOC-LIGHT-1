@@ -1356,7 +1356,6 @@ export const CrmManagementTab: React.FC = () => {
                 <tr>
                   <th className="p-3.5 min-w-[340px]">Representative</th>
                   <th className="p-3.5 min-w-[120px]">Employee ID</th>
-                  <th className="p-3.5 min-w-[160px]">Reference ID (Mobile)</th>
                   <th className="p-3.5 min-w-[140px]">City / Territory</th>
                   <th className="p-3.5 min-w-[150px]">Assigned Customers</th>
                   <th className="p-3.5 min-w-[170px]">Inquiries & Converted</th>
@@ -1431,11 +1430,6 @@ export const CrmManagementTab: React.FC = () => {
                       </td>
                       <td className="p-3.5 font-mono font-semibold text-slate-700 whitespace-nowrap">
                         {rep.employeeId}
-                      </td>
-                      <td className="p-3.5 whitespace-nowrap">
-                        <span className="font-mono font-bold text-amber-900 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded">
-                          +91 {rep.mobile}
-                        </span>
                       </td>
                       <td className="p-3.5 font-medium text-slate-700 whitespace-nowrap">
                         {rep.city}
