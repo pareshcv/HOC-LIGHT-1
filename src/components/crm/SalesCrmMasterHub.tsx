@@ -63,7 +63,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
 
   // Form inputs
   const [callForm, setCallForm] = useState({ customerId: '', shopName: '', contactPerson: '', purpose: 'New Inquiry', outcome: 'Connected - Interested', notes: '', productInterest: '', nextFollowUpDate: '' });
-  const [visitForm, setVisitForm] = useState({ customerId: '', shopName: '', contactPerson: '', area: '', purpose: 'Shop Visit', response: 'Positive', notes: '', photoUrl: '', productInterest: '', followUpDate: '', gpsLocation: null as null | { latitude: number; longitude: number; accuracy: number; capturedAt: string; mapUrl: string } });
+  const [visitForm, setVisitForm] = useState({ customerId: '', shopName: '', contactPerson: '', area: '', purpose: 'Shop Visit', response: 'Positive', notes: '', photoUrl: '', productInterest: '', followUpDate: '', gpsLocation: null as null | { latitude: number; longitude: number; accuracy: number; altitude: number | null; altitudeAccuracy: number | null; capturedAt: string; mapUrl: string } });
   const [followupForm, setFollowupForm] = useState({ customerId: '', title: '', shopName: '', dueDate: indianDateKey(), type: 'call', description: '' });
 
   const loadCrmData = async () => {
@@ -137,8 +137,8 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'user' } }, audio: false });
       cameraStreamRef.current?.getTracks().forEach(track => track.stop()); cameraStreamRef.current = stream;
       if (cameraVideoRef.current) { cameraVideoRef.current.srcObject = stream; await cameraVideoRef.current.play(); }
-      const { latitude, longitude, accuracy } = position.coords; const capturedAt = new Date().toISOString();
-      setVisitForm(prev => ({ ...prev, gpsLocation: { latitude, longitude, accuracy, capturedAt, mapUrl: `https://maps.google.com/?q=${latitude},${longitude}` } })); setCameraReady(true);
+      const { latitude, longitude, accuracy, altitude, altitudeAccuracy } = position.coords; const capturedAt = new Date().toISOString();
+      setVisitForm(prev => ({ ...prev, gpsLocation: { latitude, longitude, accuracy, altitude, altitudeAccuracy, capturedAt, mapUrl: `https://maps.google.com/?q=${latitude},${longitude}` } })); setCameraReady(true);
     } catch (err: any) { setCameraError(err?.code === 1 ? 'Allow camera and location access to capture a shop visit.' : err?.message || 'Could not access the camera or current location.'); stopVisitCamera(); }
   };
 
@@ -150,12 +150,18 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
     const canvas = document.createElement('canvas'); const scale = Math.min(1, 1280 / video.videoWidth);
     canvas.width = Math.round(video.videoWidth * scale); canvas.height = Math.round(video.videoHeight * scale);
     const ctx = canvas.getContext('2d'); if (!ctx) { setCameraError('Could not prepare the stamped photo.'); return; }
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height); const stampHeight = Math.max(68, Math.round(canvas.height * 0.12));
-    ctx.fillStyle = 'rgba(5, 18, 38, 0.78)'; ctx.fillRect(0, canvas.height - stampHeight, canvas.width, stampHeight);
-    ctx.fillStyle = '#fff'; ctx.font = `600 ${Math.max(15, Math.round(canvas.width * 0.022))}px sans-serif`;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const stampHeight = Math.max(136, Math.round(canvas.height * 0.24));
+    ctx.fillStyle = 'rgba(5, 18, 38, 0.84)'; ctx.fillRect(0, canvas.height - stampHeight, canvas.width, stampHeight);
+    ctx.fillStyle = '#fff';
+    const fontSize = Math.max(15, Math.round(canvas.width * 0.022));
+    ctx.font = `700 ${fontSize}px sans-serif`;
     const time = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(new Date(gps.capturedAt));
-    ctx.fillText(`HOC Shop Visit · ${time} IST`, 14, canvas.height - stampHeight + 27, canvas.width - 28);
-    ctx.fillText(`GPS ${gps.latitude.toFixed(5)}, ${gps.longitude.toFixed(5)} · ±${Math.round(gps.accuracy)}m · Google Maps`, 14, canvas.height - 15, canvas.width - 28);
+    const altitudeText = gps.altitude == null ? 'ALT unavailable' : `ALT ${gps.altitude.toFixed(1)}m${gps.altitudeAccuracy == null ? '' : ` ±${gps.altitudeAccuracy.toFixed(1)}m`}`;
+    ctx.fillText('HOC LIGHT · SALES VISIT', 14, canvas.height - stampHeight + Math.round(fontSize * 1.35), canvas.width - 28);
+    ctx.font = `600 ${fontSize}px sans-serif`;
+    ctx.fillText(`DATE & TIME · ${time} IST`, 14, canvas.height - stampHeight + Math.round(fontSize * 2.65), canvas.width - 28);
+    ctx.fillText(`LAT ${gps.latitude.toFixed(6)} · LON ${gps.longitude.toFixed(6)} · ${altitudeText} · ACC ±${Math.round(gps.accuracy)}m`, 14, canvas.height - stampHeight + Math.round(fontSize * 3.95), canvas.width - 28);
     setVisitForm(prev => ({ ...prev, photoUrl: canvas.toDataURL('image/jpeg', 0.78) })); setCameraError(''); stopVisitCamera();
   };
 
@@ -435,10 +441,19 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                 <div className="text-xs font-bold text-slate-700">Live shop photo with GPS stamp *</div>
                 <p className="text-[11px] text-slate-500">Use the live camera. Gallery uploads are not available. Current location and capture time are stamped on the photo.</p>
                 {!visitForm.photoUrl && <video ref={cameraVideoRef} autoPlay playsInline muted className={`w-full max-h-64 rounded-lg bg-slate-900 object-contain ${cameraReady ? '' : 'hidden'}`} />}
-                {visitForm.photoUrl && <img src={visitForm.photoUrl} alt="Shop visit captured with time and GPS stamp" className="w-full max-h-64 rounded-lg object-contain" />}
+                {visitForm.photoUrl && <img src={visitForm.photoUrl} alt="Shop visit photo stamped with HOC Light branding, date, time and GPS coordinates" className="w-full max-h-64 rounded-lg object-contain" />}
                 {!visitForm.photoUrl && !cameraReady && <button type="button" onClick={() => void startVisitCamera()} className="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">Enable Camera & Location</button>}
                 {cameraReady && !visitForm.photoUrl && <button type="button" onClick={captureVisitPhoto} className="rounded-lg bg-violet-700 px-3 py-2 text-xs font-bold text-white">Capture Stamped Photo</button>}
-                {visitForm.gpsLocation && <div className="text-[11px] text-slate-600">GPS {visitForm.gpsLocation.latitude.toFixed(5)}, {visitForm.gpsLocation.longitude.toFixed(5)} · <a className="text-blue-700 underline" href={visitForm.gpsLocation.mapUrl} target="_blank" rel="noreferrer">Open Map</a></div>}
+                {visitForm.gpsLocation && <div className="grid min-h-[132px] grid-cols-[minmax(0,1fr)_128px] items-center gap-3 overflow-hidden rounded-lg border border-slate-200 bg-slate-900 p-2 text-white">
+                  <div className="min-w-0 space-y-1 text-[11px] leading-snug">
+                    <div className="font-bold tracking-wide">HOC LIGHT · SALES VISIT</div>
+                    <div>{new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(new Date(visitForm.gpsLocation.capturedAt))} IST</div>
+                    <div className="break-words">LAT {visitForm.gpsLocation.latitude.toFixed(6)} · LON {visitForm.gpsLocation.longitude.toFixed(6)}</div>
+                    <div>{visitForm.gpsLocation.altitude == null ? 'ALT unavailable' : `ALT ${visitForm.gpsLocation.altitude.toFixed(1)}m`}{visitForm.gpsLocation.altitudeAccuracy == null ? '' : ` (±${visitForm.gpsLocation.altitudeAccuracy.toFixed(1)}m)`} · GPS ±{Math.round(visitForm.gpsLocation.accuracy)}m</div>
+                    <a className="inline-block text-sky-200 underline" href={visitForm.gpsLocation.mapUrl} target="_blank" rel="noreferrer">Open Google Maps</a>
+                  </div>
+                  <iframe title="Google Maps preview of shop visit GPS point" src={`https://maps.google.com/maps?q=${visitForm.gpsLocation.latitude},${visitForm.gpsLocation.longitude}&z=16&output=embed`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="h-28 w-32 rounded-md border-0 bg-slate-700" />
+                </div>}
                 {visitForm.photoUrl && <button type="button" onClick={() => { setVisitForm(prev => ({ ...prev, photoUrl: '', gpsLocation: null })); setCameraError(''); }} className="text-xs font-semibold text-violet-700 underline">Retake live photo</button>}
                 {cameraError && <p role="alert" className="text-xs font-semibold text-rose-700">{cameraError}</p>}
               </div>
