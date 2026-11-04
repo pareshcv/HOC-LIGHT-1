@@ -1221,13 +1221,13 @@ export const CrmManagementTab: React.FC = () => {
         >
           <div className="flex items-center justify-between w-full">
             <Briefcase className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'reps' ? 'text-slate-950' : 'text-amber-600'}`} />
-            <span className={`px-1.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black ${
+            <span className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
               subTab === 'reps' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
             }`}>
               {salesReps.length}
             </span>
           </div>
-          <span className="text-[10px] sm:text-xs md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
+          <span className="text-xs sm:text-sm md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
             Sales Representatives
           </span>
         </button>
@@ -1244,13 +1244,13 @@ export const CrmManagementTab: React.FC = () => {
         >
           <div className="flex items-center justify-between w-full">
             <Users className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'customers' ? 'text-slate-950' : 'text-indigo-600'}`} />
-            <span className={`px-1.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black ${
+            <span className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
               subTab === 'customers' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
             }`}>
               {customerTotalRecords}
             </span>
           </div>
-          <span className="text-[10px] sm:text-xs md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
+          <span className="text-xs sm:text-sm md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
             Customer Accounts
           </span>
         </button>
@@ -1267,13 +1267,13 @@ export const CrmManagementTab: React.FC = () => {
         >
           <div className="flex items-center justify-between w-full">
             <MessageSquare className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'inquiries' ? 'text-slate-950' : 'text-amber-600'}`} />
-            <span className={`px-1.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black ${
+            <span className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
               subTab === 'inquiries' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
             }`}>
               {inquiryTotal}
             </span>
           </div>
-          <span className="text-[10px] sm:text-xs md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
+          <span className="text-xs sm:text-sm md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
             Inquiries Routing
           </span>
         </button>
@@ -1290,13 +1290,13 @@ export const CrmManagementTab: React.FC = () => {
         >
           <div className="flex items-center justify-between w-full">
             <ShoppingBag className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'orders' ? 'text-slate-950' : 'text-purple-600'}`} />
-            <span className={`px-1.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black ${
+            <span className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
               subTab === 'orders' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
             }`}>
               {totalOrderCount}
             </span>
           </div>
-          <span className="text-[10px] sm:text-xs md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
+          <span className="text-xs sm:text-sm md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
             Customer Orders
           </span>
         </button>
@@ -1313,13 +1313,13 @@ export const CrmManagementTab: React.FC = () => {
         >
           <div className="flex items-center justify-between w-full">
             <ShieldCheck className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'audit' ? 'text-slate-950' : 'text-blue-600'}`} />
-            <span className={`px-1.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black ${
+            <span className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
               subTab === 'audit' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
             }`}>
               {auditTotal}
             </span>
           </div>
-          <span className="text-[10px] sm:text-xs md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
+          <span className="text-xs sm:text-sm md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
             Audit Log
           </span>
         </button>
@@ -1336,13 +1336,13 @@ export const CrmManagementTab: React.FC = () => {
         >
           <div className="flex items-center justify-between w-full">
             <Activity className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'sessions' ? 'text-slate-950' : 'text-emerald-600'}`} />
-            <span className={`px-1.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black ${
+            <span className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
               subTab === 'sessions' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
             }`}>
               Active
             </span>
           </div>
-          <span className="text-[10px] sm:text-xs md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
+          <span className="text-xs sm:text-sm md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
             Active Sessions
           </span>
         </button>
