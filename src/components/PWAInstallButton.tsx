@@ -91,21 +91,21 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
       {/* 3. Banner Variant (Sticky / Notification Bar on Mobile) */}
       {variant === 'banner' && (
-        <div className={`bg-slate-900 border-b border-amber-500/40 text-white px-3 py-2 ${className}`}>
+        <div data-theme-surface-level="3" className={`border-b px-3 py-2 ${className}`}>
           <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-8 h-8 rounded-lg bg-white p-0.5 border border-amber-400 shrink-0">
                 <img src="/icons/icon-192.png" alt="HOC Light" className="w-full h-full object-contain" />
               </div>
               <div className="text-xs">
-                <span className="font-bold text-amber-300 block">HOC Light Application</span>
-                <span className="text-[10px] text-slate-300">Install app to home screen with official logo</span>
+                <span className="font-bold text-sm text-[var(--theme-heading)] block">HOC Light Application</span>
+                <span className="text-xs text-[var(--theme-muted)]">Install app to home screen with official logo</span>
               </div>
             </div>
             <button
               type="button"
               onClick={handleInstallClick}
-              className="px-3 py-1 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs rounded-lg shrink-0 cursor-pointer shadow-sm"
+              data-theme-button="primary" className="px-3 py-1 font-bold text-sm rounded-lg shrink-0 cursor-pointer shadow-sm"
             >
               Install
             </button>
