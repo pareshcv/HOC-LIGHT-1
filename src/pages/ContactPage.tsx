@@ -48,24 +48,24 @@ export const ContactPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-1.5 sm:px-4 py-8 space-y-12" id="contact-page">
+    <div data-theme-scope="public" className="max-w-7xl mx-auto px-1.5 sm:px-4 py-8 space-y-12" id="contact-page">
       {/* Header */}
-      <div className="bg-slate-900 text-white rounded-3xl p-6 sm:p-10 border border-slate-800 shadow-xl space-y-4">
+      <div data-theme-surface-level="2" className="rounded-3xl p-6 sm:p-10 border shadow-xl space-y-4">
         <div className="flex flex-wrap items-center gap-3">
-          <span className="text-amber-400 font-extrabold text-xs tracking-wider uppercase inline-flex items-center gap-1.5">
+          <span className="font-extrabold text-xs tracking-wider uppercase inline-flex items-center gap-1.5 text-[var(--theme-accent)]">
             <Factory className="w-3.5 h-3.5" />
             <span>{settings.locationCity || 'Surat'} Works & Corporate Desk</span>
           </span>
           <span className="text-slate-600">•</span>
-          <span className="text-xs text-slate-300 font-semibold">
+          <span className="text-xs text-[var(--theme-muted)] font-semibold">
             {settings.hocBrandName || 'HOC Light'} & {settings.lactoBrandName || 'Lacto Enterprise'}
           </span>
         </div>
 
-        <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
+        <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-[var(--theme-heading)]">
           Contact Our Engineering & Sales Desk
         </h1>
-        <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
+        <p className="text-xs sm:text-sm text-[var(--theme-muted)] max-w-2xl leading-relaxed">
           For project quotations, OEM luminaire manufacturing, bulk SKD aluminium housing kits, or architectural sample dispatches, connect directly with our technical team in {settings.locationCity || 'Surat, Gujarat'}.
         </p>
 
@@ -73,13 +73,13 @@ export const ContactPage: React.FC = () => {
         <div className="pt-2 flex flex-wrap items-center gap-3">
           <div className="bg-white/95 px-3 py-1.5 rounded-xl flex items-center gap-2 text-slate-900 min-h-[36px]">
             <DynamicBrandLogo type="hoc" className="h-6 w-auto max-w-[110px]" />
-            <span className="text-[10px] font-bold text-blue-700 uppercase">
+            <span className="text-[10px] font-bold text-[var(--theme-accent)] uppercase">
               {settings.hocBrandTagline || 'Finished Lights'}
             </span>
           </div>
           <div className="bg-white/95 px-3 py-1.5 rounded-xl flex items-center gap-2 text-slate-900 min-h-[36px]">
             <DynamicBrandLogo type="lacto" className="h-5 w-auto max-w-[110px]" showSubtitle={false} />
-            <span className="text-[10px] font-bold text-amber-700 uppercase">
+            <span className="text-[10px] font-bold text-[var(--theme-accent)] uppercase">
               {settings.lactoBrandTagline || 'SKD & Housing'}
             </span>
           </div>
@@ -97,26 +97,26 @@ export const ContactPage: React.FC = () => {
               href={`https://wa.me/${settings.whatsappNumber.replace(/[^0-9]/g, '')}?text=${encodeURIComponent('Hello HOC Light & Lacto Enterprise, I would like to inquire about your product catalogue.')}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm rounded-xl flex items-center justify-between shadow-md transition-all cursor-pointer"
+              data-theme-button="primary" className="w-full py-3 px-4 font-bold text-xs sm:text-sm rounded-xl flex items-center justify-between shadow-md transition-all cursor-pointer"
               id="contact-whatsapp-btn"
             >
               <span className="flex items-center gap-2">
                 <MessageSquare className="w-4 h-4 fill-white" />
                 <span>WhatsApp: {settings.whatsappNumber}</span>
               </span>
-              <span className="text-emerald-100 text-xs">Chat Now →</span>
+              <span className="text-[var(--theme-button-text)] opacity-80 text-xs">Chat Now →</span>
             </a>
 
             <a
               href={`tel:${settings.phone.replace(/[^0-9+]/g, '')}`}
-              className="w-full py-3 px-4 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm rounded-xl flex items-center justify-between transition-colors cursor-pointer"
+              data-theme-button="secondary" className="w-full py-3 px-4 font-bold text-xs sm:text-sm rounded-xl flex items-center justify-between transition-colors cursor-pointer"
               id="contact-call-btn"
             >
               <span className="flex items-center gap-2">
-                <Phone className="w-4 h-4 text-amber-400" />
+                <Phone className="w-4 h-4 text-[var(--theme-accent)]" />
                 <span>Office: {settings.phone}</span>
               </span>
-              <span className="text-slate-400 text-xs">Call Now →</span>
+              <span className="text-[var(--theme-button-secondary-text)] opacity-70 text-xs">Call Now →</span>
             </a>
 
             <div className="pt-2 border-t border-slate-100 space-y-3 text-xs text-slate-600">

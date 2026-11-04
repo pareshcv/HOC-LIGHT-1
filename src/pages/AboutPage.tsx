@@ -24,18 +24,18 @@ export const AboutPage: React.FC<AboutPageProps> = ({ setCurrentView }) => {
   const { settings, openEnquiryModal } = useCatalogue();
 
   return (
-    <div className="max-w-7xl mx-auto px-1.5 sm:px-4 py-8 space-y-12" id="about-page">
+    <div data-theme-scope="public" className="max-w-7xl mx-auto px-1.5 sm:px-4 py-8 space-y-12" id="about-page">
       {/* Hero */}
-      <div className="bg-slate-900 text-white rounded-3xl p-6 sm:p-12 border border-slate-800 shadow-xl space-y-4">
-        <span className="text-amber-400 font-extrabold text-xs tracking-wider uppercase inline-flex items-center gap-1.5">
+      <div data-theme-surface-level="2" className="rounded-3xl p-6 sm:p-12 border shadow-xl space-y-4">
+        <span className="font-extrabold text-xs tracking-wider uppercase inline-flex items-center gap-1.5 text-[var(--theme-accent)]">
           <Factory className="w-3.5 h-3.5" />
           <span>{settings.locationCity || 'Surat'} Manufacturing & Engineering Pedigree • Est. {settings.establishedYear || '2016'}</span>
         </span>
-        <h1 className="text-2xl sm:text-5xl font-black tracking-tight text-white">
+        <h1 className="text-2xl sm:text-5xl font-black tracking-tight text-[var(--theme-heading)]">
           Two Unified Brands. One Lighting Standard.
         </h1>
-        <p className="text-xs sm:text-base text-slate-300 max-w-3xl leading-relaxed">
-          Operating out of {settings.locationCity || 'Surat, Gujarat'}, our facility unites two specialized divisions: <strong className="text-white">{settings.lactoBrandName || 'Lacto Enterprise'}</strong> (our dedicated SKD and Raw Material division established in {settings.establishedYear || '2016'}) and <strong className="text-white">{settings.hocBrandName || 'HOC light'}</strong> (our premium finished architectural luminaire brand).
+        <p className="text-xs sm:text-base text-[var(--theme-muted)] max-w-3xl leading-relaxed">
+          Operating out of {settings.locationCity || 'Surat, Gujarat'}, our facility unites two specialized divisions: <strong className="text-[var(--theme-heading)]">{settings.lactoBrandName || 'Lacto Enterprise'}</strong> (our dedicated SKD and Raw Material division established in {settings.establishedYear || '2016'}) and <strong className="text-[var(--theme-heading)]">{settings.hocBrandName || 'HOC light'}</strong> (our premium finished architectural luminaire brand).
         </p>
       </div>
 
@@ -46,7 +46,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ setCurrentView }) => {
             <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 min-h-[44px] flex items-center">
               <DynamicBrandLogo type="hoc" className="h-9 w-auto max-w-[150px]" />
             </div>
-            <span className="px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-bold uppercase">
+            <span className="px-3 py-1 rounded-full bg-blue-100 text-[var(--theme-accent)] text-xs font-bold uppercase">
               {settings.hocBrandTagline || 'Finished Luminaire Brand'}
             </span>
           </div>
@@ -75,7 +75,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ setCurrentView }) => {
             <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 min-h-[44px] flex items-center">
               <DynamicBrandLogo type="lacto" className="h-8 w-auto max-w-[150px]" showSubtitle={false} />
             </div>
-            <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold uppercase">
+            <span className="px-3 py-1 rounded-full bg-amber-100 text-[var(--theme-accent)] text-xs font-bold uppercase">
               {settings.lactoBrandTagline || 'SKD & Raw Material • Est. 2016'}
             </span>
           </div>
@@ -180,14 +180,14 @@ export const AboutPage: React.FC<AboutPageProps> = ({ setCurrentView }) => {
         <div className="pt-2 flex justify-center gap-3">
           <button
             onClick={() => openEnquiryModal(null)}
-            className="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shadow-md"
+            data-theme-button="primary" className="px-6 py-3 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shadow-md"
           >
             <MessageSquare className="w-4 h-4 fill-white" />
             <span>Connect on WhatsApp</span>
           </button>
           <button
             onClick={() => setCurrentView('contact')}
-            className="px-6 py-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer"
+            data-theme-button="secondary" className="px-6 py-3 rounded-xl text-xs font-bold transition-colors cursor-pointer"
           >
             Contact Sales Desk
           </button>
