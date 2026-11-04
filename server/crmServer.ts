@@ -14368,17 +14368,17 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return next();
   });
 
-  const normalizeCrmDigits = (value: unknown) => String(value || '').replace(/\\D/g, '');
-  const normalizeCrmName = (value: unknown) => String(value || '').trim().toLocaleLowerCase('en-IN').replace(/\\s+/g, ' ');
+  const normalizeCrmDigits = (value: unknown) => String(value || '').replace(/\D/g, '');
+  const normalizeCrmName = (value: unknown) => String(value || '').trim().toLocaleLowerCase('en-IN').replace(/\s+/g, ' ');
   const upsertCrmContact = (db: ExtendedDatabase, user: any, details: any) => {
     const contacts = db.crmContacts || (db.crmContacts = []);
     const shopName = String(details.shopName || '').trim();
-    const mobileNumber = String(details.mobileNumber || details.contactPerson || '').trim();
+    const mobileNumber = String(details.mobileNumber || '').trim();
     const phoneDigits = normalizeCrmDigits(mobileNumber);
     const userId = String(user.userId || user.id || 'rep-1');
     const matching = contacts.find((row: any) => {
       if (!canAccessSalesRecord(db, user, row, ['userId'])) return false;
-      const samePhone = phoneDigits && normalizeCrmDigits(row.mobileNumber) === phoneDigits;
+      const samePhone = phoneDigits && normalizeCrmDigits(row.mobileNumber) === phoneDigits && normalizeCrmName(row.shopName) === normalizeCrmName(shopName);
       const sameShopAndLocation = normalizeCrmName(row.shopName) === normalizeCrmName(shopName) &&
         normalizeCrmName(row.city) === normalizeCrmName(details.city) &&
         normalizeCrmName(row.state) === normalizeCrmName(details.state);
