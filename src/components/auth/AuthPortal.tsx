@@ -260,19 +260,19 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header Banner */}
-        <div data-theme-surface-level="3" className="px-4 py-3 sm:px-5 sm:py-3.5 border-b">
+        <div data-theme-surface-level="3" className="px-3 py-2 sm:px-4 sm:py-2.5 border-b">
           <div className="flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="bg-white px-1.5 py-0.5 rounded-lg border border-slate-200/80 shadow-xs shrink-0 flex items-center justify-center">
-                <DynamicBrandLogo type="hoc" variant="compact" className="h-5 sm:h-6 w-auto object-contain" />
+              <div className="shrink-0 flex items-center justify-center">
+                <DynamicBrandLogo type="hoc" variant="compact" className="h-11 sm:h-12 w-auto object-contain" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <h2 className="text-xs sm:text-sm font-bold text-[var(--theme-heading)] tracking-tight leading-snug">
+                  <h2 className="text-sm sm:text-base font-extrabold text-[var(--theme-heading)] tracking-tight leading-snug">
                     Lacto Enterprise & HOC Light
                   </h2>
                 </div>
-                <p className="text-[10px] text-slate-300">
+                <p className="text-xs text-[var(--theme-muted)]">
                   Authorized Sign In
                 </p>
               </div>
