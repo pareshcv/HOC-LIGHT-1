@@ -105,21 +105,21 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
       ];
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-200">
+    <div data-theme-scope="admin" data-theme-overlay="true" className="fixed inset-0 z-50 flex justify-end backdrop-blur-xs animate-in fade-in duration-200">
       <div 
-        className="w-full max-w-sm bg-white h-full shadow-2xl flex flex-col border-l border-slate-200 animate-in slide-in-from-right duration-300"
+        data-theme-surface-level="1" className="w-full max-w-sm h-full shadow-2xl flex flex-col border-l animate-in slide-in-from-right duration-300"
         onClick={(e) => e.stopPropagation()}
         id="sidebar-navigation-drawer"
       >
         {/* Drawer Header */}
-        <div className="p-4 sm:p-5 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800 shrink-0">
+        <div data-theme-surface-level="3" className="px-3 py-2.5 sm:px-4 flex items-center justify-between border-b shrink-0">
           <div className="flex items-center gap-3">
             <DynamicBrandLogo type="hoc" variant="compact" className="h-8 w-auto" />
             <div>
-              <h3 className="font-extrabold text-sm text-white tracking-wide">
+              <h3 className="font-extrabold text-base sm:text-lg text-[var(--theme-heading)] tracking-wide">
                 HOC LIGHT • LACTO
               </h3>
-              <p className="text-[10px] text-amber-400 font-medium">
+              <p className="text-xs text-[var(--theme-muted)] font-semibold">
                 Official Trade Catalogue Menu
               </p>
             </div>
@@ -127,7 +127,7 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
 
           <button
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            data-theme-button="ghost" className="p-2 rounded-xl transition-colors"
             title="Close Menu"
           >
             <X className="w-5 h-5" />
@@ -357,12 +357,12 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
           </div>
 
           {/* 2. Single Install App Button (Exclusive location inside menu as requested) */}
-          <div className="bg-gradient-to-br from-slate-900 to-slate-950 text-white rounded-2xl p-4 space-y-2.5 shadow-md">
-            <div className="flex items-center gap-2 text-amber-400 font-bold text-xs">
+          <div data-theme-surface-level="2" className="rounded-2xl p-4 space-y-2.5 shadow-md">
+            <div className="flex items-center gap-2 text-[var(--theme-heading)] font-bold text-sm">
               <Smartphone className="w-4 h-4" />
               <span>Mobile Application</span>
             </div>
-            <p className="text-[11px] text-slate-300">
+            <p className="text-xs text-[var(--theme-muted)]">
               Install the HOC Light app on your phone for offline catalog access and fast quotations.
             </p>
             <div className="pt-1">
@@ -377,23 +377,23 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
                 onClose();
                 openWishlist();
               }}
-              className="w-full p-3.5 bg-blue-50 hover:bg-blue-100/70 border border-blue-200 rounded-2xl flex items-center justify-between transition-colors text-left group cursor-pointer"
+              data-theme-surface-level="2" className="w-full p-3.5 rounded-2xl flex items-center justify-between transition-colors text-left group cursor-pointer"
             >
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-blue-600/20 text-blue-600 flex items-center justify-center">
-                  <ShoppingCart className="w-5 h-5 text-blue-600" />
+                <div data-theme-surface-level="3" className="w-9 h-9 rounded-xl flex items-center justify-center">
+                  <ShoppingCart className="w-5 h-5 text-[var(--theme-accent)]" />
                 </div>
                 <div>
-                  <span className="font-bold text-xs text-blue-950 block">
+                  <span className="font-bold text-sm text-[var(--theme-heading)] block">
                     Procurement Cart / RFQ
                   </span>
-                  <span className="text-[11px] text-blue-700">
+                  <span className="text-xs text-[var(--theme-muted)]">
                     {wishlistCount > 0 ? `${wishlistCount} Items in Cart` : 'Cart is currently empty'}
                   </span>
                 </div>
               </div>
 
-              <span className="px-2 py-1 bg-blue-600 text-white text-xs font-extrabold rounded-lg">
+              <span style={{ backgroundColor: "var(--theme-button)", color: "var(--theme-button-text)" }} className="px-2 py-1 text-xs font-extrabold rounded-lg">
                 {wishlistCount}
               </span>
             </button>
