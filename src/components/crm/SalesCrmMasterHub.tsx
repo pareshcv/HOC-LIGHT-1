@@ -27,6 +27,28 @@ import {
 } from 'lucide-react';
 import { Customer } from '../../types';
 
+const CALL_OUTCOME_OPTIONS = [
+  'Interested',
+  'Not Interested',
+  'Callback Requested',
+  'Not Answered',
+  'Busy',
+  'Call Rejected',
+  'Wrong Number',
+  'Other'
+] as const;
+
+const normalizeCallOutcome = (outcome?: string) => {
+  const legacyOutcomes: Record<string, string> = {
+    'Connected - Interested': 'Interested',
+    'Connected - Callback Requested': 'Callback Requested',
+    'Connected - Not Interested': 'Not Interested',
+    'Ringing / No Answer': 'Not Answered'
+  };
+  const normalized = legacyOutcomes[outcome || ''] || outcome || 'Interested';
+  return (CALL_OUTCOME_OPTIONS as readonly string[]).includes(normalized) ? normalized : 'Other';
+};
+
 export interface SalesCrmMasterHubProps {
   currentUser: any;
   isSalesHead?: boolean;
@@ -63,7 +85,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
   const [showFollowupModal, setShowFollowupModal] = useState(false);
 
   // Form inputs
-  const [callForm, setCallForm] = useState({ customerId: '', shopName: '', contactPerson: '', purpose: 'New Inquiry', outcome: 'Connected - Interested', notes: '', productInterest: '', nextFollowUpDate: '' });
+  const [callForm, setCallForm] = useState({ customerId: '', shopName: '', contactPerson: '', purpose: 'New Inquiry', outcome: 'Interested', notes: '', productInterest: '', nextFollowUpDate: '' });
   const [visitForm, setVisitForm] = useState({ customerId: '', shopName: '', contactPerson: '', area: '', purpose: 'Shop Visit', response: 'Positive', notes: '', photoUrl: '', productInterest: '', followUpDate: '', gpsLocation: null as null | { latitude: number; longitude: number; accuracy: number; altitude: number | null; altitudeAccuracy: number | null; capturedAt: string; mapUrl: string } });
   const [followupForm, setFollowupForm] = useState({ customerId: '', title: '', shopName: '', dueDate: indianDateKey(), type: 'call', description: '' });
 
@@ -110,7 +132,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Failed to save call.');
       setSuccessMsg(editingCallId ? 'Call updated successfully.' : 'Call logged successfully.');
       setShowCallModal(false); setEditingCallId(null);
-      setCallForm({ customerId: '', shopName: '', contactPerson: '', purpose: 'New Inquiry', outcome: 'Connected - Interested', notes: '', productInterest: '', nextFollowUpDate: '' }); void loadCrmData();
+      setCallForm({ customerId: '', shopName: '', contactPerson: '', purpose: 'New Inquiry', outcome: 'Interested', notes: '', productInterest: '', nextFollowUpDate: '' }); void loadCrmData();
     } catch (err: any) { setError(err?.message || 'Failed to save call.'); }
   };
 
@@ -269,7 +291,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="mb-3"><h2 className="text-lg font-black tracking-tight text-slate-900">Sales Activity CRM Master</h2><p className="text-xs text-slate-500">Manage calls, shop visits and follow-up actions</p></div>
         <div className="grid grid-cols-3 gap-2">
-          <button onClick={() => { setEditingCallId(null); setCallForm({ customerId: '', shopName: '', contactPerson: '', purpose: 'New Inquiry', outcome: 'Connected - Interested', notes: '', productInterest: '', nextFollowUpDate: '' }); setShowCallModal(true); }} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-2 py-2.5 text-xs font-bold text-white"><Phone className="h-4 w-4" /> Log Call</button>
+          <button onClick={() => { setEditingCallId(null); setCallForm({ customerId: '', shopName: '', contactPerson: '', purpose: 'New Inquiry', outcome: 'Interested', notes: '', productInterest: '', nextFollowUpDate: '' }); setShowCallModal(true); }} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-2 py-2.5 text-xs font-bold text-white"><Phone className="h-4 w-4" /> Log Call</button>
           <button onClick={() => { setEditingVisitId(null); setVisitForm({ customerId: '', shopName: '', contactPerson: '', area: '', purpose: 'Shop Visit', response: 'Positive', notes: '', photoUrl: '', productInterest: '', followUpDate: '', gpsLocation: null }); setCameraError(''); setShowVisitModal(true); }} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-violet-600 px-2 py-2.5 text-xs font-bold text-white"><MapPin className="h-4 w-4" /> Shop Visit</button>
           <button onClick={() => { setFollowupForm({ customerId: '', title: '', shopName: '', dueDate: indianDateKey(), type: 'call', description: '' }); setShowFollowupModal(true); }} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-2 py-2.5 text-xs font-bold text-white"><Calendar className="h-4 w-4" /> Follow-up</button>
         </div>
@@ -301,33 +323,47 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
 
       {/* Sub-tab 1: Calling Register */}
       {activeSubTab === 'calls' && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="mb-4 flex items-center justify-between">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-5 shadow-sm">
+          <div className="mb-4">
             <h3 className="text-sm font-black text-slate-900">Calling Register</h3>
-            <button onClick={() => setShowCallModal(true)} className="inline-flex items-center gap-1 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white"><Plus className="h-3.5 w-3.5" /> Log New Call</button>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+          <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <table className="w-full min-w-[1310px] table-fixed border-collapse text-left text-xs">
+              <colgroup>
+                <col className="w-[220px]" />
+                <col className="w-[150px]" />
+                <col className="w-[150px]" />
+                <col className="w-[180px]" />
+                <col className="w-[180px]" />
+                <col className="w-[130px]" />
+                <col className="w-[200px]" />
+                <col className="w-[100px]" />
+              </colgroup>
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-slate-500">
-                  <th className="p-3 font-bold">Shop / Customer Name</th>
-                  <th className="p-3 font-bold">Contact Person</th>
-                  <th className="p-3 font-bold">Purpose</th>
-                  <th className="p-3 font-bold">Outcome</th>
-                  <th className="p-3 font-bold">Product Interest</th>
-                  <th className="p-3 font-bold">Logged By</th>
-                  <th className="p-3 font-bold">Date & Time</th><th className="p-3 font-bold">Actions</th>
+                <tr className="border-b border-slate-200 bg-slate-100 text-slate-700">
+                  <th className="whitespace-nowrap px-3 py-3 font-bold">Shop / Customer</th>
+                  <th className="whitespace-nowrap px-3 py-3 font-bold">Contact Person</th>
+                  <th className="whitespace-nowrap px-3 py-3 font-bold">Purpose</th>
+                  <th className="whitespace-nowrap px-3 py-3 font-bold">Outcome</th>
+                  <th className="whitespace-nowrap px-3 py-3 font-bold">Product Interest</th>
+                  <th className="whitespace-nowrap px-3 py-3 font-bold">Logged By</th>
+                  <th className="whitespace-nowrap px-3 py-3 font-bold">Date &amp; Time</th>
+                  <th className="whitespace-nowrap px-3 py-3 font-bold">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {calls.length === 0 ? <tr><td colSpan={8} className="p-6 text-center text-slate-400">No call records found.</td></tr> : calls.map(c => <tr key={c.id} className="hover:bg-slate-50">
-                  <td className="p-3 font-bold text-slate-900">{c.shopName}</td>
-                  <td className="p-3 text-slate-600">{c.contactPerson || '—'}</td>
-                  <td className="p-3 font-semibold text-blue-700">{c.purpose}</td>
-                  <td className="p-3"><span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700">{c.outcome}</span></td>
-                  <td className="p-3 text-slate-600">{c.productInterest || '—'}</td>
-                  <td className="p-3 text-slate-600">{c.userName}</td>
-                  <td className="p-3 text-slate-500">{new Date(c.timestamp).toLocaleString()}</td><td className="p-3"><div className="flex gap-1"><button type="button" onClick={() => { setEditingCallId(c.id); setCallForm({ customerId: c.customerId || '', shopName: c.shopName || '', contactPerson: c.contactPerson || '', purpose: c.purpose || '', outcome: c.outcome || '', notes: c.notes || '', productInterest: c.productInterest || '', nextFollowUpDate: c.nextFollowUpDate || '' }); setShowCallModal(true); }} aria-label="Edit call" className="rounded-lg p-2 text-blue-700 hover:bg-blue-50"><Pencil className="h-4 w-4" /></button><button type="button" onClick={() => void deleteActivity('calls', c.id)} aria-label="Delete call" className="rounded-lg p-2 text-rose-700 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button></div></td>
+                {calls.length === 0 ? <tr><td colSpan={8} className="px-4 py-6 text-center text-slate-400">No call records found.</td></tr> : calls.map(c => <tr key={c.id} className="h-14 hover:bg-slate-50">
+                  <td className="whitespace-nowrap px-3 py-3 font-bold text-slate-900"><span className="block max-w-[205px] truncate" title={c.shopName}>{c.shopName}</span></td>
+                  <td className="whitespace-nowrap px-3 py-3 text-slate-600"><span className="block max-w-[135px] truncate" title={c.contactPerson || '—'}>{c.contactPerson || '—'}</span></td>
+                  <td className="whitespace-nowrap px-3 py-3 font-semibold text-blue-700"><span className="block max-w-[135px] truncate" title={c.purpose}>{c.purpose}</span></td>
+                  <td className="whitespace-nowrap px-3 py-3"><span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700">{normalizeCallOutcome(c.outcome)}</span></td>
+                  <td className="whitespace-nowrap px-3 py-3 text-slate-600"><span className="block max-w-[165px] truncate" title={c.productInterest || '—'}>{c.productInterest || '—'}</span></td>
+                  <td className="whitespace-nowrap px-3 py-3 text-slate-600"><span className="block max-w-[115px] truncate" title={c.userName}>{c.userName || '—'}</span></td>
+                  <td className="whitespace-nowrap px-3 py-3 text-slate-500">{new Date(c.timestamp).toLocaleString('en-IN')}</td>
+                  <td className="whitespace-nowrap px-3 py-3"><div className="flex items-center gap-1">
+                    <button type="button" onClick={() => { setEditingCallId(c.id); setCallForm({ customerId: c.customerId || '', shopName: c.shopName || '', contactPerson: c.contactPerson || '', purpose: c.purpose || '', outcome: normalizeCallOutcome(c.outcome), notes: c.notes || '', productInterest: c.productInterest || '', nextFollowUpDate: c.nextFollowUpDate || '' }); setShowCallModal(true); }} aria-label="Edit call" className="rounded-lg p-2 text-blue-700 hover:bg-blue-50"><Pencil className="h-4 w-4" /></button>
+                    <button type="button" onClick={() => void deleteActivity('calls', c.id)} aria-label="Delete call" className="rounded-lg p-2 text-rose-700 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
+                  </div></td>
                 </tr>)}
               </tbody>
             </table>
@@ -438,7 +474,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                 <div><label className="text-xs font-bold text-slate-700">Purpose</label><select value={callForm.purpose} onChange={e => setCallForm({ ...callForm, purpose: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"><option>New Inquiry</option><option>Follow-up</option><option>Payment Reminder</option><option>Complaint</option><option>General</option></select></div>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div><label className="text-xs font-bold text-slate-700">Outcome</label><select value={callForm.outcome} onChange={e => setCallForm({ ...callForm, outcome: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"><option>Connected - Interested</option><option>Connected - Callback Requested</option><option>Connected - Not Interested</option><option>Ringing / No Answer</option></select></div>
+                <div><label className="text-xs font-bold text-slate-700">Outcome</label><select value={callForm.outcome} onChange={e => setCallForm({ ...callForm, outcome: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs">{CALL_OUTCOME_OPTIONS.map(outcome => <option key={outcome} value={outcome}>{outcome}</option>)}</select></div>
                 <div><label className="text-xs font-bold text-slate-700">Product Interest</label><input value={callForm.productInterest} onChange={e => setCallForm({ ...callForm, productInterest: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" placeholder="e.g. 18W Downlight" /></div>
               </div>
               <div><label className="text-xs font-bold text-slate-700">Notes</label><textarea rows={3} value={callForm.notes} onChange={e => setCallForm({ ...callForm, notes: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" /></div>
