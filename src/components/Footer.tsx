@@ -197,17 +197,20 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
           {/* Email Inquiry */}
           <a
             href={`mailto:${settings.email}`}
-            data-theme-surface-level="2" className="p-2 rounded-xl flex flex-col items-start gap-1.5 transition-all"
+            data-theme-surface-level="2" className="p-2 rounded-xl flex flex-col items-start gap-1 transition-all"
           >
-            <div className="w-6 h-6 rounded-lg border flex items-center justify-center shrink-0 text-[var(--theme-accent)]">
-              <Mail className="w-3 h-3" />
+            <div className="flex items-center gap-1.5 min-w-0">
+              <div className="w-6 h-6 rounded-lg border flex items-center justify-center shrink-0 text-[var(--theme-accent)]">
+                <Mail className="w-3 h-3" />
+              </div>
+              <span className="text-[10px] uppercase font-bold text-[var(--theme-muted)] whitespace-nowrap">Email</span>
             </div>
-            <div className="min-w-0 w-full flex-1">
-              <span className="text-[10px] uppercase font-bold text-[var(--theme-muted)] block tracking-normal">Email</span>
-              <span className="text-[8px] leading-tight font-bold text-[var(--theme-body)] block break-all">
-                {settings.email}
-              </span>
-            </div>
+            <span
+              className="w-full text-[6px] leading-tight font-bold text-[var(--theme-body)] whitespace-nowrap tracking-[-0.04em]"
+              style={{ fontSize: `${Math.min(6, 180 / Math.max(settings.email.length, 1))}px` }}
+            >
+              {settings.email}
+            </span>
           </a>
         </div>
 
