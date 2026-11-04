@@ -209,18 +209,18 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
     searchQuery !== '';
 
   return (
-    <div className="max-w-7xl mx-auto px-1.5 sm:px-4 py-8 space-y-6" id="products-page">
+    <div data-theme-scope="public" className="max-w-7xl mx-auto px-1.5 sm:px-4 py-8 space-y-6" id="products-page">
       {/* Page Header */}
-      <div className="bg-slate-900 text-white rounded-3xl p-6 sm:p-10 border border-slate-800 shadow-xl relative overflow-hidden">
+      <div data-theme-surface-level="2" className="rounded-3xl p-6 sm:p-10 border shadow-xl relative overflow-hidden">
         <div className="relative z-10 max-w-2xl space-y-3">
-          <span className="text-amber-400 font-extrabold text-xs tracking-wider uppercase inline-flex items-center gap-1.5">
+          <span className="font-extrabold text-xs tracking-wider uppercase inline-flex items-center gap-1.5 text-[var(--theme-accent)]">
             <Layers className="w-3.5 h-3.5" />
             <span>Master Catalogue Collection</span>
           </span>
-          <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
+          <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-[var(--theme-heading)]">
             Explore All Products
           </h1>
-          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+          <p className="text-xs sm:text-sm text-[var(--theme-muted)] leading-relaxed">
             Browse our complete range of architectural lighting fixtures, commercial downlights, cylinders, and SKD solutions. Every model is engineered in Surat and available in Finished Luminaire, Complete SKD Kit, or Aluminium Die-Casting Housing Only.
           </p>
         </div>

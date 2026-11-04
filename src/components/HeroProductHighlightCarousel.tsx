@@ -23,7 +23,6 @@ interface HeroProductHighlightCarouselProps {
 interface HighlightSlideItem {
   product: Product;
   badgeLabel: string;
-  badgeColor: string;
   badgeIcon: React.ReactNode;
 }
 
@@ -89,38 +88,32 @@ export const HeroProductHighlightCarousel: React.FC<HeroProductHighlightCarousel
       {
         product: topSearched,
         badgeLabel: 'TOP SEARCHED',
-        badgeColor: 'bg-amber-500/20 text-amber-400 border border-amber-500/30',
-        badgeIcon: <Flame className="w-3 h-3 text-amber-400" />
+        badgeIcon: <Flame className="w-3 h-3" />
       },
       {
         product: customerPick,
         badgeLabel: 'CUSTOMER PICK',
-        badgeColor: 'bg-yellow-500/20 text-yellow-300 border border-yellow-500/30',
-        badgeIcon: <Star className="w-3 h-3 text-yellow-300" />
+        badgeIcon: <Star className="w-3 h-3" />
       },
       {
         product: topInquired,
         badgeLabel: 'TOP INQUIRED',
-        badgeColor: 'bg-blue-500/20 text-blue-300 border border-blue-500/30',
-        badgeIcon: <TrendingUp className="w-3 h-3 text-blue-400" />
+        badgeIcon: <TrendingUp className="w-3 h-3" />
       },
       {
         product: topMoving,
         badgeLabel: 'TOP MOVING',
-        badgeColor: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30',
-        badgeIcon: <Zap className="w-3 h-3 text-emerald-400" />
+        badgeIcon: <Zap className="w-3 h-3" />
       },
       {
         product: flagship,
         badgeLabel: 'FLAGSHIP MODEL',
-        badgeColor: 'bg-purple-500/20 text-purple-300 border border-purple-500/30',
-        badgeIcon: <Sparkles className="w-3 h-3 text-purple-400" />
+        badgeIcon: <Sparkles className="w-3 h-3" />
       },
       {
         product: highEfficacy,
         badgeLabel: 'HIGH EFFICACY',
-        badgeColor: 'bg-orange-500/20 text-orange-300 border border-orange-500/30',
-        badgeIcon: <Layers className="w-3 h-3 text-orange-400" />
+        badgeIcon: <Layers className="w-3 h-3" />
       }
     ].filter((item, index, self) => 
       self.findIndex(t => t.product.id === item.product.id) === index
@@ -192,8 +185,9 @@ export const HeroProductHighlightCarousel: React.FC<HeroProductHighlightCarousel
 
   return (
     <section 
-      data-theme-navigation
-      className="relative bg-slate-950 text-white border-b border-slate-900 overflow-hidden"
+      data-theme-scope="public"
+      data-theme-surface-level="1"
+      className="relative border-b overflow-hidden"
       id="hero-product-highlight-slider"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
@@ -202,7 +196,7 @@ export const HeroProductHighlightCarousel: React.FC<HeroProductHighlightCarousel
       onTouchEnd={handleTouchEnd}
     >
       {/* Subtle ambient lighting behind product */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[480px] h-[300px] bg-amber-500/8 rounded-full blur-[90px] pointer-events-none" />
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[480px] h-[300px] rounded-full blur-[90px] pointer-events-none" style={{ background: 'var(--theme-canvas-image)' }} />
 
       {/* Main Container - Compact viewport presence: Mobile ~60-75svh, Desktop ~420-480px */}
       <div className="max-w-7xl mx-auto px-1.5 sm:px-6 py-2 sm:py-5 relative z-10">
@@ -210,25 +204,25 @@ export const HeroProductHighlightCarousel: React.FC<HeroProductHighlightCarousel
         {/* Featured Product Card with .featured-product-card class */}
         <div 
           key={product.id}
-          className="featured-product-card bg-slate-900/90 rounded-xl sm:rounded-3xl border border-slate-800/90 shadow-2xl p-1.5 sm:p-5 transition-all duration-300 relative group"
+          data-theme-surface-level="2" className="featured-product-card rounded-xl sm:rounded-3xl border shadow-2xl p-1.5 sm:p-5 transition-all duration-300 relative group"
         >
           {/* DESKTOP & TABLET: Horizontal Composition (lg: 65% image, 35% info) */}
           {/* MOBILE: Vertical Compact Hierarchy (< 768px: fits comfortably in 70-80% viewport height) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5 items-center">
             
             {/* 1. PRODUCT IMAGE STAGE (Highest Priority: 65-70% visual prominence) */}
-            <div className="lg:col-span-8 relative aspect-4/3 sm:aspect-16/10 lg:aspect-16/9 h-[360px] sm:h-[450px] lg:h-[540px] w-full bg-slate-950/80 rounded-lg sm:rounded-2xl border border-slate-800/80 overflow-hidden flex items-center justify-center p-1 sm:p-3 shadow-inner group/stage">
+            <div data-theme-surface-level="3" className="lg:col-span-8 relative aspect-4/3 sm:aspect-16/10 lg:aspect-16/9 h-[360px] sm:h-[450px] lg:h-[540px] w-full rounded-lg sm:rounded-2xl border overflow-hidden flex items-center justify-center p-1 sm:p-3 shadow-inner group/stage">
               
               {/* Radial backdrop accent */}
-              <div className="absolute inset-0 bg-radial from-amber-500/10 via-transparent to-transparent opacity-60 pointer-events-none" />
+              <div className="absolute inset-0 pointer-events-none" style={{ background: 'var(--theme-surface-ambience-3)' }} />
 
               {/* Model Number + Wattage: Hover-activated overlay on desktop, subtle chip on mobile */}
               <div className="absolute top-2.5 left-2.5 z-20 flex items-center gap-1.5 transition-all duration-200 opacity-90 lg:opacity-0 lg:group-hover/stage:opacity-100 lg:group-hover/stage:translate-y-0 lg:-translate-y-1 pointer-events-none">
-                <span className="px-2.5 py-1 rounded-lg bg-slate-900/90 backdrop-blur-xs border border-white/15 text-[11px] font-bold text-slate-200 shadow-md">
+                <span data-theme-surface-level="4" className="px-2.5 py-1 rounded-lg backdrop-blur-xs border text-[11px] font-bold text-[var(--theme-body)] shadow-md">
                   MODEL: {product.modelNumber}
                 </span>
                 {product.wattage && (
-                  <span className="px-2.5 py-1 rounded-lg bg-slate-900/90 backdrop-blur-xs border border-amber-500/40 text-[11px] font-extrabold text-amber-400 shadow-md">
+                  <span data-theme-surface-level="4" className="px-2.5 py-1 rounded-lg backdrop-blur-xs border text-[11px] font-extrabold text-[var(--theme-accent)] shadow-md">
                     WATT: {product.wattage}
                   </span>
                 )}
@@ -236,7 +230,7 @@ export const HeroProductHighlightCarousel: React.FC<HeroProductHighlightCarousel
 
               {/* Slide Counter (Top Right, Subtle) */}
               <div className="absolute top-2.5 right-2.5 z-20 pointer-events-none">
-                <span className="px-2 py-0.5 rounded-md bg-slate-900/80 border border-slate-800 text-[10px] font-mono text-slate-400">
+                <span data-theme-surface-level="4" className="px-2 py-0.5 rounded-md border text-[10px] font-mono text-[var(--theme-muted)]">
                   {currentIndex + 1} / {highlightItems.length}
                 </span>
               </div>
@@ -249,7 +243,7 @@ export const HeroProductHighlightCarousel: React.FC<HeroProductHighlightCarousel
                   goToPrev();
                 }}
                 aria-label="Previous Product"
-                className="absolute left-2 top-1/2 -translate-y-1/2 z-30 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-slate-900/50 hover:bg-amber-500 hover:text-slate-950 text-white/50 hover:text-slate-950 border border-white/10 hover:border-amber-400 opacity-20 hover:opacity-100 transition-all duration-200 flex items-center justify-center cursor-pointer shadow-lg backdrop-blur-xs"
+                data-theme-button="secondary" className="absolute left-2 top-1/2 -translate-y-1/2 z-30 w-8 h-8 sm:w-10 sm:h-10 rounded-full opacity-50 hover:opacity-100 transition-all duration-200 flex items-center justify-center cursor-pointer shadow-lg backdrop-blur-xs"
               >
                 <ChevronLeft className="w-5 h-5 stroke-[2.5]" />
               </button>
@@ -282,7 +276,7 @@ export const HeroProductHighlightCarousel: React.FC<HeroProductHighlightCarousel
                   goToNext();
                 }}
                 aria-label="Next Product"
-                className="absolute right-2 top-1/2 -translate-y-1/2 z-30 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-slate-900/50 hover:bg-amber-500 hover:text-slate-950 text-white/50 hover:text-slate-950 border border-white/10 hover:border-amber-400 opacity-20 hover:opacity-100 transition-all duration-200 flex items-center justify-center cursor-pointer shadow-lg backdrop-blur-xs"
+                data-theme-button="secondary" className="absolute right-2 top-1/2 -translate-y-1/2 z-30 w-8 h-8 sm:w-10 sm:h-10 rounded-full opacity-50 hover:opacity-100 transition-all duration-200 flex items-center justify-center cursor-pointer shadow-lg backdrop-blur-xs"
               >
                 <ChevronRight className="w-5 h-5 stroke-[2.5]" />
               </button>
@@ -291,12 +285,12 @@ export const HeroProductHighlightCarousel: React.FC<HeroProductHighlightCarousel
             {/* 2. SECONDARY INFORMATION PANEL (30-35% visual weight, minimal text) with smooth transition */}
             <div 
               key={`info-${product.id}`} 
-              data-theme-surface-level="3" className="lg:col-span-4 flex flex-col justify-center space-y-2.5 sm:space-y-3 rounded-2xl p-4 bg-white/90 text-slate-900 shadow-lg px-1 sm:px-2 animate-in fade-in slide-in-from-right-3 duration-500"
+              data-theme-surface-level="3" className="lg:col-span-4 flex flex-col justify-center space-y-2.5 sm:space-y-3 rounded-2xl p-4 shadow-lg px-1 sm:px-2 animate-in fade-in slide-in-from-right-3 duration-500"
             >
               
               {/* Small Category / Highlight Label */}
               <div className="flex items-center gap-2">
-                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${currentItem.badgeColor}`}>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10px] font-bold uppercase tracking-wider text-[var(--theme-accent)]" style={{ backgroundColor: 'color-mix(in srgb, var(--theme-accent) 14%, transparent)', borderColor: 'color-mix(in srgb, var(--theme-accent) 35%, transparent)' }}>
                   {currentItem.badgeIcon}
                   <span>{currentItem.badgeLabel}</span>
                 </span>
@@ -308,19 +302,19 @@ export const HeroProductHighlightCarousel: React.FC<HeroProductHighlightCarousel
               {/* Product Name - Clean, bold, prominent */}
               <h2 
                 onClick={handleOpenDetail}
-                className="text-base sm:text-xl lg:text-2xl font-black text-white hover:text-amber-400 transition-colors cursor-pointer tracking-tight leading-tight line-clamp-2"
+                className="text-base sm:text-xl lg:text-2xl font-black text-[var(--theme-heading)] hover:text-[var(--theme-accent)] transition-colors cursor-pointer tracking-tight leading-tight line-clamp-2"
                 title={product.name}
               >
                 {product.name}
               </h2>
 
               {/* Small Model & Wattage row on mobile / tablet */}
-              <div className="flex items-center gap-2 text-xs text-slate-300 font-mono lg:hidden">
-                <span className="font-bold text-amber-400">Model: {product.modelNumber}</span>
+              <div className="flex items-center gap-2 text-xs text-[var(--theme-muted)] font-mono lg:hidden">
+                <span className="font-bold text-[var(--theme-accent)]">Model: {product.modelNumber}</span>
                 {product.wattage && (
                   <>
-                    <span className="text-slate-600">•</span>
-                    <span className="text-slate-300 font-semibold">{product.wattage}</span>
+                    <span className="text-[var(--theme-muted)]">•</span>
+                    <span className="text-[var(--theme-body)] font-semibold">{product.wattage}</span>
                   </>
                 )}
               </div>
@@ -330,12 +324,12 @@ export const HeroProductHighlightCarousel: React.FC<HeroProductHighlightCarousel
                 <button
                   type="button"
                   onClick={handleOpenDetail}
-                  className="w-full sm:w-auto px-5 py-2.5 sm:py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all cursor-pointer active:scale-98"
+                  data-theme-button="primary" className="w-full sm:w-auto px-5 py-2.5 sm:py-3 rounded-xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all cursor-pointer active:scale-98"
                   id={`hero-view-spec-${product.id}`}
                 >
-                  <Eye className="w-4 h-4 text-slate-950 shrink-0" />
+                  <Eye className="w-4 h-4 shrink-0" />
                   <span>View Full Product Specifications</span>
-                  <ArrowRight className="w-4 h-4 text-slate-950 shrink-0" />
+                  <ArrowRight className="w-4 h-4 shrink-0" />
                 </button>
               </div>
 
@@ -344,7 +338,7 @@ export const HeroProductHighlightCarousel: React.FC<HeroProductHighlightCarousel
 
           {/* Optional bottom thumbnail selector (Hidden by default, only visible if enabled by admin) */}
           {settings.homeShowHeroThumbnails === true && (
-            <div className="mt-4 pt-3 border-t border-slate-800">
+            <div className="mt-4 pt-3 border-t">
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                 {highlightItems.map((item, idx) => {
                   const isSelected = idx === currentIndex;
@@ -355,11 +349,11 @@ export const HeroProductHighlightCarousel: React.FC<HeroProductHighlightCarousel
                       onClick={() => setCurrentIndex(idx)}
                       className={`p-1.5 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2 ${
                         isSelected
-                          ? 'bg-amber-500/15 border-amber-500 shadow-xs'
-                          : 'bg-slate-950/80 hover:bg-slate-800 border-slate-800'
+                          ? 'border shadow-xs'
+                          : 'border hover:shadow-xs'
                       }`}
                     >
-                      <div className="w-6 h-6 rounded bg-slate-900 p-0.5 border border-slate-800 flex items-center justify-center shrink-0">
+                      <div data-theme-surface-level="4" className="w-6 h-6 rounded p-0.5 border flex items-center justify-center shrink-0">
                         {item.product.mainImage && item.product.mainImage.trim() ? (
                           <img
                             src={item.product.mainImage.trim()}
@@ -367,10 +361,10 @@ export const HeroProductHighlightCarousel: React.FC<HeroProductHighlightCarousel
                             className="w-full h-full object-contain rounded-lg"
                           />
                         ) : (
-                          <Package className="w-3.5 h-3.5 text-slate-500" />
+                          <Package className="w-3.5 h-3.5 text-[var(--theme-muted)]" />
                         )}
                       </div>
-                      <span className={`text-[10px] font-bold truncate ${isSelected ? 'text-amber-400' : 'text-slate-300'}`}>
+                      <span className="text-[10px] font-bold truncate text-[var(--theme-body)]">
                         {item.product.modelNumber}
                       </span>
                     </button>
