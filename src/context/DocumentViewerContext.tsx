@@ -479,13 +479,14 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
     const fileName = `${cleanTitle}${imageList.length > 1 ? `-${currentIndex + 1}` : ''}${ext}`;
 
     try {
-      if (activeUrl.startsWith('data:')) {
-        const res = await fetch(activeUrl);
+      const sourceUrl = viewerUrl || activeUrl;
+      if (sourceUrl.startsWith('data:') || sourceUrl.startsWith('blob:')) {
+        const res = await fetch(sourceUrl);
         const blob = await res.blob();
         return new File([blob], fileName, { type: blob.type || (isPdf ? 'application/pdf' : 'image/jpeg') });
       }
 
-      const res = await fetch(activeUrl, { mode: 'cors' }).catch(() => null);
+      const res = await fetch(sourceUrl, { mode: 'cors' }).catch(() => null);
       if (res && res.ok) {
         const blob = await res.blob();
         return new File([blob], fileName, { type: blob.type || (isPdf ? 'application/pdf' : 'image/jpeg') });
@@ -528,30 +529,9 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
 
     try {
       const file = await getPhotocopyFile();
-      const docTitle = currentDocument.title || 'Official Document Photocopy';
-      const orderTag = currentDocument.orderNumber || currentDocument.orderId 
-        ? `Order #${currentDocument.orderNumber || currentDocument.orderId}` 
-        : '';
-      const partyTag = currentDocument.customerName ? `Party: ${currentDocument.customerName}` : '';
-      const shareTitle = `Photocopy: ${docTitle} ${orderTag ? `(${orderTag})` : ''}`;
-      const shareText = '';
-
-      // Check if Web Share API with Files is supported (Google Drive Native App Chooser)
-      if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({
-          title: shareTitle,
-          text: shareText,
-          files: [file]
-        });
-        setIsPreparingCopy(false);
-        return;
-      } else if (navigator.share) {
-        // Fallback Web Share without file payload
-        await navigator.share({
-          title: shareTitle,
-          text: shareText,
-          url: activeUrl
-        });
+      if (!file) throw new Error('Could not prepare the document image for sharing. Please reopen it and try again.');
+      if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file] });
         setIsPreparingCopy(false);
         return;
       }
@@ -562,9 +542,15 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
         return;
       }
       console.log('Native share not completed, opening application destination picker', err);
+      if (err instanceof Error && err.message.startsWith('Could not prepare')) {
+        setCopyFeedback(err.message);
+        setTimeout(() => setCopyFeedback(null), 4000);
+        setIsPreparingCopy(false);
+        return;
+      }
     }
 
-    // Otherwise open the rich in-app Application & Destination Picker Modal
+    // Open the in-app destination picker; it will share the actual file only.
     setIsPreparingCopy(false);
     setShowSendCopyModal(true);
   };
@@ -572,24 +558,14 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
   // Destination Action 1: Send directly via WhatsApp to specific destination / party
   const handleSendDestinationWhatsApp = async () => {
     if (!currentDocument) return;
-    const docTitle = currentDocument.title || 'Photo / Document Photocopy';
-    const orderInfo = currentDocument.orderNumber || currentDocument.orderId 
-      ? `\n📦 Order Number: *#${currentDocument.orderNumber || currentDocument.orderId}*` 
-      : '';
-    const customer = currentDocument.customerName ? `\n👤 Party: *${currentDocument.customerName}*` : '';
-    const noteText = customNote.trim() ? `\n\n📝 Note: _${customNote.trim()}_` : '';
-    
-    const text = [docTitle, orderInfo, customer, noteText].filter(Boolean).join('');
-
     const file = await getPhotocopyFile();
-    const shared = await shareContent({
-      title: `Share ${docTitle}`,
-      text,
-      files: file ? [file] : undefined,
-      url: file ? undefined : activeUrl
-    });
-
-    setCopyFeedback(shared ? 'Share menu opened. Choose an app to continue.' : 'Choose an app in the share prompt to continue.');
+    if (!file) {
+      setCopyFeedback('Could not prepare the document image. No link was shared.');
+      setTimeout(() => setCopyFeedback(null), 4000);
+      return;
+    }
+    const shared = await shareContent({ files: [file] });
+    setCopyFeedback(shared ? 'Share menu opened. Choose an app to send the document image.' : 'Choose an app in the share prompt to send the document image.');
     setTimeout(() => setCopyFeedback(null), 3000);
   };
 
@@ -601,12 +577,34 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
       if (!isPdf && navigator.clipboard && 'write' in navigator.clipboard) {
         const file = await getPhotocopyFile();
         if (file) {
-          const pngBlob = file.type === 'image/png' ? file : new Blob([await file.arrayBuffer()], { type: 'image/png' });
           try {
-            await navigator.clipboard.write([
-              new ClipboardItem({ 'image/png': pngBlob })
-            ]);
-            setCopyFeedback('Photocopy copied to clipboard! Paste (Ctrl+V) anywhere.');
+            let pngBlob: Blob;
+            if (file.type === 'image/png') {
+              pngBlob = file;
+            } else {
+              const objectUrl = URL.createObjectURL(file);
+              try {
+                const image = new Image();
+                image.src = objectUrl;
+                await new Promise<void>((resolve, reject) => {
+                  image.onload = () => resolve();
+                  image.onerror = () => reject(new Error('Could not decode the image for clipboard copy.'));
+                });
+                const canvas = document.createElement('canvas');
+                canvas.width = image.naturalWidth;
+                canvas.height = image.naturalHeight;
+                const context = canvas.getContext('2d');
+                if (!context) throw new Error('Could not prepare image clipboard data.');
+                context.drawImage(image, 0, 0);
+                pngBlob = await new Promise<Blob>((resolve, reject) =>
+                  canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not encode image clipboard data.')), 'image/png')
+                );
+              } finally {
+                URL.revokeObjectURL(objectUrl);
+              }
+            }
+            await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+            setCopyFeedback('Photocopy image copied to clipboard.');
             setIsPreparingCopy(false);
             setTimeout(() => setCopyFeedback(null), 3500);
             return;
@@ -615,9 +613,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
           }
         }
       }
-      // Fallback: Copy link
-      await navigator.clipboard.writeText(activeUrl);
-      setCopyFeedback('Direct photocopy link copied to clipboard!');
+      setCopyFeedback('Could not copy the document image. No link was copied.');
       setIsPreparingCopy(false);
       setTimeout(() => setCopyFeedback(null), 3000);
     } catch {
@@ -1048,18 +1044,10 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                         const file = await getPhotocopyFile();
                         const docTitle = currentDocument.title || 'Official Document Photocopy';
                         try {
-                          if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-                            await navigator.share({
-                              title: `Photocopy: ${docTitle}`,
-                              text: '',
-                              files: [file]
-                            });
+                          if (file && navigator.canShare?.({ files: [file] })) {
+                            await navigator.share({ files: [file] });
                           } else {
-                            await navigator.share({
-                              title: `Photocopy: ${docTitle}`,
-                              text: '',
-                              url: activeUrl
-                            });
+                            setCopyFeedback('This browser cannot share the document as a file. No link was sent.');
                           }
                         } catch (e) {}
                       }}
