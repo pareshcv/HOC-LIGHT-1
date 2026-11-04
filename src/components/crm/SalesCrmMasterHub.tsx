@@ -263,7 +263,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
 
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 overflow-x-clip">
       {/* CRM title and compact actions */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="mb-3"><h2 className="text-lg font-black tracking-tight text-slate-900">Sales Activity CRM Master</h2><p className="text-xs text-slate-500">Manage calls, shop visits and follow-up actions</p></div>
@@ -405,7 +405,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       {activeSubTab === 'analytics' && (
         <div className="space-y-4">
           <label className="flex items-center gap-2 text-sm font-bold">Analytics month (IST)<input type="month" value={analyticsMonth} onChange={e => setAnalyticsMonth(e.target.value)} className="rounded border border-slate-300 p-2" /></label>
-          <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm">This month: {analytics?.monthly?.calls ?? 0} calls · {analytics?.monthly?.visits ?? 0} visits · {analytics?.monthly?.orders ?? 0} orders · ₹{analytics?.monthly?.bookedRevenue ?? 0}
+          <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm">This month: {analytics?.monthly?.calls ?? 0} calls · {analytics?.monthly?.visits ?? 0} visits · {analytics?.monthly?.orders ?? 0} orders
           <div className="mt-2">{analytics?.targets?.map((target: any) => <div key={target.id}>{target.name} · Monthly target: {target.monthlyTarget ?? 'Not recorded'} {(isSalesHead || ['MAIN_ADMIN', 'ADMIN'].includes(currentUser?.role)) && <span className="ml-2 inline-flex gap-2"><input type="number" min="0" aria-label={`Target for ${target.name}`} value={targetDrafts[target.id] ?? target.monthlyTarget ?? ''} onChange={e => setTargetDrafts(prev => ({ ...prev, [target.id]: e.target.value }))} className="w-24 rounded border border-slate-300 p-1" /><button type="button" onClick={() => void handleUpdateTarget(target.id, target.monthlyTarget)} className="rounded bg-blue-100 px-2 text-blue-900">Save target</button></span>}</div>)}</div></div>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             {[
@@ -415,7 +415,6 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
               { label: 'Productive Visits', value: analytics?.productiveVisits ?? 0, color: 'text-indigo-700', bg: 'bg-indigo-50' },
               { label: 'Total Opportunities', value: analytics?.totalOpportunities ?? 0, color: 'text-amber-700', bg: 'bg-amber-50' },
               { label: 'Won Opportunities', value: analytics?.wonOpportunities ?? 0, color: 'text-emerald-700', bg: 'bg-emerald-50' },
-              { label: 'Booked Revenue', value: `Rs. ${Number(analytics?.bookedRevenue || 0).toLocaleString()}`, color: 'text-slate-900', bg: 'bg-slate-100', span: 'col-span-2' }
             ].map(card => <div key={card.label} className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-sm ${card.span || ''}`}>
               <div className="text-xs font-semibold text-slate-500">{card.label}</div>
               <div className={`mt-2 text-2xl font-black ${card.color}`}>{card.value}</div>
@@ -443,7 +442,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
               </div>
               <div><label className="text-xs font-bold text-slate-700">Notes</label><textarea rows={3} value={callForm.notes} onChange={e => setCallForm({ ...callForm, notes: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" /></div>
               <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setShowCallModal(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600">Cancel</button>
+                <button type="button" onClick={() => setShowCallModal(false)} data-theme-button="danger" className="rounded-xl border border-rose-700 bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700">Cancel</button>
                 <button type="submit" className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white">{editingCallId ? 'Save Changes' : 'Save Call'}</button>
               </div>
             </form>
@@ -481,7 +480,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
               </div>
               <div><label className="text-xs font-bold text-slate-700">Notes / Discussion</label><textarea rows={3} value={visitForm.notes} onChange={e => setVisitForm({ ...visitForm, notes: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" /></div>
               <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => { stopVisitCamera(); setShowVisitModal(false); setEditingVisitId(null); }} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600">Cancel</button>
+                <button type="button" onClick={() => { stopVisitCamera(); setShowVisitModal(false); setEditingVisitId(null); }} data-theme-button="danger" className="rounded-xl border border-rose-700 bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700">Cancel</button>
                 <button type="submit" className="rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white">{editingVisitId ? 'Save Changes' : 'Save Visit'}</button>
               </div>
             </form>
@@ -502,7 +501,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
               </div>
               <div><label className="text-xs font-bold text-slate-700">Description</label><textarea rows={3} value={followupForm.description} onChange={e => setFollowupForm({ ...followupForm, description: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" /></div>
               <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setShowFollowupModal(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600">Cancel</button>
+                <button type="button" onClick={() => setShowFollowupModal(false)} data-theme-button="danger" className="rounded-xl border border-rose-700 bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700">Cancel</button>
                 <button type="submit" className="rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white">Schedule</button>
               </div>
             </form>
