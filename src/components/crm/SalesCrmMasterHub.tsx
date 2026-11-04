@@ -151,10 +151,10 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
     canvas.width = Math.round(video.videoWidth * scale); canvas.height = Math.round(video.videoHeight * scale);
     const ctx = canvas.getContext('2d'); if (!ctx) { setCameraError('Could not prepare the stamped photo.'); return; }
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const stampHeight = Math.max(136, Math.round(canvas.height * 0.24));
+    const stampHeight = Math.max(180, Math.round(canvas.height * 0.4));
     ctx.fillStyle = 'rgba(5, 18, 38, 0.88)'; ctx.fillRect(0, canvas.height - stampHeight, canvas.width, stampHeight);
     ctx.fillStyle = '#fff';
-    const fontSize = Math.max(12, Math.min(18, Math.round(canvas.width * 0.015)));
+    const fontSize = Math.max(16, Math.min(44, Math.round(canvas.width * 0.034)));
     ctx.font = `600 ${fontSize}px sans-serif`;
     const time = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(new Date(gps.capturedAt));
     const altitudeText = gps.altitude == null ? 'ALT unavailable' : `ALT ${gps.altitude.toFixed(1)}m${gps.altitudeAccuracy == null ? '' : ` ±${gps.altitudeAccuracy.toFixed(1)}m`}`;
@@ -462,7 +462,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                 {!visitForm.photoUrl && <video ref={cameraVideoRef} autoPlay playsInline muted className={`w-full max-h-64 rounded-lg bg-slate-900 object-contain ${cameraReady ? '' : 'hidden'}`} />}
                 {visitForm.photoUrl && <div className="relative mx-auto w-fit max-w-full overflow-hidden rounded-lg">
                   <img src={visitForm.photoUrl} alt="Shop visit photo with HOC Light visit details stamped into the image" className="block max-h-64 max-w-full w-auto" />
-                  {visitForm.gpsLocation && <iframe title="Non-interactive Google Maps preview centered on the captured visit location" aria-hidden="true" tabIndex={-1} src={`https://maps.google.com/maps?q=${visitForm.gpsLocation.latitude},${visitForm.gpsLocation.longitude}&z=12&output=embed`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="pointer-events-none absolute bottom-0 right-0 aspect-square h-[24%] select-none rounded-bl-md border-2 border-slate-900 bg-slate-700" />}
+                  {visitForm.gpsLocation && <iframe title="Non-interactive Google Maps preview centered on the captured visit location" aria-hidden="true" tabIndex={-1} src={`https://maps.google.com/maps?q=${visitForm.gpsLocation.latitude},${visitForm.gpsLocation.longitude}&z=13&output=embed`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="pointer-events-none absolute bottom-0 right-0 aspect-square h-[40%] select-none rounded-bl-md border-2 border-slate-900 bg-slate-700" />}
                 </div>}
                 {!visitForm.photoUrl && !cameraReady && <button type="button" onClick={() => void startVisitCamera()} className="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">Enable Camera & Location</button>}
                 {cameraReady && !visitForm.photoUrl && <button type="button" onClick={captureVisitPhoto} className="rounded-lg bg-violet-700 px-3 py-2 text-xs font-bold text-white">Capture Stamped Photo</button>}
