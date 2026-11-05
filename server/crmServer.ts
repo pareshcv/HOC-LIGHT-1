@@ -10222,7 +10222,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (!paymentVoucherNo) return res.status(400).json({ error: 'Enter the Accounting payment voucher number.' });
     const remaining = Math.max(0, Number(payable.amount || 0) - Number(payable.paidAmount || 0));
     if (amount > remaining + 0.000001) return res.status(409).json({ error: 'Payment cannot exceed this voucher’s pending amount.' });
-    const dateParts = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(date);
+    const dateParts = /^(\d{4})-(\\d{2})-(\\d{2})$/.exec(date);
     const validDate = dateParts ? new Date(Date.UTC(Number(dateParts[1]), Number(dateParts[2]) - 1, Number(dateParts[3]))).toISOString().slice(0, 10) : '';
     if (!dateParts || validDate !== date) return res.status(400).json({ error: 'Enter a valid payment date.' });
     const actor = (req as any).user || {};
@@ -14900,7 +14900,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
           const value = row?.[field];
           if (!value) continue;
           const month = indianDateKey(value).slice(0, 7);
-          if (/^\\d{4}-(?:0[1-9]|1[0-2])$/.test(month) && month <= currentMonth) {
+          if (/^\d{4}-(?:0[1-9]|1[0-2])$/.test(month) && month <= currentMonth) {
             monthKeys.add(month);
             break;
           }
@@ -14923,7 +14923,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
         .map((rep: any) => String(rep.id)));
       for (const target of (db.crmTargets || [])) {
         const month = String(target.month || '');
-        if (permittedRepIds.has(String(target.repId)) && /^\\d{4}-(?:0[1-9]|1[0-2])$/.test(month) && month <= currentMonth) monthKeys.add(month);
+        if (permittedRepIds.has(String(target.repId)) && /^\d{4}-(?:0[1-9]|1[0-2])$/.test(month) && month <= currentMonth) monthKeys.add(month);
       }
     }
     return res.json({ months: [...monthKeys].sort().reverse(), currentMonth });
