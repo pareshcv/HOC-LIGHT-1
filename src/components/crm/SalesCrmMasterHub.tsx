@@ -119,7 +119,7 @@ const captureVisitMapPreview = async (latitude: number, longitude: number): Prom
     style: 'https://tiles.openfreemap.org/styles/fiord',
     center: [longitude, latitude],
     // Match the close neighborhood detail in the provided reference.
-    zoom: 17.5,
+    zoom: 16,
     interactive: false,
     attributionControl: false,
     canvasContextAttributes: { preserveDrawingBuffer: true },
