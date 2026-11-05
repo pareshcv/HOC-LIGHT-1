@@ -1,4 +1,3 @@
-import 'regenerator-runtime/runtime';
 import fs from 'node:fs';
 import path from 'node:path';
 import { PDFDocument, rgb, PDFPage, StandardFonts } from 'pdf-lib';
