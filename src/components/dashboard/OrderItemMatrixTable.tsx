@@ -110,9 +110,9 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
       <div className="border border-slate-200/90 rounded-2xl overflow-hidden bg-white shadow-2xs dashboard-card-outline">
         {/* Unified Scroll-Fix Container ensuring seamless mobile page scroll with ~2x desktop scaling */}
         <MatrixScrollContainer maxHeightClass={maxHeightClass} minWidth="min-w-[620px] md:min-w-[920px]">
-          <table className={`w-full ${showQuotedPrice ? 'min-w-[720px] md:min-w-[980px]' : 'min-w-[620px] md:min-w-[920px]'} text-left border-collapse text-xs md:text-base`}>
+          <table data-theme-order-matrix className={`w-full ${showQuotedPrice ? 'min-w-[720px] md:min-w-[980px]' : 'min-w-[620px] md:min-w-[920px]'} text-left border-collapse text-xs md:text-base`}>
             <thead>
-              <tr className="bg-slate-200/95 text-slate-950 font-black uppercase tracking-wider text-[10px] md:text-sm border-b-2 border-slate-300 sticky top-0 z-10 shadow-2xs">
+              <tr data-theme-matrix-header className="bg-slate-200/95 text-slate-950 font-black uppercase tracking-wider text-[10px] md:text-sm border-b-2 border-slate-300 sticky top-0 z-10 shadow-2xs">
                 {selection && <th className="px-2"><input type="checkbox" aria-label="Verify all active items" checked={processedItems.some(i => !i.isRej) && processedItems.every((i, index) => i.isRej || selection.checked[index])} onChange={e => selection.onToggleAll(e.target.checked)} /></th>}
                 <th className="py-2 md:py-3.5 px-1.5 md:px-3 w-8 md:w-12 text-slate-950 font-black text-center">#</th>
                 <th className="py-2 md:py-3.5 px-2.5 md:px-4 min-w-[220px] md:min-w-[320px] text-slate-950 font-black">Universal Item Line Specification</th>
@@ -206,7 +206,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
             </tbody>
             {/* Last Row: Column-wise Totals Summary */}
             <tfoot>
-              <tr className="bg-slate-200/95 text-slate-950 font-bold border-t-2 border-slate-300 sticky bottom-0 z-10 shadow-2xs whitespace-nowrap">
+              <tr data-theme-matrix-summary className="bg-slate-200/95 text-slate-950 font-bold border-t-2 border-slate-300 sticky bottom-0 z-10 shadow-2xs whitespace-nowrap">
                 <td colSpan={selection ? 4 : 3} className="py-2.5 md:py-4 px-2.5 md:px-4 uppercase tracking-wider text-[11px] md:text-sm text-slate-950 font-black">
                   Total Quantities Summary:
                 </td>

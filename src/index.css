@@ -827,3 +827,141 @@ html[data-theme-preset="black-gold-executive"] .theme-notification-bell-icon {
 html[data-theme-preset="black-gold-executive"] .theme-notification-bell-halo {
   background: linear-gradient(90deg, #C6A45A, #F1D58C, #C6A45A) !important;
 }
+
+
+/* Shared token-driven controls and nested surfaces for every active preset. */
+html[data-theme-preset] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]), select, textarea) {
+  color-scheme: var(--theme-color-scheme, light);
+  background-color: var(--theme-input, #fff) !important;
+  color: var(--theme-input-text, #172033) !important;
+  border-color: var(--theme-input-border, #cbd5e1) !important;
+  -webkit-text-fill-color: var(--theme-input-text, #172033);
+  caret-color: var(--theme-accent, #9a6b16);
+}
+html[data-theme-preset] :is(input, textarea)::placeholder {
+  color: var(--theme-input-placeholder, #64748b) !important;
+  opacity: 1;
+}
+html[data-theme-preset] select option,
+html[data-theme-preset] select optgroup {
+  background-color: var(--theme-input, #fff) !important;
+  color: var(--theme-input-text, #172033) !important;
+}
+html[data-theme-preset] input[type="checkbox"],
+html[data-theme-preset] input[type="radio"] { accent-color: var(--theme-accent, #9a6b16); }
+
+/* Select wrappers use one surface and one outline; the select itself stays transparent. */
+html[data-theme-preset] [data-theme-dropdown],
+html[data-theme-preset] [data-accounting-sort-control],
+html[data-theme-preset] :is(div,label):has(> select) {
+  background: var(--theme-input, #fff) !important;
+  color: var(--theme-input-text, #172033) !important;
+  border: 1px solid var(--theme-input-border, #cbd5e1) !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] [data-theme-dropdown] > select,
+html[data-theme-preset] [data-accounting-sort-control] > select,
+html[data-theme-preset] :is(div,label):has(> select) > select {
+  background: transparent !important;
+  color: var(--theme-input-text, #172033) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] [data-theme-dropdown] :is(span,svg),
+html[data-theme-preset] [data-accounting-sort-control] :is(span,svg) {
+  color: var(--theme-input-text, #172033);
+}
+
+/* Badge foregrounds derive from the same surface level as their fill. */
+html[data-theme-preset] [data-theme-count-badge],
+html[data-theme-preset] [data-theme-history-badge] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  padding: 0.125rem 0.5rem !important;
+  border: 1px solid var(--theme-surface-border-3, #cbd5e1) !important;
+  border-radius: 9999px !important;
+  background: var(--theme-surface-3, #f1f5f9) !important;
+  color: var(--theme-surface-heading-3, #172033) !important;
+  line-height: 1.15;
+}
+html[data-theme-preset] [data-theme-status-badge] {
+  color: var(--theme-surface-heading-3, #172033) !important;
+  background: var(--theme-surface-3, #f1f5f9) !important;
+  border-color: var(--theme-surface-border-3, #cbd5e1) !important;
+}
+html[data-theme-preset] [data-theme-chip] {
+  background: var(--theme-surface-3, #f1f5f9) !important;
+  color: var(--theme-surface-heading-3, #172033) !important;
+  border-color: var(--theme-surface-border-3, #cbd5e1) !important;
+}
+html[data-theme-preset] .pipeline-stage-count-badge {
+  display: inline-flex;
+  width: fit-content;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  padding: 0.125rem 0.5rem !important;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px !important;
+  background: var(--theme-surface-3, #f1f5f9) !important;
+  color: var(--theme-surface-heading-3, #172033) !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] [data-theme-price-toggle] {
+  background: var(--theme-surface-3, #f1f5f9) !important;
+  color: var(--theme-surface-heading-3, #172033) !important;
+  border-color: var(--theme-surface-border-3, #cbd5e1) !important;
+}
+
+/* Order matrix tables stay neutral and readable inside every themed order card. */
+html[data-theme-preset] [data-theme-order-matrix] {
+  background: var(--theme-surface-2, #e2e8f0);
+  color: var(--theme-surface-body-2, #1f2937);
+}
+html[data-theme-preset] [data-theme-order-matrix] [data-theme-matrix-header],
+html[data-theme-preset] [data-theme-order-matrix] [data-theme-matrix-summary] {
+  background: var(--theme-surface-3, #f1f5f9) !important;
+  color: var(--theme-surface-heading-3, #172033) !important;
+  border-color: var(--theme-surface-border-3, #cbd5e1) !important;
+}
+html[data-theme-preset] [data-theme-order-matrix] thead th,
+html[data-theme-preset] [data-theme-order-matrix] tbody td,
+html[data-theme-preset] [data-theme-order-matrix] tfoot td {
+  color: var(--theme-surface-body-3, #1f2937);
+  border-color: var(--theme-surface-border-3, #cbd5e1);
+}
+html[data-theme-preset] [data-theme-order-matrix] tbody tr {
+  background: var(--theme-surface-2, #e2e8f0);
+  color: var(--theme-surface-body-2, #1f2937);
+}
+html[data-theme-preset] [data-theme-order-matrix] tbody tr:nth-child(even) {
+  background: var(--theme-surface-3, #f1f5f9);
+  color: var(--theme-surface-body-3, #1f2937);
+}
+html[data-theme-preset] [data-theme-order-matrix] :is([class*="bg-emerald-"],[class*="bg-blue-"],[class*="bg-indigo-"]) {
+  background: var(--theme-surface-3, #f1f5f9) !important;
+  color: var(--theme-surface-heading-3, #172033) !important;
+  border-color: var(--theme-surface-border-3, #cbd5e1) !important;
+}
+html[data-theme-preset] [data-theme-order-matrix] .text-emerald-950,
+html[data-theme-preset] [data-theme-order-matrix] .text-blue-950,
+html[data-theme-preset] [data-theme-order-matrix] .text-indigo-950 {
+  color: var(--theme-surface-heading-3, #172033) !important;
+}
+
+
+html[data-theme-preset] [data-theme-crm-sessions] h3 {
+  color: var(--theme-surface-heading-3, #172033) !important;
+}
+html[data-theme-preset] [data-theme-crm-sessions] p {
+  color: var(--theme-surface-muted-3, #475569) !important;
+}
+html[data-theme-preset] span[class*="rounded-full"][class*="bg-white"] {
+  background: var(--theme-surface-3, #f1f5f9) !important;
+  color: var(--theme-surface-heading-3, #172033) !important;
+  border-color: var(--theme-surface-border-3, #cbd5e1) !important;
+}
