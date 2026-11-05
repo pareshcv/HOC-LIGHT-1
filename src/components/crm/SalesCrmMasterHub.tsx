@@ -273,7 +273,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
     if (!navigator.mediaDevices?.getUserMedia || !navigator.geolocation) { setCameraError('Live camera and location are supported only in a secure browser context (HTTPS).'); return; }
     try {
       const position = await new Promise<GeolocationPosition>((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }));
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'user' } }, audio: false });
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'user' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
       cameraStreamRef.current?.getTracks().forEach(track => track.stop()); cameraStreamRef.current = stream;
       if (cameraVideoRef.current) { cameraVideoRef.current.srcObject = stream; await cameraVideoRef.current.play(); }
       const { latitude, longitude, accuracy, altitude, altitudeAccuracy } = position.coords; const capturedAt = new Date().toISOString();
@@ -298,7 +298,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       });
       if (!mapLoaded) throw new Error('The map snapshot image could not be decoded. Please retry.');
 
-      const canvas = document.createElement('canvas'); const scale = Math.min(1, 1280 / video.videoWidth);
+      const canvas = document.createElement('canvas'); const scale = Math.min(1, 1920 / video.videoWidth);
       canvas.width = Math.round(video.videoWidth * scale); canvas.height = Math.round(video.videoHeight * scale);
       const ctx = canvas.getContext('2d'); if (!ctx) { setCameraError('Could not prepare the stamped photo.'); return; }
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
@@ -350,7 +350,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       ctx.fillStyle = '#fff';
       ctx.font = `500 ${Math.max(6, Math.round(mapSide * 0.035))}px sans-serif`;
       ctx.fillText(`OpenFreeMap © OpenMapTiles · © OpenStreetMap${nearbyLocation ? ' · © OSM contributors' : ''}`, mapX + 4, mapY + mapSide - 4, mapSide - 8);
-      setVisitForm(prev => ({ ...prev, gpsLocation: capturedGps, photoUrl: canvas.toDataURL('image/jpeg', 0.82) }));
+      setVisitForm(prev => ({ ...prev, gpsLocation: capturedGps, photoUrl: canvas.toDataURL('image/jpeg', 0.94) }));
       setCameraError('');
       stopVisitCamera();
     } catch (err: any) {
