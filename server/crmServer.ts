@@ -14477,7 +14477,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return { customer, contact };
     };
     const contactMobile = (value: any) => {
-      if (typeof value === 'string' || typeof value === 'number') { const text = String(value).trim(); const digits = text.replace(/\\D/g, ''); return digits.length >= 10 && digits.length <= 13 ? text : ''; }
+      if (typeof value === 'string' || typeof value === 'number') { const text = String(value).trim(); const digits = text.replace(/\D/g, ''); return digits.length >= 10 && digits.length <= 13 ? text : ''; }
       if (!value || typeof value !== 'object') return '';
       return String(value.mobileNumber || value.mobile || value.phone || value.phoneNumber || value.number || '').trim();
     };
