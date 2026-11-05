@@ -27,13 +27,13 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
   const inverseText = hexColor(theme.inverseText, 'FFFFFF');
   let page = doc.addPage([595.28, 841.89]);
   let y = 790;
-  const paintPage = (target: PDFPage) => {
+  const paintPage = (target: PDFPage, firstPage = false) => {
     target.drawRectangle({ x: 0, y: 0, width: 595.28, height: 841.89, color: surface });
     target.drawRectangle({ x: 0, y: 790, width: 595.28, height: 51.89, color: primary });
     target.drawRectangle({ x: 0, y: 786, width: 595.28, height: 4, color: accent });
-    if (!first) target.drawText('HOC LIGHT  ·  MONTHLY SALES REPORT', { x: 40, y: 807, size: 10, font, color: inverseText });
+    if (!firstPage) target.drawText('HOC LIGHT  ·  MONTHLY SALES REPORT', { x: 40, y: 807, size: 10, font, color: inverseText });
   };
-  paintPage(page);
+  paintPage(page, true);
   const segmenter = new Intl.Segmenter('gu', { granularity: 'grapheme' });
   const draw = (text: string, size = 10) => {
     const parts = String(text).replace(/[\r\n\t]+/g, ' ').trim();
