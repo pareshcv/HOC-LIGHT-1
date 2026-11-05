@@ -14926,6 +14926,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
         if (permittedRepIds.has(String(target.repId)) && /^\d{4}-(?:0[1-9]|1[0-2])$/.test(month) && month <= currentMonth) monthKeys.add(month);
       }
     }
+    monthKeys.add(currentMonth);
     return res.json({ months: [...monthKeys].sort().reverse(), currentMonth });
   });
 
