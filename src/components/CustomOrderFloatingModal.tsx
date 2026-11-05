@@ -910,7 +910,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                   {clientType === 'existing' ? (
                     <div className="space-y-2 lg:col-span-2 lg:col-start-1">
                       {selectedCustomer && !isSelectingCustomer ? (
-                        <div className="p-3 bg-amber-50/70 border border-amber-300 rounded-2xl flex items-center justify-between gap-3 shadow-2xs">
+                        <div data-theme-surface-level="3" className="p-3 bg-amber-50/70 border border-amber-300 rounded-2xl flex items-center justify-between gap-3 shadow-2xs">
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5">
                               <Store className="w-4 h-4 text-amber-700 shrink-0" />
@@ -936,7 +936,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                           </button>
                         </div>
                       ) : (
-                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
+                        <div data-theme-surface-level="3" className="p-3 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
                           <div className="flex items-center justify-between">
                             <label className="text-xs font-bold text-slate-800">
                               Search & Select Customer ({customerList.length})
@@ -971,6 +971,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                               filteredCustomers.map(cust => (
                                 <div
                                   key={cust.id}
+                                  data-theme-surface-level="4"
                                   onClick={() => {
                                     setSelectedCustomerId(cust.id);
                                     setIsSelectingCustomer(false);
@@ -996,7 +997,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                       )}
                     </div>
                   ) : (
-                    <div className="p-2 sm:p-2.5 bg-amber-50/60 border border-amber-200 rounded-xl space-y-1.5 lg:col-span-2 lg:col-start-1">
+                    <div data-theme-surface-level="3" className="p-2 sm:p-2.5 bg-amber-50/60 border border-amber-200 rounded-xl space-y-1.5 lg:col-span-2 lg:col-start-1">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-2 gap-y-1.5 text-xs">
                         <div>
                           <label className="block font-bold text-slate-700 mb-1">
@@ -1078,7 +1079,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                     Order Lines & Item Specifications <span className="text-red-500">*</span>
                   </label>
                   {!isCartMode && (isRepLoggedIn || isAdminLoggedIn) && (
-                    <label className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 cursor-pointer select-none">
+                    <label data-theme-price-toggle className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 cursor-pointer select-none">
                       <input
                         type="checkbox"
                         checked={showQuotedPrices}
@@ -1105,7 +1106,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                   {orderRows.map((row, idx) => (
                     <div 
                       key={row.id}
-                      className="p-1.5 sm:p-1.5 bg-slate-50 hover:bg-amber-50/30 border border-slate-200 hover:border-amber-300 rounded-xl flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 transition-all shadow-2xs lg:bg-transparent lg:hover:bg-transparent lg:border-0 lg:hover:border-transparent lg:rounded-none lg:shadow-none"
+                      data-theme-surface-level="3" className="p-1.5 sm:p-1.5 bg-slate-50 hover:bg-amber-50/30 border border-slate-200 hover:border-amber-300 rounded-xl flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 transition-all shadow-2xs lg:bg-transparent lg:hover:bg-transparent lg:border-0 lg:hover:border-transparent lg:rounded-none lg:shadow-none"
                     >
                       {/* First row: item number, supply type, and delete action */}
                       <div className="grid grid-cols-[1.5rem_minmax(0,1fr)_2.5rem] items-center gap-1.5 sm:contents">
@@ -1233,7 +1234,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                 {/* Share Instructions / Special Production Notes */}
                 {!isCartMode && (
                   <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2 items-stretch">
-                    <div className="h-full p-3 bg-amber-50/60 border border-amber-200 rounded-2xl flex flex-col gap-1.5">
+                    <div data-theme-surface-level="3" className="h-full p-3 bg-amber-50/60 border border-amber-200 rounded-2xl flex flex-col gap-1.5">
                       <div className="flex items-center justify-between">
                         <label className="text-xs font-extrabold text-amber-950 flex items-center gap-1.5">
                           <FileText className="w-3.5 h-3.5 text-amber-700" />
@@ -1251,7 +1252,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                     </div>
 
                     {/* Commercial Estimate PI Checkbox */}
-                    <div className="h-full p-3 bg-blue-50/80 border border-blue-200 rounded-2xl flex flex-col gap-2 shadow-2xs">
+                    <div data-theme-surface-level="3" className="h-full p-3 bg-blue-50/80 border border-blue-200 rounded-2xl flex flex-col gap-2 shadow-2xs">
                       <label className="flex items-center gap-2.5 cursor-pointer">
                         <input
                           type="checkbox"

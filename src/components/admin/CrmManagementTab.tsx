@@ -2667,12 +2667,12 @@ export const CrmManagementTab: React.FC = () => {
       {/* 6. ACTIVE SESSIONS MONITOR MODULE */}
       {subTab === 'sessions' && (
         <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900 text-white p-4 sm:p-5 rounded-2xl shadow-md border border-slate-800">
+          <div data-theme-surface-level="3" data-theme-crm-sessions className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900 text-white p-4 sm:p-5 rounded-2xl shadow-md border border-slate-800">
             <div>
               <div className="flex items-center gap-2">
                 <Activity className="w-5 h-5 text-emerald-400 shrink-0" />
                 <h3 className="font-bold text-sm sm:text-base text-white">Active Sessions Monitor</h3>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                <span data-theme-status-badge className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                   READ-ONLY
                 </span>
               </div>

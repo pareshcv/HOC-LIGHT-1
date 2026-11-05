@@ -267,7 +267,7 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
                     <span className="truncate">{item.label}</span>
                   </div>
                   {item.badge !== undefined && (
-                    <span className={`operational-nav-badge ${
+                    <span data-theme-count-badge className={`operational-nav-badge ${
                       isActive ? 'bg-slate-950 text-amber-400' : 'bg-slate-800 text-slate-300'
                     }`}>
                       {item.badge}

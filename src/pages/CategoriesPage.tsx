@@ -48,7 +48,7 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({ setCurrentView, 
                   <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center font-bold">
                     <Layers className="w-6 h-6" />
                   </div>
-                  <span className="px-3 py-1 rounded-xl bg-slate-100 text-slate-700 font-extrabold text-xs">
+                  <span data-theme-count-badge className="px-3 py-1 rounded-xl bg-slate-100 text-slate-700 font-extrabold text-xs">
                     {catProducts.length} {catProducts.length === 1 ? 'Model' : 'Models'}
                   </span>
                 </div>
@@ -73,13 +73,13 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({ setCurrentView, 
                         <span
                           key={p.id}
                           onClick={() => onOpenProduct(p.slug)}
-                          className="px-2 py-0.5 rounded-md bg-slate-50 hover:bg-amber-50 hover:text-amber-900 border border-slate-200 text-slate-700 text-[11px] font-semibold cursor-pointer transition-colors"
+                          data-theme-chip className="px-2 py-0.5 rounded-md bg-slate-50 hover:bg-amber-50 hover:text-amber-900 border border-slate-200 text-slate-700 text-[11px] font-semibold cursor-pointer transition-colors"
                         >
                           {p.modelNumber}
                         </span>
                       ))}
                       {catProducts.length > 4 && (
-                        <span className="px-2 py-0.5 rounded-md bg-slate-50 text-slate-400 text-[11px]">
+                        <span data-theme-chip className="px-2 py-0.5 rounded-md bg-slate-50 text-slate-400 text-[11px]">
                           +{catProducts.length - 4} more
                         </span>
                       )}
