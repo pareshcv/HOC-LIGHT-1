@@ -53,7 +53,7 @@ const normalizeCallOutcome = (outcome?: string) => {
   return (CALL_OUTCOME_OPTIONS as readonly string[]).includes(normalized) ? normalized : 'Other';
 };
 
-const activityPartyKey = (row: any) => row.customerId ? `customer:${String(row.customerId)}` : row.mobileNumber ? `mobile:${String(row.mobileNumber).replace(/\D/g, '').slice(-10)}` : `name:${String(row.shopName || '').trim().toLowerCase().replace(/\s+/g, ' ')}`;
+const activityPartyKey = (row: any) => { const mobile = String(row.mobileNumber || '').replace(/\D/g, '').slice(-10); if (mobile.length >= 7) return `mobile:${mobile}`; const name=String(row.shopName||'').trim().toLowerCase().replace(/\s+/g,' '); if(name)return `name:${name}`; if(row.customerId)return `customer:${String(row.customerId)}`; if(row.id)return `record:${String(row.id)}`; return 'party:unknown'; };
 
 const isConnectedCallOutcome = (outcome?: string) =>
   ['Interested', 'Not Interested', 'Callback Requested'].includes(normalizeCallOutcome(outcome));
@@ -402,7 +402,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
             <button type="button" onClick={() => { setCallForm(createCallForm()); setEditingCallId(null); setShowCallModal(true); }} className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-sky-700 px-3 py-1.5 text-xs font-bold text-white"><Plus className="h-3.5 w-3.5" /> Log Call</button>
           </div>
           <div className="overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full min-w-[1510px] table-fixed border-collapse text-left text-xs">
+            <table className="w-full min-w-[1640px] table-fixed border-collapse text-left text-xs">
               <colgroup>
                 <col className="w-[220px]" />
                 <col className="w-[145px]" />
@@ -412,7 +412,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                 <col className="w-[180px]" />
                 <col className="w-[180px]" />
                 <col className="w-[130px]" />
-                <col className="w-[200px]" />
+                <col className="w-[330px]" />
               </colgroup>
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-100 text-slate-700">
@@ -466,7 +466,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
             <button onClick={() => setShowVisitModal(true)} className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-violet-600 px-3 py-1.5 text-xs font-bold text-white"><Plus className="h-3.5 w-3.5" /> Log Visit</button>
           </div>
           <div className="overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full min-w-[1600px] table-fixed border-collapse text-left text-xs">
+            <table className="w-full min-w-[1870px] table-fixed border-collapse text-left text-xs">
               <colgroup>
                 <col className="w-[175px]" />
                 <col className="w-[135px]" />
@@ -477,7 +477,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                 <col className="w-[220px]" />
                 <col className="w-[130px]" />
                 <col className="w-[180px]" />
-                <col className="w-[130px]" />
+                <col className="w-[400px]" />
               </colgroup>
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-100 text-slate-700">
@@ -505,7 +505,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                   <td className="whitespace-nowrap px-3 py-3 text-slate-600"><span className="block max-w-[115px] truncate" title={v.userName || '—'}>{v.userName || '—'}</span></td>
                   <td className="whitespace-nowrap px-3 py-3 text-slate-500">{new Date(v.timestamp).toLocaleString('en-IN')}</td>
                   <td className="whitespace-nowrap px-3 py-3"><div className="flex items-center gap-1">
-                    <details className="relative"><summary className="cursor-pointer list-none rounded-lg border border-slate-300 px-2 py-2 font-bold text-slate-700">Timeline ({visits.filter(row=>activityPartyKey(row)===activityPartyKey(v)).length})</summary><div className="absolute right-0 z-30 mt-1 max-h-72 w-80 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-xl">{visits.filter(row=>activityPartyKey(row)===activityPartyKey(v)).sort((a,b)=>new Date(b.timestamp||0).getTime()-new Date(a.timestamp||0).getTime()).map(row=><article key={row.id} className="border-b border-slate-100 p-2 last:border-0"><div className="font-bold">{row.purpose||'Shop Visit'} · {row.response||'—'}</div><div className="text-slate-500">{new Date(row.timestamp).toLocaleString('en-IN')}</div>{row.notes&&<div className="mt-1">{row.notes}</div>}</article>)}</div></details>
+                    <details className="relative"><summary className="cursor-pointer list-none rounded-lg border border-slate-300 px-2 py-2 font-bold text-slate-700">Timeline ({visits.filter(row=>activityPartyKey(row)===activityPartyKey(v)).length})</summary><div className="absolute right-0 z-30 mt-1 max-h-72 w-80 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-xl">{visits.filter(row=>activityPartyKey(row)===activityPartyKey(v)).sort((a,b)=>new Date(b.timestamp||0).getTime()-new Date(a.timestamp||0).getTime()).map(row=><article key={row.id} className="border-b border-slate-100 p-2 last:border-0"><div className="font-bold">{row.purpose||'Shop Visit'} · {row.response||'—'}</div><div className="text-slate-500">{new Date(row.timestamp).toLocaleString('en-IN')}</div>{row.notes&&<div className="mt-1">{row.notes}</div>}{row.photoUrl&&<a href={row.photoUrl} target="_blank" rel="noreferrer" className="mt-1 inline-block text-blue-700 underline">Visit photo</a>}{row.gpsLocation?.mapUrl&&<a href={row.gpsLocation.mapUrl} target="_blank" rel="noreferrer" className="ml-3 inline-block text-blue-700 underline">Location</a>}</article>)}</div></details>
                     <button type="button" onClick={() => void deleteActivity('visits', v.id)} aria-label="Delete shop visit" className="rounded-lg p-2 text-rose-700 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
                     {v.photoUrl && <a href={v.photoUrl} target="_blank" rel="noreferrer" className="rounded-lg px-2 py-1 text-blue-700 underline">Photo</a>}
                     <button type="button" onClick={() => { setEditingVisitId(v.id); setVisitForm({ ...createVisitForm(), customerId: v.customerId || '', shopName: v.shopName || '', contactPerson: v.contactPerson || '', mobileNumber: v.mobileNumber || '', city: v.city || '', state: v.state || '', area: v.area || '', purpose: v.purpose || '', response: v.response || 'Positive', interestStatus: v.interestStatus || 'Interested', orderStatus: v.orderStatus || (v.response === 'Order Placed' ? 'Placed' : 'Not Placed'), nextVisitRequired: v.nextVisitRequired || 'No', conversationQuality: v.conversationQuality || 'Good', notes: v.notes || '', photoUrl: v.photoUrl || '', productInterestRows: splitInterestRows(v.productInterest), followUpDate: v.followUpDate || '', gpsLocation: v.gpsLocation || null }); setCameraError(''); setShowVisitModal(true); }} aria-label="Edit shop visit" className="rounded-lg p-2 text-blue-700 hover:bg-blue-50"><Pencil className="h-4 w-4" /></button>
@@ -573,31 +573,29 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {(analytics?.targets || []).filter((rep: any)=>reportRepId==='all'||rep.id===reportRepId).map((rep: any)=><article key={rep.id} data-theme-surface-level="3" className="space-y-3 rounded-xl border border-[var(--theme-surface-border-3)] bg-[var(--theme-surface-3)] p-3">
                 <div className="flex items-center justify-between gap-2"><div><h4 className="text-sm font-black text-[var(--theme-surface-heading-3)]">{rep.name}</h4><span className="text-[10px] text-[var(--theme-surface-muted-3)]">{formatReportMonth(analyticsMonth)}</span></div>{(isSalesHead || ['MAIN_ADMIN','ADMIN'].includes(currentUser?.role)) && <button type="button" onClick={()=>void handleUpdateTarget(rep.id,rep.targets)} className="rounded-lg bg-[var(--theme-button-secondary)] px-2.5 py-1.5 text-[10px] font-bold text-[var(--theme-button-secondary-text)]">Save targets</button>}</div>
-                <div className="space-y-2">{([['calls','Calling'],['visits','Shop Visit'],['inquiries','Inquiry'],['orders','Completed Order'],['revenue','Monthly Revenue']] as const).map(([key,label])=>{const target=Number(rep.targets?.[key]||0);const achieved=Number(rep.achieved?.[key]||0);const pct=target>0?Math.round(achieved*100/target):achieved>0?100:0;return <div key={key}>
+                <div className="space-y-2">{([['calls','Calling'],['visits','Shop Visit'],['inquiries','Inquiry'],['orders','Completed Order'],['revenue','Monthly Revenue']] as const).filter(([key])=>Number(rep.targets?.[key]||0)>0).map(([key,label])=>{const target=Number(rep.targets?.[key]||0);const achieved=Number(rep.achieved?.[key]||0);const pct=target>0?Math.round(achieved*100/target):achieved>0?100:0;return <div key={key}>
                   <div className="mb-1 flex items-center justify-between gap-2 text-[11px]"><span className="font-semibold text-[var(--theme-surface-body-3)]">{label}</span><span className="font-bold tabular-nums text-[var(--theme-surface-heading-3)]">{key==='revenue'?`₹${achieved.toLocaleString('en-IN')} / ₹${target.toLocaleString('en-IN')}`:`${achieved.toLocaleString('en-IN')} / ${target.toLocaleString('en-IN')}`} <span className="text-[var(--theme-surface-muted-3)]">· {pct}%</span></span></div>
                   {(isSalesHead || ['MAIN_ADMIN','ADMIN'].includes(currentUser?.role))?<input aria-label={`${rep.name} ${label} monthly target`} type="number" min="0" value={targetDrafts[`${rep.id}:${key}`]??target} onChange={e=>setTargetDrafts(prev=>({...prev,[`${rep.id}:${key}`]:e.target.value}))} className="mb-1 w-full rounded border border-[var(--theme-input-border)] bg-[var(--theme-input)] px-2 py-1 text-xs text-[var(--theme-input-text)]"/>:null}
                   <div className="h-2 overflow-hidden rounded-full bg-[var(--theme-surface-4)]"><div className="h-full rounded-full bg-[var(--theme-link)] transition-all" style={{width:`${Math.max(0,Math.min(100,pct))}%`}}/></div>
                 </div>})}</div>
               </article>)}
             </div>
-            <div data-theme-surface-level="3" className="flex h-80 min-w-0 flex-col rounded-xl border border-[var(--theme-surface-border-3)] bg-[var(--theme-surface-3)] p-3">
+            {(() => { const selectedTargets=(analytics?.targets||[]).filter((r:any)=>reportRepId==='all'||r.id===reportRepId); const showCalls=selectedTargets.some((r:any)=>Number(r.targets?.calls||0)>0); const showVisits=selectedTargets.some((r:any)=>Number(r.targets?.visits||0)>0); if(!showCalls&&!showVisits)return null; return <div data-theme-surface-level="3" className="flex h-80 min-w-0 flex-col rounded-xl border border-[var(--theme-surface-border-3)] bg-[var(--theme-surface-3)] p-3">
               <h4 className="mb-2 shrink-0 text-xs font-black text-[var(--theme-surface-heading-3)]">Target vs Achievement by Representative</h4>
               <div className="min-h-0 flex-1">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={(analytics?.targets||[]).filter((r:any)=>reportRepId==='all'||r.id===reportRepId).map((r:any)=>({name:r.name,callsTarget:Number(r.targets?.calls||0),callsAchieved:Number(r.achieved?.calls||0),visitsTarget:Number(r.targets?.visits||0),visitsAchieved:Number(r.achieved?.visits||0)}))} margin={{top:12,right:12,left:8,bottom:8}} barCategoryGap="24%">
+                  <BarChart data={selectedTargets.map((r:any)=>({name:r.name,callsTarget:Number(r.targets?.calls||0)>0?Number(r.targets.calls):undefined,callsAchieved:Number(r.targets?.calls||0)>0?Number(r.achieved?.calls||0):undefined,visitsTarget:Number(r.targets?.visits||0)>0?Number(r.targets.visits):undefined,visitsAchieved:Number(r.targets?.visits||0)>0?Number(r.achieved?.visits||0):undefined}))} margin={{top:12,right:12,left:8,bottom:8}} barCategoryGap="24%">
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--theme-surface-border-3)"/>
                     <XAxis dataKey="name" interval={0} height={42} tick={{fontSize:10,fill:'var(--theme-surface-muted-3)'}}/>
                     <YAxis allowDecimals={false} domain={[0,'dataMax']} tick={{fontSize:10,fill:'var(--theme-surface-muted-3)'}} width={32}/>
                     <Tooltip cursor={false} contentStyle={{background:'var(--theme-surface-2)',borderColor:'var(--theme-surface-border-2)',color:'var(--theme-surface-text-2)',zIndex:20}}/>
                     <Legend verticalAlign="bottom" height={30} wrapperStyle={{fontSize:10,color:'var(--theme-surface-text-3)'}}/>
-                    <Bar dataKey="callsTarget" name="Call target" fill="var(--theme-link)" maxBarSize={24}/>
-                    <Bar dataKey="callsAchieved" name="Calls" fill="var(--theme-button-success)" maxBarSize={24}/>
-                    <Bar dataKey="visitsTarget" name="Visit target" fill="var(--theme-accent)" maxBarSize={24}/>
-                    <Bar dataKey="visitsAchieved" name="Visits" fill="var(--theme-button-info)" maxBarSize={24}/>
+                    {showCalls&&<><Bar dataKey="callsTarget" name="Call target" fill="var(--theme-link)" maxBarSize={24}/><Bar dataKey="callsAchieved" name="Calls" fill="var(--theme-button-success)" maxBarSize={24}/></>}
+                    {showVisits&&<><Bar dataKey="visitsTarget" name="Visit target" fill="var(--theme-accent)" maxBarSize={24}/><Bar dataKey="visitsAchieved" name="Visits" fill="var(--theme-button-info)" maxBarSize={24}/></>}
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-            </div>
+            </div>; })()}
           </section>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm">
