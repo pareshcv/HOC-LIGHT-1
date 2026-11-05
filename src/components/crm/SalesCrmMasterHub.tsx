@@ -86,7 +86,7 @@ const captureVisitMapPreview = async (latitude: number, longitude: number): Prom
     zoom: 16,
     interactive: false,
     attributionControl: false,
-    preserveDrawingBuffer: true,
+    canvasContextAttributes: { preserveDrawingBuffer: true },
     pixelRatio: 2
   });
   try {
