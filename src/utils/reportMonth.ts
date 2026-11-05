@@ -16,7 +16,7 @@ export const reportMonthOptions = (availableMonths: readonly (string | { month?:
   const months = availableMonths
     .map(item => typeof item === 'string' ? item : item.month || item.value || '')
     .filter(month => /^\d{4}-(?:0[1-9]|1[0-2])$/.test(month) && month <= currentMonth);
-  return [...new Set(months)].sort().reverse();
+  return [...new Set([currentMonth, ...months])].sort().reverse();
 };
 
 export const currentReportTheme = () => {
