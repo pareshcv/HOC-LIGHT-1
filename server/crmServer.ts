@@ -1805,7 +1805,7 @@ export async function authenticateToken(req: Request, res: Response, next: () =>
     ? authHeader.substring(7) 
     : ((req.headers['x-auth-token'] as string || req.query.token as string) || (req.baseUrl?.includes('uploads') ? String(req.headers.cookie || '').match(/(?:^|;\s*)hoc_media_token=([^;]+)/)?.[1] : undefined));
 
-  if (req.path === '/reports/pdf' && req.query.token) return res.status(400).json({ error: 'Use the Authorization header for report downloads.' });
+  if ((req.path === '/reports/pdf' || req.path === '/crm/reports/pdf') && req.query.token) return res.status(400).json({ error: 'Use the Authorization header for report downloads.' });
 
   const credentialLoginRoute = req.method === 'POST' && [
     '/auth/member-login',
@@ -14470,7 +14470,31 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
     const calls = db.crmCalls || [];
-    return res.json({ calls: calls.filter((c: any) => canAccessSalesRecord(db, user, c)) });
+    const findLinkedContact = (call: any) => {
+      const id = String(call.customerId || '');
+      const customer = (db.customers || []).find((row: any) => String(row.id) === id);
+      const contact = (db.crmContacts || []).find((row: any) => String(row.id) === id);
+      return { customer, contact };
+    };
+    const contactMobile = (value: any) => {
+      if (typeof value === 'string' || typeof value === 'number') return String(value).trim();
+      if (!value || typeof value !== 'object') return '';
+      return String(value.mobileNumber || value.mobile || value.phone || value.phoneNumber || value.number || '').trim();
+    };
+    const withContactDetails = (call: any) => {
+      const { customer, contact } = findLinkedContact(call);
+      const mobileNumber = String(call.mobileNumber || call.customerMobile || call.mobile || '').trim()
+        || String(contact?.mobileNumber || '').trim()
+        || String(customer?.mobile || customer?.mobileNumber || customer?.customerMobile || '').trim()
+        || contactMobile(customer?.contactPerson)
+        || contactMobile(contact?.contactPerson)
+        || String(customer?.contactPersonMobileNumber || customer?.contactPersonPhone || customer?.contactMobileNumber || '').trim();
+      const contactPerson = String(call.contactPerson || '').trim()
+        || contactMobile(customer?.contactPerson) && String(customer?.contactPerson?.name || customer?.contactPerson?.fullName || '').trim()
+        || String(contact?.contactPerson || customer?.contactPersonName || '').trim();
+      return { ...call, mobileNumber, contactPerson };
+    };
+    return res.json({ calls: calls.filter((c: any) => canAccessSalesRecord(db, user, c)).map(withContactDetails) });
   });
 
   router.post('/crm/calls', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
@@ -14960,7 +14984,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
   const isReportOrderComplete = (order: any) => ['completed', 'dispatched'].includes(String(order?.orderStatus || order?.status || order?.factoryStage || '').toLowerCase());
 
   // Month-scoped report payload shared by the overview, PDF and workbook exports.
-  router.get('/reports/data', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.get(['/reports/data', '/crm/reports/data'], requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
@@ -15002,7 +15026,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
   });
 
   // PDF Report Export
-  router.get('/reports/pdf', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+  router.get(['/reports/pdf', '/crm/reports/pdf'], requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     try {
       const db = ensureCrmDataInitialized(getDatabase());
       const reportType = String(req.query.type || 'summary');
