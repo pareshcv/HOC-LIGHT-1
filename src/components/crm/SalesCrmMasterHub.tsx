@@ -95,6 +95,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
   const [rescheduleDates, setRescheduleDates] = useState<Record<string, string>>({});
   const [targetDrafts, setTargetDrafts] = useState<Record<string, string>>({});
   const [analyticsMonth, setAnalyticsMonth] = useState(indianDateKey().slice(0, 7));
+  const [availableCrmMonths, setAvailableCrmMonths] = useState<string[]>([]);
   const [analytics, setAnalytics] = useDashboardSnapshotState<any>('sales-crm:analytics', null);
   const [reportRepId, setReportRepId] = useState('all');
   const [reportBusy, setReportBusy] = useState(false);
@@ -123,18 +124,20 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       const token = localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_customer_token') || '';
       const headers = { Authorization: `Bearer ${token}` };
 
-      const [cRes, vRes, fRes, aRes] = await Promise.all([
+      const [cRes, vRes, fRes, aRes, monthsRes] = await Promise.all([
         fetch('/api/crm/calls', { headers }),
         fetch('/api/crm/visits', { headers }),
         fetch('/api/crm/followups', { headers }),
-        fetch(`/api/crm/analytics?month=${analyticsMonth}`, { headers })
+        fetch(`/api/crm/analytics?month=${analyticsMonth}`, { headers }),
+        fetch('/api/crm/month-options?scope=crm', { headers })
       ]);
 
-      const [cData, vData, fData, aData] = await Promise.all([cRes.json(), vRes.json(), fRes.json(), aRes.json()]);
+      const [cData, vData, fData, aData, monthsData] = await Promise.all([cRes.json(), vRes.json(), fRes.json(), aRes.json(), monthsRes.json()]);
       if (cRes.ok) setCalls(cData.calls || []);
       if (vRes.ok) setVisits(vData.visits || []);
       if (fRes.ok) setFollowups(fData.followups || []);
       if (aRes.ok) setAnalytics(aData);
+      if (monthsRes.ok) setAvailableCrmMonths(reportMonthOptions(monthsData.months || []));
       const [customerRes, contactsRes] = await Promise.all([
         fetch('/api/crm/customer-360', { headers }),
         fetch('/api/crm/contacts', { headers })
@@ -154,6 +157,11 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
   useEffect(() => {
     void loadCrmData();
   }, [analyticsMonth]);
+
+  useEffect(() => {
+    const months = reportMonthOptions(availableCrmMonths);
+    if (months.length && !months.includes(analyticsMonth)) setAnalyticsMonth(months[0]);
+  }, [availableCrmMonths, analyticsMonth]);
 
   const handleCreateCall = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -532,7 +540,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
             <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
               <div><h3 className="text-base font-black text-[var(--theme-surface-heading-2)]">Monthly Sales Performance</h3><p className="text-xs text-[var(--theme-surface-muted-2)]">Targets and achievements for {analyticsMonth} · order achievement counts completed orders only.</p></div>
               <div className="flex flex-wrap items-center gap-2">
-                <label className="text-xs font-bold text-[var(--theme-surface-body-2)]">Month (IST)<select aria-label="Report month" value={analyticsMonth} onChange={e => { setAnalyticsMonth(e.target.value); setSelectedCallOutcome(null); }} className="ml-2 rounded-lg border border-[var(--theme-input-border)] bg-[var(--theme-input)] px-2 py-2 text-[var(--theme-input-text)]">{reportMonthOptions(analyticsMonth).map(month=><option key={month} value={month}>{formatReportMonth(month)}</option>)}</select></label>
+                <label className="text-xs font-bold text-[var(--theme-surface-body-2)]">Month (IST)<select aria-label="Report month" value={analyticsMonth} onChange={e => { setAnalyticsMonth(e.target.value); setSelectedCallOutcome(null); }} className="ml-2 rounded-lg border border-[var(--theme-input-border)] bg-[var(--theme-input)] px-2 py-2 text-[var(--theme-input-text)]">{(reportMonthOptions(availableCrmMonths).length ? reportMonthOptions(availableCrmMonths) : [analyticsMonth]).map(month=><option key={month} value={month}>{formatReportMonth(month)}</option>)}</select></label>
                 {currentUser?.role !== 'SALES_REPRESENTATIVE' && <label className="text-xs font-bold text-[var(--theme-surface-body-2)]">Representative<select aria-label="Report representative" value={reportRepId} onChange={e => setReportRepId(e.target.value)} className="ml-2 max-w-56 rounded-lg border border-[var(--theme-input-border)] bg-[var(--theme-input)] px-2 py-2 text-[var(--theme-input-text)]"><option value="all">All assigned representatives</option>{analytics?.targets?.map((rep: any)=><option key={rep.id} value={rep.id}>{rep.name}</option>)}</select></label>}
                 {(isSalesHead || ['MAIN_ADMIN','ADMIN'].includes(currentUser?.role)) && <><button type="button" disabled={reportBusy} onClick={()=>void downloadReport('pdf')} className="rounded-lg bg-[var(--theme-button)] px-3 py-2 text-xs font-bold text-[var(--theme-button-text)] disabled:opacity-60">{reportBusy?'Preparing…':'Download PDF'}</button><button type="button" disabled={reportBusy} onClick={()=>void downloadReport('xlsx')} className="rounded-lg bg-[var(--theme-button-success)] px-3 py-2 text-xs font-bold text-[var(--theme-button-success-text)] disabled:opacity-60">Download Excel</button></>}
               </div>
