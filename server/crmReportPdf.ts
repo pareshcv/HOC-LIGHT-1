@@ -31,8 +31,8 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
   const fontPath = ['dist/fonts/NotoSansGujarati.ttf', 'public/fonts/NotoSansGujarati.ttf'].map(p => path.resolve(p)).find(p => fs.existsSync(p));
   if (!fontPath) throw new Error('Gujarati report font is missing from the deployment package.');
   const font = await doc.embedFont(fs.readFileSync(fontPath), { subset: true });
-  const hocLogoPath = ['public/logos/hoc-light.jpg', 'dist/public/logos/hoc-light.jpg'].map(p => path.resolve(p)).find(p => fs.existsSync(p));
-  const lactoLogoPath = ['public/logos/lacto-enterprise.jpg', 'dist/public/logos/lacto-enterprise.jpg'].map(p => path.resolve(p)).find(p => fs.existsSync(p));
+  const hocLogoPath = ['public/logos/hoc-light.jpg', 'dist/logos/hoc-light.jpg'].map(p => path.resolve(p)).find(p => fs.existsSync(p));
+  const lactoLogoPath = ['public/logos/lacto-enterprise.jpg', 'dist/logos/lacto-enterprise.jpg'].map(p => path.resolve(p)).find(p => fs.existsSync(p));
   const hocLogo = hocLogoPath ? await doc.embedJpg(fs.readFileSync(hocLogoPath)) : null;
   const lactoLogo = lactoLogoPath ? await doc.embedJpg(fs.readFileSync(lactoLogoPath)) : null;
   const primary = hexColor(theme.primary, '172E4D');
