@@ -1,5 +1,6 @@
 import { indianDateKey, isClosedFollowup, matchesFollowupView } from '../../utils/followupUtils';
 import React, { useState, useEffect, useRef } from 'react';
+import maplibregl from 'maplibre-gl';
 import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
 import { 
   Phone, 
@@ -73,6 +74,48 @@ const createVisitForm = () => ({
   productInterestRows: [''], followUpDate: '',
   gpsLocation: null as null | { latitude: number; longitude: number; accuracy: number; altitude: number | null; altitudeAccuracy: number | null; capturedAt: string; mapUrl: string }
 });
+
+const captureVisitMapPreview = async (latitude: number, longitude: number): Promise<string> => {
+  const container = document.createElement('div');
+  container.style.cssText = 'position:fixed;left:-10000px;top:0;width:640px;height:640px;opacity:0.01;pointer-events:none;';
+  document.body.appendChild(container);
+  const map = new maplibregl.Map({
+    container,
+    style: 'https://tiles.openfreemap.org/styles/positron',
+    center: [longitude, latitude],
+    zoom: 16,
+    interactive: false,
+    attributionControl: false,
+    preserveDrawingBuffer: true,
+    pixelRatio: 2
+  });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timeout = window.setTimeout(() => reject(new Error('The free map preview took too long to load. Please retry.')), 20000);
+      map.once('load', () => {
+        map.addSource('visit-location', {
+          type: 'geojson',
+          data: { type: 'Feature', geometry: { type: 'Point', coordinates: [longitude, latitude] }, properties: {} }
+        });
+        map.addLayer({
+          id: 'visit-location-pin',
+          type: 'circle',
+          source: 'visit-location',
+          paint: { 'circle-radius': 9, 'circle-color': '#dc2626', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 }
+        });
+        map.once('idle', () => { window.clearTimeout(timeout); resolve(); });
+      });
+      map.once('error', (event: any) => {
+        window.clearTimeout(timeout);
+        reject(event?.error || new Error('The free map preview could not be rendered.'));
+      });
+    });
+    return map.getCanvas().toDataURL('image/jpeg', 0.92);
+  } finally {
+    map.remove();
+    container.remove();
+  }
+};
 
 export interface SalesCrmMasterHubProps {
   currentUser: any;
@@ -213,18 +256,12 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
     setCameraError('Capturing the photo and map snapshot…');
     gps.capturedAt = new Date().toISOString();
     try {
-      const token = localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_customer_token') || '';
-      const params = new URLSearchParams({ lat: String(gps.latitude), lng: String(gps.longitude) });
-      const mapResponse = await fetch(`/api/crm/visit-map-snapshot?${params.toString()}`, { headers: { Authorization: `Bearer ${token}` } });
-      const mapData = await mapResponse.json();
-      if (!mapResponse.ok || typeof mapData.mapPreviewUrl !== 'string' || !mapData.mapPreviewUrl.startsWith('data:image/')) {
-        throw new Error(mapData.error || 'A static map snapshot could not be loaded. Please retry.');
-      }
+      const mapPreviewUrl = await captureVisitMapPreview(gps.latitude, gps.longitude);
       const mapImage = new Image();
       const mapLoaded = await new Promise<boolean>(resolve => {
         mapImage.onload = () => resolve(true);
         mapImage.onerror = () => resolve(false);
-        mapImage.src = mapData.mapPreviewUrl;
+        mapImage.src = mapPreviewUrl;
       });
       if (!mapLoaded) throw new Error('The map snapshot image could not be decoded. Please retry.');
 
@@ -271,9 +308,13 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       visibleLines.forEach((line, index) => ctx.fillText(line, 14, stampTop + titleFontSize + 16 + lineHeight * (index + 1), maxTextWidth));
       const mapX = canvas.width - mapSide - 12;
       const mapY = stampTop + (stampHeight - mapSide) / 2;
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(mapX - 3, mapY - 3, mapSide + 6, mapSide + 6);
       ctx.drawImage(mapImage, mapX, mapY, mapSide, mapSide);
+      const attributionHeight = Math.max(16, Math.round(mapSide * 0.1));
+      ctx.fillStyle = 'rgba(5, 18, 38, 0.82)';
+      ctx.fillRect(mapX, mapY + mapSide - attributionHeight, mapSide, attributionHeight);
+      ctx.fillStyle = '#fff';
+      ctx.font = `500 ${Math.max(6, Math.round(mapSide * 0.035))}px sans-serif`;
+      ctx.fillText('OpenFreeMap © OpenMapTiles Data from OpenStreetMap', mapX + 4, mapY + mapSide - 4, mapSide - 8);
       setVisitForm(prev => ({ ...prev, gpsLocation: { ...gps }, photoUrl: canvas.toDataURL('image/jpeg', 0.82) }));
       setCameraError('');
       stopVisitCamera();
