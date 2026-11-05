@@ -118,7 +118,7 @@ const captureVisitMapPreview = async (latitude: number, longitude: number): Prom
     container,
     style: 'https://tiles.openfreemap.org/styles/positron',
     center: [longitude, latitude],
-    zoom: 16,
+    zoom: 17,
     interactive: false,
     attributionControl: false,
     canvasContextAttributes: { preserveDrawingBuffer: true },
@@ -302,23 +302,24 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       canvas.width = Math.round(video.videoWidth * scale); canvas.height = Math.round(video.videoHeight * scale);
       const ctx = canvas.getContext('2d'); if (!ctx) { setCameraError('Could not prepare the stamped photo.'); return; }
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const stampHeight = Math.max(144, Math.round(canvas.height * 0.32));
+      const stampHeight = Math.max(120, Math.round(canvas.height * 0.25));
       ctx.fillStyle = 'rgba(5, 18, 38, 0.88)'; ctx.fillRect(0, canvas.height - stampHeight, canvas.width, stampHeight);
       ctx.fillStyle = '#fff';
-      const fontSize = Math.max(16, Math.min(44, Math.round(canvas.width * 0.034)));
+      const fontSize = Math.max(11, Math.min(32, Math.round(canvas.width * 0.028), Math.round(stampHeight * 0.09)));
       ctx.font = `600 ${fontSize}px sans-serif`;
-      const time = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(new Date(capturedGps.capturedAt));
+      const capturedDate = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date(capturedGps.capturedAt));
+      const capturedTime = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).format(new Date(capturedGps.capturedAt));
       const altitudeText = gps.altitude == null ? 'ALT unavailable' : `ALT ${gps.altitude.toFixed(1)}m${gps.altitudeAccuracy == null ? '' : ` ±${gps.altitudeAccuracy.toFixed(1)}m`}`;
       const details = [
         `SHOP · ${visitForm.shopName.trim() || 'Shop name not entered'}`,
-        `DATE & TIME · ${time} IST`,
-        ...(nearbyLocation ? [`NEARBY LOCATION · ${nearbyLocation}`] : []),
+        `${capturedDate} · ${capturedTime} IST`,
+        ...(nearbyLocation ? [`Nearby · ${nearbyLocation}`] : []),
         `LAT ${capturedGps.latitude.toFixed(6)} · LON ${capturedGps.longitude.toFixed(6)}`,
         `${altitudeText} · GPS ACC ±${Math.round(capturedGps.accuracy)}m`
       ];
-      const mapSide = Math.min(stampHeight - 16, Math.round(canvas.width * 0.43));
+      const mapSide = Math.min(stampHeight - 16, Math.round(canvas.width * 0.4));
       const maxTextWidth = Math.max(96, canvas.width - mapSide - 36);
-      const lineHeight = Math.max(18, Math.round(fontSize * 1.35));
+      const lineHeight = Math.max(13, Math.round(fontSize * 1.2));
       const stampLines = details.flatMap(detail => {
         const words = detail.split(/\s+/); const wrapped: string[] = []; let line = '';
         for (const word of words) {
@@ -329,7 +330,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
         return wrapped;
       });
       const title = 'HOC LIGHT · SALES VISIT';
-      const titleFontSize = Math.max(fontSize + 4, Math.min(56, Math.round(canvas.width * 0.043)));
+      const titleFontSize = Math.max(fontSize + 2, Math.min(40, Math.round(stampHeight * 0.13)));
       const stampTop = canvas.height - stampHeight;
       ctx.font = `700 ${titleFontSize}px sans-serif`;
       ctx.fillStyle = '#f4c451';
@@ -337,7 +338,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
 
       ctx.font = `600 ${fontSize}px sans-serif`;
       ctx.fillStyle = '#fff';
-      const maxLines = Math.max(1, Math.floor((stampHeight - titleFontSize - 22) / lineHeight));
+      const maxLines = Math.max(1, Math.floor((stampHeight - titleFontSize - 18) / lineHeight));
       const visibleLines = stampLines.slice(0, maxLines);
       visibleLines.forEach((line, index) => ctx.fillText(line, 14, stampTop + titleFontSize + 16 + lineHeight * (index + 1), maxTextWidth));
       const mapX = canvas.width - mapSide - 12;
@@ -886,7 +887,6 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                 {visitForm.photoUrl && <div className="mx-auto w-fit max-w-full overflow-hidden rounded-lg">
                   <img src={visitForm.photoUrl} alt="Single JPEG shop visit selfie with visit details and a static map snapshot embedded in the image" className="block max-h-64 max-w-full w-auto" />
                 </div>}
-                {visitForm.gpsLocation?.mapUrl && <a href={visitForm.gpsLocation.mapUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-xs font-bold text-blue-700 underline">Open captured location in Google Maps</a>}
                 {!visitForm.photoUrl && !cameraReady && <button type="button" onClick={() => void startVisitCamera()} className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-sm hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"><Camera className="h-4 w-4" /> Attach Selfie</button>}
                 {cameraReady && !visitForm.photoUrl && <button type="button" onClick={captureVisitPhoto} className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-sm hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"><Camera className="h-4 w-4" /> Capture & Attach Selfie</button>}
                 {(visitForm.gpsLocation || visitForm.photoUrl) && <div className="flex items-center justify-between gap-3 pt-1">
