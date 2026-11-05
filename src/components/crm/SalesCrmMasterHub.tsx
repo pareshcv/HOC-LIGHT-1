@@ -444,6 +444,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                         <button type="button" onClick={() => { setCallForm({...createCallForm(),customerId:c.customerId||'',shopName:c.shopName||'',mobileNumber:c.mobileNumber||''});setEditingCallId(null);setShowCallModal(true); }} className="rounded px-3 py-2 text-left hover:bg-slate-100">Log call</button>
                         <button type="button" onClick={() => { setVisitForm({...createVisitForm(),customerId:c.customerId||'',shopName:c.shopName||'',contactPerson:c.contactPerson||'',mobileNumber:c.mobileNumber||''});setEditingVisitId(null);setShowVisitModal(true); }} className="rounded px-3 py-2 text-left hover:bg-slate-100">Log visit</button>
                         <button type="button" onClick={() => { setFollowupForm({customerId:c.customerId||'',shopName:c.shopName||'',title:'Follow-up',dueDate:indianDateKey(),type:'call',description:''});setShowFollowupModal(true); }} className="rounded px-3 py-2 text-left hover:bg-slate-100">Schedule follow-up</button>
+                        <button type="button" onClick={() => { setFollowupForm({customerId:c.customerId||'',shopName:c.shopName||'',title:'Instruction',dueDate:indianDateKey(),type:'instruction',description:''});setShowFollowupModal(true); }} className="rounded px-3 py-2 text-left hover:bg-slate-100">Add instruction</button>
                       </div>
                     </details>
                   </div></td>
@@ -510,6 +511,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                         <button type="button" onClick={() => { setCallForm({...createCallForm(),customerId:v.customerId||'',shopName:v.shopName||'',mobileNumber:v.mobileNumber||''});setEditingCallId(null);setShowCallModal(true); }} className="rounded px-3 py-2 text-left hover:bg-slate-100">Log call</button>
                         <button type="button" onClick={() => { setVisitForm({...createVisitForm(),customerId:v.customerId||'',shopName:v.shopName||'',contactPerson:v.contactPerson||'',mobileNumber:v.mobileNumber||''});setEditingVisitId(null);setShowVisitModal(true); }} className="rounded px-3 py-2 text-left hover:bg-slate-100">Log visit</button>
                         <button type="button" onClick={() => { setFollowupForm({customerId:v.customerId||'',shopName:v.shopName||'',title:'Follow-up',dueDate:indianDateKey(),type:'visit',description:''});setShowFollowupModal(true); }} className="rounded px-3 py-2 text-left hover:bg-slate-100">Schedule follow-up</button>
+                        <button type="button" onClick={() => { setFollowupForm({customerId:v.customerId||'',shopName:v.shopName||'',title:'Instruction',dueDate:indianDateKey(),type:'instruction',description:''});setShowFollowupModal(true); }} className="rounded px-3 py-2 text-left hover:bg-slate-100">Add instruction</button>
                       </div>
                     </details>
                   </div></td>
