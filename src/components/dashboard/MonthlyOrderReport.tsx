@@ -58,7 +58,7 @@ export const MonthlyOrderReport: React.FC<{ salesRepId?: string; onOpenOrder?: (
           .sort((a: MonthCount, b: MonthCount) => b.month.localeCompare(a.month));
         setMonths(recentMonths);
         const firstCompleted = recentMonths.find((item: MonthCount) => Number(item.completedCount || 0) > 0);
-        setSelectedMonthKey(current => current || firstCompleted?.month || '');
+        setSelectedMonthKey(current => recentMonths.some((item: MonthCount) => item.month === current) ? current : firstCompleted?.month || '');
       })
       .catch(() => { if (active) setMonths([]); });
     return () => { active = false; };
