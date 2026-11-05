@@ -548,9 +548,23 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                 </div>})}</div>
               </article>)}
             </div>
-            <div data-theme-surface-level="3" className="h-72 rounded-xl border border-[var(--theme-surface-border-3)] bg-[var(--theme-surface-3)] p-3">
-              <h4 className="mb-2 text-xs font-black text-[var(--theme-surface-heading-3)]">Target vs Achievement by Representative</h4>
-              <ResponsiveContainer width="100%" height="88%"><BarChart data={(analytics?.targets||[]).filter((r:any)=>reportRepId==='all'||r.id===reportRepId).map((r:any)=>({name:r.name,callsTarget:r.targets?.calls||0,callsAchieved:r.achieved?.calls||0,visitsTarget:r.targets?.visits||0,visitsAchieved:r.achieved?.visits||0,inquiriesTarget:r.targets?.inquiries||0,inquiriesAchieved:r.achieved?.inquiries||0,ordersTarget:r.targets?.orders||0,ordersAchieved:r.achieved?.orders||0}))} margin={{top:8,right:12,left:0,bottom:8}}><CartesianGrid strokeDasharray="3 3" stroke="var(--theme-surface-border-3)"/><XAxis dataKey="name" tick={{fontSize:10,fill:'var(--theme-surface-muted-3)'}}/><YAxis tick={{fontSize:10,fill:'var(--theme-surface-muted-3)'}}/><Tooltip contentStyle={{background:'var(--theme-surface-2)',borderColor:'var(--theme-surface-border-2)',color:'var(--theme-surface-text-2)'}}/><Legend wrapperStyle={{fontSize:10,color:'var(--theme-surface-text-3)'}}/><Bar dataKey="callsTarget" name="Call target" fill="var(--theme-link)"/><Bar dataKey="callsAchieved" name="Calls" fill="var(--theme-button-success)"/><Bar dataKey="visitsTarget" name="Visit target" fill="var(--theme-accent)"/><Bar dataKey="visitsAchieved" name="Visits" fill="var(--theme-button-info)"/></BarChart></ResponsiveContainer>
+            <div data-theme-surface-level="3" className="flex h-80 min-w-0 flex-col rounded-xl border border-[var(--theme-surface-border-3)] bg-[var(--theme-surface-3)] p-3">
+              <h4 className="mb-2 shrink-0 text-xs font-black text-[var(--theme-surface-heading-3)]">Target vs Achievement by Representative</h4>
+              <div className="min-h-0 flex-1">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={(analytics?.targets||[]).filter((r:any)=>reportRepId==='all'||r.id===reportRepId).map((r:any)=>({name:r.name,callsTarget:Number(r.targets?.calls||0),callsAchieved:Number(r.achieved?.calls||0),visitsTarget:Number(r.targets?.visits||0),visitsAchieved:Number(r.achieved?.visits||0)}))} margin={{top:12,right:12,left:8,bottom:8}} barCategoryGap="24%">
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--theme-surface-border-3)"/>
+                    <XAxis dataKey="name" interval={0} height={42} tick={{fontSize:10,fill:'var(--theme-surface-muted-3)'}}/>
+                    <YAxis allowDecimals={false} domain={[0,'dataMax']} tick={{fontSize:10,fill:'var(--theme-surface-muted-3)'}} width={32}/>
+                    <Tooltip cursor={false} contentStyle={{background:'var(--theme-surface-2)',borderColor:'var(--theme-surface-border-2)',color:'var(--theme-surface-text-2)',zIndex:20}}/>
+                    <Legend verticalAlign="bottom" height={30} wrapperStyle={{fontSize:10,color:'var(--theme-surface-text-3)'}}/>
+                    <Bar dataKey="callsTarget" name="Call target" fill="var(--theme-link)" maxBarSize={24}/>
+                    <Bar dataKey="callsAchieved" name="Calls" fill="var(--theme-button-success)" maxBarSize={24}/>
+                    <Bar dataKey="visitsTarget" name="Visit target" fill="var(--theme-accent)" maxBarSize={24}/>
+                    <Bar dataKey="visitsAchieved" name="Visits" fill="var(--theme-button-info)" maxBarSize={24}/>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           </section>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

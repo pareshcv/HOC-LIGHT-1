@@ -13,12 +13,11 @@ export const currentReportMonth = () => {
 
 export const reportMonthOptions = (selected?: string) => {
   const [year, month] = currentReportMonth().split('-').map(Number);
-  const months = Array.from({ length: 25 }, (_, index) => {
-    const date = new Date(Date.UTC(year, month - 1 - 12 + index, 1));
+  const months = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(Date.UTC(year, month - 1 - index, 1));
     return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
   });
-  if (selected && !months.includes(selected)) months.push(selected);
-  return months.sort().reverse();
+  return months;
 };
 
 export const currentReportTheme = () => {

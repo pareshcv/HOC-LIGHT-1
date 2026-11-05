@@ -420,6 +420,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [inquiryStageCounts, setInquiryStageCounts] = useState<Record<string, number>>({});
   const [allTimeInquiryStageCounts, setAllTimeInquiryStageCounts] = useState<Record<string, number>>({});
   const [monthlyOrderSummaries, setMonthlyOrderSummaries] = useState<Array<{ month: string; count: number; billedAmount: number; completedCount: number }>>([]);
+  const [monthlyCrmAnalytics, setMonthlyCrmAnalytics] = useState<any>(null);
   const [customerCursor, setCustomerCursor] = useState<string | null>(null);
   const [hasMoreCustomers, setHasMoreCustomers] = useState(false);
   const [loadingMoreCustomers, setLoadingMoreCustomers] = useState(false);
@@ -474,6 +475,16 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       .catch(() => { if (active) setMonthlyOrderSummaries([]); });
     return () => { active = false; };
   }, [salesRepUser?.id]);
+  useEffect(() => {
+    if (!salesRepUser?.id) return;
+    let active = true;
+    const query = new URLSearchParams({ month: selectedMonth, repId: salesRepUser.id });
+    fetch(`/api/crm/analytics?${query.toString()}`)
+      .then(response => response.ok ? response.json() : null)
+      .then(payload => { if (active) setMonthlyCrmAnalytics(payload); })
+      .catch(() => { if (active) setMonthlyCrmAnalytics(null); });
+    return () => { active = false; };
+  }, [salesRepUser?.id, selectedMonth]);
   const fullInquiryCount = Object.values(inquiryStageCounts).reduce((total, count) => total + count, 0);
   const allTimeInquiryCount = Object.values(allTimeInquiryStageCounts).reduce((total, count) => total + count, 0);
   const getFullInquiryStageCount = (stage: string) => stage === 'all' ? allTimeInquiryCount : (allTimeInquiryStageCounts[stage] ?? 0);
@@ -1574,6 +1585,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const inquiryTarget = salesRepUser.monthlyInquiryTarget ?? 50;
   const orderTarget = salesRepUser.monthlyOrderTarget ?? 20;
   const amountTarget = salesRepUser.monthlyAmountTarget ?? 500000;
+  const crmRepTarget = monthlyCrmAnalytics?.targets?.find((target: any) => String(target.id) === String(salesRepUser.id));
+  const callTarget = Number(crmRepTarget?.targets?.calls ?? salesRepUser.monthlyTarget ?? 30);
+  const visitTarget = Number(crmRepTarget?.targets?.visits ?? salesRepUser.monthlyVisitTarget ?? 0);
+  const callAchieved = Number(crmRepTarget?.achieved?.calls ?? 0);
+  const visitAchieved = Number(crmRepTarget?.achieved?.visits ?? 0);
 
   // Achievements in the chosen month - Strictly counted ONLY when final billing is completed by Accounts
   const inquiryAchieved = monthInquiries.length;
@@ -1586,6 +1602,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const inquiryProgress = Math.min(100, Math.round((inquiryAchieved / inquiryTarget) * 100)) || 0;
   const orderProgress = Math.min(100, Math.round((orderAchieved / orderTarget) * 100)) || 0;
   const amountProgress = Math.min(100, Math.round((amountAchieved / amountTarget) * 100)) || 0;
+  const callProgress = callTarget > 0 ? Math.min(100, Math.round(callAchieved * 100 / callTarget)) : callAchieved > 0 ? 100 : 0;
+  const visitProgress = visitTarget > 0 ? Math.min(100, Math.round(visitAchieved * 100 / visitTarget)) : visitAchieved > 0 ? 100 : 0;
 
   // Calculate Metrics
   const totalCustomers = customerTotalCount || customers.length;
@@ -2000,7 +2018,19 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               </div>
 
               {/* Targets Progress Cards Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {/* Call target */}
+                <div data-theme-surface-level="3" className="bg-white p-4 rounded-xl border border-slate-200 shadow-3xs space-y-3">
+                  <div className="flex items-center justify-between"><span className="text-xs font-bold text-slate-600 uppercase">📞 Monthly Calling Target</span><span className="text-xs font-mono font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">{callProgress}%</span></div>
+                  <div className="flex items-baseline justify-between"><div><div className="text-[10px] text-slate-400">Achieved / Target</div><div className="text-lg font-black text-slate-900">{callAchieved} / {callTarget} <span className="text-xs font-medium text-slate-400">Calls</span></div></div><div className="text-right"><div className="text-[10px] text-slate-400">Pending Goal</div><div className="text-sm font-bold text-amber-600">{Math.max(0, callTarget - callAchieved)} Remaining</div></div></div>
+                  <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden"><div className="bg-blue-600 h-2 rounded-full transition-all duration-500" style={{ width: `${callProgress}%` }} /></div>
+                </div>
+                {/* Shop visit target */}
+                <div data-theme-surface-level="3" className="bg-white p-4 rounded-xl border border-slate-200 shadow-3xs space-y-3">
+                  <div className="flex items-center justify-between"><span className="text-xs font-bold text-slate-600 uppercase">📍 Monthly Visit Target</span><span className="text-xs font-mono font-bold text-violet-600 bg-violet-50 px-2 py-0.5 rounded-full">{visitProgress}%</span></div>
+                  <div className="flex items-baseline justify-between"><div><div className="text-[10px] text-slate-400">Achieved / Target</div><div className="text-lg font-black text-slate-900">{visitAchieved} / {visitTarget} <span className="text-xs font-medium text-slate-400">Visits</span></div></div><div className="text-right"><div className="text-[10px] text-slate-400">Pending Goal</div><div className="text-sm font-bold text-amber-600">{Math.max(0, visitTarget - visitAchieved)} Remaining</div></div></div>
+                  <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden"><div className="bg-violet-600 h-2 rounded-full transition-all duration-500" style={{ width: `${visitProgress}%` }} /></div>
+                </div>
                 {/* 1. Inquiries Target */}
                 <div data-theme-surface-level="3" className="bg-white p-4 rounded-xl border border-slate-200 shadow-3xs space-y-3">
                   <div className="flex items-center justify-between">
