@@ -41,8 +41,8 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
   const inverseText = hexColor(theme.inverseText, 'FFFFFF');
   const pageSize: [number, number] = [595.28, 841.89];
   const left = 36;
-  const widths = [62, 104, 68, 68, 94, 66, 61];
-  const headers = ['Date / Time', 'Shop / Party', 'Contact', 'Mobile', 'Activity / Product', 'Status', 'Amount (Rs.)'];
+  const widths = [48, 38, 92, 62, 62, 104, 60, 57];
+  const headers = ['Date', 'Time', 'Shop / Party', 'Contact', 'Mobile', 'Activity / Product', 'Status', 'Amount (Rs.)'];
   let page: PDFPage;
   let y: number;
   const summaryRep = summary.find(line => line.startsWith('Representative:'))?.replace('Representative:', '').trim() || 'Sales Team';
@@ -57,7 +57,7 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
     target.drawText('LIGHT', { x: left + 2, y: 803, size: 5.5, font, color: primary });
     target.drawText('LACTO', { x: left + 38, y: 809, size: 10, font, color: inverseText });
     target.drawText('ENTERPRISE', { x: left + 38, y: 801, size: 6, font, color: inverseText });
-    if (!firstPage) target.drawText('MONTHLY SALES REPORT', { x: 420, y: 808, size: 8, font, color: inverseText });
+    if (firstPage) target.drawText('LACTO ENTERPRISE  ·  HOC LIGHT', { x: left + 80, y: 809, size: 11, font, color: inverseText });
   };
   const newPage = (firstPage = false) => {
     page = doc.addPage(pageSize);
@@ -96,7 +96,7 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
     return out.slice(0, 3);
   };
   newPage(true);
-  page.drawText('HOC Lighting · Lacto Enterprise', { x: left, y: 765, size: 15, font, color: inverseText });
+  page.drawText('Lacto Enterprise · HOC Light', { x: left, y: 765, size: 15, font, color: inverseText });
   page.drawText('Monthly Sales Activity Report', { x: left, y: 747, size: 9, font, color: inverseText });
   y = 765;
   page.drawText(summaryRep, { x: left, y, size: 17, font, color: primary });
@@ -107,52 +107,44 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
   summary.filter(line => !line.startsWith('Representative:') && !line.startsWith('Report Month:') && !line.startsWith('TARGET|')).forEach(line => drawLine(line, 8));
   const targetLines = summary.filter(value => value.startsWith('TARGET|'));
   for (const line of targetLines) {
-    const [, rep, metric, actualRaw, targetRaw] = line.split('|');
+    const [, , metric, actualRaw, targetRaw] = line.split('|');
     const actual = Number(actualRaw) || 0; const target = Number(targetRaw) || 0;
-    drawLine(`${rep} · ${metric.toUpperCase()}: ${metric.toLowerCase() === 'revenue' ? 'Rs. ' : ''}${actual.toLocaleString('en-IN')} / ${metric.toLowerCase() === 'revenue' ? 'Rs. ' : ''}${target.toLocaleString('en-IN')} · ${target ? Math.round(actual * 100 / target) : (actual ? 100 : 0)}% achieved`, 8, primary);
+    if (target <= 0) continue;
+    drawLine(`${metric.toUpperCase()}: ${metric.toLowerCase() === 'revenue' ? 'Rs. ' : ''}${actual.toLocaleString('en-IN')} / ${metric.toLowerCase() === 'revenue' ? 'Rs. ' : ''}${target.toLocaleString('en-IN')} · ${Math.min(100, Math.round(actual * 100 / target))}% achieved`, 8, primary);
   }
-  const chartGroups = [
-    { title: 'CALLS & VISITS', metrics: ['calls','visits'] },
-    { title: 'INQUIRIES & ORDERS', metrics: ['inquiries','orders'] },
-    { title: 'REVENUE', metrics: ['revenue'] }
-  ];
-  if (targetLines.length) {
-    if (y < 175) newPage();
-    chartGroups.forEach(group => {
-      const values = group.metrics.map(metric => {
-        const parts = targetLines.find(value => value.split('|')[2].toLowerCase() === metric);
-        return { metric, achieved: Number(parts?.split('|')[3]) || 0, target: Number(parts?.split('|')[4]) || 0 };
-      });
-      page.drawRectangle({ x: left, y: y - 39, width: 523, height: 38, color: card, borderColor: surface3, borderWidth: .5 });
-      page.drawText(group.title, { x: left + 6, y: y - 10, size: 7, font, color: primary });
-      values.forEach((entry, index) => {
-        const rowY = y - 21 - index * 9;
-        const label = entry.metric.toUpperCase();
-        page.drawText(label, { x: left + 7, y: rowY, size: 5.8, font, color: bodyText });
-        page.drawRectangle({ x: left + 93, y: rowY - 1, width: 320, height: 4, color: surface3 });
-        const ratio = entry.target > 0 ? Math.min(1, entry.achieved / entry.target) : (entry.achieved > 0 ? 1 : 0);
-        page.drawRectangle({ x: left + 93, y: rowY - 1, width: 320 * ratio, height: 4, color: primary });
-        page.drawText(`${entry.achieved.toLocaleString('en-IN')} / ${entry.target.toLocaleString('en-IN')}`, { x: left + 420, y: rowY - 1, size: 5.8, font, color: bodyText });
-      });
-      y -= 45;
+  const chartMetrics = targetLines.map(line => { const [, , metric, achievedRaw, targetRaw] = line.split('|'); return { metric, achieved: Number(achievedRaw)||0, target: Number(targetRaw)||0 }; }).filter(item=>item.target>0);
+  if (chartMetrics.length) {
+    if (y < 100 + chartMetrics.length * 38) newPage();
+    chartMetrics.forEach(entry => {
+      page.drawRectangle({ x:left, y:y-32, width:523, height:30, color:card, borderColor:surface3, borderWidth:.5 });
+      page.drawText(entry.metric.toUpperCase(), { x:left+6, y:y-12, size:7, font, color:primary });
+      const barX=left+100, barY=y-21, barWidth=270, scale=entry.target>0?Math.min(1,entry.achieved/entry.target):0;
+      page.drawRectangle({x:barX,y:barY,width:barWidth,height:5,color:rgb(37/255,99/255,235/255)});
+      page.drawRectangle({x:barX,y:barY,width:barWidth*scale,height:5,color:rgb(22/255,163/255,74/255)});
+      page.drawText(`${entry.achieved.toLocaleString('en-IN')} / ${entry.target.toLocaleString('en-IN')}`, { x:left+385,y:y-22,size:6.4,font,color:bodyText });
+      y-=35;
     });
+    y-=4;
   }
   if (detailed) for (const [title, rows] of Object.entries(groups)) {
     drawTableHeader(title, rows.length);
     let groupAmount = 0;
     rows.forEach((row: any, index: number) => {
       const amount = amountOf(row); groupAmount += amount;
-      const when = first(row, ['timestamp','createdAt','completedAt','completionDate','date','dueDate','orderDate']);
+      const rawWhen = first(row, ['timestamp','createdAt','completedAt','completionDate','date','dueDate','orderDate']);
+      const parsedWhen = rawWhen ? new Date(rawWhen) : null;
+      const whenDate = parsedWhen && !Number.isNaN(parsedWhen.getTime()) ? parsedWhen.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : rawWhen;
+      const whenTime = parsedWhen && !Number.isNaN(parsedWhen.getTime()) ? parsedWhen.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : '';
       const party = first(row, ['shopName','customerShopName','customerName','partyName','fullName','companyName']) || '—';
       const contact = first(row, ['contactPerson','visitorName','name','customerName']);
       const mobile = first(row, ['mobileNumber','customerMobile','mobile','phone','customerPhone']);
       const activity = first(row, ['productInterest','productName','modelNumber','purpose','title','description','stage','status']) || title;
       const status = first(row, ['outcome','response','interestStatus','orderStatus','status']);
-      const values = [when, party, contact, mobile, activity, status, amount ? amount.toLocaleString('en-IN') : ''];
+      const values = [whenDate, whenTime, party, contact, mobile, activity, status, amount ? amount.toLocaleString('en-IN') : ''];
       const lines = values.map((value, i) => wrapCell(clean(String(value || '—'), i === 1 ? 80 : 60), widths[i] - 7, 6.4));
       const lineCount = Math.max(1, ...lines.map(value => value.length));
       const rowHeight = lineCount * 8 + 5;
-      if (y - rowHeight < 55) { newPage(); drawTableHeader(title, rows.length); }
+      if (y - rowHeight < 55) newPage();
       page.drawRectangle({ x: left, y: y - rowHeight + 3, width: 523, height: rowHeight, color: index % 2 ? card : surface2, borderColor: surface3, borderWidth: .25 });
       let x = left + 4;
       lines.forEach((cellLines, col) => {
