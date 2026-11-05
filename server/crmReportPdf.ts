@@ -55,13 +55,11 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
   const drawBrand = (target: PDFPage, firstPage: boolean) => {
     target.drawRectangle({ x: 0, y: 0, width: pageSize[0], height: pageSize[1], color: surface });
     if (firstPage) {
-      const bandWidth = pageSize[0] * 0.5;
-      const bandX = (pageSize[0] - bandWidth) / 2;
-      const bandHeight = 79.89 * 0.6;
+      const bandHeight = 54;
       const bandBottom = pageSize[1] - bandHeight;
-      target.drawRectangle({ x: bandX, y: bandBottom, width: bandWidth, height: bandHeight, color: primary });
-      target.drawRectangle({ x: bandX, y: bandBottom - 2.4, width: bandWidth, height: 2.4, color: accent });
-      const tileSize = 36;
+      target.drawRectangle({ x: 0, y: bandBottom, width: pageSize[0], height: bandHeight, color: primary });
+      target.drawRectangle({ x: 0, y: bandBottom - 2.4, width: pageSize[0], height: 2.4, color: accent });
+      const tileSize = 38;
       const tileY = bandBottom + (bandHeight - tileSize) / 2;
       const drawLogoTile = (logo: typeof hocLogo, x: number) => {
         target.drawRectangle({ x, y: tileY, width: tileSize, height: tileSize, color: card, borderColor: accent, borderWidth: .5 });
@@ -70,17 +68,20 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
         const width = logo.width * scale, height = logo.height * scale;
         target.drawImage(logo, { x: x + (tileSize - width) / 2, y: tileY + (tileSize - height) / 2, width, height });
       };
-      drawLogoTile(hocLogo, bandX + 10);
-      drawLogoTile(lactoLogo, bandX + 50);
-      const titleX = bandX + 94;
-      target.drawText('LACTO ENTERPRISE  ·  HOC LIGHT', { x: titleX, y: bandBottom + 27, size: 9.5, font, color: inverseText });
-      target.drawText('Sales CRM Calling & Visit Report', { x: titleX, y: bandBottom + 12, size: 7.5, font, color: inverseText });
+      drawLogoTile(hocLogo, 12);
+      drawLogoTile(lactoLogo, 54);
+      const title = 'Lacto Enterprise · HOC Light';
+      const subtitle = 'Sales CRM Call, Visiting and Target Achievement Detail';
+      const titleWidth = font.widthOfTextAtSize(title, 17);
+      const subtitleWidth = font.widthOfTextAtSize(subtitle, 8.2);
+      target.drawText(title, { x: Math.max(112, (pageSize[0] - titleWidth) / 2), y: bandBottom + 29, size: 17, font, color: inverseText });
+      target.drawText(subtitle, { x: Math.max(112, (pageSize[0] - subtitleWidth) / 2), y: bandBottom + 12, size: 8.2, font, color: inverseText });
     }
   };
   const newPage = (firstPage = false) => {
     page = doc.addPage(pageSize);
     drawBrand(page, firstPage);
-    y = firstPage ? 770 : 805;
+    y = firstPage ? 772 : 805;
   };
   const drawLine = (text: string, size = 9, color = bodyText, maxWidth = 515) => {
     let line = '';
@@ -95,7 +96,7 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
     if (line) { if (y < 55) newPage(); page.drawText(line, { x: left, y, size, font, color }); y -= size + 5; }
   };
   const drawTableHeader = (title: string, count: number) => {
-    if (y < 120) newPage();
+    if (y < 78) newPage();
     page.drawText(`${title} · ${count} records`, { x: left, y, size: 11, font, color: primary });
     y -= 17;
     page.drawRectangle({ x: left, y: y - 3, width: 523, height: 18, color: primary });
@@ -129,21 +130,46 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
   }
   const chartMetrics = targetLines.map(line => { const [, , metric, achievedRaw, targetRaw] = line.split('|'); return { metric, achieved: Number(achievedRaw)||0, target: Number(targetRaw)||0 }; }).filter(item=>item.target>0);
   if (chartMetrics.length) {
-    if (y < 100 + chartMetrics.length * 38) newPage();
-    chartMetrics.forEach(entry => {
-      page.drawRectangle({ x:left, y:y-32, width:523, height:30, color:card, borderColor:surface3, borderWidth:.5 });
-      page.drawText(entry.metric.toUpperCase(), { x:left+6, y:y-12, size:7, font, color:primary });
-      const barX=left+100, barY=y-21, barWidth=270, scale=entry.target>0?Math.min(1,entry.achieved/entry.target):0;
-      page.drawRectangle({x:barX,y:barY,width:barWidth,height:5,color:rgb(37/255,99/255,235/255)});
-      page.drawRectangle({x:barX,y:barY,width:barWidth*scale,height:5,color:rgb(22/255,163/255,74/255)});
-      page.drawText(`${entry.achieved.toLocaleString('en-IN')} / ${entry.target.toLocaleString('en-IN')}`, { x:left+385,y:y-22,size:6.4,font,color:bodyText });
-      y-=35;
+    const cols = 2;
+    const gap = 9;
+    const cardWidth = (523 - gap) / 2;
+    const cardHeight = 78;
+    const rows = Math.ceil(chartMetrics.length / cols);
+    const chartBlockHeight = rows * (cardHeight + 7);
+    if (y - chartBlockHeight < 95) newPage();
+    chartMetrics.forEach((entry, index) => {
+      const col = index % cols;
+      const row = Math.floor(index / cols);
+      const x = left + col * (cardWidth + gap);
+      const top = y - row * (cardHeight + 7);
+      const bottom = top - cardHeight;
+      page.drawRectangle({ x, y: bottom, width: cardWidth, height: cardHeight, color: card, borderColor: surface3, borderWidth: .65 });
+      page.drawText(entry.metric.toUpperCase(), { x: x + 8, y: top - 13, size: 7.2, font, color: primary });
+      const maxValue = Math.max(entry.target, entry.achieved, 1);
+      const baseY = bottom + 21;
+      const maxBarHeight = 40;
+      const barWidth = 28;
+      const pairWidth = 64;
+      const centerX = x + cardWidth * .53;
+      const targetX = centerX - pairWidth / 2;
+      const achievedX = targetX + barWidth + 8;
+      const targetHeight = Math.max(1, entry.target / maxValue * maxBarHeight);
+      const achievedHeight = Math.max(entry.achieved > 0 ? 1 : 0, entry.achieved / maxValue * maxBarHeight);
+      page.drawRectangle({ x: targetX, y: baseY, width: barWidth, height: targetHeight, color: rgb(37/255,99/255,235/255) });
+      if (achievedHeight > 0) page.drawRectangle({ x: achievedX, y: baseY, width: barWidth, height: achievedHeight, color: rgb(22/255,163/255,74/255) });
+      page.drawLine({ start: { x: x + 12, y: baseY }, end: { x: x + cardWidth - 12, y: baseY }, thickness: .5, color: surface3 });
+      page.drawText('Target', { x: targetX - 2, y: bottom + 8, size: 5.8, font, color: bodyText });
+      page.drawText('Achieved', { x: achievedX - 5, y: bottom + 8, size: 5.8, font, color: bodyText });
+      const result = entry.metric.toLowerCase() === 'revenue'
+        ? `₹${entry.achieved.toLocaleString('en-IN')} / ₹${entry.target.toLocaleString('en-IN')}`
+        : `${entry.achieved.toLocaleString('en-IN')} / ${entry.target.toLocaleString('en-IN')}`;
+      page.drawText(result, { x: x + 8, y: top - 25, size: 6.2, font, color: bodyText, maxWidth: cardWidth - 16 });
     });
-    y-=4;
+    y -= chartBlockHeight + 8;
   }
   if (detailed) for (const [title, rows] of Object.entries(groups)) {
     if (!rows.length) continue;
-    newPage();
+    if (y < 82) newPage();
     drawTableHeader(title, rows.length);
     let groupAmount = 0;
     rows.forEach((row: any, index: number) => {
@@ -175,6 +201,69 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
     page.drawText(`TOTAL · ${rows.length} records`, { x: left + 5, y: y - 12, size: 7.5, font, color: primary });
     page.drawText(`Rs. ${groupAmount.toLocaleString('en-IN')}`, { x: left + 450, y: y - 12, size: 7.5, font, color: primary });
     y -= 28;
+  }
+  if (detailed) {
+    const visitRows = groups['Visits'] || [];
+    const visitsWithPhotos = visitRows
+      .filter((row: any) => typeof row?.photoUrl === 'string' && row.photoUrl.startsWith('data:image/'))
+      .slice()
+      .sort((a: any, b: any) => new Date(first(a, ['timestamp', 'createdAt', 'date']) || 0).getTime() - new Date(first(b, ['timestamp', 'createdAt', 'date']) || 0).getTime());
+    const cols = 5;
+    const gap = 5;
+    const tileWidth = (523 - gap * (cols - 1)) / cols;
+    const rowHeight = 132;
+    const galleryHeader = () => {
+      if (y < rowHeight + 40) newPage();
+      page.drawText(`Visit Photos · ${visitsWithPhotos.length} records`, { x: left, y, size: 11, font, color: primary });
+      y -= 18;
+    };
+    if (visitsWithPhotos.length) {
+      galleryHeader();
+      for (const [index, row] of visitsWithPhotos.entries()) {
+        const col = index % cols;
+        if (col === 0 && y - rowHeight < 48) {
+          newPage();
+          page.drawText('Visit Photos · continued', { x: left, y, size: 11, font, color: primary });
+          y -= 18;
+        }
+        const x = left + col * (tileWidth + gap);
+        const top = y;
+        page.drawRectangle({ x, y: top - rowHeight, width: tileWidth, height: rowHeight, color: card, borderColor: surface3, borderWidth: .5 });
+        const encoded = row.photoUrl.split(',')[1] || '';
+        try {
+          const bytes = Buffer.from(encoded, 'base64');
+          const photo = row.photoUrl.startsWith('data:image/png') ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+          const maxW = tileWidth - 8, maxH = 56;
+          const scale = Math.min(maxW / photo.width, maxH / photo.height);
+          const imageW = photo.width * scale, imageH = photo.height * scale;
+          const imageX = x + 4 + (maxW - imageW) / 2;
+          const imageY = top - imageH - 4;
+          page.drawImage(photo, { x: imageX, y: imageY, width: imageW, height: imageH });
+        } catch (error) {
+          page.drawText('Photo unavailable', { x: x + 6, y: top - 31, size: 6.2, font, color: bodyText });
+        }
+        page.drawText(`Visit ${String(index + 1).padStart(2, '0')}`, { x: x + 4, y: top - 66, size: 6.2, font, color: primary });
+        const time = first(row, ['timestamp', 'createdAt', 'date']);
+        const parsed = time ? new Date(time) : null;
+        const timeLabel = parsed && !Number.isNaN(parsed.getTime()) ? parsed.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : clean(time, 30);
+        const gps = row.gpsLocation || {};
+        const latitude = Number(gps.latitude), longitude = Number(gps.longitude);
+        const coordinates = Number.isFinite(latitude) && Number.isFinite(longitude) ? `${latitude.toFixed(5)}, ${longitude.toFixed(5)}` : 'GPS unavailable';
+        page.drawText(clean(timeLabel || 'Time unavailable', 28), { x: x + 4, y: top - 77, size: 5.4, font, color: bodyText, maxWidth: tileWidth - 8 });
+        page.drawText(coordinates, { x: x + 4, y: top - 88, size: 5.1, font, color: bodyText, maxWidth: tileWidth - 8 });
+        if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
+          page.drawRectangle({ x: x + 4, y: top - 122, width: tileWidth - 8, height: 25, color: surface2, borderColor: surface3, borderWidth: .3 });
+          page.drawLine({ start: { x: x + 8, y: top - 110 }, end: { x: x + tileWidth - 8, y: top - 110 }, thickness: .3, color: surface3 });
+          page.drawLine({ start: { x: x + tileWidth / 2, y: top - 100 }, end: { x: x + tileWidth / 2, y: top - 120 }, thickness: .3, color: surface3 });
+          page.drawCircle({ x: x + tileWidth / 2, y: top - 110, size: 3, color: primary });
+          const mapUrl = String(gps.mapUrl || `https://maps.google.com/?q=${latitude},${longitude}`);
+          page.drawText('GPS map · open', { x: x + 6, y: top - 119, size: 4.8, font, color: primary, maxWidth: tileWidth - 12, link: mapUrl } as any);
+        } else {
+          page.drawText('GPS map unavailable', { x: x + 5, y: top - 109, size: 5, font, color: bodyText });
+        }
+        if (col === cols - 1 || index === visitsWithPhotos.length - 1) y -= rowHeight + 6;
+      }
+    }
   }
   const pages = doc.getPages();
   pages.forEach((p, index) => { p.drawRectangle({ x: 0, y: 0, width: pageSize[0], height: 3, color: accent }); p.drawText(`HOC LIGHT · LACTO ENTERPRISE  ·  ${index + 1} / ${pages.length}`, { x: left, y: 22, size: 7, font, color: primary }); });

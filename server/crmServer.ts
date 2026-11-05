@@ -15153,10 +15153,10 @@ const oldName = order.responsibleMemberName || 'unassigned';
       const touchedCustomerIds = new Set([...calls, ...visits, ...monthlyFollowups, ...enquiries, ...completedOrders].map((row: any) => String(row.customerId || '')).filter(Boolean));
       const uniquePartyRows = (rows: any[]) => Array.from(new Map(rows.map((row: any) => [String(row.id || row.mobile || row.mobileNumber || row.shopName || row.fullName || '').replace(/\s+/g, ' ').trim().toLowerCase(), row])).values());
       const pdfBytes = await createCrmReportPdf(summaryLines, {
-        'Party Summary · New': uniquePartyRows(scopedCustomers.filter((c: any) => matchesMonth(c, ['createdAt', 'dateCreated']))).map(publicCustomer),
-        'Party Summary · Existing': uniquePartyRows(scopedCustomers.filter((c: any) => !matchesMonth(c, ['createdAt', 'dateCreated']) && touchedCustomerIds.has(String(c.id)))).map(publicCustomer),
         ...(reportMetricKeys.has('calls') ? { Calls: calls.map(publicCustomer) } : {}),
         ...(reportMetricKeys.has('visits') ? { Visits: visits.map(publicCustomer) } : {}),
+        'Party Summary · New': uniquePartyRows(scopedCustomers.filter((c: any) => matchesMonth(c, ['createdAt', 'dateCreated']))).map(publicCustomer),
+        'Party Summary · Existing': uniquePartyRows(scopedCustomers.filter((c: any) => !matchesMonth(c, ['createdAt', 'dateCreated']) && touchedCustomerIds.has(String(c.id)))).map(publicCustomer),
         ...(reportMetricKeys.has('inquiries') ? { Enquiries: enquiries.map(publicCustomer) } : {}),
         ...(reportMetricKeys.has('orders') ? { 'Completed Orders': completedOrders.map(publicCustomer) } : {})
       }, reportType !== 'summary', {
