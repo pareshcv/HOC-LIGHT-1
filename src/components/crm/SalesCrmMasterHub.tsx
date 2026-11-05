@@ -342,8 +342,10 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
         const data = await response.json();
         const fields = (rows: any[]) => rows.map((row: any) => [row.timestamp || row.createdAt || row.date || '', row.shopName || row.customerName || row.partyName || '', row.mobileNumber || row.customerMobile || row.mobile || '', row.title || row.productName || row.purpose || row.status || '', row.outcome || row.response || row.stage || row.orderStatus || '', row.totalAmount || row.grandTotal || row.amount || '', row.partyType || '', [row.notes || row.description || '',row.photoUrl ? `Visit photo: ${String(row.photoUrl).startsWith('data:')?'attached':row.photoUrl}` : '',row.gpsLocation?.mapUrl || ''].filter(Boolean).join(' · ')]);
         const overview = (analytics?.targets || []).filter((rep: any) => reportRepId === 'all' || rep.id === reportRepId).flatMap((rep: any) => ['calls','visits','inquiries','orders','revenue'].map((key: string) => [rep.name,key,rep.targets?.[key] || 0,rep.achieved?.[key] || 0,rep.pending?.[key] || 0,rep.targets?.[key] ? Math.min(100,Math.round((rep.achieved?.[key] || 0) * 100 / rep.targets[key])) : 0]));
+        const chartTargets = (analytics?.targets || []).filter((rep: any) => reportRepId === 'all' || rep.id === reportRepId).reduce((totals: any, rep: any) => { for (const key of ['calls','visits','inquiries','orders','revenue']) { totals[key].target += Number(rep.targets?.[key] || 0); totals[key].achieved += Number(rep.achieved?.[key] || 0); } return totals; }, { calls:{target:0,achieved:0},visits:{target:0,achieved:0},inquiries:{target:0,achieved:0},orders:{target:0,achieved:0},revenue:{target:0,achieved:0} });
         const workbook = buildXlsxWorkbook([
           { name: 'Overview', rows: [['Representative','Metric','Target','Achieved','Remaining','Completion %'], ...overview] },
+          { name: 'Chart Data', rows: [['Chart','Metric','Target','Achieved'], ['Calls & Visits','Calls',chartTargets.calls.target,chartTargets.calls.achieved], ['Calls & Visits','Visits',chartTargets.visits.target,chartTargets.visits.achieved], ['Inquiries & Orders','Inquiries',chartTargets.inquiries.target,chartTargets.inquiries.achieved], ['Inquiries & Orders','Orders',chartTargets.orders.target,chartTargets.orders.achieved], ['Revenue','Revenue',chartTargets.revenue.target,chartTargets.revenue.achieved]] },
           { name: 'Party Summary', rows: [['Party type','Shop / Party','Contact','Mobile','Created'], ...[...(data.partySummary?.newParties || []).map((x: any)=>['New',x.shopName||x.fullName||'',x.contactPerson||x.fullName||'',x.mobile||'',x.createdAt||'']), ...(data.partySummary?.existingParties || []).map((x: any)=>['Existing',x.shopName||x.fullName||'',x.contactPerson||x.fullName||'',x.mobile||'',x.createdAt||''])] ] },
           ...(['calls','visits','followups','inquiries','completedOrders','pendingInquiries','pendingOrders'] as const).map(key => ({ name: ({completedOrders:'Completed Orders',pendingInquiries:'Pending Inquiries',pendingOrders:'Pending Orders'} as any)[key] || key[0].toUpperCase()+key.slice(1), rows: [['Date / Time','Party','Contact','Activity / Item','Outcome / Status','Amount','Party Type','Notes'], ...fields(data[key] || [])] }))
         ], `HOC Sales Performance · ${formatReportMonth(analyticsMonth)}`, theme);
@@ -393,8 +395,9 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       {/* Sub-tab 1: Calling Register */}
       {activeSubTab === 'calls' && (
         <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-5 shadow-sm">
-          <div className="mb-4">
+          <div className="mb-4 flex items-center justify-between gap-3">
             <h3 className="text-sm font-black text-slate-900">Calling Register</h3>
+            <button type="button" onClick={() => { setCallForm(createCallForm()); setEditingCallId(null); setShowCallModal(true); }} className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-sky-700 px-3 py-1.5 text-xs font-bold text-white"><Plus className="h-3.5 w-3.5" /> Log Call</button>
           </div>
           <div className="overflow-x-auto rounded-xl border border-slate-200">
             <table className="w-full min-w-[1510px] table-fixed border-collapse text-left text-xs">
@@ -408,7 +411,6 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                 <col className="w-[180px]" />
                 <col className="w-[130px]" />
                 <col className="w-[200px]" />
-                <col className="w-[100px]" />
               </colgroup>
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-100 text-slate-700">
@@ -436,6 +438,15 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                   <td className="whitespace-nowrap px-3 py-3"><div className="flex items-center gap-1">
                     <button type="button" onClick={() => { setEditingCallId(c.id); setCallForm({ ...createCallForm(), customerId: c.customerId || '', shopName: c.shopName || '', mobileNumber: c.mobileNumber || '', city: c.city || '', state: c.state || '', purpose: c.purpose || '', outcome: normalizeCallOutcome(c.outcome), notes: c.notes || '', productInterestRows: splitInterestRows(c.productInterest), nextFollowUpDate: c.nextFollowUpDate || '' }); setShowCallModal(true); }} aria-label="Edit call" className="rounded-lg p-2 text-blue-700 hover:bg-blue-50"><Pencil className="h-4 w-4" /></button>
                     <button type="button" onClick={() => void deleteActivity('calls', c.id)} aria-label="Delete call" className="rounded-lg p-2 text-rose-700 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
+                    <details className="relative">
+                      <summary className="cursor-pointer list-none rounded-lg border border-slate-300 px-2 py-2 font-bold text-slate-700">+ Add</summary>
+                      <div className="absolute right-0 z-20 mt-1 grid min-w-36 gap-1 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+                        <button type="button" onClick={() => { setCallForm({...createCallForm(),customerId:c.customerId||'',shopName:c.shopName||'',mobileNumber:c.mobileNumber||''});setEditingCallId(null);setShowCallModal(true); }} className="rounded px-3 py-2 text-left hover:bg-slate-100">Log call</button>
+                        <button type="button" onClick={() => { setVisitForm({...createVisitForm(),customerId:c.customerId||'',shopName:c.shopName||'',contactPerson:c.contactPerson||'',mobileNumber:c.mobileNumber||''});setEditingVisitId(null);setShowVisitModal(true); }} className="rounded px-3 py-2 text-left hover:bg-slate-100">Log visit</button>
+                        <button type="button" onClick={() => { setFollowupForm({customerId:c.customerId||'',shopName:c.shopName||'',title:'Follow-up',dueDate:indianDateKey(),type:'call',description:''});setShowFollowupModal(true); }} className="rounded px-3 py-2 text-left hover:bg-slate-100">Schedule follow-up</button>
+                        <button type="button" onClick={() => { setFollowupForm({customerId:c.customerId||'',shopName:c.shopName||'',title:'Instruction',dueDate:indianDateKey(),type:'instruction',description:''});setShowFollowupModal(true); }} className="rounded px-3 py-2 text-left hover:bg-slate-100">Add instruction</button>
+                      </div>
+                    </details>
                   </div></td>
                 </tr>)}
               </tbody>
@@ -494,6 +505,15 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                     {v.photoUrl && <a href={v.photoUrl} target="_blank" rel="noreferrer" className="rounded-lg px-2 py-1 text-blue-700 underline">Photo</a>}
                     <button type="button" onClick={() => { setEditingVisitId(v.id); setVisitForm({ ...createVisitForm(), customerId: v.customerId || '', shopName: v.shopName || '', contactPerson: v.contactPerson || '', mobileNumber: v.mobileNumber || '', city: v.city || '', state: v.state || '', area: v.area || '', purpose: v.purpose || '', response: v.response || 'Positive', interestStatus: v.interestStatus || 'Interested', orderStatus: v.orderStatus || (v.response === 'Order Placed' ? 'Placed' : 'Not Placed'), nextVisitRequired: v.nextVisitRequired || 'No', conversationQuality: v.conversationQuality || 'Good', notes: v.notes || '', photoUrl: v.photoUrl || '', productInterestRows: splitInterestRows(v.productInterest), followUpDate: v.followUpDate || '', gpsLocation: v.gpsLocation || null }); setCameraError(''); setShowVisitModal(true); }} aria-label="Edit shop visit" className="rounded-lg p-2 text-blue-700 hover:bg-blue-50"><Pencil className="h-4 w-4" /></button>
                     <button type="button" onClick={() => void deleteActivity('visits', v.id)} aria-label="Delete shop visit" className="rounded-lg p-2 text-rose-700 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
+                    <details className="relative">
+                      <summary className="cursor-pointer list-none rounded-lg border border-slate-300 px-2 py-2 font-bold text-slate-700">+ Add</summary>
+                      <div className="absolute right-0 z-20 mt-1 grid min-w-36 gap-1 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+                        <button type="button" onClick={() => { setCallForm({...createCallForm(),customerId:v.customerId||'',shopName:v.shopName||'',mobileNumber:v.mobileNumber||''});setEditingCallId(null);setShowCallModal(true); }} className="rounded px-3 py-2 text-left hover:bg-slate-100">Log call</button>
+                        <button type="button" onClick={() => { setVisitForm({...createVisitForm(),customerId:v.customerId||'',shopName:v.shopName||'',contactPerson:v.contactPerson||'',mobileNumber:v.mobileNumber||''});setEditingVisitId(null);setShowVisitModal(true); }} className="rounded px-3 py-2 text-left hover:bg-slate-100">Log visit</button>
+                        <button type="button" onClick={() => { setFollowupForm({customerId:v.customerId||'',shopName:v.shopName||'',title:'Follow-up',dueDate:indianDateKey(),type:'visit',description:''});setShowFollowupModal(true); }} className="rounded px-3 py-2 text-left hover:bg-slate-100">Schedule follow-up</button>
+                        <button type="button" onClick={() => { setFollowupForm({customerId:v.customerId||'',shopName:v.shopName||'',title:'Instruction',dueDate:indianDateKey(),type:'instruction',description:''});setShowFollowupModal(true); }} className="rounded px-3 py-2 text-left hover:bg-slate-100">Add instruction</button>
+                      </div>
+                    </details>
                   </div></td>
                 </tr>)}
               </tbody>

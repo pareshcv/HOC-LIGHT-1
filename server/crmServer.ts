@@ -14472,29 +14472,59 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const calls = db.crmCalls || [];
     const findLinkedContact = (call: any) => {
       const id = String(call.customerId || '');
-      const customer: any = (db.customers || []).find((row: any) => String(row.id) === id);
-      const contact = (db.crmContacts || []).find((row: any) => String(row.id) === id);
+      const shopKey = String(call.shopName || '').trim().toLowerCase();
+      const customer: any = (db.customers || []).find((row: any) => String(row.id) === id)
+        || (shopKey ? (db.customers || []).find((row: any) => String(row.shopName || '').trim().toLowerCase() === shopKey) : undefined);
+      const contact = (db.crmContacts || []).find((row: any) => String(row.id) === id)
+        || (shopKey ? (db.crmContacts || []).find((row: any) => String(row.shopName || '').trim().toLowerCase() === shopKey) : undefined);
       return { customer, contact };
     };
-    const contactMobile = (value: any) => {
-      if (typeof value === 'string' || typeof value === 'number') { const text = String(value).trim(); const digits = text.replace(/\D/g, ''); return digits.length >= 10 && digits.length <= 13 ? text : ''; }
+    const contactMobile = (value: any): string => {
+      if (typeof value === 'string' || typeof value === 'number') {
+        const digits = String(value).replace(/\D/g, '');
+        return digits.length >= 10 && digits.length <= 13 ? digits : '';
+      }
       if (!value || typeof value !== 'object') return '';
-      return String(value.mobileNumber || value.mobile || value.phone || value.phoneNumber || value.number || '').trim();
+      return contactMobile(value.mobileNumber || value.mobile || value.phone || value.phoneNumber || value.number || value.contactNumber || '');
     };
     const withContactDetails = (call: any) => {
       const { customer, contact } = findLinkedContact(call);
       const mobileNumber = String(call.mobileNumber || call.customerMobile || call.mobile || '').trim()
-        || String(contact?.mobileNumber || '').trim()
+        || String(contact?.mobileNumber || contact?.mobile || contact?.phone || '').trim()
         || String(customer?.mobile || customer?.mobileNumber || customer?.customerMobile || '').trim()
         || contactMobile(customer?.contactPerson)
         || contactMobile(contact?.contactPerson)
-        || String(customer?.contactPersonMobileNumber || customer?.contactPersonPhone || customer?.contactMobileNumber || '').trim();
+        || contactMobile(customer?.contactPersonMobileNumber || customer?.contactPersonPhone || customer?.contactMobileNumber);
       const contactPerson = String(call.contactPerson || '').trim()
-        || contactMobile(customer?.contactPerson) && String(customer?.contactPerson?.name || customer?.contactPerson?.fullName || '').trim()
+        || String(customer?.contactPerson?.name || customer?.contactPerson?.fullName || contact?.contactPerson?.name || '').trim()
         || String(contact?.contactPerson || customer?.contactPersonName || '').trim();
       return { ...call, mobileNumber, contactPerson };
     };
-    return res.json({ calls: calls.filter((c: any) => canAccessSalesRecord(db, user, c)).map(withContactDetails) });
+    let legacyMobileMigrated = false;
+    const visibleCalls = calls.filter((c: any) => canAccessSalesRecord(db, user, c)).map((call: any) => {
+      const resolved = withContactDetails(call);
+      if (!String(call.mobileNumber || '').trim() && resolved.mobileNumber) {
+        call.mobileNumber = resolved.mobileNumber;
+        legacyMobileMigrated = true;
+      }
+      if (!String(call.contactPerson || '').trim() && resolved.contactPerson) call.contactPerson = resolved.contactPerson;
+      return resolved;
+    });
+    // Older enquiries used the contact-person field to store the phone number.
+    (db.enquiries || []).forEach((inquiry: any) => {
+      if (String(inquiry.phone || inquiry.customerMobile || inquiry.mobileNumber || '').trim()) return;
+      const legacyPhone = contactMobile(inquiry.contactPerson || inquiry.contact || inquiry.contactDetails);
+      if (legacyPhone) {
+        inquiry.phone = legacyPhone;
+        inquiry.customerMobile = legacyPhone;
+        legacyMobileMigrated = true;
+      }
+    });
+    if (legacyMobileMigrated) {
+      // Persist the one-time migration after the read response so the register stays responsive.
+      setTimeout(() => { try { saveDatabase(db); } catch (error) { console.error('[CRM mobile migration] Save failed:', error); } }, 0).unref?.();
+    }
+    return res.json({ calls: visibleCalls });
   });
 
   router.post('/crm/calls', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
@@ -14966,7 +14996,6 @@ const oldName = order.responsibleMemberName || 'unassigned';
         revenue: Number(values?.revenue ?? rep.monthlyAmountTarget ?? 0)
       };
     };
-    let savedAchievementSnapshot = false;
     const monthlyTargets = (db.salesReps || []).filter(r => canAccessSalesRecord(db, user, { userId: r.id }) && (targetUserId === 'all' || String(r.id) === targetUserId)).map(r => {
       const scopedCalls = monthlyCalls.filter((x: any) => String(x.userId) === String(r.id));
       const scopedVisits = monthlyVisits.filter((x: any) => String(x.userId) === String(r.id));
@@ -14978,14 +15007,10 @@ const oldName = order.responsibleMemberName || 'unassigned';
       const achievementSnapshots = (db as any).crmAchievementSnapshots || [];
       const snapshot = achievementSnapshots.find((t: any) => t.repId === r.id && t.month === month)?.achievement;
       const achieved = snapshot || calculated;
-      if (month < indianDateKey().slice(0, 7) && !snapshot) {
-        if (!(db as any).crmAchievementSnapshots) (db as any).crmAchievementSnapshots = [];
-        (db as any).crmAchievementSnapshots.push({ id: `snapshot-${month}-${r.id}`, repId: r.id, month, targets, achievement: calculated, snapshotAt: new Date().toISOString(), actorId: 'system-month-close' });
-        savedAchievementSnapshot = true;
-      }
+      // Analytics is a read endpoint: do not create/persist historical snapshots here.
+      // Existing snapshots remain authoritative; missing snapshots use the calculated source data.
       return { id: r.id, name: r.name, month, monthlyTarget: targets.calls, targets, achieved, pending: { calls: Math.max(0, targets.calls - achieved.calls), visits: Math.max(0, targets.visits - achieved.visits), inquiries: Math.max(0, targets.inquiries - achieved.inquiries), orders: Math.max(0, targets.orders - achieved.orders), revenue: Math.max(0, targets.revenue - achieved.revenue) } };
     });
-    if (savedAchievementSnapshot) saveDatabase(db);
     return res.json({
       month,
       monthly: { calls: monthlyCalls.length, visits: monthlyVisits.length, orders: monthlyOrders.length, bookedRevenue: monthlyOrders.reduce((sum: number, o: any) => sum + Number(o.totalAmount || o.grandTotal || o.amount || 0), 0) },
@@ -15116,7 +15141,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
         return (['calls','visits','inquiries','orders','revenue'] as const).map(key=>`TARGET|${rep.name}|${key}|${achieved[key]}|${targets[key]}`);
       });
       const summaryLines = [
-        `Representative: ${targetReps.length === 1 ? targetReps[0].name : 'Sales Team'}`,
+        `Representative: ${targetReps.length === 1 ? `${targetReps[0].name}${targetReps[0].mobile ? ` · ${targetReps[0].mobile}` : ''}` : 'Sales Team'}`,
         `Report Month: ${monthLabel}`,
         `Total Calls Logged: ${calls.length}`,
         `Total Shop Visits: ${visits.length}`,
