@@ -15141,7 +15141,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
         return (['calls','visits','inquiries','orders','revenue'] as const).map(key=>`TARGET|${rep.name}|${key}|${achieved[key]}|${targets[key]}`);
       });
       const summaryLines = [
-        `Representative: ${targetReps.length === 1 ? targetReps[0].name : 'Sales Team'}`,
+        `Representative: ${targetReps.length === 1 ? `${targetReps[0].name}${targetReps[0].mobile ? ` · ${targetReps[0].mobile}` : ''}` : 'Sales Team'}`,
         `Report Month: ${monthLabel}`,
         `Total Calls Logged: ${calls.length}`,
         `Total Shop Visits: ${visits.length}`,
