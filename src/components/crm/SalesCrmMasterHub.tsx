@@ -184,6 +184,8 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
   const [editingVisitId, setEditingVisitId] = useState<string | null>(null);
   const [cameraError, setCameraError] = useState('');
   const [cameraReady, setCameraReady] = useState(false);
+  const [photoProcessing, setPhotoProcessing] = useState(false);
+  const [capturedPreviewUrl, setCapturedPreviewUrl] = useState('');
   const cameraVideoRef = useRef<HTMLVideoElement>(null);
   const cameraStreamRef = useRef<MediaStream | null>(null);
   const [showVisitModal, setShowVisitModal] = useState(false);
@@ -254,6 +256,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
 
   const handleCreateVisit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (photoProcessing) { setError('Please wait while the captured photo and map preview are being prepared.'); return; }
     if (!editingVisitId && (!visitForm.photoUrl || !visitForm.gpsLocation)) { setError('Capture a live shop photo with location before saving this visit.'); return; }
     try {
       const token = localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_customer_token') || '';
@@ -261,7 +264,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Failed to save shop visit.');
       setSuccessMsg(editingVisitId ? 'Shop visit updated successfully.' : 'Shop visit logged successfully.');
       stopVisitCamera(); setShowVisitModal(false); setEditingVisitId(null);
-      setVisitForm(createVisitForm()); void loadCrmData();
+      setVisitForm(createVisitForm()); setCapturedPreviewUrl(''); setPhotoProcessing(false); void loadCrmData();
     } catch (err: any) { setError(err?.message || 'Failed to save shop visit.'); }
   };
 
@@ -284,8 +287,32 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
   const captureVisitPhoto = async () => {
     const video = cameraVideoRef.current; const gps = visitForm.gpsLocation;
     if (!video || !gps || video.videoWidth === 0) { setCameraError('Wait for the live camera and location to be ready.'); return; }
-    setCameraError('Capturing the photo and map snapshot…');
+
     const capturedGps = { ...gps, capturedAt: new Date().toISOString() };
+    const targetAspect = 3 / 4;
+    let sourceX = 0, sourceY = 0, sourceWidth = video.videoWidth, sourceHeight = video.videoHeight;
+    if (sourceWidth / sourceHeight > targetAspect) {
+      sourceWidth = sourceHeight * targetAspect;
+      sourceX = (video.videoWidth - sourceWidth) / 2;
+    } else {
+      sourceHeight = sourceWidth / targetAspect;
+      sourceY = (video.videoHeight - sourceHeight) / 2;
+    }
+    const scale = Math.min(1, 1920 / sourceHeight);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(sourceWidth * scale));
+    canvas.height = Math.max(1, Math.round(sourceHeight * scale));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) { setCameraError('Could not prepare the captured photo.'); return; }
+
+    // Freeze and show the selfie before any network request or map rendering begins.
+    ctx.drawImage(video, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, canvas.width, canvas.height);
+    setCapturedPreviewUrl(canvas.toDataURL('image/jpeg', 0.94));
+    setPhotoProcessing(true);
+    setCameraError('');
+    setVisitForm(prev => ({ ...prev, gpsLocation: capturedGps, photoUrl: '' }));
+    stopVisitCamera();
+
     try {
       const nearbyLocation = await lookupVisitNearbyLocation(capturedGps.latitude, capturedGps.longitude);
       setVisitForm(prev => ({ ...prev, nearbyLocation }));
@@ -298,15 +325,11 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       });
       if (!mapLoaded) throw new Error('The map snapshot image could not be decoded. Please retry.');
 
-      const canvas = document.createElement('canvas'); const scale = Math.min(1, 1920 / video.videoWidth);
-      canvas.width = Math.round(video.videoWidth * scale); canvas.height = Math.round(video.videoHeight * scale);
-      const ctx = canvas.getContext('2d'); if (!ctx) { setCameraError('Could not prepare the stamped photo.'); return; }
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const stampHeight = Math.max(120, Math.round(canvas.height * 0.25));
-      ctx.fillStyle = 'rgba(5, 18, 38, 0.88)'; ctx.fillRect(0, canvas.height - stampHeight, canvas.width, stampHeight);
-      ctx.fillStyle = '#fff';
-      const fontSize = Math.max(11, Math.min(32, Math.round(canvas.width * 0.028), Math.round(stampHeight * 0.09)));
-      ctx.font = `600 ${fontSize}px sans-serif`;
+      const stampHeight = Math.max(112, Math.round(canvas.height * 0.22));
+      const mapSide = Math.min(Math.round(stampHeight * 0.72), Math.round(canvas.width * 0.34));
+      const maxTextWidth = Math.max(96, canvas.width - mapSide - 36);
+      const fontSize = Math.max(14, Math.min(34, Math.round(canvas.width * 0.03), Math.round(stampHeight * 0.095)));
+      const lineHeight = Math.max(16, Math.round(fontSize * 1.35));
       const capturedDate = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date(capturedGps.capturedAt));
       const capturedTime = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).format(new Date(capturedGps.capturedAt));
       const altitudeText = gps.altitude == null ? 'ALT unavailable' : `ALT ${gps.altitude.toFixed(1)}m${gps.altitudeAccuracy == null ? '' : ` ±${gps.altitudeAccuracy.toFixed(1)}m`}`;
@@ -317,9 +340,6 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
         `LAT ${capturedGps.latitude.toFixed(6)} · LON ${capturedGps.longitude.toFixed(6)}`,
         `${altitudeText} · GPS ACC ±${Math.round(capturedGps.accuracy)}m`
       ];
-      const mapSide = Math.min(stampHeight - 16, Math.round(canvas.width * 0.4));
-      const maxTextWidth = Math.max(96, canvas.width - mapSide - 36);
-      const lineHeight = Math.max(13, Math.round(fontSize * 1.2));
       const stampLines = details.flatMap(detail => {
         const words = detail.split(/\s+/); const wrapped: string[] = []; let line = '';
         for (const word of words) {
@@ -329,32 +349,34 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
         if (line) wrapped.push(line);
         return wrapped;
       });
+      ctx.fillStyle = 'rgba(5, 18, 38, 0.88)';
+      ctx.fillRect(0, canvas.height - stampHeight, canvas.width, stampHeight);
       const title = 'HOC LIGHT · SALES VISIT';
       const titleFontSize = Math.max(fontSize + 2, Math.min(40, Math.round(stampHeight * 0.13)));
       const stampTop = canvas.height - stampHeight;
       ctx.font = `700 ${titleFontSize}px sans-serif`;
       ctx.fillStyle = '#f4c451';
       ctx.fillText(title, 14, stampTop + titleFontSize + 8, maxTextWidth);
-
       ctx.font = `600 ${fontSize}px sans-serif`;
       ctx.fillStyle = '#fff';
       const maxLines = Math.max(1, Math.floor((stampHeight - titleFontSize - 18) / lineHeight));
-      const visibleLines = stampLines.slice(0, maxLines);
-      visibleLines.forEach((line, index) => ctx.fillText(line, 14, stampTop + titleFontSize + 16 + lineHeight * (index + 1), maxTextWidth));
+      stampLines.slice(0, maxLines).forEach((line, index) => ctx.fillText(line, 14, stampTop + titleFontSize + 16 + lineHeight * (index + 1), maxTextWidth));
       const mapX = canvas.width - mapSide - 12;
       const mapY = stampTop + (stampHeight - mapSide) / 2;
       ctx.drawImage(mapImage, mapX, mapY, mapSide, mapSide);
-      const attributionHeight = Math.max(16, Math.round(mapSide * 0.1));
+      const attributionHeight = Math.max(13, Math.round(mapSide * 0.09));
       ctx.fillStyle = 'rgba(5, 18, 38, 0.82)';
       ctx.fillRect(mapX, mapY + mapSide - attributionHeight, mapSide, attributionHeight);
       ctx.fillStyle = '#fff';
-      ctx.font = `500 ${Math.max(6, Math.round(mapSide * 0.035))}px sans-serif`;
+      ctx.font = `500 ${Math.max(5, Math.round(mapSide * 0.035))}px sans-serif`;
       ctx.fillText(`OpenFreeMap © OpenMapTiles · © OpenStreetMap${nearbyLocation ? ' · © OSM contributors' : ''}`, mapX + 4, mapY + mapSide - 4, mapSide - 8);
       setVisitForm(prev => ({ ...prev, gpsLocation: capturedGps, photoUrl: canvas.toDataURL('image/jpeg', 0.94) }));
+      setCapturedPreviewUrl('');
+      setPhotoProcessing(false);
       setCameraError('');
-      stopVisitCamera();
     } catch (err: any) {
-      setCameraError(err?.message || 'The map snapshot could not be attached. Check the map service and retry.');
+      setPhotoProcessing(false);
+      setCameraError(err?.message || 'The photo was captured, but the map snapshot could not be attached. Please retake and retry.');
     }
   };
 
