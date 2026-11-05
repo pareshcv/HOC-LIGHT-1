@@ -15144,18 +15144,21 @@ const oldName = order.responsibleMemberName || 'unassigned';
         `Report Month: ${monthLabel}`,
         ...targetLines
       ];
+      const reportMetricKeys = new Set(targetLines.map((line: string) => line.split('|')[2]));
 
       if (!['summary', 'detailed', 'full'].includes(reportType)) return res.status(400).json({ error: 'Unknown report type.' });
       const scoped = (rows: any[]) => rows.filter(row => canAccessSalesRecord(db, user, row) && belongsToTargetRep(row, ['userId', 'assignedSalesRepId', 'salesRepId'])).map(publicCustomer);
       const scopedCustomers = (db.customers || []).filter((c: any) => canAccessSalesRecord(db, user, c, ['assignedSalesRepId', 'salesRepId']) && belongsToTargetRep(c, ['assignedSalesRepId', 'salesRepId']));
       const monthlyFollowups = (db.crmFollowUps || []).filter((x: any) => canAccessSalesRecord(db, user, x, ['userId', 'assignedSalesRepId']) && belongsToTargetRep(x, ['userId', 'assignedSalesRepId']) && matchesMonth(x, ['timestamp', 'createdAt', 'dueDate']));
       const touchedCustomerIds = new Set([...calls, ...visits, ...monthlyFollowups, ...enquiries, ...completedOrders].map((row: any) => String(row.customerId || '')).filter(Boolean));
-      const uniquePartyRows = (rows: any[]) => Array.from(new Map(rows.map((row: any) => [String(row.id || row.mobile || row.mobileNumber || row.shopName || row.fullName || '').replace(/\\s+/g, ' ').trim().toLowerCase(), row])).values());
+      const uniquePartyRows = (rows: any[]) => Array.from(new Map(rows.map((row: any) => [String(row.id || row.mobile || row.mobileNumber || row.shopName || row.fullName || '').replace(/\s+/g, ' ').trim().toLowerCase(), row])).values());
       const pdfBytes = await createCrmReportPdf(summaryLines, {
         'Party Summary · New': uniquePartyRows(scopedCustomers.filter((c: any) => matchesMonth(c, ['createdAt', 'dateCreated']))).map(publicCustomer),
         'Party Summary · Existing': uniquePartyRows(scopedCustomers.filter((c: any) => !matchesMonth(c, ['createdAt', 'dateCreated']) && touchedCustomerIds.has(String(c.id)))).map(publicCustomer),
-        Calls: calls.map(publicCustomer), Visits: visits.map(publicCustomer),
-        Enquiries: enquiries.map(publicCustomer), 'Completed Orders': completedOrders.map(publicCustomer)
+        ...(reportMetricKeys.has('calls') ? { Calls: calls.map(publicCustomer) } : {}),
+        ...(reportMetricKeys.has('visits') ? { Visits: visits.map(publicCustomer) } : {}),
+        ...(reportMetricKeys.has('inquiries') ? { Enquiries: enquiries.map(publicCustomer) } : {}),
+        ...(reportMetricKeys.has('orders') ? { 'Completed Orders': completedOrders.map(publicCustomer) } : {})
       }, reportType !== 'summary', {
         primary: typeof req.query.primary === 'string' ? req.query.primary : undefined,
         accent: typeof req.query.accent === 'string' ? req.query.accent : undefined,
