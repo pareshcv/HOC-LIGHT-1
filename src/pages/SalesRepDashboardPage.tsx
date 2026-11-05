@@ -102,6 +102,7 @@ import { getInstructionAuthor } from '../utils/instructionHistoryUtils';
 import { getOrderStatusDistribution, getOrderStatusPresentation, classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
 import { SalesHeadTeamOverview } from './SalesHeadTeamOverview';
 import { SalesCrmMasterHub } from '../components/crm/SalesCrmMasterHub';
+import { formatReportMonth, reportMonthOptions } from '../utils/reportMonth';
 
 export interface SalesRepDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -421,6 +422,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [allTimeInquiryStageCounts, setAllTimeInquiryStageCounts] = useState<Record<string, number>>({});
   const [monthlyOrderSummaries, setMonthlyOrderSummaries] = useState<Array<{ month: string; count: number; billedAmount: number; completedCount: number }>>([]);
   const [monthlyCrmAnalytics, setMonthlyCrmAnalytics] = useState<any>(null);
+  const [availableDashboardMonths, setAvailableDashboardMonths] = useState<string[]>([]);
   const [customerCursor, setCustomerCursor] = useState<string | null>(null);
   const [hasMoreCustomers, setHasMoreCustomers] = useState(false);
   const [loadingMoreCustomers, setLoadingMoreCustomers] = useState(false);
@@ -445,7 +447,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     highlightNotificationTarget({ ...pendingNotificationOrder, orderId: order.id, masterOrderId: undefined });
   }, [pendingNotificationOrder, orders]);
   // Month-Year Filter state (defaults dynamically to current running month, auto-updating on rollover)
-  const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
+  const { selectedMonth, setSelectedMonth } = usePipelineMonthFilter();
   const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   useEffect(() => {
@@ -485,6 +487,20 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       .catch(() => { if (active) setMonthlyCrmAnalytics(null); });
     return () => { active = false; };
   }, [salesRepUser?.id, selectedMonth]);
+  useEffect(() => {
+    if (!salesRepUser?.id) return;
+    let active = true;
+    const query = new URLSearchParams({ scope: 'sales-dashboard', repId: salesRepUser.id });
+    fetch(`/api/crm/month-options?${query.toString()}`)
+      .then(response => response.ok ? response.json() : null)
+      .then(payload => { if (active) setAvailableDashboardMonths(reportMonthOptions(payload?.months || [])); })
+      .catch(() => { if (active) setAvailableDashboardMonths([]); });
+    return () => { active = false; };
+  }, [salesRepUser?.id]);
+  useEffect(() => {
+    const months = reportMonthOptions(availableDashboardMonths);
+    if (months.length && !months.includes(selectedMonth)) setSelectedMonth(months[0]);
+  }, [availableDashboardMonths, selectedMonth]);
   const fullInquiryCount = Object.values(inquiryStageCounts).reduce((total, count) => total + count, 0);
   const allTimeInquiryCount = Object.values(allTimeInquiryStageCounts).reduce((total, count) => total + count, 0);
   const getFullInquiryStageCount = (stage: string) => stage === 'all' ? allTimeInquiryCount : (allTimeInquiryStageCounts[stage] ?? 0);
@@ -1585,6 +1601,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const inquiryTarget = salesRepUser.monthlyInquiryTarget ?? 50;
   const orderTarget = salesRepUser.monthlyOrderTarget ?? 20;
   const amountTarget = salesRepUser.monthlyAmountTarget ?? 500000;
+  const monthOptions = reportMonthOptions(availableDashboardMonths).length ? reportMonthOptions(availableDashboardMonths) : [selectedMonth];
   const crmRepTarget = monthlyCrmAnalytics?.targets?.find((target: any) => String(target.id) === String(salesRepUser.id));
   const callTarget = Number(crmRepTarget?.targets?.calls ?? salesRepUser.monthlyTarget ?? 30);
   const visitTarget = Number(crmRepTarget?.targets?.visits ?? salesRepUser.monthlyVisitTarget ?? 0);
@@ -2010,8 +2027,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     onChange={(e) => setSelectedMonth(e.target.value)}
                     className="bg-white border border-slate-200 text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-lg outline-none cursor-pointer focus:border-amber-500 shadow-2xs"
                   >
-                    {monthOptions.map(opt => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    {monthOptions.map(month => (
+                      <option key={month} value={month}>{formatReportMonth(month)}</option>
                     ))}
                   </select>
                 </div>
