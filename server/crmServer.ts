@@ -14966,7 +14966,6 @@ const oldName = order.responsibleMemberName || 'unassigned';
         revenue: Number(values?.revenue ?? rep.monthlyAmountTarget ?? 0)
       };
     };
-    let savedAchievementSnapshot = false;
     const monthlyTargets = (db.salesReps || []).filter(r => canAccessSalesRecord(db, user, { userId: r.id }) && (targetUserId === 'all' || String(r.id) === targetUserId)).map(r => {
       const scopedCalls = monthlyCalls.filter((x: any) => String(x.userId) === String(r.id));
       const scopedVisits = monthlyVisits.filter((x: any) => String(x.userId) === String(r.id));
@@ -14978,14 +14977,10 @@ const oldName = order.responsibleMemberName || 'unassigned';
       const achievementSnapshots = (db as any).crmAchievementSnapshots || [];
       const snapshot = achievementSnapshots.find((t: any) => t.repId === r.id && t.month === month)?.achievement;
       const achieved = snapshot || calculated;
-      if (month < indianDateKey().slice(0, 7) && !snapshot) {
-        if (!(db as any).crmAchievementSnapshots) (db as any).crmAchievementSnapshots = [];
-        (db as any).crmAchievementSnapshots.push({ id: `snapshot-${month}-${r.id}`, repId: r.id, month, targets, achievement: calculated, snapshotAt: new Date().toISOString(), actorId: 'system-month-close' });
-        savedAchievementSnapshot = true;
-      }
+      // Analytics is a read endpoint: do not create/persist historical snapshots here.
+      // Existing snapshots remain authoritative; missing snapshots use the calculated source data.
       return { id: r.id, name: r.name, month, monthlyTarget: targets.calls, targets, achieved, pending: { calls: Math.max(0, targets.calls - achieved.calls), visits: Math.max(0, targets.visits - achieved.visits), inquiries: Math.max(0, targets.inquiries - achieved.inquiries), orders: Math.max(0, targets.orders - achieved.orders), revenue: Math.max(0, targets.revenue - achieved.revenue) } };
     });
-    if (savedAchievementSnapshot) saveDatabase(db);
     return res.json({
       month,
       monthly: { calls: monthlyCalls.length, visits: monthlyVisits.length, orders: monthlyOrders.length, bookedRevenue: monthlyOrders.reduce((sum: number, o: any) => sum + Number(o.totalAmount || o.grandTotal || o.amount || 0), 0) },
