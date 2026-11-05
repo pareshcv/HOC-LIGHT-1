@@ -191,8 +191,8 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
       page.drawRectangle({ x: targetX, y: baseY, width: barWidth, height: targetHeight, color: accent });
       if (achievedHeight > 0) page.drawRectangle({ x: achievedX, y: baseY, width: barWidth, height: achievedHeight, color: rgb(22/255,163/255,74/255) });
       page.drawLine({ start: { x: x + 12, y: baseY }, end: { x: x + cardWidth - 12, y: baseY }, thickness: .5, color: surface3 });
-      page.drawText('Target', { x: targetX - 2, y: bottom + 8, size: 5.8, font, color: bodyText });
-      page.drawText('Achieved', { x: achievedX - 5, y: bottom + 8, size: 5.8, font, color: bodyText });
+      page.drawText('Target', { x: targetX - 2, y: bottom + 8, size: 5.8, font, color: bodyOnCard });
+      page.drawText('Achieved', { x: achievedX - 5, y: bottom + 8, size: 5.8, font, color: bodyOnCard });
       const result = entry.metric.toLowerCase() === 'revenue'
         ? `Rs. ${entry.achieved.toLocaleString('en-IN')} / Rs. ${entry.target.toLocaleString('en-IN')}`
         : `${entry.achieved.toLocaleString('en-IN')} / ${entry.target.toLocaleString('en-IN')}`;
