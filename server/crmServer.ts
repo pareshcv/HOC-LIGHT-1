@@ -14882,6 +14882,53 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json({ days, count: inactive.length, customers: inactive.map(publicCustomer) });
   });
 
+  // Month options are derived from dates in the same records shown by each month filter.
+  router.get('/crm/month-options', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const user = (req as any).user || {};
+    const scope = String(req.query.scope || 'crm');
+    const requestedRepId = String(req.query.repId || 'all');
+    const currentMonth = indianDateKey().slice(0, 7);
+    const repScope = requestedRepId === 'all' ? null : salesScopeIds(db, { userId: requestedRepId, role: 'SALES_REPRESENTATIVE' });
+    const inRequestedScope = (row: any, keys: string[]) => canAccessSalesRecord(db, user, row, keys)
+      && (!repScope || keys.some(key => repScope.has(String(row?.[key] || ''))));
+    const monthKeys = new Set<string>();
+    const addRows = (rows: any[], keys: string[], dateFields: string[]) => {
+      for (const row of rows || []) {
+        if (!inRequestedScope(row, keys)) continue;
+        for (const field of dateFields) {
+          const value = row?.[field];
+          if (!value) continue;
+          const month = indianDateKey(value).slice(0, 7);
+          if (/^\\d{4}-(?:0[1-9]|1[0-2])$/.test(month) && month <= currentMonth) {
+            monthKeys.add(month);
+            break;
+          }
+        }
+      }
+    };
+    const dashboardScope = scope === 'sales-dashboard';
+    addRows(db.crmCalls || [], ['userId'], ['timestamp', 'createdAt', 'date']);
+    addRows(db.crmVisits || [], ['userId'], ['timestamp', 'createdAt', 'date']);
+    if (!dashboardScope) {
+      addRows(db.crmFollowUps || [], ['userId', 'assignedSalesRepId'], ['timestamp', 'createdAt', 'dueDate']);
+      addRows(db.crmOpportunities || [], ['userId'], ['createdAt', 'timestamp', 'date']);
+      addRows(db.customers || [], ['assignedSalesRepId', 'salesRepId'], ['createdAt', 'dateCreated']);
+    }
+    addRows(db.enquiries || [], ['salesRepId', 'assignedSalesRepId'], ['createdAt', 'date', 'timestamp']);
+    addRows(db.orders || [], ['salesRepId', 'assignedSalesRepId'], ['completedAt', 'completionDate', 'dispatchedAt', 'updatedAt', 'date', 'createdAt', 'orderDate']);
+    if (!dashboardScope) {
+      const permittedRepIds = new Set((db.salesReps || [])
+        .filter((rep: any) => canAccessSalesRecord(db, user, { userId: rep.id }) && (!repScope || repScope.has(String(rep.id))))
+        .map((rep: any) => String(rep.id)));
+      for (const target of (db.crmTargets || [])) {
+        const month = String(target.month || '');
+        if (permittedRepIds.has(String(target.repId)) && /^\\d{4}-(?:0[1-9]|1[0-2])$/.test(month) && month <= currentMonth) monthKeys.add(month);
+      }
+    }
+    return res.json({ months: [...monthKeys].sort().reverse(), currentMonth });
+  });
+
   // Analytics & Targets
   router.get('/crm/analytics', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
