@@ -52,11 +52,13 @@ export const MonthlyOrderReport: React.FC<{ salesRepId?: string; onOpenOrder?: (
       .then(response => response.ok ? response.json() : null)
       .then(payload => {
         if (!active || !Array.isArray(payload?.months)) return;
-        const allowedMonths = new Set(reportMonthOptions());
-        const recentMonths = payload.months.filter((item: MonthCount) => allowedMonths.has(item.month));
+        const availableMonths = new Set(reportMonthOptions(payload.months));
+        const recentMonths = payload.months
+          .filter((item: MonthCount) => availableMonths.has(item.month))
+          .sort((a: MonthCount, b: MonthCount) => b.month.localeCompare(a.month));
         setMonths(recentMonths);
         const firstCompleted = recentMonths.find((item: MonthCount) => Number(item.completedCount || 0) > 0);
-        setSelectedMonthKey(current => current || firstCompleted?.month || '');
+        setSelectedMonthKey(current => recentMonths.some((item: MonthCount) => item.month === current) ? current : firstCompleted?.month || '');
       })
       .catch(() => { if (active) setMonths([]); });
     return () => { active = false; };

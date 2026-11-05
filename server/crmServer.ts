@@ -10222,7 +10222,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (!paymentVoucherNo) return res.status(400).json({ error: 'Enter the Accounting payment voucher number.' });
     const remaining = Math.max(0, Number(payable.amount || 0) - Number(payable.paidAmount || 0));
     if (amount > remaining + 0.000001) return res.status(409).json({ error: 'Payment cannot exceed this voucher’s pending amount.' });
-    const dateParts = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(date);
+    const dateParts = /^(\d{4})-(\\d{2})-(\\d{2})$/.exec(date);
     const validDate = dateParts ? new Date(Date.UTC(Number(dateParts[1]), Number(dateParts[2]) - 1, Number(dateParts[3]))).toISOString().slice(0, 10) : '';
     if (!dateParts || validDate !== date) return res.status(400).json({ error: 'Enter a valid payment date.' });
     const actor = (req as any).user || {};
@@ -14880,6 +14880,54 @@ const oldName = order.responsibleMemberName || 'unassigned';
     });
 
     return res.json({ days, count: inactive.length, customers: inactive.map(publicCustomer) });
+  });
+
+  // Month options are derived from dates in the same records shown by each month filter.
+  router.get('/crm/month-options', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const user = (req as any).user || {};
+    const scope = String(req.query.scope || 'crm');
+    const requestedRepId = String(req.query.repId || 'all');
+    const currentMonth = indianDateKey().slice(0, 7);
+    const repScope = requestedRepId === 'all' ? null : salesScopeIds(db, { userId: requestedRepId, role: 'SALES_REPRESENTATIVE' });
+    const inRequestedScope = (row: any, keys: string[]) => canAccessSalesRecord(db, user, row, keys)
+      && (!repScope || keys.some(key => repScope.has(String(row?.[key] || ''))));
+    const monthKeys = new Set<string>();
+    const addRows = (rows: any[], keys: string[], dateFields: string[]) => {
+      for (const row of rows || []) {
+        if (!inRequestedScope(row, keys)) continue;
+        for (const field of dateFields) {
+          const value = row?.[field];
+          if (!value) continue;
+          const month = indianDateKey(value).slice(0, 7);
+          if (/^\d{4}-(?:0[1-9]|1[0-2])$/.test(month) && month <= currentMonth) {
+            monthKeys.add(month);
+            break;
+          }
+        }
+      }
+    };
+    const dashboardScope = scope === 'sales-dashboard';
+    addRows(db.crmCalls || [], ['userId'], ['timestamp', 'createdAt', 'date']);
+    addRows(db.crmVisits || [], ['userId'], ['timestamp', 'createdAt', 'date']);
+    if (!dashboardScope) {
+      addRows(db.crmFollowUps || [], ['userId', 'assignedSalesRepId'], ['timestamp', 'createdAt', 'dueDate']);
+      addRows(db.crmOpportunities || [], ['userId'], ['createdAt', 'timestamp', 'date']);
+      addRows(db.customers || [], ['assignedSalesRepId', 'salesRepId'], ['createdAt', 'dateCreated']);
+    }
+    addRows(db.enquiries || [], ['salesRepId', 'assignedSalesRepId'], ['createdAt', 'date', 'timestamp']);
+    addRows(db.orders || [], ['salesRepId', 'assignedSalesRepId'], ['completedAt', 'completionDate', 'dispatchedAt', 'updatedAt', 'date', 'createdAt', 'orderDate']);
+    if (!dashboardScope) {
+      const permittedRepIds = new Set((db.salesReps || [])
+        .filter((rep: any) => canAccessSalesRecord(db, user, { userId: rep.id }) && (!repScope || repScope.has(String(rep.id))))
+        .map((rep: any) => String(rep.id)));
+      for (const target of (db.crmTargets || [])) {
+        const month = String(target.month || '');
+        if (permittedRepIds.has(String(target.repId)) && /^\d{4}-(?:0[1-9]|1[0-2])$/.test(month) && month <= currentMonth) monthKeys.add(month);
+      }
+    }
+    monthKeys.add(currentMonth);
+    return res.json({ months: [...monthKeys].sort().reverse(), currentMonth });
   });
 
   // Analytics & Targets
