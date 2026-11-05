@@ -1,3 +1,4 @@
+import 'regenerator-runtime/runtime';
 import fs from 'node:fs';
 import path from 'node:path';
 import fontkit from '@pdf-lib/fontkit';
