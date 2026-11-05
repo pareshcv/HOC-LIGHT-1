@@ -15068,7 +15068,12 @@ const oldName = order.responsibleMemberName || 'unassigned';
         Enquiries: enquiries.map(publicCustomer), 'Completed Orders': completedOrders.map(publicCustomer),
         'Pending Inquiries': (db.enquiries || []).filter((e: any) => canAccessSalesRecord(db, user, e, ['salesRepId']) && belongsToTargetRep(e, ['salesRepId']) && !['converted', 'closed', 'rejected', 'completed'].includes(String(e.status || e.stage || '').toLowerCase())).map(publicCustomer),
         'Pending Orders': orders.filter((o: any) => !isReportOrderComplete(o) && !['cancelled', 'rejected'].includes(String(o.orderStatus || o.status || '').toLowerCase())).map(publicCustomer)
-      }, reportType !== 'summary', { primary: req.query.primary, accent: req.query.accent, surface: req.query.surface, text: req.query.text });
+      }, reportType !== 'summary', {
+        primary: typeof req.query.primary === 'string' ? req.query.primary : undefined,
+        accent: typeof req.query.accent === 'string' ? req.query.accent : undefined,
+        surface: typeof req.query.surface === 'string' ? req.query.surface : undefined,
+        text: typeof req.query.text === 'string' ? req.query.text : undefined
+      });
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `attachment; filename=HOC_Sales_CRM_Report_${reportType}.pdf`);
       return res.send(Buffer.from(pdfBytes));
