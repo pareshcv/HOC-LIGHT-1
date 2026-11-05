@@ -737,6 +737,7 @@ export const CrmManagementTab: React.FC = () => {
   const [selectedRepPerformance, setSelectedRepPerformance] = useState<SalesRepresentative | null>(null);
   const [reportRep, setReportRep] = useState<SalesRepresentative | null>(null);
   const [reportMonth, setReportMonth] = useState(currentReportMonth());
+  const [availableReportMonths, setAvailableReportMonths] = useState<string[]>([]);
   const [reportPayload, setReportPayload] = useState<any>(null);
   const [reportTargets, setReportTargets] = useState<any>(null);
   const [reportSection, setReportSection] = useState('inquiries');
@@ -748,7 +749,14 @@ export const CrmManagementTab: React.FC = () => {
     try {
       const token = localStorage.getItem('hoc_member_token') || '';
       const headers = { Authorization: `Bearer ${token}` };
-      const query = new URLSearchParams({ month, repId: rep.id });
+      const monthOptionsResponse = await fetch(`/api/crm/month-options?scope=report&repId=${encodeURIComponent(rep.id)}`, { headers });
+      const monthOptionsPayload = monthOptionsResponse.ok ? await monthOptionsResponse.json() : { months: [] };
+      if (!monthOptionsResponse.ok) throw new Error(monthOptionsPayload.error || 'Unable to load report months.');
+      const months = reportMonthOptions(monthOptionsPayload.months || []);
+      setAvailableReportMonths(months);
+      const selectedMonth = months.includes(month) ? month : months[0] || currentReportMonth();
+      setReportMonth(selectedMonth);
+      const query = new URLSearchParams({ month: selectedMonth, repId: rep.id });
       const [reportResponse, targetResponse] = await Promise.all([fetch(`/api/crm/reports/data?${query}`, { headers }), fetch(`/api/crm/analytics?${query}`, { headers })]);
       const [report, targetData] = await Promise.all([reportResponse.json(), targetResponse.json()]);
       if (!reportResponse.ok) throw new Error(report.error || 'Unable to load this report.');
@@ -3764,7 +3772,7 @@ export const CrmManagementTab: React.FC = () => {
           <section data-theme-surface-level="1" className="my-auto w-full max-w-6xl overflow-hidden rounded-2xl border border-[var(--theme-surface-border-1)] bg-[var(--theme-surface-1)] shadow-2xl">
             <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--theme-surface-border-1)] p-4 sm:p-5">
               <div><h2 className="text-lg font-black text-[var(--theme-surface-heading-1)]">Monthly Sales Report</h2><p className="mt-1 text-xs text-[var(--theme-surface-muted-1)]">{reportRep.name} · {reportRep.employeeId} · Month-based achievement and activity registers</p></div>
-              <div className="flex flex-wrap items-center gap-2"><label className="text-xs font-bold text-[var(--theme-surface-body-1)]">Month<select aria-label="Report month" value={reportMonth} onChange={event=>void openSalesReport(reportRep,event.target.value)} className="ml-2 rounded-lg border border-[var(--theme-input-border)] bg-[var(--theme-input)] px-2 py-2 text-[var(--theme-input-text)]">{reportMonthOptions(reportMonth).map(month=><option key={month} value={month}>{formatReportMonth(month)}</option>)}</select></label><button type="button" disabled={reportLoading||!reportPayload} onClick={()=>void exportSalesReport('pdf').catch(error=>setReportError(error.message))} className="rounded-lg bg-[var(--theme-button)] px-3 py-2 text-xs font-bold text-[var(--theme-button-text)] disabled:opacity-50">PDF</button><button type="button" disabled={reportLoading||!reportPayload} onClick={()=>void exportSalesReport('xlsx').catch(error=>setReportError(error.message))} className="rounded-lg bg-[var(--theme-button-success)] px-3 py-2 text-xs font-bold text-[var(--theme-button-success-text)] disabled:opacity-50">Excel</button><button type="button" onClick={()=>setReportRep(null)} className="rounded-lg border border-[var(--theme-surface-border-2)] px-3 py-2 text-xs font-bold text-[var(--theme-surface-body-1)]">Close</button></div>
+              <div className="flex flex-wrap items-center gap-2"><label className="text-xs font-bold text-[var(--theme-surface-body-1)]">Month<select aria-label="Report month" value={reportMonth} onChange={event=>void openSalesReport(reportRep,event.target.value)} className="ml-2 rounded-lg border border-[var(--theme-input-border)] bg-[var(--theme-input)] px-2 py-2 text-[var(--theme-input-text)]">{(reportMonthOptions(availableReportMonths).length ? reportMonthOptions(availableReportMonths) : [reportMonth]).map(month=><option key={month} value={month}>{formatReportMonth(month)}</option>)}</select></label><button type="button" disabled={reportLoading||!reportPayload} onClick={()=>void exportSalesReport('pdf').catch(error=>setReportError(error.message))} className="rounded-lg bg-[var(--theme-button)] px-3 py-2 text-xs font-bold text-[var(--theme-button-text)] disabled:opacity-50">PDF</button><button type="button" disabled={reportLoading||!reportPayload} onClick={()=>void exportSalesReport('xlsx').catch(error=>setReportError(error.message))} className="rounded-lg bg-[var(--theme-button-success)] px-3 py-2 text-xs font-bold text-[var(--theme-button-success-text)] disabled:opacity-50">Excel</button><button type="button" onClick={()=>setReportRep(null)} className="rounded-lg border border-[var(--theme-surface-border-2)] px-3 py-2 text-xs font-bold text-[var(--theme-surface-body-1)]">Close</button></div>
             </header>
             <div className="max-h-[calc(100dvh-11rem)] space-y-4 overflow-y-auto p-4 sm:p-5">
               {reportError&&<div role="alert" className="rounded-lg border border-[var(--theme-button-danger)] p-3 text-xs font-semibold text-[var(--theme-button-danger)]">{reportError}</div>}
