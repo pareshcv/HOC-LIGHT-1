@@ -14903,11 +14903,12 @@ const oldName = order.responsibleMemberName || 'unassigned';
       const completed = scopedOrders.filter((x: any) => ['completed', 'dispatched'].includes(String(x.orderStatus || x.status || x.factoryStage || '').toLowerCase()));
       const targets = monthTargets(r);
       const calculated = { calls: scopedCalls.length, visits: scopedVisits.length, inquiries: scopedInquiries.length, orders: completed.length, revenue: completed.reduce((sum: number, x: any) => sum + Number(x.totalAmount || x.grandTotal || x.amount || 0), 0) };
-      const snapshot = (db.crmTargets || []).slice().reverse().find((t: any) => t.repId === r.id && t.month === month && t.achievement)?.achievement;
+      const achievementSnapshots = (db as any).crmAchievementSnapshots || [];
+      const snapshot = achievementSnapshots.find((t: any) => t.repId === r.id && t.month === month)?.achievement;
       const achieved = snapshot || calculated;
       if (month < indianDateKey().slice(0, 7) && !snapshot) {
-        if (!db.crmTargets) db.crmTargets = [];
-        db.crmTargets.push({ id: `snapshot-${month}-${r.id}`, repId: r.id, month, targets, achievement: calculated, snapshotAt: new Date().toISOString(), actorId: 'system-month-close' });
+        if (!(db as any).crmAchievementSnapshots) (db as any).crmAchievementSnapshots = [];
+        (db as any).crmAchievementSnapshots.push({ id: `snapshot-${month}-${r.id}`, repId: r.id, month, targets, achievement: calculated, snapshotAt: new Date().toISOString(), actorId: 'system-month-close' });
         savedAchievementSnapshot = true;
       }
       return { id: r.id, name: r.name, month, monthlyTarget: targets.calls, targets, achieved, pending: { calls: Math.max(0, targets.calls - achieved.calls), visits: Math.max(0, targets.visits - achieved.visits), inquiries: Math.max(0, targets.inquiries - achieved.inquiries), orders: Math.max(0, targets.orders - achieved.orders), revenue: Math.max(0, targets.revenue - achieved.revenue) } };
@@ -15029,7 +15030,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
         const belongsToRep = (row: any, keys: string[]) => keys.some(key => repIds.has(String(row?.[key] || '')));
         const history = [...(db.crmTargets || [])].filter((t: any) => t.repId === rep.id && t.month <= month).sort((a: any,b: any)=>String(a.month).localeCompare(String(b.month)));
         const saved = history.filter((t: any)=>t.month===month).at(-1) || history.at(-1);
-        const achievementSnapshot = history.slice().reverse().find((t: any)=>t.month===month && t.achievement)?.achievement;
+        const achievementSnapshot = ((db as any).crmAchievementSnapshots || []).find((t: any)=>t.repId===rep.id && t.month===month)?.achievement;
         const t = saved?.targets || {};
         const calculatedAchievement = {
           calls: calls.filter((x: any)=>belongsToRep(x,['userId'])).length,
