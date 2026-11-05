@@ -1,5 +1,6 @@
 import { indianDateKey, isClosedFollowup, matchesFollowupView } from '../../utils/followupUtils';
 import React, { useState, useEffect, useRef } from 'react';
+import maplibregl from 'maplibre-gl';
 import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
 import { 
   Phone, 
@@ -73,6 +74,48 @@ const createVisitForm = () => ({
   productInterestRows: [''], followUpDate: '',
   gpsLocation: null as null | { latitude: number; longitude: number; accuracy: number; altitude: number | null; altitudeAccuracy: number | null; capturedAt: string; mapUrl: string }
 });
+
+const captureVisitMapPreview = async (latitude: number, longitude: number): Promise<string> => {
+  const container = document.createElement('div');
+  container.style.cssText = 'position:fixed;left:-10000px;top:0;width:640px;height:640px;opacity:0.01;pointer-events:none;';
+  document.body.appendChild(container);
+  const map = new maplibregl.Map({
+    container,
+    style: 'https://tiles.openfreemap.org/styles/positron',
+    center: [longitude, latitude],
+    zoom: 16,
+    interactive: false,
+    attributionControl: false,
+    canvasContextAttributes: { preserveDrawingBuffer: true },
+    pixelRatio: 2
+  });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timeout = window.setTimeout(() => reject(new Error('The free map preview took too long to load. Please retry.')), 20000);
+      map.once('load', () => {
+        map.addSource('visit-location', {
+          type: 'geojson',
+          data: { type: 'Feature', geometry: { type: 'Point', coordinates: [longitude, latitude] }, properties: {} }
+        });
+        map.addLayer({
+          id: 'visit-location-pin',
+          type: 'circle',
+          source: 'visit-location',
+          paint: { 'circle-radius': 9, 'circle-color': '#dc2626', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 }
+        });
+        map.once('idle', () => { window.clearTimeout(timeout); resolve(); });
+      });
+      map.once('error', (event: any) => {
+        window.clearTimeout(timeout);
+        reject(event?.error || new Error('The free map preview could not be rendered.'));
+      });
+    });
+    return map.getCanvas().toDataURL('image/jpeg', 0.92);
+  } finally {
+    map.remove();
+    container.remove();
+  }
+};
 
 export interface SalesCrmMasterHubProps {
   currentUser: any;
@@ -207,53 +250,77 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
     } catch (err: any) { setCameraError(err?.code === 1 ? 'Allow camera and location access to capture a shop visit.' : err?.message || 'Could not access the camera or current location.'); stopVisitCamera(); }
   };
 
-  const captureVisitPhoto = () => {
+  const captureVisitPhoto = async () => {
     const video = cameraVideoRef.current; const gps = visitForm.gpsLocation;
     if (!video || !gps || video.videoWidth === 0) { setCameraError('Wait for the live camera and location to be ready.'); return; }
+    setCameraError('Capturing the photo and map snapshot…');
     gps.capturedAt = new Date().toISOString();
-    setVisitForm(prev => ({ ...prev, gpsLocation: gps }));
-    const canvas = document.createElement('canvas'); const scale = Math.min(1, 1280 / video.videoWidth);
-    canvas.width = Math.round(video.videoWidth * scale); canvas.height = Math.round(video.videoHeight * scale);
-    const ctx = canvas.getContext('2d'); if (!ctx) { setCameraError('Could not prepare the stamped photo.'); return; }
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const stampHeight = Math.max(144, Math.round(canvas.height * 0.32));
-    ctx.fillStyle = 'rgba(5, 18, 38, 0.88)'; ctx.fillRect(0, canvas.height - stampHeight, canvas.width, stampHeight);
-    ctx.fillStyle = '#fff';
-    const fontSize = Math.max(16, Math.min(44, Math.round(canvas.width * 0.034)));
-    ctx.font = `600 ${fontSize}px sans-serif`;
-    const time = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(new Date(gps.capturedAt));
-    const altitudeText = gps.altitude == null ? 'ALT unavailable' : `ALT ${gps.altitude.toFixed(1)}m${gps.altitudeAccuracy == null ? '' : ` ±${gps.altitudeAccuracy.toFixed(1)}m`}`;
-    const details = [
-      `SHOP · ${visitForm.shopName.trim() || 'Shop name not entered'}`,
-      `DATE & TIME · ${time} IST`,
-      `LAT ${gps.latitude.toFixed(6)} · LON ${gps.longitude.toFixed(6)}`,
-      `${altitudeText} · GPS ACC ±${Math.round(gps.accuracy)}m`
-    ];
-    const mapSide = Math.min(stampHeight, Math.round(canvas.width * 0.43));
-    const maxTextWidth = Math.max(96, canvas.width - mapSide - 36);
-    const lineHeight = Math.max(18, Math.round(fontSize * 1.35));
-    const stampLines = details.flatMap(detail => {
-      const words = detail.split(/\s+/); const wrapped: string[] = []; let line = '';
-      for (const word of words) {
-        const next = line ? `${line} ${word}` : word;
-        if (line && ctx.measureText(next).width > maxTextWidth) { wrapped.push(line); line = word; } else line = next;
-      }
-      if (line) wrapped.push(line);
-      return wrapped;
-    });
-    const title = 'HOC LIGHT · SALES VISIT';
-    const titleFontSize = Math.max(fontSize + 4, Math.min(56, Math.round(canvas.width * 0.043)));
-    const stampTop = canvas.height - stampHeight;
-    ctx.font = `700 ${titleFontSize}px sans-serif`;
-    ctx.fillStyle = '#f4c451';
-    ctx.fillText(title, 14, stampTop + titleFontSize + 8, maxTextWidth);
+    try {
+      const mapPreviewUrl = await captureVisitMapPreview(gps.latitude, gps.longitude);
+      const mapImage = new Image();
+      const mapLoaded = await new Promise<boolean>(resolve => {
+        mapImage.onload = () => resolve(true);
+        mapImage.onerror = () => resolve(false);
+        mapImage.src = mapPreviewUrl;
+      });
+      if (!mapLoaded) throw new Error('The map snapshot image could not be decoded. Please retry.');
 
-    ctx.font = `600 ${fontSize}px sans-serif`;
-    ctx.fillStyle = '#fff';
-    const maxLines = Math.max(1, Math.floor((stampHeight - titleFontSize - 22) / lineHeight));
-    const visibleLines = stampLines.slice(0, maxLines);
-    visibleLines.forEach((line, index) => ctx.fillText(line, 14, stampTop + titleFontSize + 16 + lineHeight * (index + 1), maxTextWidth));
-    setVisitForm(prev => ({ ...prev, photoUrl: canvas.toDataURL('image/jpeg', 0.78) })); setCameraError(''); stopVisitCamera();
+      const canvas = document.createElement('canvas'); const scale = Math.min(1, 1280 / video.videoWidth);
+      canvas.width = Math.round(video.videoWidth * scale); canvas.height = Math.round(video.videoHeight * scale);
+      const ctx = canvas.getContext('2d'); if (!ctx) { setCameraError('Could not prepare the stamped photo.'); return; }
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const stampHeight = Math.max(144, Math.round(canvas.height * 0.32));
+      ctx.fillStyle = 'rgba(5, 18, 38, 0.88)'; ctx.fillRect(0, canvas.height - stampHeight, canvas.width, stampHeight);
+      ctx.fillStyle = '#fff';
+      const fontSize = Math.max(16, Math.min(44, Math.round(canvas.width * 0.034)));
+      ctx.font = `600 ${fontSize}px sans-serif`;
+      const time = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(new Date(gps.capturedAt));
+      const altitudeText = gps.altitude == null ? 'ALT unavailable' : `ALT ${gps.altitude.toFixed(1)}m${gps.altitudeAccuracy == null ? '' : ` ±${gps.altitudeAccuracy.toFixed(1)}m`}`;
+      const details = [
+        `SHOP · ${visitForm.shopName.trim() || 'Shop name not entered'}`,
+        `DATE & TIME · ${time} IST`,
+        `LAT ${gps.latitude.toFixed(6)} · LON ${gps.longitude.toFixed(6)}`,
+        `${altitudeText} · GPS ACC ±${Math.round(gps.accuracy)}m`
+      ];
+      const mapSide = Math.min(stampHeight - 16, Math.round(canvas.width * 0.43));
+      const maxTextWidth = Math.max(96, canvas.width - mapSide - 36);
+      const lineHeight = Math.max(18, Math.round(fontSize * 1.35));
+      const stampLines = details.flatMap(detail => {
+        const words = detail.split(/\s+/); const wrapped: string[] = []; let line = '';
+        for (const word of words) {
+          const next = line ? `${line} ${word}` : word;
+          if (line && ctx.measureText(next).width > maxTextWidth) { wrapped.push(line); line = word; } else line = next;
+        }
+        if (line) wrapped.push(line);
+        return wrapped;
+      });
+      const title = 'HOC LIGHT · SALES VISIT';
+      const titleFontSize = Math.max(fontSize + 4, Math.min(56, Math.round(canvas.width * 0.043)));
+      const stampTop = canvas.height - stampHeight;
+      ctx.font = `700 ${titleFontSize}px sans-serif`;
+      ctx.fillStyle = '#f4c451';
+      ctx.fillText(title, 14, stampTop + titleFontSize + 8, maxTextWidth);
+
+      ctx.font = `600 ${fontSize}px sans-serif`;
+      ctx.fillStyle = '#fff';
+      const maxLines = Math.max(1, Math.floor((stampHeight - titleFontSize - 22) / lineHeight));
+      const visibleLines = stampLines.slice(0, maxLines);
+      visibleLines.forEach((line, index) => ctx.fillText(line, 14, stampTop + titleFontSize + 16 + lineHeight * (index + 1), maxTextWidth));
+      const mapX = canvas.width - mapSide - 12;
+      const mapY = stampTop + (stampHeight - mapSide) / 2;
+      ctx.drawImage(mapImage, mapX, mapY, mapSide, mapSide);
+      const attributionHeight = Math.max(16, Math.round(mapSide * 0.1));
+      ctx.fillStyle = 'rgba(5, 18, 38, 0.82)';
+      ctx.fillRect(mapX, mapY + mapSide - attributionHeight, mapSide, attributionHeight);
+      ctx.fillStyle = '#fff';
+      ctx.font = `500 ${Math.max(6, Math.round(mapSide * 0.035))}px sans-serif`;
+      ctx.fillText('OpenFreeMap © OpenMapTiles Data from OpenStreetMap', mapX + 4, mapY + mapSide - 4, mapSide - 8);
+      setVisitForm(prev => ({ ...prev, gpsLocation: { ...gps }, photoUrl: canvas.toDataURL('image/jpeg', 0.82) }));
+      setCameraError('');
+      stopVisitCamera();
+    } catch (err: any) {
+      setCameraError(err?.message || 'The map snapshot could not be attached. Check the map service and retry.');
+    }
   };
 
   const deleteActivity = async (kind: 'calls' | 'visits', id: string) => {
@@ -415,7 +482,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                       </div>
                       {item.timelineKind === 'Shop Visit' && (item.photoUrl || item.gpsLocation) ? <div className="space-y-3">
                         {item.photoUrl && <img src={item.photoUrl} alt={`Shop visit photo for ${partyName} on ${dateLabel}`} className="max-h-[480px] w-full rounded-xl border border-slate-200 object-contain bg-slate-100" />}
-                        {item.gpsLocation && <div className="overflow-hidden rounded-xl border border-slate-200 bg-white"><iframe title={`Map preview for ${partyName} visit`} src={`https://maps.google.com/maps?q=${item.gpsLocation.latitude},${item.gpsLocation.longitude}&z=14&output=embed`} loading="lazy" className="h-64 w-full border-0" /><div className="flex flex-wrap items-center justify-between gap-2 p-3 text-xs"><span>GPS: {item.gpsLocation.latitude}, {item.gpsLocation.longitude}{item.gpsLocation.accuracy ? ` · ±${Math.round(item.gpsLocation.accuracy)} m` : ''}</span><a href={item.gpsLocation.mapUrl || `https://maps.google.com/?q=${item.gpsLocation.latitude},${item.gpsLocation.longitude}`} target="_blank" rel="noreferrer" className="font-bold text-blue-700 underline">Open map</a></div></div>}
+                        {item.gpsLocation && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 text-xs"><span>GPS: {item.gpsLocation.latitude}, {item.gpsLocation.longitude}{item.gpsLocation.accuracy ? ` · ±${Math.round(item.gpsLocation.accuracy)} m` : ''}</span><a href={item.gpsLocation.mapUrl || `https://maps.google.com/?q=${item.gpsLocation.latitude},${item.gpsLocation.longitude}`} target="_blank" rel="noreferrer" className="font-bold text-blue-700 underline">Open Google Maps location</a></div>}
                       </div> : null}
                     </div>
                   </article>;
@@ -782,10 +849,10 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                 <div className="text-xs font-bold text-slate-700">Live shop photo with GPS stamp *</div>
                 <p className="text-[11px] text-slate-500">Use the live camera. Gallery uploads are not available. Current location and capture time are stamped on the photo.</p>
                 {!visitForm.photoUrl && <video ref={cameraVideoRef} autoPlay playsInline muted className={`w-full max-h-64 rounded-lg bg-slate-900 object-contain ${cameraReady ? '' : 'hidden'}`} />}
-                {visitForm.photoUrl && <div className="relative mx-auto w-fit max-w-full overflow-hidden rounded-lg">
-                  <img src={visitForm.photoUrl} alt="Shop visit photo with HOC Light visit details stamped into the image" className="block max-h-64 max-w-full w-auto" />
-                  {visitForm.gpsLocation && <iframe title="Non-interactive Google Maps preview centered on the captured visit location" aria-hidden="true" tabIndex={-1} src={`https://maps.google.com/maps?q=${visitForm.gpsLocation.latitude},${visitForm.gpsLocation.longitude}&z=14&output=embed`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="pointer-events-none absolute bottom-0 right-0 aspect-square w-[43%] select-none rounded-bl-md border-2 border-slate-900 bg-slate-700" />}
+                {visitForm.photoUrl && <div className="mx-auto w-fit max-w-full overflow-hidden rounded-lg">
+                  <img src={visitForm.photoUrl} alt="Single JPEG shop visit selfie with visit details and a static map snapshot embedded in the image" className="block max-h-64 max-w-full w-auto" />
                 </div>}
+                {visitForm.gpsLocation?.mapUrl && <a href={visitForm.gpsLocation.mapUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-xs font-bold text-blue-700 underline">Open captured location in Google Maps</a>}
                 {!visitForm.photoUrl && !cameraReady && <button type="button" onClick={() => void startVisitCamera()} className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-sm hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"><Camera className="h-4 w-4" /> Attach Selfie</button>}
                 {cameraReady && !visitForm.photoUrl && <button type="button" onClick={captureVisitPhoto} className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-sm hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"><Camera className="h-4 w-4" /> Capture & Attach Selfie</button>}
                 {(visitForm.gpsLocation || visitForm.photoUrl) && <div className="flex items-center justify-between gap-3 pt-1">

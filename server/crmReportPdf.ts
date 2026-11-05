@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import fontkit from '@pdf-lib/fontkit';
-import { PDFDocument, rgb, PDFPage } from 'pdf-lib';
+import { PDFDocument, rgb, PDFPage, StandardFonts } from 'pdf-lib';
 
 export type CrmReportTheme = { primary?: string; accent?: string; surface?: string; surface2?: string; surface3?: string; card?: string; text?: string; inverseText?: string };
 const hexColor = (value: unknown, fallback: string) => {
@@ -22,15 +21,13 @@ const first = (row: any, keys: string[]) => {
   }
   return '';
 };
-const clean = (value: string, limit: number) => value.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, limit);
+const toEnglishText = (value: unknown) => String(value ?? '').normalize('NFKD').replace(/[^\x20-\x7E]/g, ' ').replace(/\s+/g, ' ').trim();
+const clean = (value: string, limit: number) => toEnglishText(value.replace(/[\r\n\t]+/g, ' ')).slice(0, limit);
 const amountOf = (row: any) => Number(row?.totalAmount || row?.grandTotal || row?.amount || row?.revenue || 0) || 0;
 
 export async function createCrmReportPdf(summary: string[], groups: Record<string, any[]>, detailed: boolean, theme: CrmReportTheme = {}): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  doc.registerFontkit(fontkit);
-  const fontPath = ['dist/fonts/NotoSansGujarati.ttf', 'public/fonts/NotoSansGujarati.ttf'].map(p => path.resolve(p)).find(p => fs.existsSync(p));
-  if (!fontPath) throw new Error('Gujarati report font is missing from the deployment package.');
-  const font = await doc.embedFont(fs.readFileSync(fontPath), { subset: true });
+  const font = await doc.embedFont(StandardFonts.Helvetica);
   const hocLogoPath = ['public/logos/hoc-light.jpg', 'dist/logos/hoc-light.jpg'].map(p => path.resolve(p)).find(p => fs.existsSync(p));
   const lactoLogoPath = ['public/logos/lacto-enterprise.jpg', 'dist/logos/lacto-enterprise.jpg'].map(p => path.resolve(p)).find(p => fs.existsSync(p));
   const hocLogo = hocLogoPath ? await doc.embedJpg(fs.readFileSync(hocLogoPath)) : null;
@@ -49,7 +46,7 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
   const headers = ['Date', 'Time', 'Shop / Party', 'Contact', 'Mobile', 'Activity / Product', 'Status', 'Amount (Rs.)'];
   let page: PDFPage;
   let y: number;
-  const summaryRep = summary.find(line => line.startsWith('Representative:'))?.replace('Representative:', '').trim() || 'Sales Team';
+  const summaryRep = toEnglishText(summary.find(line => line.startsWith('Representative:'))?.replace('Representative:', '').trim() || 'Sales Team');
   const summaryMonth = summary.find(line => line.startsWith('Report Month:'))?.replace('Report Month:', '').trim() || '';
   const segmenter = new Intl.Segmenter('en', { granularity: 'grapheme' });
   const drawBrand = (target: PDFPage, firstPage: boolean) => {
@@ -84,6 +81,7 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
     y = firstPage ? 772 : 805;
   };
   const drawLine = (text: string, size = 9, color = bodyText, maxWidth = 515) => {
+    text = toEnglishText(text);
     let line = '';
     const chars = [...segmenter.segment(String(text))].map(part => part.segment);
     for (const ch of chars) {
@@ -161,12 +159,13 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
       page.drawText('Target', { x: targetX - 2, y: bottom + 8, size: 5.8, font, color: bodyText });
       page.drawText('Achieved', { x: achievedX - 5, y: bottom + 8, size: 5.8, font, color: bodyText });
       const result = entry.metric.toLowerCase() === 'revenue'
-        ? `₹${entry.achieved.toLocaleString('en-IN')} / ₹${entry.target.toLocaleString('en-IN')}`
+        ? `Rs. ${entry.achieved.toLocaleString('en-IN')} / Rs. ${entry.target.toLocaleString('en-IN')}`
         : `${entry.achieved.toLocaleString('en-IN')} / ${entry.target.toLocaleString('en-IN')}`;
       page.drawText(result, { x: x + 8, y: top - 25, size: 6.2, font, color: bodyText, maxWidth: cardWidth - 16 });
     });
     y -= chartBlockHeight + 8;
   }
+  if (detailed) drawLine('Report guide · Calls and Visits list every interaction (repeat parties are expected). Party summaries show unique customers. Inquiries remain in their generated month and indicate conversion; Completed Orders list completed transactions.', 7, bodyText);
   if (detailed) for (const [title, rows] of Object.entries(groups)) {
     if (!rows.length) continue;
     if (y < 82) newPage();
@@ -182,7 +181,7 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
       const contact = first(row, ['contactPerson','visitorName','name','customerName']);
       const mobile = first(row, ['mobileNumber','customerMobile','mobile','phone','customerPhone']);
       const activity = first(row, ['productInterest','productName','modelNumber','purpose','title','description','stage','status']) || title;
-      const status = first(row, ['outcome','response','interestStatus','orderStatus','status']);
+      const status = first(row, ['reportStatus','outcome','response','interestStatus','orderStatus','status']);
       const values = [whenDate, whenTime, party, contact, mobile, activity, status, amount ? amount.toLocaleString('en-IN') : ''];
       const lines = values.map((value, i) => wrapCell(clean(String(value || '—'), i === 1 ? 80 : 60), widths[i] - 7, 6.4));
       const lineCount = Math.max(1, ...lines.map(value => value.length));
@@ -209,57 +208,37 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
       .slice()
       .sort((a: any, b: any) => new Date(first(a, ['timestamp', 'createdAt', 'date']) || 0).getTime() - new Date(first(b, ['timestamp', 'createdAt', 'date']) || 0).getTime());
     const cols = 5;
-    const gap = 5;
-    const tileWidth = (523 - gap * (cols - 1)) / cols;
-    const rowHeight = 132;
-    const galleryHeader = () => {
+    const gap = 6;
+    const photoWidth = (523 - gap * (cols - 1)) / cols;
+    const rowHeight = 146;
+    const drawGalleryHeading = (title: string) => {
       if (y < rowHeight + 40) newPage();
-      page.drawText(`Visit Photos · ${visitsWithPhotos.length} records`, { x: left, y, size: 11, font, color: primary });
-      y -= 18;
+      page.drawText(title, { x: left, y, size: 11, font, color: primary });
+      y -= 20;
     };
     if (visitsWithPhotos.length) {
-      galleryHeader();
+      drawGalleryHeading(`Visit Photos · ${visitsWithPhotos.length} photos`);
       for (const [index, row] of visitsWithPhotos.entries()) {
         const col = index % cols;
-        if (col === 0 && y - rowHeight < 48) {
-          newPage();
-          page.drawText('Visit Photos · continued', { x: left, y, size: 11, font, color: primary });
-          y -= 18;
-        }
-        const x = left + col * (tileWidth + gap);
+        if (col === 0 && y - rowHeight < 48) drawGalleryHeading('Visit Photos · continued');
+        const x = left + col * (photoWidth + gap);
         const top = y;
-        page.drawRectangle({ x, y: top - rowHeight, width: tileWidth, height: rowHeight, color: card, borderColor: surface3, borderWidth: .5 });
         const encoded = row.photoUrl.split(',')[1] || '';
         try {
           const bytes = Buffer.from(encoded, 'base64');
           const photo = row.photoUrl.startsWith('data:image/png') ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
-          const maxW = tileWidth - 8, maxH = 56;
+          const maxW = photoWidth;
+          const maxH = rowHeight - 8;
           const scale = Math.min(maxW / photo.width, maxH / photo.height);
           const imageW = photo.width * scale, imageH = photo.height * scale;
-          const imageX = x + 4 + (maxW - imageW) / 2;
-          const imageY = top - imageH - 4;
+          const imageX = x + (maxW - imageW) / 2;
+          const imageY = top - imageH - 2;
           page.drawImage(photo, { x: imageX, y: imageY, width: imageW, height: imageH });
+          const badgeWidth = 34;
+          page.drawRectangle({ x: imageX + imageW - badgeWidth - 2, y: imageY + imageH - 11, width: badgeWidth, height: 9, color: primary, opacity: .78 });
+          page.drawText(`Visit ${index + 1}`, { x: imageX + imageW - badgeWidth + 1, y: imageY + imageH - 9, size: 5.4, font, color: inverseText });
         } catch (error) {
-          page.drawText('Photo unavailable', { x: x + 6, y: top - 31, size: 6.2, font, color: bodyText });
-        }
-        page.drawText(`Visit ${String(index + 1).padStart(2, '0')}`, { x: x + 4, y: top - 66, size: 6.2, font, color: primary });
-        const time = first(row, ['timestamp', 'createdAt', 'date']);
-        const parsed = time ? new Date(time) : null;
-        const timeLabel = parsed && !Number.isNaN(parsed.getTime()) ? parsed.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : clean(time, 30);
-        const gps = row.gpsLocation || {};
-        const latitude = Number(gps.latitude), longitude = Number(gps.longitude);
-        const coordinates = Number.isFinite(latitude) && Number.isFinite(longitude) ? `${latitude.toFixed(5)}, ${longitude.toFixed(5)}` : 'GPS unavailable';
-        page.drawText(clean(timeLabel || 'Time unavailable', 28), { x: x + 4, y: top - 77, size: 5.4, font, color: bodyText, maxWidth: tileWidth - 8 });
-        page.drawText(coordinates, { x: x + 4, y: top - 88, size: 5.1, font, color: bodyText, maxWidth: tileWidth - 8 });
-        if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
-          page.drawRectangle({ x: x + 4, y: top - 122, width: tileWidth - 8, height: 25, color: surface2, borderColor: surface3, borderWidth: .3 });
-          page.drawLine({ start: { x: x + 8, y: top - 110 }, end: { x: x + tileWidth - 8, y: top - 110 }, thickness: .3, color: surface3 });
-          page.drawLine({ start: { x: x + tileWidth / 2, y: top - 100 }, end: { x: x + tileWidth / 2, y: top - 120 }, thickness: .3, color: surface3 });
-          page.drawCircle({ x: x + tileWidth / 2, y: top - 110, size: 3, color: primary });
-          const mapUrl = String(gps.mapUrl || `https://maps.google.com/?q=${latitude},${longitude}`);
-          page.drawText('GPS map · open', { x: x + 6, y: top - 119, size: 4.8, font, color: primary, maxWidth: tileWidth - 12, link: mapUrl } as any);
-        } else {
-          page.drawText('GPS map unavailable', { x: x + 5, y: top - 109, size: 5, font, color: bodyText });
+          page.drawText(`Visit ${index + 1} · photo unavailable`, { x, y: top - 18, size: 6, font, color: bodyText, maxWidth: photoWidth });
         }
         if (col === cols - 1 || index === visitsWithPhotos.length - 1) y -= rowHeight + 6;
       }
