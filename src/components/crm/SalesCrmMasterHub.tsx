@@ -116,9 +116,10 @@ const captureVisitMapPreview = async (latitude: number, longitude: number): Prom
   document.body.appendChild(container);
   const map = new maplibregl.Map({
     container,
-    style: 'https://tiles.openfreemap.org/styles/positron',
+    style: 'https://tiles.openfreemap.org/styles/liberty',
     center: [longitude, latitude],
-    zoom: 18,
+    // A 2.5 level zoom-out shows more nearby streets in the embedded photo.
+    zoom: 15.5,
     interactive: false,
     attributionControl: false,
     canvasContextAttributes: { preserveDrawingBuffer: true },
@@ -128,16 +129,11 @@ const captureVisitMapPreview = async (latitude: number, longitude: number): Prom
     await new Promise<void>((resolve, reject) => {
       const timeout = window.setTimeout(() => reject(new Error('The free map preview took too long to load. Please retry.')), 20000);
       map.once('load', () => {
-        map.addSource('visit-location', {
-          type: 'geojson',
-          data: { type: 'Feature', geometry: { type: 'Point', coordinates: [longitude, latitude] }, properties: {} }
-        });
-        map.addLayer({
-          id: 'visit-location-pin',
-          type: 'circle',
-          source: 'visit-location',
-          paint: { 'circle-radius': 9, 'circle-color': '#dc2626', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 }
-        });
+        const pin = document.createElement('div');
+        pin.setAttribute('aria-label', 'Captured GPS location');
+        pin.style.cssText = 'width:34px;height:42px;filter:drop-shadow(0 2px 3px rgba(15,23,42,.55));';
+        pin.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="34" height="42" viewBox="0 0 34 42"><path d="M17 1C8.2 1 1 8.2 1 17c0 11 16 24 16 24s16-13 16-24C33 8.2 25.8 1 17 1Z" fill="#dc2626" stroke="#fff" stroke-width="2"/><circle cx="17" cy="17" r="5" fill="#fff"/></svg>';
+        new maplibregl.Marker({ element: pin, anchor: 'bottom' }).setLngLat([longitude, latitude]).addTo(map);
         map.once('idle', () => { window.clearTimeout(timeout); resolve(); });
       });
     });
