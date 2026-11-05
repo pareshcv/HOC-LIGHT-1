@@ -304,11 +304,11 @@ export function sortByNewestFirst<T extends DateItem>(a: T, b: T): number {
 /**
  * Generates dynamic month dropdown options starting from the current running month.
  */
-export function generateMonthOptions(count = 12): Array<{ value: string; label: string }> {
+export function generateMonthOptions(count = 7): Array<{ value: string; label: string }> {
   const currentDate = new Date();
   const options: Array<{ value: string; label: string }> = [];
 
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < Math.min(7, Math.max(1, count)); i++) {
     const d = new Date(currentDate.getFullYear(), currentDate.getMonth() - i, 1);
     const value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     const monthName = d.toLocaleString('default', { month: 'short', year: 'numeric' });
@@ -317,12 +317,6 @@ export function generateMonthOptions(count = 12): Array<{ value: string; label: 
       label: monthName
     });
   }
-
-  // Add ALL option at the end
-  options.push({
-    value: 'ALL',
-    label: 'All Months'
-  });
 
   return options;
 }
@@ -372,7 +366,7 @@ export function usePipelineMonthFilter() {
   return {
     selectedMonth,
     setSelectedMonth: handleSelectMonth,
-    monthOptions: generateMonthOptions(12),
+    monthOptions: generateMonthOptions(7),
     currentRunningMonth: getCurrentYearMonth()
   };
 }
