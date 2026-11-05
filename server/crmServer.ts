@@ -14611,7 +14611,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
   router.post('/crm/visits', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
-    const { customerId, shopName, contactPerson, mobileNumber, city, state, area, purpose, response, interestStatus, orderStatus, nextVisitRequired, conversationQuality, notes, photoUrl, productInterest, followUpDate, gpsLocation } = req.body;
+    const { customerId, shopName, contactPerson, mobileNumber, city, state, area, nearbyLocation, purpose, response, interestStatus, orderStatus, nextVisitRequired, conversationQuality, notes, photoUrl, productInterest, followUpDate, gpsLocation } = req.body;
     if (!shopName || !area) {
       return res.status(400).json({ error: 'Shop name and area are required.' });
     }
@@ -14627,6 +14627,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       city: city || '',
       state: state || '',
       area,
+      nearbyLocation: String(nearbyLocation || '').trim().slice(0, 120),
       purpose: purpose || 'Shop Visit',
       response: response || 'Positive',
       interestStatus: interestStatus || '',
@@ -14659,7 +14660,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const visit = (db.crmVisits || []).find((row: any) => row.id === req.params.id);
     if (!visit) return res.status(404).json({ error: 'Shop visit not found.' });
     if (!canAccessSalesRecord(db, user, visit, ['userId'])) return res.status(403).json({ error: 'Shop visit is outside your sales scope.' });
-    const { customerId, shopName, contactPerson, mobileNumber, city, state, area, purpose, response, interestStatus, orderStatus, nextVisitRequired, conversationQuality, notes, photoUrl, productInterest, followUpDate, gpsLocation } = req.body || {};
+    const { customerId, shopName, contactPerson, mobileNumber, city, state, area, nearbyLocation, purpose, response, interestStatus, orderStatus, nextVisitRequired, conversationQuality, notes, photoUrl, productInterest, followUpDate, gpsLocation } = req.body || {};
     if (!shopName || !area) return res.status(400).json({ error: 'Shop name and area are required.' });
     if (customerId) {
       const customer = db.customers.find((row: any) => row.id === customerId);
@@ -14668,7 +14669,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
     if (followUpDate && !isValidFollowupDate(followUpDate)) return res.status(400).json({ error: 'Invalid follow-up date.' });
     const linkedContact = customerId ? updateLinkedCrmContact(db, user, customerId, { shopName, contactPerson, mobileNumber, city, state, area }) : upsertCrmContact(db, user, { shopName, contactPerson, mobileNumber, city, state, area });
-    Object.assign(visit, { customerId: customerId || linkedContact?.id || '', shopName, contactPerson: contactPerson || '', mobileNumber: mobileNumber || '', city: city || '', state: state || '', area, purpose: purpose || 'Shop Visit', response: response || 'Positive', interestStatus: interestStatus || '', orderStatus: orderStatus || '', nextVisitRequired: nextVisitRequired || '', conversationQuality: conversationQuality || '', notes: notes || '', ...(photoUrl ? { photoUrl } : {}), productInterest: productInterest || '', followUpDate: followUpDate || '', ...(gpsLocation ? { gpsLocation } : {}) });
+    Object.assign(visit, { customerId: customerId || linkedContact?.id || '', shopName, contactPerson: contactPerson || '', mobileNumber: mobileNumber || '', city: city || '', state: state || '', area, nearbyLocation: String(nearbyLocation || '').trim().slice(0, 120), purpose: purpose || 'Shop Visit',  response: response || 'Positive', interestStatus: interestStatus || '', orderStatus: orderStatus || '', nextVisitRequired: nextVisitRequired || '', conversationQuality: conversationQuality || '', notes: notes || '', ...(photoUrl ? { photoUrl } : {}), productInterest: productInterest || '', followUpDate: followUpDate || '', ...(gpsLocation ? { gpsLocation } : {}) });
     saveDatabase(db);
     return res.json({ success: true, visit });
   });
