@@ -7,7 +7,7 @@ import { OrderCardItemMatrix } from '../dashboard/OrderCardItemMatrix';
 import React, { useState, useEffect } from 'react';
 import { Customer, SalesRepresentative, EnquiryRecord, OrderRecord, AuditLogRecord, CrmStats } from '../../types';
 import { getAlternatingOrderCardClass, isOrderCancelled } from '../../utils/universalOrderItemUtils';
-import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Legend } from 'recharts';
+import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Legend, BarChart, Bar, CartesianGrid, XAxis, YAxis } from 'recharts';
 import { 
   Users, 
   Briefcase, 
@@ -52,6 +52,8 @@ import { FollowupReminderBanner } from '../dashboard/FollowupReminderBanner';
 import { PhotoUploadInput } from '../common/PhotoUploadInput';
 import { UserAvatar } from '../common/UserAvatar';
 import { OrderEditItemsEditor } from '../dashboard/OrderEditItemsEditor';
+import { buildXlsxWorkbook } from '../../utils/xlsxExport';
+import { currentReportMonth, currentReportTheme, formatReportMonth, reportMonthOptions } from '../../utils/reportMonth';
 type CrmDataSnapshot = {
   stats: CrmStats | null;
   salesHeads: any[];
@@ -706,6 +708,7 @@ export const CrmManagementTab: React.FC = () => {
     email: '',
     city: 'Surat',
     monthlyTarget: 30,
+    monthlyVisitTarget: 0,
     monthlyInquiryTarget: 50,
     monthlyOrderTarget: 20,
     monthlyAmountTarget: 500000,
@@ -732,6 +735,47 @@ export const CrmManagementTab: React.FC = () => {
   const [reassignModalCustomer, setReassignModalCustomer] = useState<Customer | null>(null);
   const [targetRepId, setTargetRepId] = useState('');
   const [selectedRepPerformance, setSelectedRepPerformance] = useState<SalesRepresentative | null>(null);
+  const [reportRep, setReportRep] = useState<SalesRepresentative | null>(null);
+  const [reportMonth, setReportMonth] = useState(currentReportMonth());
+  const [reportPayload, setReportPayload] = useState<any>(null);
+  const [reportTargets, setReportTargets] = useState<any>(null);
+  const [reportSection, setReportSection] = useState('inquiries');
+  const [reportSequence, setReportSequence] = useState('all');
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportError, setReportError] = useState('');
+  const openSalesReport = async (rep: SalesRepresentative, month = reportMonth) => {
+    setReportRep(rep); setReportMonth(month); setReportPayload(null); setReportTargets(null); setReportError(''); setReportLoading(true);
+    try {
+      const token = localStorage.getItem('hoc_member_token') || '';
+      const headers = { Authorization: `Bearer ${token}` };
+      const query = new URLSearchParams({ month, repId: rep.id });
+      const [reportResponse, targetResponse] = await Promise.all([fetch(`/api/crm/reports/data?${query}`, { headers }), fetch(`/api/crm/analytics?${query}`, { headers })]);
+      const [report, targetData] = await Promise.all([reportResponse.json(), targetResponse.json()]);
+      if (!reportResponse.ok) throw new Error(report.error || 'Unable to load this report.');
+      if (!targetResponse.ok) throw new Error(targetData.error || 'Unable to load target overview.');
+      setReportPayload(report); setReportTargets((targetData.targets || []).find((item: any) => item.id === rep.id) || null);
+    } catch (error: any) { setReportError(error?.message || 'Unable to load this report.'); }
+    finally { setReportLoading(false); }
+  };
+  const exportSalesReport = async (kind: 'pdf' | 'xlsx') => {
+    if (!reportRep || !reportPayload) return;
+    const token = localStorage.getItem('hoc_member_token') || '';
+    const query = new URLSearchParams({ month: reportMonth, repId: reportRep.id });
+    const theme = currentReportTheme();
+    if (kind === 'pdf') {
+      Object.entries(theme).forEach(([key,value])=>query.set(key,value));
+      const response = await fetch(`/api/crm/reports/pdf?type=detailed&${query}`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!response.ok) throw new Error((await response.json()).error || 'PDF export failed.');
+      const blob = await response.blob(); const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = `HOC_Sales_Report_${reportMonth}_${reportRep.id}.pdf`; link.click(); URL.revokeObjectURL(link.href); return;
+    }
+    const values = (rows: any[]) => rows.map((row: any) => [row.timestamp || row.createdAt || row.date || '', row.shopName || row.customerName || row.partyName || '', row.mobileNumber || row.customerMobile || row.mobile || '', row.title || row.productName || row.purpose || row.status || '', row.outcome || row.response || row.stage || row.orderStatus || '', row.totalAmount || row.grandTotal || row.amount || '', row.partyType || '', [row.notes || row.description || '',row.photoUrl ? `Visit photo: ${String(row.photoUrl).startsWith('data:')?'attached':row.photoUrl}` : '',row.gpsLocation?.mapUrl || ''].filter(Boolean).join(' · ')]);
+    const workbook = buildXlsxWorkbook([
+      { name: 'Overview', rows: [['Representative','Metric','Target','Achieved','Remaining','Completion %'], ...['calls','visits','inquiries','orders','revenue'].map(key=>[reportRep.name,key,reportTargets?.targets?.[key]||0,reportTargets?.achieved?.[key]||0,reportTargets?.pending?.[key]||0,reportTargets?.targets?.[key]?Math.min(100,Math.round((reportTargets?.achieved?.[key]||0)*100/reportTargets.targets[key])):0])] },
+      { name: 'Party Summary', rows: [['Party type','Party','Contact','Mobile','Created'], ...[...(reportPayload.partySummary?.newParties||[]).map((x:any)=>['New',x.shopName||x.fullName||'',x.contactPerson||x.fullName||'',x.mobile||'',x.createdAt||'']), ...(reportPayload.partySummary?.existingParties||[]).map((x:any)=>['Existing',x.shopName||x.fullName||'',x.contactPerson||x.fullName||'',x.mobile||'',x.createdAt||''])]] },
+      ...(['calls','visits','followups','inquiries','completedOrders','pendingInquiries','pendingOrders'] as const).map(key=>({name:({completedOrders:'Completed Orders',pendingInquiries:'Pending Inquiries',pendingOrders:'Pending Orders'} as any)[key]||key[0].toUpperCase()+key.slice(1),rows:[['Date / Time','Party','Contact','Activity / Item','Outcome / Status','Amount','Party Type','Notes'],...values(reportPayload[key]||[])]}))
+    ], `HOC Sales Performance · ${formatReportMonth(reportMonth)} · ${reportRep.name}`, theme);
+    const link=document.createElement('a');link.href=URL.createObjectURL(workbook);link.download=`HOC_Sales_Report_${reportMonth}_${reportRep.id}.xlsx`;link.click();URL.revokeObjectURL(link.href);
+  };
   const [selectedRepInquiryCounts, setSelectedRepInquiryCounts] = useState<Record<string, number>>({});
   useEffect(() => {
     if (!selectedRepPerformance) { setSelectedRepInquiryCounts({}); return; }
@@ -949,6 +993,7 @@ export const CrmManagementTab: React.FC = () => {
       email: '',
       city: 'Surat',
       monthlyTarget: 30,
+      monthlyVisitTarget: 0,
       monthlyInquiryTarget: 50,
       monthlyOrderTarget: 20,
       monthlyAmountTarget: 500000,
@@ -972,6 +1017,7 @@ export const CrmManagementTab: React.FC = () => {
       email: rep.email,
       city: rep.city,
       monthlyTarget: rep.monthlyTarget || 30,
+      monthlyVisitTarget: rep.monthlyVisitTarget || 0,
       monthlyInquiryTarget: rep.monthlyInquiryTarget || 50,
       monthlyOrderTarget: rep.monthlyOrderTarget || 20,
       monthlyAmountTarget: rep.monthlyAmountTarget || 500000,
@@ -1378,7 +1424,7 @@ export const CrmManagementTab: React.FC = () => {
                   <th className="p-3.5 min-w-[130px]">Order Target</th>
                   <th className="p-3.5 min-w-[150px]">Revenue Target</th>
                   <th className="p-3.5 min-w-[110px]">Status</th>
-                  <th className="p-3.5 min-w-[180px] text-right">Pipeline</th>
+                  <th className="p-3.5 min-w-[180px] text-right">Monthly Report</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1485,16 +1531,8 @@ export const CrmManagementTab: React.FC = () => {
                       </td>
                       <td className="p-3.5 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => {
-                              setSelectedRepPerformance(rep);
-                              setPipelineStageFilter('all');
-                            }}
-                            className="px-2 py-1 bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 rounded-lg text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer"
-                            title="View Sales Rep Complete 8-Stage Pipeline & Inquiries"
-                          >
-                            <TrendingUp className="w-3.5 h-3.5 text-amber-600" />
-                            <span>8-Stage Pipeline</span>
+                          <button type="button" onClick={() => void openSalesReport(rep)} className="px-2.5 py-1.5 rounded-lg border border-[var(--theme-surface-border-2)] bg-[var(--theme-button)] text-[var(--theme-button-text)] text-xs font-bold transition-colors flex items-center gap-1.5" title={`Open ${rep.name}'s monthly sales report`}>
+                            <FileDown className="w-3.5 h-3.5" /><span>Report</span>
                           </button>
                         </div>
                       </td>
@@ -2844,7 +2882,15 @@ export const CrmManagementTab: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">Calling Target *</label>
+                    <input type="number" min={0} value={repForm.monthlyTarget} onChange={(e) => setRepForm({ ...repForm, monthlyTarget: Number(e.target.value) })} className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all" />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">Shop Visit Target *</label>
+                    <input type="number" min={0} value={repForm.monthlyVisitTarget} onChange={(e) => setRepForm({ ...repForm, monthlyVisitTarget: Number(e.target.value) })} className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all" />
+                  </div>
                   <div className="sm:col-span-2">
                     <label className="font-semibold text-slate-700 block mb-1">
                       Email Address
@@ -3712,7 +3758,31 @@ export const CrmManagementTab: React.FC = () => {
           </div>
         </div>
       )}
+
+      {reportRep && (
+        <div className="fixed inset-0 z-[120] flex items-start justify-center overflow-y-auto bg-slate-950/70 p-2 pt-12 backdrop-blur-sm sm:p-6 sm:pt-8" role="dialog" aria-modal="true" aria-label={`${reportRep.name} monthly sales report`} onMouseDown={event=>{if(event.target===event.currentTarget)setReportRep(null);}}>
+          <section data-theme-surface-level="1" className="my-auto w-full max-w-6xl overflow-hidden rounded-2xl border border-[var(--theme-surface-border-1)] bg-[var(--theme-surface-1)] shadow-2xl">
+            <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--theme-surface-border-1)] p-4 sm:p-5">
+              <div><h2 className="text-lg font-black text-[var(--theme-surface-heading-1)]">Monthly Sales Report</h2><p className="mt-1 text-xs text-[var(--theme-surface-muted-1)]">{reportRep.name} · {reportRep.employeeId} · Month-based achievement and activity registers</p></div>
+              <div className="flex flex-wrap items-center gap-2"><label className="text-xs font-bold text-[var(--theme-surface-body-1)]">Month<select aria-label="Report month" value={reportMonth} onChange={event=>void openSalesReport(reportRep,event.target.value)} className="ml-2 rounded-lg border border-[var(--theme-input-border)] bg-[var(--theme-input)] px-2 py-2 text-[var(--theme-input-text)]">{reportMonthOptions(reportMonth).map(month=><option key={month} value={month}>{formatReportMonth(month)}</option>)}</select></label><button type="button" disabled={reportLoading||!reportPayload} onClick={()=>void exportSalesReport('pdf').catch(error=>setReportError(error.message))} className="rounded-lg bg-[var(--theme-button)] px-3 py-2 text-xs font-bold text-[var(--theme-button-text)] disabled:opacity-50">PDF</button><button type="button" disabled={reportLoading||!reportPayload} onClick={()=>void exportSalesReport('xlsx').catch(error=>setReportError(error.message))} className="rounded-lg bg-[var(--theme-button-success)] px-3 py-2 text-xs font-bold text-[var(--theme-button-success-text)] disabled:opacity-50">Excel</button><button type="button" onClick={()=>setReportRep(null)} className="rounded-lg border border-[var(--theme-surface-border-2)] px-3 py-2 text-xs font-bold text-[var(--theme-surface-body-1)]">Close</button></div>
+            </header>
+            <div className="max-h-[calc(100dvh-11rem)] space-y-4 overflow-y-auto p-4 sm:p-5">
+              {reportError&&<div role="alert" className="rounded-lg border border-[var(--theme-button-danger)] p-3 text-xs font-semibold text-[var(--theme-button-danger)]">{reportError}</div>}
+              {reportLoading?<div className="p-10 text-center text-sm text-[var(--theme-surface-muted-1)]">Loading month report…</div>:reportTargets&&<>
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{([['calls','Calling'],['visits','Shop Visits'],['inquiries','Inquiries'],['orders','Completed Orders'],['revenue','Revenue']] as const).map(([key,label])=>{const target=Number(reportTargets.targets?.[key]||0),achieved=Number(reportTargets.achieved?.[key]||0),pct=target?Math.min(100,Math.round(achieved*100/target)):achieved?100:0;return <article key={key} data-theme-surface-level="2" className="rounded-xl border border-[var(--theme-surface-border-2)] bg-[var(--theme-surface-2)] p-3"><div className="text-[10px] font-bold uppercase tracking-wide text-[var(--theme-surface-muted-2)]">{label}</div><div className="mt-1 text-sm font-black text-[var(--theme-surface-heading-2)]">{key==='revenue'?`₹${achieved.toLocaleString('en-IN')} / ₹${target.toLocaleString('en-IN')}`:`${achieved.toLocaleString('en-IN')} / ${target.toLocaleString('en-IN')}`}</div><div className="mt-2 h-2 rounded-full bg-[var(--theme-surface-4)]"><div className="h-2 rounded-full bg-[var(--theme-link)]" style={{width:`${pct}%`}}/></div><div className="mt-1 flex justify-between text-[10px] text-[var(--theme-surface-muted-2)]"><span>{pct}% achieved</span><span>Left: {key==='revenue'?`₹${Math.max(0,target-achieved).toLocaleString('en-IN')}`:Math.max(0,target-achieved).toLocaleString('en-IN')}</span></div></article>})}</div>
+                <div className="grid gap-4 xl:grid-cols-[1.3fr_1fr]">
+                  <section data-theme-surface-level="2" className="rounded-xl border border-[var(--theme-surface-border-2)] bg-[var(--theme-surface-2)] p-3"><h3 className="mb-2 text-sm font-black text-[var(--theme-surface-heading-2)]">Target Completion Indicators</h3><div className="h-56"><ResponsiveContainer width="100%" height="100%"><BarChart data={['calls','visits','inquiries','orders','revenue'].map(key=>({metric:({calls:'Calls',visits:'Visits',inquiries:'Inquiries',orders:'Orders',revenue:'Revenue'} as any)[key],completion:reportTargets.targets?.[key]?Math.min(100,Math.round((reportTargets.achieved?.[key]||0)*100/reportTargets.targets[key])):0}))}><CartesianGrid strokeDasharray="3 3" stroke="var(--theme-surface-border-2)"/><XAxis dataKey="metric" tick={{fontSize:10,fill:'var(--theme-surface-muted-2)'}}/><YAxis domain={[0,100]} tick={{fontSize:10,fill:'var(--theme-surface-muted-2)'}}/><Tooltip contentStyle={{background:'var(--theme-surface-1)',borderColor:'var(--theme-surface-border-2)',color:'var(--theme-surface-text-1)'}}/><Bar dataKey="completion" name="Target completion %" fill="var(--theme-link)" radius={[5,5,0,0]}/></BarChart></ResponsiveContainer></div></section>
+                  <section data-theme-surface-level="2" className="rounded-xl border border-[var(--theme-surface-border-2)] bg-[var(--theme-surface-2)] p-3"><h3 className="mb-2 text-sm font-black text-[var(--theme-surface-heading-2)]">Party Summary</h3><div className="grid grid-cols-2 gap-2"><div data-theme-surface-level="3" className="rounded-lg p-3"><div className="text-xs text-[var(--theme-surface-muted-3)]">New Parties</div><strong className="text-2xl text-[var(--theme-surface-heading-3)]">{reportPayload?.partySummary?.newParties?.length||0}</strong></div><div data-theme-surface-level="3" className="rounded-lg p-3"><div className="text-xs text-[var(--theme-surface-muted-3)]">Existing Parties</div><strong className="text-2xl text-[var(--theme-surface-heading-3)]">{reportPayload?.partySummary?.existingParties?.length||0}</strong></div><div data-theme-surface-level="3" className="rounded-lg p-3"><div className="text-xs text-[var(--theme-surface-muted-3)]">Monthly Calls</div><strong className="text-2xl text-[var(--theme-surface-heading-3)]">{reportPayload?.calls?.length||0}</strong></div><div data-theme-surface-level="3" className="rounded-lg p-3"><div className="text-xs text-[var(--theme-surface-muted-3)]">Monthly Visits</div><strong className="text-2xl text-[var(--theme-surface-heading-3)]">{reportPayload?.visits?.length||0}</strong></div></div></section>
+                </div>
+                <section data-theme-surface-level="2" className="rounded-xl border border-[var(--theme-surface-border-2)] bg-[var(--theme-surface-2)] p-3">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-black text-[var(--theme-surface-heading-2)]">Monthly Registers</h3><div className="flex gap-2"><select aria-label="Report register" value={reportSection} onChange={event=>{setReportSection(event.target.value);setReportSequence('all');}} className="rounded-lg border border-[var(--theme-input-border)] bg-[var(--theme-input)] px-2 py-2 text-xs text-[var(--theme-input-text)]">{[['inquiries','Inquiry Details'],['completedOrders','Completed Orders'],['pendingInquiries','Pending Inquiries'],['pendingOrders','Pending Orders'],['calls','Call Register'],['visits','Shop Visit Register'],['followups','Follow-up Details'],['partySummary','Party Summary']].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select>{['visits','followups'].includes(reportSection)&&<select aria-label={`${reportSection} number`} value={reportSequence} onChange={event=>setReportSequence(event.target.value)} className="rounded-lg border border-[var(--theme-input-border)] bg-[var(--theme-input)] px-2 py-2 text-xs text-[var(--theme-input-text)]"><option value="all">All {reportSection}</option>{Array.from({length:Math.max(0,...(reportPayload?.[reportSection]||[]).map((x:any)=>Number(x.reportSequence)||0))},(_,i)=><option key={i+1} value={String(i+1)}>{reportSection==='visits'?'Visit':'Follow-up'} {i+1}</option>)}</select>}</div></div>
+                  <div className="overflow-x-auto"><table className="w-full min-w-[820px] border-collapse text-left text-xs"><thead><tr className="bg-[var(--theme-table)] text-[var(--theme-table-heading)]">{['Date / Time','Party','Activity / Product','Status / Result','Party Type','Amount / Notes'].map(x=><th key={x} className="px-3 py-2 font-bold">{x}</th>)}</tr></thead><tbody>{(reportSection==='partySummary'?[...(reportPayload?.partySummary?.newParties||[]).map((x:any)=>({...x,_reportType:'New Party'})),...(reportPayload?.partySummary?.existingParties||[]).map((x:any)=>({...x,_reportType:'Existing Party'}))]:(reportPayload?.[reportSection]||[]).filter((x:any)=>reportSequence==='all'||String(x.reportSequence||'')===reportSequence)).map((row:any,index:number)=><tr key={row.id||index} className="border-b border-[var(--theme-surface-border-2)] text-[var(--theme-surface-body-2)]"><td className="px-3 py-2">{row.timestamp||row.createdAt||row.date||'—'}</td><td className="px-3 py-2">{row.shopName||row.customerShopName||row.customerName||row.fullName||'—'}</td><td className="px-3 py-2">{row._reportType||row.productName||row.purpose||row.title||row.stage||row.status||'—'}{row.reportSequence?` · #${row.reportSequence}`:''}</td><td className="px-3 py-2">{row.outcome||row.response||row.status||row.orderStatus||'—'}</td><td className="px-3 py-2">{row.partyType||row._reportType||'—'}</td><td className="px-3 py-2">{row.totalAmount||row.grandTotal||row.amount||row.notes||row.description||row.photoUrl||'—'}</td></tr>)}</tbody></table>{!((reportPayload?.[reportSection]||[]).length)&&reportSection!=='partySummary'&&<p className="p-5 text-center text-xs text-[var(--theme-surface-muted-2)]">No records for this register in the selected month.</p>}</div>
+                </section>
+              </>}
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 };
-
