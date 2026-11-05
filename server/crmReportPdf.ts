@@ -219,7 +219,7 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
     };
     if (visitsWithPhotos.length) {
       galleryHeader();
-      visitsWithPhotos.forEach((row: any, index: number) => {
+      for (const [index, row] of visitsWithPhotos.entries()) {
         const col = index % cols;
         if (col === 0 && y - rowHeight < 48) {
           newPage();
@@ -262,7 +262,7 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
           page.drawText('GPS map unavailable', { x: x + 5, y: top - 109, size: 5, font, color: bodyText });
         }
         if (col === cols - 1 || index === visitsWithPhotos.length - 1) y -= rowHeight + 6;
-      });
+      }
     }
   }
   const pages = doc.getPages();
