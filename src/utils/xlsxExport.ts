@@ -15,6 +15,22 @@ const colName = (n: number) => { let s = ''; for (n++; n; n = Math.floor((n - 1)
 
 /** Creates a compact, standards-based XLSX workbook with themed title/header rows and separate report sheets. */
 export function buildXlsxWorkbook(sheets: WorkbookSheet[], title: string, palette: { primary?: string; accent?: string; card?: string; surface2?: string; cardText?: string; inverseText?: string } = {}): Blob {
+  sheets = sheets.map(sheet => {
+    const headers = sheet.rows[0] || [];
+    const records = sheet.rows.slice(1);
+    if (!records.length) return sheet;
+    const amountColumn = headers.findIndex(header => /amount|revenue/i.test(String(header || '')));
+    const totalRow: Array<string | number> = [`TOTAL · ${records.length} records`];
+    for (let column = 1; column < headers.length; column++) {
+      const key = String(headers[column] || '');
+      const shouldSum = /amount|revenue|target|achieved|remaining/i.test(key) && !/%/.test(key);
+      totalRow[column] = shouldSum ? records.reduce((sum, row) => sum + (typeof row[column] === 'number' ? Number(row[column]) : 0), 0) : '';
+    }
+    if (amountColumn >= 0 && !totalRow[amountColumn]) {
+      totalRow[amountColumn] = records.reduce((sum, row) => sum + (Number(row[amountColumn]) || 0), 0);
+    }
+    return { ...sheet, rows: [...sheet.rows, totalRow] };
+  });
   const primary = /^#[0-9a-f]{6}$/i.test(palette.primary || '') ? palette.primary!.slice(1).toUpperCase() : '172E4D';
   const accent = /^#[0-9a-f]{6}$/i.test(palette.accent || '') ? palette.accent!.slice(1).toUpperCase() : 'C79532';
   const card = /^#[0-9a-f]{6}$/i.test(palette.card || '') ? palette.card!.slice(1).toUpperCase() : 'FFFFFF';
