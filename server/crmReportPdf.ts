@@ -78,7 +78,7 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
   const newPage = (firstPage = false) => {
     page = doc.addPage(pageSize);
     drawBrand(page, firstPage);
-    y = firstPage ? 772 : 805;
+    y = firstPage ? 761 : 805;
   };
   const drawLine = (text: string, size = 9, color = bodyText, maxWidth = 515) => {
     text = toEnglishText(text);
