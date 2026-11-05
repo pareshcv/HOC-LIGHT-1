@@ -105,10 +105,37 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
   drawLine(`Generated: ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST`, 8);
   y -= 5;
   summary.filter(line => !line.startsWith('Representative:') && !line.startsWith('Report Month:') && !line.startsWith('TARGET|')).forEach(line => drawLine(line, 8));
-  for (const line of summary.filter(value => value.startsWith('TARGET|'))) {
+  const targetLines = summary.filter(value => value.startsWith('TARGET|'));
+  for (const line of targetLines) {
     const [, rep, metric, actualRaw, targetRaw] = line.split('|');
     const actual = Number(actualRaw) || 0; const target = Number(targetRaw) || 0;
     drawLine(`${rep} · ${metric.toUpperCase()}: ${metric.toLowerCase() === 'revenue' ? 'Rs. ' : ''}${actual.toLocaleString('en-IN')} / ${metric.toLowerCase() === 'revenue' ? 'Rs. ' : ''}${target.toLocaleString('en-IN')} · ${target ? Math.round(actual * 100 / target) : (actual ? 100 : 0)}% achieved`, 8, primary);
+  }
+  const chartGroups = [
+    { title: 'CALLS & VISITS', metrics: ['calls','visits'] },
+    { title: 'INQUIRIES & ORDERS', metrics: ['inquiries','orders'] },
+    { title: 'REVENUE', metrics: ['revenue'] }
+  ];
+  if (targetLines.length) {
+    if (y < 175) newPage();
+    chartGroups.forEach(group => {
+      const values = group.metrics.map(metric => {
+        const parts = targetLines.find(value => value.split('|')[2].toLowerCase() === metric);
+        return { metric, achieved: Number(parts?.split('|')[3]) || 0, target: Number(parts?.split('|')[4]) || 0 };
+      });
+      page.drawRectangle({ x: left, y: y - 39, width: 523, height: 38, color: card, borderColor: surface3, borderWidth: .5 });
+      page.drawText(group.title, { x: left + 6, y: y - 10, size: 7, font, color: primary });
+      values.forEach((entry, index) => {
+        const rowY = y - 21 - index * 9;
+        const label = entry.metric.toUpperCase();
+        page.drawText(label, { x: left + 7, y: rowY, size: 5.8, font, color: bodyText });
+        page.drawRectangle({ x: left + 93, y: rowY - 1, width: 320, height: 4, color: surface3 });
+        const ratio = entry.target > 0 ? Math.min(1, entry.achieved / entry.target) : (entry.achieved > 0 ? 1 : 0);
+        page.drawRectangle({ x: left + 93, y: rowY - 1, width: 320 * ratio, height: 4, color: primary });
+        page.drawText(`${entry.achieved.toLocaleString('en-IN')} / ${entry.target.toLocaleString('en-IN')}`, { x: left + 420, y: rowY - 1, size: 5.8, font, color: bodyText });
+      });
+      y -= 45;
+    });
   }
   if (detailed) for (const [title, rows] of Object.entries(groups)) {
     drawTableHeader(title, rows.length);
