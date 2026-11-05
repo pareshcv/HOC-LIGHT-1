@@ -14599,6 +14599,40 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json({ success: true });
   });
 
+  // Static map snapshots are requested only by authenticated visit capture and stored inside the JPEG.
+  const visitMapSnapshotLastRequest = new Map<string, number>();
+  router.get('/crm/visit-map-snapshot', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+    const user = (req as any).user || {};
+    const latitude = Number(req.query.lat), longitude = Number(req.query.lng);
+    if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+      return res.status(400).json({ error: 'A valid latitude and longitude are required.' });
+    }
+    const apiKey = String(process.env.STADIA_MAPS_API_KEY || '').trim();
+    if (!apiKey) return res.status(503).json({ error: 'Visit map snapshots are not configured. Set STADIA_MAPS_API_KEY on the server.' });
+    const actorKey = String(user.id || user.userId || user.memberId || 'authenticated-user');
+    const now = Date.now();
+    const lastRequest = visitMapSnapshotLastRequest.get(actorKey) || 0;
+    if (now - lastRequest < 1500) return res.status(429).json({ error: 'Please wait briefly before requesting another map snapshot.' });
+    visitMapSnapshotLastRequest.set(actorKey, now);
+    try {
+      const mapUrl = new URL('https://tiles.stadiamaps.com/static_cacheable/alidade_smooth.jpeg');
+      mapUrl.searchParams.set('center', `${latitude},${longitude}`);
+      mapUrl.searchParams.set('zoom', '16');
+      mapUrl.searchParams.set('size', '640x640@2x');
+      mapUrl.searchParams.set('markers', `${latitude},${longitude}`);
+      const mapResponse = await fetch(mapUrl, { headers: { Authorization: `Stadia-Auth ${apiKey}` }, signal: AbortSignal.timeout(12000) });
+      const contentType = String(mapResponse.headers.get('content-type') || '').split(';')[0];
+      if (!mapResponse.ok || !['image/jpeg', 'image/png'].includes(contentType)) {
+        return res.status(502).json({ error: 'The map provider could not create a static map snapshot.' });
+      }
+      const image = Buffer.from(await mapResponse.arrayBuffer());
+      if (!image.length || image.length > 4 * 1024 * 1024) return res.status(502).json({ error: 'The map snapshot response was invalid.' });
+      return res.json({ mapPreviewUrl: `data:${contentType};base64,${image.toString('base64')}` });
+    } catch (_error: any) {
+      return res.status(502).json({ error: 'Unable to load the static map snapshot. Check the map service connection and subscription.' });
+    }
+  });
+
   // Shop Visit Register
   router.get('/crm/visits', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
