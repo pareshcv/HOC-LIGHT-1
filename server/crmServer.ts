@@ -15138,17 +15138,11 @@ const oldName = order.responsibleMemberName || 'unassigned';
         };
         const achieved = achievementSnapshot || calculatedAchievement;
         const targets = { calls:Number(t.calls??saved?.monthlyTarget??rep.monthlyTarget??0), visits:Number(t.visits??saved?.monthlyVisitTarget??rep.monthlyVisitTarget??0), inquiries:Number(t.inquiries??rep.monthlyInquiryTarget??0), orders:Number(t.orders??rep.monthlyOrderTarget??0), revenue:Number(t.revenue??rep.monthlyAmountTarget??0) };
-        return (['calls','visits','inquiries','orders','revenue'] as const).map(key=>`TARGET|${rep.name}|${key}|${achieved[key]}|${targets[key]}`);
+        return (['calls','visits','inquiries','orders','revenue'] as const).filter(key=>Number(targets[key]||0)>0).map(key=>`TARGET|${rep.name}|${key}|${achieved[key]}|${targets[key]}`);
       });
       const summaryLines = [
         `Representative: ${targetReps.length === 1 ? `${targetReps[0].name}${targetReps[0].mobile ? ` · ${targetReps[0].mobile}` : ''}` : 'Sales Team'}`,
         `Report Month: ${monthLabel}`,
-        `Total Calls Logged: ${calls.length}`,
-        `Total Shop Visits: ${visits.length}`,
-        `New Inquiries: ${enquiries.length}`,
-        `Completed Orders: ${completedOrders.length}`,
-        `Completed Order Revenue: Rs. ${completedRevenue.toLocaleString('en-IN')}`,
-        `Pending Orders (not included in monthly achievement): ${orders.filter((o: any) => !isReportOrderComplete(o) && !['cancelled', 'rejected'].includes(String(o.orderStatus || o.status || '').toLowerCase())).length}`,
         ...targetLines
       ];
 
@@ -15161,11 +15155,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
         'Party Summary · New': scopedCustomers.filter((c: any) => matchesMonth(c, ['createdAt', 'dateCreated'])).map(publicCustomer),
         'Party Summary · Existing': scopedCustomers.filter((c: any) => !matchesMonth(c, ['createdAt', 'dateCreated']) && touchedCustomerIds.has(String(c.id))).map(publicCustomer),
         Calls: calls.map(publicCustomer), Visits: visits.map(publicCustomer),
-        Prospects: scoped(db.crmProspects || []), Opportunities: opportunities.map(publicCustomer),
-        'Follow-ups': monthlyFollowups.map(publicCustomer),
-        Enquiries: enquiries.map(publicCustomer), 'Completed Orders': completedOrders.map(publicCustomer),
-        'Pending Inquiries': (db.enquiries || []).filter((e: any) => canAccessSalesRecord(db, user, e, ['salesRepId']) && belongsToTargetRep(e, ['salesRepId']) && !['converted', 'closed', 'rejected', 'completed'].includes(String(e.status || e.stage || '').toLowerCase())).map(publicCustomer),
-        'Pending Orders': orders.filter((o: any) => !isReportOrderComplete(o) && !['cancelled', 'rejected'].includes(String(o.orderStatus || o.status || '').toLowerCase())).map(publicCustomer)
+        Enquiries: enquiries.map(publicCustomer), 'Completed Orders': completedOrders.map(publicCustomer)
       }, reportType !== 'summary', {
         primary: typeof req.query.primary === 'string' ? req.query.primary : undefined,
         accent: typeof req.query.accent === 'string' ? req.query.accent : undefined,
