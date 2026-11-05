@@ -112,13 +112,13 @@ const lookupVisitNearbyLocation = async (latitude: number, longitude: number): P
 
 const captureVisitMapPreview = async (latitude: number, longitude: number): Promise<string> => {
   const container = document.createElement('div');
-  container.style.cssText = 'position:fixed;left:-10000px;top:0;width:640px;height:640px;opacity:0.01;pointer-events:none;';
+  container.style.cssText = 'position:fixed;left:-10000px;top:0;width:960px;height:640px;opacity:0.01;pointer-events:none;';
   document.body.appendChild(container);
   const map = new maplibregl.Map({
     container,
     style: 'https://tiles.openfreemap.org/styles/positron',
     center: [longitude, latitude],
-    zoom: 17,
+    zoom: 18,
     interactive: false,
     attributionControl: false,
     canvasContextAttributes: { preserveDrawingBuffer: true },
@@ -326,10 +326,12 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       if (!mapLoaded) throw new Error('The map snapshot image could not be decoded. Please retry.');
 
       const stampHeight = Math.max(112, Math.round(canvas.height * 0.22));
-      const mapSide = Math.min(Math.round(stampHeight * 0.72), Math.round(canvas.width * 0.34));
-      const maxTextWidth = Math.max(96, canvas.width - mapSide - 36);
+      const mapHeight = stampHeight;
+      const mapWidth = Math.min(Math.round(mapHeight * 1.5), Math.round(canvas.width * 0.44));
+      const maxTextWidth = Math.max(96, canvas.width - mapWidth - 24);
       const fontSize = Math.max(14, Math.min(34, Math.round(canvas.width * 0.03), Math.round(stampHeight * 0.095)));
       const lineHeight = Math.max(16, Math.round(fontSize * 1.35));
+      ctx.font = `600 ${fontSize}px sans-serif`;
       const capturedDate = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date(capturedGps.capturedAt));
       const capturedTime = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).format(new Date(capturedGps.capturedAt));
       const altitudeText = gps.altitude == null ? 'ALT unavailable' : `ALT ${gps.altitude.toFixed(1)}m${gps.altitudeAccuracy == null ? '' : ` ±${gps.altitudeAccuracy.toFixed(1)}m`}`;
@@ -361,15 +363,15 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       ctx.fillStyle = '#fff';
       const maxLines = Math.max(1, Math.floor((stampHeight - titleFontSize - 18) / lineHeight));
       stampLines.slice(0, maxLines).forEach((line, index) => ctx.fillText(line, 14, stampTop + titleFontSize + 16 + lineHeight * (index + 1), maxTextWidth));
-      const mapX = canvas.width - mapSide - 12;
-      const mapY = stampTop + (stampHeight - mapSide) / 2;
-      ctx.drawImage(mapImage, mapX, mapY, mapSide, mapSide);
-      const attributionHeight = Math.max(13, Math.round(mapSide * 0.09));
+      const mapX = canvas.width - mapWidth;
+      const mapY = stampTop;
+      ctx.drawImage(mapImage, mapX, mapY, mapWidth, mapHeight);
+      const attributionHeight = Math.max(13, Math.round(mapHeight * 0.09));
       ctx.fillStyle = 'rgba(5, 18, 38, 0.82)';
-      ctx.fillRect(mapX, mapY + mapSide - attributionHeight, mapSide, attributionHeight);
+      ctx.fillRect(mapX, mapY + mapHeight - attributionHeight, mapWidth, attributionHeight);
       ctx.fillStyle = '#fff';
-      ctx.font = `500 ${Math.max(5, Math.round(mapSide * 0.035))}px sans-serif`;
-      ctx.fillText(`OpenFreeMap © OpenMapTiles · © OpenStreetMap${nearbyLocation ? ' · © OSM contributors' : ''}`, mapX + 4, mapY + mapSide - 4, mapSide - 8);
+      ctx.font = `500 ${Math.max(5, Math.round(mapHeight * 0.035))}px sans-serif`;
+      ctx.fillText(`OpenFreeMap © OpenMapTiles · © OpenStreetMap${nearbyLocation ? ' · © OSM contributors' : ''}`, mapX + 4, mapY + mapHeight - 4, mapWidth - 8);
       setVisitForm(prev => ({ ...prev, gpsLocation: capturedGps, photoUrl: canvas.toDataURL('image/jpeg', 0.94) }));
       setCapturedPreviewUrl('');
       setPhotoProcessing(false);
@@ -905,9 +907,11 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
               <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
                 <div className="text-xs font-bold text-slate-700">Live shop photo with GPS stamp *</div>
                 <p className="text-[11px] text-slate-500">Use the live camera. Gallery uploads are not available. Current location, capture time, optional nearby place name, and a static map preview are embedded in one JPEG.</p>
-                {!visitForm.photoUrl && !capturedPreviewUrl && <video ref={cameraVideoRef} autoPlay playsInline muted className={`w-full max-h-64 rounded-lg bg-slate-900 object-contain ${cameraReady ? '' : 'hidden'}`} />}
-                {(visitForm.photoUrl || capturedPreviewUrl) && <div className="mx-auto w-fit max-w-full overflow-hidden rounded-lg">
-                  <img src={visitForm.photoUrl || capturedPreviewUrl} alt={visitForm.photoUrl ? 'Single JPEG shop visit selfie with visit details and a static map snapshot embedded in the image' : 'Captured shop visit selfie; preparing the map preview'} className="block max-h-64 max-w-full w-auto" />
+                {!visitForm.photoUrl && !capturedPreviewUrl && <div className={`mx-auto aspect-[3/4] w-full max-w-[360px] overflow-hidden rounded-lg bg-slate-900 ${cameraReady ? '' : 'hidden'}`}>
+                  <video ref={cameraVideoRef} autoPlay playsInline muted className="h-full w-full object-cover object-center" />
+                </div>}
+                {(visitForm.photoUrl || capturedPreviewUrl) && <div className="mx-auto aspect-[3/4] w-full max-w-[360px] overflow-hidden rounded-lg bg-slate-900">
+                  <img src={visitForm.photoUrl || capturedPreviewUrl} alt={visitForm.photoUrl ? 'Single JPEG shop visit selfie with visit details and a static map snapshot embedded in the image' : 'Captured shop visit selfie; preparing the map preview'} className="h-full w-full object-contain" />
                 </div>}
                 {photoProcessing && <p aria-live="polite" className="text-xs font-semibold text-blue-700">Photo captured. Adding the map preview and location stamp…</p>}
                 {!visitForm.photoUrl && !capturedPreviewUrl && !cameraReady && <button type="button" onClick={() => void startVisitCamera()} className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-sm hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"><Camera className="h-4 w-4" /> Attach Selfie</button>}
