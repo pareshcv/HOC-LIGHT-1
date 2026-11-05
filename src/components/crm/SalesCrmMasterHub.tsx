@@ -905,22 +905,23 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
               <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
                 <div className="text-xs font-bold text-slate-700">Live shop photo with GPS stamp *</div>
                 <p className="text-[11px] text-slate-500">Use the live camera. Gallery uploads are not available. Current location, capture time, optional nearby place name, and a static map preview are embedded in one JPEG.</p>
-                {!visitForm.photoUrl && <video ref={cameraVideoRef} autoPlay playsInline muted className={`w-full max-h-64 rounded-lg bg-slate-900 object-contain ${cameraReady ? '' : 'hidden'}`} />}
-                {visitForm.photoUrl && <div className="mx-auto w-fit max-w-full overflow-hidden rounded-lg">
-                  <img src={visitForm.photoUrl} alt="Single JPEG shop visit selfie with visit details and a static map snapshot embedded in the image" className="block max-h-64 max-w-full w-auto" />
+                {!visitForm.photoUrl && !capturedPreviewUrl && <video ref={cameraVideoRef} autoPlay playsInline muted className={`w-full max-h-64 rounded-lg bg-slate-900 object-contain ${cameraReady ? '' : 'hidden'}`} />}
+                {(visitForm.photoUrl || capturedPreviewUrl) && <div className="mx-auto w-fit max-w-full overflow-hidden rounded-lg">
+                  <img src={visitForm.photoUrl || capturedPreviewUrl} alt={visitForm.photoUrl ? 'Single JPEG shop visit selfie with visit details and a static map snapshot embedded in the image' : 'Captured shop visit selfie; preparing the map preview'} className="block max-h-64 max-w-full w-auto" />
                 </div>}
-                {!visitForm.photoUrl && !cameraReady && <button type="button" onClick={() => void startVisitCamera()} className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-sm hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"><Camera className="h-4 w-4" /> Attach Selfie</button>}
-                {cameraReady && !visitForm.photoUrl && <button type="button" onClick={captureVisitPhoto} className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-sm hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"><Camera className="h-4 w-4" /> Capture & Attach Selfie</button>}
-                {(visitForm.gpsLocation || visitForm.photoUrl) && <div className="flex items-center justify-between gap-3 pt-1">
+                {photoProcessing && <p aria-live="polite" className="text-xs font-semibold text-blue-700">Photo captured. Adding the map preview and location stamp…</p>}
+                {!visitForm.photoUrl && !capturedPreviewUrl && !cameraReady && <button type="button" onClick={() => void startVisitCamera()} className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-sm hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"><Camera className="h-4 w-4" /> Attach Selfie</button>}
+                {cameraReady && !visitForm.photoUrl && !capturedPreviewUrl && <button type="button" onClick={captureVisitPhoto} className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-sm hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"><Camera className="h-4 w-4" /> Capture & Attach Selfie</button>}
+                {(visitForm.gpsLocation || visitForm.photoUrl || capturedPreviewUrl) && <div className="flex items-center justify-between gap-3 pt-1">
                   {visitForm.gpsLocation ? <a className="inline-flex text-xs font-semibold text-blue-700 underline" href={visitForm.gpsLocation.mapUrl} target="_blank" rel="noreferrer">Open Google Maps</a> : <span />}
-                  {visitForm.photoUrl && <button type="button" onClick={() => { setVisitForm(prev => ({ ...prev, photoUrl: '', gpsLocation: null })); setCameraError(''); }} className="ml-auto rounded-lg border border-violet-300 bg-violet-50 px-3 py-2 text-xs font-bold text-violet-800 shadow-sm">Retake live photo</button>}
+                  {(visitForm.photoUrl || capturedPreviewUrl) && <button type="button" onClick={() => { setVisitForm(prev => ({ ...prev, photoUrl: '', gpsLocation: null, nearbyLocation: '' })); setCapturedPreviewUrl(''); setPhotoProcessing(false); setCameraError(''); }} className="ml-auto rounded-lg border border-violet-300 bg-violet-50 px-3 py-2 text-xs font-bold text-violet-800 shadow-sm">Retake live photo</button>}
                 </div>}
                 {cameraError && <p role="alert" className="text-xs font-semibold text-rose-700">{cameraError}</p>}
               </div>
               <div><label className="text-xs font-bold text-slate-700">Notes / Discussion</label><textarea rows={3} value={visitForm.notes} onChange={e => setVisitForm({ ...visitForm, notes: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></div>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => { stopVisitCamera(); setShowVisitModal(false); setEditingVisitId(null); }} data-theme-button="danger" className="rounded-xl border border-rose-700 bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700">Cancel</button>
-                <button type="submit" className="rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white">{editingVisitId ? 'Save Changes' : 'Save Visit'}</button>
+                <button type="submit" disabled={photoProcessing} className="rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white disabled:cursor-wait disabled:opacity-60">{photoProcessing ? 'Preparing Photo…' : editingVisitId ? 'Save Changes' : 'Save Visit'}</button>
               </div>
             </form>
           </div>
