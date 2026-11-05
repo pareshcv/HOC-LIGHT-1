@@ -53,7 +53,7 @@ const normalizeCallOutcome = (outcome?: string) => {
   return (CALL_OUTCOME_OPTIONS as readonly string[]).includes(normalized) ? normalized : 'Other';
 };
 
-const activityPartyKey = (row: any) => { const mobile = String(row.mobileNumber || '').replace(/\D/g, '').slice(-10); if (mobile.length >= 7) return `mobile:${mobile}`; const name=String(row.shopName||'').trim().toLowerCase().replace(/\s+/g,' '); if(name)return `name:${name}`; if(row.customerId)return `customer:${String(row.customerId)}`; return 'party:unknown'; };
+const activityPartyKey = (row: any) => { const mobile = String(row.mobileNumber || '').replace(/\D/g, '').slice(-10); if (mobile.length >= 7) return `mobile:${mobile}`; const name=String(row.shopName||'').trim().toLowerCase().replace(/\s+/g,' '); if(name)return `name:${name}`; if(row.customerId)return `customer:${String(row.customerId)}`; if(row.id)return `record:${String(row.id)}`; return 'party:unknown'; };
 
 const isConnectedCallOutcome = (outcome?: string) =>
   ['Interested', 'Not Interested', 'Callback Requested'].includes(normalizeCallOutcome(outcome));
