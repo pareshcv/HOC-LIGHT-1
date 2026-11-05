@@ -27,6 +27,9 @@ import {
 } from 'lucide-react';
 import { Customer } from '../../types';
 import { IndiaStateCityFields } from '../common/IndiaStateCityFields';
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { buildXlsxWorkbook } from '../../utils/xlsxExport';
+import { currentReportTheme, formatReportMonth, reportMonthOptions } from '../../utils/reportMonth';
 
 const CALL_OUTCOME_OPTIONS = [
   'Interested',
@@ -93,6 +96,8 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
   const [targetDrafts, setTargetDrafts] = useState<Record<string, string>>({});
   const [analyticsMonth, setAnalyticsMonth] = useState(indianDateKey().slice(0, 7));
   const [analytics, setAnalytics] = useDashboardSnapshotState<any>('sales-crm:analytics', null);
+  const [reportRepId, setReportRepId] = useState('all');
+  const [reportBusy, setReportBusy] = useState(false);
   const [selectedCallOutcome, setSelectedCallOutcome] = useState<string | null>(null);
 
   // Modals & form state
@@ -297,17 +302,47 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
     } catch (error: any) { setError(error.message); }
   };
 
-  const handleUpdateTarget = async (id: string, current: number | null) => {
+  const handleUpdateTarget = async (id: string, current: any) => {
     try {
-      const rawTarget = targetDrafts[id] ?? current;
-      if (rawTarget === null || rawTarget === undefined || rawTarget === '') throw new Error('Enter a target before saving.');
-      const monthlyTarget = Number(rawTarget);
-      if (!Number.isFinite(monthlyTarget) || monthlyTarget < 0) throw new Error('Enter a valid target.');
+      const targets = ['calls', 'visits', 'inquiries', 'orders', 'revenue'].reduce((result: any, key) => {
+        const raw = targetDrafts[`${id}:${key}`] ?? current?.[key] ?? 0;
+        result[key] = Number(raw);
+        if (!Number.isFinite(result[key]) || result[key] < 0) throw new Error(`Enter a valid ${key} target.`);
+        return result;
+      }, {});
       const token = localStorage.getItem('hoc_member_token') || '';
-      const response = await fetch('/api/crm/targets', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ repId: id, month: analyticsMonth, monthlyTarget }) });
+      const response = await fetch('/api/crm/targets', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ repId: id, month: analyticsMonth, targets }) });
       if (!response.ok) throw new Error((await response.json()).error || 'Target update failed.');
       setSuccessMsg('Monthly target saved.'); void loadCrmData();
     } catch (error: any) { setError(error.message); }
+  };
+
+  const downloadReport = async (kind: 'pdf' | 'xlsx') => {
+    setReportBusy(true); setError('');
+    try {
+      const token = localStorage.getItem('hoc_member_token') || '';
+      const repId = reportRepId === 'all' && currentUser?.role === 'SALES_REPRESENTATIVE' ? String(currentUser?.userId || currentUser?.id || '') : reportRepId;
+      const query = new URLSearchParams({ month: analyticsMonth, repId });
+      const theme = currentReportTheme();
+      if (kind === 'pdf') Object.entries(theme).forEach(([key,value])=>query.set(key,value));
+      const response = await fetch(`/api/crm/reports/${kind === 'pdf' ? `pdf?type=detailed&${query}` : `data?${query}`}`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!response.ok) { const body = await response.json().catch(() => ({})); throw new Error(body.error || `Report download failed (${response.status}).`); }
+      const filename = `HOC_Sales_Report_${analyticsMonth}_${repId === 'all' ? 'team' : repId}`;
+      if (kind === 'pdf') {
+        const blob = await response.blob(); const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = `${filename}.pdf`; link.click(); URL.revokeObjectURL(link.href);
+      } else {
+        const data = await response.json();
+        const fields = (rows: any[]) => rows.map((row: any) => [row.timestamp || row.createdAt || row.date || '', row.shopName || row.customerName || row.partyName || '', row.mobileNumber || row.customerMobile || row.mobile || '', row.title || row.productName || row.purpose || row.status || '', row.outcome || row.response || row.stage || row.orderStatus || '', row.totalAmount || row.grandTotal || row.amount || '', row.partyType || '', [row.notes || row.description || '',row.photoUrl ? `Visit photo: ${String(row.photoUrl).startsWith('data:')?'attached':row.photoUrl}` : '',row.gpsLocation?.mapUrl || ''].filter(Boolean).join(' · ')]);
+        const overview = (analytics?.targets || []).filter((rep: any) => reportRepId === 'all' || rep.id === reportRepId).flatMap((rep: any) => ['calls','visits','inquiries','orders','revenue'].map((key: string) => [rep.name,key,rep.targets?.[key] || 0,rep.achieved?.[key] || 0,rep.pending?.[key] || 0,rep.targets?.[key] ? Math.min(100,Math.round((rep.achieved?.[key] || 0) * 100 / rep.targets[key])) : 0]));
+        const workbook = buildXlsxWorkbook([
+          { name: 'Overview', rows: [['Representative','Metric','Target','Achieved','Remaining','Completion %'], ...overview] },
+          { name: 'Party Summary', rows: [['Party type','Shop / Party','Contact','Mobile','Created'], ...[...(data.partySummary?.newParties || []).map((x: any)=>['New',x.shopName||x.fullName||'',x.contactPerson||x.fullName||'',x.mobile||'',x.createdAt||'']), ...(data.partySummary?.existingParties || []).map((x: any)=>['Existing',x.shopName||x.fullName||'',x.contactPerson||x.fullName||'',x.mobile||'',x.createdAt||''])] ] },
+          ...(['calls','visits','followups','inquiries','completedOrders','pendingInquiries','pendingOrders'] as const).map(key => ({ name: ({completedOrders:'Completed Orders',pendingInquiries:'Pending Inquiries',pendingOrders:'Pending Orders'} as any)[key] || key[0].toUpperCase()+key.slice(1), rows: [['Date / Time','Party','Contact','Activity / Item','Outcome / Status','Amount','Party Type','Notes'], ...fields(data[key] || [])] }))
+        ], `HOC Sales Performance · ${formatReportMonth(analyticsMonth)}`, theme);
+        const link = document.createElement('a'); link.href = URL.createObjectURL(workbook); link.download = `${filename}.xlsx`; link.click(); URL.revokeObjectURL(link.href);
+      }
+    } catch (err: any) { setError(err?.message || 'Could not create report.'); }
+    finally { setReportBusy(false); }
   };
 
 
@@ -493,10 +528,31 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       {/* Sub-tab 7: Analytics & Targets */}
       {activeSubTab === 'analytics' && (
         <div className="space-y-4">
-          <label className="flex items-center gap-2 text-sm font-bold">Analytics month (IST)<input type="month" value={analyticsMonth} onChange={e => { setAnalyticsMonth(e.target.value); setSelectedCallOutcome(null); }} className="rounded border border-slate-300 p-2" /></label>
-          <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm">This month: {analytics?.monthly?.calls ?? 0} calls · {analytics?.monthly?.visits ?? 0} visits · {analytics?.monthly?.orders ?? 0} orders
-            <div className="mt-2">{analytics?.targets?.map((target: any) => <div key={target.id}>{target.name} · Monthly target: {target.monthlyTarget ?? 'Not recorded'} {(isSalesHead || ['MAIN_ADMIN', 'ADMIN'].includes(currentUser?.role)) && <span className="ml-2 inline-flex gap-2"><input type="number" min="0" aria-label={`Target for ${target.name}`} value={targetDrafts[target.id] ?? target.monthlyTarget ?? ''} onChange={e => setTargetDrafts(prev => ({ ...prev, [target.id]: e.target.value }))} className="w-24 rounded border border-slate-300 p-1" /><button type="button" onClick={() => void handleUpdateTarget(target.id, target.monthlyTarget)} className="rounded bg-blue-100 px-2 text-blue-900">Save target</button></span>}</div>)}</div>
-          </div>
+          <section data-theme-surface-level="2" className="space-y-4 rounded-2xl border border-[var(--theme-surface-border-2)] bg-[var(--theme-surface-2)] p-4 shadow-sm sm:p-5">
+            <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+              <div><h3 className="text-base font-black text-[var(--theme-surface-heading-2)]">Monthly Sales Performance</h3><p className="text-xs text-[var(--theme-surface-muted-2)]">Targets and achievements for {analyticsMonth} · order achievement counts completed orders only.</p></div>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="text-xs font-bold text-[var(--theme-surface-body-2)]">Month (IST)<select aria-label="Report month" value={analyticsMonth} onChange={e => { setAnalyticsMonth(e.target.value); setSelectedCallOutcome(null); }} className="ml-2 rounded-lg border border-[var(--theme-input-border)] bg-[var(--theme-input)] px-2 py-2 text-[var(--theme-input-text)]">{reportMonthOptions(analyticsMonth).map(month=><option key={month} value={month}>{formatReportMonth(month)}</option>)}</select></label>
+                {currentUser?.role !== 'SALES_REPRESENTATIVE' && <label className="text-xs font-bold text-[var(--theme-surface-body-2)]">Representative<select aria-label="Report representative" value={reportRepId} onChange={e => setReportRepId(e.target.value)} className="ml-2 max-w-56 rounded-lg border border-[var(--theme-input-border)] bg-[var(--theme-input)] px-2 py-2 text-[var(--theme-input-text)]"><option value="all">All assigned representatives</option>{analytics?.targets?.map((rep: any)=><option key={rep.id} value={rep.id}>{rep.name}</option>)}</select></label>}
+                {(isSalesHead || ['MAIN_ADMIN','ADMIN'].includes(currentUser?.role)) && <><button type="button" disabled={reportBusy} onClick={()=>void downloadReport('pdf')} className="rounded-lg bg-[var(--theme-button)] px-3 py-2 text-xs font-bold text-[var(--theme-button-text)] disabled:opacity-60">{reportBusy?'Preparing…':'Download PDF'}</button><button type="button" disabled={reportBusy} onClick={()=>void downloadReport('xlsx')} className="rounded-lg bg-[var(--theme-button-success)] px-3 py-2 text-xs font-bold text-[var(--theme-button-success-text)] disabled:opacity-60">Download Excel</button></>}
+              </div>
+            </div>
+            {currentUser?.role === 'SALES_REPRESENTATIVE' && <div className="rounded-lg border border-[var(--theme-surface-border-3)] bg-[var(--theme-surface-3)] px-3 py-2 text-xs text-[var(--theme-surface-muted-3)]">Your monthly progress is private to your account. Report exports are available to Sales Head and Admin.</div>}
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {(analytics?.targets || []).filter((rep: any)=>reportRepId==='all'||rep.id===reportRepId).map((rep: any)=><article key={rep.id} data-theme-surface-level="3" className="space-y-3 rounded-xl border border-[var(--theme-surface-border-3)] bg-[var(--theme-surface-3)] p-3">
+                <div className="flex items-center justify-between gap-2"><div><h4 className="text-sm font-black text-[var(--theme-surface-heading-3)]">{rep.name}</h4><span className="text-[10px] text-[var(--theme-surface-muted-3)]">{formatReportMonth(analyticsMonth)}</span></div>{['MAIN_ADMIN','ADMIN'].includes(currentUser?.role) && <button type="button" onClick={()=>void handleUpdateTarget(rep.id,rep.targets)} className="rounded-lg bg-[var(--theme-button-secondary)] px-2.5 py-1.5 text-[10px] font-bold text-[var(--theme-button-secondary-text)]">Save targets</button>}</div>
+                <div className="space-y-2">{([['calls','Calling'],['visits','Shop Visit'],['inquiries','Inquiry'],['orders','Completed Order'],['revenue','Monthly Revenue']] as const).map(([key,label])=>{const target=Number(rep.targets?.[key]||0);const achieved=Number(rep.achieved?.[key]||0);const pct=target>0?Math.round(achieved*100/target):achieved>0?100:0;return <div key={key}>
+                  <div className="mb-1 flex items-center justify-between gap-2 text-[11px]"><span className="font-semibold text-[var(--theme-surface-body-3)]">{label}</span><span className="font-bold tabular-nums text-[var(--theme-surface-heading-3)]">{key==='revenue'?`₹${achieved.toLocaleString('en-IN')} / ₹${target.toLocaleString('en-IN')}`:`${achieved.toLocaleString('en-IN')} / ${target.toLocaleString('en-IN')}`} <span className="text-[var(--theme-surface-muted-3)]">· {pct}%</span></span></div>
+                  {['MAIN_ADMIN','ADMIN'].includes(currentUser?.role)?<input aria-label={`${rep.name} ${label} monthly target`} type="number" min="0" value={targetDrafts[`${rep.id}:${key}`]??target} onChange={e=>setTargetDrafts(prev=>({...prev,[`${rep.id}:${key}`]:e.target.value}))} className="mb-1 w-full rounded border border-[var(--theme-input-border)] bg-[var(--theme-input)] px-2 py-1 text-xs text-[var(--theme-input-text)]"/>:null}
+                  <div className="h-2 overflow-hidden rounded-full bg-[var(--theme-surface-4)]"><div className="h-full rounded-full bg-[var(--theme-link)] transition-all" style={{width:`${Math.max(0,Math.min(100,pct))}%`}}/></div>
+                </div>})}</div>
+              </article>)}
+            </div>
+            <div data-theme-surface-level="3" className="h-72 rounded-xl border border-[var(--theme-surface-border-3)] bg-[var(--theme-surface-3)] p-3">
+              <h4 className="mb-2 text-xs font-black text-[var(--theme-surface-heading-3)]">Target vs Achievement by Representative</h4>
+              <ResponsiveContainer width="100%" height="88%"><BarChart data={(analytics?.targets||[]).filter((r:any)=>reportRepId==='all'||r.id===reportRepId).map((r:any)=>({name:r.name,callsTarget:r.targets?.calls||0,callsAchieved:r.achieved?.calls||0,visitsTarget:r.targets?.visits||0,visitsAchieved:r.achieved?.visits||0,inquiriesTarget:r.targets?.inquiries||0,inquiriesAchieved:r.achieved?.inquiries||0,ordersTarget:r.targets?.orders||0,ordersAchieved:r.achieved?.orders||0}))} margin={{top:8,right:12,left:0,bottom:8}}><CartesianGrid strokeDasharray="3 3" stroke="var(--theme-surface-border-3)"/><XAxis dataKey="name" tick={{fontSize:10,fill:'var(--theme-surface-muted-3)'}}/><YAxis tick={{fontSize:10,fill:'var(--theme-surface-muted-3)'}}/><Tooltip contentStyle={{background:'var(--theme-surface-2)',borderColor:'var(--theme-surface-border-2)',color:'var(--theme-surface-text-2)'}}/><Legend wrapperStyle={{fontSize:10,color:'var(--theme-surface-text-3)'}}/><Bar dataKey="callsTarget" name="Call target" fill="var(--theme-link)"/><Bar dataKey="callsAchieved" name="Calls" fill="var(--theme-button-success)"/><Bar dataKey="visitsTarget" name="Visit target" fill="var(--theme-accent)"/><Bar dataKey="visitsAchieved" name="Visits" fill="var(--theme-button-info)"/></BarChart></ResponsiveContainer>
+            </div>
+          </section>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm">
               <div className="text-xs font-semibold text-slate-500">Total Calls</div>
@@ -662,4 +718,3 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
     </div>
   );
 };
-
