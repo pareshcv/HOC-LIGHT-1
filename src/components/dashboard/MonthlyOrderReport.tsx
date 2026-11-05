@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { reportMonthOptions } from '../../utils/reportMonth';
 
 type MonthCount = { month: string; count: number; completedCount?: number };
 type MonthlyOrder = {
@@ -51,8 +52,10 @@ export const MonthlyOrderReport: React.FC<{ salesRepId?: string; onOpenOrder?: (
       .then(response => response.ok ? response.json() : null)
       .then(payload => {
         if (!active || !Array.isArray(payload?.months)) return;
-        setMonths(payload.months);
-        const firstCompleted = payload.months.find((item: MonthCount) => Number(item.completedCount || 0) > 0);
+        const allowedMonths = new Set(reportMonthOptions());
+        const recentMonths = payload.months.filter((item: MonthCount) => allowedMonths.has(item.month));
+        setMonths(recentMonths);
+        const firstCompleted = recentMonths.find((item: MonthCount) => Number(item.completedCount || 0) > 0);
         setSelectedMonthKey(current => current || firstCompleted?.month || '');
       })
       .catch(() => { if (active) setMonths([]); });
