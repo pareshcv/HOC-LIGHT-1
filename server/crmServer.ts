@@ -14915,7 +14915,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (savedAchievementSnapshot) saveDatabase(db);
     return res.json({
       month,
-      monthly: { calls: monthlyCalls.length, visits: monthlyVisits.length, orders: monthlyOrders.filter((o: any) => ['completed', 'dispatched'].includes(String(o.orderStatus || o.status || o.factoryStage || '').toLowerCase())).length, bookedRevenue: monthlyOrders.filter((o: any) => ['completed', 'dispatched'].includes(String(o.orderStatus || o.status || o.factoryStage || '').toLowerCase())).reduce((sum: number, o: any) => sum + Number(o.totalAmount || o.grandTotal || o.amount || 0), 0) },
+      monthly: { calls: monthlyCalls.length, visits: monthlyVisits.length, orders: monthlyOrders.length, bookedRevenue: monthlyOrders.reduce((sum: number, o: any) => sum + Number(o.totalAmount || o.grandTotal || o.amount || 0), 0) },
       targets: monthlyTargets,
       totalCalls: calls.length,
       connectedCalls: calls.filter((c: any) => String(c.outcome || '').startsWith('Connected')).length,
