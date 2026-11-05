@@ -118,8 +118,8 @@ const captureVisitMapPreview = async (latitude: number, longitude: number): Prom
     container,
     style: 'https://tiles.openfreemap.org/styles/liberty',
     center: [longitude, latitude],
-    // A 2.5 level zoom-out shows more nearby streets in the embedded photo.
-    zoom: 15.5,
+    // Bring the street detail closer to the Liberty reference preview.
+    zoom: 17.5,
     interactive: false,
     attributionControl: false,
     canvasContextAttributes: { preserveDrawingBuffer: true },
@@ -129,12 +129,43 @@ const captureVisitMapPreview = async (latitude: number, longitude: number): Prom
     await new Promise<void>((resolve, reject) => {
       const timeout = window.setTimeout(() => reject(new Error('The free map preview took too long to load. Please retry.')), 20000);
       map.once('load', () => {
-        const pin = document.createElement('div');
-        pin.setAttribute('aria-label', 'Captured GPS location');
-        pin.style.cssText = 'width:34px;height:42px;filter:drop-shadow(0 2px 3px rgba(15,23,42,.55));';
-        pin.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="34" height="42" viewBox="0 0 34 42"><path d="M17 1C8.2 1 1 8.2 1 17c0 11 16 24 16 24s16-13 16-24C33 8.2 25.8 1 17 1Z" fill="#dc2626" stroke="#fff" stroke-width="2"/><circle cx="17" cy="17" r="5" fill="#fff"/></svg>';
-        new maplibregl.Marker({ element: pin, anchor: 'bottom' }).setLngLat([longitude, latitude]).addTo(map);
-        map.once('idle', () => { window.clearTimeout(timeout); resolve(); });
+        void (async () => {
+          const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="52" viewBox="0 0 40 52"><path d="M20 1C9.5 1 1 9.5 1 20c0 14 19 31 19 31s19-17 19-31C39 9.5 30.5 1 20 1Z" fill="#dc2626" stroke="#fff" stroke-width="2"/><circle cx="20" cy="20" r="6" fill="#fff"/></svg>';
+          const icon = new Image();
+          const iconReady = new Promise<void>((resolveIcon, rejectIcon) => {
+            icon.onload = () => resolveIcon();
+            icon.onerror = () => rejectIcon(new Error('Could not prepare the GPS pin for the map preview.'));
+          });
+          icon.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+          await iconReady;
+          const iconCanvas = document.createElement('canvas');
+          iconCanvas.width = 40;
+          iconCanvas.height = 52;
+          const iconContext = iconCanvas.getContext('2d');
+          if (!iconContext) throw new Error('Could not prepare the GPS pin for the map preview.');
+          iconContext.drawImage(icon, 0, 0, 40, 52);
+          map.addImage('visit-location-pin', iconContext.getImageData(0, 0, 40, 52));
+          map.addSource('visit-location', {
+            type: 'geojson',
+            data: { type: 'Feature', geometry: { type: 'Point', coordinates: [longitude, latitude] }, properties: {} }
+          });
+          map.addLayer({
+            id: 'visit-location-pin',
+            type: 'symbol',
+            source: 'visit-location',
+            layout: {
+              'icon-image': 'visit-location-pin',
+              'icon-anchor': 'bottom',
+              'icon-size': 1.1,
+              'icon-allow-overlap': true,
+              'icon-ignore-placement': true
+            }
+          });
+          map.once('idle', () => { window.clearTimeout(timeout); resolve(); });
+        })().catch(error => {
+          window.clearTimeout(timeout);
+          reject(error);
+        });
       });
     });
     return map.getCanvas().toDataURL('image/jpeg', 0.92);
