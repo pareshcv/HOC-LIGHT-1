@@ -3,6 +3,25 @@ import path from 'node:path';
 import { PDFDocument, rgb, PDFPage, StandardFonts } from 'pdf-lib';
 
 export type CrmReportTheme = { primary?: string; accent?: string; surface?: string; surface2?: string; surface3?: string; card?: string; text?: string; inverseText?: string };
+
+const normalizePdfHex = (value: unknown, fallback: string) => {
+  const match = String(value || '').match(/^#?([0-9a-f]{6})$/i);
+  return '#' + (match?.[1] || fallback);
+};
+const pdfLuminance = (hex: string) => {
+  const channels = [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16) / 255)
+    .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
+  return .2126 * channels[0] + .7152 * channels[1] + .0722 * channels[2];
+};
+const pdfContrast = (first: string, second: string) => {
+  const [light, dark] = [pdfLuminance(first), pdfLuminance(second)].sort((a, b) => b - a);
+  return (light + .05) / (dark + .05);
+};
+const readablePdfHex = (preferred: string, background: string) => {
+  if (pdfContrast(preferred, background) >= 4.5) return preferred;
+  return pdfContrast('#000000', background) >= pdfContrast('#FFFFFF', background) ? '#000000' : '#FFFFFF';
+};
+
 const hexColor = (value: unknown, fallback: string) => {
   const match = String(value || '').match(/^#?([0-9a-f]{6})$/i);
   const hex = match?.[1] || fallback;
@@ -32,14 +51,30 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
   const lactoLogoPath = ['public/logos/lacto-enterprise.jpg', 'dist/logos/lacto-enterprise.jpg'].map(p => path.resolve(p)).find(p => fs.existsSync(p));
   const hocLogo = hocLogoPath ? await doc.embedJpg(fs.readFileSync(hocLogoPath)) : null;
   const lactoLogo = lactoLogoPath ? await doc.embedJpg(fs.readFileSync(lactoLogoPath)) : null;
-  const primary = hexColor(theme.primary, '172E4D');
-  const accent = hexColor(theme.accent, 'C79532');
-  const surface = hexColor(theme.surface, 'F4F6FA');
-  const surface2 = hexColor(theme.surface2, 'E8EDF4');
-  const surface3 = hexColor(theme.surface3, 'DEE5EE');
-  const card = hexColor(theme.card, 'FFFFFF');
-  const bodyText = hexColor(theme.text, '172033');
-  const inverseText = hexColor(theme.inverseText, 'FFFFFF');
+  const surfaceHex = normalizePdfHex(theme.surface, 'F4F6FA');
+  const darkReport = pdfLuminance(surfaceHex) < 0.24;
+  const surface2Hex = normalizePdfHex(theme.surface2, darkReport ? '292B2D' : 'E8EDF4');
+  const surface3Hex = normalizePdfHex(theme.surface3, darkReport ? '303234' : 'DEE5EE');
+  const cardHex = normalizePdfHex(theme.card, darkReport ? '222426' : 'FFFFFF');
+  const primaryBaseHex = normalizePdfHex(theme.primary, '172E4D');
+  const accentHex = normalizePdfHex(theme.accent, 'C79532');
+  const primaryHex = readablePdfHex(primaryBaseHex, surfaceHex);
+  const inverseHex = readablePdfHex(normalizePdfHex(theme.inverseText, 'FFFFFF'), primaryBaseHex);
+  const bodyHex = readablePdfHex(normalizePdfHex(theme.text, darkReport ? 'F5F5F4' : '172033'), surfaceHex);
+  const bodyOnCardHex = readablePdfHex(normalizePdfHex(theme.text, darkReport ? 'F5F5F4' : '172033'), cardHex);
+  const bodyOnSurface2Hex = readablePdfHex(normalizePdfHex(theme.text, darkReport ? 'F5F5F4' : '172033'), surface2Hex);
+  const primaryOnSurface3Hex = readablePdfHex(primaryBaseHex, surface3Hex);
+  const primary = hexColor(primaryHex, '172E4D');
+  const accent = hexColor(accentHex, 'C79532');
+  const surface = hexColor(surfaceHex, 'F4F6FA');
+  const surface2 = hexColor(surface2Hex, 'E8EDF4');
+  const surface3 = hexColor(surface3Hex, 'DEE5EE');
+  const card = hexColor(cardHex, 'FFFFFF');
+  const bodyText = hexColor(bodyHex, '172033');
+  const bodyOnCard = hexColor(bodyOnCardHex, '172033');
+  const bodyOnSurface2 = hexColor(bodyOnSurface2Hex, '172033');
+  const primaryOnSurface3 = hexColor(primaryOnSurface3Hex, '172E4D');
+  const inverseText = hexColor(inverseHex, 'FFFFFF');
   const pageSize: [number, number] = [595.28, 841.89];
   const left = 36;
   const widths = [48, 38, 92, 62, 62, 104, 60, 57];
@@ -153,15 +188,15 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
       const achievedX = targetX + barWidth + 8;
       const targetHeight = Math.max(1, entry.target / maxValue * maxBarHeight);
       const achievedHeight = Math.max(entry.achieved > 0 ? 1 : 0, entry.achieved / maxValue * maxBarHeight);
-      page.drawRectangle({ x: targetX, y: baseY, width: barWidth, height: targetHeight, color: rgb(37/255,99/255,235/255) });
+      page.drawRectangle({ x: targetX, y: baseY, width: barWidth, height: targetHeight, color: accent });
       if (achievedHeight > 0) page.drawRectangle({ x: achievedX, y: baseY, width: barWidth, height: achievedHeight, color: rgb(22/255,163/255,74/255) });
       page.drawLine({ start: { x: x + 12, y: baseY }, end: { x: x + cardWidth - 12, y: baseY }, thickness: .5, color: surface3 });
-      page.drawText('Target', { x: targetX - 2, y: bottom + 8, size: 5.8, font, color: bodyText });
-      page.drawText('Achieved', { x: achievedX - 5, y: bottom + 8, size: 5.8, font, color: bodyText });
+      page.drawText('Target', { x: targetX - 2, y: bottom + 8, size: 5.8, font, color: bodyOnCard });
+      page.drawText('Achieved', { x: achievedX - 5, y: bottom + 8, size: 5.8, font, color: bodyOnCard });
       const result = entry.metric.toLowerCase() === 'revenue'
         ? `Rs. ${entry.achieved.toLocaleString('en-IN')} / Rs. ${entry.target.toLocaleString('en-IN')}`
         : `${entry.achieved.toLocaleString('en-IN')} / ${entry.target.toLocaleString('en-IN')}`;
-      page.drawText(result, { x: x + 8, y: top - 25, size: 6.2, font, color: bodyText, maxWidth: cardWidth - 16 });
+      page.drawText(result, { x: x + 8, y: top - 25, size: 6.2, font, color: bodyOnCard, maxWidth: cardWidth - 16 });
     });
     y -= chartBlockHeight + 8;
   }
@@ -190,15 +225,15 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
       page.drawRectangle({ x: left, y: y - rowHeight + 3, width: 523, height: rowHeight, color: index % 2 ? card : surface2, borderColor: surface3, borderWidth: .25 });
       let x = left + 4;
       lines.forEach((cellLines, col) => {
-        cellLines.forEach((value, lineIndex) => page.drawText(value, { x, y: y - 5 - lineIndex * 8, size: 6.4, font, color: bodyText }));
+        cellLines.forEach((value, lineIndex) => page.drawText(value, { x, y: y - 5 - lineIndex * 8, size: 6.4, font, color: index % 2 ? bodyOnCard : bodyOnSurface2 }));
         x += widths[col];
       });
       y -= rowHeight;
     });
     if (y - 18 < 55) { newPage(); drawTableHeader(title, rows.length); }
     page.drawRectangle({ x: left, y: y - 18, width: 523, height: 18, color: surface3 });
-    page.drawText(`TOTAL · ${rows.length} records`, { x: left + 5, y: y - 12, size: 7.5, font, color: primary });
-    page.drawText(`Rs. ${groupAmount.toLocaleString('en-IN')}`, { x: left + 450, y: y - 12, size: 7.5, font, color: primary });
+    page.drawText(`TOTAL · ${rows.length} records`, { x: left + 5, y: y - 12, size: 7.5, font, color: primaryOnSurface3 });
+    page.drawText(`Rs. ${groupAmount.toLocaleString('en-IN')}`, { x: left + 450, y: y - 12, size: 7.5, font, color: primaryOnSurface3 });
     y -= 28;
   }
   if (detailed) {

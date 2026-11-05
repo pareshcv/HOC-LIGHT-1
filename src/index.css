@@ -699,3 +699,131 @@ button[data-theme-button="warning"] { border-color:var(--theme-accent,#b8750b); 
   display: none;
   height: 0;
 }
+
+
+/* Black & Gold: keep the entire interface on one dark surface system. */
+html[data-theme-preset="black-gold-executive"] {
+  color-scheme: dark;
+}
+
+html[data-theme-preset="black-gold-executive"] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]), select, textarea) {
+  color-scheme: dark;
+  background-color: var(--theme-input, #222426) !important;
+  color: var(--theme-input-text, #F5F5F4) !important;
+  border-color: var(--theme-input-border, #494B4D) !important;
+  -webkit-text-fill-color: var(--theme-input-text, #F5F5F4);
+  caret-color: var(--theme-accent, #C6A45A);
+}
+html[data-theme-preset="black-gold-executive"] :is(input, textarea)::placeholder {
+  color: var(--theme-input-placeholder, #B8B8B5) !important;
+  opacity: 1;
+}
+html[data-theme-preset="black-gold-executive"] select option,
+html[data-theme-preset="black-gold-executive"] select optgroup {
+  color: var(--theme-input-text, #F5F5F4) !important;
+  background: var(--theme-input, #222426) !important;
+}
+html[data-theme-preset="black-gold-executive"] input[type="checkbox"],
+html[data-theme-preset="black-gold-executive"] input[type="radio"] {
+  accent-color: var(--theme-accent, #C6A45A);
+}
+
+/* White and cool-gray utility cards are remapped to the selected dark theme. */
+html[data-theme-preset="black-gold-executive"] :is(div, section, article, form, li):not([data-theme-surface-level]):is(
+  [class*="bg-white"],
+  [class*="bg-slate-50"],
+  [class*="bg-slate-100"],
+  [class*="bg-slate-200"],
+  [class*="bg-gray-50"],
+  [class*="bg-gray-100"],
+  [class*="bg-gray-200"]
+) {
+  background-color: var(--theme-surface-2, #222426) !important;
+  border-color: var(--theme-surface-border-2, #494B4D);
+  color: var(--theme-surface-text-2, #F5F5F4);
+}
+
+/* Cool blue and purple panels in the product editor and admin settings use neutral charcoal. */
+html[data-theme-preset="black-gold-executive"] :is(div, section, article, form, li):not([data-theme-surface-level]):is(
+  [class*="bg-blue-"],
+  [class*="bg-indigo-"],
+  [class*="bg-purple-"],
+  [class*="bg-violet-"],
+  [class*="bg-cyan-"]
+) {
+  background-color: var(--theme-surface-2, #222426) !important;
+  border-color: var(--theme-surface-border-2, #494B4D);
+  color: var(--theme-surface-text-2, #F5F5F4);
+}
+
+html[data-theme-preset="black-gold-executive"] :is(
+  [class*="text-slate-900"], [class*="text-slate-800"], [class*="text-slate-700"],
+  [class*="text-gray-900"], [class*="text-gray-800"], [class*="text-gray-700"]
+):not(button):not(a):not([data-theme-foreground="fixed"]) {
+  color: var(--theme-surface-heading-2, #F5F5F4) !important;
+}
+html[data-theme-preset="black-gold-executive"] :is(
+  [class*="text-slate-600"], [class*="text-slate-500"], [class*="text-slate-400"],
+  [class*="text-gray-600"], [class*="text-gray-500"], [class*="text-gray-400"]
+):not(button):not(a):not([data-theme-foreground="fixed"]) {
+  color: var(--theme-surface-muted-2, #B8B8B5) !important;
+}
+html[data-theme-preset="black-gold-executive"] :is(
+  [class*="text-blue-"], [class*="text-indigo-"], [class*="text-purple-"],
+  [class*="text-violet-"], [class*="text-cyan-"]
+):not(button):not(a):not([data-theme-foreground="fixed"]) {
+  color: var(--theme-accent, #C6A45A) !important;
+}
+
+/* Primary actions in the Black & Gold preset use gold instead of the legacy blue palette. */
+html[data-theme-preset="black-gold-executive"] button:is(
+  [class*="bg-blue-"], [class*="bg-sky-"], [class*="bg-cyan-"],
+  [class*="bg-indigo-"], [class*="bg-violet-"], [class*="bg-purple-"]
+) {
+  background-color: var(--theme-button, #C6A45A) !important;
+  color: var(--theme-button-text, #211B0D) !important;
+  border-color: var(--theme-button, #C6A45A);
+}
+html[data-theme-preset="black-gold-executive"] #theme-controller :is(input:not([type="color"]), select) {
+  background-color: var(--theme-input, #222426) !important;
+  color: var(--theme-input-text, #F5F5F4) !important;
+  border-color: var(--theme-input-border, #494B4D) !important;
+}
+html[data-theme-preset="black-gold-executive"] #theme-controller button[class~="bg-white"] {
+  background-color: var(--theme-surface-2, #222426) !important;
+  color: var(--theme-surface-text-2, #F5F5F4) !important;
+}
+
+/* Catalog product cards follow the same charcoal-and-gold surface as the dashboards. */
+html[data-theme-preset="black-gold-executive"] .featured-product-card {
+  background-color: var(--theme-surface-2, #222426) !important;
+  color: var(--theme-surface-text-2, #F5F5F4) !important;
+  border-color: var(--theme-surface-border-2, #494B4D) !important;
+}
+
+/* Stage counts remain compact round badges; the mobile layout must not square them. */
+.pipeline-stage-count-badge {
+  border-radius: 9999px !important;
+}
+html[data-theme-preset="black-gold-executive"] .pipeline-stage-count-badge {
+  background: color-mix(in srgb, var(--theme-accent, #C6A45A) 18%, var(--theme-surface-2, #222426)) !important;
+  color: var(--theme-accent, #C6A45A) !important;
+  box-shadow: none !important;
+}
+
+/* Black shell, gold bell, and gold halo for the floating notification control. */
+html[data-theme-preset="black-gold-executive"] .theme-notification-bell-shell {
+  background: #0B0C0D !important;
+  box-shadow: 0 0 0 1px #C6A45A, 0 0 22px rgb(198 164 90 / 52%), 0 8px 18px rgb(0 0 0 / 42%) !important;
+}
+html[data-theme-preset="black-gold-executive"] .theme-notification-bell-core {
+  background: #0B0C0D !important;
+  border-color: #C6A45A !important;
+}
+html[data-theme-preset="black-gold-executive"] .theme-notification-bell-icon {
+  color: #C6A45A !important;
+  filter: drop-shadow(0 1px 3px rgb(198 164 90 / 45%));
+}
+html[data-theme-preset="black-gold-executive"] .theme-notification-bell-halo {
+  background: linear-gradient(90deg, #C6A45A, #F1D58C, #C6A45A) !important;
+}
