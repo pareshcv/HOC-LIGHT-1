@@ -54,18 +54,26 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
   const segmenter = new Intl.Segmenter('en', { granularity: 'grapheme' });
   const drawBrand = (target: PDFPage, firstPage: boolean) => {
     target.drawRectangle({ x: 0, y: 0, width: pageSize[0], height: pageSize[1], color: surface });
-    target.drawRectangle({ x: 0, y: 790, width: pageSize[0], height: 51.89, color: primary });
-    target.drawRectangle({ x: 0, y: 786, width: pageSize[0], height: 4, color: accent });
-    target.drawRectangle({ x: left, y: 798, width: 47, height: 27, color: card, borderColor: accent, borderWidth: .5 });
-    target.drawRectangle({ x: left + 53, y: 798, width: 48, height: 27, color: card, borderColor: accent, borderWidth: .5 });
-    if (hocLogo) target.drawImage(hocLogo, { x: left + 1, y: 799, width: 45, height: 25.6 });
-    if (lactoLogo) target.drawImage(lactoLogo, { x: left + 54, y: 799, width: 46, height: 25 });
-    if (firstPage) target.drawText('LACTO ENTERPRISE  ·  HOC LIGHT', { x: 160, y: 809, size: 11, font, color: inverseText });
+    if (firstPage) {
+      target.drawRectangle({ x: 0, y: 762, width: pageSize[0], height: 79.89, color: primary });
+      target.drawRectangle({ x: 0, y: 758, width: pageSize[0], height: 4, color: accent });
+      const drawLogoTile = (logo: typeof hocLogo, x: number) => {
+        target.drawRectangle({ x, y: 778, width: 44, height: 44, color: card, borderColor: accent, borderWidth: .5 });
+        if (!logo) return;
+        const scale = Math.min(36 / logo.width, 36 / logo.height);
+        const width = logo.width * scale, height = logo.height * scale;
+        target.drawImage(logo, { x: x + (44 - width) / 2, y: 778 + (44 - height) / 2, width, height });
+      };
+      drawLogoTile(hocLogo, left);
+      drawLogoTile(lactoLogo, left + 51);
+      target.drawText('LACTO ENTERPRISE  ·  HOC LIGHT', { x: left + 108, y: 811, size: 15, font, color: inverseText });
+      target.drawText('Sales CRM Calling & Visit Report', { x: left + 108, y: 792, size: 9, font, color: inverseText });
+    }
   };
   const newPage = (firstPage = false) => {
     page = doc.addPage(pageSize);
     drawBrand(page, firstPage);
-    y = firstPage ? 772 : 765;
+    y = firstPage ? 740 : 805;
   };
   const drawLine = (text: string, size = 9, color = bodyText, maxWidth = 515) => {
     let line = '';
@@ -99,9 +107,6 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
     return out.slice(0, 3);
   };
   newPage(true);
-  page.drawText('Lacto Enterprise · HOC Light', { x: left, y: 765, size: 15, font, color: inverseText });
-  page.drawText('Monthly Sales Activity Report', { x: left, y: 747, size: 9, font, color: inverseText });
-  y = 765;
   page.drawText(summaryRep, { x: left, y, size: 17, font, color: primary });
   y -= 21;
   drawLine(`Sales Representative · ${summaryMonth}`, 10, bodyText);
