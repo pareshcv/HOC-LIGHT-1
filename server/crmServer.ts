@@ -14472,7 +14472,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const calls = db.crmCalls || [];
     const findLinkedContact = (call: any) => {
       const id = String(call.customerId || '');
-      const customer = (db.customers || []).find((row: any) => String(row.id) === id);
+      const customer: any = (db.customers || []).find((row: any) => String(row.id) === id);
       const contact = (db.crmContacts || []).find((row: any) => String(row.id) === id);
       return { customer, contact };
     };
