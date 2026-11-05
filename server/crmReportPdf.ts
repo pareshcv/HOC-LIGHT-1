@@ -1,8 +1,7 @@
 import 'regenerator-runtime/runtime';
 import fs from 'node:fs';
 import path from 'node:path';
-import fontkit from '@pdf-lib/fontkit';
-import { PDFDocument, rgb, PDFPage } from 'pdf-lib';
+import { PDFDocument, rgb, PDFPage, StandardFonts } from 'pdf-lib';
 
 export type CrmReportTheme = { primary?: string; accent?: string; surface?: string; surface2?: string; surface3?: string; card?: string; text?: string; inverseText?: string };
 const hexColor = (value: unknown, fallback: string) => {
@@ -23,15 +22,13 @@ const first = (row: any, keys: string[]) => {
   }
   return '';
 };
-const clean = (value: string, limit: number) => value.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, limit);
+const toEnglishText = (value: unknown) => String(value ?? '').normalize('NFKD').replace(/[^\x20-\x7E]/g, ' ').replace(/\s+/g, ' ').trim();
+const clean = (value: string, limit: number) => toEnglishText(value.replace(/[\r\n\t]+/g, ' ')).slice(0, limit);
 const amountOf = (row: any) => Number(row?.totalAmount || row?.grandTotal || row?.amount || row?.revenue || 0) || 0;
 
 export async function createCrmReportPdf(summary: string[], groups: Record<string, any[]>, detailed: boolean, theme: CrmReportTheme = {}): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  doc.registerFontkit(fontkit);
-  const fontPath = ['dist/fonts/NotoSansGujarati.ttf', 'public/fonts/NotoSansGujarati.ttf'].map(p => path.resolve(p)).find(p => fs.existsSync(p));
-  if (!fontPath) throw new Error('Gujarati report font is missing from the deployment package.');
-  const font = await doc.embedFont(fs.readFileSync(fontPath), { subset: true });
+  const font = await doc.embedFont(StandardFonts.Helvetica);
   const hocLogoPath = ['public/logos/hoc-light.jpg', 'dist/logos/hoc-light.jpg'].map(p => path.resolve(p)).find(p => fs.existsSync(p));
   const lactoLogoPath = ['public/logos/lacto-enterprise.jpg', 'dist/logos/lacto-enterprise.jpg'].map(p => path.resolve(p)).find(p => fs.existsSync(p));
   const hocLogo = hocLogoPath ? await doc.embedJpg(fs.readFileSync(hocLogoPath)) : null;
@@ -50,7 +47,7 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
   const headers = ['Date', 'Time', 'Shop / Party', 'Contact', 'Mobile', 'Activity / Product', 'Status', 'Amount (Rs.)'];
   let page: PDFPage;
   let y: number;
-  const summaryRep = summary.find(line => line.startsWith('Representative:'))?.replace('Representative:', '').trim() || 'Sales Team';
+  const summaryRep = toEnglishText(summary.find(line => line.startsWith('Representative:'))?.replace('Representative:', '').trim() || 'Sales Team');
   const summaryMonth = summary.find(line => line.startsWith('Report Month:'))?.replace('Report Month:', '').trim() || '';
   const segmenter = new Intl.Segmenter('en', { granularity: 'grapheme' });
   const drawBrand = (target: PDFPage, firstPage: boolean) => {
@@ -85,6 +82,7 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
     y = firstPage ? 772 : 805;
   };
   const drawLine = (text: string, size = 9, color = bodyText, maxWidth = 515) => {
+    text = toEnglishText(text);
     let line = '';
     const chars = [...segmenter.segment(String(text))].map(part => part.segment);
     for (const ch of chars) {
@@ -162,7 +160,7 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
       page.drawText('Target', { x: targetX - 2, y: bottom + 8, size: 5.8, font, color: bodyText });
       page.drawText('Achieved', { x: achievedX - 5, y: bottom + 8, size: 5.8, font, color: bodyText });
       const result = entry.metric.toLowerCase() === 'revenue'
-        ? `₹${entry.achieved.toLocaleString('en-IN')} / ₹${entry.target.toLocaleString('en-IN')}`
+        ? `Rs. ${entry.achieved.toLocaleString('en-IN')} / Rs. ${entry.target.toLocaleString('en-IN')}`
         : `${entry.achieved.toLocaleString('en-IN')} / ${entry.target.toLocaleString('en-IN')}`;
       page.drawText(result, { x: x + 8, y: top - 25, size: 6.2, font, color: bodyText, maxWidth: cardWidth - 16 });
     });
