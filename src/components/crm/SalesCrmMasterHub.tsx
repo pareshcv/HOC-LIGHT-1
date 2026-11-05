@@ -552,7 +552,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
               <h4 className="mb-2 shrink-0 text-xs font-black text-[var(--theme-surface-heading-3)]">Target vs Achievement by Representative</h4>
               <div className="min-h-0 flex-1">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={(analytics?.targets||[]).filter((r:any)=>reportRepId==='all'||r.id===reportRepId).map((r:any)=>({name:r.name,callsTarget:Number(r.targets?.calls||0),callsAchieved:Number(r.achieved?.calls||0),visitsTarget:Number(r.targets?.visits||0),visitsAchieved:Number(r.achieved?.visits||0),inquiriesTarget:Number(r.targets?.inquiries||0),inquiriesAchieved:Number(r.achieved?.inquiries||0),ordersTarget:Number(r.targets?.orders||0),ordersAchieved:Number(r.achieved?.orders||0)}))} margin={{top:12,right:12,left:8,bottom:8}} barCategoryGap="24%">
+                  <BarChart data={(analytics?.targets||[]).filter((r:any)=>reportRepId==='all'||r.id===reportRepId).map((r:any)=>({name:r.name,callsTarget:Number(r.targets?.calls||0),callsAchieved:Number(r.achieved?.calls||0),visitsTarget:Number(r.targets?.visits||0),visitsAchieved:Number(r.achieved?.visits||0)}))} margin={{top:12,right:12,left:8,bottom:8}} barCategoryGap="24%">
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--theme-surface-border-3)"/>
                     <XAxis dataKey="name" interval={0} height={42} tick={{fontSize:10,fill:'var(--theme-surface-muted-3)'}}/>
                     <YAxis allowDecimals={false} domain={[0,'dataMax']} tick={{fontSize:10,fill:'var(--theme-surface-muted-3)'}} width={32}/>
@@ -562,10 +562,6 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                     <Bar dataKey="callsAchieved" name="Calls" fill="var(--theme-button-success)" maxBarSize={24}/>
                     <Bar dataKey="visitsTarget" name="Visit target" fill="var(--theme-accent)" maxBarSize={24}/>
                     <Bar dataKey="visitsAchieved" name="Visits" fill="var(--theme-button-info)" maxBarSize={24}/>
-                    <Bar dataKey="inquiriesTarget" name="Inquiry target" fill="#6d5bd0" maxBarSize={24}/>
-                    <Bar dataKey="inquiriesAchieved" name="Inquiries" fill="#9b8bed" maxBarSize={24}/>
-                    <Bar dataKey="ordersTarget" name="Order target" fill="#d38b22" maxBarSize={24}/>
-                    <Bar dataKey="ordersAchieved" name="Completed orders" fill="#49a686" maxBarSize={24}/>
                   </BarChart>
                 </ResponsiveContainer>
               </div>
