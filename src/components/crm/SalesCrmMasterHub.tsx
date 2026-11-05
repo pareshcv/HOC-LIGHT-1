@@ -79,21 +79,34 @@ const createVisitForm = () => ({
 });
 
 const lookupVisitNearbyLocation = async (latitude: number, longitude: number): Promise<string> => {
-  const params = new URLSearchParams({ format: 'jsonv2', lat: String(latitude), lon: String(longitude), zoom: '18', addressdetails: '1', 'accept-language': 'en' });
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 5000);
+  const cacheKey = `hoc-crm-nearby:${latitude.toFixed(4)}:${longitude.toFixed(4)}`;
+  const lastRequestKey = 'hoc-crm-nearby:last-request';
   try {
-    const response = await fetch(`https://nominatim.openstreetmap.org/reverse?${params}`, { signal: controller.signal, headers: { Accept: 'application/json' } });
-    if (!response.ok) return '';
-    const result = await response.json();
-    const address = result?.address || {};
-    const name = [result?.name, address.shop, address.commercial, address.building, address.amenity, address.neighbourhood, address.suburb, address.road]
-      .map(value => String(value || '').trim()).find(Boolean) || '';
-    return name.slice(0, 80);
+    const cached = sessionStorage.getItem(cacheKey);
+    if (cached !== null) return cached;
+    const lastRequestAt = Number(sessionStorage.getItem(lastRequestKey) || 0);
+    const delay = Math.max(0, 1100 - (Date.now() - lastRequestAt));
+    if (delay) await new Promise(resolve => window.setTimeout(resolve, delay));
+    sessionStorage.setItem(lastRequestKey, String(Date.now()));
+
+    const params = new URLSearchParams({ format: 'jsonv2', lat: String(latitude), lon: String(longitude), zoom: '18', addressdetails: '1', 'accept-language': 'en' });
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 5000);
+    try {
+      const response = await fetch(`https://nominatim.openstreetmap.org/reverse?${params}`, { signal: controller.signal, headers: { Accept: 'application/json' } });
+      if (!response.ok) return '';
+      const result = await response.json();
+      const address = result?.address || {};
+      const name = [result?.name, address.shop, address.commercial, address.building, address.amenity, address.neighbourhood, address.suburb, address.road]
+        .map(value => String(value || '').trim()).find(Boolean) || '';
+      const nearbyName = name.slice(0, 80);
+      sessionStorage.setItem(cacheKey, nearbyName);
+      return nearbyName;
+    } finally {
+      window.clearTimeout(timeout);
+    }
   } catch {
     return '';
-  } finally {
-    window.clearTimeout(timeout);
   }
 };
 
