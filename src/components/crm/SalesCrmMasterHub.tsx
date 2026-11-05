@@ -53,6 +53,8 @@ const normalizeCallOutcome = (outcome?: string) => {
   return (CALL_OUTCOME_OPTIONS as readonly string[]).includes(normalized) ? normalized : 'Other';
 };
 
+const activityPartyKey = (row: any) => row.customerId ? `customer:${String(row.customerId)}` : row.mobileNumber ? `mobile:${String(row.mobileNumber).replace(/\\D/g, '').slice(-10)}` : `name:${String(row.shopName || '').trim().toLowerCase().replace(/\\s+/g, ' ')}`;
+
 const isConnectedCallOutcome = (outcome?: string) =>
   ['Interested', 'Not Interested', 'Callback Requested'].includes(normalizeCallOutcome(outcome));
 
@@ -426,7 +428,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {calls.length === 0 ? <tr><td colSpan={9} className="px-4 py-6 text-center text-slate-400">No call records found.</td></tr> : calls.map(c => <tr key={c.id} className="h-14 hover:bg-slate-50">
+                {calls.length === 0 ? <tr><td colSpan={9} className="px-4 py-6 text-center text-slate-400">No call records found.</td></tr> : calls.filter((c, index, rows) => rows.findIndex(row => activityPartyKey(row) === activityPartyKey(c)) === index).map(c => <tr key={c.id} className="h-14 hover:bg-slate-50">
                   <td className="whitespace-nowrap px-3 py-3 font-bold text-slate-900"><span className="block max-w-[205px] truncate" title={c.shopName}>{c.shopName}</span></td>
                   <td className="whitespace-nowrap px-3 py-3 text-slate-600">{c.mobileNumber || '—'}</td>
                   <td className="whitespace-nowrap px-3 py-3 text-slate-600">{[c.city, c.state].filter(Boolean).join(', ') || '—'}</td>
@@ -447,6 +449,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                         <button type="button" onClick={() => { setFollowupForm({customerId:c.customerId||'',shopName:c.shopName||'',title:'Instruction',dueDate:indianDateKey(),type:'instruction',description:''});setShowFollowupModal(true); }} className="rounded px-3 py-2 text-left hover:bg-slate-100">Add instruction</button>
                       </div>
                     </details>
+                    <details className="relative"><summary className="cursor-pointer list-none rounded-lg border border-slate-300 px-2 py-2 font-bold text-slate-700">Timeline ({calls.filter(row=>activityPartyKey(row)===activityPartyKey(c)).length})</summary><div className="absolute right-0 z-30 mt-1 max-h-72 w-80 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-xl">{calls.filter(row=>activityPartyKey(row)===activityPartyKey(c)).sort((a,b)=>new Date(b.timestamp||0).getTime()-new Date(a.timestamp||0).getTime()).map(row=><article key={row.id} className="border-b border-slate-100 p-2 last:border-0"><div className="font-bold">{normalizeCallOutcome(row.outcome)} · {row.purpose||'Call'}</div><div className="text-slate-500">{new Date(row.timestamp).toLocaleString('en-IN')}</div>{row.notes&&<div className="mt-1">{row.notes}</div>}</article>)}</div></details>
                   </div></td>
                 </tr>)}
               </tbody>
@@ -491,7 +494,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {visits.length === 0 ? <tr><td colSpan={10} className="px-4 py-6 text-center text-slate-400">No shop visits recorded.</td></tr> : visits.map(v => <tr key={v.id} className="h-14 hover:bg-slate-50">
+                {visits.length === 0 ? <tr><td colSpan={10} className="px-4 py-6 text-center text-slate-400">No shop visits recorded.</td></tr> : visits.filter((v, index, rows) => rows.findIndex(row => activityPartyKey(row) === activityPartyKey(v)) === index).map(v => <tr key={v.id} className="h-14 hover:bg-slate-50">
                   <td className="whitespace-nowrap px-3 py-3 font-bold text-slate-900"><span className="block max-w-[175px] truncate" title={v.shopName}>{v.shopName}</span></td>
                   <td className="whitespace-nowrap px-3 py-3 text-slate-600"><span className="block max-w-[135px] truncate" title={v.contactPerson || '—'}>{v.contactPerson || '—'}</span></td>
                   <td className="whitespace-nowrap px-3 py-3 text-slate-600">{v.mobileNumber || '—'}</td>
@@ -502,6 +505,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                   <td className="whitespace-nowrap px-3 py-3 text-slate-600"><span className="block max-w-[115px] truncate" title={v.userName || '—'}>{v.userName || '—'}</span></td>
                   <td className="whitespace-nowrap px-3 py-3 text-slate-500">{new Date(v.timestamp).toLocaleString('en-IN')}</td>
                   <td className="whitespace-nowrap px-3 py-3"><div className="flex items-center gap-1">
+                    <details className="relative"><summary className="cursor-pointer list-none rounded-lg border border-slate-300 px-2 py-2 font-bold text-slate-700">Timeline ({visits.filter(row=>activityPartyKey(row)===activityPartyKey(v)).length})</summary><div className="absolute right-0 z-30 mt-1 max-h-72 w-80 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-xl">{visits.filter(row=>activityPartyKey(row)===activityPartyKey(v)).sort((a,b)=>new Date(b.timestamp||0).getTime()-new Date(a.timestamp||0).getTime()).map(row=><article key={row.id} className="border-b border-slate-100 p-2 last:border-0"><div className="font-bold">{row.purpose||'Shop Visit'} · {row.response||'—'}</div><div className="text-slate-500">{new Date(row.timestamp).toLocaleString('en-IN')}</div>{row.notes&&<div className="mt-1">{row.notes}</div>}</article>)}</div></details>
                     {v.photoUrl && <a href={v.photoUrl} target="_blank" rel="noreferrer" className="rounded-lg px-2 py-1 text-blue-700 underline">Photo</a>}
                     <button type="button" onClick={() => { setEditingVisitId(v.id); setVisitForm({ ...createVisitForm(), customerId: v.customerId || '', shopName: v.shopName || '', contactPerson: v.contactPerson || '', mobileNumber: v.mobileNumber || '', city: v.city || '', state: v.state || '', area: v.area || '', purpose: v.purpose || '', response: v.response || 'Positive', interestStatus: v.interestStatus || 'Interested', orderStatus: v.orderStatus || (v.response === 'Order Placed' ? 'Placed' : 'Not Placed'), nextVisitRequired: v.nextVisitRequired || 'No', conversationQuality: v.conversationQuality || 'Good', notes: v.notes || '', photoUrl: v.photoUrl || '', productInterestRows: splitInterestRows(v.productInterest), followUpDate: v.followUpDate || '', gpsLocation: v.gpsLocation || null }); setCameraError(''); setShowVisitModal(true); }} aria-label="Edit shop visit" className="rounded-lg p-2 text-blue-700 hover:bg-blue-50"><Pencil className="h-4 w-4" /></button>
                     <button type="button" onClick={() => void deleteActivity('visits', v.id)} aria-label="Delete shop visit" className="rounded-lg p-2 text-rose-700 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
