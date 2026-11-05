@@ -15001,7 +15001,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
   });
 
   // PDF Report Export
-  router.get('/reports/pdf', requireRoles('SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+  router.get('/reports/pdf', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     try {
       const db = ensureCrmDataInitialized(getDatabase());
       const reportType = String(req.query.type || 'summary');
