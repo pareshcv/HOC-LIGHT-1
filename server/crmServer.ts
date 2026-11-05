@@ -14932,7 +14932,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json({ targets: db.salesReps.filter(r => canAccessSalesRecord(db, (req as any).user, { userId: r.id })).map(r => ({ id: r.id, name: r.name, monthlyTarget: r.monthlyTarget ?? 30 })) });
   });
 
-  router.put('/crm/targets', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.put('/crm/targets', requireRoles('MAIN_ADMIN', 'ADMIN', 'SALES_HEAD'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { repId, monthlyTarget } = req.body;
     const rep = (db.salesReps || []).find((r: any) => r.id === repId);
