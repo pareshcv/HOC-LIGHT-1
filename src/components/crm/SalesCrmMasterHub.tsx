@@ -129,7 +129,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
         fetch('/api/crm/visits', { headers }),
         fetch('/api/crm/followups', { headers }),
         fetch(`/api/crm/analytics?month=${analyticsMonth}`, { headers }),
-        fetch('/api/crm/month-options?scope=crm', { headers })
+        fetch(`/api/crm/month-options?${new URLSearchParams({ scope: 'crm', repId: reportRepId }).toString()}`, { headers })
       ]);
 
       const [cData, vData, fData, aData, monthsData] = await Promise.all([cRes.json(), vRes.json(), fRes.json(), aRes.json(), monthsRes.json()]);
@@ -156,7 +156,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
 
   useEffect(() => {
     void loadCrmData();
-  }, [analyticsMonth]);
+  }, [analyticsMonth, reportRepId]);
 
   useEffect(() => {
     const months = reportMonthOptions(availableCrmMonths);
