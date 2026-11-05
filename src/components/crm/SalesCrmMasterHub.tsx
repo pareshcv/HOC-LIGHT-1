@@ -102,6 +102,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
   const [reportRepId, setReportRepId] = useState('all');
   const [reportBusy, setReportBusy] = useState(false);
   const [selectedCallOutcome, setSelectedCallOutcome] = useState<string | null>(null);
+  const [timelineSelection, setTimelineSelection] = useState<{ kind: 'call' | 'visit'; row: any } | null>(null);
 
   // Modals & form state
   const [showCallModal, setShowCallModal] = useState(false);
@@ -360,6 +361,70 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
 
   return (
     <div className="space-y-6 overflow-x-clip">
+      {timelineSelection && (() => {
+        const selectedKey = activityPartyKey(timelineSelection.row);
+        const history = [
+          ...calls.filter(row => activityPartyKey(row) === selectedKey).map(row => ({ ...row, timelineKind: 'Call' })),
+          ...visits.filter(row => activityPartyKey(row) === selectedKey).map(row => ({ ...row, timelineKind: 'Shop Visit' })),
+          ...followups.filter(row => activityPartyKey(row) === selectedKey).map(row => ({ ...row, timelineKind: row.type === 'instruction' ? 'Instruction' : 'Follow-up' }))
+        ].sort((a, b) => new Date(b.timestamp || b.createdAt || b.completedAt || b.dueDate || 0).getTime() - new Date(a.timestamp || a.createdAt || a.completedAt || a.dueDate || 0).getTime());
+        const party = history.find(row => row.shopName || row.mobileNumber || row.contactPerson) || timelineSelection.row;
+        const display = (value: any) => value === undefined || value === null || value === '' ? '' : String(value);
+        const partyName = party.shopName || party.customerName || party.partyName || 'Party timeline';
+        const partyPhone = party.mobileNumber || party.phone || party.mobile || '';
+        const partyDetails = [
+          ['Party', partyName], ['Contact person', party.contactPerson || party.contactName],
+          ['Mobile', partyPhone], ['Customer ID', party.customerId],
+          ['Area / City', [party.area, party.city].filter(Boolean).join(', ')],
+          ['State', party.state], ['Email', party.email]
+        ].filter(([, value]) => Boolean(value));
+        return <section role="dialog" aria-modal="true" aria-label={`${partyName} timeline`} className="fixed inset-0 z-[120] flex h-dvh flex-col bg-slate-50 text-slate-900">
+          <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 shadow-sm">
+            <div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wide text-blue-700">{timelineSelection.kind === 'call' ? 'Calling Register' : 'Visit Register'} · Full Timeline</p><h1 className="truncate text-lg font-black">{partyName}</h1></div>
+            <button type="button" onClick={() => setTimelineSelection(null)} aria-label="Close party timeline" className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold hover:bg-slate-100">Close</button>
+          </header>
+          <main className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+            <div className="mx-auto max-w-5xl space-y-5">
+              <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                <h2 className="mb-3 text-base font-black">Party details</h2>
+                <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{partyDetails.map(([label, value]) => <div key={label} className="rounded-xl bg-slate-50 p-3"><dt className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{label}</dt><dd className="mt-1 break-words text-sm font-semibold">{display(value)}</dd></div>)}</dl>
+              </section>
+              <section>
+                <div className="mb-3 flex items-end justify-between"><div><h2 className="text-base font-black">Complete activity history</h2><p className="text-xs text-slate-500">Calls, visits, scheduled follow-ups and instructions, newest first</p></div><span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-800">{history.length} entries</span></div>
+                {history.length === 0 ? <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-slate-500">No related activity was found for this party.</div> : <div className="space-y-3">{history.map((item, index) => {
+                  const rawDate = item.timestamp || item.createdAt || item.completedAt || item.dueDate;
+                  const parsedDate = rawDate ? new Date(rawDate) : null;
+                  const dateLabel = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : display(rawDate) || 'Date unavailable';
+                  const repName = item.userName || item.salesRepName || item.representativeName || item.createdByName || item.assignedSalesRepName || currentUser?.name || currentUser?.fullName || currentUser?.userName || 'Sales Representative';
+                  const notes = item.notes || item.description || item.instructions || item.instruction || item.message || '';
+                  const sharedDetails = item.productInterest || item.activity || item.summary || item.sharedText || '';
+                  const followDate = item.followUpDate || item.nextFollowUpDate || item.dueDate || item.nextVisitDate;
+                  const internalKeys = new Set(['id', 'customerId', 'userId', 'assignedSalesRepId', 'repId', 'timestamp', 'createdAt', 'updatedAt', 'completedAt', 'photoUrl', 'gpsLocation', 'history', 'timelineKind', '_id', '__v']);
+                  const extraDetails = Object.entries(item).filter(([key, value]) => !internalKeys.has(key) && (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') && String(value).trim() !== '');
+                  return <article key={`${item.timelineKind}-${item.id || index}`} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 bg-slate-50 px-4 py-3"><div><span className="rounded-full bg-blue-100 px-2.5 py-1 text-xs font-bold text-blue-800">{item.timelineKind}</span><h3 className="mt-2 text-sm font-black">{item.purpose || item.title || item.timelineKind}{item.outcome || item.response ? ` · ${item.outcome || item.response}` : ''}</h3></div><time className="text-xs font-semibold text-slate-600">{dateLabel}</time></div>
+                    <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(260px,0.8fr)]">
+                      <div className="space-y-3">
+                        <div className="rounded-xl bg-slate-50 p-3"><div className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Sales representative</div><div className="mt-1 text-sm font-semibold">{repName}</div>{item.userId && <div className="mt-0.5 text-xs text-slate-500">ID: {item.userId}</div>}</div>
+                        {followDate && <div className="rounded-xl bg-amber-50 p-3"><div className="text-[11px] font-bold uppercase tracking-wide text-amber-800">Follow-up / next date</div><div className="mt-1 text-sm font-semibold text-amber-950">{display(followDate)}</div></div>}
+                        {sharedDetails && <div className="rounded-xl border border-slate-200 p-3"><div className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Product / shared details</div><p className="mt-1 whitespace-pre-wrap break-words text-sm">{display(sharedDetails)}</p></div>}
+                        {notes && <div className="rounded-xl border border-slate-200 p-3"><div className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{item.timelineKind === 'Instruction' ? 'Instruction' : 'Notes / conversation'}</div><p className="mt-1 whitespace-pre-wrap break-words text-sm">{display(notes)}</p></div>}
+                        {item.history?.length > 0 && <div className="rounded-xl border border-slate-200 p-3"><h4 className="mb-2 text-xs font-bold">Follow-up changes</h4>{item.history.map((entry: any, historyIndex: number) => <p key={historyIndex} className="border-t border-slate-100 py-2 text-xs">{entry.previousDueDate} → {entry.dueDate} · {entry.status} · {entry.actorName || entry.actorId} · {entry.timestamp}</p>)}</div>}
+                        {extraDetails.length > 0 && <details className="rounded-xl border border-slate-200 p-3"><summary className="cursor-pointer text-xs font-bold">Other saved details ({extraDetails.length})</summary><dl className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">{extraDetails.map(([key, value]) => <div key={key} className="rounded-lg bg-slate-50 p-2"><dt className="text-[11px] font-bold capitalize text-slate-500">{key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ')}</dt><dd className="mt-0.5 break-words text-xs">{display(value)}</dd></div>)}</dl></details>}
+                        <dl className="grid grid-cols-2 gap-2 text-xs">{[['Type', item.type], ['Status', item.status || item.orderStatus], ['Duration', item.duration || item.callDuration], ['Contact', item.contactPerson], ['Mobile', item.mobileNumber]].filter(([, value]) => Boolean(value)).map(([label, value]) => <div key={label} className="rounded-lg bg-slate-50 p-2"><dt className="font-bold text-slate-500">{label}</dt><dd className="mt-0.5 break-words">{display(value)}</dd></div>)}</dl>
+                      </div>
+                      {item.timelineKind === 'Shop Visit' && (item.photoUrl || item.gpsLocation) ? <div className="space-y-3">
+                        {item.photoUrl && <img src={item.photoUrl} alt={`Shop visit photo for ${partyName} on ${dateLabel}`} className="max-h-[480px] w-full rounded-xl border border-slate-200 object-contain bg-slate-100" />}
+                        {item.gpsLocation && <div className="overflow-hidden rounded-xl border border-slate-200 bg-white"><iframe title={`Map preview for ${partyName} visit`} src={`https://maps.google.com/maps?q=${item.gpsLocation.latitude},${item.gpsLocation.longitude}&z=14&output=embed`} loading="lazy" className="h-64 w-full border-0" /><div className="flex flex-wrap items-center justify-between gap-2 p-3 text-xs"><span>GPS: {item.gpsLocation.latitude}, {item.gpsLocation.longitude}{item.gpsLocation.accuracy ? ` · ±${Math.round(item.gpsLocation.accuracy)} m` : ''}</span><a href={item.gpsLocation.mapUrl || `https://maps.google.com/?q=${item.gpsLocation.latitude},${item.gpsLocation.longitude}`} target="_blank" rel="noreferrer" className="font-bold text-blue-700 underline">Open map</a></div></div>}
+                      </div> : null}
+                    </div>
+                  </article>;
+                })}</div>}
+              </section>
+            </div>
+          </main>
+        </section>;
+      })()}
       {/* CRM title and compact actions */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="mb-3"><h2 className="text-lg font-black tracking-tight text-slate-900">Sales Activity CRM Master</h2><p className="text-xs text-slate-500">Manage calls, shop visits and follow-up actions</p></div>
@@ -448,7 +513,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                         <button type="button" onClick={() => { setFollowupForm({customerId:c.customerId||'',shopName:c.shopName||'',title:'Instruction',dueDate:indianDateKey(),type:'instruction',description:''});setShowFollowupModal(true); }} className="rounded px-3 py-2 text-left hover:bg-slate-100">Add instruction</button>
                       </div>
                     </details>
-                    <details className="relative"><summary className="cursor-pointer list-none rounded-lg border border-slate-300 px-1.5 py-1.5 text-[11px] font-bold text-slate-700">Timeline ({calls.filter(row=>activityPartyKey(row)===activityPartyKey(c)).length})</summary><div className="absolute right-0 z-30 mt-1 max-h-72 w-80 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-xl">{calls.filter(row=>activityPartyKey(row)===activityPartyKey(c)).sort((a,b)=>new Date(b.timestamp||0).getTime()-new Date(a.timestamp||0).getTime()).map(row=><article key={row.id} className="border-b border-slate-100 p-2 last:border-0"><div className="font-bold">{normalizeCallOutcome(row.outcome)} · {row.purpose||'Call'}</div><div className="text-slate-500">{new Date(row.timestamp).toLocaleString('en-IN')}</div>{row.notes&&<div className="mt-1">{row.notes}</div>}</article>)}</div></details>
+                    <button type="button" onClick={() => setTimelineSelection({ kind: 'call', row: c })} className="whitespace-nowrap rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50">Timeline ({calls.filter(row=>activityPartyKey(row)===activityPartyKey(c)).length + visits.filter(row=>activityPartyKey(row)===activityPartyKey(c)).length + followups.filter(row=>activityPartyKey(row)===activityPartyKey(c)).length})</button>
                     <button type="button" onClick={() => void deleteActivity('calls', c.id)} aria-label="Delete call" className="rounded-lg p-1.5 text-rose-700 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
                   </div></td>
                 </tr>)}
@@ -505,7 +570,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                   <td className="whitespace-nowrap px-3 py-3 text-slate-600"><span className="block max-w-[115px] truncate" title={v.userName || '—'}>{v.userName || '—'}</span></td>
                   <td className="whitespace-nowrap px-3 py-3 text-slate-500">{new Date(v.timestamp).toLocaleString('en-IN')}</td>
                   <td className="whitespace-nowrap px-1 py-3"><div className="flex items-center gap-1">
-                    <details className="relative"><summary className="cursor-pointer list-none rounded-lg border border-slate-300 px-1.5 py-1.5 text-[11px] font-bold text-slate-700">Timeline ({visits.filter(row=>activityPartyKey(row)===activityPartyKey(v)).length})</summary><div className="absolute right-0 z-30 mt-1 max-h-72 w-80 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-xl">{visits.filter(row=>activityPartyKey(row)===activityPartyKey(v)).sort((a,b)=>new Date(b.timestamp||0).getTime()-new Date(a.timestamp||0).getTime()).map(row=><article key={row.id} className="border-b border-slate-100 p-2 last:border-0"><div className="font-bold">{row.purpose||'Shop Visit'} · {row.response||'—'}</div><div className="text-slate-500">{new Date(row.timestamp).toLocaleString('en-IN')}</div>{row.notes&&<div className="mt-1">{row.notes}</div>}{row.photoUrl&&<a href={row.photoUrl} target="_blank" rel="noreferrer" className="mt-1 inline-block text-blue-700 underline">Visit photo</a>}{row.gpsLocation?.mapUrl&&<a href={row.gpsLocation.mapUrl} target="_blank" rel="noreferrer" className="ml-3 inline-block text-blue-700 underline">Location</a>}</article>)}</div></details>
+                    <button type="button" onClick={() => setTimelineSelection({ kind: 'visit', row: v })} className="whitespace-nowrap rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50">Timeline ({calls.filter(row=>activityPartyKey(row)===activityPartyKey(v)).length + visits.filter(row=>activityPartyKey(row)===activityPartyKey(v)).length + followups.filter(row=>activityPartyKey(row)===activityPartyKey(v)).length})</button>
                     <button type="button" onClick={() => void deleteActivity('visits', v.id)} aria-label="Delete shop visit" className="rounded-lg p-1.5 text-rose-700 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
                     
                     <button type="button" onClick={() => { setEditingVisitId(v.id); setVisitForm({ ...createVisitForm(), customerId: v.customerId || '', shopName: v.shopName || '', contactPerson: v.contactPerson || '', mobileNumber: v.mobileNumber || '', city: v.city || '', state: v.state || '', area: v.area || '', purpose: v.purpose || '', response: v.response || 'Positive', interestStatus: v.interestStatus || 'Interested', orderStatus: v.orderStatus || (v.response === 'Order Placed' ? 'Placed' : 'Not Placed'), nextVisitRequired: v.nextVisitRequired || 'No', conversationQuality: v.conversationQuality || 'Good', notes: v.notes || '', photoUrl: v.photoUrl || '', productInterestRows: splitInterestRows(v.productInterest), followUpDate: v.followUpDate || '', gpsLocation: v.gpsLocation || null }); setCameraError(''); setShowVisitModal(true); }} aria-label="Edit shop visit" className="rounded-lg p-1.5 text-blue-700 hover:bg-blue-50"><Pencil className="h-4 w-4" /></button>
