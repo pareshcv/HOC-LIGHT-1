@@ -116,10 +116,10 @@ const captureVisitMapPreview = async (latitude: number, longitude: number): Prom
   document.body.appendChild(container);
   const map = new maplibregl.Map({
     container,
-    style: 'https://tiles.openfreemap.org/styles/liberty',
+    style: 'https://tiles.openfreemap.org/styles/fiord',
     center: [longitude, latitude],
-    // Bring the street detail closer to the Liberty reference preview.
-    zoom: 17.5,
+    // Match the close neighborhood detail in the provided reference.
+    zoom: 18.5,
     interactive: false,
     attributionControl: false,
     canvasContextAttributes: { preserveDrawingBuffer: true },
@@ -130,7 +130,7 @@ const captureVisitMapPreview = async (latitude: number, longitude: number): Prom
       const timeout = window.setTimeout(() => reject(new Error('The free map preview took too long to load. Please retry.')), 20000);
       map.once('load', () => {
         void (async () => {
-          const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="52" viewBox="0 0 40 52"><path d="M20 1C9.5 1 1 9.5 1 20c0 14 19 31 19 31s19-17 19-31C39 9.5 30.5 1 20 1Z" fill="#dc2626" stroke="#fff" stroke-width="2"/><circle cx="20" cy="20" r="6" fill="#fff"/></svg>';
+          const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="44" height="58" viewBox="0 0 44 58"><path d="M22 1C10.4 1 1 10.4 1 22c0 15.8 21 35 21 35s21-19.2 21-35C43 10.4 33.6 1 22 1Z" fill="#2563eb" stroke="#fff" stroke-width="2.5"/><circle cx="22" cy="22" r="6" fill="#fff"/></svg>';
           const icon = new Image();
           const iconReady = new Promise<void>((resolveIcon, rejectIcon) => {
             icon.onload = () => resolveIcon();
@@ -139,29 +139,43 @@ const captureVisitMapPreview = async (latitude: number, longitude: number): Prom
           icon.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
           await iconReady;
           const iconCanvas = document.createElement('canvas');
-          iconCanvas.width = 40;
-          iconCanvas.height = 52;
+          iconCanvas.width = 44;
+          iconCanvas.height = 58;
           const iconContext = iconCanvas.getContext('2d');
           if (!iconContext) throw new Error('Could not prepare the GPS pin for the map preview.');
-          iconContext.drawImage(icon, 0, 0, 40, 52);
-          map.addImage('visit-location-pin', iconContext.getImageData(0, 0, 40, 52));
+          iconContext.drawImage(icon, 0, 0, 44, 58);
+          map.addImage('visit-location-pin-image', iconContext.getImageData(0, 0, 44, 58));
           map.addSource('visit-location', {
             type: 'geojson',
             data: { type: 'Feature', geometry: { type: 'Point', coordinates: [longitude, latitude] }, properties: {} }
+          });
+          map.addLayer({
+            id: 'visit-location-dot',
+            type: 'circle',
+            source: 'visit-location',
+            paint: { 'circle-radius': 11, 'circle-color': '#2563eb', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 4 }
           });
           map.addLayer({
             id: 'visit-location-pin',
             type: 'symbol',
             source: 'visit-location',
             layout: {
-              'icon-image': 'visit-location-pin',
+              'icon-image': 'visit-location-pin-image',
               'icon-anchor': 'bottom',
-              'icon-size': 1.1,
+              'icon-size': 1,
               'icon-allow-overlap': true,
               'icon-ignore-placement': true
             }
           });
-          map.once('idle', () => { window.clearTimeout(timeout); resolve(); });
+          map.once('idle', () => {
+            window.clearTimeout(timeout);
+            const renderedPin = map.queryRenderedFeatures(undefined, { layers: ['visit-location-dot'] }).length > 0;
+            if (!renderedPin) {
+              reject(new Error('The captured GPS location could not be shown on the map. Please retry the visit photo.'));
+              return;
+            }
+            resolve();
+          });
         })().catch(error => {
           window.clearTimeout(timeout);
           reject(error);
