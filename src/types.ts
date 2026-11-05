@@ -681,6 +681,7 @@ export interface SalesRepresentative {
   passwordHash?: string;
   plainPassword?: string;
   monthlyTarget: number;
+  monthlyVisitTarget?: number;
   monthlyInquiryTarget?: number;
   monthlyOrderTarget?: number;
   monthlyAmountTarget?: number;

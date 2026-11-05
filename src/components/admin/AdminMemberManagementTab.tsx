@@ -67,6 +67,7 @@ export const AdminMemberManagementTab: React.FC = () => {
     password: '',
     photoUrl: '',
     monthlyTarget: 30,
+    monthlyVisitTarget: 0,
     monthlyInquiryTarget: 50,
     monthlyOrderTarget: 20,
     monthlyAmountTarget: 500000,
@@ -196,6 +197,7 @@ export const AdminMemberManagementTab: React.FC = () => {
       password: '',
       photoUrl: '',
       monthlyTarget: 30,
+      monthlyVisitTarget: 0,
       monthlyInquiryTarget: 50,
       monthlyOrderTarget: 20,
       monthlyAmountTarget: 500000,
@@ -302,6 +304,7 @@ export const AdminMemberManagementTab: React.FC = () => {
       password: '',
       photoUrl: member.photoUrl || member.avatarUrl || '',
       monthlyTarget: (member as any).monthlyTarget ?? 30,
+      monthlyVisitTarget: (member as any).monthlyVisitTarget ?? 0,
       monthlyInquiryTarget: (member as any).monthlyInquiryTarget ?? 50,
       monthlyOrderTarget: (member as any).monthlyOrderTarget ?? 20,
       monthlyAmountTarget: (member as any).monthlyAmountTarget ?? 500000,
@@ -357,6 +360,7 @@ export const AdminMemberManagementTab: React.FC = () => {
           currentPassword: editCurrentPassword.trim() || undefined,
           newPassword: editNewPassword.trim() || undefined,
           monthlyTarget: formData.monthlyTarget,
+          monthlyVisitTarget: formData.monthlyVisitTarget,
           monthlyInquiryTarget: formData.monthlyInquiryTarget,
           monthlyOrderTarget: formData.monthlyOrderTarget,
           monthlyAmountTarget: formData.monthlyAmountTarget,
@@ -912,7 +916,9 @@ export const AdminMemberManagementTab: React.FC = () => {
                       🎯 Monthly Target Quotas Setup (Compulsory)
                     </span>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 text-[11px] min-w-0">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2.5 sm:gap-3 text-[11px] min-w-0">
+                      <div><label className="font-bold text-slate-700 block mb-1">Calling Target *</label><input type="number" required min={0} value={formData.monthlyTarget} onChange={(e) => setFormData({ ...formData, monthlyTarget: Number(e.target.value) })} className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-indigo-500 font-mono" /></div>
+                      <div><label className="font-bold text-slate-700 block mb-1">Shop Visits Target *</label><input type="number" required min={0} value={formData.monthlyVisitTarget} onChange={(e) => setFormData({ ...formData, monthlyVisitTarget: Number(e.target.value) })} className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-indigo-500 font-mono" /></div>
                       <div>
                         <label className="font-bold text-slate-700 block mb-1">
                           Inquiries Target *
@@ -1334,7 +1340,9 @@ export const AdminMemberManagementTab: React.FC = () => {
                       🎯 Monthly Target Quotas Setup (Compulsory)
                     </span>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 text-[11px] min-w-0">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2.5 sm:gap-3 text-[11px] min-w-0">
+                      <div><label className="font-bold text-slate-700 block mb-1">Calling Target *</label><input type="number" required min={0} value={formData.monthlyTarget} onChange={(e) => setFormData({ ...formData, monthlyTarget: Number(e.target.value) })} className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-indigo-500 font-mono" /></div>
+                      <div><label className="font-bold text-slate-700 block mb-1">Shop Visits Target *</label><input type="number" required min={0} value={formData.monthlyVisitTarget} onChange={(e) => setFormData({ ...formData, monthlyVisitTarget: Number(e.target.value) })} className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-indigo-500 font-mono" /></div>
                       <div>
                         <label className="font-bold text-slate-700 block mb-1">
                           Inquiries Target *

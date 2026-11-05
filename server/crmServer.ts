@@ -1495,6 +1495,7 @@ if (mainAdminMember) canonicalizeCredential(mainAdminMember);
       }
     }
     if (r.monthlyInquiryTarget === undefined) r.monthlyInquiryTarget = 50;
+    if (r.monthlyVisitTarget === undefined) r.monthlyVisitTarget = 0;
     if (r.monthlyOrderTarget === undefined) r.monthlyOrderTarget = 20;
     if (r.monthlyAmountTarget === undefined) r.monthlyAmountTarget = 500000;
   });
@@ -2652,6 +2653,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       status, 
       password, 
       monthlyTarget,
+      monthlyVisitTarget,
       monthlyInquiryTarget,
       monthlyOrderTarget,
       monthlyAmountTarget,
@@ -2700,6 +2702,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       passwordVersion: 1,
       passwordUpdatedAt: nowIso,
       monthlyTarget: Number(monthlyTarget) || 30,
+      monthlyVisitTarget: Number(monthlyVisitTarget) || 0,
       monthlyInquiryTarget: Number(monthlyInquiryTarget) || 50,
       monthlyOrderTarget: Number(monthlyOrderTarget) || 20,
       monthlyAmountTarget: Number(monthlyAmountTarget) || 500000,
@@ -2735,6 +2738,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       canEditOrders: newRep.canEditOrders,
       createdAt: nowIso,
       monthlyTarget: newRep.monthlyTarget,
+      monthlyVisitTarget: newRep.monthlyVisitTarget,
       monthlyInquiryTarget: newRep.monthlyInquiryTarget,
       monthlyOrderTarget: newRep.monthlyOrderTarget,
       monthlyAmountTarget: newRep.monthlyAmountTarget
@@ -2770,6 +2774,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       status, 
       password, 
       monthlyTarget,
+      monthlyVisitTarget,
       monthlyInquiryTarget,
       monthlyOrderTarget,
       monthlyAmountTarget,
@@ -2802,6 +2807,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     if (city) rep.city = String(city).trim();
     if (status) rep.status = status;
     if (monthlyTarget !== undefined) rep.monthlyTarget = Number(monthlyTarget);
+    if (monthlyVisitTarget !== undefined) rep.monthlyVisitTarget = Number(monthlyVisitTarget);
     if (monthlyInquiryTarget !== undefined) rep.monthlyInquiryTarget = Number(monthlyInquiryTarget);
     if (monthlyOrderTarget !== undefined) rep.monthlyOrderTarget = Number(monthlyOrderTarget);
     if (monthlyAmountTarget !== undefined) rep.monthlyAmountTarget = Number(monthlyAmountTarget);
@@ -2849,6 +2855,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       // Sync target fields
       const anyMember = member as any;
       anyMember.monthlyTarget = rep.monthlyTarget;
+      anyMember.monthlyVisitTarget = rep.monthlyVisitTarget;
       anyMember.monthlyInquiryTarget = rep.monthlyInquiryTarget;
       anyMember.monthlyOrderTarget = rep.monthlyOrderTarget;
       anyMember.monthlyAmountTarget = rep.monthlyAmountTarget;
@@ -8879,6 +8886,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     order.biltyNumber = order.lrNumber;
     order.factoryStage = 'completed';
     order.orderStatus = 'completed';
+    order.completedAt = new Date().toISOString();
     queueOrderForAccountingBilling(db, order, 'was dispatched and completed');
 
     if (!order.factoryPhotos) order.factoryPhotos = [];
@@ -11475,7 +11483,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const db = ensureCrmDataInitialized(getDatabase());
     const { 
       memberId, name, role, mobile, email, department, password, photoUrl, avatarUrl, 
-      monthlyTarget, monthlyInquiryTarget, monthlyOrderTarget, monthlyAmountTarget,
+      monthlyTarget, monthlyVisitTarget, monthlyInquiryTarget, monthlyOrderTarget, monthlyAmountTarget,
       canPlaceDirectFactoryOrder, canPlaceCustomOrder, canViewOrderHistoryTimeline, canEditOrders
     } = req.body;
 
@@ -11524,6 +11532,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
     const isSalesRole = role === 'SALES_REPRESENTATIVE' || role === 'SALES_HEAD';
     const targetVal = isSalesRole ? (Number(monthlyTarget) || 30) : 0;
+    const visitVal = isSalesRole ? (Number(monthlyVisitTarget) || 0) : 0;
     const inquiryVal = isSalesRole ? (Number(monthlyInquiryTarget) || 50) : 0;
     const orderVal = isSalesRole ? (Number(monthlyOrderTarget) || 20) : 0;
     const amountVal = isSalesRole ? (Number(monthlyAmountTarget) || 500000) : 0;
@@ -11555,6 +11564,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       canEditOrders: Boolean(canEditOrders),
       createdAt: nowIso,
       monthlyTarget: targetVal,
+      monthlyVisitTarget: visitVal,
       monthlyInquiryTarget: inquiryVal,
       monthlyOrderTarget: orderVal,
       monthlyAmountTarget: amountVal
@@ -11583,6 +11593,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
           passwordVersion: 1,
           passwordUpdatedAt: nowIso,
           monthlyTarget: targetVal,
+          monthlyVisitTarget: visitVal,
           monthlyInquiryTarget: inquiryVal,
           monthlyOrderTarget: orderVal,
           monthlyAmountTarget: amountVal,
@@ -12945,7 +12956,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const { 
       memberId, name, role, mobile, email, department, 
       currentPassword, newPassword, password,
-      monthlyTarget, monthlyInquiryTarget, monthlyOrderTarget, monthlyAmountTarget,
+      monthlyTarget, monthlyVisitTarget, monthlyInquiryTarget, monthlyOrderTarget, monthlyAmountTarget,
       canPlaceDirectFactoryOrder, canPlaceCustomOrder, canViewOrderHistoryTimeline, canEditOrders
     } = req.body;
 
@@ -13089,6 +13100,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (monthlyTarget !== undefined) {
       (member as any).monthlyTarget = Number(monthlyTarget) || 0;
     }
+    if (monthlyVisitTarget !== undefined) {
+      (member as any).monthlyVisitTarget = Number(monthlyVisitTarget) || 0;
+    }
     if (monthlyInquiryTarget !== undefined) {
       (member as any).monthlyInquiryTarget = Number(monthlyInquiryTarget) || 0;
     }
@@ -13116,6 +13130,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       if (canViewOrderHistoryTimeline !== undefined) rep.canViewOrderHistoryTimeline = member.canViewOrderHistoryTimeline;
       if (canEditOrders !== undefined) rep.canEditOrders = member.canEditOrders;
       if (monthlyTarget !== undefined) rep.monthlyTarget = Number(monthlyTarget);
+      if (monthlyVisitTarget !== undefined) rep.monthlyVisitTarget = Number(monthlyVisitTarget);
       if (monthlyInquiryTarget !== undefined) rep.monthlyInquiryTarget = Number(monthlyInquiryTarget);
       if (monthlyOrderTarget !== undefined) rep.monthlyOrderTarget = Number(monthlyOrderTarget);
       if (monthlyAmountTarget !== undefined) rep.monthlyAmountTarget = Number(monthlyAmountTarget);
@@ -14861,14 +14876,47 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const inMonth = (row: any) => indianDateKey(row.timestamp || row.createdAt || row.date || '').startsWith(month);
     const monthlyCalls = calls.filter(inMonth);
     const monthlyVisits = visits.filter(inMonth);
-    const monthlyOrders = orders.filter(inMonth);
-    const monthlyTargets = (db.salesReps || []).filter(r => canAccessSalesRecord(db, user, { userId: r.id })).map(r => {
-      const record = [...(db.crmTargets || [])].reverse().find(t => t.repId === r.id && t.month === month);
-      return { id: r.id, name: r.name, monthlyTarget: record?.monthlyTarget ?? (month === indianDateKey().slice(0, 7) ? r.monthlyTarget ?? 30 : 0) };
+    const monthlyOrders = orders.filter((o: any) => ['completed', 'dispatched'].includes(String(o.orderStatus || o.status || o.factoryStage || '').toLowerCase())
+      ? indianDateKey(o.completedAt || o.completionDate || o.dispatchedAt || o.updatedAt || o.date || '').startsWith(month)
+      : inMonth(o));
+    const monthTargets = (rep: any) => {
+      const history = [...(db.crmTargets || [])].filter((t: any) => t.repId === rep.id && t.month <= month).sort((a: any, b: any) => String(a.month).localeCompare(String(b.month)));
+      const createdMonth = rep.createdAt ? indianDateKey(rep.createdAt).slice(0, 7) : '';
+      if (createdMonth && month < createdMonth && !history.length) return { calls: 0, visits: 0, inquiries: 0, orders: 0, revenue: 0 };
+      const exact = history.filter((t: any) => t.month === month).at(-1);
+      const inherited = history.at(-1);
+      const values = exact?.targets || inherited?.targets;
+      return {
+        calls: Number(values?.calls ?? exact?.monthlyTarget ?? inherited?.monthlyTarget ?? rep.monthlyTarget ?? 0),
+        visits: Number(values?.visits ?? inherited?.monthlyVisitTarget ?? rep.monthlyVisitTarget ?? 0),
+        inquiries: Number(values?.inquiries ?? rep.monthlyInquiryTarget ?? 0),
+        orders: Number(values?.orders ?? rep.monthlyOrderTarget ?? 0),
+        revenue: Number(values?.revenue ?? rep.monthlyAmountTarget ?? 0)
+      };
+    };
+    let savedAchievementSnapshot = false;
+    const monthlyTargets = (db.salesReps || []).filter(r => canAccessSalesRecord(db, user, { userId: r.id }) && (targetUserId === 'all' || String(r.id) === targetUserId)).map(r => {
+      const scopedCalls = monthlyCalls.filter((x: any) => String(x.userId) === String(r.id));
+      const scopedVisits = monthlyVisits.filter((x: any) => String(x.userId) === String(r.id));
+      const scopedInquiries = (db.enquiries || []).filter((x: any) => String(x.salesRepId) === String(r.id) && indianDateKey(x.createdAt || x.date || '').startsWith(month));
+      const scopedOrders = monthlyOrders.filter((x: any) => String(x.salesRepId) === String(r.id));
+      const completed = scopedOrders.filter((x: any) => ['completed', 'dispatched'].includes(String(x.orderStatus || x.status || x.factoryStage || '').toLowerCase()));
+      const targets = monthTargets(r);
+      const calculated = { calls: scopedCalls.length, visits: scopedVisits.length, inquiries: scopedInquiries.length, orders: completed.length, revenue: completed.reduce((sum: number, x: any) => sum + Number(x.totalAmount || x.grandTotal || x.amount || 0), 0) };
+      const achievementSnapshots = (db as any).crmAchievementSnapshots || [];
+      const snapshot = achievementSnapshots.find((t: any) => t.repId === r.id && t.month === month)?.achievement;
+      const achieved = snapshot || calculated;
+      if (month < indianDateKey().slice(0, 7) && !snapshot) {
+        if (!(db as any).crmAchievementSnapshots) (db as any).crmAchievementSnapshots = [];
+        (db as any).crmAchievementSnapshots.push({ id: `snapshot-${month}-${r.id}`, repId: r.id, month, targets, achievement: calculated, snapshotAt: new Date().toISOString(), actorId: 'system-month-close' });
+        savedAchievementSnapshot = true;
+      }
+      return { id: r.id, name: r.name, month, monthlyTarget: targets.calls, targets, achieved, pending: { calls: Math.max(0, targets.calls - achieved.calls), visits: Math.max(0, targets.visits - achieved.visits), inquiries: Math.max(0, targets.inquiries - achieved.inquiries), orders: Math.max(0, targets.orders - achieved.orders), revenue: Math.max(0, targets.revenue - achieved.revenue) } };
     });
+    if (savedAchievementSnapshot) saveDatabase(db);
     return res.json({
       month,
-      monthly: { calls: monthlyCalls.length, visits: monthlyVisits.length, orders: monthlyOrders.length, bookedRevenue: monthlyOrders.reduce((sum: number, o: any) => sum + Number(o.totalAmount || o.grandTotal || 0), 0) },
+      monthly: { calls: monthlyCalls.length, visits: monthlyVisits.length, orders: monthlyOrders.length, bookedRevenue: monthlyOrders.reduce((sum: number, o: any) => sum + Number(o.totalAmount || o.grandTotal || o.amount || 0), 0) },
       targets: monthlyTargets,
       totalCalls: calls.length,
       connectedCalls: calls.filter((c: any) => String(c.outcome || '').startsWith('Connected')).length,
@@ -14893,14 +14941,64 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(404).json({ error: 'Sales Representative not found.' });
     }
     if (!canAccessSalesRecord(db, (req as any).user, { userId: rep.id })) return res.status(403).json({ error: 'Target is outside your sales scope.' });
-    if (!Number.isFinite(Number(monthlyTarget)) || Number(monthlyTarget) < 0) return res.status(400).json({ error: 'Invalid monthly target.' });
     const month = String(req.body.month || indianDateKey().slice(0, 7));
     if (!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(month)) return res.status(400).json({ error: 'Use YYYY-MM for target month.' });
+    const supplied = req.body.targets && typeof req.body.targets === 'object' ? req.body.targets : { calls: monthlyTarget };
+    const targets = { calls: Number(supplied.calls ?? monthlyTarget), visits: Number(supplied.visits ?? rep.monthlyVisitTarget ?? 0), inquiries: Number(supplied.inquiries ?? rep.monthlyInquiryTarget ?? 0), orders: Number(supplied.orders ?? rep.monthlyOrderTarget ?? 0), revenue: Number(supplied.revenue ?? rep.monthlyAmountTarget ?? 0) };
+    if (Object.values(targets).some(value => !Number.isFinite(value) || value < 0)) return res.status(400).json({ error: 'All five monthly targets must be valid non-negative numbers.' });
     if (!db.crmTargets) db.crmTargets = [];
-    db.crmTargets.push({ id: `target-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, repId: rep.id, month, monthlyTarget: Number(monthlyTarget), previousTarget: rep.monthlyTarget, actorId: (req as any).user.userId, updatedAt: new Date().toISOString() });
-    if (month === indianDateKey().slice(0, 7)) rep.monthlyTarget = Number(monthlyTarget);
+    db.crmTargets.push({ id: `target-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, repId: rep.id, month, targets, monthlyTarget: targets.calls, previousTarget: rep.monthlyTarget, actorId: (req as any).user.userId, updatedAt: new Date().toISOString() });
+    if (month === indianDateKey().slice(0, 7)) { rep.monthlyTarget = targets.calls; rep.monthlyVisitTarget = targets.visits; rep.monthlyInquiryTarget = targets.inquiries; rep.monthlyOrderTarget = targets.orders; rep.monthlyAmountTarget = targets.revenue; }
     saveDatabase(db);
     return res.json({ success: true, rep: publicCustomer(rep) });
+  });
+
+  const reportMonthKey = (row: any, fields: string[]) => {
+    for (const field of fields) { const value = row?.[field]; if (value) { const key = indianDateKey(value); if (key) return key.slice(0, 7); } }
+    return '';
+  };
+  const isReportOrderComplete = (order: any) => ['completed', 'dispatched'].includes(String(order?.orderStatus || order?.status || order?.factoryStage || '').toLowerCase());
+
+  // Month-scoped report payload shared by the overview, PDF and workbook exports.
+  router.get('/reports/data', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const user = (req as any).user || {};
+    const role = String(user.role || '').toUpperCase();
+    const month = String(req.query.month || indianDateKey().slice(0, 7));
+    if (!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(month)) return res.status(400).json({ error: 'Use YYYY-MM for report month.' });
+    const requestedRepId = String(req.query.repId || (role === 'SALES_REPRESENTATIVE' ? user.userId : 'all'));
+    const ownRep = role === 'SALES_REPRESENTATIVE' ? (db.salesReps || []).find((rep: any) => canAccessSalesRecord(db, user, { userId: rep.id })) : null;
+    if (role === 'SALES_REPRESENTATIVE' && requestedRepId !== 'all' && !salesScopeIds(db, { userId: ownRep?.id || user.userId, role }).has(requestedRepId)) return res.status(403).json({ error: 'Sales representatives can only view their own report.' });
+    const repId = role === 'SALES_REPRESENTATIVE' ? String(ownRep?.id || user.userId) : requestedRepId;
+    const targetRepIds = repId === 'all' ? null : salesScopeIds(db, { userId: repId, role: 'SALES_REPRESENTATIVE' });
+    const inScope = (row: any, keys: string[]) => canAccessSalesRecord(db, user, row, keys) && (!targetRepIds || keys.some(key => targetRepIds.has(String(row?.[key] || ''))));
+    const inMonth = (row: any, fields: string[]) => reportMonthKey(row, fields) === month;
+    const calls = (db.crmCalls || []).filter((x: any) => inScope(x, ['userId']) && inMonth(x, ['timestamp', 'createdAt', 'date']));
+    const visitPartyKey = (x: any) => String(x.customerId || x.mobileNumber || x.shopName || x.id).trim().toLowerCase();
+    const visitSequence = new Map<string, number>();
+    const visits = (db.crmVisits || []).filter((x: any) => inScope(x, ['userId'])).sort((a: any,b: any)=>String(a.timestamp||a.createdAt||a.date||'').localeCompare(String(b.timestamp||b.createdAt||b.date||''))).map((x: any) => { const key=visitPartyKey(x), reportSequence=(visitSequence.get(key)||0)+1; visitSequence.set(key,reportSequence); return { ...x, reportSequence }; }).filter((x: any) => inMonth(x, ['timestamp', 'createdAt', 'date']));
+    const allFollowups = (db.crmFollowUps || []).filter((x: any) => inScope(x, ['userId', 'assignedSalesRepId'])).sort((a: any,b: any)=>String(a.timestamp||a.createdAt||a.dueDate||'').localeCompare(String(b.timestamp||b.createdAt||b.dueDate||'')));
+    const followupSequence = new Map<string, number>();
+    const followups = allFollowups.map((x: any) => { const key=visitPartyKey(x), reportSequence=(followupSequence.get(key)||0)+1; followupSequence.set(key,reportSequence); return { ...x, reportSequence }; }).filter((x: any) => inMonth(x, ['timestamp', 'createdAt', 'dueDate']));
+    const inquiries = (db.enquiries || []).filter((x: any) => inScope(x, ['salesRepId', 'assignedSalesRepId']) && inMonth(x, ['createdAt', 'date', 'timestamp']));
+    const orders = (db.orders || []).filter((x: any) => inScope(x, ['salesRepId', 'assignedSalesRepId']));
+    const completedOrders = orders.filter((x: any) => isReportOrderComplete(x) && inMonth(x, ['completedAt', 'completionDate', 'dispatchedAt', 'updatedAt', 'date']));
+    const pendingInquiries = (db.enquiries || []).filter((x: any) => inScope(x, ['salesRepId', 'assignedSalesRepId']) && !['converted', 'closed', 'rejected', 'completed'].includes(String(x.status || x.stage || '').toLowerCase()));
+    const pendingOrders = orders.filter((x: any) => !isReportOrderComplete(x) && !['cancelled', 'rejected'].includes(String(x.orderStatus || x.status || '').toLowerCase()));
+    const customers = (db.customers || []).filter((x: any) => inScope(x, ['assignedSalesRepId', 'salesRepId']));
+    const newParties = customers.filter((x: any) => inMonth(x, ['createdAt', 'dateCreated']));
+    const touchedCustomerIds = new Set([...calls, ...visits, ...followups, ...inquiries, ...completedOrders].map((row: any) => String(row.customerId || '')).filter(Boolean));
+    const oldParties = customers.filter((x: any) => !inMonth(x, ['createdAt', 'dateCreated']) && touchedCustomerIds.has(String(x.id)));
+    const followupsWithPartyType = followups.map((row: any) => {
+      const customer = row.customerId ? customers.find((candidate: any) => String(candidate.id) === String(row.customerId)) : undefined;
+      const partyType = customer ? (inMonth(customer, ['createdAt', 'dateCreated']) ? 'New Party' : 'Existing Party') : 'Party record unavailable';
+      return { ...row, partyType };
+    });
+    const scrub = (rows: any[]) => rows.map(publicCustomer);
+    const representative = (db.salesReps || []).find((x: any) => x.id === repId);
+    return res.json({ month, repId, representative: representative ? { id: representative.id, name: representative.name, employeeId: representative.employeeId } : null,
+      partySummary: { newParties: scrub(newParties), existingParties: scrub(oldParties) },
+      calls: scrub(calls), visits: scrub(visits), followups: scrub(followupsWithPartyType), inquiries: scrub(inquiries), completedOrders: scrub(completedOrders), pendingInquiries: scrub(pendingInquiries), pendingOrders: scrub(pendingOrders) });
   });
 
   // PDF Report Export
@@ -14909,34 +15007,74 @@ const oldName = order.responsibleMemberName || 'unassigned';
       const db = ensureCrmDataInitialized(getDatabase());
       const reportType = String(req.query.type || 'summary');
       const repId = String(req.query.repId || '');
+      const month = String(req.query.month || indianDateKey().slice(0, 7));
+      if (!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(month)) return res.status(400).json({ error: 'Use YYYY-MM for report month.' });
       const user = (req as any).user || {};
-      const role = String(user.role || '').toUpperCase();
-      const isRep = role === 'SALES_REPRESENTATIVE';
       const targetRepId = repId || 'all';
+      const targetRepIds = targetRepId === 'all' ? null : salesScopeIds(db, { userId: targetRepId, role: 'SALES_REPRESENTATIVE' });
+      const belongsToTargetRep = (row: any, keys: string[]) => !targetRepIds || keys.some(key => targetRepIds.has(String(row?.[key] || '')));
 
-      const calls = (db.crmCalls || []).filter((c: any) => canAccessSalesRecord(db, user, c, ['userId']) && (targetRepId === 'all' || c.userId === targetRepId));
-      const visits = (db.crmVisits || []).filter((v: any) => canAccessSalesRecord(db, user, v, ['userId']) && (targetRepId === 'all' || v.userId === targetRepId));
-      const opportunities = (db.crmOpportunities || []).filter((o: any) => canAccessSalesRecord(db, user, o, ['userId']) && (targetRepId === 'all' || o.userId === targetRepId));
-      const enquiries = (db.enquiries || []).filter((e: any) => canAccessSalesRecord(db, user, e, ['salesRepId']) && (targetRepId === 'all' || e.salesRepId === targetRepId));
-      const orders = (db.orders || []).filter((o: any) => canAccessSalesRecord(db, user, o, ['salesRepId']) && (targetRepId === 'all' || o.salesRepId === targetRepId));
+      const matchesMonth = (row: any, keys: string[]) => keys.some(key => row?.[key] && indianDateKey(row[key]).startsWith(month));
+      const calls = (db.crmCalls || []).filter((c: any) => canAccessSalesRecord(db, user, c, ['userId']) && belongsToTargetRep(c, ['userId']) && matchesMonth(c, ['timestamp', 'createdAt', 'date']));
+      const visits = (db.crmVisits || []).filter((v: any) => canAccessSalesRecord(db, user, v, ['userId']) && belongsToTargetRep(v, ['userId']) && matchesMonth(v, ['timestamp', 'createdAt', 'date']));
+      const opportunities = (db.crmOpportunities || []).filter((o: any) => canAccessSalesRecord(db, user, o, ['userId']) && belongsToTargetRep(o, ['userId']) && matchesMonth(o, ['createdAt', 'timestamp', 'date']));
+      const enquiries = (db.enquiries || []).filter((e: any) => canAccessSalesRecord(db, user, e, ['salesRepId']) && belongsToTargetRep(e, ['salesRepId']) && matchesMonth(e, ['createdAt', 'date', 'timestamp']));
+      const orders = (db.orders || []).filter((o: any) => canAccessSalesRecord(db, user, o, ['salesRepId']) && belongsToTargetRep(o, ['salesRepId']));
+      const completedOrders = orders.filter((o: any) => isReportOrderComplete(o) && matchesMonth(o, ['completedAt', 'completionDate', 'dispatchedAt', 'updatedAt', 'date']));
 
+      const completedRevenue = completedOrders.reduce((sum: number, o: any) => sum + Number(o.totalAmount || o.grandTotal || o.amount || 0), 0);
+      const monthLabel = new Date(`${month}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: '2-digit', timeZone: 'UTC' }).toUpperCase();
+      const targetReps = (db.salesReps || []).filter((r: any) => canAccessSalesRecord(db, user, { userId: r.id }) && belongsToTargetRep({ userId: r.id }, ['userId']));
+      const targetLines = targetReps.flatMap((rep: any) => {
+        const repIds = salesScopeIds(db, { userId: rep.id, role: 'SALES_REPRESENTATIVE' });
+        const belongsToRep = (row: any, keys: string[]) => keys.some(key => repIds.has(String(row?.[key] || '')));
+        const history = [...(db.crmTargets || [])].filter((t: any) => t.repId === rep.id && t.month <= month).sort((a: any,b: any)=>String(a.month).localeCompare(String(b.month)));
+        const saved = history.filter((t: any)=>t.month===month).at(-1) || history.at(-1);
+        const achievementSnapshot = ((db as any).crmAchievementSnapshots || []).find((t: any)=>t.repId===rep.id && t.month===month)?.achievement;
+        const t = saved?.targets || {};
+        const calculatedAchievement = {
+          calls: calls.filter((x: any)=>belongsToRep(x,['userId'])).length,
+          visits: visits.filter((x: any)=>belongsToRep(x,['userId'])).length,
+          inquiries: enquiries.filter((x: any)=>belongsToRep(x,['salesRepId'])).length,
+          orders: completedOrders.filter((x: any)=>belongsToRep(x,['salesRepId'])).length,
+          revenue: completedOrders.filter((x: any)=>belongsToRep(x,['salesRepId'])).reduce((sum: number,x:any)=>sum+Number(x.totalAmount||x.grandTotal||x.amount||0),0)
+        };
+        const achieved = achievementSnapshot || calculatedAchievement;
+        const targets = { calls:Number(t.calls??saved?.monthlyTarget??rep.monthlyTarget??0), visits:Number(t.visits??saved?.monthlyVisitTarget??rep.monthlyVisitTarget??0), inquiries:Number(t.inquiries??rep.monthlyInquiryTarget??0), orders:Number(t.orders??rep.monthlyOrderTarget??0), revenue:Number(t.revenue??rep.monthlyAmountTarget??0) };
+        return (['calls','visits','inquiries','orders','revenue'] as const).map(key=>`TARGET|${rep.name}|${key}|${achieved[key]}|${targets[key]}`);
+      });
       const summaryLines = [
+        `Representative: ${targetReps.length === 1 ? targetReps[0].name : 'Sales Team'}`,
+        `Report Month: ${monthLabel}`,
         `Total Calls Logged: ${calls.length}`,
         `Total Shop Visits: ${visits.length}`,
-        `Active Opportunities: ${opportunities.length}`,
-        `Total Enquiries Created: ${enquiries.length}`,
-        `Total Orders Booked: ${orders.length}`,
-        `Total Order Value Booked: Rs. ${orders.reduce((sum, o) => sum + Number((o as any).totalAmount || (o as any).grandTotal || (o as any).amount || 0), 0).toLocaleString()}`
+        `New Inquiries: ${enquiries.length}`,
+        `Completed Orders: ${completedOrders.length}`,
+        `Completed Order Revenue: Rs. ${completedRevenue.toLocaleString('en-IN')}`,
+        `Pending Orders (not included in monthly achievement): ${orders.filter((o: any) => !isReportOrderComplete(o) && !['cancelled', 'rejected'].includes(String(o.orderStatus || o.status || '').toLowerCase())).length}`,
+        ...targetLines
       ];
 
       if (!['summary', 'detailed', 'full'].includes(reportType)) return res.status(400).json({ error: 'Unknown report type.' });
-      const scoped = (rows: any[]) => rows.filter(row => canAccessSalesRecord(db, user, row) && (targetRepId === 'all' || row.userId === targetRepId)).map(publicCustomer);
+      const scoped = (rows: any[]) => rows.filter(row => canAccessSalesRecord(db, user, row) && belongsToTargetRep(row, ['userId', 'assignedSalesRepId', 'salesRepId'])).map(publicCustomer);
+      const scopedCustomers = (db.customers || []).filter((c: any) => canAccessSalesRecord(db, user, c, ['assignedSalesRepId', 'salesRepId']) && belongsToTargetRep(c, ['assignedSalesRepId', 'salesRepId']));
+      const monthlyFollowups = (db.crmFollowUps || []).filter((x: any) => canAccessSalesRecord(db, user, x, ['userId', 'assignedSalesRepId']) && belongsToTargetRep(x, ['userId', 'assignedSalesRepId']) && matchesMonth(x, ['timestamp', 'createdAt', 'dueDate']));
+      const touchedCustomerIds = new Set([...calls, ...visits, ...monthlyFollowups, ...enquiries, ...completedOrders].map((row: any) => String(row.customerId || '')).filter(Boolean));
       const pdfBytes = await createCrmReportPdf(summaryLines, {
+        'Party Summary · New': scopedCustomers.filter((c: any) => matchesMonth(c, ['createdAt', 'dateCreated'])).map(publicCustomer),
+        'Party Summary · Existing': scopedCustomers.filter((c: any) => !matchesMonth(c, ['createdAt', 'dateCreated']) && touchedCustomerIds.has(String(c.id))).map(publicCustomer),
         Calls: calls.map(publicCustomer), Visits: visits.map(publicCustomer),
         Prospects: scoped(db.crmProspects || []), Opportunities: opportunities.map(publicCustomer),
-        'Follow-ups': scoped(db.crmFollowUps || []),
-        Enquiries: enquiries.map(publicCustomer), Orders: orders.map(publicCustomer)
-      }, reportType !== 'summary');
+        'Follow-ups': monthlyFollowups.map(publicCustomer),
+        Enquiries: enquiries.map(publicCustomer), 'Completed Orders': completedOrders.map(publicCustomer),
+        'Pending Inquiries': (db.enquiries || []).filter((e: any) => canAccessSalesRecord(db, user, e, ['salesRepId']) && belongsToTargetRep(e, ['salesRepId']) && !['converted', 'closed', 'rejected', 'completed'].includes(String(e.status || e.stage || '').toLowerCase())).map(publicCustomer),
+        'Pending Orders': orders.filter((o: any) => !isReportOrderComplete(o) && !['cancelled', 'rejected'].includes(String(o.orderStatus || o.status || '').toLowerCase())).map(publicCustomer)
+      }, reportType !== 'summary', {
+        primary: typeof req.query.primary === 'string' ? req.query.primary : undefined,
+        accent: typeof req.query.accent === 'string' ? req.query.accent : undefined,
+        surface: typeof req.query.surface === 'string' ? req.query.surface : undefined,
+        text: typeof req.query.text === 'string' ? req.query.text : undefined
+      });
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `attachment; filename=HOC_Sales_CRM_Report_${reportType}.pdf`);
       return res.send(Buffer.from(pdfBytes));
@@ -14956,6 +15094,3 @@ const oldName = order.responsibleMemberName || 'unassigned';
   });
   return router;
 }
-
-
-
