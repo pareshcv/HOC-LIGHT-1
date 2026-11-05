@@ -31,6 +31,10 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
   const fontPath = ['dist/fonts/NotoSansGujarati.ttf', 'public/fonts/NotoSansGujarati.ttf'].map(p => path.resolve(p)).find(p => fs.existsSync(p));
   if (!fontPath) throw new Error('Gujarati report font is missing from the deployment package.');
   const font = await doc.embedFont(fs.readFileSync(fontPath), { subset: true });
+  const hocLogoPath = ['public/logos/hoc-light.jpg', 'dist/public/logos/hoc-light.jpg'].map(p => path.resolve(p)).find(p => fs.existsSync(p));
+  const lactoLogoPath = ['public/logos/lacto-enterprise.jpg', 'dist/public/logos/lacto-enterprise.jpg'].map(p => path.resolve(p)).find(p => fs.existsSync(p));
+  const hocLogo = hocLogoPath ? await doc.embedJpg(fs.readFileSync(hocLogoPath)) : null;
+  const lactoLogo = lactoLogoPath ? await doc.embedJpg(fs.readFileSync(lactoLogoPath)) : null;
   const primary = hexColor(theme.primary, '172E4D');
   const accent = hexColor(theme.accent, 'C79532');
   const surface = hexColor(theme.surface, 'F4F6FA');
@@ -52,12 +56,11 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
     target.drawRectangle({ x: 0, y: 0, width: pageSize[0], height: pageSize[1], color: surface });
     target.drawRectangle({ x: 0, y: 790, width: pageSize[0], height: 51.89, color: primary });
     target.drawRectangle({ x: 0, y: 786, width: pageSize[0], height: 4, color: accent });
-    target.drawRectangle({ x: left, y: 801, width: 30, height: 25, color: card, borderColor: accent, borderWidth: 1 });
-    target.drawText('HOC', { x: left + 2, y: 809, size: 9, font, color: primary });
-    target.drawText('LIGHT', { x: left + 2, y: 803, size: 5.5, font, color: primary });
-    target.drawText('LACTO', { x: left + 38, y: 809, size: 10, font, color: inverseText });
-    target.drawText('ENTERPRISE', { x: left + 38, y: 801, size: 6, font, color: inverseText });
-    if (firstPage) target.drawText('LACTO ENTERPRISE  ·  HOC LIGHT', { x: left + 80, y: 809, size: 11, font, color: inverseText });
+    target.drawRectangle({ x: left, y: 798, width: 47, height: 27, color: card, borderColor: accent, borderWidth: .5 });
+    target.drawRectangle({ x: left + 53, y: 798, width: 48, height: 27, color: card, borderColor: accent, borderWidth: .5 });
+    if (hocLogo) target.drawImage(hocLogo, { x: left + 1, y: 799, width: 45, height: 25.6 });
+    if (lactoLogo) target.drawImage(lactoLogo, { x: left + 54, y: 799, width: 46, height: 25 });
+    if (firstPage) target.drawText('LACTO ENTERPRISE  ·  HOC LIGHT', { x: 160, y: 809, size: 11, font, color: inverseText });
   };
   const newPage = (firstPage = false) => {
     page = doc.addPage(pageSize);
