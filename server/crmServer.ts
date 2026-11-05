@@ -15155,7 +15155,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       const inquiryReportRows = enquiries.map((enquiry: any) => {
         const linkedOrder = orders.find((order: any) => String(order.inquiryId || '') === String(enquiry.id || '') || String(enquiry.wonOrderId || '') === String(order.id || ''));
         if (!linkedOrder) return { ...publicCustomer(enquiry), reportStatus: String(enquiry.status || enquiry.stage || 'Open') };
-        const orderRef = String(linkedOrder.orderNumber || linkedOrder.orderNo || linkedOrder.masterOrderId || linkedOrder.id || '').slice(0, 28);
+        const orderRef = String(linkedOrder.masterOrderId || linkedOrder.id || '').slice(0, 28);
         const conversionState = isReportOrderComplete(linkedOrder) ? 'Converted · Completed' : 'Converted · Order in progress';
         return { ...publicCustomer(enquiry), reportStatus: [conversionState, orderRef && `Order ${orderRef}`].filter(Boolean).join(' · ') };
       });
