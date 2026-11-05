@@ -15152,12 +15152,19 @@ const oldName = order.responsibleMemberName || 'unassigned';
       const monthlyFollowups = (db.crmFollowUps || []).filter((x: any) => canAccessSalesRecord(db, user, x, ['userId', 'assignedSalesRepId']) && belongsToTargetRep(x, ['userId', 'assignedSalesRepId']) && matchesMonth(x, ['timestamp', 'createdAt', 'dueDate']));
       const touchedCustomerIds = new Set([...calls, ...visits, ...monthlyFollowups, ...enquiries, ...completedOrders].map((row: any) => String(row.customerId || '')).filter(Boolean));
       const uniquePartyRows = (rows: any[]) => Array.from(new Map(rows.map((row: any) => [String(row.id || row.mobile || row.mobileNumber || row.shopName || row.fullName || '').replace(/\s+/g, ' ').trim().toLowerCase(), row])).values());
+      const inquiryReportRows = enquiries.map((enquiry: any) => {
+        const linkedOrder = orders.find((order: any) => String(order.inquiryId || '') === String(enquiry.id || '') || String(enquiry.wonOrderId || '') === String(order.id || ''));
+        if (!linkedOrder) return { ...publicCustomer(enquiry), reportStatus: String(enquiry.status || enquiry.stage || 'Open') };
+        const orderRef = String(linkedOrder.orderNumber || linkedOrder.orderNo || linkedOrder.masterOrderId || linkedOrder.id || '').slice(0, 28);
+        const conversionState = isReportOrderComplete(linkedOrder) ? 'Converted · Completed' : 'Converted · Order in progress';
+        return { ...publicCustomer(enquiry), reportStatus: [conversionState, orderRef && `Order ${orderRef}`].filter(Boolean).join(' · ') };
+      });
       const pdfBytes = await createCrmReportPdf(summaryLines, {
         ...(reportMetricKeys.has('calls') ? { Calls: calls.map(publicCustomer) } : {}),
         ...(reportMetricKeys.has('visits') ? { Visits: visits.map(publicCustomer) } : {}),
-        'Party Summary · New': uniquePartyRows(scopedCustomers.filter((c: any) => matchesMonth(c, ['createdAt', 'dateCreated']))).map(publicCustomer),
-        'Party Summary · Existing': uniquePartyRows(scopedCustomers.filter((c: any) => !matchesMonth(c, ['createdAt', 'dateCreated']) && touchedCustomerIds.has(String(c.id)))).map(publicCustomer),
-        ...(reportMetricKeys.has('inquiries') ? { Enquiries: enquiries.map(publicCustomer) } : {}),
+        'New Parties · Unique Customers': uniquePartyRows(scopedCustomers.filter((c: any) => matchesMonth(c, ['createdAt', 'dateCreated']))).map(publicCustomer),
+        'Existing Parties · Unique Customers': uniquePartyRows(scopedCustomers.filter((c: any) => !matchesMonth(c, ['createdAt', 'dateCreated']) && touchedCustomerIds.has(String(c.id)))).map(publicCustomer),
+        ...(reportMetricKeys.has('inquiries') ? { 'Inquiries Generated · All Stages': inquiryReportRows } : {}),
         ...(reportMetricKeys.has('orders') ? { 'Completed Orders': completedOrders.map(publicCustomer) } : {})
       }, reportType !== 'summary', {
         primary: typeof req.query.primary === 'string' ? req.query.primary : undefined,
