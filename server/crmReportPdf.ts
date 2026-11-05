@@ -55,25 +55,32 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
   const drawBrand = (target: PDFPage, firstPage: boolean) => {
     target.drawRectangle({ x: 0, y: 0, width: pageSize[0], height: pageSize[1], color: surface });
     if (firstPage) {
-      target.drawRectangle({ x: 0, y: 762, width: pageSize[0], height: 79.89, color: primary });
-      target.drawRectangle({ x: 0, y: 758, width: pageSize[0], height: 4, color: accent });
+      const bandWidth = pageSize[0] * 0.5;
+      const bandX = (pageSize[0] - bandWidth) / 2;
+      const bandHeight = 79.89 * 0.6;
+      const bandBottom = pageSize[1] - bandHeight;
+      target.drawRectangle({ x: bandX, y: bandBottom, width: bandWidth, height: bandHeight, color: primary });
+      target.drawRectangle({ x: bandX, y: bandBottom - 2.4, width: bandWidth, height: 2.4, color: accent });
+      const tileSize = 36;
+      const tileY = bandBottom + (bandHeight - tileSize) / 2;
       const drawLogoTile = (logo: typeof hocLogo, x: number) => {
-        target.drawRectangle({ x, y: 778, width: 44, height: 44, color: card, borderColor: accent, borderWidth: .5 });
+        target.drawRectangle({ x, y: tileY, width: tileSize, height: tileSize, color: card, borderColor: accent, borderWidth: .5 });
         if (!logo) return;
-        const scale = Math.min(36 / logo.width, 36 / logo.height);
+        const scale = Math.min(30 / logo.width, 30 / logo.height);
         const width = logo.width * scale, height = logo.height * scale;
-        target.drawImage(logo, { x: x + (44 - width) / 2, y: 778 + (44 - height) / 2, width, height });
+        target.drawImage(logo, { x: x + (tileSize - width) / 2, y: tileY + (tileSize - height) / 2, width, height });
       };
-      drawLogoTile(hocLogo, left);
-      drawLogoTile(lactoLogo, left + 51);
-      target.drawText('LACTO ENTERPRISE  ·  HOC LIGHT', { x: left + 108, y: 811, size: 15, font, color: inverseText });
-      target.drawText('Sales CRM Calling & Visit Report', { x: left + 108, y: 792, size: 9, font, color: inverseText });
+      drawLogoTile(hocLogo, bandX + 10);
+      drawLogoTile(lactoLogo, bandX + 50);
+      const titleX = bandX + 94;
+      target.drawText('LACTO ENTERPRISE  ·  HOC LIGHT', { x: titleX, y: bandBottom + 27, size: 9.5, font, color: inverseText });
+      target.drawText('Sales CRM Calling & Visit Report', { x: titleX, y: bandBottom + 12, size: 7.5, font, color: inverseText });
     }
   };
   const newPage = (firstPage = false) => {
     page = doc.addPage(pageSize);
     drawBrand(page, firstPage);
-    y = firstPage ? 740 : 805;
+    y = firstPage ? 770 : 805;
   };
   const drawLine = (text: string, size = 9, color = bodyText, maxWidth = 515) => {
     let line = '';
@@ -135,6 +142,8 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
     y-=4;
   }
   if (detailed) for (const [title, rows] of Object.entries(groups)) {
+    if (!rows.length) continue;
+    newPage();
     drawTableHeader(title, rows.length);
     let groupAmount = 0;
     rows.forEach((row: any, index: number) => {
@@ -152,7 +161,7 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
       const lines = values.map((value, i) => wrapCell(clean(String(value || '—'), i === 1 ? 80 : 60), widths[i] - 7, 6.4));
       const lineCount = Math.max(1, ...lines.map(value => value.length));
       const rowHeight = lineCount * 8 + 5;
-      if (y - rowHeight < 55) newPage();
+      if (y - rowHeight < 55) { newPage(); drawTableHeader(title, rows.length); }
       page.drawRectangle({ x: left, y: y - rowHeight + 3, width: 523, height: rowHeight, color: index % 2 ? card : surface2, borderColor: surface3, borderWidth: .25 });
       let x = left + 4;
       lines.forEach((cellLines, col) => {
@@ -161,8 +170,7 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
       });
       y -= rowHeight;
     });
-    const totalY = y - 17;
-    if (totalY < 55) newPage();
+    if (y - 18 < 55) { newPage(); drawTableHeader(title, rows.length); }
     page.drawRectangle({ x: left, y: y - 18, width: 523, height: 18, color: surface3 });
     page.drawText(`TOTAL · ${rows.length} records`, { x: left + 5, y: y - 12, size: 7.5, font, color: primary });
     page.drawText(`Rs. ${groupAmount.toLocaleString('en-IN')}`, { x: left + 450, y: y - 12, size: 7.5, font, color: primary });
