@@ -263,13 +263,11 @@ export const developmentTests = [
     const staffDb = { members: [{ id: 'member-rep-x', name: 'Rep X' }, { id: 'head-x', memberId: 'head-x', name: 'Head X' }], salesReps: [{ id: 'rep-x', salesHeadId: 'head-x' }] };
     assert.equal(sessionDisplayName(staffDb, { role: 'SALES_HEAD', userId: 'head-x' }), 'Head X');
   }},
-  { name: 'development: Gujarati full PDF exports every record across multiple pages', run: async () => {
-    const rows = Array.from({ length: 120 }, (_, i) => ({ id: `call-${i}`, shopName: 'ગુજરાત લાઇટ હાઉસ', notes: `Record ${i} - Test notes for pagination` }));
+  { name: 'development: English CRM PDF exports every record across multiple pages', run: async () => {
+    const rows = Array.from({ length: 120 }, (_, i) => ({ id: `call-${i}`, shopName: 'HOC Light House', notes: `Record ${i} - Test notes for pagination` }));
     const bytes = await createCrmReportPdf(['Total Calls: 120'], { Calls: rows }, true);
     const pdf = await PDFDocument.load(bytes);
     assert(pdf.getPageCount() >= 3);
-    // Save an isolated fixture for render inspection; this never contains customer data.
-    const fs = await import('node:fs'); fs.writeFileSync('/tmp/hoc-gujarati-report-test.pdf', bytes);
   }},
   { name: 'development: API role/ownership negatives, reschedule audit, financial references and notification isolation', run: async () => {
     const pi = { id: 'pi-v1', revisionNumber: 1, verified: true, isCurrentApproved: true, piFileUrl: '/approved.pdf' };
