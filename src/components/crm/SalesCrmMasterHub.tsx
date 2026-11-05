@@ -1,6 +1,9 @@
 import { indianDateKey, isClosedFollowup, matchesFollowupView } from '../../utils/followupUtils';
 import React, { useState, useEffect, useRef } from 'react';
 import * as maplibregl from 'maplibre-gl';
+import mapLibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+
+maplibregl.setWorkerUrl(mapLibreWorkerUrl);
 import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
 import { 
   Phone, 
@@ -68,12 +71,44 @@ const createCallForm = () => ({
   outcome: 'Interested', notes: '', productInterestRows: [''], nextFollowUpDate: ''
 });
 const createVisitForm = () => ({
-  customerId: '', shopName: '', contactPerson: '', mobileNumber: '', city: '', state: '', area: '',
+  customerId: '', shopName: '', contactPerson: '', mobileNumber: '', city: '', state: '', area: '', nearbyLocation: '',
   purpose: 'Shop Visit', response: 'Positive', interestStatus: 'Interested', orderStatus: 'Not Placed',
   nextVisitRequired: 'No', conversationQuality: 'Good', notes: '', photoUrl: '',
   productInterestRows: [''], followUpDate: '',
   gpsLocation: null as null | { latitude: number; longitude: number; accuracy: number; altitude: number | null; altitudeAccuracy: number | null; capturedAt: string; mapUrl: string }
 });
+
+const lookupVisitNearbyLocation = async (latitude: number, longitude: number): Promise<string> => {
+  const cacheKey = `hoc-crm-nearby:${latitude.toFixed(4)}:${longitude.toFixed(4)}`;
+  const lastRequestKey = 'hoc-crm-nearby:last-request';
+  try {
+    const cached = sessionStorage.getItem(cacheKey);
+    if (cached !== null) return cached;
+    const lastRequestAt = Number(sessionStorage.getItem(lastRequestKey) || 0);
+    const delay = Math.max(0, 1100 - (Date.now() - lastRequestAt));
+    if (delay) await new Promise(resolve => window.setTimeout(resolve, delay));
+    sessionStorage.setItem(lastRequestKey, String(Date.now()));
+
+    const params = new URLSearchParams({ format: 'jsonv2', lat: String(latitude), lon: String(longitude), zoom: '18', addressdetails: '1', 'accept-language': 'en' });
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 5000);
+    try {
+      const response = await fetch(`https://nominatim.openstreetmap.org/reverse?${params}`, { signal: controller.signal, headers: { Accept: 'application/json' } });
+      if (!response.ok) return '';
+      const result = await response.json();
+      const address = result?.address || {};
+      const name = [result?.name, address.shop, address.commercial, address.building, address.amenity, address.neighbourhood, address.suburb, address.road]
+        .map(value => String(value || '').trim()).find(Boolean) || '';
+      const nearbyName = name.slice(0, 80);
+      sessionStorage.setItem(cacheKey, nearbyName);
+      return nearbyName;
+    } finally {
+      window.clearTimeout(timeout);
+    }
+  } catch {
+    return '';
+  }
+};
 
 const captureVisitMapPreview = async (latitude: number, longitude: number): Promise<string> => {
   const container = document.createElement('div');
@@ -104,10 +139,6 @@ const captureVisitMapPreview = async (latitude: number, longitude: number): Prom
           paint: { 'circle-radius': 9, 'circle-color': '#dc2626', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 }
         });
         map.once('idle', () => { window.clearTimeout(timeout); resolve(); });
-      });
-      map.once('error', (event: any) => {
-        window.clearTimeout(timeout);
-        reject(event?.error || new Error('The free map preview could not be rendered.'));
       });
     });
     return map.getCanvas().toDataURL('image/jpeg', 0.92);
@@ -254,9 +285,11 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
     const video = cameraVideoRef.current; const gps = visitForm.gpsLocation;
     if (!video || !gps || video.videoWidth === 0) { setCameraError('Wait for the live camera and location to be ready.'); return; }
     setCameraError('Capturing the photo and map snapshot…');
-    gps.capturedAt = new Date().toISOString();
+    const capturedGps = { ...gps, capturedAt: new Date().toISOString() };
     try {
-      const mapPreviewUrl = await captureVisitMapPreview(gps.latitude, gps.longitude);
+      const nearbyLocation = await lookupVisitNearbyLocation(capturedGps.latitude, capturedGps.longitude);
+      setVisitForm(prev => ({ ...prev, nearbyLocation }));
+      const mapPreviewUrl = await captureVisitMapPreview(capturedGps.latitude, capturedGps.longitude);
       const mapImage = new Image();
       const mapLoaded = await new Promise<boolean>(resolve => {
         mapImage.onload = () => resolve(true);
@@ -274,13 +307,14 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       ctx.fillStyle = '#fff';
       const fontSize = Math.max(16, Math.min(44, Math.round(canvas.width * 0.034)));
       ctx.font = `600 ${fontSize}px sans-serif`;
-      const time = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(new Date(gps.capturedAt));
+      const time = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(new Date(capturedGps.capturedAt));
       const altitudeText = gps.altitude == null ? 'ALT unavailable' : `ALT ${gps.altitude.toFixed(1)}m${gps.altitudeAccuracy == null ? '' : ` ±${gps.altitudeAccuracy.toFixed(1)}m`}`;
       const details = [
         `SHOP · ${visitForm.shopName.trim() || 'Shop name not entered'}`,
         `DATE & TIME · ${time} IST`,
-        `LAT ${gps.latitude.toFixed(6)} · LON ${gps.longitude.toFixed(6)}`,
-        `${altitudeText} · GPS ACC ±${Math.round(gps.accuracy)}m`
+        ...(nearbyLocation ? [`NEARBY LOCATION · ${nearbyLocation}`] : []),
+        `LAT ${capturedGps.latitude.toFixed(6)} · LON ${capturedGps.longitude.toFixed(6)}`,
+        `${altitudeText} · GPS ACC ±${Math.round(capturedGps.accuracy)}m`
       ];
       const mapSide = Math.min(stampHeight - 16, Math.round(canvas.width * 0.43));
       const maxTextWidth = Math.max(96, canvas.width - mapSide - 36);
@@ -314,8 +348,8 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       ctx.fillRect(mapX, mapY + mapSide - attributionHeight, mapSide, attributionHeight);
       ctx.fillStyle = '#fff';
       ctx.font = `500 ${Math.max(6, Math.round(mapSide * 0.035))}px sans-serif`;
-      ctx.fillText('OpenFreeMap © OpenMapTiles Data from OpenStreetMap', mapX + 4, mapY + mapSide - 4, mapSide - 8);
-      setVisitForm(prev => ({ ...prev, gpsLocation: { ...gps }, photoUrl: canvas.toDataURL('image/jpeg', 0.82) }));
+      ctx.fillText(`OpenFreeMap © OpenMapTiles · © OpenStreetMap${nearbyLocation ? ' · © OSM contributors' : ''}`, mapX + 4, mapY + mapSide - 4, mapSide - 8);
+      setVisitForm(prev => ({ ...prev, gpsLocation: capturedGps, photoUrl: canvas.toDataURL('image/jpeg', 0.82) }));
       setCameraError('');
       stopVisitCamera();
     } catch (err: any) {
@@ -830,7 +864,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                 <IndiaStateCityFields state={visitForm.state} city={visitForm.city} onStateChange={state => setVisitForm({ ...visitForm, state, city: '' })} onCityChange={city => setVisitForm({ ...visitForm, city })} stateInputClassName="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" cityInputClassName="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" labelClassName="text-xs font-bold text-slate-700" stateRequired={false} cityRequired={false} />
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div><label className="text-xs font-bold text-slate-700">Area / Location *</label><input required value={visitForm.area} onChange={e => setVisitForm({ ...visitForm, area: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></div>
+                <div><label className="text-xs font-bold text-slate-700">Area / Location *</label><input required value={visitForm.area} onChange={e => setVisitForm({ ...visitForm, area: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />{visitForm.nearbyLocation && <p className="mt-1 text-[11px] text-slate-600">Nearby: {visitForm.nearbyLocation} <span className="text-slate-400">(OpenStreetMap)</span></p>}</div>
                 <div><label className="text-xs font-bold text-slate-700">Purpose</label><select value={visitForm.purpose} onChange={e => setVisitForm({ ...visitForm, purpose: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"><option>Shop Visit</option><option>New Inquiry</option><option>Follow-up</option><option>Payment Reminder</option><option>Order Related</option><option>General</option></select></div>
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -847,7 +881,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
               </div>
               <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
                 <div className="text-xs font-bold text-slate-700">Live shop photo with GPS stamp *</div>
-                <p className="text-[11px] text-slate-500">Use the live camera. Gallery uploads are not available. Current location and capture time are stamped on the photo.</p>
+                <p className="text-[11px] text-slate-500">Use the live camera. Gallery uploads are not available. Current location, capture time, optional nearby place name, and a static map preview are embedded in one JPEG.</p>
                 {!visitForm.photoUrl && <video ref={cameraVideoRef} autoPlay playsInline muted className={`w-full max-h-64 rounded-lg bg-slate-900 object-contain ${cameraReady ? '' : 'hidden'}`} />}
                 {visitForm.photoUrl && <div className="mx-auto w-fit max-w-full overflow-hidden rounded-lg">
                   <img src={visitForm.photoUrl} alt="Single JPEG shop visit selfie with visit details and a static map snapshot embedded in the image" className="block max-h-64 max-w-full w-auto" />
