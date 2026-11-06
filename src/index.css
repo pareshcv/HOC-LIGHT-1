@@ -1326,3 +1326,12 @@ html[data-theme-preset] [data-theme-history-cleaner] button[class*="bg-rose-"] {
 html[data-theme-preset] [data-theme-history-cleaner] button[class*="bg-rose-"] :is(span, small, strong, em, svg) {
   color: inherit !important;
 }
+
+/* Delivery urgency stays visibly red in every theme, including its rounded-xl stamp. */
+html[data-theme-preset] #urgent-stamp > div {
+  background-color: #991b1b !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  border-color: #f87171 !important;
+  box-shadow: 0 2px 8px rgb(127 29 29 / 35%) !important;
+}
