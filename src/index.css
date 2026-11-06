@@ -965,3 +965,101 @@ html[data-theme-preset] span[class*="rounded-full"][class*="bg-white"] {
   color: var(--theme-surface-heading-3, #172033) !important;
   border-color: var(--theme-surface-border-3, #cbd5e1) !important;
 }
+
+/* Theme-wide contrast normalization for legacy utility surfaces.
+   Keep low-intensity utility fills semantic to the active theme instead of
+   leaving hard-coded pale panels and white badges inside dark dashboards. */
+html[data-theme-preset] :is(
+  [data-theme-scope], #admin-layout, #admin-dashboard-page, #operational-dashboard-layout,
+  #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard,
+  #sales-head-dashboard, #universal-order-search-page, #order-detail-history-page
+) :is(div, section, article, form, li, label):not([data-theme-surface-level]):is(
+  [class~="bg-white"], [class*="bg-white/"],
+  [class*="bg-slate-50"], [class*="bg-slate-100"], [class*="bg-slate-200"],
+  [class*="bg-gray-50"], [class*="bg-gray-100"], [class*="bg-gray-200"],
+  [class*="bg-zinc-50"], [class*="bg-zinc-100"], [class*="bg-zinc-200"],
+  [class*="bg-stone-50"], [class*="bg-stone-100"], [class*="bg-stone-200"],
+  [class*="bg-blue-50"], [class*="bg-blue-100"], [class*="bg-indigo-50"], [class*="bg-indigo-100"],
+  [class*="bg-purple-50"], [class*="bg-purple-100"], [class*="bg-violet-50"], [class*="bg-violet-100"],
+  [class*="bg-cyan-50"], [class*="bg-cyan-100"], [class*="bg-sky-50"], [class*="bg-sky-100"],
+  [class*="bg-amber-50"], [class*="bg-amber-100"], [class*="bg-yellow-50"], [class*="bg-yellow-100"],
+  [class*="bg-orange-50"], [class*="bg-orange-100"],
+  [class*="bg-emerald-50"], [class*="bg-emerald-100"], [class*="bg-green-50"], [class*="bg-green-100"],
+  [class*="bg-rose-50"], [class*="bg-rose-100"], [class*="bg-red-50"], [class*="bg-red-100"],
+  [class*="bg-[#f"], [class*="bg-[#e"], [class*="bg-[#d"], [class*="bg-[#F"], [class*="bg-[#E"], [class*="bg-[#D"]
+):is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"]) {
+  background-color: var(--theme-surface-2, #222426) !important;
+  background-image: none !important;
+  color: var(--theme-surface-text-2, #f5f5f4) !important;
+  border-color: var(--theme-surface-border-2, #494b4d) !important;
+}
+
+/* Prevent explicit legacy white/dark text classes from defeating the surface
+   foreground. Strongly colored buttons and status chips keep their own colors. */
+html[data-theme-preset] :is(
+  [data-theme-scope], #admin-layout, #admin-dashboard-page, #operational-dashboard-layout,
+  #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard,
+  #sales-head-dashboard, #universal-order-search-page, #order-detail-history-page
+) :is(div, section, article, form, li, label):not([data-theme-surface-level]):is(
+  [class~="bg-white"], [class*="bg-white/"],
+  [class*="bg-slate-50"], [class*="bg-slate-100"], [class*="bg-slate-200"],
+  [class*="bg-gray-50"], [class*="bg-gray-100"], [class*="bg-gray-200"],
+  [class*="bg-zinc-50"], [class*="bg-zinc-100"], [class*="bg-zinc-200"],
+  [class*="bg-stone-50"], [class*="bg-stone-100"], [class*="bg-stone-200"],
+  [class*="bg-blue-50"], [class*="bg-blue-100"], [class*="bg-indigo-50"], [class*="bg-indigo-100"],
+  [class*="bg-purple-50"], [class*="bg-purple-100"], [class*="bg-violet-50"], [class*="bg-violet-100"],
+  [class*="bg-cyan-50"], [class*="bg-cyan-100"], [class*="bg-sky-50"], [class*="bg-sky-100"],
+  [class*="bg-amber-50"], [class*="bg-amber-100"], [class*="bg-yellow-50"], [class*="bg-yellow-100"],
+  [class*="bg-orange-50"], [class*="bg-orange-100"],
+  [class*="bg-emerald-50"], [class*="bg-emerald-100"], [class*="bg-green-50"], [class*="bg-green-100"],
+  [class*="bg-rose-50"], [class*="bg-rose-100"], [class*="bg-red-50"], [class*="bg-red-100"],
+  [class*="bg-[#f"], [class*="bg-[#e"], [class*="bg-[#d"], [class*="bg-[#F"], [class*="bg-[#E"], [class*="bg-[#D"]
+):is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"])
+:is(h1, h2, h3, h4, p, span, strong, small, em, label, [class*="text-white"], [class*="text-slate-"], [class*="text-gray-"], [class*="text-zinc-"], [class*="text-stone-"], [class*="text-blue-"], [class*="text-indigo-"], [class*="text-amber-"], [class*="text-yellow-"], [class*="text-orange-"], [class*="text-emerald-"], [class*="text-green-"])
+:not(button):not(a):not(svg):not([class*="bg-"]):not([data-theme-foreground="fixed"]) {
+  color: var(--theme-surface-body-2, #f5f5f4) !important;
+}
+
+/* Small count/status pills inherit a readable foreground from a themed surface. */
+html[data-theme-preset] :is(
+  [data-theme-scope], #admin-layout, #admin-dashboard-page, #operational-dashboard-layout,
+  #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard,
+  #sales-head-dashboard, #universal-order-search-page, #order-detail-history-page
+) :is(span, div, label, button):is([class*="rounded-full"], [class*="rounded-lg"]):is(
+  [class~="bg-white"], [class*="bg-white/"],
+  [class*="bg-slate-50"], [class*="bg-slate-100"], [class*="bg-gray-50"], [class*="bg-gray-100"],
+  [class*="bg-zinc-50"], [class*="bg-zinc-100"], [class*="bg-stone-50"], [class*="bg-stone-100"],
+  [class*="bg-blue-50"], [class*="bg-blue-100"], [class*="bg-indigo-50"], [class*="bg-indigo-100"],
+  [class*="bg-purple-50"], [class*="bg-purple-100"], [class*="bg-violet-50"], [class*="bg-violet-100"],
+  [class*="bg-amber-50"], [class*="bg-amber-100"], [class*="bg-yellow-50"], [class*="bg-yellow-100"],
+  [class*="bg-orange-50"], [class*="bg-orange-100"], [class*="bg-emerald-50"], [class*="bg-emerald-100"],
+  [class*="bg-green-50"], [class*="bg-green-100"], [class*="bg-cyan-50"], [class*="bg-cyan-100"],
+  [class*="bg-rose-50"], [class*="bg-rose-100"], [class*="bg-red-50"], [class*="bg-red-100"]
+) {
+  background-color: color-mix(in srgb, var(--theme-accent, #c6a45a) 16%, var(--theme-surface-2, #222426)) !important;
+  color: var(--theme-surface-heading-2, #f5f5f4) !important;
+  border-color: var(--theme-surface-border-2, #494b4d) !important;
+  opacity: 1;
+}
+
+/* Disabled settings fields remain visibly disabled without washing out their text. */
+html[data-theme-preset] :is([data-theme-scope], #admin-layout, #admin-dashboard-page)
+:is(input, select, textarea):disabled {
+  opacity: 1 !important;
+  color: var(--theme-input-placeholder, #b8b8b5) !important;
+  -webkit-text-fill-color: var(--theme-input-placeholder, #b8b8b5) !important;
+  border-style: dashed;
+}
+
+/* Horizontal report tables stay scrollable on narrow screens with a visible touch rail. */
+html[data-theme-preset] :is(
+  [data-theme-scope], #admin-layout, #admin-dashboard-page, #operational-dashboard-layout,
+  #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard,
+  #sales-head-dashboard, #universal-order-search-page, #order-detail-history-page
+) :is([class*="overflow-x-auto"], [data-horizontal-scroll]) {
+  max-width: 100%;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--theme-accent, #c6a45a) var(--theme-surface-2, #222426);
+}

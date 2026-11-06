@@ -5,6 +5,7 @@ import { SectionCustomizationManager } from '../../components/admin/SectionCusto
 import { OrderItemSuggestionsManager } from '../../components/admin/OrderItemSuggestionsManager';
 import { safeSettingsValue } from '../../utils/safeSettingsValue';
 import { ThemeController } from './ThemeController';
+import { useThemeController } from '../../theme/ThemeProvider';
 import { 
   Save, 
   Key, 
@@ -39,6 +40,7 @@ import {
 
 export const AdminSettingsPage: React.FC = () => {
   const { settings, updateSettings, updateAdminPassword } = useCatalogue();
+  const { activeTheme } = useThemeController();
   const getPwaIconStatus = (value: typeof settings): 'active' | 'needs-reupload' | 'default' => {
     const iconUrls = [value.pwaAppIcon192Url, value.pwaAppIconUrl, value.pwaAppMaskableIconUrl, value.pwaAppleTouchIconUrl];
     const allIconsArePersistent = iconUrls.every(url => typeof url === 'string' && (url.startsWith('/uploads/') || /^https?:\/\//i.test(url)));
@@ -1316,7 +1318,7 @@ export const AdminSettingsPage: React.FC = () => {
               <div className="grid grid-cols-2 gap-3 text-center">
                 {/* 1. Android Adaptive Circle */}
                 <div className="p-3 bg-slate-900 rounded-xl border border-slate-800 flex flex-col items-center">
-                  <div className="w-14 h-14 rounded-full bg-slate-950 p-2 border border-slate-700 shadow-md flex items-center justify-center overflow-hidden">
+                  <div className="w-16 h-16 rounded-full bg-slate-950 p-0.5 border border-slate-700 shadow-md flex items-center justify-center overflow-hidden">
                     {pwaIconPreview && typeof pwaIconPreview === 'string' && pwaIconPreview.trim() ? (
                       <img
                         src={pwaIconPreview.trim()}
@@ -1335,7 +1337,7 @@ export const AdminSettingsPage: React.FC = () => {
 
                 {/* 2. iOS Squircle */}
                 <div className="p-3 bg-slate-900 rounded-xl border border-slate-800 flex flex-col items-center">
-                  <div className="w-14 h-14 rounded-2xl bg-slate-950 p-2 border border-slate-700 shadow-md flex items-center justify-center overflow-hidden">
+                  <div className="w-16 h-16 rounded-2xl bg-slate-950 p-0.5 border border-slate-700 shadow-md flex items-center justify-center overflow-hidden">
                     {pwaIconPreview && typeof pwaIconPreview === 'string' && pwaIconPreview.trim() ? (
                       <img
                         src={pwaIconPreview.trim()}
@@ -1354,7 +1356,7 @@ export const AdminSettingsPage: React.FC = () => {
               </div>
 
               <div className="text-[10px] text-slate-400 text-center pt-1 border-t border-slate-800/80">
-                Active Theme: Deep Midnight Slate (#090d16) • Safe-area padded
+                Active Theme: {activeTheme.name} • Theme-aware preview & safe-area padded
               </div>
             </div>
           </div>
