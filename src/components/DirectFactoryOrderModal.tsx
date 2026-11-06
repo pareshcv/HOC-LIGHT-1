@@ -363,9 +363,9 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
         id="direct-factory-order-modal"
       >
         {/* Modal Header */}
-        <div className="bg-gradient-to-r from-slate-950 via-blue-950 to-slate-950 text-white p-4 sm:p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
+        <div data-theme-surface-level="1" className="p-4 sm:p-5 flex items-center justify-between border-b shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-500 text-white flex items-center justify-center font-black shadow-lg shadow-blue-500/20 shrink-0 border border-blue-400/30">
+            <div style={{ backgroundColor: 'var(--theme-accent)', color: 'var(--theme-button-text)' }} className="w-10 h-10 rounded-2xl flex items-center justify-center font-black shrink-0 border">
               <Factory className="w-5 h-5" />
             </div>
             <div>
@@ -838,7 +838,8 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
             <button
               type="submit"
               disabled={submitting}
-              className="px-6 py-2.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-500 hover:to-indigo-600 text-white font-black rounded-xl shadow-lg shadow-blue-500/20 hover:shadow-blue-500/40 active:scale-95 transition-all cursor-pointer disabled:opacity-50 flex items-center gap-2"
+              data-theme-button="primary"
+              className="px-6 py-2.5 font-black rounded-xl active:scale-95 transition-all cursor-pointer disabled:opacity-50 flex items-center gap-2"
             >
               <Factory className="w-4 h-4" />
               <span>{submitting ? 'Submitting Order...' : 'Submit Direct Factory Order'}</span>
@@ -849,3 +850,4 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
     </div>
   );
 };
+

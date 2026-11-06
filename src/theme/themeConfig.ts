@@ -136,7 +136,14 @@ export function ensureTextContrast(foreground:string,background:string,minimum=4
   return '#'+[1,3,5].map(index=>Math.round(parseInt(foreground.slice(index,index+2),16)*(1-high)+parseInt(endpoint.slice(index,index+2),16)*high).toString(16).padStart(2,'0')).join('');
 }
 export function themeLinkColor(theme:ThemeConfig,background:string):string{return ensureTextContrast(theme.colors.link,background);}
-export function surfaceTextColor(surface:ThemeSurfaceConfig):string{return surface.textMode==='manual'?surface.textColor:readableTextColor(surface.background);}
+export function surfaceTextColor(surface:ThemeSurfaceConfig):string{
+  // Keep user-authored surface colors, but never let a saved manual foreground
+  // become unreadable against its surface. Apply this at resolution time too,
+  // so every preset and scope override receives the same AA-safe behavior.
+  return surface.textMode==='manual'
+    ? ensureTextContrast(surface.textColor,surface.background)
+    : readableTextColor(surface.background);
+}
 
 const AMBIENCES:ThemeAmbience[]=['none','soft','glow'];const BORDER_STYLES:ThemeBorderStyle[]=['solid','dashed','dotted'];
 const COLOR_KEYS:(keyof ThemeColorConfig)[] = ['heading','body','pageText','muted','link','accent','button','buttonText','buttonHover','buttonSecondary','buttonSecondaryText','buttonSecondaryBorder','buttonSecondaryHover','buttonMenu','buttonMenuText','buttonMenuHover','buttonSignIn','buttonSignInText','buttonSignInHover','buttonLogout','buttonLogoutText','buttonLogoutHover','buttonDelete','buttonDeleteText','buttonDeleteHover','buttonSuccess','buttonSuccessText','buttonSuccessHover','buttonWarning','buttonWarningText','buttonWarningHover','buttonDanger','buttonDangerText','buttonDangerHover','buttonInfo','buttonInfoText','buttonInfoHover','input','inputText','inputPlaceholder','inputBorder','inputFocus','table','tableAlt','tableText','navigation','navigationText','navigationActive','navigationActiveText','overlay','overlayText'];
@@ -192,3 +199,4 @@ function upgradeLegacy(value:any):ThemeConfig {
   return {...base,...value,version:3,canvas,surfaces,colors,scopeOverrides:{}};
 }
 export function normalizeThemeConfig(value:unknown):ThemeConfig {const upgraded=upgradeLegacy(value as any);return isValidThemeConfig(upgraded)?upgraded:DEFAULT_THEME_CONFIG;}
+
