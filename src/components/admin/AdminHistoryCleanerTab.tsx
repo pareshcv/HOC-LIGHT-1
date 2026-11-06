@@ -203,7 +203,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
   };
 
   return (
-    <div data-theme-history-cleaner className="space-y-6 pb-12">
+    <div className="space-y-6 pb-12">
       {/* F17: Safe Archive / Restore — does not change the existing delete/purge functions. */}
       <section className="rounded-2xl border border-indigo-200 bg-white p-4 sm:p-5 shadow-sm space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
