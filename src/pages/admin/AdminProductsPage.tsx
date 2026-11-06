@@ -933,7 +933,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
               {/* DUAL MANUFACTURING DIVISION & SKD / HOUSING ARCHITECTURE       */}
               {/* (Lacto Enterprise Surat SKD & Housing vs HOC Finished Light)   */}
               {/* ============================================================== */}
-              <div data-theme-surface-level="2" className="p-4 sm:p-5 rounded-2xl space-y-4" id="admin-skd-architecture-section">
+              <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 text-white border border-slate-800 space-y-4 shadow-md" id="admin-skd-architecture-section">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-800">
                   <div className="flex items-center gap-2.5">
                     <div className="p-1.5 rounded-xl bg-amber-500 text-slate-950 font-black shadow-xs">
@@ -1047,7 +1047,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                   </div>
 
                   {/* MOQ Settings */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-slate-700/60 pt-3.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-800/50 p-3.5 rounded-xl border border-slate-700/60">
                     <div>
                       <label className="block font-semibold text-slate-300 mb-1">
                         Complete SKD Kit MOQ (Minimum Order Quantity)
@@ -1076,7 +1076,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                   </div>
 
                   {/* Top Highlight Carousel Badges Selection */}
-                  <div className="border-t border-slate-700 pt-3.5 space-y-2">
+                  <div className="bg-slate-800/60 p-3.5 rounded-xl border border-slate-700 space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-white text-xs flex items-center gap-1.5">
                         <Sparkles className="w-3.5 h-3.5 text-amber-400" />
@@ -1131,7 +1131,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
               </div>
 
               {/* B2B Product Variant Management Section (Shape, Body Color, Reflector, Wattage, CCT, Driver) */}
-              <div data-theme-surface-level="2" className="pt-4 sm:pt-5 border-t space-y-4">
+              <div className="p-4 sm:p-5 rounded-2xl bg-amber-50/70 border-2 border-amber-300/80 space-y-4 shadow-2xs">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-amber-200">
                   <div className="flex items-center gap-2">
                     <div className="p-1.5 rounded-xl bg-amber-500 text-slate-950 font-black shadow-xs">

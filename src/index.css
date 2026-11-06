@@ -942,18 +942,6 @@ html[data-theme-preset] [data-theme-order-matrix] tbody tr:nth-child(even) {
   background: var(--theme-surface-3, #f1f5f9);
   color: var(--theme-surface-body-3, #1f2937);
 }
-html[data-theme-preset] [data-theme-order-matrix] :is([class*="bg-emerald-"],[class*="bg-blue-"],[class*="bg-indigo-"]) {
-  background: var(--theme-surface-3, #f1f5f9) !important;
-  color: var(--theme-surface-heading-3, #172033) !important;
-  border-color: var(--theme-surface-border-3, #cbd5e1) !important;
-}
-html[data-theme-preset] [data-theme-order-matrix] .text-emerald-950,
-html[data-theme-preset] [data-theme-order-matrix] .text-blue-950,
-html[data-theme-preset] [data-theme-order-matrix] .text-indigo-950 {
-  color: var(--theme-surface-heading-3, #172033) !important;
-}
-
-
 html[data-theme-preset] [data-theme-crm-sessions] h3 {
   color: var(--theme-surface-heading-3, #172033) !important;
 }
@@ -1145,8 +1133,10 @@ html[data-theme-preset] :is(
   color: var(--theme-surface-heading-2, #f5f5f4) !important;
   border-color: color-mix(in srgb, var(--theme-accent, #c6a45a) 40%, var(--theme-surface-border-2, #494b4d)) !important;
   opacity: 1 !important;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+  flex-shrink: 0;
 }
 html[data-theme-preset] :is(
   [data-theme-scope], #admin-layout, #admin-dashboard-page, #operational-dashboard-layout,
@@ -1193,15 +1183,6 @@ html[data-theme-preset] :is(button, a[role="button"]):is(
   color: var(--theme-button-hover-text, #211b0d) !important;
 }
 
-/* Align dashboard card corners while keeping full-round pills and counters. */
-html[data-theme-preset] :is(
-  [data-theme-scope], #admin-layout, #admin-dashboard-page, #operational-dashboard-layout,
-  #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard,
-  #sales-head-dashboard, #universal-order-search-page, #order-detail-history-page
-) :is(div, section, article, form, li):is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"]) {
-  border-radius: var(--theme-surface-radius-2, 12px) !important;
-}
-
 /* Native controls and their wrappers share one token surface, avoiding the
    light-gray shell plus black select double-fill seen on month filters. */
 html[data-theme-preset] :is(select, input:not([type="checkbox"]):not([type="radio"]), textarea) {
@@ -1221,3 +1202,127 @@ html[data-theme-preset] :is(div, label):has(> select) > select {
   box-shadow: none !important;
 }
 
+
+/* Keep status badges semantic and readable across every theme. */
+html[data-theme-preset] :is(
+  [data-theme-scope], #admin-layout, #admin-dashboard-page, #operational-dashboard-layout,
+  #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard,
+  #sales-head-dashboard, #universal-order-search-page, #order-detail-history-page
+) :is(span, small, label, div):is([class*="rounded-full"], [class*="rounded-lg"], [class*="rounded-md"]):is(
+  [class*="bg-red-"], [class*="bg-rose-"], [class*="bg-pink-"]
+) {
+  background-color: #b42318 !important;
+  color: #ffffff !important;
+  border-color: #f87171 !important;
+}
+html[data-theme-preset] :is(
+  [data-theme-scope], #admin-layout, #admin-dashboard-page, #operational-dashboard-layout,
+  #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard,
+  #sales-head-dashboard, #universal-order-search-page, #order-detail-history-page
+) :is(span, small, label, div):is([class*="rounded-full"], [class*="rounded-lg"], [class*="rounded-md"]):is(
+  [class*="bg-emerald-"], [class*="bg-green-"], [class*="bg-teal-"]
+) {
+  background-color: #047857 !important;
+  color: #ffffff !important;
+  border-color: #34d399 !important;
+}
+html[data-theme-preset] :is(
+  [data-theme-scope], #admin-layout, #admin-dashboard-page, #operational-dashboard-layout,
+  #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard,
+  #sales-head-dashboard, #universal-order-search-page, #order-detail-history-page
+) :is(span, small, label, div):is([class*="rounded-full"], [class*="rounded-lg"], [class*="rounded-md"]):is(
+  [class*="bg-blue-"], [class*="bg-sky-"], [class*="bg-indigo-"]
+) {
+  background-color: #1d4ed8 !important;
+  color: #ffffff !important;
+  border-color: #60a5fa !important;
+}
+
+/* Preserve the legacy quantity-column colors in the shared production matrix. */
+html[data-theme-preset] [data-theme-order-matrix] [data-theme-fixed-matrix-column="order"] {
+  background: #e5e7eb !important;
+  color: #111827 !important;
+  border-color: #cbd5e1 !important;
+}
+html[data-theme-preset] [data-theme-order-matrix] [data-theme-fixed-matrix-column="ready"] {
+  background: #d1fae5 !important;
+  color: #064e3b !important;
+  border-color: #6ee7b7 !important;
+}
+html[data-theme-preset] [data-theme-order-matrix] [data-theme-fixed-matrix-column="produced"] {
+  background: #dbeafe !important;
+  color: #1e3a8a !important;
+  border-color: #93c5fd !important;
+}
+html[data-theme-preset] [data-theme-order-matrix] [data-theme-fixed-matrix-column="deliverable"] {
+  background: #a7f3d0 !important;
+  color: #064e3b !important;
+  border-color: #34d399 !important;
+}
+
+/* Edited orders retain their fixed green state in every selected theme. */
+html[data-theme-preset] :is(
+  [data-theme-scope], #admin-layout, #admin-dashboard-page, #operational-dashboard-layout,
+  #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard,
+  #sales-head-dashboard, #universal-order-search-page, #order-detail-history-page
+) [data-order-edit-actor] {
+  background-color: #dcfce7 !important;
+  background-image: none !important;
+  border-color: #16a34a !important;
+  color: #14532d !important;
+}
+html[data-theme-preset] :is(
+  [data-theme-scope], #admin-layout, #admin-dashboard-page, #operational-dashboard-layout,
+  #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard,
+  #sales-head-dashboard, #universal-order-search-page, #order-detail-history-page
+) [data-order-edit-actor] :is(div, section, article, li, form):not(#urgent-stamp):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-pink-"]):not([class*="bg-amber-"]):not([data-theme-order-matrix]) {
+  background-color: #dcfce7 !important;
+  background-image: none !important;
+  border-color: #86efac !important;
+  color: #14532d !important;
+}
+html[data-theme-preset] :is(
+  [data-theme-scope], #admin-layout, #admin-dashboard-page, #operational-dashboard-layout,
+  #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard,
+  #sales-head-dashboard, #universal-order-search-page, #order-detail-history-page
+) [data-order-edit-actor] :is(h1, h2, h3, h4, p, span, strong, small, em, label):not(button):not([data-theme-fixed-matrix-column]):not(#urgent-stamp):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-pink-"]):not([class*="bg-amber-"]):not([data-theme-order-matrix]):not([data-theme-foreground="fixed"]) {
+  color: #14532d !important;
+}
+
+/* Utility buttons with light fills get theme-safe foreground/background pairs. */
+html[data-theme-preset] :is(button, a[role="button"]):is(
+  [class*="bg-white"], [class*="bg-slate-50"], [class*="bg-gray-50"], [class*="bg-zinc-50"], [class*="bg-stone-50"]
+) {
+  background: var(--theme-surface-3, #303234) !important;
+  color: var(--theme-surface-heading-3, #f5f5f4) !important;
+  border-color: var(--theme-surface-border-3, #494b4d) !important;
+}
+html[data-theme-preset] :is(button, a[role="button"]):is(
+  [class*="bg-white"], [class*="bg-slate-50"], [class*="bg-gray-50"], [class*="bg-zinc-50"], [class*="bg-stone-50"]
+) :is(span, small, strong, em, svg) {
+  color: inherit !important;
+}
+html[data-theme-preset] :is(button, a[role="button"]):is(
+  [class*="bg-emerald-"], [class*="bg-green-"], [class*="bg-teal-"]
+) {
+  background: #047857 !important;
+  color: #ffffff !important;
+  border-color: #34d399 !important;
+}
+html[data-theme-preset] :is(button, a[role="button"]):is(
+  [class*="bg-red-"], [class*="bg-rose-"], [class*="bg-pink-"]
+) {
+  background: #b42318 !important;
+  color: #ffffff !important;
+  border-color: #f87171 !important;
+}
+
+/* The selected retention period uses the active theme's primary button tokens. */
+html[data-theme-preset] [data-theme-history-cleaner] button[class*="bg-rose-"] {
+  background: var(--theme-button, #c6a45a) !important;
+  color: var(--theme-button-text, #211b0d) !important;
+  border-color: var(--theme-button, #c6a45a) !important;
+}
+html[data-theme-preset] [data-theme-history-cleaner] button[class*="bg-rose-"] :is(span, small, strong, em, svg) {
+  color: inherit !important;
+}
