@@ -1063,3 +1063,161 @@ html[data-theme-preset] :is(
   scrollbar-width: thin;
   scrollbar-color: var(--theme-accent, #c6a45a) var(--theme-surface-2, #222426);
 }
+
+/* Final semantic pass: legacy utility colors must resolve through the active
+   theme even when a panel is not one of the original rounded-card patterns. */
+html[data-theme-preset] :is(
+  [data-theme-scope], #admin-layout, #admin-dashboard-page, #operational-dashboard-layout,
+  #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard,
+  #sales-head-dashboard, #universal-order-search-page, #order-detail-history-page
+) :is(div, section, article, form, li, label):not(button):not([data-theme-surface-level]):is(
+  [class*="bg-white"], [class*="bg-slate-50"], [class*="bg-slate-100"], [class*="bg-slate-200"], [class*="bg-slate-300"],
+  [class*="bg-slate-700"], [class*="bg-slate-800"], [class*="bg-slate-900"],
+  [class*="bg-gray-50"], [class*="bg-gray-100"], [class*="bg-gray-200"], [class*="bg-gray-300"],
+  [class*="bg-gray-700"], [class*="bg-gray-800"], [class*="bg-gray-900"],
+  [class*="bg-zinc-50"], [class*="bg-zinc-100"], [class*="bg-zinc-200"], [class*="bg-zinc-300"],
+  [class*="bg-stone-50"], [class*="bg-stone-100"], [class*="bg-stone-200"], [class*="bg-stone-300"],
+  [class*="bg-blue-"], [class*="bg-sky-"], [class*="bg-cyan-"], [class*="bg-indigo-"], [class*="bg-violet-"], [class*="bg-purple-"],
+  [class*="bg-amber-"], [class*="bg-yellow-"], [class*="bg-orange-"],
+  [class*="bg-emerald-"], [class*="bg-green-"], [class*="bg-teal-"], [class*="bg-lime-"],
+  [class*="bg-rose-"], [class*="bg-pink-"], [class*="bg-red-"], [class*="bg-[#"],
+  [class*="from-blue-"], [class*="from-indigo-"], [class*="via-blue-"], [class*="via-indigo-"], [class*="to-blue-"], [class*="to-indigo-"],
+  [class*="from-slate-"], [class*="via-slate-"], [class*="to-slate-"]
+) {
+  background-color: var(--theme-surface-2, #222426) !important;
+  background-image: none !important;
+  color: var(--theme-surface-text-2, #f5f5f4) !important;
+  border-color: var(--theme-surface-border-2, #494b4d) !important;
+}
+
+/* Nested legacy cards use the next surface depth instead of repeating the
+   parent fill. This keeps the content area visually distinct and less boxed in. */
+html[data-theme-preset] :is(
+  [data-theme-scope], #admin-layout, #admin-dashboard-page, #operational-dashboard-layout,
+  #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard,
+  #sales-head-dashboard, #universal-order-search-page, #order-detail-history-page
+) :is(div, section, article, form, li):is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"])
+  :is(div, section, article, form, li, label):not(button):not([data-theme-surface-level]):is(
+    [class*="bg-white"], [class*="bg-slate-50"], [class*="bg-slate-100"], [class*="bg-slate-200"], [class*="bg-slate-700"], [class*="bg-slate-800"], [class*="bg-slate-900"],
+    [class*="bg-gray-50"], [class*="bg-gray-100"], [class*="bg-gray-700"], [class*="bg-gray-800"], [class*="bg-gray-900"], [class*="bg-zinc-50"], [class*="bg-zinc-100"],
+    [class*="bg-stone-50"], [class*="bg-stone-100"], [class*="bg-blue-"], [class*="bg-sky-"],
+    [class*="bg-cyan-"], [class*="bg-indigo-"], [class*="bg-violet-"], [class*="bg-purple-"],
+    [class*="bg-amber-"], [class*="bg-yellow-"], [class*="bg-orange-"], [class*="bg-emerald-"],
+    [class*="bg-green-"], [class*="bg-teal-"], [class*="bg-lime-"], [class*="bg-rose-"],
+    [class*="bg-pink-"], [class*="bg-red-"], [class*="bg-[#"]
+  ) {
+  background-color: var(--theme-surface-3, #303234) !important;
+  background-image: none !important;
+  color: var(--theme-surface-text-3, #f5f5f4) !important;
+  border-color: var(--theme-surface-border-3, #494b4d) !important;
+}
+
+/* Legacy white and gray foreground utilities inside remapped cards inherit the
+   contrast-safe text for that card, including the formerly blue SKD editor. */
+html[data-theme-preset] :is(
+  [data-theme-scope], #admin-layout, #admin-dashboard-page, #operational-dashboard-layout,
+  #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard,
+  #sales-head-dashboard, #universal-order-search-page, #order-detail-history-page
+) :is(div, section, article, form, li, label):not(button):not([data-theme-surface-level]):is(
+  [class*="bg-white"], [class*="bg-slate-"], [class*="bg-gray-"], [class*="bg-zinc-"], [class*="bg-stone-"],
+  [class*="bg-blue-"], [class*="bg-sky-"], [class*="bg-cyan-"], [class*="bg-indigo-"], [class*="bg-violet-"], [class*="bg-purple-"],
+  [class*="bg-amber-"], [class*="bg-yellow-"], [class*="bg-orange-"], [class*="bg-emerald-"], [class*="bg-green-"], [class*="bg-teal-"], [class*="bg-lime-"],
+  [class*="bg-rose-"], [class*="bg-pink-"], [class*="bg-red-"], [class*="bg-[#"],
+  [class*="from-slate-"], [class*="via-slate-"], [class*="to-slate-"]
+) :is(h1, h2, h3, h4, p, span, strong, small, em, label, div, [class*="text-white"], [class*="text-slate-"], [class*="text-gray-"]):not(button):not(a):not(svg):not([class*="bg-"]):not([data-theme-foreground="fixed"]) {
+  color: var(--theme-surface-body-2, #f5f5f4) !important;
+}
+
+/* Badge fills use a restrained wash of the theme accent; text stays readable
+   across role, housing/finish, and workflow badges in every preset. */
+html[data-theme-preset] :is(
+  [data-theme-scope], #admin-layout, #admin-dashboard-page, #operational-dashboard-layout,
+  #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard,
+  #sales-head-dashboard, #universal-order-search-page, #order-detail-history-page
+) :is(span, small, label):is([class*="rounded-full"], [class*="rounded-lg"], [class*="rounded-md"]):is(
+  [class*="bg-white"], [class*="bg-slate-"], [class*="bg-gray-"], [class*="bg-zinc-"], [class*="bg-stone-"],
+  [class*="bg-blue-"], [class*="bg-sky-"], [class*="bg-cyan-"], [class*="bg-indigo-"], [class*="bg-violet-"], [class*="bg-purple-"],
+  [class*="bg-amber-"], [class*="bg-yellow-"], [class*="bg-orange-"], [class*="bg-emerald-"], [class*="bg-green-"], [class*="bg-teal-"], [class*="bg-lime-"],
+  [class*="bg-rose-"], [class*="bg-pink-"], [class*="bg-red-"]
+) {
+  background-color: color-mix(in srgb, var(--theme-accent, #c6a45a) 20%, var(--theme-surface-2, #222426)) !important;
+  background-image: none !important;
+  color: var(--theme-surface-heading-2, #f5f5f4) !important;
+  border-color: color-mix(in srgb, var(--theme-accent, #c6a45a) 40%, var(--theme-surface-border-2, #494b4d)) !important;
+  opacity: 1 !important;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html[data-theme-preset] :is(
+  [data-theme-scope], #admin-layout, #admin-dashboard-page, #operational-dashboard-layout,
+  #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard,
+  #sales-head-dashboard, #universal-order-search-page, #order-detail-history-page
+) :is(span, small, label):is([class*="rounded-full"], [class*="rounded-lg"], [class*="rounded-md"]):is([class*="bg-"])
+  :is(span, small, strong, em, b, i, [class*="text-white"], [class*="text-amber-"], [class*="text-pink-"], [class*="text-purple-"], [class*="text-green-"], [class*="text-emerald-"]) {
+  color: var(--theme-surface-heading-2, #f5f5f4) !important;
+}
+
+/* Strong legacy colored text caused maroon/green copy to disappear on dark
+   surfaces. Dashboard copy now takes the active surface's contrast-safe color. */
+html[data-theme-preset] :is(
+  [data-theme-scope], #admin-layout, #admin-dashboard-page, #operational-dashboard-layout,
+  #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard,
+  #sales-head-dashboard, #universal-order-search-page, #order-detail-history-page
+) :is([class*="text-amber-7"], [class*="text-amber-8"], [class*="text-amber-9"], [class*="text-yellow-7"], [class*="text-yellow-8"], [class*="text-yellow-9"],
+      [class*="text-orange-7"], [class*="text-orange-8"], [class*="text-orange-9"], [class*="text-rose-7"], [class*="text-rose-8"], [class*="text-rose-9"],
+      [class*="text-pink-7"], [class*="text-pink-8"], [class*="text-pink-9"], [class*="text-red-7"], [class*="text-red-8"], [class*="text-red-9"],
+      [class*="text-emerald-7"], [class*="text-emerald-8"], [class*="text-emerald-9"], [class*="text-green-7"], [class*="text-green-8"], [class*="text-green-9"],
+      [class*="text-teal-7"], [class*="text-teal-8"], [class*="text-teal-9"], [class*="text-lime-7"], [class*="text-lime-8"], [class*="text-lime-9"],
+      [class*="text-blue-7"], [class*="text-blue-8"], [class*="text-blue-9"], [class*="text-indigo-7"], [class*="text-indigo-8"], [class*="text-indigo-9"],
+      [class*="text-violet-7"], [class*="text-violet-8"], [class*="text-violet-9"], [class*="text-purple-7"], [class*="text-purple-8"], [class*="text-purple-9"],
+      [class*="text-cyan-7"], [class*="text-cyan-8"], [class*="text-cyan-9"], [class*="text-sky-7"], [class*="text-sky-8"], [class*="text-sky-9"]
+):not(button):not(a):not(svg):not([data-theme-foreground="fixed"]) {
+  color: var(--theme-body, #f5f5f4) !important;
+}
+
+/* Map blue/indigo legacy actions and gradients to the active theme's primary
+   action. This removes the hard-coded blue leftovers from every dashboard. */
+html[data-theme-preset] :is(button, a[role="button"]):is(
+  [class*="bg-blue-"], [class*="bg-sky-"], [class*="bg-cyan-"], [class*="bg-indigo-"], [class*="bg-violet-"], [class*="bg-purple-"],
+  [class*="from-blue-"], [class*="from-indigo-"], [class*="via-blue-"], [class*="via-indigo-"]
+) {
+  background: var(--theme-button, #c6a45a) !important;
+  color: var(--theme-button-text, #211b0d) !important;
+  border-color: var(--theme-button, #c6a45a) !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] :is(button, a[role="button"]):is(
+  [class*="bg-blue-"], [class*="bg-sky-"], [class*="bg-cyan-"], [class*="bg-indigo-"], [class*="bg-violet-"], [class*="bg-purple-"]
+):hover {
+  background: var(--theme-button-hover, #a98943) !important;
+  color: var(--theme-button-hover-text, #211b0d) !important;
+}
+
+/* Align dashboard card corners while keeping full-round pills and counters. */
+html[data-theme-preset] :is(
+  [data-theme-scope], #admin-layout, #admin-dashboard-page, #operational-dashboard-layout,
+  #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard,
+  #sales-head-dashboard, #universal-order-search-page, #order-detail-history-page
+) :is(div, section, article, form, li):is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"]) {
+  border-radius: var(--theme-surface-radius-2, 12px) !important;
+}
+
+/* Native controls and their wrappers share one token surface, avoiding the
+   light-gray shell plus black select double-fill seen on month filters. */
+html[data-theme-preset] :is(select, input:not([type="checkbox"]):not([type="radio"]), textarea) {
+  background-color: var(--theme-input, #222426) !important;
+  color: var(--theme-input-text, #f5f5f4) !important;
+  border-color: var(--theme-input-border, #494b4d) !important;
+  -webkit-text-fill-color: var(--theme-input-text, #f5f5f4) !important;
+}
+html[data-theme-preset] :is(div, label):has(> select) {
+  background: var(--theme-input, #222426) !important;
+  border-color: var(--theme-input-border, #494b4d) !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] :is(div, label):has(> select) > select {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
