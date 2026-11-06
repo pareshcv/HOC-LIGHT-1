@@ -110,19 +110,19 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
       <div className="border border-slate-200/90 rounded-2xl overflow-hidden bg-white shadow-2xs dashboard-card-outline">
         {/* Unified Scroll-Fix Container ensuring seamless mobile page scroll with ~2x desktop scaling */}
         <MatrixScrollContainer maxHeightClass={maxHeightClass} minWidth="min-w-[620px] md:min-w-[920px]">
-          <table data-theme-order-matrix className={`w-full ${showQuotedPrice ? 'min-w-[720px] md:min-w-[980px]' : 'min-w-[620px] md:min-w-[920px]'} text-left border-collapse text-xs md:text-base`}>
+          <table className={`w-full ${showQuotedPrice ? 'min-w-[720px] md:min-w-[980px]' : 'min-w-[620px] md:min-w-[920px]'} text-left border-collapse text-xs md:text-base`}>
             <thead>
-              <tr data-theme-matrix-header className="bg-slate-200/95 text-slate-950 font-black uppercase tracking-wider text-[10px] md:text-sm border-b-2 border-slate-300 sticky top-0 z-10 shadow-2xs">
+              <tr className="bg-slate-200/95 text-slate-950 font-black uppercase tracking-wider text-[10px] md:text-sm border-b-2 border-slate-300 sticky top-0 z-10 shadow-2xs">
                 {selection && <th className="px-2"><input type="checkbox" aria-label="Verify all active items" checked={processedItems.some(i => !i.isRej) && processedItems.every((i, index) => i.isRej || selection.checked[index])} onChange={e => selection.onToggleAll(e.target.checked)} /></th>}
                 <th className="py-2 md:py-3.5 px-1.5 md:px-3 w-8 md:w-12 text-slate-950 font-black text-center">#</th>
                 <th className="py-2 md:py-3.5 px-2.5 md:px-4 min-w-[220px] md:min-w-[320px] text-slate-950 font-black">Universal Item Line Specification</th>
                 <th className="py-2 md:py-3.5 px-2 md:px-3 text-slate-950 font-black">Line / Type</th>
-                <th data-theme-fixed-matrix-column="order" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-slate-950 font-black">Order Quantity</th>
+                <th className="py-2 md:py-3.5 px-2 md:px-3 text-right text-slate-950 font-black">Order Quantity</th>
                 {showQuotedPrice && <th className="py-2 md:py-3.5 px-2 md:px-3 text-right text-indigo-950 font-black bg-indigo-100/70">Quoted Price</th>}
                 {showApprovedPrices && <><th className="px-3 text-right bg-indigo-100">Approved PI Rate{approvedPi ? ` · Rev ${approvedPi.revisionNumber}` : ''}</th><th className="px-3 text-right bg-indigo-100">Approved PI Amount / Qty</th></>}
-                <th data-theme-fixed-matrix-column="ready" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-emerald-950 font-black bg-emerald-100/90">Ready Stock</th>
-                <th data-theme-fixed-matrix-column="produced" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-blue-950 font-black bg-blue-100/90">Actual Produce Quantity</th>
-                <th data-theme-fixed-matrix-column="deliverable" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-emerald-950 font-black bg-emerald-200/90 border-x border-emerald-300">Total Bill Quantity</th>
+                <th className="py-2 md:py-3.5 px-2 md:px-3 text-right text-emerald-950 font-black bg-emerald-100/90">Ready Stock</th>
+                <th className="py-2 md:py-3.5 px-2 md:px-3 text-right text-blue-950 font-black bg-blue-100/90">Actual Produce Quantity</th>
+                <th className="py-2 md:py-3.5 px-2 md:px-3 text-right text-emerald-950 font-black bg-emerald-200/90 border-x border-emerald-300">Total Bill Quantity</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 font-medium">
@@ -175,7 +175,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                           </span>
                         )}
                       </td>
-                      <td data-theme-fixed-matrix-column="order" className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-bold md:font-black text-xs md:text-base text-slate-900">
+                      <td className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-bold md:font-black text-xs md:text-base text-slate-900">
                         {isRej ? <span className="text-slate-400 line-through">{formatQuantityUnit(ordQty, it.unit, ' ')}</span> : formatQuantityUnit(ordQty, it.unit, ' ')}
                       </td>
                       {showQuotedPrice && (
@@ -184,13 +184,13 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                         </td>
                       )}
                       {showApprovedPrices && (() => { const price = getApprovedPiLinePrice(approvedPi, it); return <><td className="px-3 text-right bg-indigo-50">{price ? `₹${price.unitPrice}` : 'Not recorded / changed item'}</td><td className="px-3 text-right bg-indigo-50">{price ? `₹${price.amount} / ${price.quantity}` : '—'}</td></>; })()}
-                      <td data-theme-fixed-matrix-column="ready" className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-bold md:font-black text-xs md:text-base text-emerald-900 bg-emerald-50/40">
+                      <td className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-bold md:font-black text-xs md:text-base text-emerald-900 bg-emerald-50/40">
                         {isRej ? '0 pcs' : `${readyQty} pcs`}
                       </td>
-                      <td data-theme-fixed-matrix-column="produced" className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-bold md:font-black text-xs md:text-base text-blue-900 bg-blue-50/40">
+                      <td className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-bold md:font-black text-xs md:text-base text-blue-900 bg-blue-50/40">
                         {isRej ? '0 pcs' : `${issuedQty} pcs`}
                       </td>
-                      <td data-theme-fixed-matrix-column="deliverable" className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-black text-xs md:text-base text-emerald-950 bg-emerald-100/60 border-x border-emerald-200">
+                      <td className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-black text-xs md:text-base text-emerald-950 bg-emerald-100/60 border-x border-emerald-200">
                         {isRej ? (
                           <span className="no-underline px-1.5 py-0.5 rounded text-[9px] md:text-xs font-black bg-rose-100 text-rose-700 border border-rose-200 uppercase">
                             REJECTED (0)
@@ -206,22 +206,22 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
             </tbody>
             {/* Last Row: Column-wise Totals Summary */}
             <tfoot>
-              <tr data-theme-matrix-summary className="bg-slate-200/95 text-slate-950 font-bold border-t-2 border-slate-300 sticky bottom-0 z-10 shadow-2xs whitespace-nowrap">
+              <tr className="bg-slate-200/95 text-slate-950 font-bold border-t-2 border-slate-300 sticky bottom-0 z-10 shadow-2xs whitespace-nowrap">
                 <td colSpan={selection ? 4 : 3} className="py-2.5 md:py-4 px-2.5 md:px-4 uppercase tracking-wider text-[11px] md:text-sm text-slate-950 font-black">
                   Total Quantities Summary:
                 </td>
-                <td data-theme-fixed-matrix-column="order" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base text-slate-950 font-black">
+                <td className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base text-slate-950 font-black">
                   {totalOrd} pcs
                 </td>
                 {showQuotedPrice && <td className="py-2.5 md:py-4 px-2 md:px-3 text-right text-[9px] md:text-xs font-semibold text-indigo-800 bg-indigo-50/50">Reference only</td>}
                 {showApprovedPrices && <td colSpan={2} className="px-3 text-right text-xs">Verified PI snapshot; excludes unrecorded charges</td>}
-                <td data-theme-fixed-matrix-column="ready" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base text-emerald-950 font-black bg-emerald-100/60">
+                <td className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base text-emerald-950 font-black bg-emerald-100/60">
                   {totalReady} pcs
                 </td>
-                <td data-theme-fixed-matrix-column="produced" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base text-blue-950 font-black bg-blue-100/60">
+                <td className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base text-blue-950 font-black bg-blue-100/60">
                   {totalIssued} pcs
                 </td>
-                <td data-theme-fixed-matrix-column="deliverable" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-sm md:text-lg text-emerald-950 font-black bg-emerald-200/90 border-x-2 border-emerald-300">
+                <td className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-sm md:text-lg text-emerald-950 font-black bg-emerald-200/90 border-x-2 border-emerald-300">
                   {totalBill} pcs
                 </td>
               </tr>
