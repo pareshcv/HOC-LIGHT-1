@@ -794,7 +794,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
       {/* CREATE / EDIT PRODUCT MODAL */}
       {(editingProduct || isCreatingNew) && (
         <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
-          <div data-theme-dialog="product-editor" data-theme-surface-level="2" className="bg-white rounded-3xl shadow-2xl w-[calc(100vw-1rem)] max-w-6xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] my-auto sm:my-0 flex flex-col border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-150">
+          <div className="bg-white rounded-3xl shadow-2xl max-w-4xl w-full max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] my-auto sm:my-0 flex flex-col border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-150">
             {/* Modal Header */}
             <div className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
@@ -815,7 +815,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
             </div>
 
             {/* Modal Scrollable Form */}
-            <form onSubmit={handleSaveModal} className="p-4 sm:p-6 overflow-y-auto space-y-6 flex-1 text-xs">
+            <form onSubmit={handleSaveModal} className="p-6 overflow-y-auto space-y-6 flex-1 text-xs">
               {/* Basic Fields */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>

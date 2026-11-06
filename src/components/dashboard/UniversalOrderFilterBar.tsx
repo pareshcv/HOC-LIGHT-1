@@ -99,7 +99,7 @@ export const UniversalOrderFilterBar: React.FC<UniversalOrderFilterBarProps> = (
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center lg:w-auto">
           {/* Due Days Dropdown */}
           {showDueDays && onDueDaysChange && (
-            <div data-theme-dropdown className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs min-w-0">
+            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs min-w-0">
               <Clock className="w-3.5 h-3.5 text-slate-500 shrink-0 hidden sm:inline" />
               <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap hidden md:inline">Due:</span>
               <select
@@ -118,7 +118,7 @@ export const UniversalOrderFilterBar: React.FC<UniversalOrderFilterBarProps> = (
 
         {/* Universal Sort Selector */}
         <div className="flex items-center gap-2 shrink-0">
-          <div data-theme-dropdown className="flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/30 rounded-xl px-2.5 py-1.5 shadow-3xs w-full sm:w-auto">
+          <div className="flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/30 rounded-xl px-2.5 py-1.5 shadow-3xs w-full sm:w-auto">
             <ArrowUpDown className="w-3.5 h-3.5 text-amber-700 shrink-0" />
             <span className="text-[11px] font-black text-amber-900 whitespace-nowrap">Sort:</span>
             <select
