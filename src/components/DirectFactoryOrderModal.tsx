@@ -849,4 +849,3 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
     </div>
   );
 };
-
