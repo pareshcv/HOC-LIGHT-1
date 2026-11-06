@@ -1358,7 +1358,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                     {subtabs.map(tab => (
                       <button key={tab.id} type="button" role="tab" aria-selected={activeNavTab === tab.id} onClick={() => preserveAccountingSubtabScroll(() => setActiveNavTab(tab.id))}
                         className={`inline-flex min-w-0 min-h-12 flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-[11px] font-bold transition-colors sm:flex-1 sm:flex-row sm:gap-2 sm:px-3 sm:py-3 sm:text-sm lg:text-base ${activeNavTab === tab.id ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
-                        <span className="min-w-0 truncate" title={tab.label}>{tab.compactLabel ? <><span className="hidden sm:inline">{tab.label}</span><span className="sm:hidden">{tab.compactLabel}</span></> : tab.label}</span><span data-theme-count-badge className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-black tabular-nums sm:px-3 sm:py-1 sm:text-sm lg:text-base ${activeNavTab === tab.id ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-600'}`}>{tab.count ?? 0}</span>
+                        <span className="min-w-0 truncate" title={tab.label}>{tab.compactLabel ? <><span className="hidden sm:inline">{tab.label}</span><span className="sm:hidden">{tab.compactLabel}</span></> : tab.label}</span><span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-black tabular-nums sm:px-3 sm:py-1 sm:text-sm lg:text-base ${activeNavTab === tab.id ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-600'}`}>{tab.count ?? 0}</span>
                       </button>
                     ))}
                   </div>
@@ -1388,7 +1388,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 )}
               </div>
 
-              <div data-accounting-sort-control data-theme-dropdown className="flex min-w-0 items-center gap-1 rounded-xl border px-2 py-1.5 shadow-3xs">
+              <div data-accounting-sort-control className="flex min-w-0 items-center gap-1 rounded-xl border px-2 py-1.5 shadow-3xs">
                 <ArrowUpDown className="w-3.5 h-3.5 shrink-0" />
                 <span className="text-[11px] font-black whitespace-nowrap hidden sm:inline">Sort:</span>
                 <select
@@ -1833,7 +1833,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">Proforma Invoice History & Version Chains</h2>
                 </div>
-                <span data-theme-history-badge className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-800">
+                <span className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-800">
                   {activeNavTab === 'inquiry_pi_revisions' ? 'Inquiry PI Revision History' : 'Order PI Revision History'}
                 </span>
               </div>
@@ -1861,7 +1861,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                   #{inq.id}
                                 </span>
                                 <span className="text-xs font-bold text-slate-900 truncate">{inq.customerShopName || inq.customerName || 'B2B Client'}</span>
-                                {inq.wonOrderId && <span data-theme-history-badge className="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded px-1.5 py-0.5">Converted to #{inq.wonOrderId}</span>}
+                                {inq.wonOrderId && <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded px-1.5 py-0.5">Converted to #{inq.wonOrderId}</span>}
                                 <span className="text-[11px] text-slate-500">📍 {inq.city || 'Surat'}</span>
                                 {isVerified ? (
                                   <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1">
