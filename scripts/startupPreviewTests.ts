@@ -35,7 +35,7 @@ assert.match(app, /<StartupExperience>/, 'the startup preview must wrap the appl
 assert.match(app, /hoc-app-ready/, 'the app must publish readiness after startup data and auth resolve');
 assert.match(catalogue, /setStartupDataReady\(true\)/, 'startup readiness must follow catalogue request completion or fallback');
 assert.match(settings, /StartupPreviewSettingsPanel/, 'Admin Settings must expose startup preview controls');
-assert.match(settings, /pullRefreshHoldMs: 2000/, 'saved startup settings must use the two-second pull-to-refresh hold');
+assert.match(preview, /pullRefreshHoldMs: 2000/, 'saved startup settings must use the two-second pull-to-refresh hold');
 assert.match(types, /startupPreview\?: StartupPreviewConfig/, 'startup preview settings must be typed');
 assert.match(bootstrap, /hoc-startup-boot/, 'the static HTML must show a preview while JavaScript starts');
 assert.match(bootstrap, /15000/, 'the static loading shell must report long startup delays');
