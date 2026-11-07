@@ -911,6 +911,7 @@ select:disabled, input:disabled:not([type="checkbox"]):not([type="radio"]), text
 }
 #admin-skd-architecture-section :is(
   div[class~="bg-slate-800/80"],
+  label[class~="bg-slate-800/80"],
   div[class~="bg-slate-800"],
   div[class~="bg-slate-900"],
   div[class~="bg-slate-900/60"],
@@ -922,7 +923,7 @@ select:disabled, input:disabled:not([type="checkbox"]):not([type="radio"]), text
   color:var(--theme-surface-text-3,#172033) !important;
   border-color:var(--theme-surface-border-3,#cbd5e1) !important;
 }
-#admin-skd-architecture-section :where(h1,h2,h3,h4,h5,h6,span,p,label):is(
+#admin-skd-architecture-section :where(div,h1,h2,h3,h4,h5,h6,span,p,label):is(
   [class~="text-white"],
   [class~="text-slate-100"],
   [class~="text-slate-200"],
@@ -962,6 +963,25 @@ select:disabled, input:disabled:not([type="checkbox"]):not([type="radio"]), text
 ) {
   color:var(--theme-surface-current-text,var(--theme-surface-text-3,#172033)) !important;
 }
+/* Company settings soft surfaces use the selected theme */
+
+#admin-skd-architecture-section input[type="checkbox"] { accent-color:var(--theme-accent,#b8750b); }
+:is(#company-identity-settings,#contact-location-settings,#catalogue-brochure-settings,#homepage-text-settings,#homepage-visibility-controls)
+div:is([class*="bg-blue-50"],[class*="bg-amber-50"],[class*="bg-cyan-50"]) {
+  background-color:var(--theme-surface-3,#f1f5f9) !important;
+  background-image:none !important;
+  color:var(--theme-surface-text-3,#172033) !important;
+  border-color:var(--theme-surface-border-3,#cbd5e1) !important;
+}
+:is(#company-identity-settings,#contact-location-settings,#catalogue-brochure-settings,#homepage-text-settings,#homepage-visibility-controls)
+div:is([class*="bg-blue-50"],[class*="bg-amber-50"],[class*="bg-cyan-50"])
+:is([class*="text-blue-"],[class*="text-amber-"],[class*="text-violet-"]) {
+  color:var(--theme-surface-heading-3,#172033) !important;
+}
+.theme-toggle-card[data-theme-toggle-selected="true"] [class*="text-slate-"] {
+  color:var(--theme-button-menu-text,#211a0b) !important;
+}
+
 .history-cleaner-category-card {
   background-color:var(--theme-surface-3,#f1f5f9) !important;
   color:var(--theme-surface-text-3,#172033) !important;
