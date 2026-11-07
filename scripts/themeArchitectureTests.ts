@@ -32,6 +32,12 @@ assert.match(themeCss, /textarea\) \{[\s\S]*?-webkit-text-fill-color: var\(--the
   'textarea saved values must follow the input foreground token');
 assert.match(themeCss, /--theme-surface-current: var\(--theme-surface-4/,
   'deep neutral nested surfaces must resolve their own surface foreground and background');
+assert.match(themeCss, /text-slate-50[\s\S]*?--theme-surface-current-text/,
+  'pale utility text on neutral surfaces must resolve against the nearest surface');
+assert.match(themeCss, /text-slate-300[^\n]*var\(--theme-muted/,
+  'muted text in deeper surfaces must use the nearest surface muted token');
+assert.match(themeCss, /border-slate-200[\s\S]*?--theme-surface-current-border/,
+  'neutral utility borders must use a theme surface border token');
 
 for (const theme of THEME_PRESETS) {
   assert.ok(hasThemeAaContrast(theme), `${theme.presetId} base theme contrast`);
