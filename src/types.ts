@@ -232,6 +232,25 @@ export interface FooterCustomLink {
   visible?: boolean;
 }
 
+export interface StartupPreviewScene {
+  id: string;
+  productId?: string;
+  imageUrl?: string;
+  title: string;
+  description: string;
+}
+
+export interface StartupPreviewConfig {
+  animationPattern: string;
+  lookPreset: string;
+  durationMs: number;
+  noSkip: boolean;
+  loopWhileLoading: boolean;
+  networkNoticeAfterMs: number;
+  pullRefreshHoldMs: number;
+  scenes: StartupPreviewScene[];
+}
+
 export interface WebsiteSettings {
   companyName: string;
   tagline: string;
@@ -534,6 +553,7 @@ export interface WebsiteSettings {
 
   // Versioned global website theme; PWA manifest colors above remain separate.
   themeConfig?: ThemeConfig;
+  startupPreview?: StartupPreviewConfig;
 }
 
 export type EnquiryStatus = 
