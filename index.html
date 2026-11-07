@@ -41,12 +41,26 @@
   <body>
     <script>
       window.__HOC_STARTUP_STARTED_AT__ = Date.now();
+      try {
+        const navigation = performance.getEntriesByType('navigation')[0];
+        const startedInThisTab = sessionStorage.getItem('hoc_startup_intro_seen_v1') === 'true';
+        window.__HOC_STARTUP_IS_REFRESH__ = navigation?.type === 'reload' || startedInThisTab;
+        sessionStorage.setItem('hoc_startup_intro_seen_v1', 'true');
+      } catch {
+        const navigation = performance.getEntriesByType('navigation')[0];
+        window.__HOC_STARTUP_IS_REFRESH__ = navigation?.type === 'reload';
+      }
       window.setTimeout(() => {
         if (!window.__HOC_STARTUP_APP_READY__) {
           const notice = document.getElementById('hoc-startup-boot-network');
-          if (notice) notice.hidden = false;
+          if (notice) {
+            notice.textContent = navigator.onLine
+              ? 'Slow internet connection. Please check your internet connection; the website is still loading.'
+              : 'No internet connection. Please check your internet connection.';
+            notice.hidden = false;
+          }
         }
-      }, 18000);
+      }, 15000);
     </script>
     <div id="hoc-startup-boot" role="status" aria-label="HOC Lighting preview is loading">
       <div id="hoc-startup-boot-content"><div id="hoc-startup-boot-mark" aria-hidden="true"></div>HOC LIGHTING</div>
