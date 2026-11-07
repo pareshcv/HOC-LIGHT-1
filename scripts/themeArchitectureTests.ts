@@ -21,10 +21,10 @@ const themeCss = readFileSync(new URL('../src/index.css', import.meta.url), 'utf
 const providerSource = readFileSync(new URL('../src/theme/ThemeProvider.tsx', import.meta.url), 'utf8');
 const pipelineSource = readFileSync(new URL('../src/components/dashboard/PipelineDistributionCards.tsx', import.meta.url), 'utf8');
 const accountingSource = readFileSync(new URL('../src/pages/AccountingDashboardPage.tsx', import.meta.url), 'utf8');
-assert.match(themeCss, /\\.pipeline-stage-count-badge \\{[\\s\\S]*?border-radius:9999px;[\\s\\S]*?--theme-input-text/);
-assert.match(themeCss, /\\.pipeline-stage-card\\[aria-pressed="true"\\] \\.pipeline-stage-count-badge \\{[\\s\\S]*?--theme-input-text/,
+assert.match(themeCss, /\.pipeline-stage-count-badge \{[\s\S]*?border-radius:9999px;[\s\S]*?--theme-input-text/);
+assert.match(themeCss, /\.pipeline-stage-card\[aria-pressed="true"\] \.pipeline-stage-count-badge \{[\s\S]*?--theme-input-text/,
   'selected main-stage counts must keep a contrasting input-token foreground');
-assert.match(pipelineSource, /desktopBadgeLayout \\? 'pipeline-stage-count-badge' : ''/,
+assert.match(pipelineSource, /desktopBadgeLayout \? 'pipeline-stage-count-badge' : ''/,
   'the Accounting main-stage count badges must use the shared semantic badge class');
 const pcbHistoryStart = accountingSource.indexOf('PCB Mounting Usage Journal History');
 const pcbHistoryEnd = accountingSource.indexOf("(activeNavTab === 'jv_history'", pcbHistoryStart);
