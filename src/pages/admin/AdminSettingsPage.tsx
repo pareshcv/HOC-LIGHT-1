@@ -2029,7 +2029,7 @@ export const AdminSettingsPage: React.FC = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* HOC Brand Box */}
-              <div className="p-4 bg-blue-50/40 rounded-xl border border-blue-100 space-y-3">
+              <div data-theme-surface-level="3" className="theme-token-surface p-4 bg-blue-50/40 rounded-xl border border-blue-100 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-extrabold text-blue-900">
                     HOC Light (Finished Luminaires)
@@ -2074,7 +2074,7 @@ export const AdminSettingsPage: React.FC = () => {
               </div>
 
               {/* Lacto Brand Box */}
-              <div className="p-4 bg-amber-50/40 rounded-xl border border-amber-100 space-y-3">
+              <div data-theme-surface-level="3" className="theme-token-surface p-4 bg-amber-50/40 rounded-xl border border-amber-100 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-extrabold text-amber-900">
                     Lacto Enterprise (SKD &amp; Housing)
@@ -2589,7 +2589,7 @@ export const AdminSettingsPage: React.FC = () => {
           {/* Division Cards Detail Editing */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             {/* HOC Finished Lights Card */}
-            <div className="p-4 rounded-2xl bg-blue-50/40 border border-blue-100 space-y-3">
+            <div data-theme-surface-level="3" className="theme-token-surface p-4 rounded-2xl bg-blue-50/40 border border-blue-100 space-y-3">
               <span className="text-[11px] font-black uppercase text-blue-900 block">
                 HOC Light Card Content (Finished Lights)
               </span>
@@ -2650,7 +2650,7 @@ export const AdminSettingsPage: React.FC = () => {
             </div>
 
             {/* Lacto Enterprise Card */}
-            <div className="p-4 rounded-2xl bg-amber-50/40 border border-amber-100 space-y-3">
+            <div data-theme-surface-level="3" className="theme-token-surface p-4 rounded-2xl bg-amber-50/40 border border-amber-100 space-y-3">
               <span className="text-[11px] font-black uppercase text-amber-900 block">
                 Lacto Enterprise Card Content (SKD / Housing)
               </span>
@@ -2854,7 +2854,7 @@ export const AdminSettingsPage: React.FC = () => {
           </div>
 
           {/* Quick B2B Banner (Screenshot 4) */}
-          <div className="p-4 rounded-2xl bg-amber-50/50 border border-amber-200 space-y-4">
+          <div data-theme-surface-level="3" className="theme-token-surface p-4 rounded-2xl bg-amber-50/50 border border-amber-200 space-y-4">
             <h3 className="font-bold text-xs text-slate-900 uppercase tracking-wider flex items-center gap-1.5 text-amber-900">
               <MessageSquare className="w-3.5 h-3.5 text-amber-700" />
               <span>B2B Project Inquiry Callout Banner (Screenshot 4)</span>
