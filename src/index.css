@@ -880,3 +880,49 @@ select:disabled, input:disabled:not([type="checkbox"]):not([type="radio"]), text
 :where(h1,h2,h3,h4,h5,h6):is([class*="text-blue-"],[class*="text-sky-"],[class*="text-indigo-"],[class*="text-cyan-"]):not([class*="bg-"]):not([data-theme-foreground="fixed"]) {
   color: var(--theme-heading, #172033) !important;
 }
+
+
+/* Screenshot-audit follow-up: selected-theme surfaces for settings and product editor cards.
+   These hooks change color only; existing spacing and geometry stay in the component markup. */
+.theme-token-surface {
+  background-color:var(--theme-surface-current,var(--theme-surface-3,#f1f5f9)) !important;
+  background-image:none !important;
+  color:var(--theme-surface-current-text,var(--theme-surface-text-3,#172033)) !important;
+  border-color:var(--theme-surface-current-border,var(--theme-surface-border-3,#cbd5e1)) !important;
+}
+.theme-token-surface > :where(div,span,p) { color:inherit; }
+#company-identity-settings .theme-token-surface > span,
+#homepage-text-settings .theme-token-surface > span {
+  color:var(--theme-heading,var(--theme-surface-current-text,#172033)) !important;
+}
+.theme-toggle-card {
+  background-color:var(--theme-surface-3,#f1f5f9) !important;
+  color:var(--theme-surface-text-3,#172033) !important;
+  border-color:var(--theme-surface-border-3,#cbd5e1) !important;
+}
+.theme-toggle-card[data-theme-selected="true"] {
+  background-color:var(--theme-button-menu,#d99112) !important;
+  color:var(--theme-button-menu-text,#211a0b) !important;
+  border-color:var(--theme-button-menu,#d99112) !important;
+}
+#admin-skd-architecture-section :is(
+  div[class~="bg-slate-800/80"],
+  div[class~="bg-slate-800"],
+  div[class~="bg-slate-900"],
+  div[class~="bg-slate-900/60"],
+  div[class~="bg-slate-950"]
+) {
+  background-color:var(--theme-surface-3,#f1f5f9) !important;
+  background-image:none !important;
+  color:var(--theme-surface-text-3,#172033) !important;
+  border-color:var(--theme-surface-border-3,#cbd5e1) !important;
+}
+#admin-skd-architecture-section :where(span,p,label):is(
+  [class~="text-white"],
+  [class~="text-slate-100"],
+  [class~="text-slate-200"],
+  [class~="text-slate-300"],
+  [class~="text-slate-400"]
+) {
+  color:var(--theme-surface-current-text,var(--theme-surface-text-3,#172033)) !important;
+}
