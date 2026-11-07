@@ -43,7 +43,7 @@ assert.match(preview, /disabled=\{saving \|\| Boolean\(uploadingSceneId\)\}/, 's
 assert.match(preview, /disabled=\{Boolean\(uploadingSceneId\)\}/, 'scene uploads must be serialized to prevent overlapping stale state');
 assert.match(preview, /image\/gif/, 'startup scene uploads must allow animated GIF media');
 assert.match(preview, /image\/bmp/, 'startup scene uploads must allow BMP images');
-assert.match(preview, /isStartupVideo\(currentScene\.imageUrl\)/, 'WebM startup scenes must render as video');
+assert.match(preview, /isStartupVideo\(scene\\.imageUrl\)/, 'WebM startup scenes must render as video');
 assert.match(preview, /autoPlay[\s\S]*loop[\s\S]*muted[\s\S]*playsInline/, 'WebM startup video must autoplay muted and inline');
 assert.match(preview, /15 \* 1024 \* 1024/, 'startup media upload size limit must match the server 15 MB limit');
 assert.match(uploadServer, /data:video\/webm/, 'the upload endpoint must accept WebM data URLs');
