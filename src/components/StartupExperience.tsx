@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Lightbulb, Plus, Save, Trash2, Upload } from 'lucide-react';
 import { useCatalogue } from '../context/CatalogueContext';
 import { DynamicBrandLogo } from './logos/DynamicBrandLogo';
@@ -14,7 +14,7 @@ declare global {
 }
 
 const STARTUP_MIN_DISPLAY_MS = 10_000;
-const STARTUP_BRAND_INTRO_MS = 1_500;
+const STARTUP_BRAND_INTRO_MS = 3_000;
 const NETWORK_NOTICE_AFTER_MS = 15_000;
 const MAX_STARTUP_SCENES = 5;
 const MAX_STARTUP_MEDIA_BYTES = 15 * 1024 * 1024;
@@ -35,7 +35,11 @@ const ORBIT_ANIMATIONS = [
   { value: 'comet-trail', label: 'Comet trail' },
   { value: 'radar-sweep', label: 'Radar sweep' },
   { value: 'halo-pulse', label: 'Expanding halo' },
-  { value: 'dotted-orbit', label: 'Dotted constellation' }
+  { value: 'dotted-orbit', label: 'Dotted constellation' },
+  { value: 'sunburst', label: 'Sunburst rays' },
+  { value: 'fireworks', label: 'Firework sparks' },
+  { value: 'crackle', label: 'Crackle wheel' },
+  { value: 'radial-ripple', label: 'Radial ripple' }
 ] as const;
 
 const BACKGROUND_ANIMATIONS = [
@@ -268,12 +272,13 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
 
   useEffect(() => {
     const remaining = Math.max(0, startedAtRef.current + STARTUP_BRAND_INTRO_MS - Date.now());
-    const timer = window.setTimeout(() => {
-      document.getElementById('hoc-startup-boot')?.remove();
-      setBrandIntroElapsed(true);
-    }, remaining);
+    const timer = window.setTimeout(() => setBrandIntroElapsed(true), remaining);
     return () => window.clearTimeout(timer);
   }, []);
+
+  useLayoutEffect(() => {
+    if (brandIntroElapsed) document.getElementById('hoc-startup-boot')?.remove();
+  }, [brandIntroElapsed, pageReady, minimumElapsed]);
 
   useEffect(() => {
     const updateReady = () => {
