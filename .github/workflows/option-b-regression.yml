@@ -15,6 +15,13 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Export reviewed source snapshot
+        run: git archive --format=tar.gz HEAD -o /tmp/hoc-pr-source.tar.gz
+      - name: Upload source snapshot for local audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoc-pr-source-snapshot
+          path: /tmp/hoc-pr-source.tar.gz
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
