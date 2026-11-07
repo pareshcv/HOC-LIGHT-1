@@ -36,8 +36,8 @@ assert.doesNotMatch(pcbHistoryMarkup, /text-violet-|text-purple-|border-violet-/
   'PCB journal history must not use fixed violet foregrounds or borders');
 assert.match(accountingSource, /pcb-journal-theme-text/, 'PCB voucher identifiers must use theme-aware foreground tokens');
 assert.match(accountingSource, /pcb-journal-theme-badge/, 'PCB journal badges must use theme-aware surface and foreground tokens');
-assert.match(themeCss, /\\.pcb-journal-theme-badge \\{[\\s\\S]*?--theme-surface-3[\\s\\S]*?--theme-heading/, 'PCB journal badges must use active-theme surface and heading tokens');
-assert.match(themeCss, /\\.pcb-journal-theme-outline \\{[\\s\\S]*?--theme-card-border-color/, 'PCB journal outlines must use the active theme border token');
+assert.match(themeCss, /\.pcb-journal-theme-badge \{[\s\S]*?--theme-surface-3[\s\S]*?--theme-heading/, 'PCB journal badges must use active-theme surface and heading tokens');
+assert.match(themeCss, /\.pcb-journal-theme-outline \{[\s\S]*?--theme-card-border-color/, 'PCB journal outlines must use the active theme border token');
 assert.doesNotMatch(accountingSource, /text-violet-950[^\\n]*\\{journal\\.sourceVoucherNo\\}/,
   'PCB voucher identifiers must not retain fixed violet text');
 
