@@ -9,7 +9,7 @@ interface PullToRefreshProps {
 const REFRESH_THRESHOLD = 76;
 const MAX_PULL_DISTANCE = 132;
 const RELOAD_DELAY_MS = 140;
-const HOLD_TO_REFRESH_MS = 2000;
+const HOLD_TO_REFRESH_MS = 1000;
 const PULL_REFRESH_RESTORE_KEY = 'hoc_pull_refresh_restore_v1';
 
 /** App-wide pull-to-refresh that reloads the current route and restores its scroll position. */
