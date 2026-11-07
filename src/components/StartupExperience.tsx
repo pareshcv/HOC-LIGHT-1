@@ -323,7 +323,7 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
     noSkip: true,
     loopWhileLoading: true,
     networkNoticeAfterMs: NETWORK_NOTICE_AFTER_MS,
-    pullRefreshHoldMs: 2000,
+    pullRefreshHoldMs: 1000,
     scenes: []
   });
   const [saving, setSaving] = useState(false);
@@ -344,7 +344,7 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
       noSkip: true,
       loopWhileLoading: true,
       networkNoticeAfterMs: NETWORK_NOTICE_AFTER_MS,
-      pullRefreshHoldMs: 2000,
+      pullRefreshHoldMs: 1000,
       scenes: scenes.slice(0, MAX_STARTUP_SCENES)
     });
   }, [settingsRemoteLoaded, settings.startupPreview, products.length]);
@@ -451,7 +451,7 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
           noSkip: true,
           loopWhileLoading: true,
           networkNoticeAfterMs: NETWORK_NOTICE_AFTER_MS,
-          pullRefreshHoldMs: 2000,
+          pullRefreshHoldMs: 1000,
           scenes: draft.scenes.map(scene => ({
             ...scene,
             title: scene.title.slice(0, 120),
@@ -511,7 +511,7 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
       </div>
 
       <div className="rounded-2xl border border-current/15 p-3 text-[11px] leading-relaxed opacity-85">
-        On the first website load, the preview runs for at least 10 seconds. During refresh, it closes as soon as the page is ready. It loops while loading and reports a slow or unavailable connection after 15 seconds. Pull down and hold for 2 seconds to refresh.
+        On the first website load, the preview runs for at least 10 seconds. During refresh, it closes as soon as the page is ready. It loops while loading and reports a slow or unavailable connection after 15 seconds. Pull down and hold for 1 second to refresh.
       </div>
 
       <div className="space-y-3">
