@@ -27,9 +27,12 @@ assert.match(previewCss, /object-fit: contain/, 'product scenes must preserve tr
 assert.match(preview, /video\/webm/, 'startup scene uploads must allow WebM media');
 assert.match(preview, /accept="\*\/\*"/, 'startup media selection must open a general file browser');
 assert.match(preview, /Browse files/, 'startup scene upload control must invite file browsing');
-assert.match(preview, /STARTUP_BRAND_INTRO_MS = 3_000/, 'the HOC icon intro must remain visible until the product preview is ready to take over');
-assert.match(preview, /setBrandIntroElapsed\(true\)/, 'the product preview must begin when the single icon intro ends');
-assert.match(preview, /brandIntroElapsed && !\(pageReady && minimumElapsed\)/, 'the startup preview must wait for the icon intro and retain existing load timing');
+assert.match(preview, /REFRESH_PREVIEW_MIN_DISPLAY_MS = 1_000/, 'refresh must show the ready product preview briefly before the loaded page replaces it');
+assert.match(preview, /onLoadedData=\{onPreviewReady\}/, 'video preview must signal when its first frame is ready');
+assert.match(preview, /onLoad=\{onPreviewReady\}/, 'image preview must signal when its image is ready');
+assert.match(preview, /if \(startupDataReady && !currentScene\?\.imageUrl\) setPreviewReady\(true\)/, 'a fallback preview must be ready once startup data has loaded');
+assert.match(preview, /if \(previewReady\) document\.getElementById\('hoc-startup-boot'\)\?\.remove\(\)/, 'the boot mark must remain until the preview is committed');
+assert.match(preview, /previewReady && !\(pageReady && minimumPreviewElapsed\)/, 'the preview must become visible as soon as media readiness is signaled');
 assert.match(preview, /className="hoc-startup-content" data-phase="product"/, 'the product preview canvas must use the product phase after the icon intro');
 assert.match(preview, /Live startup preview/, 'Admin must include an inline live preview panel');
 assert.match(preview, /compact\s*\/>/, 'Admin live preview must reuse the compact startup preview canvas');

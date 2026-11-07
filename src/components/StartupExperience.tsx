@@ -14,7 +14,7 @@ declare global {
 }
 
 const STARTUP_MIN_DISPLAY_MS = 10_000;
-const STARTUP_BRAND_INTRO_MS = 3_000;
+const REFRESH_PREVIEW_MIN_DISPLAY_MS = 1_000;
 const NETWORK_NOTICE_AFTER_MS = 15_000;
 const MAX_STARTUP_SCENES = 5;
 const MAX_STARTUP_MEDIA_BYTES = 15 * 1024 * 1024;
@@ -163,6 +163,7 @@ interface StartupPreviewCanvasProps {
   compact?: boolean;
   networkNotice?: boolean;
   previewVisible?: boolean;
+  onPreviewReady?: () => void;
 }
 
 const StartupPreviewCanvas: React.FC<StartupPreviewCanvasProps> = ({
@@ -171,8 +172,12 @@ const StartupPreviewCanvas: React.FC<StartupPreviewCanvasProps> = ({
   brandName,
   compact = false,
   networkNotice = false,
-  previewVisible = true
+  previewVisible = true,
+  onPreviewReady
 }) => {
+  const [mediaFailed, setMediaFailed] = useState(false);
+  useEffect(() => setMediaFailed(false), [scene?.imageUrl]);
+
   const pattern = ANIMATION_PATTERNS.some(item => item.value === config?.animationPattern)
     ? String(config?.animationPattern)
     : 'light-beam';
@@ -210,7 +215,7 @@ const StartupPreviewCanvas: React.FC<StartupPreviewCanvasProps> = ({
             <div className="hoc-startup-orbit hoc-startup-orbit-outer" aria-hidden="true"><span /></div>
             <div className="hoc-startup-orbit hoc-startup-orbit-inner" aria-hidden="true"><span /></div>
             <div className="hoc-startup-media-frame">
-              {scene?.imageUrl ? (
+              {scene?.imageUrl && !mediaFailed ? (
                 isStartupVideo(scene.imageUrl) ? (
                   <video
                     className="hoc-startup-product-image"
@@ -221,6 +226,8 @@ const StartupPreviewCanvas: React.FC<StartupPreviewCanvasProps> = ({
                     muted
                     playsInline
                     preload={compact ? 'metadata' : 'auto'}
+                    onLoadedData={onPreviewReady}
+                    onError={() => { setMediaFailed(true); onPreviewReady?.(); }}
                     aria-label={scene.title}
                   />
                 ) : (
@@ -230,6 +237,8 @@ const StartupPreviewCanvas: React.FC<StartupPreviewCanvasProps> = ({
                     src={scene.imageUrl}
                     alt={scene.title}
                     fetchPriority={compact ? 'auto' : 'high'}
+                    onLoad={onPreviewReady}
+                    onError={() => { setMediaFailed(true); onPreviewReady?.(); }}
                   />
                 )
               ) : (
@@ -257,14 +266,15 @@ const StartupPreviewCanvas: React.FC<StartupPreviewCanvasProps> = ({
 };
 
 export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { settings, products } = useCatalogue();
+  const { settings, products, startupDataReady } = useCatalogue();
   const startedAtRef = useRef(typeof window !== 'undefined' && Number.isFinite(window.__HOC_STARTUP_STARTED_AT__)
     ? Number(window.__HOC_STARTUP_STARTED_AT__)
     : Date.now());
   const isRefreshLoad = typeof window !== 'undefined' && window.__HOC_STARTUP_IS_REFRESH__ === true;
   const [pageReady, setPageReady] = useState(() => typeof document !== 'undefined' && document.documentElement.dataset.hocAppReady === 'true');
   const [minimumElapsed, setMinimumElapsed] = useState(() => isRefreshLoad || Date.now() - startedAtRef.current >= STARTUP_MIN_DISPLAY_MS);
-  const [brandIntroElapsed, setBrandIntroElapsed] = useState(() => Date.now() - startedAtRef.current >= STARTUP_BRAND_INTRO_MS);
+  const [previewReady, setPreviewReady] = useState(false);
+  const [refreshPreviewMinimumElapsed, setRefreshPreviewMinimumElapsed] = useState(false);
   const [networkNotice, setNetworkNotice] = useState(false);
   const [activeScene, setActiveScene] = useState(0);
 
@@ -274,14 +284,24 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
   const currentScene = scenes.length ? scenes[activeScene % scenes.length] : null;
 
   useEffect(() => {
-    const remaining = Math.max(0, startedAtRef.current + STARTUP_BRAND_INTRO_MS - Date.now());
-    const timer = window.setTimeout(() => setBrandIntroElapsed(true), remaining);
+    if (startupDataReady && !currentScene?.imageUrl) setPreviewReady(true);
+  }, [startupDataReady, currentScene?.imageUrl]);
+
+  useEffect(() => {
+    if (!isRefreshLoad || !previewReady) {
+      setRefreshPreviewMinimumElapsed(false);
+      return;
+    }
+    const timer = window.setTimeout(
+      () => setRefreshPreviewMinimumElapsed(true),
+      REFRESH_PREVIEW_MIN_DISPLAY_MS
+    );
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [isRefreshLoad, previewReady]);
 
   useLayoutEffect(() => {
-    if (brandIntroElapsed) document.getElementById('hoc-startup-boot')?.remove();
-  }, [brandIntroElapsed, pageReady, minimumElapsed]);
+    if (previewReady) document.getElementById('hoc-startup-boot')?.remove();
+  }, [previewReady]);
 
   useEffect(() => {
     const updateReady = () => {
@@ -332,8 +352,9 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
     return () => window.clearTimeout(timer);
   }, [pageReady]);
 
-  const visible = brandIntroElapsed && !(pageReady && minimumElapsed);
-  const shouldRenderPreview = !(pageReady && minimumElapsed);
+  const minimumPreviewElapsed = isRefreshLoad ? refreshPreviewMinimumElapsed : minimumElapsed;
+  const visible = previewReady && !(pageReady && minimumPreviewElapsed);
+  const shouldRenderPreview = !pageReady || !minimumPreviewElapsed || !previewReady;
   if (!shouldRenderPreview) return <>{children}</>;
 
   return (
@@ -345,6 +366,7 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
         brandName={settings.hocBrandName}
         networkNotice={networkNotice}
         previewVisible={visible}
+        onPreviewReady={() => setPreviewReady(true)}
       />
     </>
   );
