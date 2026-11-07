@@ -14,6 +14,7 @@ declare global {
 }
 
 const STARTUP_MIN_DISPLAY_MS = 10_000;
+const STARTUP_BRAND_INTRO_MS = 1_500;
 const NETWORK_NOTICE_AFTER_MS = 15_000;
 const MAX_STARTUP_SCENES = 5;
 const MAX_STARTUP_MEDIA_BYTES = 15 * 1024 * 1024;
@@ -151,6 +152,103 @@ const LOOK_STYLE: Record<string, React.CSSProperties> = {
   } as React.CSSProperties
 };
 
+interface StartupPreviewCanvasProps {
+  config?: StartupPreviewConfig;
+  scene: StartupPreviewScene | null;
+  brandName?: string;
+  compact?: boolean;
+  networkNotice?: boolean;
+}
+
+const StartupPreviewCanvas: React.FC<StartupPreviewCanvasProps> = ({
+  config,
+  scene,
+  brandName,
+  compact = false,
+  networkNotice = false
+}) => {
+  const pattern = ANIMATION_PATTERNS.some(item => item.value === config?.animationPattern)
+    ? String(config?.animationPattern)
+    : 'light-beam';
+  const lookPreset = LOOK_STYLE[config?.lookPreset || 'follow-theme']
+    ? (config?.lookPreset || 'follow-theme')
+    : 'follow-theme';
+  const orbitAnimation = ORBIT_ANIMATIONS.some(item => item.value === config?.orbitAnimation)
+    ? String(config?.orbitAnimation)
+    : 'dual-orbit';
+  const backgroundAnimation = BACKGROUND_ANIMATIONS.some(item => item.value === config?.backgroundAnimation)
+    ? String(config?.backgroundAnimation)
+    : 'ambient-glow';
+
+  return (
+    <div
+      className={'hoc-startup-overlay' + (compact ? ' hoc-startup-live-preview' : '')}
+      data-pattern={pattern}
+      data-orbit={orbitAnimation}
+      data-background={backgroundAnimation}
+      data-phase="product"
+      data-look={lookPreset}
+      style={LOOK_STYLE[lookPreset]}
+      role="status"
+      aria-live="polite"
+      aria-label={compact ? 'Live startup preview' : 'HOC Lighting website preview'}
+    >
+      <div className="hoc-startup-atmosphere" aria-hidden="true" />
+      <div className="hoc-startup-content" data-phase="product">
+        <div className="hoc-startup-brand">
+          <DynamicBrandLogo type="hoc" className="hoc-startup-logo" showSubtitle={false} variant="full" />
+        </div>
+        <div className="hoc-startup-product" key={scene?.id || 'startup-default'}>
+          <div className="hoc-startup-product-visual">
+            <div className="hoc-startup-orbit hoc-startup-orbit-outer" aria-hidden="true"><span /></div>
+            <div className="hoc-startup-orbit hoc-startup-orbit-inner" aria-hidden="true"><span /></div>
+            <div className="hoc-startup-media-frame">
+              {scene?.imageUrl ? (
+                isStartupVideo(scene.imageUrl) ? (
+                  <video
+                    className="hoc-startup-product-image"
+                    key={scene.imageUrl}
+                    src={scene.imageUrl}
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    preload={compact ? 'metadata' : 'auto'}
+                    aria-label={scene.title}
+                  />
+                ) : (
+                  <img
+                    className="hoc-startup-product-image"
+                    key={scene.imageUrl}
+                    src={scene.imageUrl}
+                    alt={scene.title}
+                    fetchPriority={compact ? 'auto' : 'high'}
+                  />
+                )
+              ) : (
+                <div className="hoc-startup-light-icon" aria-hidden="true"><Lightbulb /></div>
+              )}
+            </div>
+          </div>
+          <div className="hoc-startup-copy">
+            <div className="hoc-startup-title">{scene?.title || brandName || 'HOC Lighting'}</div>
+            {scene?.description && <div className="hoc-startup-description">{scene.description}</div>}
+          </div>
+        </div>
+        <div className="hoc-startup-indicator" aria-hidden="true">
+          <span /><span /><span />
+        </div>
+      </div>
+      {networkNotice && (
+        <div className="hoc-startup-network-toast" role="alert" aria-live="assertive">
+          <strong>{navigator.onLine ? 'Slow network connection' : 'No internet connection'}</strong>
+          <span>{navigator.onLine ? 'Please check your network connection. The website is still loading.' : 'Waiting for the website connection to return.'}</span>
+        </div>
+      )}
+    </div>
+  );
+};
+
 export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { settings, products } = useCatalogue();
   const startedAtRef = useRef(typeof window !== 'undefined' && Number.isFinite(window.__HOC_STARTUP_STARTED_AT__)
@@ -159,31 +257,25 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
   const isRefreshLoad = typeof window !== 'undefined' && window.__HOC_STARTUP_IS_REFRESH__ === true;
   const [pageReady, setPageReady] = useState(() => typeof document !== 'undefined' && document.documentElement.dataset.hocAppReady === 'true');
   const [minimumElapsed, setMinimumElapsed] = useState(() => isRefreshLoad || Date.now() - startedAtRef.current >= STARTUP_MIN_DISPLAY_MS);
+  const [brandIntroElapsed, setBrandIntroElapsed] = useState(() => Date.now() - startedAtRef.current >= STARTUP_BRAND_INTRO_MS);
   const [networkNotice, setNetworkNotice] = useState(false);
   const [activeScene, setActiveScene] = useState(0);
-  const [showBrandIntro, setShowBrandIntro] = useState(true);
 
   const config = settings.startupPreview;
   const scenes = useMemo(() => resolveScenes(config, products), [config, products]);
-  const pattern = ANIMATION_PATTERNS.some(item => item.value === config?.animationPattern)
-    ? String(config?.animationPattern)
-    : 'light-beam';
-  const lookPreset = LOOK_STYLE[config?.lookPreset || 'follow-theme'] ? (config?.lookPreset || 'follow-theme') : 'follow-theme';
-  const orbitAnimation = ORBIT_ANIMATIONS.some(item => item.value === config?.orbitAnimation)
-    ? String(config?.orbitAnimation)
-    : 'dual-orbit';
-  const backgroundAnimation = BACKGROUND_ANIMATIONS.some(item => item.value === config?.backgroundAnimation)
-    ? String(config?.backgroundAnimation)
-    : 'ambient-glow';
+  const pattern = config?.animationPattern || 'light-beam';
   const currentScene = scenes.length ? scenes[activeScene % scenes.length] : null;
 
   useEffect(() => {
-    const introTimer = window.setTimeout(() => setShowBrandIntro(false), 1250);
-    return () => window.clearTimeout(introTimer);
+    const remaining = Math.max(0, startedAtRef.current + STARTUP_BRAND_INTRO_MS - Date.now());
+    const timer = window.setTimeout(() => {
+      document.getElementById('hoc-startup-boot')?.remove();
+      setBrandIntroElapsed(true);
+    }, remaining);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
-    document.getElementById('hoc-startup-boot')?.remove();
     const updateReady = () => {
       const ready = document.documentElement.dataset.hocAppReady === 'true';
       setPageReady(ready);
@@ -232,82 +324,18 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
     return () => window.clearTimeout(timer);
   }, [pageReady]);
 
-  const visible = !(pageReady && minimumElapsed);
+  const visible = brandIntroElapsed && !(pageReady && minimumElapsed);
   if (!visible) return <>{children}</>;
 
   return (
     <>
       {children}
-      <div
-        className="hoc-startup-overlay"
-        data-pattern={pattern}
-        data-orbit={orbitAnimation}
-        data-background={backgroundAnimation}
-        data-phase={showBrandIntro ? 'brand' : 'product'}
-        data-look={lookPreset}
-        style={LOOK_STYLE[lookPreset]}
-        role="status"
-        aria-live="polite"
-        aria-label="HOC Lighting website preview"
-      >
-        <div className="hoc-startup-atmosphere" aria-hidden="true" />
-        <div className="hoc-startup-content">
-          {showBrandIntro ? (
-            <div className="hoc-startup-brand">
-              <DynamicBrandLogo type="hoc" className="hoc-startup-logo" showSubtitle={false} variant="full" />
-            </div>
-          ) : (
-            <>
-              <div className="hoc-startup-product" key={currentScene?.id || 'startup-default'}>
-                <div className="hoc-startup-product-visual">
-                  <div className="hoc-startup-orbit hoc-startup-orbit-outer" aria-hidden="true"><span /></div>
-                  <div className="hoc-startup-orbit hoc-startup-orbit-inner" aria-hidden="true"><span /></div>
-                  <div className="hoc-startup-media-frame">
-                    {currentScene?.imageUrl ? (
-                      isStartupVideo(currentScene.imageUrl) ? (
-                        <video
-                          className="hoc-startup-product-image"
-                          key={currentScene.imageUrl}
-                          src={currentScene.imageUrl}
-                          autoPlay
-                          loop
-                          muted
-                          playsInline
-                          preload="auto"
-                          aria-label={currentScene.title}
-                        />
-                      ) : (
-                        <img
-                          className="hoc-startup-product-image"
-                          key={currentScene.imageUrl}
-                          src={currentScene.imageUrl}
-                          alt={currentScene.title}
-                          fetchPriority="high"
-                        />
-                      )
-                    ) : (
-                      <div className="hoc-startup-light-icon" aria-hidden="true"><Lightbulb /></div>
-                    )}
-                  </div>
-                </div>
-                <div className="hoc-startup-copy">
-                  <div className="hoc-startup-title">{currentScene?.title || settings.hocBrandName || 'HOC Lighting'}</div>
-                  {currentScene?.description && <div className="hoc-startup-description">{currentScene.description}</div>}
-                </div>
-              </div>
-              <div className="hoc-startup-indicator" aria-hidden="true">
-                <span /><span /><span />
-              </div>
-            </>
-          )}
-        </div>
-        {networkNotice && (
-          <div className="hoc-startup-network-toast" role="alert" aria-live="assertive">
-            <strong>{navigator.onLine ? 'Slow network connection' : 'No internet connection'}</strong>
-            <span>{navigator.onLine ? 'Please check your network connection. The website is still loading.' : 'Waiting for the website connection to return.'}</span>
-          </div>
-        )}
-      </div>
+      <StartupPreviewCanvas
+        config={config}
+        scene={currentScene}
+        brandName={settings.hocBrandName}
+        networkNotice={networkNotice}
+      />
     </>
   );
 };
@@ -330,6 +358,10 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
   const [uploadingSceneId, setUploadingSceneId] = useState('');
   const [message, setMessage] = useState('');
   const draftDirtyRef = useRef(false);
+  const livePreviewScene = useMemo(
+    () => resolveScenes({ ...draft, scenes: draft.scenes }, products)[0] || null,
+    [draft, products]
+  );
 
   useEffect(() => {
     if (!settingsRemoteLoaded || draftDirtyRef.current) return;
@@ -508,6 +540,16 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
             {BACKGROUND_ANIMATIONS.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
           </select>
         </label>
+      </div>
+
+      <div className="space-y-2">
+        <h3 className="text-xs font-bold">Live startup preview</h3>
+        <StartupPreviewCanvas
+          config={draft}
+          scene={livePreviewScene}
+          brandName={settings.hocBrandName}
+          compact
+        />
       </div>
 
       <div className="rounded-2xl border border-current/15 p-3 text-[11px] leading-relaxed opacity-85">
