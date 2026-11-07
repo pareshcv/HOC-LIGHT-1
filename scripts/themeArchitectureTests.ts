@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { contrastRatio, getThemeSemanticTokens, hasThemeAaContrast, resolveThemeScope, THEME_PRESETS } from '../src/theme/themeConfig';
 import { getMobileCircleDaysBadge, getOrderUrgencyInfo } from '../src/utils/urgencyUtils';
@@ -15,6 +16,28 @@ assert.equal(new Set(ids).size, ids.length, 'theme preset IDs must be unique');
 for (const id of originalPresetIds) assert.ok(ids.includes(id), `missing existing preset ${id}`);
 assert.ok(ids.includes('black-gold-master'));
 assert.equal(THEME_PRESETS.find(theme => theme.presetId === 'black-gold-executive')?.name, 'Black & Gold Executive');
+
+const themeCss = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+const providerSource = readFileSync(new URL('../src/theme/ThemeProvider.tsx', import.meta.url), 'utf8');
+for (const token of ['--theme-dropdown-bg', '--theme-dropdown-text', '--theme-dropdown-border', '--theme-dropdown-hover', '--theme-dropdown-selected', '--theme-dropdown-disabled']) {
+  assert.ok(providerSource.includes(token), `Theme Provider must resolve ${token}`);
+}
+assert.match(themeCss, /select\.bg-transparent[\s\S]*?background-color: transparent !important/,
+  'framed native selects should leave the one visible frame to their wrapper');
+assert.match(themeCss, /select option:checked[\s\S]*?--theme-dropdown-selected/,
+  'selected native options must use semantic dropdown colors');
+assert.match(themeCss, /select option:hover:not\(:checked\)[\s\S]*?--theme-dropdown-hover/,
+  'hovered native options must use semantic dropdown colors');
+assert.match(themeCss, /textarea\) \{[\s\S]*?-webkit-text-fill-color: var\(--theme-input-text/,
+  'textarea saved values must follow the input foreground token');
+assert.match(themeCss, /--theme-surface-current: var\(--theme-surface-4/,
+  'deep neutral nested surfaces must resolve their own surface foreground and background');
+assert.match(themeCss, /text-slate-50[\s\S]*?--theme-surface-current-text/,
+  'pale utility text on neutral surfaces must resolve against the nearest surface');
+assert.match(themeCss, /text-slate-300[^\n]*var\(--theme-muted/,
+  'muted text in deeper surfaces must use the nearest surface muted token');
+assert.match(themeCss, /border-slate-200[\s\S]*?--theme-surface-current-border/,
+  'neutral utility borders must use a theme surface border token');
 
 for (const theme of THEME_PRESETS) {
   assert.ok(hasThemeAaContrast(theme), `${theme.presetId} base theme contrast`);

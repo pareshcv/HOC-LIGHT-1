@@ -1,4 +1,4 @@
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const ROOT = process.cwd();
@@ -71,6 +71,7 @@ async function main() {
     '|---|---|---|---|---|---|---|---|', ...rows, ''
   ].join('\n');
   if (process.argv.includes('--write')) {
+    await mkdir(path.dirname(OUTPUT), { recursive: true });
     await writeFile(OUTPUT, report, 'utf8');
     console.log('Wrote docs/HARDCODED_COLOR_AUDIT_REGISTER.md with ' + records.length + ' candidate entries.');
   } else {
