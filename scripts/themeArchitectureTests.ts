@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { contrastRatio, getThemeSemanticTokens, hasThemeAaContrast, resolveThemeScope, THEME_PRESETS } from '../src/theme/themeConfig';
+import { getMobileCircleDaysBadge, getOrderUrgencyInfo } from '../src/utils/urgencyUtils';
+import type { OrderRecord } from '../src/types';
+
+const originalPresetIds = [
+  'hoc-graphite-classic','pearl-grey','cool-silver','steel-graphite','black-titanium',
+  'hoc-amber-charcoal','executive-navy-brass','lacto-copper-graphite','corporate-blue','slate-blue',
+  'midnight-navy','emerald-executive','forest-green','teal-industrial','sandstone-brass',
+  'ivory-champagne','cobalt-executive','burgundy-executive','steel-blue-copper','black-gold-executive'
+];
+const ids = THEME_PRESETS.map(theme => theme.presetId);
+assert.equal(THEME_PRESETS.length, 21, 'the 20 existing presets plus the new preset must be registered');
+assert.equal(new Set(ids).size, ids.length, 'theme preset IDs must be unique');
+for (const id of originalPresetIds) assert.ok(ids.includes(id), `missing existing preset ${id}`);
+assert.ok(ids.includes('black-gold-master'));
+assert.equal(THEME_PRESETS.find(theme => theme.presetId === 'black-gold-executive')?.name, 'Black & Gold Executive');
+
+for (const theme of THEME_PRESETS) {
+  assert.ok(hasThemeAaContrast(theme), `${theme.presetId} base theme contrast`);
+  const semantic = getThemeSemanticTokens(theme);
+  for (const token of [...Object.values(semantic.metrics), ...Object.values(semantic.editedOrders), ...Object.values(semantic.urgency)]) {
+    assert.ok(contrastRatio(token.background, token.foreground) >= 4.5, `${theme.presetId} semantic text contrast`);
+    assert.ok(contrastRatio(token.background, token.border) >= 3, `${theme.presetId} semantic boundary contrast`);
+  }
+  assert.equal(resolveThemeScope(theme, 'factory').presetId, theme.presetId);
+}
+
+const today = new Date(2026, 10, 7, 12);
+const order = (overrides: Partial<OrderRecord> = {}) => ({
+  id:'test', customerId:'c', customerName:'Customer', customerShopName:'Shop', customerMobile:'',
+  salesRepId:'sr', salesRepName:'Rep', referenceId:'ref', items:[], orderStatus:'pending' as const,
+  date:'2026-11-07', time:'12:00', createdAt:'2026-11-07T00:00:00.000Z', ...overrides
+} as OrderRecord);
+assert.equal(getOrderUrgencyInfo(order({ dueDate:'2026-11-07' }), today).remainingDays, 0, 'today boundary');
+assert.equal(getOrderUrgencyInfo(order({ dueDate:'2026-11-08' }), today).remainingDays, 1, 'tomorrow boundary');
+assert.equal(getOrderUrgencyInfo(order({ dueDate:'2026-11-06' }), today).remainingDays, -1, 'overdue boundary');
+const threeDays = order({ dueDate:'2026-11-10' });
+assert.equal(getMobileCircleDaysBadge(threeDays, today).badgeColorClass, 'theme-urgency-approaching');
+const emergency = order({ dueDate:'2026-11-20', emergencyProduction:true });
+assert.equal(getOrderUrgencyInfo(emergency, today).isEmergency, true);
+assert.equal(getMobileCircleDaysBadge(emergency, today).label, 'Emergency', 'emergency must override remaining-days mobile styling');
+assert.equal(getMobileCircleDaysBadge(emergency, today).badgeColorClass, 'theme-urgency-emergency');
+
+console.log('Theme architecture and urgency semantic tests passed.');
