@@ -10,8 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Package source tree
-        run: git ls-files -z src public scripts package.json package-lock.json | tar --null -T - -czf /tmp/hoc-source.tar.gz
+      - name: Package tracked app source
+        run: git ls-files -z src public scripts server package.json package-lock.json index.html tsconfig.json vite.config.ts vite.config.js tailwind.config.js postcss.config.js | tar --null -T - -czf /tmp/hoc-source.tar.gz
       - uses: actions/upload-artifact@v4
         with:
           name: hoc-source-snapshot
