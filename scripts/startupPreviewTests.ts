@@ -9,6 +9,7 @@ const app = read('../src/App.tsx');
 const catalogue = read('../src/context/CatalogueContext.tsx');
 const settings = read('../src/pages/admin/AdminSettingsPage.tsx');
 const types = read('../src/types.ts');
+const uploadServer = read('../server.ts');
 const bootstrap = read('../index.html');
 
 assert.match(preview, /STARTUP_MIN_DISPLAY_MS = 10_000/, 'the preview must be visible for at least ten seconds');
@@ -23,6 +24,20 @@ assert.match(preview, /\/api\/upload/, 'startup scene uploads must use persisten
 assert.doesNotMatch(preview, /Skip Preview/i, 'the startup preview must not expose a skip control');
 assert.match(previewCss, /prefers-reduced-motion/, 'reduced-motion preferences must be respected');
 assert.match(previewCss, /object-fit: contain/, 'product scenes must preserve transparent cutouts without cropping');
+assert.match(preview, /video\/webm/, 'startup scene uploads must allow WebM media');
+assert.match(preview, /accept="\*\/\*"/, 'startup media selection must open a general file browser');
+assert.match(preview, /Browse files/, 'startup scene upload control must invite file browsing');
+assert.match(preview, /image\/gif/, 'startup scene uploads must allow animated GIF media');
+assert.match(preview, /image\/bmp/, 'startup scene uploads must allow BMP images');
+assert.match(preview, /isStartupVideo\(currentScene\.imageUrl\)/, 'WebM startup scenes must render as video');
+assert.match(preview, /autoPlay[\s\S]*loop[\s\S]*muted[\s\S]*playsInline/, 'WebM startup video must autoplay muted and inline');
+assert.match(preview, /15 \* 1024 \* 1024/, 'startup media upload size limit must match the server 15 MB limit');
+assert.match(uploadServer, /data:video\/webm/, 'the upload endpoint must accept WebM data URLs');
+assert.match(uploadServer, /isStartupSceneUpload/, 'startup scene uploads must receive server-side type validation');
+assert.match(uploadServer, /supportedStartupTypes/, 'the upload endpoint must restrict startup media to supported file types');
+assert.match(uploadServer, /image\/gif/, 'the upload endpoint must persist GIF media with a GIF extension');
+assert.match(uploadServer, /image\/bmp/, 'the upload endpoint must persist BMP images with a BMP extension');
+assert.match(uploadServer, /video\/webm/, 'the upload endpoint must persist WebM media with its video MIME type');
 assert.match(previewCss, /hoc-startup-orbit-outer/, 'product scenes must include a theme-accent animated orbit');
 assert.match(previewCss, /hoc-startup-product-float/, 'product cutouts must receive a subtle reveal animation');
 assert.match(previewCss, /max-width: 640px/, 'the startup preview must have a mobile layout');
