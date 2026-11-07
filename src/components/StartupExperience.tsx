@@ -19,11 +19,11 @@ const MAX_STARTUP_SCENES = 5;
 const MAX_STARTUP_MEDIA_BYTES = 15 * 1024 * 1024;
 
 const ANIMATION_PATTERNS = [
-  { value: 'light-beam', label: 'Light beam reveal' },
-  { value: 'studio-reveal', label: 'Studio product reveal' },
-  { value: 'circuit-trace', label: 'Circuit trace' },
-  { value: 'product-crossfade', label: 'Product crossfade' },
-  { value: 'soft-glow', label: 'Soft glow reveal' }
+  { value: 'light-beam', label: 'Light Beam Sweep' },
+  { value: 'studio-reveal', label: 'Studio Product Reveal' },
+  { value: 'circuit-trace', label: 'Circuit Trace' },
+  { value: 'product-crossfade', label: 'Product Crossfade' },
+  { value: 'soft-glow', label: 'HOC Product Sequence' }
 ] as const;
 
 const LOOK_PRESETS = [
@@ -178,11 +178,12 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
   useEffect(() => {
     if (!scenes.length) return;
     setActiveScene(0);
+    const sequenceInterval = pattern === 'soft-glow' ? 1800 : Math.max(1800, Math.floor(STARTUP_MIN_DISPLAY_MS / scenes.length));
     const interval = window.setInterval(() => {
       setActiveScene(index => (index + 1) % scenes.length);
-    }, Math.max(1800, Math.floor(STARTUP_MIN_DISPLAY_MS / scenes.length)));
+    }, sequenceInterval);
     return () => window.clearInterval(interval);
-  }, [scenes.length]);
+  }, [scenes.length, pattern]);
 
   useEffect(() => {
     if (pageReady) {
@@ -225,6 +226,7 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
                 isStartupVideo(currentScene.imageUrl) ? (
                   <video
                     className="hoc-startup-product-image"
+                    key={currentScene.imageUrl}
                     src={currentScene.imageUrl}
                     autoPlay
                     loop
@@ -236,6 +238,7 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
                 ) : (
                   <img
                     className="hoc-startup-product-image"
+                    key={currentScene.imageUrl}
                     src={currentScene.imageUrl}
                     alt={currentScene.title}
                     fetchPriority="high"
@@ -280,9 +283,10 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [uploadingSceneId, setUploadingSceneId] = useState('');
   const [message, setMessage] = useState('');
+  const draftDirtyRef = useRef(false);
 
   useEffect(() => {
-    if (!settingsRemoteLoaded) return;
+    if (!settingsRemoteLoaded || draftDirtyRef.current) return;
     const configured = settings.startupPreview;
     const scenes = configured?.scenes?.length ? configured.scenes : defaultScenes(products);
     setDraft({
@@ -298,12 +302,14 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
   }, [settingsRemoteLoaded, settings.startupPreview, products.length]);
 
   const updateScene = (id: string, patch: Partial<StartupPreviewScene>) => {
+    draftDirtyRef.current = true;
     setDraft(current => ({ ...current, scenes: current.scenes.map(scene => scene.id === id ? { ...scene, ...patch } : scene) }));
     setMessage('');
   };
 
   const addScene = () => {
     if (draft.scenes.length >= MAX_STARTUP_SCENES) return;
+    draftDirtyRef.current = true;
     const id = 'startup-scene-' + Date.now().toString(36);
     const product = activeProducts(products).find(item => item.id === draft.scenes[draft.scenes.length - 1]?.productId) || activeProducts(products)[draft.scenes.length];
     setDraft(current => ({
@@ -319,6 +325,7 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
   };
 
   const removeScene = (id: string) => {
+    draftDirtyRef.current = true;
     setDraft(current => ({ ...current, scenes: current.scenes.filter(scene => scene.id !== id) }));
   };
 
@@ -343,6 +350,7 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
       setMessage('Startup media files must be 15 MB or smaller.');
       return;
     }
+    draftDirtyRef.current = true;
     setUploadingSceneId(sceneId);
     setMessage('');
     try {
@@ -377,6 +385,10 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
   };
 
   const save = async () => {
+    if (uploadingSceneId) {
+      setMessage('Wait for the selected media upload to finish before saving.');
+      return;
+    }
     if (draft.scenes.length < 1) {
       setMessage('Add at least one product scene before saving.');
       return;
@@ -399,6 +411,7 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
           }))
         }
       });
+      draftDirtyRef.current = false;
       setMessage('Startup preview settings saved.');
     } catch (error: any) {
       setMessage(error?.message || 'Startup preview settings could not be saved.');
@@ -414,7 +427,7 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
           <h2 className="text-sm font-black" style={{ color: 'var(--theme-heading, inherit)' }}>Website Startup Preview</h2>
           <p className="mt-1 text-xs opacity-80">Choose the products, copy, animation, and startup appearance shown on every full website load and refresh.</p>
         </div>
-        <button type="button" onClick={save} disabled={saving} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-slate-950 disabled:opacity-60">
+        <button type="button" onClick={save} disabled={saving || Boolean(uploadingSceneId)} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-slate-950 disabled:opacity-60">
           <Save className="h-4 w-4" /> {saving ? 'Saving…' : 'Save Startup Preview'}
         </button>
       </div>
@@ -422,13 +435,13 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="space-y-1.5 text-xs font-semibold">
           <span>Animation pattern</span>
-          <select value={draft.animationPattern} onChange={event => setDraft(current => ({ ...current, animationPattern: event.target.value }))} className="w-full rounded-xl border px-3 py-2.5">
+          <select value={draft.animationPattern} onChange={event => { draftDirtyRef.current = true; setDraft(current => ({ ...current, animationPattern: event.target.value })); }} className="w-full rounded-xl border px-3 py-2.5">
             {ANIMATION_PATTERNS.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
           </select>
         </label>
         <label className="space-y-1.5 text-xs font-semibold">
           <span>Startup color style</span>
-          <select value={draft.lookPreset} onChange={event => setDraft(current => ({ ...current, lookPreset: event.target.value }))} className="w-full rounded-xl border px-3 py-2.5">
+          <select value={draft.lookPreset} onChange={event => { draftDirtyRef.current = true; setDraft(current => ({ ...current, lookPreset: event.target.value })); }} className="w-full rounded-xl border px-3 py-2.5">
             {LOOK_PRESETS.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
           </select>
         </label>
@@ -473,14 +486,14 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
               <div className="flex items-center gap-3 sm:flex-col">
                 <div className="grid h-20 w-24 shrink-0 place-items-center overflow-hidden rounded-xl border bg-white/20">
                   {imageUrl ? (isStartupVideo(imageUrl)
-                    ? <video src={imageUrl} className="h-full w-full object-contain" autoPlay loop muted playsInline preload="metadata" aria-label={'Scene ' + String(index + 1) + ' video preview'} />
-                    : <img src={imageUrl} alt="" className="h-full w-full object-contain" />)
+                    ? <video key={imageUrl} src={imageUrl} className="h-full w-full object-contain" autoPlay loop muted playsInline preload="metadata" aria-label={'Scene ' + String(index + 1) + ' video preview'} />
+                    : <img key={imageUrl} src={imageUrl} alt="" className="h-full w-full object-contain" />)
                     : <Lightbulb className="h-8 w-8 opacity-60" />}
                 </div>
                 <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-current/30 px-3 py-2 text-[11px] font-semibold">
                   <Upload className="h-4 w-4" />
                   {uploadingSceneId === scene.id ? 'Uploading…' : 'Browse files'}
-                  <input type="file" accept="*/*" className="hidden" disabled={uploadingSceneId === scene.id} onChange={event => { void uploadSceneImage(scene.id, event.target.files?.[0]); event.target.value = ''; }} />
+                  <input type="file" accept="*/*" className="hidden" disabled={Boolean(uploadingSceneId)} onChange={event => { void uploadSceneImage(scene.id, event.target.files?.[0]); event.target.value = ''; }} />
                 </label>
               </div>
             </div>

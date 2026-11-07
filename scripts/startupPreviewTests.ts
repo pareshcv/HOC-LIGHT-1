@@ -27,6 +27,10 @@ assert.match(previewCss, /object-fit: contain/, 'product scenes must preserve tr
 assert.match(preview, /video\/webm/, 'startup scene uploads must allow WebM media');
 assert.match(preview, /accept="\*\/\*"/, 'startup media selection must open a general file browser');
 assert.match(preview, /Browse files/, 'startup scene upload control must invite file browsing');
+assert.match(preview, /draftDirtyRef\.current\) return/, 'remote settings hydration must not overwrite an edited or uploading draft');
+assert.match(preview, /Wait for the selected media upload to finish before saving/, 'settings cannot save a previous scene while replacement media is uploading');
+assert.match(preview, /disabled=\{saving \|\| Boolean\(uploadingSceneId\)\}/, 'save must remain disabled during scene media uploads');
+assert.match(preview, /disabled=\{Boolean\(uploadingSceneId\)\}/, 'scene uploads must be serialized to prevent overlapping stale state');
 assert.match(preview, /image\/gif/, 'startup scene uploads must allow animated GIF media');
 assert.match(preview, /image\/bmp/, 'startup scene uploads must allow BMP images');
 assert.match(preview, /isStartupVideo\(currentScene\.imageUrl\)/, 'WebM startup scenes must render as video');
@@ -40,6 +44,12 @@ assert.match(uploadServer, /image\/bmp/, 'the upload endpoint must persist BMP i
 assert.match(uploadServer, /video\/webm/, 'the upload endpoint must persist WebM media with its video MIME type');
 assert.match(previewCss, /hoc-startup-orbit-outer/, 'product scenes must include a theme-accent animated orbit');
 assert.match(previewCss, /hoc-startup-product-float/, 'product cutouts must receive a subtle reveal animation');
+for (const pattern of ['light-beam', 'studio-reveal', 'circuit-trace', 'product-crossfade', 'soft-glow']) {
+  assert.match(previewCss, new RegExp('data-pattern="' + pattern + '"'), pattern + ' must have a dedicated visual treatment');
+}
+assert.match(previewCss, /hoc-startup-image-crossfade/, 'product crossfade must visibly transition the product media');
+assert.match(previewCss, /hoc-startup-sequence/, 'HOC Product Sequence must animate distinct scenes as a montage');
+assert.match(preview, /pattern === 'soft-glow' \? 1800/, 'HOC Product Sequence must cycle scenes at montage pacing');
 assert.match(previewCss, /max-width: 640px/, 'the startup preview must have a mobile layout');
 assert.match(pullRefresh, /HOLD_TO_REFRESH_MS = 2000/, 'pull-to-refresh must require a two-second hold');
 assert.match(pullRefresh, /holdProgressIntervalRef/, 'the pull indicator must update its progress during the hold');
