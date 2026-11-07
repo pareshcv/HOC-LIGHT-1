@@ -27,9 +27,13 @@ assert.match(previewCss, /object-fit: contain/, 'product scenes must preserve tr
 assert.match(preview, /video\/webm/, 'startup scene uploads must allow WebM media');
 assert.match(preview, /accept="\*\/\*"/, 'startup media selection must open a general file browser');
 assert.match(preview, /Browse files/, 'startup scene upload control must invite file browsing');
-assert.match(preview, /STARTUP_BRAND_INTRO_MS = 1_500/, 'the static HOC icon intro must last exactly 1.5 seconds');
-assert.match(preview, /setBrandIntroElapsed\(true\)/, 'the product preview must begin when the single icon intro ends');
-assert.match(preview, /brandIntroElapsed && !\(pageReady && minimumElapsed\)/, 'the startup preview must wait for the icon intro and retain existing load timing');
+assert.match(preview, /REFRESH_PREVIEW_MIN_DISPLAY_MS = 1_000/, 'refresh must show the ready product preview briefly before the loaded page replaces it');
+assert.match(preview, /onLoadedData=\{onPreviewReady\}/, 'video preview must signal when its first frame is ready');
+assert.match(preview, /onLoad=\{onPreviewReady\}/, 'image preview must signal when its image is ready');
+assert.match(preview, /if \(startupDataReady && !currentScene\?\.imageUrl\) setPreviewReady\(true\)/, 'a fallback preview must be ready once startup data has loaded');
+assert.match(preview, /if \(previewReady\) document\.getElementById\('hoc-startup-boot'\)\?\.remove\(\)/, 'the boot mark must remain until the preview is committed');
+assert.match(preview, /previewReady && !\(pageReady && minimumPreviewElapsed\)/, 'the preview must become visible as soon as media readiness is signaled');
+assert.match(preview, /minimumElapsed && previewDisplayMinimumElapsed/, 'initial and refreshed previews must remain visible briefly after media readiness');
 assert.match(preview, /className="hoc-startup-content" data-phase="product"/, 'the product preview canvas must use the product phase after the icon intro');
 assert.match(preview, /Live startup preview/, 'Admin must include an inline live preview panel');
 assert.match(preview, /compact\s*\/>/, 'Admin live preview must reuse the compact startup preview canvas');
@@ -53,10 +57,10 @@ assert.match(uploadServer, /image\/gif/, 'the upload endpoint must persist GIF m
 assert.match(uploadServer, /image\/bmp/, 'the upload endpoint must persist BMP images with a BMP extension');
 assert.match(uploadServer, /video\/webm/, 'the upload endpoint must persist WebM media with its video MIME type');
 assert.match(previewCss, /hoc-startup-orbit-outer/, 'product scenes must include a theme-accent animated orbit');
-assert.match(previewCss, /width: 120%/, 'the product orbit should be scaled down from the prior oversized version');
+assert.match(previewCss, /width: 88%/, 'the outer product orbit should be scaled down for a tighter product composition');
 assert.match(previewCss, /hoc-startup-live-preview/, 'the shared preview canvas must have an inline Admin layout');
 assert.match(previewCss, /hoc-startup-media-frame/, 'all uploaded media must sit inside a fixed product frame');
-for (const orbit of ['dual-orbit', 'clockwise', 'counter-clockwise', 'pulse-rings', 'comet-trail', 'radar-sweep', 'halo-pulse', 'dotted-orbit']) {
+for (const orbit of ['dual-orbit', 'clockwise', 'counter-clockwise', 'pulse-rings', 'comet-trail', 'radar-sweep', 'halo-pulse', 'dotted-orbit', 'sunburst', 'fireworks', 'crackle', 'radial-ripple']) {
   assert.match(preview, new RegExp("value: '" + orbit + "'"), orbit + ' must be selectable in Admin');
   assert.match(previewCss, new RegExp('data-orbit="' + orbit + '"'), orbit + ' must have a distinct orbit treatment');
 }
