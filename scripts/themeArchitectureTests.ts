@@ -19,6 +19,50 @@ assert.equal(THEME_PRESETS.find(theme => theme.presetId === 'black-gold-executiv
 
 const themeCss = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
 const providerSource = readFileSync(new URL('../src/theme/ThemeProvider.tsx', import.meta.url), 'utf8');
+const pipelineSource = readFileSync(new URL('../src/components/dashboard/PipelineDistributionCards.tsx', import.meta.url), 'utf8');
+const accountingSource = readFileSync(new URL('../src/pages/AccountingDashboardPage.tsx', import.meta.url), 'utf8');
+const itemMatrixSource = readFileSync(new URL('../src/components/dashboard/OrderItemMatrixTable.tsx', import.meta.url), 'utf8');
+const productEditorSource = readFileSync(new URL('../src/pages/admin/AdminProductsPage.tsx', import.meta.url), 'utf8');
+const adminSettingsSource = readFileSync(new URL('../src/pages/admin/AdminSettingsPage.tsx', import.meta.url), 'utf8');
+const historyCleanerSource = readFileSync(new URL('../src/components/admin/AdminHistoryCleanerTab.tsx', import.meta.url), 'utf8');
+assert.match(itemMatrixSource, /<tr data-theme-metric="total"[^>]*>[\s\S]*?Total Quantities Summary:/,
+  'the shared Item Matrix totals row must use the semantic theme metric token');
+assert.match(themeCss, /\[data-theme-metric="total"\] \{[^}]*--theme-metric-total-bg/,
+  'the Item Matrix totals row must resolve to the selected theme metric colors');
+assert.match(themeCss, /\.theme-toggle-card\[data-theme-toggle-selected="true"\] \{[^}]*--theme-button-menu/,
+  'selected product visibility toggles must use the selected theme accent tokens');
+assert.equal((productEditorSource.match(/data-theme-toggle-selected=\{/g) || []).length, 13,
+  'the ten visibility toggles and three manufacturing choices must expose their existing selection state to theme styling');
+assert.match(adminSettingsSource, /data-theme-surface-level="3" className="theme-token-surface p-4 rounded-2xl bg-amber-50\/70/,
+  'Company Operating Timings must use a theme-aware surface');
+assert.match(adminSettingsSource, /data-theme-surface-level="2" className="theme-token-surface p-5 sm:p-6 rounded-3xl bg-amber-50\/60/,
+  'Homepage visibility settings must use a theme-aware surface');
+assert.equal((historyCleanerSource.match(/data-theme-toggle-selected={targetCategories\./g) || []).length, 4,
+  'all selectable History Cleaner category cards must expose their selected state to theme styling');
+assert.match(themeCss, /\.history-cleaner-category-card\[data-theme-toggle-selected="true"\] \{[^}]*--theme-button-menu/,
+  'selected History Cleaner cards must use the current theme accent and readable foreground');
+
+assert.match(themeCss, /\.pipeline-stage-count-badge \{[\s\S]*?border-radius:9999px;[\s\S]*?--theme-input-text/);
+assert.match(themeCss, /\.pipeline-stage-card\[aria-pressed="true"\] \.pipeline-stage-count-badge \{[\s\S]*?--theme-input-text/,
+  'selected main-stage counts must keep a contrasting input-token foreground');
+assert.match(pipelineSource, /desktopBadgeLayout \? 'pipeline-stage-count-badge' : ''/,
+  'the Accounting main-stage count badges must use the shared semantic badge class');
+const pcbHistoryStart = accountingSource.indexOf('PCB Mounting Usage Journal History');
+const pcbHistoryEnd = accountingSource.indexOf("(activeNavTab === 'jv_history'", pcbHistoryStart);
+assert.ok(pcbHistoryStart >= 0 && pcbHistoryEnd > pcbHistoryStart, 'PCB journal history section must be present');
+const pcbHistoryMarkup = accountingSource.slice(pcbHistoryStart, pcbHistoryEnd);
+assert.match(pcbHistoryMarkup, /text-slate-900/);
+assert.match(pcbHistoryMarkup, /text-slate-600/);
+assert.doesNotMatch(pcbHistoryMarkup, /text-violet-|text-purple-|border-violet-/,
+  'PCB journal history must not use fixed violet foregrounds or borders');
+assert.match(accountingSource, /pcb-journal-theme-text/, 'PCB voucher identifiers must use theme-aware foreground tokens');
+assert.match(accountingSource, /pcb-journal-theme-badge/, 'PCB journal badges must use theme-aware surface and foreground tokens');
+assert.match(themeCss, /\.pcb-journal-theme-badge \{[\s\S]*?--theme-surface-3[\s\S]*?--theme-heading/, 'PCB journal badges must use active-theme surface and heading tokens');
+assert.match(themeCss, /\.pcb-journal-theme-outline \{[\s\S]*?--theme-card-border-color/, 'PCB journal outlines must use the active theme border token');
+assert.doesNotMatch(accountingSource, /text-violet-950[^\\n]*\\{journal\\.sourceVoucherNo\\}/,
+  'PCB voucher identifiers must not retain fixed violet text');
+
+
 for (const token of ['--theme-dropdown-bg', '--theme-dropdown-text', '--theme-dropdown-border', '--theme-dropdown-hover', '--theme-dropdown-selected', '--theme-dropdown-disabled']) {
   assert.ok(providerSource.includes(token), `Theme Provider must resolve ${token}`);
 }

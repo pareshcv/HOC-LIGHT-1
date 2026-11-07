@@ -425,11 +425,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
               {/* Category 1: Completed Orders */}
               <div 
                 onClick={() => toggleCategory('orders')}
-                className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${
-                  targetCategories.orders 
-                    ? 'border-indigo-600 bg-indigo-50/40 text-slate-900' 
-                    : 'border-slate-200 bg-slate-50/30 text-slate-400'
-                }`}
+                data-theme-toggle-selected={targetCategories.orders} className="history-cleaner-category-card p-4 rounded-xl border-2 cursor-pointer transition-all"
               >
                 <div className="flex items-center justify-between mb-1.5">
                   <div className="flex items-center gap-2">
@@ -455,11 +451,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
               <div 
                 onClick={() => toggleCategory('inquiries')}
                 aria-disabled="true"
-                className={`p-4 rounded-xl border-2 cursor-not-allowed transition-all ${
-                  targetCategories.inquiries 
-                    ? 'border-indigo-600 bg-indigo-50/40 text-slate-900' 
-                    : 'border-slate-200 bg-slate-50/30 text-slate-400'
-                }`}
+                data-theme-toggle-selected={targetCategories.inquiries} className="history-cleaner-category-card p-4 rounded-xl border-2 cursor-not-allowed transition-all"
               >
                 <div className="flex items-center justify-between mb-1.5">
                   <div className="flex items-center gap-2">
@@ -485,11 +477,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
               {/* Category 3: Audit Logs */}
               <div 
                 onClick={() => toggleCategory('auditLogs')}
-                className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${
-                  targetCategories.auditLogs 
-                    ? 'border-indigo-600 bg-indigo-50/40 text-slate-900' 
-                    : 'border-slate-200 bg-slate-50/30 text-slate-400'
-                }`}
+                data-theme-toggle-selected={targetCategories.auditLogs} className="history-cleaner-category-card p-4 rounded-xl border-2 cursor-pointer transition-all"
               >
                 <div className="flex items-center justify-between mb-1.5">
                   <div className="flex items-center gap-2">
@@ -514,11 +502,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
               {/* Category 4: Alerts & Notifications */}
               <div 
                 onClick={() => toggleCategory('notifications')}
-                className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${
-                  targetCategories.notifications 
-                    ? 'border-indigo-600 bg-indigo-50/40 text-slate-900' 
-                    : 'border-slate-200 bg-slate-50/30 text-slate-400'
-                }`}
+                data-theme-toggle-selected={targetCategories.notifications} className="history-cleaner-category-card p-4 rounded-xl border-2 cursor-pointer transition-all"
               >
                 <div className="flex items-center justify-between mb-1.5">
                   <div className="flex items-center gap-2">
@@ -542,7 +526,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
             </div>
 
             {/* Strict Protection Option */}
-            <div className="mt-4 p-3.5 bg-amber-50/80 rounded-xl border border-amber-300 flex items-start gap-3">
+            <div data-theme-surface-level="3" className="theme-token-surface mt-4 p-3.5 bg-amber-50/80 rounded-xl border border-amber-300 flex items-start gap-3">
               <ShieldCheck className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
               <div className="flex-1">
                 <label className="flex items-center gap-2 cursor-pointer font-bold text-xs text-amber-950">

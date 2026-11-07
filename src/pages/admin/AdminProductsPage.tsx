@@ -933,7 +933,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
               {/* DUAL MANUFACTURING DIVISION & SKD / HOUSING ARCHITECTURE       */}
               {/* (Lacto Enterprise Surat SKD & Housing vs HOC Finished Light)   */}
               {/* ============================================================== */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 text-white border border-slate-800 space-y-4 shadow-md" id="admin-skd-architecture-section">
+              <div data-theme-surface-level="2" className="theme-token-surface p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 text-white border border-slate-800 space-y-4 shadow-md" id="admin-skd-architecture-section">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-800">
                   <div className="flex items-center gap-2.5">
                     <div className="p-1.5 rounded-xl bg-amber-500 text-slate-950 font-black shadow-xs">
@@ -966,11 +966,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                       <button
                         type="button"
                         onClick={() => setFormData({ ...formData, division: 'both' })}
-                        className={`p-2.5 rounded-lg text-left border transition-all cursor-pointer ${
-                          (formData.division === 'both' || !formData.division)
-                            ? 'bg-amber-500/20 border-amber-500 text-white font-bold'
-                            : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-slate-200'
-                        }`}
+                        data-theme-toggle-selected={(formData.division === 'both' || !formData.division)} className={`theme-toggle-card p-2.5 rounded-lg text-left border transition-all cursor-pointer ${(formData.division === 'both' || !formData.division) ? 'font-bold' : ''}`}
                       >
                         <div className="text-xs font-black">Both Divisions (Default)</div>
                         <div className="text-[10px] text-slate-400 mt-0.5">Available in Finished &amp; SKD/Housing</div>
@@ -979,11 +975,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                       <button
                         type="button"
                         onClick={() => setFormData({ ...formData, division: 'finished' })}
-                        className={`p-2.5 rounded-lg text-left border transition-all cursor-pointer ${
-                          formData.division === 'finished'
-                            ? 'bg-blue-600/30 border-blue-500 text-white font-bold'
-                            : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-slate-200'
-                        }`}
+                        data-theme-toggle-selected={formData.division === 'finished'} className={`theme-toggle-card p-2.5 rounded-lg text-left border transition-all cursor-pointer ${formData.division === 'finished' ? 'font-bold' : ''}`}
                       >
                         <div className="text-xs font-black">HOC Light Only</div>
                         <div className="text-[10px] text-slate-400 mt-0.5">Finished Luminaire Only</div>
@@ -992,11 +984,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                       <button
                         type="button"
                         onClick={() => setFormData({ ...formData, division: 'skd' })}
-                        className={`p-2.5 rounded-lg text-left border transition-all cursor-pointer ${
-                          formData.division === 'skd'
-                            ? 'bg-amber-500/30 border-amber-500 text-white font-bold'
-                            : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-slate-200'
-                        }`}
+                        data-theme-toggle-selected={formData.division === 'skd'} className={`theme-toggle-card p-2.5 rounded-lg text-left border transition-all cursor-pointer ${formData.division === 'skd' ? 'font-bold' : ''}`}
                       >
                         <div className="text-xs font-black">Lacto Enterprise Only</div>
                         <div className="text-[10px] text-slate-400 mt-0.5">Raw SKD / Housing Only</div>
@@ -1131,7 +1119,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
               </div>
 
               {/* B2B Product Variant Management Section (Shape, Body Color, Reflector, Wattage, CCT, Driver) */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-amber-50/70 border-2 border-amber-300/80 space-y-4 shadow-2xs">
+              <div data-theme-surface-level="2" className="theme-token-surface p-4 sm:p-5 rounded-2xl bg-amber-50/70 border-2 border-amber-300/80 space-y-4 shadow-2xs">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-amber-200">
                   <div className="flex items-center gap-2">
                     <div className="p-1.5 rounded-xl bg-amber-500 text-slate-950 font-black shadow-xs">
@@ -1517,7 +1505,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                 </div>
 
                 {/* Live Customer Preview Box */}
-                <div className="p-3.5 bg-slate-900 text-slate-200 rounded-xl space-y-2 text-[11px]">
+                <div data-theme-surface-level="3" className="theme-token-surface p-3.5 bg-slate-900 text-slate-200 rounded-xl space-y-2 text-[11px]">
                   <div className="flex items-center justify-between text-amber-400 font-bold uppercase tracking-wider text-[10px]">
                     <span className="flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5" />
@@ -1653,7 +1641,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
               </div>
 
               {/* Product Full Page Description & Display Settings Section */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-slate-50/90 border-2 border-slate-300 space-y-5 shadow-xs" id="product-page-description-settings">
+              <div data-theme-surface-level="2" className="theme-token-surface p-4 sm:p-5 rounded-2xl bg-slate-50/90 border-2 border-slate-300 space-y-5 shadow-xs" id="product-page-description-settings">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200">
                   <div className="flex items-center gap-2.5">
                     <div className="p-1.5 rounded-xl bg-blue-600 text-white font-black shadow-xs">
@@ -1800,11 +1788,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 text-xs">
                     {/* WhatsApp Button */}
-                    <label className={`p-2.5 rounded-lg border flex items-center justify-between cursor-pointer transition-colors ${
-                      formData.showWhatsAppButton !== false
-                        ? 'bg-emerald-50/60 border-emerald-300 text-emerald-950 font-bold'
-                        : 'bg-slate-50 border-slate-200 text-slate-400'
-                    }`}>
+                    <label data-theme-toggle-selected={formData.showWhatsAppButton !== false} className={`theme-toggle-card p-2.5 rounded-lg border flex items-center justify-between cursor-pointer transition-colors ${formData.showWhatsAppButton !== false ? 'font-bold' : ''}`}>
                       <div className="flex items-center gap-2">
                         <input
                           type="checkbox"
@@ -1818,11 +1802,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                     </label>
 
                     {/* Direct Call Button */}
-                    <label className={`p-2.5 rounded-lg border flex items-center justify-between cursor-pointer transition-colors ${
-                      formData.showDirectPhoneButton !== false
-                        ? 'bg-blue-50/60 border-blue-300 text-blue-950 font-bold'
-                        : 'bg-slate-50 border-slate-200 text-slate-400'
-                    }`}>
+                    <label data-theme-toggle-selected={formData.showDirectPhoneButton !== false} className={`theme-toggle-card p-2.5 rounded-lg border flex items-center justify-between cursor-pointer transition-colors ${formData.showDirectPhoneButton !== false ? 'font-bold' : ''}`}>
                       <div className="flex items-center gap-2">
                         <input
                           type="checkbox"
@@ -1836,11 +1816,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                     </label>
 
                     {/* Web Quote Button */}
-                    <label className={`p-2.5 rounded-lg border flex items-center justify-between cursor-pointer transition-colors ${
-                      formData.showEmailQuoteButton !== false
-                        ? 'bg-amber-50/60 border-amber-300 text-amber-950 font-bold'
-                        : 'bg-slate-50 border-slate-200 text-slate-400'
-                    }`}>
+                    <label data-theme-toggle-selected={formData.showEmailQuoteButton !== false} className={`theme-toggle-card p-2.5 rounded-lg border flex items-center justify-between cursor-pointer transition-colors ${formData.showEmailQuoteButton !== false ? 'font-bold' : ''}`}>
                       <div className="flex items-center gap-2">
                         <input
                           type="checkbox"
@@ -1854,11 +1830,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                     </label>
 
                     {/* Variants Table */}
-                    <label className={`p-2.5 rounded-lg border flex items-center justify-between cursor-pointer transition-colors ${
-                      formData.showVariantsTable !== false
-                        ? 'bg-indigo-50/60 border-indigo-300 text-indigo-950 font-bold'
-                        : 'bg-slate-50 border-slate-200 text-slate-400'
-                    }`}>
+                    <label data-theme-toggle-selected={formData.showVariantsTable !== false} className={`theme-toggle-card p-2.5 rounded-lg border flex items-center justify-between cursor-pointer transition-colors ${formData.showVariantsTable !== false ? 'font-bold' : ''}`}>
                       <div className="flex items-center gap-2">
                         <input
                           type="checkbox"
@@ -1872,11 +1844,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                     </label>
 
                     {/* Technical Specs Table */}
-                    <label className={`p-2.5 rounded-lg border flex items-center justify-between cursor-pointer transition-colors ${
-                      formData.showTechSpecsTable !== false
-                        ? 'bg-purple-50/60 border-purple-300 text-purple-950 font-bold'
-                        : 'bg-slate-50 border-slate-200 text-slate-400'
-                    }`}>
+                    <label data-theme-toggle-selected={formData.showTechSpecsTable !== false} className={`theme-toggle-card p-2.5 rounded-lg border flex items-center justify-between cursor-pointer transition-colors ${formData.showTechSpecsTable !== false ? 'font-bold' : ''}`}>
                       <div className="flex items-center gap-2">
                         <input
                           type="checkbox"
@@ -1890,11 +1858,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                     </label>
 
                     {/* Quality Highlights Cards */}
-                    <label className={`p-2.5 rounded-lg border flex items-center justify-between cursor-pointer transition-colors ${
-                      formData.showHighlightsCards !== false
-                        ? 'bg-cyan-50/60 border-cyan-300 text-cyan-950 font-bold'
-                        : 'bg-slate-50 border-slate-200 text-slate-400'
-                    }`}>
+                    <label data-theme-toggle-selected={formData.showHighlightsCards !== false} className={`theme-toggle-card p-2.5 rounded-lg border flex items-center justify-between cursor-pointer transition-colors ${formData.showHighlightsCards !== false ? 'font-bold' : ''}`}>
                       <div className="flex items-center gap-2">
                         <input
                           type="checkbox"
@@ -1908,11 +1872,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                     </label>
 
                     {/* Variant Customizer Box */}
-                    <label className={`p-2.5 rounded-lg border flex items-center justify-between cursor-pointer transition-colors ${
-                      formData.showVariantCustomizer !== false
-                        ? 'bg-amber-50/60 border-amber-300 text-amber-950 font-bold'
-                        : 'bg-slate-50 border-slate-200 text-slate-400'
-                    }`}>
+                    <label data-theme-toggle-selected={formData.showVariantCustomizer !== false} className={`theme-toggle-card p-2.5 rounded-lg border flex items-center justify-between cursor-pointer transition-colors ${formData.showVariantCustomizer !== false ? 'font-bold' : ''}`}>
                       <div className="flex items-center gap-2">
                         <input
                           type="checkbox"
@@ -1926,11 +1886,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                     </label>
 
                     {/* Quantity Selector */}
-                    <label className={`p-2.5 rounded-lg border flex items-center justify-between cursor-pointer transition-colors ${
-                      formData.showQuantitySelector !== false
-                        ? 'bg-emerald-50/60 border-emerald-300 text-emerald-950 font-bold'
-                        : 'bg-slate-50 border-slate-200 text-slate-400'
-                    }`}>
+                    <label data-theme-toggle-selected={formData.showQuantitySelector !== false} className={`theme-toggle-card p-2.5 rounded-lg border flex items-center justify-between cursor-pointer transition-colors ${formData.showQuantitySelector !== false ? 'font-bold' : ''}`}>
                       <div className="flex items-center gap-2">
                         <input
                           type="checkbox"
@@ -1944,11 +1900,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                     </label>
 
                     {/* SKD / OEM Banner */}
-                    <label className={`p-2.5 rounded-lg border flex items-center justify-between cursor-pointer transition-colors ${
-                      formData.showSkdNotice !== false
-                        ? 'bg-slate-800 border-slate-700 text-white font-bold'
-                        : 'bg-slate-50 border-slate-200 text-slate-400'
-                    }`}>
+                    <label data-theme-toggle-selected={formData.showSkdNotice !== false} className={`theme-toggle-card p-2.5 rounded-lg border flex items-center justify-between cursor-pointer transition-colors ${formData.showSkdNotice !== false ? 'font-bold' : ''}`}>
                       <div className="flex items-center gap-2">
                         <input
                           type="checkbox"
@@ -1962,11 +1914,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                     </label>
 
                     {/* Related Products */}
-                    <label className={`p-2.5 rounded-lg border flex items-center justify-between cursor-pointer transition-colors ${
-                      formData.showRelatedProducts !== false
-                        ? 'bg-indigo-50/60 border-indigo-300 text-indigo-950 font-bold'
-                        : 'bg-slate-50 border-slate-200 text-slate-400'
-                    }`}>
+                    <label data-theme-toggle-selected={formData.showRelatedProducts !== false} className={`theme-toggle-card p-2.5 rounded-lg border flex items-center justify-between cursor-pointer transition-colors ${formData.showRelatedProducts !== false ? 'font-bold' : ''}`}>
                       <div className="flex items-center gap-2">
                         <input
                           type="checkbox"
@@ -1982,7 +1930,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                 </div>
 
                 {/* 4B. The Two Highlight Panels Under Product Photo */}
-                <div className="bg-white p-4 rounded-xl border border-cyan-200 bg-gradient-to-br from-cyan-50/20 to-white space-y-4">
+                <div data-theme-surface-level="3" className="theme-token-surface bg-white p-4 rounded-xl border border-cyan-200 bg-gradient-to-br from-cyan-50/20 to-white space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
                       <span className="font-bold text-slate-900 text-xs block">

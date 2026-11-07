@@ -523,13 +523,27 @@ button, a, input, select, textarea {
 }
 
 
+.pcb-journal-theme-text {
+  color:var(--theme-heading,var(--theme-input-text,#172033)) !important;
+}
+.pcb-journal-theme-badge {
+  background-color:var(--theme-surface-3,var(--theme-input,#f8fafc)) !important;
+  color:var(--theme-heading,var(--theme-input-text,#172033)) !important;
+  border-color:var(--theme-card-border-color,#cbd5e1) !important;
+}
+.pcb-journal-theme-outline {
+  border-color:var(--theme-card-border-color,#cbd5e1) !important;
+}
+
 .pipeline-stage-count-badge {
   display:inline-flex;
   align-items:center;
   justify-content:center;
-  background-color:var(--theme-surface-1,#f8fafc) !important;
-  color:var(--theme-surface-text-1,#172033) !important;
-  box-shadow:inset 0 0 0 1px var(--theme-card-border-color,#cbd5e1);
+  border-radius:9999px;
+  padding:0.25em 0.65em;
+  background-color:var(--theme-input,#f8fafc) !important;
+  color:var(--theme-input-text,#172033) !important;
+  box-shadow:inset 0 0 0 1px var(--theme-input-border,var(--theme-card-border-color,#cbd5e1));
 }
 
 
@@ -629,6 +643,11 @@ button[data-theme-button="warning"] { border-color:var(--theme-accent,#b8750b); 
 .pipeline-stage-card[aria-pressed="true"] .pipeline-stage-label,
 .pipeline-stage-card[aria-pressed="true"] .pipeline-stage-count {
   color:var(--theme-button-menu-text,#211a0b) !important;
+}
+.pipeline-stage-card[aria-pressed="true"] .pipeline-stage-count-badge {
+  background-color:var(--theme-input,#f8fafc) !important;
+  color:var(--theme-input-text,#172033) !important;
+  box-shadow:inset 0 0 0 1px var(--theme-input-border,var(--theme-card-border-color,#cbd5e1));
 }
 [data-accounting-sort-control] {
   background:color-mix(in srgb,var(--theme-button-menu,#d99112) 12%,var(--theme-surface-2,#fff)) !important;
@@ -861,3 +880,126 @@ select:disabled, input:disabled:not([type="checkbox"]):not([type="radio"]), text
 :where(h1,h2,h3,h4,h5,h6):is([class*="text-blue-"],[class*="text-sky-"],[class*="text-indigo-"],[class*="text-cyan-"]):not([class*="bg-"]):not([data-theme-foreground="fixed"]) {
   color: var(--theme-heading, #172033) !important;
 }
+
+
+/* Screenshot-audit follow-up: selected-theme surfaces for settings and product editor cards.
+   These hooks change color only; existing spacing and geometry stay in the component markup. */
+.theme-token-surface {
+  background-color:var(--theme-surface-current,var(--theme-surface-3,#f1f5f9)) !important;
+  background-image:none !important;
+  color:var(--theme-surface-current-text,var(--theme-surface-text-3,#172033)) !important;
+  border-color:var(--theme-surface-current-border,var(--theme-surface-border-3,#cbd5e1)) !important;
+}
+.theme-token-surface > :where(div,span,p) { color:inherit; }
+#company-identity-settings .theme-token-surface > span,
+#homepage-text-settings .theme-token-surface > span {
+  color:var(--theme-heading,var(--theme-surface-current-text,#172033)) !important;
+}
+.theme-toggle-card {
+  background-color:var(--theme-surface-3,#f1f5f9) !important;
+  color:var(--theme-surface-text-3,#172033) !important;
+  border-color:var(--theme-surface-border-3,#cbd5e1) !important;
+}
+.theme-toggle-card[data-theme-toggle-selected="true"] {
+  background-color:var(--theme-button-menu,#d99112) !important;
+  color:var(--theme-button-menu-text,#211a0b) !important;
+  border-color:var(--theme-button-menu,#d99112) !important;
+}
+
+.theme-toggle-card[data-theme-toggle-selected="true"] [class*="text-slate-"] {
+  color:var(--theme-button-menu-text,#211a0b) !important;
+}
+#admin-skd-architecture-section :is(
+  div[class~="bg-slate-800/80"],
+  label[class~="bg-slate-800/80"],
+  div[class~="bg-slate-800"],
+  div[class~="bg-slate-900"],
+  div[class~="bg-slate-900/60"],
+  div[class~="bg-slate-950"]
+) {
+  --theme-surface-current-text:var(--theme-surface-text-3,#172033);
+  background-color:var(--theme-surface-3,#f1f5f9) !important;
+  background-image:none !important;
+  color:var(--theme-surface-text-3,#172033) !important;
+  border-color:var(--theme-surface-border-3,#cbd5e1) !important;
+}
+#admin-skd-architecture-section :where(div,h1,h2,h3,h4,h5,h6,span,p,label):is(
+  [class~="text-white"],
+  [class~="text-slate-100"],
+  [class~="text-slate-200"],
+  [class~="text-slate-300"],
+  [class~="text-slate-400"]
+) {
+  color:var(--theme-surface-current-text,var(--theme-surface-text-3,#172033)) !important;
+}
+
+
+.theme-token-surface [class*="text-blue-"],
+.theme-token-surface [class*="text-violet-"] { color:var(--theme-heading,var(--theme-surface-current-text,#172033)) !important; }
+.theme-token-surface [class~="text-emerald-400"] {
+  color:var(--theme-metric-physical-text,var(--theme-heading,#172033)) !important;
+}
+
+
+.theme-token-surface :where(
+  div[class~="bg-slate-800/80"],
+  div[class~="bg-slate-800"],
+  div[class~="bg-slate-900"],
+  div[class~="bg-slate-900/60"],
+  div[class~="bg-slate-950"]
+) {
+  --theme-surface-current-text:var(--theme-surface-text-4,#172033);
+  background-color:var(--theme-surface-4,#e2e8f0) !important;
+  background-image:none !important;
+  color:var(--theme-surface-text-4,#172033) !important;
+  border-color:var(--theme-surface-border-4,#cbd5e1) !important;
+}
+.theme-token-surface :where(h1,h2,h3,h4,h5,h6,span,p,label):is(
+  [class~="text-white"],
+  [class~="text-slate-100"],
+  [class~="text-slate-200"],
+  [class~="text-slate-300"],
+  [class~="text-slate-400"]
+) {
+  color:var(--theme-surface-current-text,var(--theme-surface-text-3,#172033)) !important;
+}
+/* Company settings soft surfaces use the selected theme */
+
+#admin-skd-architecture-section input[type="checkbox"] { accent-color:var(--theme-accent,#b8750b); }
+:is(#company-identity-settings,#contact-location-settings,#catalogue-brochure-settings,#homepage-text-settings,#homepage-visibility-controls)
+div:is([class*="bg-blue-50"],[class*="bg-amber-50"],[class*="bg-cyan-50"]) {
+  background-color:var(--theme-surface-3,#f1f5f9) !important;
+  background-image:none !important;
+  color:var(--theme-surface-text-3,#172033) !important;
+  border-color:var(--theme-surface-border-3,#cbd5e1) !important;
+}
+:is(#company-identity-settings,#contact-location-settings,#catalogue-brochure-settings,#homepage-text-settings,#homepage-visibility-controls)
+div:is([class*="bg-blue-50"],[class*="bg-amber-50"],[class*="bg-cyan-50"])
+:is([class*="text-blue-"],[class*="text-amber-"],[class*="text-violet-"]) {
+  color:var(--theme-surface-heading-3,#172033) !important;
+}
+.theme-toggle-card[data-theme-toggle-selected="true"] [class*="text-slate-"] {
+  color:var(--theme-button-menu-text,#211a0b) !important;
+}
+
+.history-cleaner-category-card {
+  background-color:var(--theme-surface-3,#f1f5f9) !important;
+  color:var(--theme-surface-text-3,#172033) !important;
+  border-color:var(--theme-surface-border-3,#cbd5e1) !important;
+}
+.history-cleaner-category-card[data-theme-toggle-selected="true"] {
+  background-color:var(--theme-button-menu,#d99112) !important;
+  color:var(--theme-button-menu-text,#211a0b) !important;
+  border-color:var(--theme-accent,#b8750b) !important;
+}
+.history-cleaner-category-card [class*="text-indigo-"] { color:var(--theme-accent,#b8750b) !important; }
+.history-cleaner-category-card [class*="bg-indigo-"] {
+  background-color:var(--theme-surface-4,#e2e8f0) !important;
+  color:var(--theme-surface-heading-4,#172033) !important;
+  border-color:var(--theme-surface-border-4,#cbd5e1) !important;
+}
+.history-cleaner-category-card[data-theme-toggle-selected="true"] [class*="text-slate-"] {
+  color:var(--theme-button-menu-text,#211a0b) !important;
+}
+.history-cleaner-category-card input[type="checkbox"] { accent-color:var(--theme-accent,#b8750b); }
+.theme-token-surface [class*="text-amber-"] { color:var(--theme-heading,var(--theme-surface-current-text,#172033)) !important; }
