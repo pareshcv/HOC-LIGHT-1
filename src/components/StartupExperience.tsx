@@ -274,7 +274,7 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
   const [pageReady, setPageReady] = useState(() => typeof document !== 'undefined' && document.documentElement.dataset.hocAppReady === 'true');
   const [minimumElapsed, setMinimumElapsed] = useState(() => isRefreshLoad || Date.now() - startedAtRef.current >= STARTUP_MIN_DISPLAY_MS);
   const [previewReady, setPreviewReady] = useState(false);
-  const [refreshPreviewMinimumElapsed, setRefreshPreviewMinimumElapsed] = useState(false);
+  const [previewDisplayMinimumElapsed, setPreviewDisplayMinimumElapsed] = useState(false);
   const [networkNotice, setNetworkNotice] = useState(false);
   const [activeScene, setActiveScene] = useState(0);
 
@@ -288,16 +288,16 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
   }, [startupDataReady, currentScene?.imageUrl]);
 
   useEffect(() => {
-    if (!isRefreshLoad || !previewReady) {
-      setRefreshPreviewMinimumElapsed(false);
+    if (!previewReady) {
+      setPreviewDisplayMinimumElapsed(false);
       return;
     }
     const timer = window.setTimeout(
-      () => setRefreshPreviewMinimumElapsed(true),
+      () => setPreviewDisplayMinimumElapsed(true),
       REFRESH_PREVIEW_MIN_DISPLAY_MS
     );
     return () => window.clearTimeout(timer);
-  }, [isRefreshLoad, previewReady]);
+  }, [previewReady]);
 
   useLayoutEffect(() => {
     if (previewReady) document.getElementById('hoc-startup-boot')?.remove();
@@ -352,7 +352,7 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
     return () => window.clearTimeout(timer);
   }, [pageReady]);
 
-  const minimumPreviewElapsed = isRefreshLoad ? refreshPreviewMinimumElapsed : minimumElapsed;
+  const minimumPreviewElapsed = isRefreshLoad ? previewDisplayMinimumElapsed : minimumElapsed && previewDisplayMinimumElapsed;
   const visible = previewReady && !(pageReady && minimumPreviewElapsed);
   const shouldRenderPreview = !pageReady || !minimumPreviewElapsed || !previewReady;
   if (!shouldRenderPreview) return <>{children}</>;

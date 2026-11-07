@@ -33,6 +33,7 @@ assert.match(preview, /onLoad=\{onPreviewReady\}/, 'image preview must signal wh
 assert.match(preview, /if \(startupDataReady && !currentScene\?\.imageUrl\) setPreviewReady\(true\)/, 'a fallback preview must be ready once startup data has loaded');
 assert.match(preview, /if \(previewReady\) document\.getElementById\('hoc-startup-boot'\)\?\.remove\(\)/, 'the boot mark must remain until the preview is committed');
 assert.match(preview, /previewReady && !\(pageReady && minimumPreviewElapsed\)/, 'the preview must become visible as soon as media readiness is signaled');
+assert.match(preview, /minimumElapsed && previewDisplayMinimumElapsed/, 'initial and refreshed previews must remain visible briefly after media readiness');
 assert.match(preview, /className="hoc-startup-content" data-phase="product"/, 'the product preview canvas must use the product phase after the icon intro');
 assert.match(preview, /Live startup preview/, 'Admin must include an inline live preview panel');
 assert.match(preview, /compact\s*\/>/, 'Admin live preview must reuse the compact startup preview canvas');
