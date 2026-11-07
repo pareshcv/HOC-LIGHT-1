@@ -12,7 +12,9 @@ const types = read('../src/types.ts');
 const bootstrap = read('../index.html');
 
 assert.match(preview, /STARTUP_MIN_DISPLAY_MS = 10_000/, 'the preview must be visible for at least ten seconds');
-assert.match(preview, /NETWORK_NOTICE_AFTER_MS = 18_000/, 'a slow connection notice must appear after eighteen seconds');
+assert.match(preview, /NETWORK_NOTICE_AFTER_MS = 15_000/, 'a slow connection notice must appear after fifteen seconds');
+assert.match(preview, /isRefreshLoad \|\| Date.now\(\) - startedAtRef\.current >= STARTUP_MIN_DISPLAY_MS/, 'only the initial website load must enforce the ten-second minimum');
+assert.match(preview, /if \(isRefreshLoad\)/, 'refresh loads must close as soon as the page is ready');
 assert.match(preview, /loopWhileLoading: true/, 'the saved startup configuration must loop while the page is loading');
 assert.match(preview, /setInterval/, 'product scenes must keep cycling while the preview remains visible');
 assert.match(preview, /hocAppReady/, 'the preview must wait for the application-ready signal');
@@ -29,6 +31,8 @@ assert.match(catalogue, /setStartupDataReady\(true\)/, 'startup readiness must f
 assert.match(settings, /StartupPreviewSettingsPanel/, 'Admin Settings must expose startup preview controls');
 assert.match(types, /startupPreview\?: StartupPreviewConfig/, 'startup preview settings must be typed');
 assert.match(bootstrap, /hoc-startup-boot/, 'the static HTML must show a preview while JavaScript starts');
-assert.match(bootstrap, /18000/, 'the static loading shell must report long startup delays');
+assert.match(bootstrap, /15000/, 'the static loading shell must report long startup delays');
+assert.match(bootstrap, /__HOC_STARTUP_IS_REFRESH__/, 'the HTML shell must distinguish initial startup from refresh');
+assert.match(bootstrap, /hoc_startup_intro_seen_v1/, 'the HTML shell must persist first-start detection for the tab session');
 
 console.log('Startup preview regression checks passed.');
