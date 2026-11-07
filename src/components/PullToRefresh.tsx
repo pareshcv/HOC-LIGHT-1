@@ -9,13 +9,14 @@ interface PullToRefreshProps {
 const REFRESH_THRESHOLD = 76;
 const MAX_PULL_DISTANCE = 132;
 const RELOAD_DELAY_MS = 140;
-const HOLD_TO_REFRESH_MS = 2500;
+const HOLD_TO_REFRESH_MS = 2000;
 const PULL_REFRESH_RESTORE_KEY = 'hoc_pull_refresh_restore_v1';
 
 /** App-wide pull-to-refresh that reloads the current route and restores its scroll position. */
 export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
   const [pullDistance, setPullDistance] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+  const [holdProgress, setHoldProgress] = useState(0);
   const startYRef = useRef<number | null>(null);
   const pullDistanceRef = useRef(0);
   const pullClaimedRef = useRef(false);
@@ -24,6 +25,7 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
   const reloadTimerRef = useRef<number | null>(null);
   const holdTimerRef = useRef<number | null>(null);
   const holdStartedAtRef = useRef<number | null>(null);
+  const holdProgressIntervalRef = useRef<number | null>(null);
 
   useEffect(() => {
     let restoreObserver: MutationObserver | null = null;
@@ -81,17 +83,23 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
       holdStartedAtRef.current = null;
       if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
       holdTimerRef.current = null;
+      if (holdProgressIntervalRef.current !== null) window.clearInterval(holdProgressIntervalRef.current);
+      holdProgressIntervalRef.current = null;
+      setHoldProgress(0);
       setPullDistance(0);
     };
 
     const beginRefresh = () => {
-      if (refreshingRef.current || Date.now() - lastRefreshAtRef.current < 2500) return;
+      if (refreshingRef.current || Date.now() - lastRefreshAtRef.current < HOLD_TO_REFRESH_MS) return;
       refreshingRef.current = true;
       lastRefreshAtRef.current = Date.now();
       startYRef.current = null;
       holdStartedAtRef.current = null;
       if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
       holdTimerRef.current = null;
+      if (holdProgressIntervalRef.current !== null) window.clearInterval(holdProgressIntervalRef.current);
+      holdProgressIntervalRef.current = null;
+      setHoldProgress(1);
       pullDistanceRef.current = 0;
       setPullDistance(0);
       setRefreshing(true);
@@ -111,6 +119,7 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
     const onTouchStart = (event: TouchEvent) => {
       pullClaimedRef.current = false;
       pullDistanceRef.current = 0;
+      setHoldProgress(0);
       if (refreshingRef.current || event.touches.length !== 1 || !canStartAtTop(event.target)) {
         startYRef.current = null;
         setPullDistance(0);
@@ -141,6 +150,12 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
       if (boundedDistance >= REFRESH_THRESHOLD) {
         if (holdStartedAtRef.current === null) {
           holdStartedAtRef.current = Date.now();
+          setHoldProgress(0);
+          holdProgressIntervalRef.current = window.setInterval(() => {
+            const startedAt = holdStartedAtRef.current;
+            if (startedAt === null) return;
+            setHoldProgress(Math.min(1, (Date.now() - startedAt) / HOLD_TO_REFRESH_MS));
+          }, 40);
           holdTimerRef.current = window.setTimeout(() => {
             if (startYRef.current !== null && pullClaimedRef.current && pullDistanceRef.current >= REFRESH_THRESHOLD) beginRefresh();
           }, HOLD_TO_REFRESH_MS);
@@ -149,6 +164,9 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
         holdStartedAtRef.current = null;
         if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
         holdTimerRef.current = null;
+        if (holdProgressIntervalRef.current !== null) window.clearInterval(holdProgressIntervalRef.current);
+        holdProgressIntervalRef.current = null;
+        setHoldProgress(0);
       }
     };
 
@@ -162,6 +180,8 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
       const shouldRefresh = pullClaimedRef.current && distance >= REFRESH_THRESHOLD && heldLongEnough;
       if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
       holdTimerRef.current = null;
+      if (holdProgressIntervalRef.current !== null) window.clearInterval(holdProgressIntervalRef.current);
+      holdProgressIntervalRef.current = null;
       if (shouldRefresh) beginRefresh();
       else resetPull();
     };
@@ -182,12 +202,14 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
       if (restoreTimeout !== null) window.clearTimeout(restoreTimeout);
       if (reloadTimerRef.current !== null) window.clearTimeout(reloadTimerRef.current);
       if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
+      if (holdProgressIntervalRef.current !== null) window.clearInterval(holdProgressIntervalRef.current);
     };
   }, []);
 
   const indicatorOpacity = Math.min(1, pullDistance / 24);
   const indicatorOffset = Math.min(72, pullDistance * 0.56);
   const showPullIndicator = pullDistance > 8 && !refreshing;
+  const progressCircumference = 2 * Math.PI * 20;
 
   return (
     <>
@@ -202,11 +224,26 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
               className="pointer-events-none fixed left-1/2 top-[calc(env(safe-area-inset-top)+8px)] z-[11000] grid h-11 w-11 place-items-center rounded-full bg-slate-950 text-white shadow-xl"
               style={{
                 opacity: refreshing ? 1 : indicatorOpacity,
-                transform: `translate(-50%, ${refreshing ? 8 : indicatorOffset}px) rotate(${Math.min(240, pullDistance * 2)}deg)`,
+                transform: `translate(-50%, ${refreshing ? 8 : indicatorOffset}px)`,
                 transition: 'opacity 100ms linear, transform 160ms ease-out'
               }}
             >
-              <RefreshCw className={`h-5 w-5 ${refreshing ? 'animate-spin' : ''}`} />
+              <svg className="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 44 44" aria-hidden="true">
+                <circle cx="22" cy="22" r="20" fill="none" stroke="currentColor" strokeOpacity="0.24" strokeWidth="2" />
+                <circle
+                  cx="22"
+                  cy="22"
+                  r="20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeDasharray={progressCircumference}
+                  strokeDashoffset={progressCircumference * (1 - (refreshing ? 1 : holdProgress))}
+                  style={{ transition: 'stroke-dashoffset 40ms linear' }}
+                />
+              </svg>
+              <RefreshCw className={`relative z-10 h-5 w-5 ${refreshing ? 'animate-spin' : ''}`} />
             </div>
           )}
         </>,
