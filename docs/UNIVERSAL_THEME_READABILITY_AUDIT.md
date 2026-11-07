@@ -9,7 +9,7 @@
 
 ## Static inventory
 
-`npm run audit:theme-colors` scanned 173 TypeScript, TSX, JavaScript, JSX, CSS, and SCSS source files and reported 14,583 candidate color occurrences. Its heuristic marked 13,247 candidates as theme-controlled and 1,336 as semantic, brand, or export candidates. These are source matches, not unique UI defects; the classifier is heuristic and does not prove that any candidate has been visually reviewed. The generated detailed register is `docs/HARDCODED_COLOR_AUDIT_REGISTER.md` when the audit command runs.
+`npm run audit:theme-colors` scanned 173 TypeScript, TSX, JavaScript, JSX, CSS, and SCSS source files and reported 14,587 candidate color occurrences. Its heuristic marked 13,251 candidates as theme-controlled and 1,336 as semantic, brand, or export candidates. These are source matches, not unique UI defects; the classifier is heuristic and does not prove that any candidate has been visually reviewed. The generated detailed register is `docs/HARDCODED_COLOR_AUDIT_REGISTER.md` when the audit command runs.
 
 ## Root causes confirmed in shared styling
 
