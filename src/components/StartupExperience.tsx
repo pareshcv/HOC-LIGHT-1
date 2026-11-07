@@ -16,7 +16,7 @@ declare global {
 const STARTUP_MIN_DISPLAY_MS = 10_000;
 const NETWORK_NOTICE_AFTER_MS = 15_000;
 const MAX_STARTUP_SCENES = 5;
-const MAX_STARTUP_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_STARTUP_MEDIA_BYTES = 15 * 1024 * 1024;
 
 const ANIMATION_PATTERNS = [
   { value: 'light-beam', label: 'Light beam reveal' },
@@ -33,6 +33,38 @@ const LOOK_PRESETS = [
   { value: 'pearl', label: 'Pearl White and Champagne' },
   { value: 'industrial', label: 'Industrial Steel and Amber' }
 ] as const;
+
+const STARTUP_MEDIA_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/bmp',
+  'video/webm'
+]);
+
+const STARTUP_MEDIA_MIME_BY_EXTENSION: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  jpe: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  bmp: 'image/bmp',
+  webm: 'video/webm'
+};
+
+function getStartupMediaMimeType(file: File): string | undefined {
+  const declaredType = file.type.toLowerCase();
+  if (STARTUP_MEDIA_MIME_TYPES.has(declaredType)) return declaredType;
+  if (declaredType === 'image/x-ms-bmp') return 'image/bmp';
+  const extension = file.name.split('.').pop()?.toLowerCase() || '';
+  return STARTUP_MEDIA_MIME_BY_EXTENSION[extension];
+}
+
+function isStartupVideo(url: string): boolean {
+  return url.split(/[?#]/, 1)[0].toLowerCase().endsWith('.webm');
+}
 
 function activeProducts(products: Product[]) {
   const active = products.filter(product => product.status === 'active');
@@ -189,13 +221,26 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
             <div className="hoc-startup-product-visual">
               <div className="hoc-startup-orbit hoc-startup-orbit-outer" aria-hidden="true"><span /></div>
               <div className="hoc-startup-orbit hoc-startup-orbit-inner" aria-hidden="true"><span /></div>
-              {currentScene?.imageUrl ? (
-                <img
-                  className="hoc-startup-product-image"
-                  src={currentScene.imageUrl}
-                  alt={currentScene.title}
-                  fetchPriority="high"
-                />
+                {currentScene?.imageUrl ? (
+                isStartupVideo(currentScene.imageUrl) ? (
+                  <video
+                    className="hoc-startup-product-image"
+                    src={currentScene.imageUrl}
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    preload="auto"
+                    aria-label={currentScene.title}
+                  />
+                ) : (
+                  <img
+                    className="hoc-startup-product-image"
+                    src={currentScene.imageUrl}
+                    alt={currentScene.title}
+                    fetchPriority="high"
+                  />
+                )
               ) : (
                 <div className="hoc-startup-light-icon" aria-hidden="true"><Lightbulb /></div>
               )}
@@ -289,12 +334,13 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
 
   const uploadSceneImage = async (sceneId: string, file?: File) => {
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      setMessage('Choose a PNG, JPG, or WebP product image.');
+    const mediaMimeType = getStartupMediaMimeType(file);
+    if (!mediaMimeType) {
+      setMessage('Choose a WebM video or a WebP, GIF, JPG, PNG, or BMP image.');
       return;
     }
-    if (file.size > MAX_STARTUP_IMAGE_BYTES) {
-      setMessage('Startup images must be 5 MB or smaller.');
+    if (file.size > MAX_STARTUP_MEDIA_BYTES) {
+      setMessage('Startup media files must be 15 MB or smaller.');
       return;
     }
     setUploadingSceneId(sceneId);
@@ -302,7 +348,13 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
     try {
       const dataUrl = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
-        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('The image could not be read.'));
+        reader.onload = () => {
+          if (typeof reader.result !== 'string') {
+            reject(new Error('The selected media file could not be read.'));
+            return;
+          }
+          resolve(reader.result.replace(/^data:[^;,]*/, 'data:' + mediaMimeType));
+        };
         reader.onerror = () => reject(new Error('The image could not be read.'));
         reader.readAsDataURL(file);
       });
@@ -420,12 +472,15 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
 
               <div className="flex items-center gap-3 sm:flex-col">
                 <div className="grid h-20 w-24 shrink-0 place-items-center overflow-hidden rounded-xl border bg-white/20">
-                  {imageUrl ? <img src={imageUrl} alt="" className="h-full w-full object-contain" /> : <Lightbulb className="h-8 w-8 opacity-60" />}
+                  {imageUrl ? (isStartupVideo(imageUrl)
+                    ? <video src={imageUrl} className="h-full w-full object-contain" autoPlay loop muted playsInline preload="metadata" aria-label={'Scene ' + String(index + 1) + ' video preview'} />
+                    : <img src={imageUrl} alt="" className="h-full w-full object-contain" />)
+                    : <Lightbulb className="h-8 w-8 opacity-60" />}
                 </div>
                 <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-current/30 px-3 py-2 text-[11px] font-semibold">
                   <Upload className="h-4 w-4" />
-                  {uploadingSceneId === scene.id ? 'Uploading…' : 'Upload photo'}
-                  <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={uploadingSceneId === scene.id} onChange={event => { void uploadSceneImage(scene.id, event.target.files?.[0]); event.target.value = ''; }} />
+                  {uploadingSceneId === scene.id ? 'Uploading…' : 'Browse files'}
+                  <input type="file" accept="*/*" className="hidden" disabled={uploadingSceneId === scene.id} onChange={event => { void uploadSceneImage(scene.id, event.target.files?.[0]); event.target.value = ''; }} />
                 </label>
               </div>
             </div>
@@ -435,7 +490,7 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
           <button type="button" onClick={addScene} disabled={draft.scenes.length >= MAX_STARTUP_SCENES} className="inline-flex items-center gap-2 rounded-xl border border-current/25 px-3 py-2 text-xs font-bold disabled:opacity-50">
             <Plus className="h-4 w-4" /> Add product scene
           </button>
-          <span className="text-[10px] opacity-70">Up to five scenes · Use a transparent PNG or WebP product cutout for a clean edge-to-edge preview; images fit without cropping.</span>
+          <span className="text-[10px] opacity-70">Up to five scenes · WebM videos and animated GIF/WebP files play in the preview; PNG, JPG, BMP, GIF, and WebP images are supported.</span>
         </div>
       </div>
       {message && <p role="status" aria-live="polite" className="text-xs font-semibold">{message}</p>}
