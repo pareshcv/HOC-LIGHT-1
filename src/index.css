@@ -576,7 +576,7 @@ button, a, input, select, textarea {
 /* Light-theme inherited utility text must remain readable inside themed panels. */
 [data-theme-surface-level] [class~="text-slate-300"]:not(button):not(a):not([class*="bg-"]) { color:var(--theme-muted,var(--theme-surface-current-text,#475569)) !important; }
 [data-theme-surface-level] [class~="text-gray-300"]:not(button):not(a):not([class*="bg-"]) { color:var(--theme-muted,var(--theme-surface-current-text,#475569)) !important; }
-[data-theme-selected="true"] { outline:2px solid var(--theme-accent,#b8750b); outline-offset:1px; }
+[data-theme-toggle-selected="true"] { outline:2px solid var(--theme-accent,#b8750b); outline-offset:1px; }
 
 
 /* Semantic warning actions keep theme-aware text and border colors on yellow CTAs. */
@@ -900,7 +900,7 @@ select:disabled, input:disabled:not([type="checkbox"]):not([type="radio"]), text
   color:var(--theme-surface-text-3,#172033) !important;
   border-color:var(--theme-surface-border-3,#cbd5e1) !important;
 }
-.theme-toggle-card[data-theme-selected="true"] {
+.theme-toggle-card[data-theme-toggle-selected="true"] {
   background-color:var(--theme-button-menu,#d99112) !important;
   color:var(--theme-button-menu-text,#211a0b) !important;
   border-color:var(--theme-button-menu,#d99112) !important;
@@ -933,7 +933,7 @@ select:disabled, input:disabled:not([type="checkbox"]):not([type="radio"]), text
   color:var(--theme-surface-text-3,#172033) !important;
   border-color:var(--theme-surface-border-3,#cbd5e1) !important;
 }
-.history-cleaner-category-card[data-theme-selected="true"] {
+.history-cleaner-category-card[data-theme-toggle-selected="true"] {
   background-color:var(--theme-button-menu,#d99112) !important;
   color:var(--theme-button-menu-text,#211a0b) !important;
   border-color:var(--theme-accent,#b8750b) !important;
@@ -944,7 +944,7 @@ select:disabled, input:disabled:not([type="checkbox"]):not([type="radio"]), text
   color:var(--theme-surface-heading-4,#172033) !important;
   border-color:var(--theme-surface-border-4,#cbd5e1) !important;
 }
-.history-cleaner-category-card[data-theme-selected="true"] [class*="text-slate-"] {
+.history-cleaner-category-card[data-theme-toggle-selected="true"] [class*="text-slate-"] {
   color:var(--theme-button-menu-text,#211a0b) !important;
 }
 .history-cleaner-category-card input[type="checkbox"] { accent-color:var(--theme-accent,#b8750b); }
