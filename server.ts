@@ -1053,10 +1053,10 @@ for (const dir of getAllCandidateUploadDirs()) {
   } catch (e) {}
 }
 
-// Helper: Save Base64 image or PDF to Hostinger verified persistent disk or Cloudflare R2
+// Helper: Save Base64 media or PDF to Hostinger verified persistent disk or Cloudflare R2
 async function saveBase64Image(dataUrl: string, prefix = 'upload'): Promise<string> {
   if (!dataUrl || typeof dataUrl !== 'string') return dataUrl;
-  if (!dataUrl.startsWith('data:image/') && !dataUrl.startsWith('data:application/pdf') && !dataUrl.startsWith('data:application/octet-stream')) return dataUrl;
+  if (!dataUrl.startsWith('data:image/') && !dataUrl.startsWith('data:video/webm') && !dataUrl.startsWith('data:application/pdf') && !dataUrl.startsWith('data:application/octet-stream')) return dataUrl;
 
   try {
     const commaIdx = dataUrl.indexOf(',');
@@ -1069,6 +1069,9 @@ async function saveBase64Image(dataUrl: string, prefix = 'upload'): Promise<stri
     let mimeType = 'image/jpeg';
     if (metaPart.includes('image/png')) { ext = 'png'; mimeType = 'image/png'; }
     else if (metaPart.includes('image/webp')) { ext = 'webp'; mimeType = 'image/webp'; }
+    else if (metaPart.includes('image/gif')) { ext = 'gif'; mimeType = 'image/gif'; }
+    else if (metaPart.includes('image/bmp') || metaPart.includes('image/x-ms-bmp')) { ext = 'bmp'; mimeType = 'image/bmp'; }
+    else if (metaPart.includes('video/webm')) { ext = 'webm'; mimeType = 'video/webm'; }
     else if (metaPart.includes('image/svg')) { ext = 'svg'; mimeType = 'image/svg+xml'; }
     else if (metaPart.includes('image/jpeg') || metaPart.includes('image/jpg')) { ext = 'jpg'; mimeType = 'image/jpeg'; }
     else if (metaPart.includes('application/pdf')) { ext = 'pdf'; mimeType = 'application/pdf'; }
@@ -1947,7 +1950,7 @@ app.post('/api/mounting-pcb/party-return-photo', async (req: Request, res: Respo
   }
 });
 
-// Standalone upload endpoint for images, PDFs, camera photos, Bilty receipts, and invoices (Requires Admin Auth)
+// Standalone upload endpoint for images, WebM clips, PDFs, camera photos, Bilty receipts, and invoices (Requires Admin Auth)
 app.post(['/api/upload', '/api/upload/image'], requireAdminAuth, async (req: Request, res: Response) => {
   try {
     const { image, file, dataUrl, thumbnailDataUrl, name } = req.body || {};
@@ -1957,6 +1960,21 @@ app.post(['/api/upload', '/api/upload/image'], requireAdminAuth, async (req: Req
     }
 
     const cleanPrefix = (name || 'upload').replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 30);
+    const isStartupSceneUpload = cleanPrefix.startsWith('startup_scene_');
+    if (isStartupSceneUpload) {
+      const startupMediaType = /^data:([^;,]+)/i.exec(fileData)?.[1]?.toLowerCase();
+      const supportedStartupTypes = new Set([
+        'video/webm',
+        'image/webp',
+        'image/gif',
+        'image/jpeg',
+        'image/png',
+        'image/bmp'
+      ]);
+      if (!startupMediaType || !supportedStartupTypes.has(startupMediaType)) {
+        return res.status(415).json({ error: 'Startup preview supports WebM video and WebP, GIF, JPG, PNG, or BMP images.' });
+      }
+    }
     const savedUrl = await saveBase64Image(fileData, cleanPrefix);
     const thumbnailUrl = typeof thumbnailDataUrl === 'string' && thumbnailDataUrl.startsWith('data:image/')
       ? await saveBase64Image(thumbnailDataUrl, cleanPrefix + '_thumb')
