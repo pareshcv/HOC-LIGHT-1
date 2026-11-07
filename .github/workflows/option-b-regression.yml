@@ -25,6 +25,8 @@ jobs:
         run: npm run lint
       - name: Regression tests
         run: npm run test
+      - name: Theme architecture tests
+        run: npm run test:theme
       - name: Lighting simulator checks
         run: npm run test:lighting-simulator
       - name: Bundle app
