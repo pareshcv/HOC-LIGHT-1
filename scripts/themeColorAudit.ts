@@ -30,7 +30,7 @@ function classification(file: string, line: string): { kind: string; token: stri
 }
 
 function componentNear(lines: string[], index: number): string {
-  for (let i = index; i >= Math.max(0, index - 40); i--) {
+  for (let i = index; i >= 0; i--) {
     const match = lines[i].match(/(?:export\s+)?(?:default\s+)?(?:const|function|class)\s+([A-Z][A-Za-z0-9_]*)/);
     if (match) return match[1];
   }
