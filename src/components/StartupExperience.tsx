@@ -1,0 +1,434 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Lightbulb, Plus, Save, Trash2, Upload } from 'lucide-react';
+import { useCatalogue } from '../context/CatalogueContext';
+import { DynamicBrandLogo } from './logos/DynamicBrandLogo';
+import type { Product, StartupPreviewConfig, StartupPreviewScene } from '../types';
+import './StartupExperience.css';
+
+declare global {
+  interface Window {
+    __HOC_STARTUP_STARTED_AT__?: number;
+    __HOC_STARTUP_APP_READY__?: boolean;
+  }
+}
+
+const STARTUP_MIN_DISPLAY_MS = 10_000;
+const NETWORK_NOTICE_AFTER_MS = 18_000;
+const MAX_STARTUP_SCENES = 5;
+const MAX_STARTUP_IMAGE_BYTES = 5 * 1024 * 1024;
+
+const ANIMATION_PATTERNS = [
+  { value: 'light-beam', label: 'Light beam reveal' },
+  { value: 'studio-reveal', label: 'Studio product reveal' },
+  { value: 'circuit-trace', label: 'Circuit trace' },
+  { value: 'product-crossfade', label: 'Product crossfade' },
+  { value: 'soft-glow', label: 'Soft glow reveal' }
+] as const;
+
+const LOOK_PRESETS = [
+  { value: 'follow-theme', label: 'Follow selected website theme' },
+  { value: 'black-gold', label: 'Black Gold Executive' },
+  { value: 'graphite', label: 'Graphite and Silver' },
+  { value: 'pearl', label: 'Pearl White and Champagne' },
+  { value: 'industrial', label: 'Industrial Steel and Amber' }
+] as const;
+
+function activeProducts(products: Product[]) {
+  const active = products.filter(product => product.status === 'active');
+  return active.length ? active : products;
+}
+
+function defaultScenes(products: Product[]): StartupPreviewScene[] {
+  return activeProducts(products).slice(0, 3).map((product, index) => ({
+    id: 'default-scene-' + String(index + 1),
+    productId: product.id,
+    imageUrl: product.mainImage || '',
+    title: product.modelNumber ? product.name + ' · ' + product.modelNumber : product.name,
+    description: product.shortDescription || ''
+  }));
+}
+
+function resolveScenes(config: StartupPreviewConfig | undefined, products: Product[]): StartupPreviewScene[] {
+  const configured = Array.isArray(config?.scenes) ? config.scenes.filter(scene => scene && typeof scene === 'object') : [];
+  const source = configured.length ? configured : defaultScenes(products);
+  return source.map((scene, index) => {
+    const product = products.find(item => item.id === scene.productId);
+    return {
+      id: scene.id || 'startup-scene-' + String(index + 1),
+      productId: scene.productId || '',
+      imageUrl: scene.imageUrl || product?.mainImage || '',
+      title: scene.title || product?.name || 'HOC Lighting',
+      description: scene.description || product?.shortDescription || ''
+    };
+  });
+}
+
+const LOOK_STYLE: Record<string, React.CSSProperties> = {
+  'follow-theme': {
+    '--hoc-startup-bg': 'var(--theme-surface-1, #101318)',
+    '--hoc-startup-fg': 'var(--theme-surface-text-1, #f8fafc)',
+    '--hoc-startup-accent': 'var(--theme-accent, #d5a640)',
+    '--hoc-startup-panel': 'var(--theme-surface-2, #1f2937)'
+  } as React.CSSProperties,
+  'black-gold': {
+    '--hoc-startup-bg': '#111111',
+    '--hoc-startup-fg': '#f8f5eb',
+    '--hoc-startup-accent': '#e6bd58',
+    '--hoc-startup-panel': '#22201a'
+  } as React.CSSProperties,
+  graphite: {
+    '--hoc-startup-bg': '#171c23',
+    '--hoc-startup-fg': '#f4f6f8',
+    '--hoc-startup-accent': '#c5d0dc',
+    '--hoc-startup-panel': '#27313b'
+  } as React.CSSProperties,
+  pearl: {
+    '--hoc-startup-bg': '#f7f6f2',
+    '--hoc-startup-fg': '#222a33',
+    '--hoc-startup-accent': '#a98643',
+    '--hoc-startup-panel': '#e9e6dd'
+  } as React.CSSProperties,
+  industrial: {
+    '--hoc-startup-bg': '#20262c',
+    '--hoc-startup-fg': '#f5f6f7',
+    '--hoc-startup-accent': '#e4a83a',
+    '--hoc-startup-panel': '#303a42'
+  } as React.CSSProperties
+};
+
+export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { settings, products } = useCatalogue();
+  const startedAtRef = useRef(typeof window !== 'undefined' && Number.isFinite(window.__HOC_STARTUP_STARTED_AT__)
+    ? Number(window.__HOC_STARTUP_STARTED_AT__)
+    : Date.now());
+  const [pageReady, setPageReady] = useState(() => typeof document !== 'undefined' && document.documentElement.dataset.hocAppReady === 'true');
+  const [minimumElapsed, setMinimumElapsed] = useState(() => Date.now() - startedAtRef.current >= STARTUP_MIN_DISPLAY_MS);
+  const [networkNotice, setNetworkNotice] = useState(false);
+  const [activeScene, setActiveScene] = useState(0);
+
+  const config = settings.startupPreview;
+  const scenes = useMemo(() => resolveScenes(config, products), [config, products]);
+  const pattern = ANIMATION_PATTERNS.some(item => item.value === config?.animationPattern)
+    ? String(config?.animationPattern)
+    : 'light-beam';
+  const lookPreset = LOOK_STYLE[config?.lookPreset || 'follow-theme'] ? (config?.lookPreset || 'follow-theme') : 'follow-theme';
+  const currentScene = scenes.length ? scenes[activeScene % scenes.length] : null;
+
+  useEffect(() => {
+    document.getElementById('hoc-startup-boot')?.remove();
+    const updateReady = () => {
+      const ready = document.documentElement.dataset.hocAppReady === 'true';
+      setPageReady(ready);
+      if (ready) window.__HOC_STARTUP_APP_READY__ = true;
+    };
+    window.addEventListener('hoc-app-ready', updateReady);
+    const observer = new MutationObserver(updateReady);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-hoc-app-ready'] });
+    updateReady();
+    return () => {
+      window.removeEventListener('hoc-app-ready', updateReady);
+      observer.disconnect();
+    };
+  }, []);
+
+  useEffect(() => {
+    const remaining = Math.max(0, startedAtRef.current + STARTUP_MIN_DISPLAY_MS - Date.now());
+    const timer = window.setTimeout(() => setMinimumElapsed(true), remaining);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!scenes.length) return;
+    setActiveScene(0);
+    const interval = window.setInterval(() => {
+      setActiveScene(index => (index + 1) % scenes.length);
+    }, Math.max(1800, Math.floor(STARTUP_MIN_DISPLAY_MS / scenes.length)));
+    return () => window.clearInterval(interval);
+  }, [scenes.length]);
+
+  useEffect(() => {
+    if (pageReady) {
+      setNetworkNotice(false);
+      window.__HOC_STARTUP_APP_READY__ = true;
+      return;
+    }
+    const remaining = Math.max(0, startedAtRef.current + NETWORK_NOTICE_AFTER_MS - Date.now());
+    const timer = window.setTimeout(() => {
+      if (document.documentElement.dataset.hocAppReady !== 'true') setNetworkNotice(true);
+    }, remaining);
+    return () => window.clearTimeout(timer);
+  }, [pageReady]);
+
+  const visible = !(pageReady && minimumElapsed);
+  if (!visible) return <>{children}</>;
+
+  return (
+    <>
+      {children}
+      <div
+        className="hoc-startup-overlay"
+        data-pattern={pattern}
+        data-look={lookPreset}
+        style={LOOK_STYLE[lookPreset]}
+        role="status"
+        aria-live="polite"
+        aria-label="HOC Lighting website preview"
+      >
+        <div className="hoc-startup-atmosphere" aria-hidden="true" />
+        <div className="hoc-startup-content">
+          <div className="hoc-startup-brand">
+            <DynamicBrandLogo type="hoc" className="hoc-startup-logo" showSubtitle={false} variant="full" />
+          </div>
+          <div className="hoc-startup-product" key={currentScene?.id || 'startup-default'}>
+            {currentScene?.imageUrl ? (
+              <img
+                className="hoc-startup-product-image"
+                src={currentScene.imageUrl}
+                alt={currentScene.title}
+                fetchPriority="high"
+              />
+            ) : (
+              <div className="hoc-startup-light-icon" aria-hidden="true"><Lightbulb /></div>
+            )}
+            <div className="hoc-startup-copy">
+              <div className="hoc-startup-title">{currentScene?.title || settings.hocBrandName || 'HOC Lighting'}</div>
+              {currentScene?.description && <div className="hoc-startup-description">{currentScene.description}</div>}
+            </div>
+          </div>
+          <div className="hoc-startup-indicator" aria-hidden="true">
+            <span /><span /><span />
+          </div>
+        </div>
+        {networkNotice && (
+          <div className="hoc-startup-network-toast" role="alert" aria-live="assertive">
+            <strong>{navigator.onLine ? 'Slow network connection' : 'No internet connection'}</strong>
+            <span>{navigator.onLine ? 'Please check your network connection. The website is still loading.' : 'Waiting for the website connection to return.'}</span>
+          </div>
+        )}
+      </div>
+    </>
+  );
+};
+
+export const StartupPreviewSettingsPanel: React.FC = () => {
+  const { settings, products, updateSettings, settingsRemoteLoaded } = useCatalogue();
+  const [draft, setDraft] = useState<StartupPreviewConfig>({
+    animationPattern: 'light-beam',
+    lookPreset: 'follow-theme',
+    durationMs: STARTUP_MIN_DISPLAY_MS,
+    noSkip: true,
+    loopWhileLoading: true,
+    networkNoticeAfterMs: NETWORK_NOTICE_AFTER_MS,
+    pullRefreshHoldMs: 2500,
+    scenes: []
+  });
+  const [saving, setSaving] = useState(false);
+  const [uploadingSceneId, setUploadingSceneId] = useState('');
+  const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    if (!settingsRemoteLoaded) return;
+    const configured = settings.startupPreview;
+    const scenes = configured?.scenes?.length ? configured.scenes : defaultScenes(products);
+    setDraft({
+      animationPattern: configured?.animationPattern || 'light-beam',
+      lookPreset: configured?.lookPreset || 'follow-theme',
+      durationMs: STARTUP_MIN_DISPLAY_MS,
+      noSkip: true,
+      loopWhileLoading: true,
+      networkNoticeAfterMs: NETWORK_NOTICE_AFTER_MS,
+      pullRefreshHoldMs: 2500,
+      scenes: scenes.slice(0, MAX_STARTUP_SCENES)
+    });
+  }, [settingsRemoteLoaded, settings.startupPreview, products.length]);
+
+  const updateScene = (id: string, patch: Partial<StartupPreviewScene>) => {
+    setDraft(current => ({ ...current, scenes: current.scenes.map(scene => scene.id === id ? { ...scene, ...patch } : scene) }));
+    setMessage('');
+  };
+
+  const addScene = () => {
+    if (draft.scenes.length >= MAX_STARTUP_SCENES) return;
+    const id = 'startup-scene-' + Date.now().toString(36);
+    const product = activeProducts(products).find(item => item.id === draft.scenes[draft.scenes.length - 1]?.productId) || activeProducts(products)[draft.scenes.length];
+    setDraft(current => ({
+      ...current,
+      scenes: [...current.scenes, {
+        id,
+        productId: product?.id || '',
+        imageUrl: product?.mainImage || '',
+        title: product?.name || '',
+        description: product?.shortDescription || ''
+      }]
+    }));
+  };
+
+  const removeScene = (id: string) => {
+    setDraft(current => ({ ...current, scenes: current.scenes.filter(scene => scene.id !== id) }));
+  };
+
+  const chooseProduct = (id: string, productId: string) => {
+    const product = products.find(item => item.id === productId);
+    updateScene(id, {
+      productId,
+      imageUrl: product?.mainImage || '',
+      title: product ? (product.modelNumber ? product.name + ' · ' + product.modelNumber : product.name) : '',
+      description: product?.shortDescription || ''
+    });
+  };
+
+  const uploadSceneImage = async (sceneId: string, file?: File) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setMessage('Choose a PNG, JPG, or WebP product image.');
+      return;
+    }
+    if (file.size > MAX_STARTUP_IMAGE_BYTES) {
+      setMessage('Startup images must be 5 MB or smaller.');
+      return;
+    }
+    setUploadingSceneId(sceneId);
+    setMessage('');
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('The image could not be read.'));
+        reader.onerror = () => reject(new Error('The image could not be read.'));
+        reader.readAsDataURL(file);
+      });
+      const response = await fetch('/api/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ file: dataUrl, name: 'startup_scene_' + sceneId })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success || !result.isPersistent || !result.url) {
+        throw new Error(result.message || result.error || 'Persistent image storage is unavailable.');
+      }
+      updateScene(sceneId, { imageUrl: result.url });
+      setMessage('Image uploaded. Save the startup preview to publish it.');
+    } catch (error: any) {
+      setMessage(error?.message || 'Image upload failed.');
+    } finally {
+      setUploadingSceneId('');
+    }
+  };
+
+  const save = async () => {
+    if (draft.scenes.length < 1) {
+      setMessage('Add at least one product scene before saving.');
+      return;
+    }
+    setSaving(true);
+    setMessage('');
+    try {
+      await updateSettings({
+        startupPreview: {
+          ...draft,
+          durationMs: STARTUP_MIN_DISPLAY_MS,
+          noSkip: true,
+          loopWhileLoading: true,
+          networkNoticeAfterMs: NETWORK_NOTICE_AFTER_MS,
+          pullRefreshHoldMs: 2500,
+          scenes: draft.scenes.map(scene => ({
+            ...scene,
+            title: scene.title.slice(0, 120),
+            description: scene.description.slice(0, 280)
+          }))
+        }
+      });
+      setMessage('Startup preview settings saved.');
+    } catch (error: any) {
+      setMessage(error?.message || 'Startup preview settings could not be saved.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section data-theme-surface-level="2" className="theme-token-surface space-y-5 rounded-3xl border p-5 sm:p-6" id="startup-preview-settings">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h2 className="text-sm font-black" style={{ color: 'var(--theme-heading, inherit)' }}>Website Startup Preview</h2>
+          <p className="mt-1 text-xs opacity-80">Choose the products, copy, animation, and startup appearance shown on every full website load and refresh.</p>
+        </div>
+        <button type="button" onClick={save} disabled={saving} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-slate-950 disabled:opacity-60">
+          <Save className="h-4 w-4" /> {saving ? 'Saving…' : 'Save Startup Preview'}
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="space-y-1.5 text-xs font-semibold">
+          <span>Animation pattern</span>
+          <select value={draft.animationPattern} onChange={event => setDraft(current => ({ ...current, animationPattern: event.target.value }))} className="w-full rounded-xl border px-3 py-2.5">
+            {ANIMATION_PATTERNS.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+        </label>
+        <label className="space-y-1.5 text-xs font-semibold">
+          <span>Startup color style</span>
+          <select value={draft.lookPreset} onChange={event => setDraft(current => ({ ...current, lookPreset: event.target.value }))} className="w-full rounded-xl border px-3 py-2.5">
+            {LOOK_PRESETS.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+        </label>
+      </div>
+
+      <div className="rounded-2xl border border-current/15 p-3 text-[11px] leading-relaxed opacity-85">
+        The preview always runs for at least 10 seconds, has no skip control, repeats while the page is loading, and reports a slow connection after 18 seconds. Pull down and hold for 2.5 seconds to refresh.
+      </div>
+
+      <div className="space-y-3">
+        {draft.scenes.map((scene, index) => {
+          const product = products.find(item => item.id === scene.productId);
+          const imageUrl = scene.imageUrl || product?.mainImage || '';
+          return (
+            <div key={scene.id} className="grid grid-cols-1 gap-3 rounded-2xl border border-current/15 p-3 sm:grid-cols-[minmax(180px,1fr)_minmax(220px,1.3fr)_auto] sm:items-start">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <strong className="text-xs">Scene {index + 1}</strong>
+                  <button type="button" aria-label={'Remove scene ' + String(index + 1)} onClick={() => removeScene(scene.id)} disabled={draft.scenes.length <= 1} className="rounded-lg p-1.5 opacity-75 disabled:opacity-35"><Trash2 className="h-4 w-4" /></button>
+                </div>
+                <select value={scene.productId || ''} onChange={event => chooseProduct(scene.id, event.target.value)} className="w-full rounded-xl border px-3 py-2 text-xs">
+                  <option value="">Choose catalogue product</option>
+                  {products.map(item => <option key={item.id} value={item.id}>{item.modelNumber} · {item.name}</option>)}
+                </select>
+                <label className="block space-y-1 text-[11px]">
+                  <span>Image URL</span>
+                  <input value={scene.imageUrl || ''} onChange={event => updateScene(scene.id, { imageUrl: event.target.value })} className="w-full rounded-xl border px-3 py-2" placeholder="Uses selected product photo when blank" />
+                </label>
+              </div>
+
+              <div className="space-y-2">
+                <label className="block space-y-1 text-[11px]">
+                  <span>Scene title</span>
+                  <input value={scene.title} maxLength={120} onChange={event => updateScene(scene.id, { title: event.target.value })} className="w-full rounded-xl border px-3 py-2" />
+                </label>
+                <label className="block space-y-1 text-[11px]">
+                  <span>Short description</span>
+                  <textarea value={scene.description} maxLength={280} rows={2} onChange={event => updateScene(scene.id, { description: event.target.value })} className="w-full resize-y rounded-xl border px-3 py-2" />
+                </label>
+              </div>
+
+              <div className="flex items-center gap-3 sm:flex-col">
+                <div className="grid h-20 w-24 shrink-0 place-items-center overflow-hidden rounded-xl border bg-white/20">
+                  {imageUrl ? <img src={imageUrl} alt="" className="h-full w-full object-contain" /> : <Lightbulb className="h-8 w-8 opacity-60" />}
+                </div>
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-current/30 px-3 py-2 text-[11px] font-semibold">
+                  <Upload className="h-4 w-4" />
+                  {uploadingSceneId === scene.id ? 'Uploading…' : 'Upload photo'}
+                  <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={uploadingSceneId === scene.id} onChange={event => { void uploadSceneImage(scene.id, event.target.files?.[0]); event.target.value = ''; }} />
+                </label>
+              </div>
+            </div>
+          );
+        })}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button type="button" onClick={addScene} disabled={draft.scenes.length >= MAX_STARTUP_SCENES} className="inline-flex items-center gap-2 rounded-xl border border-current/25 px-3 py-2 text-xs font-bold disabled:opacity-50">
+            <Plus className="h-4 w-4" /> Add product scene
+          </button>
+          <span className="text-[10px] opacity-70">Up to five scenes · Images stay unchanged and fit without cropping.</span>
+        </div>
+      </div>
+      {message && <p role="status" aria-live="polite" className="text-xs font-semibold">{message}</p>}
+    </section>
+  );
+};
