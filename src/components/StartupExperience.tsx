@@ -26,6 +26,28 @@ const ANIMATION_PATTERNS = [
   { value: 'soft-glow', label: 'HOC Product Sequence' }
 ] as const;
 
+const ORBIT_ANIMATIONS = [
+  { value: 'dual-orbit', label: 'Dual orbit' },
+  { value: 'clockwise', label: 'Clockwise rings' },
+  { value: 'counter-clockwise', label: 'Counter-rotating rings' },
+  { value: 'pulse-rings', label: 'Pulsing rings' },
+  { value: 'comet-trail', label: 'Comet trail' },
+  { value: 'radar-sweep', label: 'Radar sweep' },
+  { value: 'halo-pulse', label: 'Expanding halo' },
+  { value: 'dotted-orbit', label: 'Dotted constellation' }
+] as const;
+
+const BACKGROUND_ANIMATIONS = [
+  { value: 'ambient-glow', label: 'Ambient glow' },
+  { value: 'aurora-drift', label: 'Aurora drift' },
+  { value: 'circuit-grid', label: 'Circuit grid' },
+  { value: 'light-columns', label: 'Moving light columns' },
+  { value: 'diagonal-glint', label: 'Diagonal glint' },
+  { value: 'starfield', label: 'Starfield' },
+  { value: 'pulse-halo', label: 'Pulsing halo' },
+  { value: 'soft-waves', label: 'Soft waves' }
+] as const;
+
 const LOOK_PRESETS = [
   { value: 'follow-theme', label: 'Follow selected website theme' },
   { value: 'black-gold', label: 'Black Gold Executive' },
@@ -139,6 +161,7 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
   const [minimumElapsed, setMinimumElapsed] = useState(() => isRefreshLoad || Date.now() - startedAtRef.current >= STARTUP_MIN_DISPLAY_MS);
   const [networkNotice, setNetworkNotice] = useState(false);
   const [activeScene, setActiveScene] = useState(0);
+  const [showBrandIntro, setShowBrandIntro] = useState(true);
 
   const config = settings.startupPreview;
   const scenes = useMemo(() => resolveScenes(config, products), [config, products]);
@@ -146,7 +169,18 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
     ? String(config?.animationPattern)
     : 'light-beam';
   const lookPreset = LOOK_STYLE[config?.lookPreset || 'follow-theme'] ? (config?.lookPreset || 'follow-theme') : 'follow-theme';
+  const orbitAnimation = ORBIT_ANIMATIONS.some(item => item.value === config?.orbitAnimation)
+    ? String(config?.orbitAnimation)
+    : 'dual-orbit';
+  const backgroundAnimation = BACKGROUND_ANIMATIONS.some(item => item.value === config?.backgroundAnimation)
+    ? String(config?.backgroundAnimation)
+    : 'ambient-glow';
   const currentScene = scenes.length ? scenes[activeScene % scenes.length] : null;
+
+  useEffect(() => {
+    const introTimer = window.setTimeout(() => setShowBrandIntro(false), 1250);
+    return () => window.clearTimeout(introTimer);
+  }, []);
 
   useEffect(() => {
     document.getElementById('hoc-startup-boot')?.remove();
@@ -207,6 +241,9 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
       <div
         className="hoc-startup-overlay"
         data-pattern={pattern}
+        data-orbit={orbitAnimation}
+        data-background={backgroundAnimation}
+        data-phase={showBrandIntro ? 'brand' : 'product'}
         data-look={lookPreset}
         style={LOOK_STYLE[lookPreset]}
         role="status"
@@ -215,47 +252,54 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
       >
         <div className="hoc-startup-atmosphere" aria-hidden="true" />
         <div className="hoc-startup-content">
-          <div className="hoc-startup-brand">
-            <DynamicBrandLogo type="hoc" className="hoc-startup-logo" showSubtitle={false} variant="full" />
-          </div>
-          <div className="hoc-startup-product" key={currentScene?.id || 'startup-default'}>
-            <div className="hoc-startup-product-visual">
-              <div className="hoc-startup-orbit hoc-startup-orbit-outer" aria-hidden="true"><span /></div>
-              <div className="hoc-startup-orbit hoc-startup-orbit-inner" aria-hidden="true"><span /></div>
-                {currentScene?.imageUrl ? (
-                isStartupVideo(currentScene.imageUrl) ? (
-                  <video
-                    className="hoc-startup-product-image"
-                    key={currentScene.imageUrl}
-                    src={currentScene.imageUrl}
-                    autoPlay
-                    loop
-                    muted
-                    playsInline
-                    preload="auto"
-                    aria-label={currentScene.title}
-                  />
-                ) : (
-                  <img
-                    className="hoc-startup-product-image"
-                    key={currentScene.imageUrl}
-                    src={currentScene.imageUrl}
-                    alt={currentScene.title}
-                    fetchPriority="high"
-                  />
-                )
-              ) : (
-                <div className="hoc-startup-light-icon" aria-hidden="true"><Lightbulb /></div>
-              )}
+          {showBrandIntro ? (
+            <div className="hoc-startup-brand">
+              <DynamicBrandLogo type="hoc" className="hoc-startup-logo" showSubtitle={false} variant="full" />
             </div>
-            <div className="hoc-startup-copy">
-              <div className="hoc-startup-title">{currentScene?.title || settings.hocBrandName || 'HOC Lighting'}</div>
-              {currentScene?.description && <div className="hoc-startup-description">{currentScene.description}</div>}
-            </div>
-          </div>
-          <div className="hoc-startup-indicator" aria-hidden="true">
-            <span /><span /><span />
-          </div>
+          ) : (
+            <>
+              <div className="hoc-startup-product" key={currentScene?.id || 'startup-default'}>
+                <div className="hoc-startup-product-visual">
+                  <div className="hoc-startup-orbit hoc-startup-orbit-outer" aria-hidden="true"><span /></div>
+                  <div className="hoc-startup-orbit hoc-startup-orbit-inner" aria-hidden="true"><span /></div>
+                  <div className="hoc-startup-media-frame">
+                    {currentScene?.imageUrl ? (
+                      isStartupVideo(currentScene.imageUrl) ? (
+                        <video
+                          className="hoc-startup-product-image"
+                          key={currentScene.imageUrl}
+                          src={currentScene.imageUrl}
+                          autoPlay
+                          loop
+                          muted
+                          playsInline
+                          preload="auto"
+                          aria-label={currentScene.title}
+                        />
+                      ) : (
+                        <img
+                          className="hoc-startup-product-image"
+                          key={currentScene.imageUrl}
+                          src={currentScene.imageUrl}
+                          alt={currentScene.title}
+                          fetchPriority="high"
+                        />
+                      )
+                    ) : (
+                      <div className="hoc-startup-light-icon" aria-hidden="true"><Lightbulb /></div>
+                    )}
+                  </div>
+                </div>
+                <div className="hoc-startup-copy">
+                  <div className="hoc-startup-title">{currentScene?.title || settings.hocBrandName || 'HOC Lighting'}</div>
+                  {currentScene?.description && <div className="hoc-startup-description">{currentScene.description}</div>}
+                </div>
+              </div>
+              <div className="hoc-startup-indicator" aria-hidden="true">
+                <span /><span /><span />
+              </div>
+            </>
+          )}
         </div>
         {networkNotice && (
           <div className="hoc-startup-network-toast" role="alert" aria-live="assertive">
@@ -273,6 +317,8 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
   const [draft, setDraft] = useState<StartupPreviewConfig>({
     animationPattern: 'light-beam',
     lookPreset: 'follow-theme',
+    orbitAnimation: 'dual-orbit',
+    backgroundAnimation: 'ambient-glow',
     durationMs: STARTUP_MIN_DISPLAY_MS,
     noSkip: true,
     loopWhileLoading: true,
@@ -292,6 +338,8 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
     setDraft({
       animationPattern: configured?.animationPattern || 'light-beam',
       lookPreset: configured?.lookPreset || 'follow-theme',
+      orbitAnimation: configured?.orbitAnimation || 'dual-orbit',
+      backgroundAnimation: configured?.backgroundAnimation || 'ambient-glow',
       durationMs: STARTUP_MIN_DISPLAY_MS,
       noSkip: true,
       loopWhileLoading: true,
@@ -443,6 +491,21 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
           <span>Startup color style</span>
           <select value={draft.lookPreset} onChange={event => { draftDirtyRef.current = true; setDraft(current => ({ ...current, lookPreset: event.target.value })); }} className="w-full rounded-xl border px-3 py-2.5">
             {LOOK_PRESETS.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+        </label>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="space-y-1.5 text-xs font-semibold">
+          <span>Circular product animation</span>
+          <select value={draft.orbitAnimation || 'dual-orbit'} onChange={event => { draftDirtyRef.current = true; setDraft(current => ({ ...current, orbitAnimation: event.target.value })); }} className="w-full rounded-xl border px-3 py-2.5">
+            {ORBIT_ANIMATIONS.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+        </label>
+        <label className="space-y-1.5 text-xs font-semibold">
+          <span>Background motion</span>
+          <select value={draft.backgroundAnimation || 'ambient-glow'} onChange={event => { draftDirtyRef.current = true; setDraft(current => ({ ...current, backgroundAnimation: event.target.value })); }} className="w-full rounded-xl border px-3 py-2.5">
+            {BACKGROUND_ANIMATIONS.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
           </select>
         </label>
       </div>

@@ -27,6 +27,12 @@ assert.match(previewCss, /object-fit: contain/, 'product scenes must preserve tr
 assert.match(preview, /video\/webm/, 'startup scene uploads must allow WebM media');
 assert.match(preview, /accept="\*\/\*"/, 'startup media selection must open a general file browser');
 assert.match(preview, /Browse files/, 'startup scene upload control must invite file browsing');
+assert.match(preview, /setShowBrandIntro\(false\), 1250/, 'the HOC logo intro must end after 1.25 seconds');
+assert.match(preview, /data-phase=\{showBrandIntro \? 'brand' : 'product'\}/, 'the logo intro must transition to the product preview');
+assert.match(preview, /Circular product animation/, 'Admin must offer orbit animation settings');
+assert.match(preview, /Background motion/, 'Admin must offer background animation settings');
+assert.match(preview, /configured\?\.orbitAnimation \|\| 'dual-orbit'/, 'saved orbit selection must load from settings');
+assert.match(preview, /configured\?\.backgroundAnimation \|\| 'ambient-glow'/, 'saved background selection must load from settings');
 assert.match(preview, /draftDirtyRef\.current\) return/, 'remote settings hydration must not overwrite an edited or uploading draft');
 assert.match(preview, /Wait for the selected media upload to finish before saving/, 'settings cannot save a previous scene while replacement media is uploading');
 assert.match(preview, /disabled=\{saving \|\| Boolean\(uploadingSceneId\)\}/, 'save must remain disabled during scene media uploads');
@@ -43,6 +49,16 @@ assert.match(uploadServer, /image\/gif/, 'the upload endpoint must persist GIF m
 assert.match(uploadServer, /image\/bmp/, 'the upload endpoint must persist BMP images with a BMP extension');
 assert.match(uploadServer, /video\/webm/, 'the upload endpoint must persist WebM media with its video MIME type');
 assert.match(previewCss, /hoc-startup-orbit-outer/, 'product scenes must include a theme-accent animated orbit');
+assert.match(previewCss, /width: 176%/, 'the product orbit should be enlarged to twice its former scale');
+assert.match(previewCss, /hoc-startup-media-frame/, 'all uploaded media must sit inside a fixed product frame');
+for (const orbit of ['dual-orbit', 'clockwise', 'counter-clockwise', 'pulse-rings', 'comet-trail', 'radar-sweep', 'halo-pulse', 'dotted-orbit']) {
+  assert.match(preview, new RegExp("value: '" + orbit + "'"), orbit + ' must be selectable in Admin');
+  assert.match(previewCss, new RegExp('data-orbit="' + orbit + '"'), orbit + ' must have a distinct orbit treatment');
+}
+for (const background of ['ambient-glow', 'aurora-drift', 'circuit-grid', 'light-columns', 'diagonal-glint', 'starfield', 'pulse-halo', 'soft-waves']) {
+  assert.match(preview, new RegExp("value: '" + background + "'"), background + ' must be selectable in Admin');
+  if (background !== 'ambient-glow') assert.match(previewCss, new RegExp('data-background="' + background + '"'), background + ' must have a distinct background treatment');
+}
 assert.match(previewCss, /hoc-startup-product-float/, 'product cutouts must receive a subtle reveal animation');
 for (const pattern of ['light-beam', 'studio-reveal', 'circuit-trace', 'product-crossfade', 'soft-glow']) {
   assert.match(previewCss, new RegExp('data-pattern="' + pattern + '"'), pattern + ' must have a dedicated visual treatment');
