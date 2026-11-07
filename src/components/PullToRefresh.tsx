@@ -9,6 +9,7 @@ interface PullToRefreshProps {
 const REFRESH_THRESHOLD = 76;
 const MAX_PULL_DISTANCE = 132;
 const RELOAD_DELAY_MS = 140;
+const HOLD_TO_REFRESH_MS = 2500;
 const PULL_REFRESH_RESTORE_KEY = 'hoc_pull_refresh_restore_v1';
 
 /** App-wide pull-to-refresh that reloads the current route and restores its scroll position. */
@@ -21,6 +22,8 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
   const refreshingRef = useRef(false);
   const lastRefreshAtRef = useRef(0);
   const reloadTimerRef = useRef<number | null>(null);
+  const holdTimerRef = useRef<number | null>(null);
+  const holdStartedAtRef = useRef<number | null>(null);
 
   useEffect(() => {
     let restoreObserver: MutationObserver | null = null;
@@ -75,7 +78,34 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
       startYRef.current = null;
       pullDistanceRef.current = 0;
       pullClaimedRef.current = false;
+      holdStartedAtRef.current = null;
+      if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
       setPullDistance(0);
+    };
+
+    const beginRefresh = () => {
+      if (refreshingRef.current || Date.now() - lastRefreshAtRef.current < 2500) return;
+      refreshingRef.current = true;
+      lastRefreshAtRef.current = Date.now();
+      startYRef.current = null;
+      holdStartedAtRef.current = null;
+      if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+      pullDistanceRef.current = 0;
+      setPullDistance(0);
+      setRefreshing(true);
+      try {
+        const route = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+        sessionStorage.setItem(PULL_REFRESH_RESTORE_KEY, JSON.stringify({
+          route,
+          scrollY: window.scrollY,
+          savedAt: Date.now()
+        }));
+      } catch {
+        // The current hash route is still preserved by the browser if storage is unavailable.
+      }
+      reloadTimerRef.current = window.setTimeout(() => window.location.reload(), RELOAD_DELAY_MS);
     };
 
     const onTouchStart = (event: TouchEvent) => {
@@ -108,6 +138,18 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
         pullClaimedRef.current = true;
         event.preventDefault();
       }
+      if (boundedDistance >= REFRESH_THRESHOLD) {
+        if (holdStartedAtRef.current === null) {
+          holdStartedAtRef.current = Date.now();
+          holdTimerRef.current = window.setTimeout(() => {
+            if (startYRef.current !== null && pullClaimedRef.current && pullDistanceRef.current >= REFRESH_THRESHOLD) beginRefresh();
+          }, HOLD_TO_REFRESH_MS);
+        }
+      } else {
+        holdStartedAtRef.current = null;
+        if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
+        holdTimerRef.current = null;
+      }
     };
 
     const onTouchEnd = (event: TouchEvent) => {
@@ -116,33 +158,12 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
         return;
       }
       const distance = pullDistanceRef.current;
-      const shouldRefresh = pullClaimedRef.current && distance >= REFRESH_THRESHOLD &&
-        Date.now() - lastRefreshAtRef.current >= 2500;
-      startYRef.current = null;
-      pullClaimedRef.current = false;
-
-      if (!shouldRefresh) {
-        pullDistanceRef.current = 0;
-        setPullDistance(0);
-        return;
-      }
-
-      refreshingRef.current = true;
-      lastRefreshAtRef.current = Date.now();
-      pullDistanceRef.current = 0;
-      setPullDistance(0);
-      setRefreshing(true);
-      try {
-        const route = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-        sessionStorage.setItem(PULL_REFRESH_RESTORE_KEY, JSON.stringify({
-          route,
-          scrollY: window.scrollY,
-          savedAt: Date.now()
-        }));
-      } catch {
-        // The current hash route is still preserved by the browser if storage is unavailable.
-      }
-      reloadTimerRef.current = window.setTimeout(() => window.location.reload(), RELOAD_DELAY_MS);
+      const heldLongEnough = holdStartedAtRef.current !== null && Date.now() - holdStartedAtRef.current >= HOLD_TO_REFRESH_MS;
+      const shouldRefresh = pullClaimedRef.current && distance >= REFRESH_THRESHOLD && heldLongEnough;
+      if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+      if (shouldRefresh) beginRefresh();
+      else resetPull();
     };
 
     const onTouchCancel = () => resetPull();
@@ -160,6 +181,7 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
       if (restoreInterval !== null) window.clearInterval(restoreInterval);
       if (restoreTimeout !== null) window.clearTimeout(restoreTimeout);
       if (reloadTimerRef.current !== null) window.clearTimeout(reloadTimerRef.current);
+      if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
     };
   }, []);
 
