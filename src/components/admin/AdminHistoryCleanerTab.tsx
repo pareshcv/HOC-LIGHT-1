@@ -425,7 +425,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
               {/* Category 1: Completed Orders */}
               <div 
                 onClick={() => toggleCategory('orders')}
-                data-theme-selected={targetCategories.orders} className="history-cleaner-category-card p-4 rounded-xl border-2 cursor-pointer transition-all"
+                data-theme-toggle-selected={targetCategories.orders} className="history-cleaner-category-card p-4 rounded-xl border-2 cursor-pointer transition-all"
               >
                 <div className="flex items-center justify-between mb-1.5">
                   <div className="flex items-center gap-2">
@@ -451,7 +451,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
               <div 
                 onClick={() => toggleCategory('inquiries')}
                 aria-disabled="true"
-                data-theme-selected={targetCategories.inquiries} className="history-cleaner-category-card p-4 rounded-xl border-2 cursor-not-allowed transition-all"
+                data-theme-toggle-selected={targetCategories.inquiries} className="history-cleaner-category-card p-4 rounded-xl border-2 cursor-not-allowed transition-all"
               >
                 <div className="flex items-center justify-between mb-1.5">
                   <div className="flex items-center gap-2">
@@ -477,7 +477,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
               {/* Category 3: Audit Logs */}
               <div 
                 onClick={() => toggleCategory('auditLogs')}
-                data-theme-selected={targetCategories.auditLogs} className="history-cleaner-category-card p-4 rounded-xl border-2 cursor-pointer transition-all"
+                data-theme-toggle-selected={targetCategories.auditLogs} className="history-cleaner-category-card p-4 rounded-xl border-2 cursor-pointer transition-all"
               >
                 <div className="flex items-center justify-between mb-1.5">
                   <div className="flex items-center gap-2">
@@ -502,7 +502,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
               {/* Category 4: Alerts & Notifications */}
               <div 
                 onClick={() => toggleCategory('notifications')}
-                data-theme-selected={targetCategories.notifications} className="history-cleaner-category-card p-4 rounded-xl border-2 cursor-pointer transition-all"
+                data-theme-toggle-selected={targetCategories.notifications} className="history-cleaner-category-card p-4 rounded-xl border-2 cursor-pointer transition-all"
               >
                 <div className="flex items-center justify-between mb-1.5">
                   <div className="flex items-center gap-2">
