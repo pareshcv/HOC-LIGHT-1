@@ -19,6 +19,22 @@ assert.equal(THEME_PRESETS.find(theme => theme.presetId === 'black-gold-executiv
 
 const themeCss = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
 const providerSource = readFileSync(new URL('../src/theme/ThemeProvider.tsx', import.meta.url), 'utf8');
+const pipelineSource = readFileSync(new URL('../src/components/dashboard/PipelineDistributionCards.tsx', import.meta.url), 'utf8');
+const accountingSource = readFileSync(new URL('../src/pages/AccountingDashboardPage.tsx', import.meta.url), 'utf8');
+assert.match(themeCss, /\\.pipeline-stage-count-badge \\{[\\s\\S]*?border-radius:9999px;[\\s\\S]*?--theme-input-text/);
+assert.match(themeCss, /\\.pipeline-stage-card\\[aria-pressed="true"\\] \\.pipeline-stage-count-badge \\{[\\s\\S]*?--theme-input-text/,
+  'selected main-stage counts must keep a contrasting input-token foreground');
+assert.match(pipelineSource, /desktopBadgeLayout \\? 'pipeline-stage-count-badge' : ''/,
+  'the Accounting main-stage count badges must use the shared semantic badge class');
+const pcbHistoryStart = accountingSource.indexOf('PCB Mounting Usage Journal History');
+const pcbHistoryEnd = accountingSource.indexOf("(activeNavTab === 'jv_history'", pcbHistoryStart);
+assert.ok(pcbHistoryStart >= 0 && pcbHistoryEnd > pcbHistoryStart, 'PCB journal history section must be present');
+const pcbHistoryMarkup = accountingSource.slice(pcbHistoryStart, pcbHistoryEnd);
+assert.match(pcbHistoryMarkup, /text-slate-900/);
+assert.match(pcbHistoryMarkup, /text-slate-600/);
+assert.doesNotMatch(pcbHistoryMarkup, /text-violet-|text-purple-|border-violet-/,
+  'PCB journal history must not use fixed violet foregrounds or borders');
+
 for (const token of ['--theme-dropdown-bg', '--theme-dropdown-text', '--theme-dropdown-border', '--theme-dropdown-hover', '--theme-dropdown-selected', '--theme-dropdown-disabled']) {
   assert.ok(providerSource.includes(token), `Theme Provider must resolve ${token}`);
 }
