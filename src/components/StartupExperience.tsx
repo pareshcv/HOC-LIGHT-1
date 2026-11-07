@@ -186,16 +186,20 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
             <DynamicBrandLogo type="hoc" className="hoc-startup-logo" showSubtitle={false} variant="full" />
           </div>
           <div className="hoc-startup-product" key={currentScene?.id || 'startup-default'}>
-            {currentScene?.imageUrl ? (
-              <img
-                className="hoc-startup-product-image"
-                src={currentScene.imageUrl}
-                alt={currentScene.title}
-                fetchPriority="high"
-              />
-            ) : (
-              <div className="hoc-startup-light-icon" aria-hidden="true"><Lightbulb /></div>
-            )}
+            <div className="hoc-startup-product-visual">
+              <div className="hoc-startup-orbit hoc-startup-orbit-outer" aria-hidden="true"><span /></div>
+              <div className="hoc-startup-orbit hoc-startup-orbit-inner" aria-hidden="true"><span /></div>
+              {currentScene?.imageUrl ? (
+                <img
+                  className="hoc-startup-product-image"
+                  src={currentScene.imageUrl}
+                  alt={currentScene.title}
+                  fetchPriority="high"
+                />
+              ) : (
+                <div className="hoc-startup-light-icon" aria-hidden="true"><Lightbulb /></div>
+              )}
+            </div>
             <div className="hoc-startup-copy">
               <div className="hoc-startup-title">{currentScene?.title || settings.hocBrandName || 'HOC Lighting'}</div>
               {currentScene?.description && <div className="hoc-startup-description">{currentScene.description}</div>}
@@ -225,7 +229,7 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
     noSkip: true,
     loopWhileLoading: true,
     networkNoticeAfterMs: NETWORK_NOTICE_AFTER_MS,
-    pullRefreshHoldMs: 2500,
+    pullRefreshHoldMs: 2000,
     scenes: []
   });
   const [saving, setSaving] = useState(false);
@@ -243,7 +247,7 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
       noSkip: true,
       loopWhileLoading: true,
       networkNoticeAfterMs: NETWORK_NOTICE_AFTER_MS,
-      pullRefreshHoldMs: 2500,
+      pullRefreshHoldMs: 2000,
       scenes: scenes.slice(0, MAX_STARTUP_SCENES)
     });
   }, [settingsRemoteLoaded, settings.startupPreview, products.length]);
@@ -335,7 +339,7 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
           noSkip: true,
           loopWhileLoading: true,
           networkNoticeAfterMs: NETWORK_NOTICE_AFTER_MS,
-          pullRefreshHoldMs: 2500,
+          pullRefreshHoldMs: 2000,
           scenes: draft.scenes.map(scene => ({
             ...scene,
             title: scene.title.slice(0, 120),
@@ -379,7 +383,7 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
       </div>
 
       <div className="rounded-2xl border border-current/15 p-3 text-[11px] leading-relaxed opacity-85">
-        On the first website load, the preview runs for at least 10 seconds. During refresh, it closes as soon as the page is ready. It loops while loading and reports a slow or unavailable connection after 15 seconds. Pull down and hold for 2.5 seconds to refresh.
+        On the first website load, the preview runs for at least 10 seconds. During refresh, it closes as soon as the page is ready. It loops while loading and reports a slow or unavailable connection after 15 seconds. Pull down and hold for 2 seconds to refresh.
       </div>
 
       <div className="space-y-3">
@@ -431,7 +435,7 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
           <button type="button" onClick={addScene} disabled={draft.scenes.length >= MAX_STARTUP_SCENES} className="inline-flex items-center gap-2 rounded-xl border border-current/25 px-3 py-2 text-xs font-bold disabled:opacity-50">
             <Plus className="h-4 w-4" /> Add product scene
           </button>
-          <span className="text-[10px] opacity-70">Up to five scenes · Images stay unchanged and fit without cropping.</span>
+          <span className="text-[10px] opacity-70">Up to five scenes · Use a transparent PNG or WebP product cutout for a clean edge-to-edge preview; images fit without cropping.</span>
         </div>
       </div>
       {message && <p role="status" aria-live="polite" className="text-xs font-semibold">{message}</p>}
