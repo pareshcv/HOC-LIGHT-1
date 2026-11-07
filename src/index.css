@@ -523,6 +523,18 @@ button, a, input, select, textarea {
 }
 
 
+.pcb-journal-theme-text {
+  color:var(--theme-heading,var(--theme-input-text,#172033)) !important;
+}
+.pcb-journal-theme-badge {
+  background-color:var(--theme-surface-3,var(--theme-input,#f8fafc)) !important;
+  color:var(--theme-heading,var(--theme-input-text,#172033)) !important;
+  border-color:var(--theme-card-border-color,#cbd5e1) !important;
+}
+.pcb-journal-theme-outline {
+  border-color:var(--theme-card-border-color,#cbd5e1) !important;
+}
+
 .pipeline-stage-count-badge {
   display:inline-flex;
   align-items:center;
