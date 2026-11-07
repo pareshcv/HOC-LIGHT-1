@@ -243,6 +243,8 @@ export interface StartupPreviewScene {
 export interface StartupPreviewConfig {
   animationPattern: string;
   lookPreset: string;
+  orbitAnimation?: string;
+  backgroundAnimation?: string;
   durationMs: number;
   noSkip: boolean;
   loopWhileLoading: boolean;
