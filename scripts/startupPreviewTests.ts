@@ -27,8 +27,12 @@ assert.match(previewCss, /object-fit: contain/, 'product scenes must preserve tr
 assert.match(preview, /video\/webm/, 'startup scene uploads must allow WebM media');
 assert.match(preview, /accept="\*\/\*"/, 'startup media selection must open a general file browser');
 assert.match(preview, /Browse files/, 'startup scene upload control must invite file browsing');
-assert.match(preview, /setShowBrandIntro\(false\), 1250/, 'the HOC logo intro must end after 1.25 seconds');
-assert.match(preview, /data-phase=\{showBrandIntro \? 'brand' : 'product'\}/, 'the logo intro must transition to the product preview');
+assert.match(preview, /STARTUP_BRAND_INTRO_MS = 1_500/, 'the static HOC icon intro must last exactly 1.5 seconds');
+assert.match(preview, /setBrandIntroElapsed\(true\)/, 'the product preview must begin when the single icon intro ends');
+assert.match(preview, /brandIntroElapsed && !\(pageReady && minimumElapsed\)/, 'the startup preview must wait for the icon intro and retain existing load timing');
+assert.match(preview, /className="hoc-startup-content" data-phase="product"/, 'the product preview canvas must use the product phase after the icon intro');
+assert.match(preview, /Live startup preview/, 'Admin must include an inline live preview panel');
+assert.match(preview, /compact\s*\/>/, 'Admin live preview must reuse the compact startup preview canvas');
 assert.match(preview, /Circular product animation/, 'Admin must offer orbit animation settings');
 assert.match(preview, /Background motion/, 'Admin must offer background animation settings');
 assert.match(preview, /configured\?\.orbitAnimation \|\| 'dual-orbit'/, 'saved orbit selection must load from settings');
@@ -49,7 +53,8 @@ assert.match(uploadServer, /image\/gif/, 'the upload endpoint must persist GIF m
 assert.match(uploadServer, /image\/bmp/, 'the upload endpoint must persist BMP images with a BMP extension');
 assert.match(uploadServer, /video\/webm/, 'the upload endpoint must persist WebM media with its video MIME type');
 assert.match(previewCss, /hoc-startup-orbit-outer/, 'product scenes must include a theme-accent animated orbit');
-assert.match(previewCss, /width: 176%/, 'the product orbit should be enlarged to twice its former scale');
+assert.match(previewCss, /width: 120%/, 'the product orbit should be scaled down from the prior oversized version');
+assert.match(previewCss, /hoc-startup-live-preview/, 'the shared preview canvas must have an inline Admin layout');
 assert.match(previewCss, /hoc-startup-media-frame/, 'all uploaded media must sit inside a fixed product frame');
 for (const orbit of ['dual-orbit', 'clockwise', 'counter-clockwise', 'pulse-rings', 'comet-trail', 'radar-sweep', 'halo-pulse', 'dotted-orbit']) {
   assert.match(preview, new RegExp("value: '" + orbit + "'"), orbit + ' must be selectable in Admin');
