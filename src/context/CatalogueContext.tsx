@@ -15,6 +15,7 @@ interface CatalogueContextType {
   loading: boolean;
   settingsLoaded: boolean;
   settingsRemoteLoaded: boolean;
+  startupDataReady: boolean;
   
   // Product Operations
   addProduct: (product: Partial<Product>) => Promise<Product>;
@@ -197,6 +198,7 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
   const [loading, setLoading] = useState(false);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [settingsRemoteLoaded, setSettingsRemoteLoaded] = useState(false);
+  const [startupDataReady, setStartupDataReady] = useState(false);
   const [isEnquiryModalOpen, setIsEnquiryModalOpen] = useState(false);
   const [selectedEnquiryProduct, setSelectedEnquiryProduct] = useState<Product | null>(null);
   const [selectedVariantText, setSelectedVariantText] = useState('');
@@ -260,10 +262,12 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
         setEnquiries(enqRes.value);
         safeLocalStorage.setItem('hoc_enquiries', JSON.stringify(enqRes.value));
       }
+      setStartupDataReady(true);
     } catch (err) {
       console.warn('API sync fallback to local store:', err);
       setSettingsLoaded(true);
       setSettingsRemoteLoaded(true);
+      setStartupDataReady(true);
     }
   }, []);
 
@@ -882,6 +886,7 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
         loading,
         settingsLoaded,
         settingsRemoteLoaded,
+        startupDataReady,
         addProduct,
         updateProduct,
         deleteProduct,

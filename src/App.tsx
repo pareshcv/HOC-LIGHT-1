@@ -18,6 +18,7 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { LOGIN_SUCCESS_MESSAGE } from './utils/authMessages';
 import { useGlobalModalScrollLock } from './hooks/useGlobalModalScrollLock';
 import { PullToRefresh } from './components/PullToRefresh';
+import { StartupExperience } from './components/StartupExperience';
 import { registerBackgroundRefresh } from './utils/appDataRefresh';
 
 // Public & Catalogue Pages
@@ -145,6 +146,8 @@ function CatalogueAppContent() {
   const { 
     products, 
     settings, 
+    settingsLoaded,
+    startupDataReady,
     isAdminAuthenticated, 
     setActiveCategoryFilter,
     activeGalleryProduct,
@@ -176,6 +179,12 @@ function CatalogueAppContent() {
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
   const navigationDepthRef = useRef(0);
   const isPopstateRef = useRef(false);
+
+  useEffect(() => {
+    if (!settingsLoaded || !startupDataReady || isAuthLoading) return;
+    document.documentElement.dataset.hocAppReady = 'true';
+    window.dispatchEvent(new Event('hoc-app-ready'));
+  }, [settingsLoaded, startupDataReady, isAuthLoading]);
 
   useEffect(() => {
     navigationDepthRef.current = ensureAppNavigationRoot(currentView);
@@ -1177,6 +1186,7 @@ function AlertsOverlayWrapper({ children }: { children: React.ReactNode }) {
 export default function App() {
   return (
     <CatalogueProvider>
+      <StartupExperience>
       <ThemeProvider>
       <CustomerAuthProvider>
         <WishlistProvider>
@@ -1190,6 +1200,7 @@ export default function App() {
         </WishlistProvider>
       </CustomerAuthProvider>
       </ThemeProvider>
+      </StartupExperience>
     </CatalogueProvider>
   );
 }
