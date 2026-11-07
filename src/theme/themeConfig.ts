@@ -15,6 +15,14 @@ export interface ThemeCanvasConfig {
   ambience: ThemeAmbience; ambienceColor: string; ambienceOpacity: number;
 }
 
+export type ThemeMetricCategory = 'order' | 'physical' | 'toProduce' | 'produced' | 'total' | 'billed';
+export interface ThemeSemanticColor { background: string; foreground: string; border: string; }
+export interface ThemeSemanticTokens {
+  metrics: Record<ThemeMetricCategory, ThemeSemanticColor>;
+  editedOrders: { sales: ThemeSemanticColor; admin: ThemeSemanticColor; normal: ThemeSemanticColor };
+  urgency: { safe: ThemeSemanticColor; approaching: ThemeSemanticColor; warning: ThemeSemanticColor; high: ThemeSemanticColor; critical: ThemeSemanticColor; emergency: ThemeSemanticColor };
+}
+
 export interface ThemeColorConfig {
   heading: string; body: string; pageText: string; muted: string; link: string; accent: string;
   button: string; buttonText: string; buttonHover: string;
@@ -43,10 +51,11 @@ export interface ThemeConfig {
   surfaces: [ThemeSurfaceConfig, ThemeSurfaceConfig, ThemeSurfaceConfig, ThemeSurfaceConfig, ThemeSurfaceConfig];
   colors: ThemeColorConfig;
   scopeOverrides: Partial<Record<ThemeScopeId, ThemeScopeOverride>>;
+  semanticTokens?: ThemeSemanticTokens;
   presetLibrary?: Record<string, ThemePresetSnapshot>;
 }
 
-export type ThemePresetSnapshot = Pick<ThemeConfig, 'presetId' | 'name' | 'canvas' | 'surfaces' | 'colors'>;
+export type ThemePresetSnapshot = Pick<ThemeConfig, 'presetId' | 'name' | 'canvas' | 'surfaces' | 'colors' | 'semanticTokens'>;
 
 type ThemeDefinition = {
   id: string; name: string; canvas: [string, string]; page: string;
@@ -86,6 +95,7 @@ const definitions: ThemeDefinition[] = [
   {id:'burgundy-executive',name:'Burgundy Executive',canvas:['#F2ECEE','#E6DADD'],page:'#382A2F',surfaces:[['#FCF9FA','#382A2F'],['#F0E7E9','#382A2F'],['#FFFFFF','#382A2F'],['#E7DADD','#382A2F'],['#F8F2F3','#382A2F']],accent:'#76394A',accentText:'#FFFFFF',hover:'#5E2D3B',nav:'#35232A',navText:'#FCF8F9',active:'#D9BCC4',activeText:'#35232A',input:'#FFFFFF',inputText:'#382A2F',muted:'#75616A',border:'#D5C3C9',ambience:'#76394A',ambienceOpacity:.06,radius:12,shadow:'#35232A',shadowOpacity:.09},
   {id:'steel-blue-copper',name:'Steel Blue & Copper',canvas:['#E9EEF1','#DCE4E8'],page:'#23333C',surfaces:[['#F9FBFC','#23333C'],['#E8EEF1','#23333C'],['#FFFFFF','#23333C'],['#DCE5E9','#23333C'],['#F2F6F7','#23333C']],accent:'#8B5B42',accentText:'#FFFFFF',hover:'#704631',nav:'#203540',navText:'#F8FAFB',active:'#C9D9DE',activeText:'#203540',input:'#FFFFFF',inputText:'#23333C',muted:'#60727A',border:'#C4D0D4',ambience:'#8B5B42',ambienceOpacity:.06,radius:12,shadow:'#203540',shadowOpacity:.09},
   {id:'black-gold-executive',name:'Black & Gold Executive',canvas:['#181A1C','#101112'],page:'#F5F5F4',surfaces:[['#292B2D','#F5F5F4'],['#222426','#F5F5F4'],['#303234','#FFFFFF'],['#1D1F21','#F5F5F4'],['#353739','#FFFFFF']],accent:'#C6A45A',accentText:'#211B0D',hover:'#A98943',nav:'#0B0C0D',navText:'#F5F5F4',active:'#C6A45A',activeText:'#211B0D',input:'#222426',inputText:'#F5F5F4',muted:'#B8B8B5',border:'#494B4D',ambience:'#C6A45A',ambienceOpacity:.07,radius:12,shadow:'#000000',shadowOpacity:.30},
+  {id:'black-gold-master',name:'Black Gold Master',canvas:['#171614','#10100F'],page:'#F4F1E8',surfaces:[['#252320','#F4F1E8'],['#1F1E1B','#F4F1E8'],['#2C2A26','#F8F5EC'],['#191816','#F0EDE4'],['#34312B','#F8F5EC']],accent:'#C6A45A',accentText:'#17140C',hover:'#A98943',nav:'#0C0C0B',navText:'#F4F1E8',active:'#C6A45A',activeText:'#17140C',input:'#1F1E1B',inputText:'#F4F1E8',muted:'#B9B5AA',border:'#4A463B',ambience:'#C6A45A',ambienceOpacity:.045,radius:12,shadow:'#000000',shadowOpacity:.27},
 ];
 
 function makeSurface(background: string, textColor: string, d: ThemeDefinition): ThemeSurfaceConfig {
@@ -93,9 +103,49 @@ function makeSurface(background: string, textColor: string, d: ThemeDefinition):
     borderEnabled:true, borderColor:d.border, borderWidth:1, borderStyle:'solid', radius:d.radius, shadow:2, shadowColor:d.shadow, shadowOpacity:d.shadowOpacity };
 }
 
+export function createThemeSemanticTokens(isDark: boolean, isBlackGoldMaster = false): ThemeSemanticTokens {
+  const metrics: ThemeSemanticTokens['metrics'] = isDark ? {
+    order:{background:'#173451',foreground:'#DBEAFE',border:'#3B82F6'},
+    physical:{background:'#34244D',foreground:'#E9D5FF',border:'#8B5CF6'},
+    toProduce:{background:isBlackGoldMaster?'#443719':'#493516',foreground:'#FEF3C7',border:'#D4A72C'},
+    produced:{background:'#173D32',foreground:'#D1FAE5',border:'#34D399'},
+    total:{background:'#30343B',foreground:'#F3F4F6',border:'#7C8795'},
+    billed:{background:'#153D3A',foreground:'#CCFBF1',border:'#2DD4BF'},
+  } : {
+    order:{background:'#DBEAFE',foreground:'#1E3A8A',border:'#1E3A8A'},
+    physical:{background:'#EDE9FE',foreground:'#5B21B6',border:'#5B21B6'},
+    toProduce:{background:isBlackGoldMaster?'#FFF5D6':'#FEF3C7',foreground:'#78350F',border:'#78350F'},
+    produced:{background:'#DCFCE7',foreground:'#166534',border:'#166534'},
+    total:{background:'#E2E8F0',foreground:'#1E293B',border:'#1E293B'},
+    billed:{background:'#CCFBF1',foreground:'#115E59',border:'#115E59'},
+  };
+  return {
+    metrics,
+    editedOrders:{
+      sales:isDark?{background:'#173D3B',foreground:'#D1FAE5',border:'#2DD4BF'}:{background:'#DDF4EF',foreground:'#134E4A',border:'#115E59'},
+      admin:isDark?{background:'#263858',foreground:'#DBEAFE',border:'#60A5FA'}:{background:'#E4EEFF',foreground:'#1E3A8A',border:'#1E3A8A'},
+      normal:{background:isDark?'#292B2D':'#F8FAFC',foreground:isDark?'#F5F5F4':'#1F2937',border:isDark?'#8A8D91':'#1F2937'}
+    },
+    urgency:{
+      safe:{background:'#DCFCE7',foreground:'#166534',border:'#166534'},
+      approaching:{background:'#ECFCCB',foreground:'#3F6212',border:'#3F6212'},
+      warning:{background:'#FEF3C7',foreground:'#92400E',border:'#78350F'},
+      high:{background:'#FFE4E6',foreground:'#9F1239',border:'#9F1239'},
+      critical:{background:'#FEE2E2',foreground:'#991B1B',border:'#991B1B'},
+      emergency:{background:'#B91C1C',foreground:'#FFFFFF',border:'#FFFFFF'}
+    }
+  };
+}
+
+export function getThemeSemanticTokens(theme: ThemeConfig): ThemeSemanticTokens {
+  if (theme.semanticTokens) return theme.semanticTokens;
+  const dark = relativeLuminance(theme.canvas.color) < .18;
+  return createThemeSemanticTokens(dark, theme.presetId === 'black-gold-master');
+}
+
 function makePreset(d: ThemeDefinition): ThemeConfig {
   const surfaces = d.surfaces.map(([background, text]) => makeSurface(background, text, d)) as ThemeConfig['surfaces'];
-  return { version:3, presetId:d.id, name:d.name, canvas:{mode:'gradient',color:d.canvas[0],gradientTo:d.canvas[1],angle:145,ambience:'soft',ambienceColor:d.ambience,ambienceOpacity:d.ambienceOpacity}, surfaces,
+  return { version:3, presetId:d.id, name:d.name, semanticTokens:createThemeSemanticTokens(relativeLuminance(d.canvas[0]) < .18, d.id === 'black-gold-master'), canvas:{mode:'gradient',color:d.canvas[0],gradientTo:d.canvas[1],angle:145,ambience:'soft',ambienceColor:d.ambience,ambienceOpacity:d.ambienceOpacity}, surfaces,
     colors:{heading:d.page,body:d.page,pageText:d.page,muted:d.muted,link:d.accent,accent:d.accent,
       button:d.accent,buttonText:d.accentText,buttonHover:d.hover,
       buttonSecondary:surfaces[1].background,buttonSecondaryText:surfaces[1].textColor,buttonSecondaryBorder:d.border,buttonSecondaryHover:darken(surfaces[1].background,.08),
@@ -151,11 +201,19 @@ function contrastPairs(c:ThemeConfig):Array<[string,string]>{
 }
 export function hasThemeAaContrast(c:ThemeConfig):boolean{return contrastPairs(c).every(([bg,fg])=>contrastRatio(bg,fg)>=4.5);}
 
+function validSemanticTokens(value:any):boolean {
+  if(!value||typeof value!=='object')return false;
+  const color=(item:any)=>!!item&&isHexColor(item.background)&&isHexColor(item.foreground)&&isHexColor(item.border)&&contrastRatio(item.background,item.foreground)>=4.5&&contrastRatio(item.background,item.border)>=3;
+  const metrics=['order','physical','toProduce','produced','total','billed'];
+  const urgency=['safe','approaching','warning','high','critical','emergency'];
+  return metrics.every(key=>color(value.metrics?.[key]))&&color(value.editedOrders?.sales)&&color(value.editedOrders?.admin)&&color(value.editedOrders?.normal)&&urgency.every(key=>color(value.urgency?.[key]));
+}
 function validTheme(value:any, checkScopes=true):value is ThemeConfig {
   if(!value||typeof value!=='object'||value.version!==3||typeof value.presetId!=='string'||value.presetId.length>80||typeof value.name!=='string'||!value.name.trim()||value.name.length>80)return false;
   if(!value.canvas||!['solid','gradient'].includes(value.canvas.mode)||!isHexColor(value.canvas.color)||!isHexColor(value.canvas.gradientTo)||!Number.isInteger(value.canvas.angle)||value.canvas.angle<0||value.canvas.angle>360||!AMBIENCES.includes(value.canvas.ambience)||!isHexColor(value.canvas.ambienceColor)||!Number.isFinite(value.canvas.ambienceOpacity)||value.canvas.ambienceOpacity<0||value.canvas.ambienceOpacity>.3)return false;
   if(!Array.isArray(value.surfaces)||value.surfaces.length!==5||!value.surfaces.every(validSurface)||!value.colors||!COLOR_KEYS.every(k=>isHexColor(value.colors[k])))return false;
   if(!value.scopeOverrides||typeof value.scopeOverrides!=='object'||!hasThemeAaContrast(value))return false;
+  if(value.semanticTokens&&!validSemanticTokens(value.semanticTokens))return false;
   if(checkScopes)for(const override of Object.values(value.scopeOverrides) as ThemeScopeOverride[]){if(!override||typeof override.inherit!=='boolean')return false;if(override.inherit)continue;const resolved=applyThemeOverride(value,override);if(!hasThemeAaContrast(resolved))return false;}
   return true;
 }

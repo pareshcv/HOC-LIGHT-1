@@ -1,6 +1,6 @@
 import React, { createContext, ReactNode, useContext, useLayoutEffect, useMemo, useState, useEffect } from 'react';
 import { useCatalogue } from '../context/CatalogueContext';
-import { DEFAULT_THEME_CONFIG, ensureTextContrast, normalizeThemeConfig, resolveThemeScope, surfaceTextColor, themeLinkColor, ThemeConfig, ThemeScopeId, THEME_PRESETS } from './themeConfig';
+import { DEFAULT_THEME_CONFIG, ensureTextContrast, getThemeSemanticTokens, normalizeThemeConfig, resolveThemeScope, surfaceTextColor, themeLinkColor, ThemeConfig, ThemeScopeId, ThemeSemanticColor, THEME_PRESETS } from './themeConfig';
 
 interface ThemeContextValue {
   activeTheme: ThemeConfig;
@@ -28,6 +28,7 @@ export function cssThemeValues(theme: ThemeConfig): Record<string, string> {
     ? `linear-gradient(${theme.canvas.angle}deg, ${theme.canvas.color}, ${theme.canvas.gradientTo})`
     : theme.canvas.color;
   const canvasTextBackground = theme.canvas.color;
+  const semantic = getThemeSemanticTokens(theme);
   const values: Record<string, string> = {
     '--theme-canvas': canvas,
     '--theme-canvas-color': theme.canvas.color,
@@ -103,6 +104,21 @@ export function cssThemeValues(theme: ThemeConfig): Record<string, string> {
     '--theme-overlay': theme.colors.overlay,
     '--theme-overlay-text': theme.colors.overlayText,
   };
+  (Object.entries(semantic.metrics) as Array<[string, ThemeSemanticColor]>).forEach(([key, color]) => {
+    values[`--theme-metric-${key}-bg`] = color.background;
+    values[`--theme-metric-${key}-text`] = color.foreground;
+    values[`--theme-metric-${key}-border`] = color.border;
+  });
+  (Object.entries(semantic.editedOrders) as Array<[string, ThemeSemanticColor]>).forEach(([key, color]) => {
+    values[`--theme-order-${key}-bg`] = color.background;
+    values[`--theme-order-${key}-text`] = color.foreground;
+    values[`--theme-order-${key}-border`] = color.border;
+  });
+  (Object.entries(semantic.urgency) as Array<[string, ThemeSemanticColor]>).forEach(([key, color]) => {
+    values[`--theme-urgency-${key}-bg`] = color.background;
+    values[`--theme-urgency-${key}-text`] = color.foreground;
+    values[`--theme-urgency-${key}-border`] = color.border;
+  });
   theme.surfaces.forEach((surface, index) => {
     const depth = index + 1;
     const background = surface.ambience === 'glow'

@@ -9,27 +9,32 @@ export interface UrgencyInfo {
   label: string;
 }
 
-export function getOrderUrgencyInfo(order: OrderRecord): UrgencyInfo {
-  const isEmergency = Boolean(order.emergencyProduction);
-  const timeline = order.deliveryTimeline !== undefined ? Number(order.deliveryTimeline) : 4;
-  
-  // Calculate remaining days based on order.createdAt and timeline, or order.dueDate
-  let remainingDays = timeline;
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
+function localCalendarDate(value?: string): Date | null {
+  if (!value) return null;
+  const dateOnly = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(value.trim());
+  const parsed = dateOnly ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3])) : new Date(value);
+  if (!Number.isFinite(parsed.getTime())) return null;
+  return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+}
 
-  if (order.dueDate) {
-    const due = new Date(order.dueDate);
-    due.setHours(0, 0, 0, 0);
-    const diffTime = due.getTime() - now.getTime();
-    remainingDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  } else {
-    const created = order.createdAt ? new Date(order.createdAt) : new Date(order.date || Date.now());
-    created.setHours(0, 0, 0, 0);
-    const diffTime = now.getTime() - created.getTime();
-    const passedDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-    remainingDays = timeline - passedDays;
-  }
+function calendarDayNumber(date: Date): number {
+  return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
+}
+
+export function getOrderUrgencyInfo(order: OrderRecord, todayOverride: Date = new Date()): UrgencyInfo {
+  const isEmergency = Boolean(order.emergencyProduction);
+  const configuredTimeline = order.deliveryTimeline !== undefined ? Number(order.deliveryTimeline) : 4;
+  const timeline = Number.isFinite(configuredTimeline) ? configuredTimeline : 4;
+  const today = localCalendarDate(todayOverride.toISOString());
+  const currentDay = today ? calendarDayNumber(today) : calendarDayNumber(new Date());
+  const due = localCalendarDate(order.dueDate);
+  const created = localCalendarDate(order.createdAt) || localCalendarDate(order.date);
+
+  // A valid dueDate takes precedence. Date-only values are interpreted as local calendar dates.
+  // Invalid/missing due dates fall back to the established creation-date plus deliveryTimeline rule.
+  const remainingDays = due
+    ? calendarDayNumber(due) - currentDay
+    : timeline - (created ? currentDay - calendarDayNumber(created) : 0);
 
   // Ensure remainingDays doesn't go below 0 for display logic
   const isTodayUrgent = remainingDays <= 0 || isEmergency;
@@ -75,7 +80,7 @@ export function getCompletedOrderPerformanceInfo(order: OrderRecord): CompletedP
       isCompleted: false,
       statusKey: 'ON_SCHEDULE',
       label: 'In Progress',
-      badgeColorClass: 'bg-slate-100 text-slate-700 border-slate-300',
+      badgeColorClass: 'theme-urgency-safe',
       daysSavedOrLate: 0
     };
   }
@@ -106,7 +111,7 @@ export function getCompletedOrderPerformanceInfo(order: OrderRecord): CompletedP
       isCompleted: true,
       statusKey: 'GREAT_JOB_EARLY',
       label: `Great Job! Delivered Early (${diffDays} Days Ahead)`,
-      badgeColorClass: 'bg-emerald-500 text-slate-950 font-black border border-emerald-400 shadow-xs',
+      badgeColorClass: 'theme-urgency-safe font-black',
       daysSavedOrLate: diffDays
     };
   } else if (diffDays === 1) {
@@ -114,7 +119,7 @@ export function getCompletedOrderPerformanceInfo(order: OrderRecord): CompletedP
       isCompleted: true,
       statusKey: 'DELIVERED_EARLY',
       label: 'Great Job! Delivered 1 Day Early',
-      badgeColorClass: 'bg-emerald-100 text-emerald-900 font-bold border border-emerald-300',
+      badgeColorClass: 'theme-urgency-safe font-bold',
       daysSavedOrLate: 1
     };
   } else if (diffDays === 0) {
@@ -122,7 +127,7 @@ export function getCompletedOrderPerformanceInfo(order: OrderRecord): CompletedP
       isCompleted: true,
       statusKey: 'ON_SCHEDULE',
       label: 'Perfect Timing! Delivered On Schedule',
-      badgeColorClass: 'bg-blue-100 text-blue-900 font-bold border border-blue-300',
+      badgeColorClass: 'theme-urgency-approaching font-bold',
       daysSavedOrLate: 0
     };
   } else if (diffDays >= -2) {
@@ -131,7 +136,7 @@ export function getCompletedOrderPerformanceInfo(order: OrderRecord): CompletedP
       isCompleted: true,
       statusKey: 'SLIGHT_DELAY',
       label: `Delayed Completion (+${overDays} Day${overDays > 1 ? 's' : ''} Over SLA)`,
-      badgeColorClass: 'bg-amber-100 text-amber-900 font-bold border border-amber-300',
+      badgeColorClass: 'theme-urgency-warning font-bold',
       daysSavedOrLate: diffDays
     };
   } else {
@@ -140,7 +145,7 @@ export function getCompletedOrderPerformanceInfo(order: OrderRecord): CompletedP
       isCompleted: true,
       statusKey: 'SEVERE_DELAY',
       label: `Overdue Completion (+${overDays} Days Over SLA)`,
-      badgeColorClass: 'bg-rose-100 text-rose-900 font-bold border border-rose-300',
+      badgeColorClass: 'theme-urgency-high font-bold',
       daysSavedOrLate: diffDays
     };
   }
@@ -177,43 +182,46 @@ export interface MobileCircleBadgeInfo {
   badgeColorClass: string;
 }
 
-export function getMobileCircleDaysBadge(order: OrderRecord): MobileCircleBadgeInfo {
+export function getMobileCircleDaysBadge(order: OrderRecord, todayOverride: Date = new Date()): MobileCircleBadgeInfo {
   const perfInfo = getCompletedOrderPerformanceInfo(order);
   if (perfInfo.isCompleted) {
     const isEarly = perfInfo.statusKey === 'GREAT_JOB_EARLY' || perfInfo.statusKey === 'DELIVERED_EARLY';
     return {
       label: isEarly ? 'Early' : 'Done',
-      badgeColorClass: 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+      badgeColorClass: 'theme-urgency-safe'
     };
   }
 
-  const uInfo = getOrderUrgencyInfo(order);
+  const uInfo = getOrderUrgencyInfo(order, todayOverride);
   const rem = uInfo.remainingDays;
+  if (uInfo.isEmergency) {
+    return { label: 'Emergency', badgeColorClass: 'theme-urgency-emergency font-black' };
+  }
 
   if (rem >= 4) {
     return {
       label: `${rem}d left`,
-      badgeColorClass: 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+      badgeColorClass: 'theme-urgency-safe'
     };
   } else if (rem === 3) {
     return {
       label: '3d left',
-      badgeColorClass: 'bg-lime-100 text-lime-800 border border-lime-300'
+      badgeColorClass: 'theme-urgency-approaching'
     };
   } else if (rem === 2) {
     return {
       label: '2d left',
-      badgeColorClass: 'bg-amber-100 text-amber-800 border border-amber-300'
+      badgeColorClass: 'theme-urgency-warning'
     };
   } else if (rem === 1) {
     return {
       label: '1d left',
-      badgeColorClass: 'bg-rose-100 text-rose-800 border border-rose-300'
+      badgeColorClass: 'theme-urgency-high'
     };
   } else {
     return {
       label: rem < 0 ? `${Math.abs(rem)}d late` : '0d left',
-      badgeColorClass: 'bg-red-100 text-red-900 border border-red-300'
+      badgeColorClass: 'theme-urgency-critical'
     };
   }
 }
