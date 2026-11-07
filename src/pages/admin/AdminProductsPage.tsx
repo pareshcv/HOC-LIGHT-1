@@ -966,11 +966,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                       <button
                         type="button"
                         onClick={() => setFormData({ ...formData, division: 'both' })}
-                        className={`p-2.5 rounded-lg text-left border transition-all cursor-pointer ${
-                          (formData.division === 'both' || !formData.division)
-                            ? 'bg-amber-500/20 border-amber-500 text-white font-bold'
-                            : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-slate-200'
-                        }`}
+                        data-theme-toggle-selected={(formData.division === 'both' || !formData.division)} className={`theme-toggle-card p-2.5 rounded-lg text-left border transition-all cursor-pointer ${(formData.division === 'both' || !formData.division) ? 'font-bold' : ''}`}
                       >
                         <div className="text-xs font-black">Both Divisions (Default)</div>
                         <div className="text-[10px] text-slate-400 mt-0.5">Available in Finished &amp; SKD/Housing</div>
@@ -979,11 +975,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                       <button
                         type="button"
                         onClick={() => setFormData({ ...formData, division: 'finished' })}
-                        className={`p-2.5 rounded-lg text-left border transition-all cursor-pointer ${
-                          formData.division === 'finished'
-                            ? 'bg-blue-600/30 border-blue-500 text-white font-bold'
-                            : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-slate-200'
-                        }`}
+                        data-theme-toggle-selected={formData.division === 'finished'} className={`theme-toggle-card p-2.5 rounded-lg text-left border transition-all cursor-pointer ${formData.division === 'finished' ? 'font-bold' : ''}`}
                       >
                         <div className="text-xs font-black">HOC Light Only</div>
                         <div className="text-[10px] text-slate-400 mt-0.5">Finished Luminaire Only</div>
@@ -992,11 +984,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                       <button
                         type="button"
                         onClick={() => setFormData({ ...formData, division: 'skd' })}
-                        className={`p-2.5 rounded-lg text-left border transition-all cursor-pointer ${
-                          formData.division === 'skd'
-                            ? 'bg-amber-500/30 border-amber-500 text-white font-bold'
-                            : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-slate-200'
-                        }`}
+                        data-theme-toggle-selected={formData.division === 'skd'} className={`theme-toggle-card p-2.5 rounded-lg text-left border transition-all cursor-pointer ${formData.division === 'skd' ? 'font-bold' : ''}`}
                       >
                         <div className="text-xs font-black">Lacto Enterprise Only</div>
                         <div className="text-[10px] text-slate-400 mt-0.5">Raw SKD / Housing Only</div>
