@@ -5,6 +5,7 @@ import { SectionCustomizationManager } from '../../components/admin/SectionCusto
 import { OrderItemSuggestionsManager } from '../../components/admin/OrderItemSuggestionsManager';
 import { safeSettingsValue } from '../../utils/safeSettingsValue';
 import { ThemeController } from './ThemeController';
+import { StartupPreviewSettingsPanel } from '../../components/StartupExperience';
 import { 
   Save, 
   Key, 
@@ -990,6 +991,7 @@ export const AdminSettingsPage: React.FC = () => {
       </div>
 
       <ThemeController />
+      <StartupPreviewSettingsPanel />
 
       <OrderItemSuggestionsManager />
 
