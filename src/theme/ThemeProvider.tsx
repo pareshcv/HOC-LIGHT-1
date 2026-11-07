@@ -85,6 +85,15 @@ export function cssThemeValues(theme: ThemeConfig): Record<string, string> {
     '--theme-input-placeholder': ensureTextContrast(theme.colors.inputPlaceholder, theme.colors.input),
     '--theme-input-border': theme.colors.inputBorder,
     '--theme-input-focus': theme.colors.inputFocus,
+    '--theme-dropdown-bg': theme.colors.input,
+    '--theme-dropdown-text': ensureTextContrast(theme.colors.inputText, theme.colors.input),
+    '--theme-dropdown-border': theme.colors.inputBorder,
+    '--theme-dropdown-hover': theme.colors.buttonSecondaryHover,
+    '--theme-dropdown-hover-text': ensureTextContrast(theme.colors.inputText, theme.colors.buttonSecondaryHover),
+    '--theme-dropdown-selected': theme.colors.navigationActive,
+    '--theme-dropdown-selected-text': ensureTextContrast(theme.colors.navigationActiveText, theme.colors.navigationActive),
+    '--theme-dropdown-disabled': theme.colors.tableAlt,
+    '--theme-dropdown-disabled-text': ensureTextContrast(theme.colors.muted, theme.colors.tableAlt),
     '--theme-table': theme.colors.table,
     '--theme-table-alt': theme.colors.tableAlt,
     '--theme-table-text': ensureTextContrast(theme.colors.tableText, theme.colors.table),
@@ -211,7 +220,7 @@ const DashboardThemePicker:React.FC=()=>{
   useEffect(()=>{const read=()=>{const node=document.querySelector<HTMLElement>('[data-theme-scope]');const next=node?.dataset.themeScope as ThemeScopeId|undefined;setScope(next&&next!=='public'?next:null)};read();const observer=new MutationObserver(read);observer.observe(document.getElementById('root')||document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-theme-scope']});return()=>observer.disconnect()},[]);
   // Admin themes are managed centrally in Website Settings; avoid a floating picker covering Sign Out.
   if(!scope||scope==='admin')return null;
-  return <label className="fixed bottom-3 left-3 z-[110] flex items-center gap-2 rounded-lg border border-slate-300 bg-white/95 px-2.5 py-2 text-xs font-bold text-slate-800 shadow-lg"><span>{SCOPE_LABELS[scope]} theme</span><select aria-label={SCOPE_LABELS[scope]+' theme'} className="max-w-36 rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900" value={dashboardPresets[scope]||activeTheme.presetId} onChange={event=>selectDashboardPreset(scope,event.target.value)}>{THEME_PRESETS.map(preset=><option key={preset.presetId} value={preset.presetId}>{preset.name}</option>)}</select></label>;
+  return <label className="theme-picker fixed bottom-3 left-3 z-[110] flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-bold shadow-lg"><span>{SCOPE_LABELS[scope]} theme</span><select aria-label={SCOPE_LABELS[scope]+' theme'} className="theme-select-frame max-w-36 rounded border px-2 py-1 text-xs" value={dashboardPresets[scope]||activeTheme.presetId} onChange={event=>selectDashboardPreset(scope,event.target.value)}>{THEME_PRESETS.map(preset=><option key={preset.presetId} value={preset.presetId}>{preset.name}</option>)}</select></label>;
 };
 
 export function useThemeController(): ThemeContextValue {
