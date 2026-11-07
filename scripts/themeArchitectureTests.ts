@@ -21,6 +21,22 @@ const themeCss = readFileSync(new URL('../src/index.css', import.meta.url), 'utf
 const providerSource = readFileSync(new URL('../src/theme/ThemeProvider.tsx', import.meta.url), 'utf8');
 const pipelineSource = readFileSync(new URL('../src/components/dashboard/PipelineDistributionCards.tsx', import.meta.url), 'utf8');
 const accountingSource = readFileSync(new URL('../src/pages/AccountingDashboardPage.tsx', import.meta.url), 'utf8');
+const itemMatrixSource = readFileSync(new URL('../src/components/dashboard/OrderItemMatrixTable.tsx', import.meta.url), 'utf8');
+const productEditorSource = readFileSync(new URL('../src/pages/admin/AdminProductsPage.tsx', import.meta.url), 'utf8');
+const adminSettingsSource = readFileSync(new URL('../src/pages/admin/AdminSettingsPage.tsx', import.meta.url), 'utf8');
+assert.match(itemMatrixSource, /<tr data-theme-metric="total"[^>]*>[\\s\\S]*?Total Quantities Summary:/,
+  'the shared Item Matrix totals row must use the semantic theme metric token');
+assert.match(themeCss, /\\[data-theme-metric="total"\\] \\{[^}]*--theme-metric-total-bg/,
+  'the Item Matrix totals row must resolve to the selected theme metric colors');
+assert.match(themeCss, /\\.theme-toggle-card\\[data-theme-selected="true"\\] \\{[^}]*--theme-button-menu/,
+  'selected product visibility toggles must use the selected theme accent tokens');
+assert.equal((productEditorSource.match(/data-theme-selected=\\{/g) || []).length, 10,
+  'all ten product page visibility toggles must expose their existing selection state to theme styling');
+assert.match(adminSettingsSource, /data-theme-surface-level="3" className="theme-token-surface p-4 rounded-2xl bg-amber-50\\/70/,
+  'Company Operating Timings must use a theme-aware surface');
+assert.match(adminSettingsSource, /data-theme-surface-level="2" className="theme-token-surface p-5 sm:p-6 rounded-3xl bg-amber-50\\/60/,
+  'Homepage visibility settings must use a theme-aware surface');
+
 assert.match(themeCss, /\.pipeline-stage-count-badge \{[\s\S]*?border-radius:9999px;[\s\S]*?--theme-input-text/);
 assert.match(themeCss, /\.pipeline-stage-card\[aria-pressed="true"\] \.pipeline-stage-count-badge \{[\s\S]*?--theme-input-text/,
   'selected main-stage counts must keep a contrasting input-token foreground');
