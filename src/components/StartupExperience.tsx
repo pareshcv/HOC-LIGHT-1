@@ -162,6 +162,7 @@ interface StartupPreviewCanvasProps {
   brandName?: string;
   compact?: boolean;
   networkNotice?: boolean;
+  previewVisible?: boolean;
 }
 
 const StartupPreviewCanvas: React.FC<StartupPreviewCanvasProps> = ({
@@ -169,7 +170,8 @@ const StartupPreviewCanvas: React.FC<StartupPreviewCanvasProps> = ({
   scene,
   brandName,
   compact = false,
-  networkNotice = false
+  networkNotice = false,
+  previewVisible = true
 }) => {
   const pattern = ANIMATION_PATTERNS.some(item => item.value === config?.animationPattern)
     ? String(config?.animationPattern)
@@ -192,9 +194,10 @@ const StartupPreviewCanvas: React.FC<StartupPreviewCanvasProps> = ({
       data-background={backgroundAnimation}
       data-phase="product"
       data-look={lookPreset}
-      style={LOOK_STYLE[lookPreset]}
+      style={{ ...LOOK_STYLE[lookPreset], visibility: previewVisible ? 'visible' : 'hidden' }}
       role="status"
       aria-live="polite"
+      aria-hidden={!previewVisible}
       aria-label={compact ? 'Live startup preview' : 'HOC Lighting website preview'}
     >
       <div className="hoc-startup-atmosphere" aria-hidden="true" />
@@ -330,7 +333,8 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
   }, [pageReady]);
 
   const visible = brandIntroElapsed && !(pageReady && minimumElapsed);
-  if (!visible) return <>{children}</>;
+  const shouldRenderPreview = !(pageReady && minimumElapsed);
+  if (!shouldRenderPreview) return <>{children}</>;
 
   return (
     <>
@@ -340,6 +344,7 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
         scene={currentScene}
         brandName={settings.hocBrandName}
         networkNotice={networkNotice}
+        previewVisible={visible}
       />
     </>
   );
