@@ -839,16 +839,16 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     return (
       <div className="mt-2 max-h-[24rem] w-full space-y-2 overflow-auto overscroll-contain text-slate-900">
         {grouped.size > 0 && <table className="w-full min-w-[620px] text-left text-xs text-slate-900">
-          <thead><tr className="border-b border-violet-200 text-[10px] font-bold uppercase text-slate-700"><th className="py-2 pr-3">Finish PCB returned</th><th className="py-2 pr-3">Bare PCB used</th><th className="py-2">SMD used</th></tr></thead>
-          <tbody>{Array.from(grouped.values()).map((row, index) => <tr key={row.finishedItemId + row.bareItemId + index} className="border-b border-violet-100 last:border-0 align-top text-slate-900">
+          <thead><tr className="border-b border-slate-200 text-[10px] font-bold uppercase text-slate-700"><th className="py-2 pr-3">Finish PCB returned</th><th className="py-2 pr-3">Bare PCB used</th><th className="py-2">SMD used</th></tr></thead>
+          <tbody>{Array.from(grouped.values()).map((row, index) => <tr key={row.finishedItemId + row.bareItemId + index} className="border-b border-slate-200 last:border-0 align-top text-slate-900">
             <td className="py-2 pr-3"><span className="block font-semibold">{finishedNames.get(row.finishedItemId) || row.finishedItemId || 'Finish PCB'}</span><span className="text-slate-600">{row.finishedQuantity.toLocaleString('en-IN')} pcs returned</span></td>
             <td className="py-2 pr-3"><span className="block font-semibold">{bareNames.get(row.bareItemId) || row.bareItemId || 'Bare PCB'}</span><span className="text-slate-600">{row.bareQuantity.toLocaleString('en-IN')} pcs used</span></td>
             <td className="py-2">{Array.from(row.smd.entries()).length ? Array.from(row.smd.entries()).map(([id, quantity]) => <span key={id} className="block"><strong>{smdNames.get(id) || id || 'SMD'}</strong><span className="text-slate-600"> · {quantity.toLocaleString('en-IN')} pcs</span></span>) : <span className="text-slate-500">—</span>}</td>
           </tr>)}</tbody>
         </table>}
         {otherReturns.length > 0 && <table className="w-full min-w-[420px] text-left text-xs text-slate-900">
-          <thead><tr className="border-b border-violet-200 text-[10px] font-bold uppercase text-slate-700"><th className="py-2 pr-3">Other physical return</th><th className="py-2">Quantity</th></tr></thead>
-          <tbody>{otherReturns.map((row, index) => <tr key={row.type + row.itemId + index} className="border-b border-violet-100 last:border-0 text-slate-900"><td className="py-2 pr-3">{row.type === 'SMD_RETURN' ? 'SMD returned · ' + (smdNames.get(row.itemId) || row.itemId) : 'Bare PCB returned · ' + (bareNames.get(row.itemId) || row.itemId)}</td><td className="py-2 font-semibold">{row.quantity.toLocaleString('en-IN')} pcs</td></tr>)}</tbody>
+          <thead><tr className="border-b border-slate-200 text-[10px] font-bold uppercase text-slate-700"><th className="py-2 pr-3">Other physical return</th><th className="py-2">Quantity</th></tr></thead>
+          <tbody>{otherReturns.map((row, index) => <tr key={row.type + row.itemId + index} className="border-b border-slate-200 last:border-0 text-slate-900"><td className="py-2 pr-3">{row.type === 'SMD_RETURN' ? 'SMD returned · ' + (smdNames.get(row.itemId) || row.itemId) : 'Bare PCB returned · ' + (bareNames.get(row.itemId) || row.itemId)}</td><td className="py-2 font-semibold">{row.quantity.toLocaleString('en-IN')} pcs</td></tr>)}</tbody>
         </table>}
       </div>
     );
@@ -1615,8 +1615,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 </p>
               )}
               {activeNavTab === 'pcb_mount_pending' && pcbMountingJournals.some(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING') && (
-                <section className="rounded-2xl border-2 border-violet-300 accounting-card-neutral p-3 sm:p-4 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold text-sm text-violet-950">PCB Mounting Usage Journals</h3><p className="text-xs text-violet-800">Job-work return usage journals and deleted-voucher stock corrections.</p></div><span className="rounded-full bg-violet-200 px-2.5 py-1 text-xs font-bold text-violet-950">{pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length} Pending action(s)</span></div>
+                <section className="rounded-2xl border-2 border-slate-200 accounting-card-neutral p-3 sm:p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold text-sm text-slate-900">PCB Mounting Usage Journals</h3><p className="text-xs text-slate-600">Job-work return usage journals and deleted-voucher stock corrections.</p></div><span className="rounded-full bg-violet-200 px-2.5 py-1 text-xs font-bold text-violet-950">{pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length} Pending action(s)</span></div>
                   {pcbMountingJournalMessage && <p role="status" className="rounded-lg bg-white px-3 py-2 text-xs font-semibold text-violet-900">{pcbMountingJournalMessage}</p>}
                   {pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').map(journal => (
                     <article data-theme-surface-level="3" key={journal.id} className={journal.status === 'REVERSAL_PENDING' ? 'rounded-xl border-2 border-rose-400 bg-rose-50 p-3' : 'rounded-xl border border-violet-200 bg-white p-3'}>
@@ -2009,9 +2009,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               </div>
 
               {activeNavTab === 'pcb_mount_history' && pcbMountingJournals.some(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status)) && (
-                <section className="rounded-2xl border-2 border-violet-300 accounting-card-neutral p-3 sm:p-4 space-y-3">
-                  <div><h3 className="font-bold text-sm text-violet-950">PCB Mounting Usage Journal History</h3><p className="text-xs text-violet-800">Posted, cancelled, and reversed PCB mounting stock journal entries.</p></div>
-                  {pcbMountingJournals.filter(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status)).map(journal => <article data-theme-surface-level="3" key={journal.id} className="rounded-xl border border-violet-200 bg-white p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="font-mono text-sm text-violet-950">{journal.sourceVoucherNo}</strong><span className="text-xs text-slate-600">{journal.partyName} · {journal.date} · {journal.status} · {journal.postedAt ? new Date(journal.postedAt).toLocaleString('en-IN') : ''}</span></div>{renderPcbMountingJournalUsage(journal)}</article>)}
+                <section className="rounded-2xl border-2 border-slate-200 accounting-card-neutral p-3 sm:p-4 space-y-3">
+                  <div><h3 className="font-bold text-sm text-slate-900">PCB Mounting Usage Journal History</h3><p className="text-xs text-slate-600">Posted, cancelled, and reversed PCB mounting stock journal entries.</p></div>
+                  {pcbMountingJournals.filter(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status)).map(journal => <article data-theme-surface-level="3" key={journal.id} className="rounded-xl border border-slate-200 bg-white p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="font-mono text-sm text-slate-900">{journal.sourceVoucherNo}</strong><span className="text-xs text-slate-600">{journal.partyName} · {journal.date} · {journal.status} · {journal.postedAt ? new Date(journal.postedAt).toLocaleString('en-IN') : ''}</span></div>{renderPcbMountingJournalUsage(journal)}</article>)}
                 </section>
               )}
               {(activeNavTab === 'jv_history' ? allJvHistory.filter(jv => jv.recordType !== 'FINISHED_STOCK_CHANGE' && jv.recordType !== 'PCB_MOUNTING_USAGE') : activeNavTab === 'finished_stock_history' ? allJvHistory.filter(jv => jv.recordType === 'FINISHED_STOCK_CHANGE') : []).length === 0 && !(activeNavTab === 'pcb_mount_history' && pcbMountingJournals.some(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status))) ? (
