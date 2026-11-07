@@ -799,6 +799,14 @@ select option:checked {
   background-color: var(--theme-dropdown-selected, var(--theme-button-menu, #d99112)) !important;
   color: var(--theme-dropdown-selected-text, var(--theme-button-menu-text, #211a0b)) !important;
 }
+select option:hover:not(:checked) {
+  background-color: var(--theme-dropdown-hover, var(--theme-button-secondary-hover, #cbd5e1)) !important;
+  color: var(--theme-dropdown-hover-text, var(--theme-button-secondary-hover-text, #172033)) !important;
+}
+select option:disabled {
+  background-color: var(--theme-dropdown-disabled, var(--theme-table-alt, #e2e8f0)) !important;
+  color: var(--theme-dropdown-disabled-text, var(--theme-muted, #475569)) !important;
+}
 /* Filter controls that intentionally use a wrapper as their frame keep exactly one visible frame. */
 :where(div,label,fieldset):has(> select.bg-transparent) {
   background-color: var(--theme-dropdown-bg, var(--theme-input, #fff)) !important;

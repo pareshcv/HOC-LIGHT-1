@@ -26,6 +26,8 @@ assert.match(themeCss, /select\.bg-transparent[\s\S]*?background-color: transpar
   'framed native selects should leave the one visible frame to their wrapper');
 assert.match(themeCss, /select option:checked[\s\S]*?--theme-dropdown-selected/,
   'selected native options must use semantic dropdown colors');
+assert.match(themeCss, /select option:hover:not\(:checked\)[\s\S]*?--theme-dropdown-hover/,
+  'hovered native options must use semantic dropdown colors');
 assert.match(themeCss, /textarea\) \{[\s\S]*?-webkit-text-fill-color: var\(--theme-input-text/,
   'textarea saved values must follow the input foreground token');
 assert.match(themeCss, /--theme-surface-current: var\(--theme-surface-4/,
