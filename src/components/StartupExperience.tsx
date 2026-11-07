@@ -9,11 +9,12 @@ declare global {
   interface Window {
     __HOC_STARTUP_STARTED_AT__?: number;
     __HOC_STARTUP_APP_READY__?: boolean;
+    __HOC_STARTUP_IS_REFRESH__?: boolean;
   }
 }
 
 const STARTUP_MIN_DISPLAY_MS = 10_000;
-const NETWORK_NOTICE_AFTER_MS = 18_000;
+const NETWORK_NOTICE_AFTER_MS = 15_000;
 const MAX_STARTUP_SCENES = 5;
 const MAX_STARTUP_IMAGE_BYTES = 5 * 1024 * 1024;
 
@@ -101,8 +102,9 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
   const startedAtRef = useRef(typeof window !== 'undefined' && Number.isFinite(window.__HOC_STARTUP_STARTED_AT__)
     ? Number(window.__HOC_STARTUP_STARTED_AT__)
     : Date.now());
+  const isRefreshLoad = typeof window !== 'undefined' && window.__HOC_STARTUP_IS_REFRESH__ === true;
   const [pageReady, setPageReady] = useState(() => typeof document !== 'undefined' && document.documentElement.dataset.hocAppReady === 'true');
-  const [minimumElapsed, setMinimumElapsed] = useState(() => Date.now() - startedAtRef.current >= STARTUP_MIN_DISPLAY_MS);
+  const [minimumElapsed, setMinimumElapsed] = useState(() => isRefreshLoad || Date.now() - startedAtRef.current >= STARTUP_MIN_DISPLAY_MS);
   const [networkNotice, setNetworkNotice] = useState(false);
   const [activeScene, setActiveScene] = useState(0);
 
@@ -132,10 +134,14 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
   }, []);
 
   useEffect(() => {
+    if (isRefreshLoad) {
+      setMinimumElapsed(true);
+      return;
+    }
     const remaining = Math.max(0, startedAtRef.current + STARTUP_MIN_DISPLAY_MS - Date.now());
     const timer = window.setTimeout(() => setMinimumElapsed(true), remaining);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [isRefreshLoad]);
 
   useEffect(() => {
     if (!scenes.length) return;
@@ -373,7 +379,7 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
       </div>
 
       <div className="rounded-2xl border border-current/15 p-3 text-[11px] leading-relaxed opacity-85">
-        The preview always runs for at least 10 seconds, has no skip control, repeats while the page is loading, and reports a slow connection after 18 seconds. Pull down and hold for 2.5 seconds to refresh.
+        On the first website load, the preview runs for at least 10 seconds. During refresh, it closes as soon as the page is ready. It loops while loading and reports a slow or unavailable connection after 15 seconds. Pull down and hold for 2.5 seconds to refresh.
       </div>
 
       <div className="space-y-3">
