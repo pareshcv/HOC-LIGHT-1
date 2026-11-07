@@ -27,6 +27,14 @@ jobs:
         run: npm run test
       - name: Theme architecture tests
         run: npm run test:theme
+      - name: Generate hardcoded color audit register
+        run: npm run audit:theme-colors
+      - name: Upload hardcoded color audit register
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoc-theme-color-audit
+          path: docs/HARDCODED_COLOR_AUDIT_REGISTER.md
+          if-no-files-found: error
       - name: Lighting simulator checks
         run: npm run test:lighting-simulator
       - name: Bundle app
