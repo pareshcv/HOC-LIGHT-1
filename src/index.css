@@ -905,6 +905,10 @@ select:disabled, input:disabled:not([type="checkbox"]):not([type="radio"]), text
   color:var(--theme-button-menu-text,#211a0b) !important;
   border-color:var(--theme-button-menu,#d99112) !important;
 }
+
+.theme-toggle-card[data-theme-toggle-selected="true"] [class*="text-slate-"] {
+  color:var(--theme-button-menu-text,#211a0b) !important;
+}
 #admin-skd-architecture-section :is(
   div[class~="bg-slate-800/80"],
   div[class~="bg-slate-800"],
