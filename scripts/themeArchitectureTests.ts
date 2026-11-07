@@ -29,17 +29,17 @@ assert.match(itemMatrixSource, /<tr data-theme-metric="total"[^>]*>[\s\S]*?Total
   'the shared Item Matrix totals row must use the semantic theme metric token');
 assert.match(themeCss, /\[data-theme-metric="total"\] \{[^}]*--theme-metric-total-bg/,
   'the Item Matrix totals row must resolve to the selected theme metric colors');
-assert.match(themeCss, /\.theme-toggle-card\[data-theme-selected="true"\] \{[^}]*--theme-button-menu/,
+assert.match(themeCss, /\.theme-toggle-card\[data-theme-toggle-selected="true"\] \{[^}]*--theme-button-menu/,
   'selected product visibility toggles must use the selected theme accent tokens');
-assert.equal((productEditorSource.match(/data-theme-selected=\{/g) || []).length, 10,
-  'all ten product page visibility toggles must expose their existing selection state to theme styling');
+assert.equal((productEditorSource.match(/data-theme-toggle-selected=\{/g) || []).length, 13,
+  'the ten visibility toggles and three manufacturing choices must expose their existing selection state to theme styling');
 assert.match(adminSettingsSource, /data-theme-surface-level="3" className="theme-token-surface p-4 rounded-2xl bg-amber-50\/70/,
   'Company Operating Timings must use a theme-aware surface');
 assert.match(adminSettingsSource, /data-theme-surface-level="2" className="theme-token-surface p-5 sm:p-6 rounded-3xl bg-amber-50\/60/,
   'Homepage visibility settings must use a theme-aware surface');
-assert.equal((historyCleanerSource.match(/data-theme-selected={targetCategories\./g) || []).length, 4,
+assert.equal((historyCleanerSource.match(/data-theme-toggle-selected={targetCategories\./g) || []).length, 4,
   'all selectable History Cleaner category cards must expose their selected state to theme styling');
-assert.match(themeCss, /\.history-cleaner-category-card\[data-theme-selected="true"\] \{[^}]*--theme-button-menu/,
+assert.match(themeCss, /\.history-cleaner-category-card\[data-theme-toggle-selected="true"\] \{[^}]*--theme-button-menu/,
   'selected History Cleaner cards must use the current theme accent and readable foreground');
 
 assert.match(themeCss, /\.pipeline-stage-count-badge \{[\s\S]*?border-radius:9999px;[\s\S]*?--theme-input-text/);
