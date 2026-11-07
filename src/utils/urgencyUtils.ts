@@ -21,11 +21,11 @@ function calendarDayNumber(date: Date): number {
   return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
 }
 
-export function getOrderUrgencyInfo(order: OrderRecord): UrgencyInfo {
+export function getOrderUrgencyInfo(order: OrderRecord, todayOverride: Date = new Date()): UrgencyInfo {
   const isEmergency = Boolean(order.emergencyProduction);
   const configuredTimeline = order.deliveryTimeline !== undefined ? Number(order.deliveryTimeline) : 4;
   const timeline = Number.isFinite(configuredTimeline) ? configuredTimeline : 4;
-  const today = localCalendarDate(new Date().toISOString());
+  const today = localCalendarDate(todayOverride.toISOString());
   const currentDay = today ? calendarDayNumber(today) : calendarDayNumber(new Date());
   const due = localCalendarDate(order.dueDate);
   const created = localCalendarDate(order.createdAt) || localCalendarDate(order.date);
@@ -182,7 +182,7 @@ export interface MobileCircleBadgeInfo {
   badgeColorClass: string;
 }
 
-export function getMobileCircleDaysBadge(order: OrderRecord): MobileCircleBadgeInfo {
+export function getMobileCircleDaysBadge(order: OrderRecord, todayOverride: Date = new Date()): MobileCircleBadgeInfo {
   const perfInfo = getCompletedOrderPerformanceInfo(order);
   if (perfInfo.isCompleted) {
     const isEarly = perfInfo.statusKey === 'GREAT_JOB_EARLY' || perfInfo.statusKey === 'DELIVERED_EARLY';
@@ -192,7 +192,7 @@ export function getMobileCircleDaysBadge(order: OrderRecord): MobileCircleBadgeI
     };
   }
 
-  const uInfo = getOrderUrgencyInfo(order);
+  const uInfo = getOrderUrgencyInfo(order, todayOverride);
   const rem = uInfo.remainingDays;
   if (uInfo.isEmergency) {
     return { label: 'Emergency', badgeColorClass: 'theme-urgency-emergency font-black' };
