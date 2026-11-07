@@ -24,6 +24,7 @@ const accountingSource = readFileSync(new URL('../src/pages/AccountingDashboardP
 const itemMatrixSource = readFileSync(new URL('../src/components/dashboard/OrderItemMatrixTable.tsx', import.meta.url), 'utf8');
 const productEditorSource = readFileSync(new URL('../src/pages/admin/AdminProductsPage.tsx', import.meta.url), 'utf8');
 const adminSettingsSource = readFileSync(new URL('../src/pages/admin/AdminSettingsPage.tsx', import.meta.url), 'utf8');
+const historyCleanerSource = readFileSync(new URL('../src/components/admin/AdminHistoryCleanerTab.tsx', import.meta.url), 'utf8');
 assert.match(itemMatrixSource, /<tr data-theme-metric="total"[^>]*>[\s\S]*?Total Quantities Summary:/,
   'the shared Item Matrix totals row must use the semantic theme metric token');
 assert.match(themeCss, /\[data-theme-metric="total"\] \{[^}]*--theme-metric-total-bg/,
@@ -36,13 +37,10 @@ assert.match(adminSettingsSource, /data-theme-surface-level="3" className="theme
   'Company Operating Timings must use a theme-aware surface');
 assert.match(adminSettingsSource, /data-theme-surface-level="2" className="theme-token-surface p-5 sm:p-6 rounded-3xl bg-amber-50\/60/,
   'Homepage visibility settings must use a theme-aware surface');
-
 assert.equal((historyCleanerSource.match(/data-theme-selected={targetCategories\./g) || []).length, 4,
   'all selectable History Cleaner category cards must expose their selected state to theme styling');
 assert.match(themeCss, /\.history-cleaner-category-card\[data-theme-selected="true"\] \{[^}]*--theme-button-menu/,
   'selected History Cleaner cards must use the current theme accent and readable foreground');
-="theme-token-surface p-5 sm:p-6 rounded-3xl bg-amber-50\\/60/,
-  'Homepage visibility settings must use a theme-aware surface');
 
 assert.match(themeCss, /\.pipeline-stage-count-badge \{[\s\S]*?border-radius:9999px;[\s\S]*?--theme-input-text/);
 assert.match(themeCss, /\.pipeline-stage-card\[aria-pressed="true"\] \.pipeline-stage-count-badge \{[\s\S]*?--theme-input-text/,
