@@ -14,7 +14,7 @@ declare global {
 }
 
 const STARTUP_MIN_DISPLAY_MS = 10_000;
-const REFRESH_PREVIEW_MIN_DISPLAY_MS = 1_000;
+const PREVIEW_DISPLAY_GRACE_MS = 1_000;
 const NETWORK_NOTICE_AFTER_MS = 15_000;
 const MAX_STARTUP_SCENES = 5;
 const MAX_STARTUP_MEDIA_BYTES = 15 * 1024 * 1024;
@@ -28,19 +28,31 @@ const ANIMATION_PATTERNS = [
 ] as const;
 
 const ORBIT_ANIMATIONS = [
-  { value: 'dual-orbit', label: 'Dual orbit' },
-  { value: 'clockwise', label: 'Clockwise rings' },
-  { value: 'counter-clockwise', label: 'Counter-rotating rings' },
-  { value: 'pulse-rings', label: 'Pulsing rings' },
-  { value: 'comet-trail', label: 'Comet trail' },
+  { value: 'dual-orbit', label: 'Classic five-ring orbit' },
+  { value: 'neon-rings', label: 'Neon concentric rings' },
+  { value: 'segmented-hud', label: 'Segmented digital HUD' },
   { value: 'radar-sweep', label: 'Radar sweep' },
-  { value: 'halo-pulse', label: 'Expanding halo' },
-  { value: 'dotted-orbit', label: 'Dotted constellation' },
   { value: 'sunburst', label: 'Sunburst rays' },
-  { value: 'fireworks', label: 'Firework sparks' },
+  { value: 'fireworks', label: 'Firework burst' },
   { value: 'crackle', label: 'Crackle wheel' },
-  { value: 'radial-ripple', label: 'Radial ripple' }
+  { value: 'radial-ripple', label: 'Radial ripple' },
+  { value: 'particle-burst', label: 'Particle constellation' },
+  { value: 'soft-halo', label: 'Soft halo layers' }
 ] as const;
+
+const LEGACY_ORBIT_ANIMATIONS: Record<string, string> = {
+  clockwise: 'dual-orbit',
+  'counter-clockwise': 'dual-orbit',
+  'pulse-rings': 'radial-ripple',
+  'comet-trail': 'fireworks',
+  'halo-pulse': 'soft-halo',
+  'dotted-orbit': 'particle-burst'
+};
+
+const resolveOrbitAnimation = (value?: string) => {
+  const normalized = value ? (LEGACY_ORBIT_ANIMATIONS[value] || value) : '';
+  return ORBIT_ANIMATIONS.some(item => item.value === normalized) ? normalized : 'dual-orbit';
+};
 
 const BACKGROUND_ANIMATIONS = [
   { value: 'ambient-glow', label: 'Ambient glow' },
@@ -184,9 +196,7 @@ const StartupPreviewCanvas: React.FC<StartupPreviewCanvasProps> = ({
   const lookPreset = LOOK_STYLE[config?.lookPreset || 'follow-theme']
     ? (config?.lookPreset || 'follow-theme')
     : 'follow-theme';
-  const orbitAnimation = ORBIT_ANIMATIONS.some(item => item.value === config?.orbitAnimation)
-    ? String(config?.orbitAnimation)
-    : 'dual-orbit';
+  const orbitAnimation = resolveOrbitAnimation(config?.orbitAnimation);
   const backgroundAnimation = BACKGROUND_ANIMATIONS.some(item => item.value === config?.backgroundAnimation)
     ? String(config?.backgroundAnimation)
     : 'ambient-glow';
@@ -212,8 +222,13 @@ const StartupPreviewCanvas: React.FC<StartupPreviewCanvasProps> = ({
         </div>
         <div className="hoc-startup-product" key={scene?.id || 'startup-default'}>
           <div className="hoc-startup-product-visual">
-            <div className="hoc-startup-orbit hoc-startup-orbit-outer" aria-hidden="true"><span /></div>
-            <div className="hoc-startup-orbit hoc-startup-orbit-inner" aria-hidden="true"><span /></div>
+            {Array.from({ length: 5 }, (_, index) => (
+              <div
+                className={`hoc-startup-orbit hoc-startup-orbit-ring hoc-startup-orbit-ring-${index + 1}`}
+                aria-hidden="true"
+                key={index}
+              ><span /></div>
+            ))}
             <div className="hoc-startup-media-frame">
               {scene?.imageUrl && !mediaFailed ? (
                 isStartupVideo(scene.imageUrl) ? (
@@ -294,7 +309,7 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
     }
     const timer = window.setTimeout(
       () => setPreviewDisplayMinimumElapsed(true),
-      REFRESH_PREVIEW_MIN_DISPLAY_MS
+      PREVIEW_DISPLAY_GRACE_MS
     );
     return () => window.clearTimeout(timer);
   }, [previewReady]);
@@ -352,7 +367,7 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
     return () => window.clearTimeout(timer);
   }, [pageReady]);
 
-  const minimumPreviewElapsed = isRefreshLoad ? previewDisplayMinimumElapsed : minimumElapsed && previewDisplayMinimumElapsed;
+  const minimumPreviewElapsed = isRefreshLoad ? pageReady : minimumElapsed && previewDisplayMinimumElapsed;
   const visible = previewReady && !(pageReady && minimumPreviewElapsed);
   const shouldRenderPreview = !pageReady || !minimumPreviewElapsed || !previewReady;
   if (!shouldRenderPreview) return <>{children}</>;
@@ -402,7 +417,7 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
     setDraft({
       animationPattern: configured?.animationPattern || 'light-beam',
       lookPreset: configured?.lookPreset || 'follow-theme',
-      orbitAnimation: configured?.orbitAnimation || 'dual-orbit',
+      orbitAnimation: resolveOrbitAnimation(configured?.orbitAnimation),
       backgroundAnimation: configured?.backgroundAnimation || 'ambient-glow',
       durationMs: STARTUP_MIN_DISPLAY_MS,
       noSkip: true,

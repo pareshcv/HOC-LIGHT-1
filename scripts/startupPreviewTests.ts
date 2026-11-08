@@ -27,19 +27,20 @@ assert.match(previewCss, /object-fit: contain/, 'product scenes must preserve tr
 assert.match(preview, /video\/webm/, 'startup scene uploads must allow WebM media');
 assert.match(preview, /accept="\*\/\*"/, 'startup media selection must open a general file browser');
 assert.match(preview, /Browse files/, 'startup scene upload control must invite file browsing');
-assert.match(preview, /REFRESH_PREVIEW_MIN_DISPLAY_MS = 1_000/, 'refresh must show the ready product preview briefly before the loaded page replaces it');
+assert.match(preview, /PREVIEW_DISPLAY_GRACE_MS = 1_000/, 'initial preview readiness may use a short grace period');
+assert.match(preview, /minimumPreviewElapsed = isRefreshLoad \? pageReady : minimumElapsed && previewDisplayMinimumElapsed/, 'refresh must hand off immediately when the page is ready');
 assert.match(preview, /onLoadedData=\{onPreviewReady\}/, 'video preview must signal when its first frame is ready');
 assert.match(preview, /onLoad=\{onPreviewReady\}/, 'image preview must signal when its image is ready');
 assert.match(preview, /if \(startupDataReady && !currentScene\?\.imageUrl\) setPreviewReady\(true\)/, 'a fallback preview must be ready once startup data has loaded');
 assert.match(preview, /if \(previewReady\) document\.getElementById\('hoc-startup-boot'\)\?\.remove\(\)/, 'the boot mark must remain until the preview is committed');
 assert.match(preview, /previewReady && !\(pageReady && minimumPreviewElapsed\)/, 'the preview must become visible as soon as media readiness is signaled');
-assert.match(preview, /minimumElapsed && previewDisplayMinimumElapsed/, 'initial and refreshed previews must remain visible briefly after media readiness');
+assert.match(preview, /minimumElapsed && previewDisplayMinimumElapsed/, 'initial preview may honor its minimum display duration');
 assert.match(preview, /className="hoc-startup-content" data-phase="product"/, 'the product preview canvas must use the product phase after the icon intro');
 assert.match(preview, /Live startup preview/, 'Admin must include an inline live preview panel');
 assert.match(preview, /compact\s*\/>/, 'Admin live preview must reuse the compact startup preview canvas');
 assert.match(preview, /Circular product animation/, 'Admin must offer orbit animation settings');
 assert.match(preview, /Background motion/, 'Admin must offer background animation settings');
-assert.match(preview, /configured\?\.orbitAnimation \|\| 'dual-orbit'/, 'saved orbit selection must load from settings');
+assert.match(preview, /resolveOrbitAnimation\(configured\?\.orbitAnimation\)/, 'saved legacy orbit values must map to a supported design');
 assert.match(preview, /configured\?\.backgroundAnimation \|\| 'ambient-glow'/, 'saved background selection must load from settings');
 assert.match(preview, /draftDirtyRef\.current\) return/, 'remote settings hydration must not overwrite an edited or uploading draft');
 assert.match(preview, /Wait for the selected media upload to finish before saving/, 'settings cannot save a previous scene while replacement media is uploading');
@@ -56,11 +57,12 @@ assert.match(uploadServer, /supportedStartupTypes/, 'the upload endpoint must re
 assert.match(uploadServer, /image\/gif/, 'the upload endpoint must persist GIF media with a GIF extension');
 assert.match(uploadServer, /image\/bmp/, 'the upload endpoint must persist BMP images with a BMP extension');
 assert.match(uploadServer, /video\/webm/, 'the upload endpoint must persist WebM media with its video MIME type');
-assert.match(previewCss, /hoc-startup-orbit-outer/, 'product scenes must include a theme-accent animated orbit');
-assert.match(previewCss, /width: 88%/, 'the outer product orbit should be scaled down for a tighter product composition');
+assert.match(preview, /Array\.from\(\{ length: 5 \}/, 'startup scenes must render five independently animated orbit layers');
+assert.match(previewCss, /hoc-startup-orbit-ring-5 \{ width: 114%; height: 94%/, 'the outer orbit should grow around the unchanged product frame');
+assert.match(previewCss, /hoc-startup-live-preview \.hoc-startup-media-frame \{\s+width: min\(98%, 560px\);\s+height: 88%;/, 'Admin preview must use the same product media frame proportions as the live preview');
 assert.match(previewCss, /hoc-startup-live-preview/, 'the shared preview canvas must have an inline Admin layout');
 assert.match(previewCss, /hoc-startup-media-frame/, 'all uploaded media must sit inside a fixed product frame');
-for (const orbit of ['dual-orbit', 'clockwise', 'counter-clockwise', 'pulse-rings', 'comet-trail', 'radar-sweep', 'halo-pulse', 'dotted-orbit', 'sunburst', 'fireworks', 'crackle', 'radial-ripple']) {
+for (const orbit of ['dual-orbit', 'neon-rings', 'segmented-hud', 'radar-sweep', 'sunburst', 'fireworks', 'crackle', 'radial-ripple', 'particle-burst', 'soft-halo']) {
   assert.match(preview, new RegExp("value: '" + orbit + "'"), orbit + ' must be selectable in Admin');
   assert.match(previewCss, new RegExp('data-orbit="' + orbit + '"'), orbit + ' must have a distinct orbit treatment');
 }
@@ -88,6 +90,10 @@ assert.match(settings, /StartupPreviewSettingsPanel/, 'Admin Settings must expos
 assert.match(preview, /pullRefreshHoldMs: 1000/, 'saved startup settings must use the one-second pull-to-refresh hold');
 assert.match(types, /startupPreview\?: StartupPreviewConfig/, 'startup preview settings must be typed');
 assert.match(bootstrap, /hoc-startup-boot/, 'the static HTML must show a preview while JavaScript starts');
+assert.match(bootstrap, /localStorage\.getItem\('hoc_settings'\)/, 'the boot screen must read cached brand logos before React starts');
+assert.ok(bootstrap.indexOf('lactoLogoUrl') < bootstrap.indexOf('hocLogoUrl'), 'the Lacto logo must precede HOC in the boot screen');
+assert.match(bootstrap, /LACTO ENTERPRISE/, 'the first boot caption must identify Lacto Enterprise');
+assert.match(bootstrap, /HOC LIGHTING/, 'the second boot caption must identify HOC Lighting');
 assert.match(bootstrap, /15000/, 'the static loading shell must report long startup delays');
 assert.match(bootstrap, /__HOC_STARTUP_IS_REFRESH__/, 'the HTML shell must distinguish initial startup from refresh');
 assert.match(bootstrap, /hoc_startup_intro_seen_v1/, 'the HTML shell must persist first-start detection for the tab session');
