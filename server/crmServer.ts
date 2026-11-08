@@ -15219,6 +15219,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
         primary: typeof req.query.primary === 'string' ? req.query.primary : undefined,
         accent: typeof req.query.accent === 'string' ? req.query.accent : undefined,
         surface: typeof req.query.surface === 'string' ? req.query.surface : undefined,
+        surface2: typeof req.query.surface2 === 'string' ? req.query.surface2 : undefined,
+        surface3: typeof req.query.surface3 === 'string' ? req.query.surface3 : undefined,
+        card: typeof req.query.card === 'string' ? req.query.card : undefined,
         text: typeof req.query.text === 'string' ? req.query.text : undefined
       });
       res.setHeader('Content-Type', 'application/pdf');
