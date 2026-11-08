@@ -650,7 +650,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                 <th className="py-3.5 px-4">Category</th>
                 <th className="py-3.5 px-4">Specs Summary</th>
                 <th className="py-3.5 px-4">Status</th>
-                <th className="py-3.5 px-4 text-right">Actions</th>
+                <th data-theme-product-actions className="py-3.5 px-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -760,8 +760,8 @@ roup relative block"
                   </td>
 
                   {/* Actions */}
-                  <td className="py-3 px-4 text-right">
-                    <div className="inline-flex items-center gap-1">
+                  <td data-theme-product-actions className="py-3 px-3 text-right">
+                    <div className="inline-flex items-center gap-1 pr-1">
                       <button
                         onClick={() => handleStartEdit(product)}
                         className="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-900 transition-colors"

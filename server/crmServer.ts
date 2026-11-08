@@ -6924,7 +6924,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
     if (orderWindowMode === 'initial' || orderWindowMode === 'older') {
       const canViewFinancialDetails = hasOrderHistoryTimelinePermission(db, authUser);
-      const canUseGlobalSqlWindow = req.query.useIndexedWindow === '1' && !salesRepId && !customerId &&
+      const canUseGlobalSqlWindow = req.query.useIndexedWindow === '1' && req.query.pendingFirst !== '1' && !salesRepId && !customerId &&
         !['CUSTOMER', 'SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(authRole);
       if (canUseGlobalSqlWindow) {
         await backfillOrderListColumns(db.orders || []);
@@ -6966,6 +6966,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
         const cancelled = isOrderCancelled(order);
         const status = String(order?.orderStatus || order?.status || '').toLowerCase();
         const completed = cancelled || order.factoryStage === 'completed' || status === 'completed';
+        const rejected = status === 'rejected' || order.rejectionStatus === 'APPROVED' ||
+          (Array.isArray(order.items) && order.items.length > 0 && order.items.every((item: any) => item.isRejected || item.status === 'rejected' || item.rejected));
+        const terminal = completed || rejected || status === 'cancelled';
         const productionLine = order.factoryDivision === 'PRODUCTION_LINE' || order.orderSource === 'PRODUCTION';
         const directSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD';
 
@@ -6975,28 +6978,28 @@ const oldName = order.responsibleMemberName || 'unassigned';
         incrementDashboardCount('factory_completed', completed);
         incrementDashboardCount('factory_production_total', !cancelled && productionLine);
         incrementDashboardCount('factory_skd_total', !cancelled && directSkd);
-        if (productionLine && !cancelled && order.factoryStage) {
+        if (productionLine && !terminal && order.factoryStage) {
           const stage = String(order.factoryStage).toLowerCase();
           incrementDashboardCount(`factory_production_stage:${stage}`, true);
         }
-        if (directSkd && !cancelled) {
+        if (directSkd && !terminal) {
           const stage = String(order.factoryStage || '').toLowerCase();
           if (stage) incrementDashboardCount(`factory_skd_stage:${stage}`, true);
           incrementDashboardCount('factory_skd_store_issue', order.materialStatus === 'PENDING' || order.factoryStage === 'material_skd');
         }
 
         if (productionLine) {
-          const newQueue = !cancelled && (order.factoryStage === 'order_confirmed' || !order.factoryStage || order.factoryStage === 'new_order');
+          const newQueue = !terminal && (order.factoryStage === 'order_confirmed' || !order.factoryStage || order.factoryStage === 'new_order');
           const stockCheck = newQueue && !order.readyStockQty && !order.materialRequestedQty;
           incrementDashboardCount('production_total', true);
           incrementDashboardCount('production_new', newQueue);
           incrementDashboardCount('production_stock_check', stockCheck);
-          incrementDashboardCount('production_material_requested', !cancelled && order.factoryStage === 'material_requested');
-          incrementDashboardCount('production_material_issued', !cancelled && (order.factoryStage === 'material_issued' || order.productionStatus === 'MATERIAL_ISSUED'));
-          incrementDashboardCount('production_in_production', !cancelled && (order.factoryStage === 'in_production' || order.productionStatus === 'STARTED'));
-          incrementDashboardCount('production_qc_inspection', !cancelled && order.factoryStage === 'qc_inspection');
-          incrementDashboardCount('production_packing', !cancelled && order.factoryStage === 'packing');
-          incrementDashboardCount('production_dispatch', !cancelled && order.factoryStage === 'dispatch');
+          incrementDashboardCount('production_material_requested', !terminal && order.factoryStage === 'material_requested');
+          incrementDashboardCount('production_material_issued', !terminal && (order.factoryStage === 'material_issued' || (!order.factoryStage && order.productionStatus === 'MATERIAL_ISSUED')));
+          incrementDashboardCount('production_in_production', !terminal && (order.factoryStage === 'in_production' || (!order.factoryStage && order.productionStatus === 'STARTED')));
+          incrementDashboardCount('production_qc_inspection', !terminal && order.factoryStage === 'qc_inspection');
+          incrementDashboardCount('production_packing', !terminal && order.factoryStage === 'packing');
+          incrementDashboardCount('production_dispatch', !terminal && order.factoryStage === 'dispatch');
           incrementDashboardCount('production_completed', cancelled || order.factoryStage === 'completed' || status === 'completed');
         }
 
@@ -7071,9 +7074,54 @@ const oldName = order.responsibleMemberName || 'unassigned';
       const rawCursor = Number(req.query.cursor || 0);
       const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
       const loadAllRunning = factoryBucket === 'running';
-      const page = loadAllRunning ? windowOrders : windowOrders.slice(offset, offset + pageSize);
-      const hasMore = !loadAllRunning && offset + pageSize < windowOrders.length;
-      const nextCursor = hasMore ? String(offset + pageSize) : null;
+      const pendingFirst = req.query.pendingFirst === '1';
+      let page: any[];
+      let hasMore: boolean;
+      let nextCursor: string | null;
+      if (pendingFirst) {
+        // Work queues must not hide old, still-actionable orders behind history pagination.
+        // Keep all pending factory/accounting work in the first response, then page terminal history only.
+        const pending: any[] = [];
+        const history: any[] = [];
+        for (const order of windowOrders as any[]) {
+          const status = String(order?.orderStatus || order?.status || '').toLowerCase();
+          const cancelled = isOrderCancelled(order);
+          const rejected = status === 'rejected' || order.rejectionStatus === 'APPROVED' ||
+            (Array.isArray(order.items) && order.items.length > 0 && order.items.every((item: any) => item.isRejected || item.status === 'rejected' || item.rejected));
+          const completed = order.factoryStage === 'completed' || status === 'completed';
+          const piPending = !cancelled && !rejected && order.piRequired && !order.billingReviewRequired &&
+            !(order.piStatus === 'PI_APPROVED' || order.piStatus === 'PI_NOT_REQUIRED') &&
+            (!order.piFileUrl && !(Array.isArray(order.piRevisions) && order.piRevisions.length > 0)
+              ? order.piStatus === 'PI_PENDING' || order.piStatus === 'PENDING' || !order.piStatus
+              : order.piStatus === 'PI_REVISION_REQUIRED' || order.piStatus === 'PI_REJECTED');
+          const stockPending = !cancelled && !rejected &&
+            order.stockJournalStatus !== 'POSTED' && order.stockJournalStatus !== 'NOT_APPLICABLE' &&
+            order.factoryDivision !== 'RAW_MATERIAL' && order.orderSource !== 'DIRECT_SKD' &&
+            (order.stockJournalStatus === 'PENDING' || ['PARTIAL_ISSUED', 'FULL_ISSUED', 'ISSUED'].includes(order.materialStatus) || Boolean(order.materialIssuedQty));
+          const otherAccountingPending = !cancelled && !rejected && (
+            Boolean(order.finishedStockChangeRequest?.status === 'PENDING') ||
+            isAccountingBillingPendingOrder(order) ||
+            (order.factoryStage === 'dispatch' || status === 'dispatched')
+          );
+          const actionable = !cancelled && !rejected && (!completed || piPending || stockPending || otherAccountingPending);
+          if (actionable) pending.push(order);
+          else history.push(order);
+        }
+        if (orderWindowMode === 'initial') {
+          const initialHistory = history.slice(0, pageSize);
+          page = [...pending, ...initialHistory];
+          hasMore = initialHistory.length < history.length;
+          nextCursor = hasMore ? String(initialHistory.length) : null;
+        } else {
+          page = history.slice(offset, offset + pageSize);
+          hasMore = offset + page.length < history.length;
+          nextCursor = hasMore ? String(offset + page.length) : null;
+        }
+      } else {
+        page = loadAllRunning ? windowOrders : windowOrders.slice(offset, offset + pageSize);
+        hasMore = !loadAllRunning && offset + pageSize < windowOrders.length;
+        nextCursor = hasMore ? String(offset + pageSize) : null;
+      }
       const visibleOrders = authRole === 'CUSTOMER'
         ? page.map((order: any) => sanitizeCustomerOrderNestedFinancials(order))
         : (canViewFinancialDetails

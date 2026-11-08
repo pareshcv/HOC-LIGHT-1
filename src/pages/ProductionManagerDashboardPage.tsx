@@ -285,7 +285,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         setLoading(true);
       }
       const [res, runningRes] = await Promise.all([
-        fetch('/api/orders?window=initial', {
+        fetch('/api/orders?window=initial&pendingFirst=1', {
           headers: getAuthHeaders(),
           credentials: 'same-origin'
         }),
@@ -333,7 +333,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     if (loadingOlderOrders) return null;
     setLoadingOlderOrders(true);
     try {
-      const params = new URLSearchParams({ window: 'older', limit: '50' });
+      const params = new URLSearchParams({ window: 'older', limit: '50', pendingFirst: '1' });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetch(`/api/orders?${params.toString()}`, {
         headers: getAuthHeaders(),
@@ -398,34 +398,36 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   );
 
   // CORE RULE: Production Manager receives ONLY Production Line orders from Factory Manager
-  const productionOrders = allOrdersForQueues.filter(o => 
+  const productionOrders = allOrdersForQueues.filter(o =>
     o.factoryDivision === 'PRODUCTION_LINE' || o.orderSource === 'PRODUCTION'
   );
+  const isProductionTerminal = (order: OrderRecord) =>
+    isOrderCancelled(order) || order.factoryStage === 'completed' || String(order.orderStatus || '').toLowerCase() === 'completed';
 
   // Sub-stages for Production Line
   const newQueue = productionOrders.filter(o => 
-    !isOrderCancelled(o) && (o.factoryStage === 'order_confirmed' || !o.factoryStage || o.factoryStage === 'new_order')
+    !isProductionTerminal(o) && (o.factoryStage === 'order_confirmed' || !o.factoryStage || o.factoryStage === 'new_order')
   );
   const stockCheckQueue = productionOrders.filter(o => 
-    !isOrderCancelled(o) && (o.factoryStage === 'order_confirmed' || !o.factoryStage || o.factoryStage === 'new_order') && !o.readyStockQty && !o.materialRequestedQty
+    !isProductionTerminal(o) && (o.factoryStage === 'order_confirmed' || !o.factoryStage || o.factoryStage === 'new_order') && !o.readyStockQty && !o.materialRequestedQty
   );
   const materialReqQueue = productionOrders.filter(o => 
-    !isOrderCancelled(o) && o.factoryStage === 'material_requested'
+    !isProductionTerminal(o) && o.factoryStage === 'material_requested'
   );
   const materialIssuedQueue = productionOrders.filter(o => 
-    !isOrderCancelled(o) && (o.factoryStage === 'material_issued' || o.productionStatus === 'MATERIAL_ISSUED')
+    !isProductionTerminal(o) && (o.factoryStage === 'material_issued' || (!o.factoryStage && o.productionStatus === 'MATERIAL_ISSUED'))
   );
   const inProductionQueue = productionOrders.filter(o => 
-    !isOrderCancelled(o) && (o.factoryStage === 'in_production' || o.productionStatus === 'STARTED')
+    !isProductionTerminal(o) && (o.factoryStage === 'in_production' || (!o.factoryStage && o.productionStatus === 'STARTED'))
   );
   const qcQueue = productionOrders.filter(o => 
-    !isOrderCancelled(o) && o.factoryStage === 'qc_inspection'
+    !isProductionTerminal(o) && o.factoryStage === 'qc_inspection'
   );
   const packingQueue = productionOrders.filter(o => 
-    !isOrderCancelled(o) && o.factoryStage === 'packing'
+    !isProductionTerminal(o) && o.factoryStage === 'packing'
   );
   const dispatchQueue = productionOrders.filter(o => 
-    !isOrderCancelled(o) && o.factoryStage === 'dispatch'
+    !isProductionTerminal(o) && o.factoryStage === 'dispatch'
   );
   const completedQueue = productionOrders.filter(o => 
     isOrderCancelled(o) || o.factoryStage === 'completed' || o.orderStatus === 'completed'
@@ -471,16 +473,16 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
     // Nav Tab routing
     if (activeNavTab === 'new_orders') {
-      return !isOrderCancelled(order) && (order.factoryStage === 'order_confirmed' || !order.factoryStage || order.factoryStage === 'new_order') && !order.readyStockQty && !order.materialRequestedQty;
+      return !isProductionTerminal(order) && (order.factoryStage === 'order_confirmed' || !order.factoryStage || order.factoryStage === 'new_order') && !order.readyStockQty && !order.materialRequestedQty;
     }
     if (activeNavTab === 'ready_stock') {
-      return !isOrderCancelled(order) && (order.factoryStage === 'material_requested' || order.factoryStage === 'material_issued');
+      return !isProductionTerminal(order) && (order.factoryStage === 'material_requested' || order.factoryStage === 'material_issued');
     }
     if (activeNavTab === 'qc_queue') {
-      return !isOrderCancelled(order) && order.factoryStage === 'qc_inspection';
+      return !isProductionTerminal(order) && order.factoryStage === 'qc_inspection';
     }
     if (activeNavTab === 'packing_dispatch') {
-      return !isOrderCancelled(order) && (order.factoryStage === 'packing' || order.factoryStage === 'dispatch');
+      return !isProductionTerminal(order) && (order.factoryStage === 'packing' || order.factoryStage === 'dispatch');
     }
     if (activeNavTab === 'completed') {
       return isOrderCancelled(order) || order.factoryStage === 'completed' || order.orderStatus === 'completed';
@@ -491,9 +493,11 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
     // Default: 'production_line' view with stage tabs
     if (activeStage === 'all') return true;
-    if (activeStage === 'completed') return isOrderCancelled(order) || order.factoryStage === 'completed' || order.orderStatus === 'completed';
-    if (isOrderCancelled(order)) return false;
+    if (activeStage === 'completed') return isProductionTerminal(order);
+    if (isProductionTerminal(order)) return false;
     if (activeStage === 'stock_check') return (order.factoryStage === 'order_confirmed' || !order.factoryStage || order.factoryStage === 'new_order') && !order.readyStockQty && !order.materialRequestedQty;
+    if (activeStage === 'material_issued') return order.factoryStage === 'material_issued' || (!order.factoryStage && order.productionStatus === 'MATERIAL_ISSUED');
+    if (activeStage === 'in_production') return order.factoryStage === 'in_production' || (!order.factoryStage && order.productionStatus === 'STARTED');
     return order.factoryStage === activeStage;
   });
 

@@ -20,8 +20,9 @@ export const reportMonthOptions = (availableMonths: readonly (string | { month?:
 };
 
 export const currentReportTheme = () => {
-  const surface = document.querySelector<HTMLElement>('[data-theme-surface-level]');
-  const target = surface?.closest<HTMLElement>('[data-theme-scope]') || document.documentElement;
+  const target = document.querySelector<HTMLElement>('[data-theme-scope="admin"]')
+    || document.querySelector<HTMLElement>('[data-theme-scope]')
+    || document.documentElement;
   const style = getComputedStyle(target);
   return {
     primary: style.getPropertyValue('--theme-button').trim(),
