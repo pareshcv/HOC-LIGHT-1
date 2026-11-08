@@ -509,7 +509,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           setInquiryPiPendingTotal(Number(payload.pendingTotal ?? inquiryPiPendingTotal));
           setInquiryPiDoneTotal(Number(payload.doneTotal ?? inquiryPiDoneTotal));
         } else if (kind === 'stock-jv') {
-          const page = Array.isArray(payload) ? payload : payload.records || [];
+          const page = Array.isArray(payload) ? payload : payload.re
+cords || [];
           setJvHistoryList(current => [...current, ...page.filter((row: any) => !current.some(existing => existing.id === row.id))]);
           setStockJvCursor(payload.nextCursor || null);
           setStockJvHasMore(Boolean(payload.hasMore));
@@ -1134,7 +1135,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       });
 
       const data = await res.json();
-      if (!res.ok || !data.success) {
+  
+    if (!res.ok || !data.success) {
         setBillingErrorMessage(data.error || 'Failed to record invoice.');
       } else {
         setBillingSuccessMessage(`Invoice #${invoiceNumber} recorded! Order cleared for dispatch release.`);
@@ -1313,7 +1315,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               </div>
             </div>
 
-            <div className="p-2 sm:px-5 sm:pt-4">
+            <div className="px-2 sm:px-3 pt-1">
               <PipelineDistributionCards
                 accountingStageStyle
                 title="Accounting Pipeline Stages"
@@ -1618,7 +1620,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               {activeNavTab === 'pcb_mount_pending' && pcbMountingJournals.some(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING') && (
                 <section className="rounded-2xl border-2 pcb-journal-theme-outline accounting-card-neutral p-3 sm:p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold text-sm text-slate-900">PCB Mounting Usage Journals</h3><p className="text-xs text-slate-600">Job-work return usage journals and deleted-voucher stock corrections.</p></div><span className="rounded-full border pcb-journal-theme-badge px-2.5 py-1 text-xs font-bold">{pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length} Pending action(s)</span></div>
-                  {pcbMountingJournalMessage && <p role="status" data-theme-surface-level="3" className="rounded-lg bg-white px-3 py-2 text-xs font-semibold text-slate-900">{pcbMountingJournalMessage}</p>}
+                  {pcbMountingJournalMessage && <p role="status" data-theme-surface-level="3"
+ className="rounded-lg bg-white px-3 py-2 text-xs font-semibold text-slate-900">{pcbMountingJournalMessage}</p>}
                   {pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').map(journal => (
                     <article data-theme-surface-level="3" key={journal.id} className={journal.status === 'REVERSAL_PENDING' ? 'rounded-xl border-2 border-rose-400 bg-rose-50 p-3' : 'rounded-xl border pcb-journal-theme-outline bg-white p-3'}>
                       <div className="flex flex-wrap items-center justify-between gap-2"><div><strong className="font-mono text-sm pcb-journal-theme-text">{journal.sourceVoucherNo}</strong><p className="text-xs text-slate-600">{journal.partyName} · {journal.date}</p></div>{journal.status === 'REVERSAL_PENDING' ? <button type="button" disabled={postingPcbMountingJournalId === journal.id} onClick={() => void acknowledgePcbMountingReversal(journal)} className="rounded-lg bg-rose-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{postingPcbMountingJournalId === journal.id ? 'Saving…' : 'Confirm stock correction'}</button> : <button type="button" disabled={postingPcbMountingJournalId === journal.id} onClick={() => void postPcbMountingJournal(journal)} className="rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-50" data-theme-button="primary">{postingPcbMountingJournalId === journal.id ? 'Posting…' : 'Post Journal'}</button>}</div>
@@ -1977,7 +1980,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                 <button
                                   type="button"
                                   onClick={() => setViewingRevisionOrder(order)}
-                                  className="flex flex-1 sm:flex-none justify-center items-center whitespace-nowrap px-2 sm:px-3.5 py-1.5 sm:py-2 text-[10px] sm:text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg sm:rounded-xl shadow-xs cursor-pointer gap-1 sm:gap-1.5"
+                                  className="flex flex-1 sm:flex-none justify-center items-center whitespace-nowrap px-2 sm:px-3.5 py-1.5 sm:py-2 text-[10px] sm:text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg sm:rounded-xl 
+shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                                 >
                                   <Layers className="w-3.5 h-3.5" />
                                   <span>View Full Revision Chain</span>
@@ -2411,7 +2415,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                     onChange={(e) => setInquiryPiNotes(e.target.value)}
                     placeholder="e.g. Valid for 15 days, GST extra at 18%"
                     className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl text-slate-900"
-                  />
+                  
+/>
                 </div>
 
                 <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
@@ -2910,7 +2915,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                     <span>Split Delivery Billing (Partial Shipment Clearance)</span>
                   </label>
                   {isSplitDelivery && (
-                    <div className="mt-2 pt-2 border-t border-slate-200">
+                    <div className="mt-2 pt-2
+ border-t border-slate-200">
                       <label className="block text-xs text-slate-600 mb-1">Dispatched Quantity for this Invoice Part:</label>
                       <input
                         type="number"
@@ -3410,7 +3416,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             </div>
 
             <div className="p-3.5 sm:p-5 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs">
-              <div className="grid grid-cols-2 gap-2 sm:gap-3 text-xs">
+  
+            <div className="grid grid-cols-2 gap-2 sm:gap-3 text-xs">
                 <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200">
                   <span className="text-[10px] font-bold text-slate-400 block uppercase">Customer</span>
                   <span className="font-bold text-slate-900 block truncate">{inspectingOrder.customerShopName || inspectingOrder.customerName}</span>
