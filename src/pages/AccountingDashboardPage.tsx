@@ -1355,7 +1355,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               const currentStage = accountingStageForTab(activeNavTab);
               const subtabs = tabsByStage[currentStage];
               return subtabs ? (
-                <div ref={accountingSubtabsScrollRef} onScroll={rememberAccountingSubtabsScroll} className="overflow-hidden border-b border-slate-100 px-1 py-2 sm:px-5 sm:overflow-x-auto" role="tablist" aria-label={currentStage + ' subtabs'}>
+                <div data-theme-accounting-subtabs ref={accountingSubtabsScrollRef} onScroll={rememberAccountingSubtabsScroll} className="overflow-hidden border-b border-slate-100 px-1 py-2 sm:px-5 sm:overflow-x-auto" role="tablist" aria-label={currentStage + ' subtabs'}>
                   <div className="grid w-full gap-1 sm:flex sm:w-full sm:min-w-0 sm:gap-2 lg:gap-3" style={{ gridTemplateColumns: `repeat(${subtabs.length}, minmax(0, 1fr))` }}>
                     {subtabs.map(tab => (
                       <button key={tab.id} type="button" role="tab" aria-selected={activeNavTab === tab.id} onClick={() => preserveAccountingSubtabScroll(() => setActiveNavTab(tab.id))}

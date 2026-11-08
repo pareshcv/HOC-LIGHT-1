@@ -1234,3 +1234,49 @@ button[data-theme-button="primary"] { background: var(--theme-button-menu, #c998
 [data-theme-logic-tabs] button[aria-pressed="true"] p { color: color-mix(in srgb, var(--theme-button-menu-text, #17130b) 76%, transparent) !important; }
 [data-theme-logic-tabs] button[aria-pressed="false"] { background: var(--theme-surface-3, #111827) !important; color: var(--theme-surface-text-3, #f8fafc) !important; border-color: var(--theme-surface-border-3, #374151) !important; }
 [data-theme-logic-tabs] button[aria-pressed="false"] p { color: var(--theme-surface-muted-3, #64748b) !important; }
+
+/* Screenshot audit: theme-aware surfaces and layout fixes. */
+[data-theme-member-panel="quota"],[data-theme-member-panel="access"]{background:var(--theme-surface-3,#2c2a26)!important;color:var(--theme-surface-text-3,#f1eee7)!important;border-color:var(--theme-surface-border-3,#5b5548)!important}
+[data-theme-member-panel="quota"] :is(label,span,p),[data-theme-member-panel="access"] :is(label,span,p){color:var(--theme-surface-text-3,#f1eee7)!important}
+[data-theme-member-panel="quota"] input:not([type=checkbox]),[data-theme-member-panel="access"] input:not([type=checkbox]){background:var(--theme-surface-4,#191816)!important;color:var(--theme-surface-text-4,#f7f4ed)!important;border-color:var(--theme-surface-border-4,#514c42)!important}
+[data-theme-member-panel="access"] label:has(input[type=checkbox]){background:var(--theme-surface-4,#191816)!important;color:var(--theme-surface-text-4,#f7f4ed)!important;border-color:var(--theme-surface-border-4,#514c42)!important}
+[data-theme-member-panel] input[type=checkbox]{accent-color:var(--theme-button,#c9a64e)}
+[data-theme-walkin-client]{background:var(--theme-surface-3,#2c2a26)!important;color:var(--theme-surface-text-3,#f1eee7)!important;border-color:var(--theme-surface-border-3,#5b5548)!important}
+[data-theme-walkin-client] label{color:var(--theme-surface-text-3,#f1eee7)!important}
+[data-theme-walkin-client] input,[data-theme-walkin-client] select{background:var(--theme-surface-4,#191816)!important;color:var(--theme-surface-text-4,#f7f4ed)!important;border-color:var(--theme-surface-border-4,#514c42)!important}
+[data-theme-product-actions]{white-space:nowrap} th[data-theme-product-actions]{position:sticky;right:0;z-index:3;background:var(--theme-surface-2,#1f1e1b)!important}td[data-theme-product-actions]{padding-right:14px!important;position:sticky;right:0;z-index:2;background:var(--theme-surface-2,#1f1e1b)!important}td[data-theme-product-actions]>div{gap:6px!important;padding-right:2px}
+[data-theme-accounting-subtabs] [role=tab],[data-theme-accounting-subtabs] button{border-color:var(--theme-surface-border-3,#5b5548)!important}
+[data-theme-active-sessions]{background:var(--theme-surface-2,#1f1e1b)!important;color:var(--theme-surface-text-2,#f1eee7)!important;border-color:var(--theme-surface-border-2,#4a463d)!important}
+[data-theme-active-sessions] :is(h1,h2,h3,h4,p,span){color:inherit}
+[data-theme-active-sessions] button{background:var(--theme-success,#18794e)!important;color:var(--theme-on-success,#fff)!important}
+[data-theme-reassign-customer]{background:color-mix(in srgb,var(--theme-canvas-color,#191816) 72%,transparent)!important}
+[data-theme-reassign-panel]{background:var(--theme-surface-2,#1f1e1b)!important;color:var(--theme-surface-text-2,#f1eee7)!important;border-color:var(--theme-surface-border-2,#4a463d)!important}
+[data-theme-reassign-panel] :is(label,p,span){color:var(--theme-surface-text-2,#f1eee7)!important}
+[data-theme-reassign-panel] select{background:var(--theme-surface-4,#191816)!important;color:var(--theme-surface-text-4,#f7f4ed)!important;border-color:var(--theme-surface-border-4,#514c42)!important}
+[data-theme-reassign-panel]>p{background:var(--theme-surface-3,#2c2a26)!important;color:var(--theme-surface-text-3,#f1eee7)!important;border-color:var(--theme-surface-border-3,#5b5548)!important}
+[data-theme-recorded-instructions]{background:var(--theme-surface-3,#2c2a26)!important;color:var(--theme-surface-text-3,#f1eee7)!important;border-color:var(--theme-surface-border-3,#5b5548)!important;opacity:1!important}
+[data-theme-recorded-instructions] :is(button,span,div,p){color:var(--theme-surface-text-3,#f1eee7)!important}
+[data-theme-recorded-instructions] button{background:var(--theme-surface-3,#2c2a26)!important}
+[data-theme-recorded-instructions] [class*=bg-amber-50]{background:var(--theme-surface-4,#191816)!important}
+
+/* Keep actor-colored order cards muted while retaining the green/sky-blue distinction. */
+[data-order-edit-actor="sales"] {
+  background-color: color-mix(in srgb, var(--theme-order-sales-bg, #b6ded4) 30%, var(--theme-surface-3, #2c2a26) 70%) !important;
+  color: var(--theme-surface-text-3, #f1eee7) !important;
+  border-color: color-mix(in srgb, var(--theme-order-sales-border, #54a998) 55%, var(--theme-surface-border-3, #5b5548)) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--theme-order-sales-border, #54a998) 42%, transparent) !important;
+}
+[data-order-edit-actor="admin"] {
+  background-color: color-mix(in srgb, var(--theme-order-admin-bg, #b9cde8) 30%, var(--theme-surface-3, #2c2a26) 70%) !important;
+  color: var(--theme-surface-text-3, #f1eee7) !important;
+  border-color: color-mix(in srgb, var(--theme-order-admin-border, #6e9bd2) 55%, var(--theme-surface-border-3, #5b5548)) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--theme-order-admin-border, #6e9bd2) 42%, transparent) !important;
+}
+/* Supply type badges use consistent, legible theme colors in every order state. */
+[data-order-supply-type="finish"] { background-color: color-mix(in srgb, var(--theme-button-menu, #c9a64e) 25%, var(--theme-surface-3, #2c2a26)) !important; color: var(--theme-button-menu-text, #17130b) !important; border-color: var(--theme-button-menu, #c9a64e) !important; }
+[data-order-supply-type="skd"] { background-color: color-mix(in srgb, #60a5fa 24%, var(--theme-surface-3, #2c2a26)) !important; color: var(--theme-surface-text-3, #f1eee7) !important; border-color: color-mix(in srgb, #60a5fa 55%, var(--theme-surface-border-3, #5b5548)) !important; }
+[data-order-supply-type="housing"] { background-color: color-mix(in srgb, #c084fc 22%, var(--theme-surface-3, #2c2a26)) !important; color: var(--theme-surface-text-3, #f1eee7) !important; border-color: color-mix(in srgb, #c084fc 55%, var(--theme-surface-border-3, #5b5548)) !important; }
+[data-theme-pcb-journal-usage] { padding-inline: 8px !important; }
+[data-theme-pcb-journal-table] { margin-inline: 2px; width: calc(100% - 4px) !important; }
+[data-theme-pcb-journal-table] th:first-child,[data-theme-pcb-journal-table] td:first-child { padding-left: 8px !important; }
+[data-theme-pcb-journal-table] th:last-child,[data-theme-pcb-journal-table] td:last-child { padding-right: 8px !important; }

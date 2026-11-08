@@ -2672,7 +2672,7 @@ order-detail/${ord.id}`;
       {/* 6. ACTIVE SESSIONS MONITOR MODULE */}
       {subTab === 'sessions' && (
         <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900 text-white p-4 sm:p-5 rounded-2xl shadow-md border border-slate-800">
+          <div data-theme-active-sessions className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900 text-white p-4 sm:p-5 rounded-2xl shadow-md border border-slate-800">
             <div>
               <div className="flex items-center gap-2">
                 <Activity className="w-5 h-5 text-emerald-400 shrink-0" />
@@ -3125,8 +3125,8 @@ order-detail/${ord.id}`;
 
       {/* REASSIGN CUSTOMER MODAL */}
       {reassignModalCustomer && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/70 backdrop-blur-sm p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
-          <div className="w-full max-w-md bg-white rounded-2xl my-auto sm:my-0 shadow-2xl border border-slate-200 p-6 space-y-4">
+        <div data-theme-reassign-customer className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/70 backdrop-blur-sm p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
+          <div data-theme-reassign-panel className="w-full max-w-md bg-white rounded-2xl my-auto sm:my-0 shadow-2xl border border-slate-200 p-6 space-y-4">
             <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
               <UserCheck className="w-5 h-5 text-amber-600" />
               <span>Reassign Customer to Sales Rep</span>
