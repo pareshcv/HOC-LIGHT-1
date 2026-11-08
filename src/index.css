@@ -553,6 +553,11 @@ button, a, input, select, textarea {
   color: var(--theme-navigation-text, #f8fafc) !important;
   border-color: var(--theme-card-border-color, var(--theme-surface-border-2, #cbd5e1)) !important;
 }
+[data-theme-badge="accent"] {
+  background-color: var(--theme-button, #c89b45) !important;
+  color: var(--theme-button-text, #171717) !important;
+  border-color: var(--theme-button, #c89b45) !important;
+}
 [data-theme-navigation] [data-theme-foreground="navigation"] {
   color: var(--theme-navigation-text, #f8fafc) !important;
 }
