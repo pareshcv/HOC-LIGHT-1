@@ -553,6 +553,11 @@ button, a, input, select, textarea {
   color: var(--theme-navigation-text, #f8fafc) !important;
   border-color: var(--theme-card-border-color, var(--theme-surface-border-2, #cbd5e1)) !important;
 }
+[data-theme-badge="accent"] {
+  background-color: var(--theme-button, #c89b45) !important;
+  color: var(--theme-button-text, #171717) !important;
+  border-color: var(--theme-button, #c89b45) !important;
+}
 [data-theme-navigation] [data-theme-foreground="navigation"] {
   color: var(--theme-navigation-text, #f8fafc) !important;
 }
@@ -1289,3 +1294,126 @@ button[data-theme-button="primary"] { background: var(--theme-button-menu, #c998
 [data-theme-pcb-journal-table] { margin-inline: 2px; width: calc(100% - 4px) !important; }
 [data-theme-pcb-journal-table] th:first-child,[data-theme-pcb-journal-table] td:first-child { padding-left: 8px !important; }
 [data-theme-pcb-journal-table] th:last-child,[data-theme-pcb-journal-table] td:last-child { padding-right: 8px !important; }
+
+
+/* Theme-aware corrections for shared navigation, member panels, modal backdrops and item badges. */
+[data-theme-overlay="true"] {
+  background-color: color-mix(in srgb, var(--theme-overlay, #101820) 62%, transparent) !important;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+[data-theme-member-panel] {
+  background: var(--theme-surface-2, #252525) !important;
+  border-color: var(--theme-surface-border-2, #6b624a) !important;
+  color: var(--theme-surface-text-2, #f4f4f4) !important;
+}
+[data-theme-member-panel] :is(label,span,p,h3,h4) {
+  color: var(--theme-surface-body-2, var(--theme-surface-text-2, #f4f4f4)) !important;
+}
+[data-theme-member-panel] input:not([type="checkbox"]) {
+  background: var(--theme-input, #1d1d1d) !important;
+  color: var(--theme-input-text, #f5f5f5) !important;
+  border-color: var(--theme-input-border, #5e5b53) !important;
+}
+[data-theme-surface-level="3"] {
+  background-color: var(--theme-surface-3, #303030) !important;
+  color: var(--theme-surface-text-3, #f5f5f5) !important;
+  border-color: var(--theme-surface-border-3, #57534a) !important;
+}
+[data-theme-button="primary"] {
+  background: var(--theme-button, #c89b45) !important;
+  color: var(--theme-button-text, #171717) !important;
+}
+[data-theme-button="primary"]:hover {
+  background: var(--theme-button-hover, #d5ae62) !important;
+  color: var(--theme-button-hover-text, #171717) !important;
+}
+[data-theme-button="secondary"] {
+  background: var(--theme-button-secondary, #383838) !important;
+  color: var(--theme-button-secondary-text, #f5f5f5) !important;
+  border-color: var(--theme-button-secondary-border, #6b624a) !important;
+}
+[data-theme-button="secondary"]:hover {
+  background: var(--theme-button-secondary-hover, #454545) !important;
+  color: var(--theme-button-secondary-hover-text, #fff) !important;
+}
+
+/* Apply the selected theme and a consistent blur to every regular modal backdrop.
+   The camera/photo upload modal opts out to preserve its established preview flow. */
+#root .fixed.inset-0:not([data-theme-photo-modal="true"]):not([role="alertdialog"]):not([data-theme-overlay="false"]) {
+  background-color: color-mix(in srgb, var(--theme-overlay, #101820) 62%, transparent) !important;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+/* Shared site and dashboard navigation surfaces follow the active theme. */
+[data-theme-navigation] {
+  background-color: var(--theme-navigation, #101820) !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  border-color: color-mix(in srgb, var(--theme-navigation, #101820) 72%, var(--theme-accent, #c79532)) !important;
+}
+#main-header, #mobile-bottom-nav {
+  color: var(--theme-navigation-text, #f8fafc) !important;
+}
+[data-theme-navigation] [data-theme-foreground="navigation"] {
+  color: var(--theme-navigation-text, #f8fafc) !important;
+}
+[data-theme-navigation] .text-slate-300,
+[data-theme-navigation] .text-slate-400,
+[data-theme-navigation] .text-slate-500,
+[data-theme-navigation] .text-slate-600,
+[data-theme-navigation] .text-slate-700 {
+  color: var(--theme-navigation-text, #f8fafc) !important;
+}
+[data-theme-navigation] .border-slate-800,
+[data-theme-navigation] .border-slate-800\/80,
+[data-theme-navigation] .border-slate-200 {
+  border-color: color-mix(in srgb, var(--theme-navigation, #101820) 72%, var(--theme-accent, #c79532)) !important;
+}
+[data-theme-navigation] .bg-slate-950,
+[data-theme-navigation] .bg-slate-900,
+[data-theme-navigation] .bg-slate-800 {
+  background-color: color-mix(in srgb, var(--theme-navigation, #101820) 86%, var(--theme-surface, #242424)) !important;
+}
+[data-theme-navigation] .bg-slate-900:hover,
+[data-theme-navigation] .bg-slate-800:hover {
+  background-color: var(--theme-navigation-active, var(--theme-accent, #c79532)) !important;
+  color: var(--theme-navigation-active-text, #171717) !important;
+}
+
+
+/* Print only the open order editor, with scroll containers expanded for a complete order copy. */
+@media print {
+  body * { visibility: hidden !important; }
+  [data-order-edit-modal="true"],
+  [data-order-edit-modal="true"] * { visibility: visible !important; }
+  [data-order-edit-modal="true"] {
+    position: absolute !important;
+    inset: 0 !important;
+    z-index: 99999 !important;
+    display: block !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    background: #fff !important;
+    color: #111 !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  [data-order-edit-modal="true"] > * {
+    max-height: none !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    color: #111 !important;
+  }
+  [data-order-edit-modal="true"] [data-order-edit-toolbar],
+  [data-order-edit-modal="true"] [data-order-edit-actions] {
+    display: none !important;
+  }
+  [data-order-edit-modal="true"] a { color: #111 !important; text-decoration: none !important; }
+  [data-order-edit-modal="true"] section { break-inside: avoid; }
+}

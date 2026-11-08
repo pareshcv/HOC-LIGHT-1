@@ -830,7 +830,7 @@ export const AdminMemberManagementTab: React.FC = () => {
 
       {/* CREATE MEMBER MODAL */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/75 backdrop-blur-xs p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto overscroll-contain">
+        <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto overscroll-contain">
           <div className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full max-h-[calc(100dvh-4.5rem)] sm:max-h-[90vh] flex flex-col border border-slate-200 shadow-2xl overflow-hidden my-auto sm:my-0 min-w-0">
             {/* Modal Sticky Header */}
             <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-4 shrink-0 bg-white">
@@ -912,7 +912,7 @@ export const AdminMemberManagementTab: React.FC = () => {
                 </div>
 
                 {(formData.role === 'SALES_REPRESENTATIVE' || formData.role === 'SALES_HEAD') && (
-                  <div data-theme-member-panel="quota" className="space-y-3 bg-indigo-50/50 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-indigo-200 min-w-0">
+                  <div data-theme-member-panel="quota" className="space-y-3 p-3 sm:p-4 rounded-xl sm:rounded-2xl border min-w-0">
                     <span className="text-[10px] font-black uppercase text-indigo-700 tracking-wider block">
                       🎯 Monthly Target Quotas Setup (Compulsory)
                     </span>

@@ -44,9 +44,10 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
   const primary = hexColor(theme.primary, '172E4D');
   const accent = hexColor(theme.accent, 'C79532');
   const surface = hexColor(theme.surface, 'F4F6FA');
-  const surface2 = hexColor(theme.surface2, 'E8EDF4');
-  const surface3 = hexColor(theme.surface3, 'DEE5EE');
-  const card = hexColor(theme.card, 'FFFFFF');
+  const darkTheme = parseInt(normalizedHex(theme.surface, 'F4F6FA').slice(0, 2), 16) < 90;
+  const surface2 = hexColor(theme.surface2, darkTheme ? '292929' : 'E8EDF4');
+  const surface3 = hexColor(theme.surface3, darkTheme ? '363636' : 'DEE5EE');
+  const card = hexColor(theme.card, darkTheme ? '202020' : 'FFFFFF');
   const bodyText = contrastColor(theme.surface, 'F4F6FA');
   const cardText = contrastColor(theme.card || theme.surface, 'FFFFFF');
   const chartText = contrastColor(theme.surface3 || theme.surface2 || theme.surface, 'F1F1F1');

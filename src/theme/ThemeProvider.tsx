@@ -181,6 +181,8 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const html = document.documentElement;
     const values = cssThemeValues(resolvedTheme);
     applyValues(html, values);
+    const themeColorMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (themeColorMeta) themeColorMeta.content = resolvedTheme.canvas.color;
     html.dataset.themePreset = resolvedTheme.presetId;
     html.dataset.themeVersion = String(resolvedTheme.version);
     const appRoot = document.getElementById('root');

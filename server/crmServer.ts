@@ -13318,6 +13318,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const cleanReason = String(reason).trim();
 
     order.isHold = true;
+    order.holdStatus = 'ON_HOLD';
     order.holdReason = cleanReason;
     order.holdBy = operatorName;
     order.holdAt = new Date().toISOString();
@@ -13365,6 +13366,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const oldReason = order.holdReason;
 
     order.isHold = false;
+    order.holdStatus = 'RESUMED';
     order.holdReason = undefined;
     order.holdBy = undefined;
     order.holdAt = undefined;
@@ -13938,7 +13940,12 @@ const oldName = order.responsibleMemberName || 'unassigned';
   router.put('/admin/orders/:id/modify-items', requireRoles('MAIN_ADMIN', 'ADMIN', 'SALES_HEAD', 'SALES_REPRESENTATIVE'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { items, customerId, customerShopName, updatedBy } = req.body;
+    const {
+      items, customerId, customerShopName, updatedBy,
+      shareInstructions, factoryInstructions, notes, piInstructions,
+      customerName, customerMobile, customerCity, customerAddress, salesRepId,
+      deliveryTimeline, emergencyProduction, piRequired
+    } = req.body;
 
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
@@ -13959,13 +13966,16 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
     const actorRole = String((req as any).user?.role || '').toUpperCase();
     const isAdminEditor = actorRole === 'MAIN_ADMIN' || actorRole === 'ADMIN';
+    if (salesRepId !== undefined && !isAdminEditor) {
+      return res.status(403).json({ error: 'Only Admin can reassign an order to a sales representative.' });
+    }
     // Completed and dispatched records remain editable by Admin for corrections.
     const lockedStages = ['packing', 'packed', 'parcel_packed', 'dispatch', 'completed'];
     if (!isAdminEditor && (lockedStages.includes(order.factoryStage || '') || order.orderStatus === 'dispatched' || order.orderStatus === 'completed')) {
       return res.status(400).json({ error: 'This order is locked for non-admin edits after packing or dispatch.' });
     }
 
-    const isRepEdit = Boolean(req.body.isSalesRep || req.body.salesRepId || actorRole === 'SALES_REPRESENTATIVE');
+    const isRepEdit = Boolean(req.body.isSalesRep || actorRole === 'SALES_REPRESENTATIVE');
     const editorName = updatedBy || (isRepEdit ? 'Sales Representative' : 'Super Admin');
     const editorRole = isRepEdit ? 'SALES_REPRESENTATIVE' : 'MAIN_ADMIN';
 
@@ -13976,6 +13986,14 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const selectedShopName = selectedCustomer ? String(selectedCustomer.shopName || selectedCustomer.fullName || '').trim() : customerShopName;
     const previousItemSnapshot = JSON.stringify(order.items || []);
     applyOrderEditsAndAudit(order, { customerShopName: selectedShopName, items }, editorName, editorRole);
+    if (salesRepId !== undefined) {
+      const selectedRep = (db.salesReps || []).find((rep: any) => String(rep.id) === String(salesRepId));
+      if (salesRepId && !selectedRep) return res.status(400).json({ error: 'Selected sales representative was not found.' });
+      order.salesRepId = selectedRep?.id || '';
+      order.salesRepName = selectedRep?.name || '';
+      order.salesRepMobile = selectedRep?.mobile || '';
+    }
+
     if (selectedCustomer) {
       order.customerId = selectedCustomer.id;
       order.customerName = selectedCustomer.fullName || selectedCustomer.shopName || order.customerName;
@@ -13987,9 +14005,35 @@ const oldName = order.responsibleMemberName || 'unassigned';
       order.customerAddress = selectedCustomer.address || order.customerAddress;
     }
 
+    // Keep the edit form's operational fields on the same order record as its
+    // item edits; only allow the known editable fields from this endpoint.
+    if (!selectedCustomer) {
+      if (customerName !== undefined) order.customerName = String(customerName || '');
+      if (customerShopName !== undefined) {
+        order.customerShopName = String(customerShopName || '');
+        order.shopName = String(customerShopName || '');
+      }
+      if (customerMobile !== undefined) order.customerMobile = String(customerMobile || '');
+      if (customerCity !== undefined) {
+        order.customerCity = String(customerCity || '');
+        order.city = String(customerCity || '');
+      }
+      if (customerAddress !== undefined) order.customerAddress = String(customerAddress || '');
+    }
+    if (shareInstructions !== undefined) order.shareInstructions = String(shareInstructions || '');
+    if (factoryInstructions !== undefined) order.factoryInstructions = String(factoryInstructions || '');
+    if (notes !== undefined) order.notes = String(notes || '');
+    if (piInstructions !== undefined) order.piInstructions = String(piInstructions || '');
+    if (deliveryTimeline !== undefined) {
+      const days = Number(deliveryTimeline);
+      if (Number.isFinite(days) && days > 0) order.deliveryTimeline = Math.min(365, Math.round(days));
+    }
+    if (emergencyProduction !== undefined) order.emergencyProduction = Boolean(emergencyProduction);
+    if (piRequired !== undefined) order.piRequired = Boolean(piRequired);
+
     if (Array.isArray(items)) {
       // Recalculate quantities based on active (non-rejected) items
-      const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected');
+      const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected' && !it.rejected);
       const totalQty = activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0);
       order.totalQuantity = `${totalQty} Units`;
       order.totalOrderedQty = totalQty;
@@ -15219,6 +15263,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
         primary: typeof req.query.primary === 'string' ? req.query.primary : undefined,
         accent: typeof req.query.accent === 'string' ? req.query.accent : undefined,
         surface: typeof req.query.surface === 'string' ? req.query.surface : undefined,
+        surface2: typeof req.query.surface2 === 'string' ? req.query.surface2 : undefined,
+        surface3: typeof req.query.surface3 === 'string' ? req.query.surface3 : undefined,
+        card: typeof req.query.card === 'string' ? req.query.card : undefined,
         text: typeof req.query.text === 'string' ? req.query.text : undefined
       });
       res.setHeader('Content-Type', 'application/pdf');

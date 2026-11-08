@@ -88,7 +88,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-2xs" id="main-header">
+      <header data-theme-navigation className="sticky top-0 z-40 backdrop-blur-md border-b shadow-2xs" id="main-header">
         
         {/* Main Header Bar - Compact & Responsive (h-12 on mobile, h-16 on tablet/desktop) */}
         <div className="max-w-7xl mx-auto px-2.5 sm:px-6 h-12 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-4 min-w-0 w-full overflow-hidden">
@@ -160,7 +160,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
 
             {/* Desktop Search Suggestions Dropdown */}
             {isSearchFocused && searchResults.length > 0 && (
-              <div className="absolute left-0 right-0 top-full mt-2 bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden z-50 animate-in fade-in duration-150">
+              <div data-theme-surface-level="3" className="absolute left-0 right-0 top-full mt-2 rounded-2xl shadow-xl border overflow-hidden z-50 animate-in fade-in duration-150">
                 <div className="p-2 border-b border-slate-100 flex items-center justify-between text-[11px] font-bold text-slate-500 bg-slate-50">
                   <span>Found {searchResults.length} Products</span>
                   <button 
@@ -235,7 +235,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
                   window.location.hash = 'rep-dashboard';
                   setCurrentView('rep-dashboard');
                 }}
-                className="flex items-center gap-1 py-1 px-2 sm:px-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer max-w-[95px] xs:max-w-[125px] sm:max-w-[160px] shrink min-w-0"
+                data-theme-button="primary" className="flex items-center gap-1 py-1 px-2 sm:px-2.5 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer max-w-[95px] xs:max-w-[125px] sm:max-w-[160px] shrink min-w-0"
                 title={`Logged in as Sales Rep ${salesRepUser?.name || memberUser?.name || 'Representative'}`}
               >
                 <UserAvatar
@@ -310,7 +310,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
               <button
                 type="button"
                 onClick={openWishlist}
-                className="relative p-1.5 sm:px-3 sm:py-1.5 rounded-xl bg-slate-100/80 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 transition-all flex items-center gap-1 cursor-pointer group shrink-0"
+                data-theme-button="secondary" className="relative p-1.5 sm:px-3 sm:py-1.5 rounded-xl transition-all flex items-center gap-1 cursor-pointer group shrink-0"
                 id="header-cart-btn"
                 aria-label="Cart"
                 title="View Procurement Cart / RFQ"
@@ -318,7 +318,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
                 <ShoppingCart className={`w-4 h-4 transition-transform group-hover:scale-110 ${wishlistCount > 0 ? 'text-blue-600' : 'text-slate-600'}`} />
                 <span className="text-xs font-bold hidden sm:inline">Cart</span>
                 {wishlistCount > 0 && (
-                  <span className="px-1.5 py-0.2 bg-blue-600 text-white text-[10px] font-black rounded-full min-w-4 text-center">
+                  <span data-theme-badge="accent" className="px-1.5 py-0.2 text-[10px] font-black rounded-full min-w-4 text-center">
                     {wishlistCount}
                   </span>
                 )}
@@ -340,7 +340,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
         </div>
 
         {/* ROW 2: Dedicated Sticky Mobile Search Bar Panel (Always Visible on Mobile View) */}
-        <div className="block md:hidden border-t border-slate-200/80 bg-slate-100/90 dark:bg-slate-900/90 px-2.5 py-1.5 w-full relative">
+        <div data-theme-surface-level="2" className="block md:hidden border-t px-2.5 py-1.5 w-full relative">
           <div className="relative max-w-full">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
             <input
@@ -352,7 +352,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
                 setIsSearchFocused(true);
               }}
               onFocus={() => setIsSearchFocused(true)}
-              className="w-full pl-8 pr-7 py-1.5 bg-white text-xs border border-slate-200/90 focus:border-amber-500 rounded-xl outline-hidden font-medium shadow-2xs text-slate-900 placeholder:text-slate-400"
+              data-theme-surface-level="3" className="w-full pl-8 pr-7 py-1.5 text-xs border focus:border-amber-500 rounded-xl outline-hidden font-medium shadow-2xs"
               id="header-mobile-sticky-search-input"
             />
             {searchQuery && (
@@ -369,7 +369,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
 
           {/* Mobile Search Suggestions Dropdown */}
           {isSearchFocused && searchResults.length > 0 && (
-            <div className="absolute left-2.5 right-2.5 top-full mt-1 bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden z-50 animate-in fade-in duration-150">
+            <div data-theme-surface-level="3" className="absolute left-2.5 right-2.5 top-full mt-1 rounded-2xl shadow-xl border overflow-hidden z-50 animate-in fade-in duration-150">
               <div className="p-2 border-b border-slate-100 flex items-center justify-between text-[11px] font-bold text-slate-500 bg-slate-50">
                 <span>Found {searchResults.length} Products</span>
                 <button 

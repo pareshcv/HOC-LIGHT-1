@@ -102,20 +102,20 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     <div className="h-dvh min-h-0 overflow-hidden flex flex-col md:flex-row w-full max-w-full overflow-x-hidden" id="admin-layout" data-theme-scope="admin" style={adminThemeStyle}>
       <NotificationCenter />
       {/* Mobile Top Header */}
-      <div className="md:hidden bg-slate-950 text-white p-3 flex items-center justify-between border-b border-slate-800 sticky top-0 z-30">
+      <div data-theme-navigation className="md:hidden p-3 flex items-center justify-between border-b sticky top-0 z-30">
         <div className="flex items-center gap-2">
           <div className="bg-white px-2 py-1 rounded-lg flex items-center gap-1.5">
             <DynamicBrandLogo type="hoc" className="h-5 w-auto max-w-[80px]" />
             <span className="text-[10px] text-slate-400">/</span>
             <DynamicBrandLogo type="lacto" className="h-4 w-auto max-w-[80px]" showSubtitle={false} />
           </div>
-          <span className="font-bold text-xs text-slate-200">CMS</span>
+          <span className="font-bold text-xs">CMS</span>
         </div>
 
         <div className="flex items-center gap-2">
           <button
             onClick={onExitAdmin}
-            className="px-2.5 py-1 text-xs bg-slate-800 text-slate-300 rounded-lg hover:text-white"
+            data-theme-button="secondary" className="px-2.5 py-1 text-xs rounded-lg"
           >
             Live Site
           </button>
@@ -131,9 +131,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       </div>
 
       {/* Sidebar Navigation */}
-      <aside className={`
+      <aside data-theme-navigation className={`
         ${mobileMenuOpen ? 'fixed inset-x-0 top-14 bottom-0 flex' : 'hidden'}
-        md:static md:flex w-full md:w-64 max-h-[calc(100dvh-3.5rem)] md:h-dvh md:max-h-dvh md:min-h-0 bg-slate-950 text-white flex-col justify-between shrink-0 border-r border-slate-800 z-50 md:z-30 overflow-y-auto overscroll-contain touch-pan-y md:sticky md:top-0
+        md:static md:flex w-full md:w-64 max-h-[calc(100dvh-3.5rem)] md:h-dvh md:max-h-dvh md:min-h-0 flex-col justify-between shrink-0 border-r z-50 md:z-30 overflow-y-auto overscroll-contain touch-pan-y md:sticky md:top-0
       `}>
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
           {/* Logo Brand Header */}
@@ -210,7 +210,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         </div>
 
         {/* Bottom Sidebar Action Items */}
-        <div className="p-3 md:p-2 border-t border-slate-800/80 space-y-2 md:space-y-1 pb-8 md:pb-2 shrink-0 bg-slate-950">
+        <div data-theme-navigation className="p-3 md:p-2 border-t space-y-2 md:space-y-1 pb-8 md:pb-2 shrink-0">
           <button
             onClick={onExitAdmin}
             className="w-full flex min-h-[46px] md:min-h-7 items-center gap-3 md:gap-2 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-xl md:rounded-lg text-sm md:text-[11px] font-semibold text-slate-300 hover:text-white hover:bg-slate-900 transition-colors cursor-pointer"
