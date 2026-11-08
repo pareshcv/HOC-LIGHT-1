@@ -406,7 +406,8 @@ export const AdminSettingsPage: React.FC = () => {
   };
 
   // Helper for PWA app icon file selection
-  const handlePwaIconFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePwaIc
+onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 8 * 1024 * 1024) {
@@ -1094,6 +1095,7 @@ export const AdminSettingsPage: React.FC = () => {
                     className="text-[10px] text-rose-600 hover:text-rose-700 font-semibold underline cursor-pointer"
                   >
                     Reset to Default
+
                   </button>
                 ) : (
                   <span className="text-[10px] px-2 py-0.5 bg-amber-100 text-amber-800 rounded-full font-bold">
@@ -1694,7 +1696,8 @@ export const AdminSettingsPage: React.FC = () => {
             {isUploadingPdf && (
               <div className="p-3 bg-amber-100/70 border border-amber-300 rounded-xl text-xs text-amber-900 font-semibold flex items-center gap-2.5 animate-pulse">
                 <RefreshCw className="w-4 h-4 animate-spin text-amber-700" />
-                <span>{uploadProgressText || 'Uploading and saving PDF brochure on server...'}</span>
+                <span>{uploadPro
+gressText || 'Uploading and saving PDF brochure on server...'}</span>
               </div>
             )}
 
@@ -1955,7 +1958,7 @@ export const AdminSettingsPage: React.FC = () => {
                 </div>
 
                 {/* PDF Catalogue Button in Top Bar */}
-                <div className="p-4 bg-amber-500/10 rounded-xl border border-amber-300/80 space-y-3">
+                <div data-theme-settings-pdf-button className="p-4 bg-amber-500/10 rounded-xl border border-amber-300/80 space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Download className="w-4 h-4 text-amber-700" />
@@ -2237,7 +2240,8 @@ export const AdminSettingsPage: React.FC = () => {
                   </label>
                 </div>
                 <input
-                  type="text"
+   
+               type="text"
                   disabled={!headerShowNavCategories}
                   value={headerNavCategoriesLabel}
                   onChange={(e) => setHeaderNavCategoriesLabel(e.target.value)}
@@ -2850,7 +2854,8 @@ export const AdminSettingsPage: React.FC = () => {
                   value={feat3Desc}
                   onChange={(e) => setFeat3Desc(e.target.value)}
                   className="w-full p-2 bg-white border border-slate-200 rounded-xl focus:border-amber-500 focus:outline-hidden leading-relaxed"
-                />
+      
+          />
               </div>
             </div>
           </div>
@@ -2970,7 +2975,7 @@ export const AdminSettingsPage: React.FC = () => {
                 </div>
               </div>
 
-              <span className="text-[11px] font-bold text-amber-900 px-3 py-1 bg-amber-100/80 rounded-lg border border-amber-300 self-start sm:self-auto">
+              <span data-theme-live-homepage-badge className="text-[11px] font-bold text-amber-900 px-3 py-1 bg-amber-100/80 rounded-lg border border-amber-300 self-start sm:self-auto">
                 Live Dynamic Homepage
               </span>
             </div>
@@ -3354,3 +3359,4 @@ export const AdminSettingsPage: React.FC = () => {
     </div>
   );
 };
+
