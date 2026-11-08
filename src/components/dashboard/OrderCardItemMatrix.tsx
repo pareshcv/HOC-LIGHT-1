@@ -85,7 +85,7 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
                 >
                   <td className="whitespace-nowrap px-1 py-1.5 text-right font-mono text-[13px] font-bold text-slate-500">#{index + 1}</td>
                   <td className="whitespace-nowrap px-1.5 py-1.5 font-semibold">
-                    <span className={`mr-2 inline-block rounded px-1.5 py-0.5 align-middle text-[12px] font-black uppercase ${supplyType === 'SKD' ? 'bg-blue-100 text-blue-800' : supplyType === 'Housing' ? 'bg-purple-100 text-purple-800' : 'bg-amber-100 text-amber-900'}`}>{supplyType}</span>
+                    <span data-order-supply-type={supplyType.toLowerCase()} className={`mr-2 inline-block rounded px-1.5 py-0.5 align-middle text-[12px] font-black uppercase ${supplyType === 'SKD' ? 'bg-blue-100 text-blue-800' : supplyType === 'Housing' ? 'bg-purple-100 text-purple-800' : 'bg-amber-100 text-amber-900'}`}>{supplyType}</span>
                     <span
                       className={`align-middle ${rejected ? 'line-through decoration-rose-500' : 'text-slate-900'}`}
                       style={{ fontSize: `${descriptionFontSize}px` }}
@@ -140,3 +140,4 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
     </section>
   );
 };
+
