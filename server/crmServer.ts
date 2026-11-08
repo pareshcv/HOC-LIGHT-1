@@ -13998,6 +13998,10 @@ const oldName = order.responsibleMemberName || 'unassigned';
     // item edits; only allow the known editable fields from this endpoint.
     if (!selectedCustomer) {
       if (customerName !== undefined) order.customerName = String(customerName || '');
+      if (customerShopName !== undefined) {
+        order.customerShopName = String(customerShopName || '');
+        order.shopName = String(customerShopName || '');
+      }
       if (customerMobile !== undefined) order.customerMobile = String(customerMobile || '');
       if (customerCity !== undefined) {
         order.customerCity = String(customerCity || '');
