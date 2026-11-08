@@ -81,16 +81,16 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
                 <tr
                   key={item?.id || 'order-line-' + index}
                   title={fullLine}
-                  className={`border-b border-slate-100 last:border-b-0 ${rejected ? 'bg-rose-50/70 text-slate-500' : 'text-slate-800'}`}
+                  className={`border-b border-slate-100 last:border-b-0 ${rejected ? 'bg-rose-950/45 text-rose-50' : 'text-slate-800'}`}
                 >
                   <td className="whitespace-nowrap px-1 py-1.5 text-right font-mono text-[13px] font-bold text-slate-500">#{index + 1}</td>
                   <td className="whitespace-nowrap px-1.5 py-1.5 font-semibold">
-                    <span data-order-supply-type={supplyType.toLowerCase()} className={`mr-2 inline-block rounded px-1.5 py-0.5 align-middle text-[12px] font-black uppercase ${supplyType === 'SKD' ? 'bg-blue-100 text-blue-800' : supplyType === 'Housing' ? 'bg-purple-100 text-purple-800' : 'bg-amber-100 text-amber-900'}`}>{supplyType}</span>
+                    <span data-order-supply-type={supplyType.toLowerCase()} className="mr-2 inline-block rounded border border-[var(--theme-button-secondary-border,#9ca3af)] bg-[var(--theme-button-secondary,#374151)] px-1.5 py-0.5 align-middle text-[12px] font-black uppercase text-[var(--theme-button-secondary-text,#f9fafb)]">{supplyType}</span>
                     <span
-                      className={`align-middle ${rejected ? 'line-through decoration-rose-500' : 'text-slate-900'}`}
+                      className={`align-middle ${rejected ? 'line-through decoration-rose-300 text-rose-50' : 'text-slate-900'}`}
                       style={{ fontSize: `${descriptionFontSize}px` }}
                     >{fullLine}</span>
-                    {rejected && <span className="ml-2 rounded bg-rose-100 px-1.5 py-0.5 text-[12px] font-black uppercase text-rose-700">Rejected</span>}
+                    {rejected && <span className="ml-2 rounded border border-rose-300 bg-rose-950 px-1.5 py-0.5 text-[12px] font-black uppercase text-rose-50">Rejected</span>}
                   </td>
                   <td className="whitespace-nowrap px-1.5 py-1.5 text-right font-mono font-bold text-slate-900">{item?.quantity ?? 0} {item?.unit || 'Pcs'}</td>
                   <td className="whitespace-nowrap px-1.5 py-1.5 text-right font-mono font-bold text-indigo-800">

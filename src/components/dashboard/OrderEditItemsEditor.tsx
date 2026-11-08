@@ -107,7 +107,7 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
         </div>
       </div>
 
-      <div className="w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50/60">
+      <div data-theme-surface-level="2" className="w-full min-w-0 rounded-xl border">
         <div className="w-full min-w-0 divide-y divide-slate-200">
           {items.map((item, index) => {
             const supplyType = supplyTypeOf(item);
@@ -116,7 +116,7 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
             const units = DEFAULT_UNITS.includes(unit) ? DEFAULT_UNITS : [...DEFAULT_UNITS, unit];
             const rejected = Boolean(item.isRejected || item.status === 'rejected' || item.rejected);
             return (
-              <div key={item.id || index} data-rejected={rejected ? "true" : "false"} className={`order-edit-line-row p-2.5 space-y-2 lg:space-y-0 lg:grid lg:items-center lg:gap-2 ${showPriceFields ? 'lg:grid-cols-[3rem_7rem_minmax(0,1fr)_5rem_5.5rem_6rem_3rem]' : 'lg:grid-cols-[3rem_7rem_minmax(0,1fr)_5rem_5.5rem_3rem]'} ${rejected ? 'bg-rose-50/70' : 'bg-white'}`}>
+              <div key={item.id || index} data-rejected={rejected ? "true" : "false"} data-theme-surface-level="3" className={`order-edit-line-row p-2 space-y-2 lg:space-y-0 lg:grid lg:items-center lg:gap-2 ${showPriceFields ? 'lg:grid-cols-[3rem_7rem_minmax(0,1fr)_5rem_5.5rem_6rem_3rem]' : 'lg:grid-cols-[3rem_7rem_minmax(0,1fr)_5rem_5.5rem_3rem]'} ${rejected ? 'bg-rose-950/35' : ''}`}>
                 <div className="grid grid-cols-[3rem_minmax(0,1fr)_3rem] items-center gap-2 lg:contents">
                   <span className="order-edit-row-number w-12 h-12 rounded-lg bg-slate-900 text-amber-400 font-mono font-black text-sm inline-flex items-center justify-center lg:col-start-1 lg:row-start-1">{index + 1}</span>
                   <select

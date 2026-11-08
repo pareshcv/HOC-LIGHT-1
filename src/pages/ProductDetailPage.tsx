@@ -1934,18 +1934,18 @@ er-slate-200 rounded-xl font-semibold text-slate-900 text-xs"
                 <button
                   type="button"
                   onClick={() => setIsShareModalOpen(true)}
-                  className="w-full py-3 px-2 bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 text-slate-950 font-black text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-md cursor-pointer truncate"
+                  data-theme-button="primary" className="w-full py-3 px-2 font-black text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-md cursor-pointer truncate"
                 >
-                  <Share2 className="w-3.5 h-3.5 text-slate-950 shrink-0" />
+                  <Share2 className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">Share Single</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleRepAddToCart}
-                  className="w-full py-3 px-2 bg-blue-600 hover:bg-blue-500 text-white font-black text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-md cursor-pointer truncate"
+                  data-theme-button="secondary" className="w-full py-3 px-2 font-black text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-md cursor-pointer truncate"
                 >
-                  <ShoppingCart className="w-3.5 h-3.5 text-white shrink-0" />
+                  <ShoppingCart className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">Add to Cart</span>
                 </button>
               </div>

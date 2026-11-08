@@ -495,7 +495,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
               {logicData.cctDriverRules.length}
             </span>
           </div>
-          <p className={`text-[10px] mt-0.5 truncate ${activeTab === 'cct_driver' ? 'text-slate-300' : 'text-slate-500'}`}>
+          <p className={`text-[10px] mt-0.5 truncate ${activeTab === 'cct_driver' ? 'text-slate-950' : 'text-slate-500'}`}>
             Channel & Driver Pairing
           </p>
         </button>

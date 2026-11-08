@@ -434,14 +434,14 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
           {isRepOrAdmin ? (
             <button
               onClick={() => setIsBrochureModalOpen(true)}
-              className="w-full p-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 rounded-xl flex items-center justify-between text-xs font-black transition-all shadow-sm cursor-pointer"
+              data-theme-button="primary" className="w-full p-3 rounded-xl flex items-center justify-between text-xs font-black transition-all shadow-sm cursor-pointer"
               id="menu-share-brochure-btn"
             >
               <div className="flex items-center gap-2.5">
-                <Share2 className="w-4 h-4 text-slate-950" />
+                <Share2 className="w-4 h-4" />
                 <span>Share PDF Brochure on WhatsApp</span>
               </div>
-              <span className="text-[10px] font-bold text-slate-950 bg-white/70 px-2 py-0.5 rounded">
+              <span data-theme-button="secondary" className="text-[10px] font-bold px-2 py-0.5 rounded">
                 WhatsApp
               </span>
             </button>

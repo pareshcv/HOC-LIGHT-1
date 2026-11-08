@@ -874,11 +874,11 @@ export const NotificationCenter: React.FC = () => {
       {/* Standard In-App Notification Modal Shade */}
       {open && !pipContainer && (
         <div 
-          className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-2xs animate-fade-in" 
+          data-theme-overlay="true" className="fixed inset-0 z-[200] flex items-center justify-center p-4 animate-fade-in" 
           onClick={() => setOpen(false)}
         >
           <section 
-            className="max-h-[85dvh] w-[min(94vw,440px)] overflow-y-auto rounded-3xl border-2 border-slate-900 bg-white p-4 sm:p-5 shadow-2xl space-y-3" 
+            data-theme-surface-level="2" className="max-h-[85dvh] w-[min(94vw,440px)] overflow-y-auto rounded-3xl border-2 border-[var(--theme-surface-border-2,#4b5563)] p-4 sm:p-5 shadow-2xl space-y-3" 
             aria-label="Notification history"
             onClick={e => e.stopPropagation()}
           >

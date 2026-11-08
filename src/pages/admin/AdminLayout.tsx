@@ -102,7 +102,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     <div className="h-dvh min-h-0 overflow-hidden flex flex-col md:flex-row w-full max-w-full overflow-x-hidden" id="admin-layout" data-theme-scope="admin" style={adminThemeStyle}>
       <NotificationCenter />
       {/* Mobile Top Header */}
-      <div className="md:hidden bg-slate-950 text-white p-3 flex items-center justify-between border-b border-slate-800 sticky top-0 z-30">
+      <div data-theme-surface-level="3" className="md:hidden p-3 flex items-center justify-between border-b sticky top-0 z-30">
         <div className="flex items-center gap-2">
           <div className="bg-white px-2 py-1 rounded-lg flex items-center gap-1.5">
             <DynamicBrandLogo type="hoc" className="h-5 w-auto max-w-[80px]" />
@@ -115,7 +115,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         <div className="flex items-center gap-2">
           <button
             onClick={onExitAdmin}
-            className="px-2.5 py-1 text-xs bg-slate-800 text-slate-300 rounded-lg hover:text-white"
+            data-theme-button="secondary" className="px-2.5 py-1 text-xs rounded-lg"
           >
             Live Site
           </button>

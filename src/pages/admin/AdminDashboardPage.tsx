@@ -1339,12 +1339,12 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
       {matrixOrder && (
         <div
-          className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-slate-950/75 p-3 pt-16 backdrop-blur-sm sm:items-center sm:p-6"
+          data-theme-overlay="true" className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto p-3 pt-16 sm:items-center sm:p-6"
           role="presentation"
           onClick={() => setMatrixOrder(null)}
         >
           <div
-            className="my-auto max-h-[calc(100dvh-5rem)] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-3 shadow-2xl sm:max-h-[90dvh] sm:p-5"
+            data-theme-surface-level="2" className="my-auto max-h-[calc(100dvh-5rem)] w-full max-w-3xl overflow-y-auto rounded-2xl p-3 shadow-2xl sm:max-h-[90dvh] sm:p-5"
             role="dialog"
             aria-modal="true"
             aria-label={`Order item details for ${matrixOrder.id}`}

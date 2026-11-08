@@ -1289,3 +1289,46 @@ button[data-theme-button="primary"] { background: var(--theme-button-menu, #c998
 [data-theme-pcb-journal-table] { margin-inline: 2px; width: calc(100% - 4px) !important; }
 [data-theme-pcb-journal-table] th:first-child,[data-theme-pcb-journal-table] td:first-child { padding-left: 8px !important; }
 [data-theme-pcb-journal-table] th:last-child,[data-theme-pcb-journal-table] td:last-child { padding-right: 8px !important; }
+
+
+/* Theme-aware corrections for shared navigation, member panels, modal backdrops and item badges. */
+[data-theme-overlay="true"] {
+  background-color: color-mix(in srgb, var(--theme-overlay, #101820) 62%, transparent) !important;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+[data-theme-member-panel] {
+  background: var(--theme-surface-2, #252525) !important;
+  border-color: var(--theme-surface-border-2, #6b624a) !important;
+  color: var(--theme-surface-text-2, #f4f4f4) !important;
+}
+[data-theme-member-panel] :is(label,span,p,h3,h4) {
+  color: var(--theme-surface-body-2, var(--theme-surface-text-2, #f4f4f4)) !important;
+}
+[data-theme-member-panel] input:not([type="checkbox"]) {
+  background: var(--theme-input, #1d1d1d) !important;
+  color: var(--theme-input-text, #f5f5f5) !important;
+  border-color: var(--theme-input-border, #5e5b53) !important;
+}
+[data-theme-surface-level="3"] {
+  background-color: var(--theme-surface-3, #303030) !important;
+  color: var(--theme-surface-text-3, #f5f5f5) !important;
+  border-color: var(--theme-surface-border-3, #57534a) !important;
+}
+[data-theme-button="primary"] {
+  background: var(--theme-button, #c89b45) !important;
+  color: var(--theme-button-text, #171717) !important;
+}
+[data-theme-button="primary"]:hover {
+  background: var(--theme-button-hover, #d5ae62) !important;
+  color: var(--theme-button-hover-text, #171717) !important;
+}
+[data-theme-button="secondary"] {
+  background: var(--theme-button-secondary, #383838) !important;
+  color: var(--theme-button-secondary-text, #f5f5f5) !important;
+  border-color: var(--theme-button-secondary-border, #6b624a) !important;
+}
+[data-theme-button="secondary"]:hover {
+  background: var(--theme-button-secondary-hover, #454545) !important;
+  color: var(--theme-button-secondary-hover-text, #fff) !important;
+}
