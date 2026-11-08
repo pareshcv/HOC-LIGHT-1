@@ -431,6 +431,7 @@ export const CrmManagementTab: React.FC = () => {
         return;
       }
       setOrders(previous => previous.map(item => item.id === order.id ? { ...item, ...data.order } : item));
+      if (modifyingOrder?.id === order.id) setModifyingOrder(null);
       alert(data.message || 'Order cancelled. Its history remains available.');
     } catch {
       alert('Network error cancelling order.');
@@ -493,7 +494,27 @@ export const CrmManagementTab: React.FC = () => {
   const [modifyingCustomerId, setModifyingCustomerId] = useState<string>('__current__');
   const [showPriceFields, setShowPriceFields] = useState<boolean>(false);
   const [modifiedItems, setModifiedItems] = useState<any[]>([]);
+  const [modifiedOrderFields, setModifiedOrderFields] = useState({
+    shareInstructions: '',
+    factoryInstructions: '',
+    notes: '',
+    piInstructions: '',
+    deliveryTimeline: 4,
+    emergencyProduction: false,
+    piRequired: false
+  });
   const [isModifyingSaving, setIsModifyingSaving] = useState(false);
+
+  const modifyingOrderMedia: { label: string; url: string }[] = modifyingOrder ? [
+    ...(modifyingOrder.factoryPhotos || []).map(photo => ({ label: `${photo.stage} photo`, url: photo.photoUrl })),
+    ...(modifyingOrder.packingPhotoUrls || []).map((url, index) => ({ label: `Packing photo ${index + 1}`, url })),
+    ...(modifyingOrder.parcelPhotoUrls || []).map((url, index) => ({ label: `Parcel photo ${index + 1}`, url })),
+    ...(modifyingOrder.materialPhotoUrls || []).map((url, index) => ({ label: `Material photo ${index + 1}`, url })),
+    { label: 'Approved Proforma Invoice', url: modifyingOrder.currentApprovedPi?.piFileUrl || modifyingOrder.piFileUrl || '' },
+    { label: 'Customer Proforma Invoice', url: modifyingOrder.customerVisiblePi?.piFileUrl || '' },
+    { label: 'Invoice PDF', url: modifyingOrder.invoicePdfUrl || '' },
+    { label: 'Bilty document', url: modifyingOrder.biltyPhotoUrl || modifyingOrder.biltyPhoto || '' }
+  ].filter(item => Boolean(item.url)) : [];
 
   const handleStartEditOrderItems = (order: OrderRecord) => {
     setModifyingOrder(order);
@@ -511,6 +532,41 @@ export const CrmManagementTab: React.FC = () => {
       status: i.status || 'active',
       isRejected: Boolean(i.isRejected || i.status === 'rejected')
     })));
+    setModifiedOrderFields({
+      shareInstructions: order.shareInstructions || '',
+      factoryInstructions: order.factoryInstructions || '',
+      notes: order.notes || '',
+      piInstructions: order.piInstructions || '',
+      deliveryTimeline: Number(order.deliveryTimeline) || 4,
+      emergencyProduction: Boolean(order.emergencyProduction),
+      piRequired: Boolean(order.piRequired)
+    });
+  };
+
+  const handleSetModifiedOrderHold = async (shouldHold: boolean) => {
+    if (!modifyingOrder) return;
+    const reason = window.prompt(shouldHold ? 'Enter the reason for placing this order on hold:' : 'Enter the note for resuming this order:')?.trim();
+    if (!reason) return;
+    try {
+      const action = shouldHold ? 'hold' : 'resume';
+      const body = shouldHold
+        ? { reason, heldBy: 'Admin (Master Editor)', heldByRole: 'MAIN_ADMIN' }
+        : { resumeNotes: reason, resumedBy: 'Admin (Master Editor)', resumedByRole: 'MAIN_ADMIN' };
+      const res = await fetch(`/api/orders/${encodeURIComponent(modifyingOrder.id)}/${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || `Could not ${shouldHold ? 'hold' : 'activate'} the order.`);
+        return;
+      }
+      setModifyingOrder(data.order || { ...modifyingOrder, isHold: shouldHold, holdStatus: shouldHold ? 'ON_HOLD' : 'ACTIVE' });
+      loadAllCrmData();
+    } catch {
+      alert('Network error updating the order status.');
+    }
   };
 
   const handleSaveModifiedItems = async () => {
@@ -529,6 +585,7 @@ export const CrmManagementTab: React.FC = () => {
         body: JSON.stringify({
           items: modifiedItems,
           customerId: modifyingCustomerId === '__current__' ? undefined : modifyingCustomerId,
+          ...modifiedOrderFields,
           updatedBy: 'Admin (Master Editor)'
         })
       });
@@ -3650,7 +3707,90 @@ span className={`record-status-badge ${rep.status === 'active' ? 'record-status-
                 </div>
               </div>
 
-              <OrderEditItemsEditor items={modifiedItems} onItemsChange={setModifiedItems} showPriceFields={showPriceFields} onShowPriceFieldsChange={setShowPriceFields} title="Order Line Items & Specifications" />
+              <OrderEditItemsEditor items={modifiedItems} onItemsChange={setModifiedItems} showPriceFields={showPriceFields} onShowPriceFieldsChange={setShowPriceFields} title="Order Lines & Item Specifications" />
+
+              <section data-theme-surface-level="3" className="rounded-xl border p-3 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-xs font-black uppercase tracking-wide">Production, Delivery & Invoice Details</h4>
+                  <span className="text-[10px] opacity-70">Saved with this order</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <label className="space-y-1 text-xs font-semibold">
+                    <span>Delivery timeline (days)</span>
+                    <input type="number" min="1" value={modifiedOrderFields.deliveryTimeline}
+                      onChange={event => setModifiedOrderFields(previous => ({ ...previous, deliveryTimeline: Math.max(1, Number(event.target.value) || 1) }))}
+                      className="order-line-control w-full rounded-lg border px-2 text-xs" />
+                  </label>
+                  <label className="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold">
+                    <input type="checkbox" checked={modifiedOrderFields.emergencyProduction}
+                      onChange={event => setModifiedOrderFields(previous => ({ ...previous, emergencyProduction: event.target.checked }))} />
+                    Emergency production priority
+                  </label>
+                  <label className="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold">
+                    <input type="checkbox" checked={modifiedOrderFields.piRequired}
+                      onChange={event => setModifiedOrderFields(previous => ({ ...previous, piRequired: event.target.checked }))} />
+                    Proforma Invoice required
+                  </label>
+                  <label className="space-y-1 text-xs font-semibold">
+                    <span>Proforma Invoice instructions</span>
+                    <input type="text" value={modifiedOrderFields.piInstructions}
+                      onChange={event => setModifiedOrderFields(previous => ({ ...previous, piInstructions: event.target.value }))}
+                      className="order-line-control w-full rounded-lg border px-2 text-xs" />
+                  </label>
+                </div>
+                <label className="block space-y-1 text-xs font-semibold">
+                  <span>Production & Dispatch Instructions</span>
+                  <textarea rows={2} value={modifiedOrderFields.shareInstructions}
+                    onChange={event => setModifiedOrderFields(previous => ({ ...previous, shareInstructions: event.target.value }))}
+                    className="w-full min-h-16 rounded-lg border px-3 py-2 text-xs" />
+                </label>
+                <label className="block space-y-1 text-xs font-semibold">
+                  <span>Factory Instructions</span>
+                  <textarea rows={2} value={modifiedOrderFields.factoryInstructions}
+                    onChange={event => setModifiedOrderFields(previous => ({ ...previous, factoryInstructions: event.target.value }))}
+                    className="w-full min-h-16 rounded-lg border px-3 py-2 text-xs" />
+                </label>
+                <label className="block space-y-1 text-xs font-semibold">
+                  <span>Order Notes</span>
+                  <textarea rows={2} value={modifiedOrderFields.notes}
+                    onChange={event => setModifiedOrderFields(previous => ({ ...previous, notes: event.target.value }))}
+                    className="w-full min-h-16 rounded-lg border px-3 py-2 text-xs" />
+                </label>
+              </section>
+
+              <section data-theme-surface-level="3" className="rounded-xl border p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs font-black uppercase tracking-wide">Order Status & Pipeline</h4>
+                    <p className="text-[11px] opacity-75">Current status: <strong>{modifyingOrder.orderStatus || 'pending'}</strong> · Stage: <strong>{modifyingOrder.factoryStage || 'new_order'}</strong></p>
+                  </div>
+                  <a href={`#order-detail/${modifyingOrder.id}`} className="rounded-lg border px-3 py-2 text-xs font-bold">Open Pipeline & History</a>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => handleSetModifiedOrderHold(false)}
+                    className="rounded-lg border px-3 py-2 text-xs font-bold">Active / Resume</button>
+                  <button type="button" onClick={() => handleSetModifiedOrderHold(true)}
+                    className="rounded-lg border px-3 py-2 text-xs font-bold">Hold Order</button>
+                  <button type="button" onClick={() => window.print()}
+                    className="rounded-lg border px-3 py-2 text-xs font-bold">Print Order</button>
+                  <button type="button" onClick={() => handleCancelOrder(modifyingOrder)}
+                    className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">Cancel Order</button>
+                </div>
+              </section>
+
+              <section data-theme-surface-level="3" className="rounded-xl border p-3 space-y-2">
+                <h4 className="text-xs font-black uppercase tracking-wide">Documents & Media</h4>
+                {modifyingOrderMedia.length ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {modifyingOrderMedia.map((media, index) => (
+                      <a key={`${media.label}-${index}`} href={media.url} target="_blank" rel="noreferrer"
+                        className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-semibold">
+                        <span>{media.label}</span><span className="underline">View / Download</span>
+                      </a>
+                    ))}
+                  </div>
+                ) : <p className="text-xs opacity-70">No documents or media are attached to this order.</p>}
+              </section>
 
             </div>
 
