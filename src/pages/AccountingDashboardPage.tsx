@@ -178,7 +178,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('accounting:orders', []);
   const [hasOlderOrders, setHasOlderOrders] = useState(false);
   const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
-  const pendingQueueAutoLoadCursorRef = useRef<string | null | undefined>(undefined);
   const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
   const [totalOrderCount, setTotalOrderCount] = useState(0);
   const [accountingOrderCounts, setAccountingOrderCounts] = useState({ orderPiPending: 0, stockJvPending: 0, finishedStockChangePending: 0, billingPending: 0, piRevisions: 0, billingHistory: 0, billingTotalAmount: 0, dispatch: 0 });
@@ -368,7 +367,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       // Hydrate each dashboard feed in parallel so the default view becomes useful
       // as soon as the slowest first-page request completes.
       const [ordersResult, inquiriesResult, stockJvResult, mountingResult] = await Promise.allSettled([
-        fetch(`/api/orders?window=initial&limit=50&q=${encodeURIComponent(searchQuery.trim())}`),
+        fetch(`/api/orders?window=initial&limit=50&pendingFirst=1&q=${encodeURIComponent(searchQuery.trim())}`),
         fetch(`/api/crm/inquiry-pis?limit=50&q=${encodeURIComponent(searchQuery.trim())}`),
         fetch(`/api/accounting/stock-jv-history?limit=50&q=${encodeURIComponent(searchQuery.trim())}`),
         fetch(`/api/accounting/mounting-pcb?limit=50&q=${encodeURIComponent(searchQuery.trim())}`)
@@ -388,7 +387,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
           if (Array.isArray(data)) {
             // Background refreshes replace the first page; allow pending queues to refill older months.
-            pendingQueueAutoLoadCursorRef.current = undefined;
             fetchedOrders = data;
             setOrders(data);
           }
@@ -576,7 +574,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     if (loadingOlderOrders) return null;
     setLoadingOlderOrders(true);
     try {
-      const params = new URLSearchParams({ window: 'older', limit: '50', q: searchQuery.trim() });
+      const params = new URLSearchParams({ window: 'older', limit: '50', pendingFirst: '1', q: searchQuery.trim() });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetch(`/api/orders?${params.toString()}`);
       if (!res.ok) return res.status >= 500 ? null : false;
@@ -742,19 +740,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
   // Summary badges count all months, while the order list starts with a recent
   // page. Load older pages on demand until this pending queue is fully visible.
-  useEffect(() => {
-    const pendingQueue = ['order_pi', 'pi_revisions', 'billing', 'stock_jv', 'finished_stock_change', 'delivery_without_bill', 'delivery_with_bill'].includes(activeNavTab);
-    if (!pendingQueue || searchQuery.trim() || loadingOlderOrders || !hasOlderOrders) return;
-    const cursorKey = olderOrdersCursor || '__initial__';
-    if (pendingQueueAutoLoadCursorRef.current === cursorKey) return;
-    // Active queues are not month-scoped. Keep paging until the API has no older records,
-    // even when a summary badge is stale or was calculated for a different month.
-    pendingQueueAutoLoadCursorRef.current = cursorKey;
-    void loadOlderOrders();
-  }, [activeNavTab, searchQuery, loadingOlderOrders, hasOlderOrders, olderOrdersCursor, loadOlderOrders]);
-
-
-
   useEffect(() => {
     if (activeNavTab !== 'inquiry_pi' || searchQuery.trim() || loadingAccountingHistory || !inquiryPiHasMore) return;
     const cursorKey = inquiryPiCursor || '__initial__';
@@ -1355,7 +1340,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               const currentStage = accountingStageForTab(activeNavTab);
               const subtabs = tabsByStage[currentStage];
               return subtabs ? (
-                <div ref={accountingSubtabsScrollRef} onScroll={rememberAccountingSubtabsScroll} className="overflow-hidden border-b border-slate-100 px-1 py-2 sm:px-5 sm:overflow-x-auto" role="tablist" aria-label={currentStage + ' subtabs'}>
+                <div data-theme-accounting-subtabs ref={accountingSubtabsScrollRef} onScroll={rememberAccountingSubtabsScroll} className="overflow-hidden border-b border-slate-100 px-1 py-2 sm:px-5 sm:overflow-x-auto" role="tablist" aria-label={currentStage + ' subtabs'}>
                   <div className="grid w-full gap-1 sm:flex sm:w-full sm:min-w-0 sm:gap-2 lg:gap-3" style={{ gridTemplateColumns: `repeat(${subtabs.length}, minmax(0, 1fr))` }}>
                     {subtabs.map(tab => (
                       <button key={tab.id} type="button" role="tab" aria-selected={activeNavTab === tab.id} onClick={() => preserveAccountingSubtabScroll(() => setActiveNavTab(tab.id))}

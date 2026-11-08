@@ -347,7 +347,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         setLoading(true);
       }
       const [res, runningRes] = await Promise.all([
-        fetch('/api/orders?window=initial', {
+        fetch('/api/orders?window=initial&pendingFirst=1', {
           headers: getAuthHeaders(),
           credentials: 'same-origin'
         }),
@@ -393,7 +393,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     if (loadingOlderOrders) return null;
     setLoadingOlderOrders(true);
     try {
-      const params = new URLSearchParams({ window: 'older', limit: '50' });
+      const params = new URLSearchParams({ window: 'older', limit: '50', pendingFirst: '1' });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetch(`/api/orders?${params.toString()}`, {
         headers: getAuthHeaders(),

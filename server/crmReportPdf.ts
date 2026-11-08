@@ -49,6 +49,7 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
   const card = hexColor(theme.card, 'FFFFFF');
   const bodyText = contrastColor(theme.surface, 'F4F6FA');
   const cardText = contrastColor(theme.card || theme.surface, 'FFFFFF');
+  const chartText = contrastColor(theme.surface3 || theme.surface2 || theme.surface, 'F1F1F1');
   const inverseText = contrastColor(theme.primary, '172E4D');
   const pageSize: [number, number] = [595.28, 841.89];
   const left = 36;
@@ -107,9 +108,9 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
     if (y < 78) newPage();
     page.drawText(`${title} · ${count} records`, { x: left, y, size: 11, font, color: primary });
     y -= 17;
-    page.drawRectangle({ x: left, y: y - 3, width: 523, height: 18, color: primary });
+    page.drawRectangle({ x: left, y: y - 3, width: 523, height: 20, color: surface3 });
     let x = left + 4;
-    headers.forEach((header, index) => { page.drawText(header, { x, y: y + 2, size: 6.3, font, color: inverseText, maxWidth: widths[index] - 5 }); x += widths[index]; });
+    headers.forEach((header, index) => { page.drawText(header, { x, y: y + 2, size: 7.4, font, color: bodyText, maxWidth: widths[index] - 5 }); x += widths[index]; });
     y -= 21;
   };
   const wrapCell = (value: string, maxWidth: number, size: number) => {
@@ -141,7 +142,7 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
     const cols = 2;
     const gap = 9;
     const cardWidth = (523 - gap) / 2;
-    const cardHeight = 78;
+    const cardHeight = 98;
     const rows = Math.ceil(chartMetrics.length / cols);
     const chartBlockHeight = rows * (cardHeight + 7);
     if (y - chartBlockHeight < 95) newPage();
@@ -151,8 +152,8 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
       const x = left + col * (cardWidth + gap);
       const top = y - row * (cardHeight + 7);
       const bottom = top - cardHeight;
-      page.drawRectangle({ x, y: bottom, width: cardWidth, height: cardHeight, color: card, borderColor: surface3, borderWidth: .65 });
-      page.drawText(entry.metric.toUpperCase(), { x: x + 8, y: top - 13, size: 7.2, font, color: primary });
+      page.drawRectangle({ x, y: bottom, width: cardWidth, height: cardHeight, color: surface3, borderColor: card, borderWidth: .65 });
+      page.drawText(entry.metric.toUpperCase(), { x: x + 8, y: top - 13, size: 8.5, font, color: primary });
       const maxValue = Math.max(entry.target, entry.achieved, 1);
       const baseY = bottom + 21;
       const maxBarHeight = 40;
@@ -165,13 +166,13 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
       const achievedHeight = Math.max(entry.achieved > 0 ? 1 : 0, entry.achieved / maxValue * maxBarHeight);
       page.drawRectangle({ x: targetX, y: baseY, width: barWidth, height: targetHeight, color: rgb(37/255,99/255,235/255) });
       if (achievedHeight > 0) page.drawRectangle({ x: achievedX, y: baseY, width: barWidth, height: achievedHeight, color: rgb(22/255,163/255,74/255) });
-      page.drawLine({ start: { x: x + 12, y: baseY }, end: { x: x + cardWidth - 12, y: baseY }, thickness: .5, color: surface3 });
-      page.drawText('Target', { x: targetX - 2, y: bottom + 8, size: 5.8, font, color: cardText });
-      page.drawText('Achieved', { x: achievedX - 5, y: bottom + 8, size: 5.8, font, color: cardText });
+      page.drawLine({ start: { x: x + 12, y: baseY }, end: { x: x + cardWidth - 12, y: baseY }, thickness: .5, color: card });
+      page.drawText('Target', { x: targetX - 2, y: bottom + 8, size: 7, font, color: chartText });
+      page.drawText('Achieved', { x: achievedX - 5, y: bottom + 8, size: 7, font, color: chartText });
       const result = entry.metric.toLowerCase() === 'revenue'
         ? `Rs. ${entry.achieved.toLocaleString('en-IN')} / Rs. ${entry.target.toLocaleString('en-IN')}`
         : `${entry.achieved.toLocaleString('en-IN')} / ${entry.target.toLocaleString('en-IN')}`;
-      page.drawText(result, { x: x + 8, y: top - 25, size: 6.2, font, color: cardText, maxWidth: cardWidth - 16 });
+      page.drawText(result, { x: x + 8, y: top - 25, size: 7.5, font, color: chartText, maxWidth: cardWidth - 16 });
     });
     y -= chartBlockHeight + 8;
   }
@@ -193,15 +194,15 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
       const activity = first(row, ['productInterest','productName','modelNumber','purpose','title','description','stage','status']) || title;
       const status = first(row, ['reportStatus','outcome','response','interestStatus','orderStatus','status']);
       const values = [whenDate, whenTime, party, contact, mobile, activity, status, amount ? amount.toLocaleString('en-IN') : ''];
-      const lines = values.map((value, i) => wrapCell(clean(String(value || '—'), i === 1 ? 80 : 60), widths[i] - 7, 6.4));
+      const lines = values.map((value, i) => wrapCell(clean(String(value || '—'), i === 1 ? 80 : 60), widths[i] - 7, 7.6));
       const lineCount = Math.max(1, ...lines.map(value => value.length));
-      const rowHeight = lineCount * 8 + 5;
+      const rowHeight = lineCount * 10 + 7;
       if (y - rowHeight < 55) { newPage(); drawTableHeader(title, rows.length); }
       page.drawRectangle({ x: left, y: y - rowHeight + 3, width: 523, height: rowHeight, color: index % 2 ? card : surface2, borderColor: surface3, borderWidth: .25 });
       let x = left + 4;
-      const rowText = contrastColor(index % 2 ? theme.card || 'FFFFFF' : theme.surface2, index % 2 ? 'FFFFFF' : 'E8EDF4');
+      const rowText = contrastColor(index % 2 ? theme.surface2 : theme.card, 'F1F1F1');
       lines.forEach((cellLines, col) => {
-        cellLines.forEach((value, lineIndex) => page.drawText(value, { x, y: y - 5 - lineIndex * 8, size: 6.4, font, color: rowText }));
+        cellLines.forEach((value, lineIndex) => page.drawText(value, { x, y: y - 6 - lineIndex * 10, size: 7.6, font, color: rowText }));
         x += widths[col];
       });
       y -= rowHeight;
