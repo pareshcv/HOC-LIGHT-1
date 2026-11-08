@@ -536,7 +536,7 @@ export const CrmManagementTab: React.FC = () => {
       quantity: Number(i.quantity) || 1,
       unit: i.unit || 'Pcs',
       status: i.status || 'active',
-      isRejected: Boolean(i.isRejected || i.status === 'rejected')
+      isRejected: Boolean(i.isRejected || i.status === 'rejected' || i.rejected)
     })));
     setModifiedOrderFields({
       customerName: order.customerName || '',
@@ -582,7 +582,7 @@ export const CrmManagementTab: React.FC = () => {
 
   const handleSaveModifiedItems = async () => {
     if (!modifyingOrder) return;
-    const activeItems = modifiedItems.filter(i => !i.isRejected && i.status !== 'rejected');
+    const activeItems = modifiedItems.filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
     if (activeItems.length === 0) {
       alert('At least one active non-rejected item is required in the order.');
       return;
