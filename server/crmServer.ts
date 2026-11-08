@@ -13938,7 +13938,11 @@ const oldName = order.responsibleMemberName || 'unassigned';
   router.put('/admin/orders/:id/modify-items', requireRoles('MAIN_ADMIN', 'ADMIN', 'SALES_HEAD', 'SALES_REPRESENTATIVE'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { items, customerId, customerShopName, updatedBy } = req.body;
+    const {
+      items, customerId, customerShopName, updatedBy,
+      shareInstructions, factoryInstructions, notes, piInstructions,
+      deliveryTimeline, emergencyProduction, piRequired
+    } = req.body;
 
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
@@ -13986,6 +13990,19 @@ const oldName = order.responsibleMemberName || 'unassigned';
       order.city = selectedCustomer.city || order.city;
       order.customerAddress = selectedCustomer.address || order.customerAddress;
     }
+
+    // Keep the edit form's operational fields on the same order record as its
+    // item edits; only allow the known editable fields from this endpoint.
+    if (shareInstructions !== undefined) order.shareInstructions = String(shareInstructions || '');
+    if (factoryInstructions !== undefined) order.factoryInstructions = String(factoryInstructions || '');
+    if (notes !== undefined) order.notes = String(notes || '');
+    if (piInstructions !== undefined) order.piInstructions = String(piInstructions || '');
+    if (deliveryTimeline !== undefined) {
+      const days = Number(deliveryTimeline);
+      if (Number.isFinite(days) && days > 0) order.deliveryTimeline = Math.min(365, Math.round(days));
+    }
+    if (emergencyProduction !== undefined) order.emergencyProduction = Boolean(emergencyProduction);
+    if (piRequired !== undefined) order.piRequired = Boolean(piRequired);
 
     if (Array.isArray(items)) {
       // Recalculate quantities based on active (non-rejected) items
