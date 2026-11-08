@@ -720,8 +720,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           </button>
           <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <button 
-            onClick={() => { setActiveCategoryFilter(product.categoryId); setCurrent
-View('products'); }} 
+            onClick={() => { setActiveCategoryFilter(product.categoryId); setCurrentView('products'); }} 
             className="hover:text-amber-700 transition-colors truncate max-w-[110px] sm:max-w-none cursor-pointer"
           >
             {product.categoryName}

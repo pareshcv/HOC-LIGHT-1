@@ -721,8 +721,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
       return;
     }
 
-    const existingCust
-omCount = wishlist.filter(w => w.id?.startsWith('custom-') || w.categoryId === 'custom-factory-order').length;
+    const existingCustomCount = wishlist.filter(w => w.id?.startsWith('custom-') || w.categoryId === 'custom-factory-order').length;
 
     const itemsToAdd = validRows.map((row, idx) => {
       const rawQty = parseInt(row.quantity.replace(/[^0-9]/g, ''), 10);

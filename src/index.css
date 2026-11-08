@@ -445,8 +445,7 @@ button, a, input, select, textarea {
 
 
 /* Keep the installed mobile app's pull gesture inside the app; React handles refresh in place. */
-@medi
-a (max-width: 767px) {
+@media (max-width: 767px) {
   html, body { overscroll-behavior-y: contain; }
 }
 
@@ -980,8 +979,7 @@ div:is([class*="bg-blue-50"],[class*="bg-amber-50"],[class*="bg-cyan-50"])
   color:var(--theme-surface-heading-3,#172033) !important;
 }
 .theme-toggle-card[data-theme-toggle-selected="true"] [class*="text-slate-"] {
-  color:var(--t
-heme-button-menu-text,#211a0b) !important;
+  color:var(--theme-button-menu-text,#211a0b) !important;
 }
 
 .history-cleaner-category-card {

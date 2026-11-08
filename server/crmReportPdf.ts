@@ -15,7 +15,7 @@ const contrastColor = (value: unknown, fallback: string) => {
   const hex = normalizedHex(value, fallback);
   const channels = [0,2,4].map(i => parseInt(hex.slice(i,i+2),16)/255).map(c => c <= .04045 ? c/12.92 : ((c+.055)/1.055)**2.4);
   const luminance = .2126*channels[0] + .7152*channels[1] + .0722*channels[2];
-  return luminance > .43 ? rgb(17/255,24/255,39/255) : rgb(255,255,255);
+  return luminance > .43 ? rgb(17/255,24/255,39/255) : rgb(1,1,1);
 };
 const first = (row: any, keys: string[]) => {
   for (const key of keys) {

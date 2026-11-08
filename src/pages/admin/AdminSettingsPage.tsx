@@ -406,8 +406,7 @@ export const AdminSettingsPage: React.FC = () => {
   };
 
   // Helper for PWA app icon file selection
-  const handlePwaIc
-onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePwaIconFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 8 * 1024 * 1024) {
@@ -1696,8 +1695,7 @@ onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
             {isUploadingPdf && (
               <div className="p-3 bg-amber-100/70 border border-amber-300 rounded-xl text-xs text-amber-900 font-semibold flex items-center gap-2.5 animate-pulse">
                 <RefreshCw className="w-4 h-4 animate-spin text-amber-700" />
-                <span>{uploadPro
-gressText || 'Uploading and saving PDF brochure on server...'}</span>
+                <span>{uploadProgressText || 'Uploading and saving PDF brochure on server...'}</span>
               </div>
             )}
 
