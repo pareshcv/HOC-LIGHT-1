@@ -13943,7 +13943,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const {
       items, customerId, customerShopName, updatedBy,
       shareInstructions, factoryInstructions, notes, piInstructions,
-      customerName, customerMobile, customerCity, customerAddress,
+      customerName, customerMobile, customerCity, customerAddress, salesRepId,
       deliveryTimeline, emergencyProduction, piRequired
     } = req.body;
 
@@ -13966,13 +13966,16 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
     const actorRole = String((req as any).user?.role || '').toUpperCase();
     const isAdminEditor = actorRole === 'MAIN_ADMIN' || actorRole === 'ADMIN';
+    if (salesRepId !== undefined && !isAdminEditor) {
+      return res.status(403).json({ error: 'Only Admin can reassign an order to a sales representative.' });
+    }
     // Completed and dispatched records remain editable by Admin for corrections.
     const lockedStages = ['packing', 'packed', 'parcel_packed', 'dispatch', 'completed'];
     if (!isAdminEditor && (lockedStages.includes(order.factoryStage || '') || order.orderStatus === 'dispatched' || order.orderStatus === 'completed')) {
       return res.status(400).json({ error: 'This order is locked for non-admin edits after packing or dispatch.' });
     }
 
-    const isRepEdit = Boolean(req.body.isSalesRep || req.body.salesRepId || actorRole === 'SALES_REPRESENTATIVE');
+    const isRepEdit = Boolean(req.body.isSalesRep || actorRole === 'SALES_REPRESENTATIVE');
     const editorName = updatedBy || (isRepEdit ? 'Sales Representative' : 'Super Admin');
     const editorRole = isRepEdit ? 'SALES_REPRESENTATIVE' : 'MAIN_ADMIN';
 
@@ -13983,6 +13986,14 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const selectedShopName = selectedCustomer ? String(selectedCustomer.shopName || selectedCustomer.fullName || '').trim() : customerShopName;
     const previousItemSnapshot = JSON.stringify(order.items || []);
     applyOrderEditsAndAudit(order, { customerShopName: selectedShopName, items }, editorName, editorRole);
+    if (salesRepId !== undefined) {
+      const selectedRep = (db.salesReps || []).find((rep: any) => String(rep.id) === String(salesRepId));
+      if (salesRepId && !selectedRep) return res.status(400).json({ error: 'Selected sales representative was not found.' });
+      order.salesRepId = selectedRep?.id || '';
+      order.salesRepName = selectedRep?.name || '';
+      order.salesRepMobile = selectedRep?.mobile || '';
+    }
+
     if (selectedCustomer) {
       order.customerId = selectedCustomer.id;
       order.customerName = selectedCustomer.fullName || selectedCustomer.shopName || order.customerName;
