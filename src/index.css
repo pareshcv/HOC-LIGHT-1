@@ -1134,8 +1134,8 @@ div:is([class*="bg-blue-50"],[class*="bg-amber-50"],[class*="bg-cyan-50"])
   color: var(--theme-button-menu-text, #17130b) !important;
 }
 [data-accounting-stage-style="true"] [data-pipeline-stage-card][aria-pressed="true"] .pipeline-stage-count {
-  background: color-mix(in srgb, var(--theme-button-menu, #c9983e) 68%, #111 32%);
-  border-color: color-mix(in srgb, var(--theme-button-menu, #c9983e) 56%, #111 44%);
+  background: color-mix(in srgb, var(--theme-button-menu, #c9983e) 90%, #fff 10%) !important;
+  border-color: var(--theme-button-menu, #c9983e) !important;
   color: var(--theme-button-menu-text, #17130b) !important;
 }
 button[data-theme-button="secondary"] {
@@ -1245,7 +1245,16 @@ button[data-theme-button="primary"] { background: var(--theme-button-menu, #c998
 [data-theme-walkin-client] label{color:var(--theme-surface-text-3,#f1eee7)!important}
 [data-theme-walkin-client] input,[data-theme-walkin-client] select{background:var(--theme-surface-4,#191816)!important;color:var(--theme-surface-text-4,#f7f4ed)!important;border-color:var(--theme-surface-border-4,#514c42)!important}
 [data-theme-product-actions]{white-space:nowrap} th[data-theme-product-actions]{position:sticky;right:0;z-index:3;background:var(--theme-surface-2,#1f1e1b)!important}td[data-theme-product-actions]{padding-right:14px!important;position:sticky;right:0;z-index:2;background:var(--theme-surface-2,#1f1e1b)!important}td[data-theme-product-actions]>div{gap:6px!important;padding-right:2px}
-[data-theme-accounting-subtabs] [role=tab],[data-theme-accounting-subtabs] button{border-color:var(--theme-surface-border-3,#5b5548)!important}
+[data-theme-accounting-subtabs] [role=tab]{
+  background:var(--theme-surface-3,#2c2a26)!important;
+  color:var(--theme-surface-text-3,#f1eee7)!important;
+  border-color:var(--theme-surface-border-3,#5b5548)!important;
+}
+[data-theme-accounting-subtabs] [role=tab][aria-selected=true]{
+  background:var(--theme-button-menu,#c9a64e)!important;
+  color:var(--theme-button-menu-text,#17130b)!important;
+  border-color:var(--theme-button-menu,#c9a64e)!important;
+}
 [data-theme-active-sessions]{background:var(--theme-surface-2,#1f1e1b)!important;color:var(--theme-surface-text-2,#f1eee7)!important;border-color:var(--theme-surface-border-2,#4a463d)!important}
 [data-theme-active-sessions] :is(h1,h2,h3,h4,p,span){color:inherit}
 [data-theme-active-sessions] button{background:var(--theme-success,#18794e)!important;color:var(--theme-on-success,#fff)!important}
