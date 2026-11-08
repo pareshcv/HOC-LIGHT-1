@@ -533,10 +533,12 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
       </div>
 
       {/* Sub-tab Navigation */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
+      <div data-theme-product-catalogue-tabs className="flex items-center gap-2 border-b border-slate-200 pb-3">
         <button
           type="button"
           onClick={() => setCatalogueSubTab('products')}
+          data-theme-product-tab="catalogue"
+          aria-pressed={catalogueSubTab === 'products'}
           className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
             catalogueSubTab === 'products'
               ? 'bg-slate-900 text-white shadow-xs'
@@ -550,6 +552,8 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
         <button
           type="button"
           onClick={() => setCatalogueSubTab('compatibility_logic')}
+          data-theme-product-tab="logic"
+          aria-pressed={catalogueSubTab === 'compatibility_logic'}
           className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
             catalogueSubTab === 'compatibility_logic'
               ? 'bg-amber-500 text-slate-950 shadow-xs font-black'
@@ -635,8 +639,8 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
 
       {/* Products Table */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
+        <div data-admin-product-catalogue-scroll className="overflow-x-auto">
+          <table data-admin-product-catalogue-table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-900 text-white font-bold text-[11px] uppercase tracking-wider">
                 <th className="py-3.5 px-4">Order</th>
@@ -662,7 +666,8 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                     <button
                       type="button"
                       onClick={() => openGallery(product)}
-                      className="cursor-pointer group relative block"
+                      className="cursor-pointer g
+roup relative block"
                       title="Click to view high-res product photo in gallery viewer"
                     >
                       {product.mainImage && product.mainImage.trim() ? (
@@ -1194,7 +1199,8 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                       </span>
                     </div>
                     {formData.showShapeOption !== false && (
-                      <div className="space-y-2 pt-1 border-t border-slate-100">
+                      <div className="space-y-2 pt-1 border-t border-slate-
+100">
                         <div className="flex justify-between items-center text-[11px]">
                           <span className="text-slate-600 font-medium">Available Shapes (comma-separated):</span>
                           <span className="text-[10px] text-slate-400">e.g. Round, Square</span>
@@ -1656,9 +1662,10 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                       </p>
                     </div>
                   </div>
-                  <span className="text-[10px] font-bold text-blue-900 bg-blue-100 px-2.5 py-1 rounded-full border border-blue-200 whitespace-nowrap self-start sm:self-auto">
+                  <span data-theme-product-config-badge className="text-[10px] font-bold text-blue-900 bg-blue-100 px-2.5 py-1 rounded-full border border-blue-200 whitespace-nowrap self-start sm:self-auto">
                     Full Detail Page Config
-                  </span>
+                
+  </span>
                 </div>
 
                 {/* 1. Short Tagline / Short Description */}
@@ -2105,7 +2112,8 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                         placeholder="e.g. Direct Factory Call"
                         value={formData.directPhoneButtonText || ''}
                         onChange={(e) => setFormData({ ...formData, directPhoneButtonText: e.target.value })}
-                        className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:border-blue-500 focus:outline-hidden"
+                        className="w-full
+ p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:border-blue-500 focus:outline-hidden"
                       />
                       <span className="text-[10px] text-slate-400 mt-0.5 block">Leave empty for &quot;Call: +91 ...&quot;</span>
                     </div>
@@ -2501,3 +2509,4 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
     </div>
   );
 };
+
