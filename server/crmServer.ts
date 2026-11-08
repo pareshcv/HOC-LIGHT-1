@@ -13318,6 +13318,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const cleanReason = String(reason).trim();
 
     order.isHold = true;
+    order.holdStatus = 'ON_HOLD';
     order.holdReason = cleanReason;
     order.holdBy = operatorName;
     order.holdAt = new Date().toISOString();
@@ -13365,6 +13366,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const oldReason = order.holdReason;
 
     order.isHold = false;
+    order.holdStatus = 'RESUMED';
     order.holdReason = undefined;
     order.holdBy = undefined;
     order.holdAt = undefined;
@@ -14016,7 +14018,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
     if (Array.isArray(items)) {
       // Recalculate quantities based on active (non-rejected) items
-      const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected');
+      const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected' && !it.rejected);
       const totalQty = activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0);
       order.totalQuantity = `${totalQty} Units`;
       order.totalOrderedQty = totalQty;
