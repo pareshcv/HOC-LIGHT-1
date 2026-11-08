@@ -13941,6 +13941,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const {
       items, customerId, customerShopName, updatedBy,
       shareInstructions, factoryInstructions, notes, piInstructions,
+      customerName, customerMobile, customerCity, customerAddress,
       deliveryTimeline, emergencyProduction, piRequired
     } = req.body;
 
@@ -13993,6 +13994,15 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
     // Keep the edit form's operational fields on the same order record as its
     // item edits; only allow the known editable fields from this endpoint.
+    if (!selectedCustomer) {
+      if (customerName !== undefined) order.customerName = String(customerName || '');
+      if (customerMobile !== undefined) order.customerMobile = String(customerMobile || '');
+      if (customerCity !== undefined) {
+        order.customerCity = String(customerCity || '');
+        order.city = String(customerCity || '');
+      }
+      if (customerAddress !== undefined) order.customerAddress = String(customerAddress || '');
+    }
     if (shareInstructions !== undefined) order.shareInstructions = String(shareInstructions || '');
     if (factoryInstructions !== undefined) order.factoryInstructions = String(factoryInstructions || '');
     if (notes !== undefined) order.notes = String(notes || '');
