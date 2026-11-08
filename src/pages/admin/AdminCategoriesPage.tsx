@@ -195,8 +195,8 @@ export const AdminCategoriesPage: React.FC = () => {
       {/* Edit / Create Modal */}
       {(editingCategory || isNew) && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full max-h-[calc(100dvh-2rem)] border border-slate-200 overflow-y-auto overscroll-contain animate-in zoom-in-95 duration-150">
-            <div className="bg-slate-900 text-white p-4 flex items-center justify-between">
+          <div data-theme-surface-level="2" className="theme-token-surface bg-white rounded-3xl shadow-2xl max-w-md w-full max-h-[calc(100dvh-2rem)] border border-slate-200 overflow-y-auto overscroll-contain animate-in zoom-in-95 duration-150">
+            <div data-theme-navigation className="bg-slate-900 text-white p-4 flex items-center justify-between">
               <h3 className="font-bold text-sm text-white">
                 {editingCategory ? `Edit Category: ${editingCategory.name}` : 'New Category'}
               </h3>
@@ -285,3 +285,4 @@ export const AdminCategoriesPage: React.FC = () => {
     </div>
   );
 };
+
