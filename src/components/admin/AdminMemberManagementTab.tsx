@@ -1204,8 +1204,7 @@ export const AdminMemberManagementTab: React.FC = () => {
                       value={formData.memberId}
                       onChange={(e) => {
                         if (editingMember?.role === 'MAIN_ADMIN' || editingMember?.memberId === 'admin') {
-                          setFo
-rmData({ ...formData, memberId: e.target.value });
+                          setFormData({ ...formData, memberId: e.target.value });
                         }
                       }}
                       className={`w-full px-3 py-2 border rounded-xl outline-none font-mono text-xs font-bold ${
