@@ -837,18 +837,18 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       }
     }
     return (
-      <div className="mt-2 max-h-[24rem] w-full space-y-2 overflow-auto overscroll-contain text-slate-900">
-        {grouped.size > 0 && <table className="w-full min-w-[620px] text-left text-xs text-slate-900">
-          <thead><tr className="border-b border-slate-200 text-[10px] font-bold uppercase text-slate-700"><th className="py-2 pr-3">Finish PCB returned</th><th className="py-2 pr-3">Bare PCB used</th><th className="py-2">SMD used</th></tr></thead>
-          <tbody>{Array.from(grouped.values()).map((row, index) => <tr key={row.finishedItemId + row.bareItemId + index} className="border-b border-slate-200 last:border-0 align-top text-slate-900">
-            <td className="py-2 pr-3"><span className="block font-semibold">{finishedNames.get(row.finishedItemId) || row.finishedItemId || 'Finish PCB'}</span><span className="text-slate-600">{row.finishedQuantity.toLocaleString('en-IN')} pcs returned</span></td>
+      <div data-theme-pcb-journal-usage data-theme-surface-level="3" className="theme-token-surface mt-2 max-h-[24rem] w-full space-y-2 overflow-auto overscroll-contain rounded-xl border p-2.5 text-sm">
+        {grouped.size > 0 && <table data-theme-pcb-journal-table className="w-full min-w-[620px] text-left text-xs">
+          <thead><tr className="border-b text-[10px] font-bold uppercase"><th className="py-2 pr-3">Finish PCB returned</th><th className="py-2 pr-3">Bare PCB used</th><th className="py-2">SMD used</th></tr></thead>
+          <tbody>{Array.from(grouped.values()).map((row, index) => <tr key={row.finishedItemId + row.bareItemId + index} className="border-b last:border-0 align-top">
+            <td className="py-2 pr-3"><span className="block font-semibold">{finishedNames.get(row.finishedItemId) || row.finishedItemId || 'Finish PCB'}</span><span className="text-[var(--theme-muted)]">{row.finishedQuantity.toLocaleString('en-IN')} pcs returned</span></td>
             <td className="py-2 pr-3"><span className="block font-semibold">{bareNames.get(row.bareItemId) || row.bareItemId || 'Bare PCB'}</span><span className="text-slate-600">{row.bareQuantity.toLocaleString('en-IN')} pcs used</span></td>
-            <td className="py-2">{Array.from(row.smd.entries()).length ? Array.from(row.smd.entries()).map(([id, quantity]) => <span key={id} className="block"><strong>{smdNames.get(id) || id || 'SMD'}</strong><span className="text-slate-600"> · {quantity.toLocaleString('en-IN')} pcs</span></span>) : <span className="text-slate-500">—</span>}</td>
+            <td className="py-2">{Array.from(row.smd.entries()).length ? Array.from(row.smd.entries()).map(([id, quantity]) => <span key={id} className="block"><strong>{smdNames.get(id) || id || 'SMD'}</strong><span className="text-slate-600"> · {quantity.toLocaleString('en-IN')} pcs</span></span>) : <span className="text-[var(--theme-muted)]">—</span>}</td>
           </tr>)}</tbody>
         </table>}
-        {otherReturns.length > 0 && <table className="w-full min-w-[420px] text-left text-xs text-slate-900">
+        {otherReturns.length > 0 && <table data-theme-pcb-journal-table className="w-full min-w-[420px] text-left text-xs">
           <thead><tr className="border-b border-slate-200 text-[10px] font-bold uppercase text-slate-700"><th className="py-2 pr-3">Other physical return</th><th className="py-2">Quantity</th></tr></thead>
-          <tbody>{otherReturns.map((row, index) => <tr key={row.type + row.itemId + index} className="border-b border-slate-200 last:border-0 text-slate-900"><td className="py-2 pr-3">{row.type === 'SMD_RETURN' ? 'SMD returned · ' + (smdNames.get(row.itemId) || row.itemId) : 'Bare PCB returned · ' + (bareNames.get(row.itemId) || row.itemId)}</td><td className="py-2 font-semibold">{row.quantity.toLocaleString('en-IN')} pcs</td></tr>)}</tbody>
+          <tbody>{otherReturns.map((row, index) => <tr key={row.type + row.itemId + index} className="border-b last:border-0"><td className="py-2 pr-3">{row.type === 'SMD_RETURN' ? 'SMD returned · ' + (smdNames.get(row.itemId) || row.itemId) : 'Bare PCB returned · ' + (bareNames.get(row.itemId) || row.itemId)}</td><td className="py-2 font-semibold">{row.quantity.toLocaleString('en-IN')} pcs</td></tr>)}</tbody>
         </table>}
       </div>
     );
@@ -1315,6 +1315,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
             <div className="p-2 sm:px-5 sm:pt-4">
               <PipelineDistributionCards
+                accountingStageStyle
                 title="Accounting Pipeline Stages"
                 cards={distributionCards}
                 activeCardId={accountingStageForTab(activeNavTab)}
@@ -2314,7 +2315,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                           )}
                           <button
                             onClick={() => setInspectingOrder(order)}
-                            className="px-3 py-1.5 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white rounded-xl flex items-center gap-1 cursor-pointer"
+                            data-theme-button="secondary" className="px-3 py-1.5 text-xs font-bold rounded-xl border flex items-center gap-1 cursor-pointer transition-colors"
                           >
                             <Eye className="w-3.5 h-3.5" />
                             <span>Details</span>

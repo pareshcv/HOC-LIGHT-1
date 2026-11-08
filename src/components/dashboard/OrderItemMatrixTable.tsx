@@ -95,11 +95,11 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
           )}
           <div className="flex items-center gap-2 shrink-0 ml-auto">
             {shouldShowTitleText && headerAction}
-            <div className="flex flex-col items-end justify-center bg-amber-500/15 px-2 sm:px-2.5 md:px-3 py-0.5 sm:py-1 rounded-lg border border-amber-500/30 text-right shrink-0">
-              <span className="text-[8px] sm:text-[9px] md:text-[10px] uppercase font-bold text-amber-900 tracking-wider leading-none mb-0.5">
+            <div data-theme-metric="billed" className="flex flex-col items-end justify-center px-2 sm:px-2.5 md:px-3 py-0.5 sm:py-1 rounded-lg border text-right shrink-0">
+              <span className="text-[8px] sm:text-[9px] md:text-[10px] uppercase font-bold tracking-wider leading-none mb-0.5">
                 DELIVERABLE BILL QTY
               </span>
-              <span className="text-xs sm:text-sm md:text-base font-black text-amber-950 font-mono leading-none">
+              <span className="text-xs sm:text-sm md:text-base font-black font-mono leading-none">
                 {totalBill} Pcs Units
               </span>
             </div>
@@ -107,7 +107,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
         </div>
       )}
 
-      <div className="border border-slate-200/90 rounded-2xl overflow-hidden bg-white shadow-2xs dashboard-card-outline">
+      <div data-theme-order-matrix data-theme-surface-level="2" className="theme-token-surface border rounded-2xl overflow-hidden shadow-2xs dashboard-card-outline">
         {/* Unified Scroll-Fix Container ensuring seamless mobile page scroll with ~2x desktop scaling */}
         <MatrixScrollContainer maxHeightClass={maxHeightClass} minWidth="min-w-[620px] md:min-w-[920px]">
           <table className={`w-full ${showQuotedPrice ? 'min-w-[720px] md:min-w-[980px]' : 'min-w-[620px] md:min-w-[920px]'} text-left border-collapse text-xs md:text-base`}>
@@ -206,22 +206,22 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
             </tbody>
             {/* Last Row: Column-wise Totals Summary */}
             <tfoot>
-              <tr data-theme-metric="total" className="bg-slate-200/95 text-slate-950 font-bold border-t-2 border-slate-300 sticky bottom-0 z-10 shadow-2xs whitespace-nowrap">
-                <td colSpan={selection ? 4 : 3} className="py-2.5 md:py-4 px-2.5 md:px-4 uppercase tracking-wider text-[11px] md:text-sm text-slate-950 font-black">
+              <tr data-theme-metric="total" className="font-bold border-t-2 sticky bottom-0 z-10 shadow-2xs whitespace-nowrap">
+                <td colSpan={selection ? 4 : 3} className="py-2.5 md:py-4 px-2.5 md:px-4 uppercase tracking-wider text-[11px] md:text-sm font-black">
                   Total Quantities Summary:
                 </td>
-                <td data-theme-metric="order" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base text-slate-950 font-black">
+                <td data-theme-metric="order" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base font-black">
                   {totalOrd} pcs
                 </td>
                 {showQuotedPrice && <td className="py-2.5 md:py-4 px-2 md:px-3 text-right text-[9px] md:text-xs font-semibold text-indigo-800 bg-indigo-50/50">Reference only</td>}
                 {showApprovedPrices && <td colSpan={2} className="px-3 text-right text-xs">Verified PI snapshot; excludes unrecorded charges</td>}
-                <td data-theme-metric="physical" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base text-emerald-950 font-black bg-emerald-100/60">
+                <td data-theme-metric="physical" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base font-black">
                   {totalReady} pcs
                 </td>
-                <td data-theme-metric="produced" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base text-blue-950 font-black bg-blue-100/60">
+                <td data-theme-metric="produced" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base font-black">
                   {totalIssued} pcs
                 </td>
-                <td data-theme-metric="billed" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-sm md:text-lg text-emerald-950 font-black bg-emerald-200/90 border-x-2 border-emerald-300">
+                <td data-theme-metric="billed" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-sm md:text-lg font-black border-x-2">
                   {totalBill} pcs
                 </td>
               </tr>

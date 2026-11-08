@@ -20,6 +20,7 @@ export interface PipelineDistributionCardsProps {
   compactDesktop?: boolean;
   mobileFixed?: boolean;
   desktopBadgeLayout?: boolean;
+  accountingStageStyle?: boolean;
 }
 
 export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps> = ({
@@ -31,7 +32,8 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
   activeCardId,
   compactDesktop = false,
   mobileFixed = false,
-  desktopBadgeLayout = false
+  desktopBadgeLayout = false,
+  accountingStageStyle = false
 }) => {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -89,7 +91,7 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
   };
 
   return (
-    <div data-theme-surface-level="2" className="bg-white p-2.5 sm:p-4 lg:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs dashboard-card-outline space-y-2.5 sm:space-y-3">
+    <div data-theme-surface-level="2" data-accounting-stage-style={accountingStageStyle ? "true" : undefined} className="bg-white p-2.5 sm:p-4 lg:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs dashboard-card-outline space-y-2.5 sm:space-y-3">
       {/* Header with Title and Scroll Controls */}
       <div className="flex items-center justify-between px-1 gap-2">
         <div className="flex items-center gap-2">
