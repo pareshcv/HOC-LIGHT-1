@@ -711,6 +711,7 @@ export const CrmManagementTab: React.FC = () => {
     name: '',
     employeeId: '',
     mobile: '',
+
     whatsappNumber: '',
     email: '',
     city: 'Surat',
@@ -1314,7 +1315,8 @@ export const CrmManagementTab: React.FC = () => {
         >
           <div className="flex items-center justify-between w-full">
             <Users className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'customers' ? 'text-slate-950' : 'text-indigo-600'}`} />
-            <span className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
+            <span className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm fo
+nt-black ${
               subTab === 'customers' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
             }`}>
               {customerTotalRecords}
@@ -1816,7 +1818,8 @@ export const CrmManagementTab: React.FC = () => {
                         >
                           <Bell className="h-3.5 w-3.5" />
                           {inq.reminderDate && inq.reminderStatus !== 'completed'
-                            ? inq.reminderDate <= todayStr ? 'Due: ' + inq.reminderDate.slice(5) : 'Alarm: ' + inq.reminderDate.slice(5)
+                            ? inq.reminderDate <= todayStr ? 'Due: ' + inq.reminderDate.slice(5) : 'Alarm: ' + inq.reminderDate
+.slice(5)
                             : inq.reminderStatus === 'completed' ? 'Reminder Done' : 'Set Alarm'}
                         </button>
                       ) : <span className="text-[10px] text-slate-400">No follow-up alarm</span>}
@@ -1982,6 +1985,7 @@ export const CrmManagementTab: React.FC = () => {
           {/* Admin Customer Orders 3 Tabs (Running / Completed / Cancelled) */}
           <div
             ref={factoryOrderTabsRef}
+            data-theme-crm-order-tabs
             onScroll={rememberFactoryOrderTabScroll}
             className="flex items-center gap-1.5 p-1 bg-slate-200/70 rounded-2xl border border-slate-300/80 overflow-x-auto scrollbar-thin"
           >
@@ -2340,7 +2344,8 @@ export const CrmManagementTab: React.FC = () => {
                         href={`#order-detail/${ord.id}`}
                         onClick={(e) => {
                           e.preventDefault();
-                          window.location.hash = `order-detail/${ord.id}`;
+                          window.location.hash = `
+order-detail/${ord.id}`;
                         }}
                         className="min-w-0 break-all font-mono text-xs font-bold text-blue-700 hover:underline"
                         title="Open full timeline, audit history and details"
@@ -2769,7 +2774,8 @@ export const CrmManagementTab: React.FC = () => {
                           : 'bg-emerald-100 text-emerald-800 border-emerald-200';
 
                       return (
-                        <tr key={`${acc.role}-${acc.userId}-${idx}`} className="hover:bg-slate-50/70 transition-colors">
+                        <tr key={`${acc.role}-${acc.userId}-${idx}`} className=
+"hover:bg-slate-50/70 transition-colors">
                           <td className="p-3.5 font-bold text-slate-900">
                             {acc.name || acc.userId}
                           </td>
@@ -3276,7 +3282,8 @@ export const CrmManagementTab: React.FC = () => {
                       <span data-theme-surface-level="3" className="text-xs font-mono font-bold px-2 py-0.5 rounded border">
                         {rep.employeeId}
                       </span>
-                          <span className={`record-status-badge ${rep.status === 'active' ? 'record-status-active' : 'record-status-inactive'}`}>
+                          <
+span className={`record-status-badge ${rep.status === 'active' ? 'record-status-active' : 'record-status-inactive'}`}>
                         {rep.status}
                       </span>
                     </div>
@@ -3747,7 +3754,8 @@ export const CrmManagementTab: React.FC = () => {
             <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="text-base sm:text-lg font-black text-slate-900">Inquiry Item Matrix</h2>
+                  <h2 className="text-base sm:text-lg 
+font-black text-slate-900">Inquiry Item Matrix</h2>
                   <span className="font-mono text-xs font-bold bg-amber-100 text-amber-900 px-2 py-0.5 rounded-md">
                     #{selectedInquiryForMatrix.referenceId || selectedInquiryForMatrix.id}
                   </span>
@@ -3804,3 +3812,4 @@ export const CrmManagementTab: React.FC = () => {
     </div>
   );
 };
+

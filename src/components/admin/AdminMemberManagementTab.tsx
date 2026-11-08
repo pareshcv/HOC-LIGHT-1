@@ -690,7 +690,8 @@ export const AdminMemberManagementTab: React.FC = () => {
                                       ? 'bg-rose-50 text-rose-700 border-rose-200'
                                       : revealedPasswords[member.id]
                                       ? 'bg-amber-50 text-amber-800 border-amber-300'
-                                      : 'bg-slate-100 text-slate-600 border-slate-200'
+      
+                                : 'bg-slate-100 text-slate-600 border-slate-200'
                                   }`}
                                   title={revealedPasswords[member.id] ? "Current verified login password" : "Password is encrypted on server - click to reveal"}
                                 >
@@ -911,7 +912,7 @@ export const AdminMemberManagementTab: React.FC = () => {
                 </div>
 
                 {(formData.role === 'SALES_REPRESENTATIVE' || formData.role === 'SALES_HEAD') && (
-                  <div className="space-y-3 bg-indigo-50/50 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-indigo-200 min-w-0">
+                  <div data-theme-member-panel="quota" className="space-y-3 bg-indigo-50/50 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-indigo-200 min-w-0">
                     <span className="text-[10px] font-black uppercase text-indigo-700 tracking-wider block">
                       🎯 Monthly Target Quotas Setup (Compulsory)
                     </span>
@@ -966,7 +967,7 @@ export const AdminMemberManagementTab: React.FC = () => {
 
                 {/* Order Placement Access Rights */}
                 {formData.role !== 'PCB_JOB_WORK_PARTY' && (
-                <div className="space-y-2 bg-amber-50/40 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-amber-200/80 min-w-0">
+                <div data-theme-member-panel="access" className="space-y-2 bg-amber-50/40 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-amber-200/80 min-w-0">
                   <span className="text-[10px] font-black uppercase text-amber-900 tracking-wider flex items-center gap-1.5 mb-1.5">
                     <ShieldCheck className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                     <span>Order Creation & Floating Button Access</span>
@@ -1203,7 +1204,8 @@ export const AdminMemberManagementTab: React.FC = () => {
                       value={formData.memberId}
                       onChange={(e) => {
                         if (editingMember?.role === 'MAIN_ADMIN' || editingMember?.memberId === 'admin') {
-                          setFormData({ ...formData, memberId: e.target.value });
+                          setFo
+rmData({ ...formData, memberId: e.target.value });
                         }
                       }}
                       className={`w-full px-3 py-2 border rounded-xl outline-none font-mono text-xs font-bold ${
@@ -1281,7 +1283,7 @@ export const AdminMemberManagementTab: React.FC = () => {
                 </div>
 
                 {/* Password & Security Credentials Change Box */}
-                <div className="p-3.5 bg-amber-50/60 rounded-2xl border border-amber-200/80 space-y-3">
+                <div data-theme-member-panel="security" className="p-3.5 bg-amber-50/60 rounded-2xl border border-amber-200/80 space-y-3">
                   <div className="flex items-center gap-2 text-amber-900 font-bold text-xs">
                     <Key className="w-4 h-4 text-amber-600 shrink-0" />
                     <span>Change Login Password & Security Verification</span>
@@ -1692,3 +1694,4 @@ export const AdminMemberManagementTab: React.FC = () => {
     </div>
   );
 };
+

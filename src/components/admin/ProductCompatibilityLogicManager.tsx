@@ -407,10 +407,11 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
       </div>
 
       {/* 4 Tabs Bar */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 p-1.5 bg-slate-100 rounded-2xl border border-slate-200">
+      <div data-theme-logic-tabs className="grid grid-cols-2 md:grid-cols-4 gap-2 p-1.5 bg-slate-100 rounded-2xl border border-slate-200">
         <button
           type="button"
           onClick={() => { setActiveTab('model_cct'); resetForm(); }}
+          aria-pressed={activeTab === 'model_cct'}
           className={`px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${
             activeTab === 'model_cct'
               ? 'bg-slate-950 text-white font-extrabold shadow-sm'
@@ -433,6 +434,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
         <button
           type="button"
           onClick={() => { setActiveTab('model_driver'); resetForm(); }}
+          aria-pressed={activeTab === 'model_driver'}
           className={`px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${
             activeTab === 'model_driver'
               ? 'bg-slate-950 text-white font-extrabold shadow-sm'
@@ -455,6 +457,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
         <button
           type="button"
           onClick={() => { setActiveTab('wattage_cct'); resetForm(); }}
+          aria-pressed={activeTab === 'wattage_cct'}
           className={`px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${
             activeTab === 'wattage_cct'
               ? 'bg-slate-950 text-white font-extrabold shadow-sm'
@@ -477,6 +480,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
         <button
           type="button"
           onClick={() => { setActiveTab('cct_driver'); resetForm(); }}
+          aria-pressed={activeTab === 'cct_driver'}
           className={`px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${
             activeTab === 'cct_driver'
               ? 'bg-slate-950 text-white font-extrabold shadow-sm'
@@ -721,7 +725,8 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
                         </div>
                       </button>
                     );
-                  })}
+                
+  })}
                 </div>
               </div>
             )}
@@ -1066,3 +1071,4 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
     </div>
   );
 };
+

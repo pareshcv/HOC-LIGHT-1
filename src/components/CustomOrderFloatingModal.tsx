@@ -721,7 +721,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
       return;
     }
 
-    const existingCustomCount = wishlist.filter(w => w.id?.startsWith('custom-') || w.categoryId === 'custom-factory-order').length;
+    const existingCust
+omCount = wishlist.filter(w => w.id?.startsWith('custom-') || w.categoryId === 'custom-factory-order').length;
 
     const itemsToAdd = validRows.map((row, idx) => {
       const rawQty = parseInt(row.quantity.replace(/[^0-9]/g, ''), 10);
@@ -1230,10 +1231,11 @@ export const CustomOrderFloatingModal: React.FC = () => {
                   </span>
                 </div>
 
-                {/* Share Instructions / Special Production Notes */}
+                {/* Share Instructions / Special Pro
+duction Notes */}
                 {!isCartMode && (
                   <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2 items-stretch">
-                    <div className="h-full p-3 bg-amber-50/60 border border-amber-200 rounded-2xl flex flex-col gap-1.5">
+                    <div data-theme-order-instructions className="h-full p-3 bg-amber-50/60 border border-amber-200 rounded-2xl flex flex-col gap-1.5">
                       <div className="flex items-center justify-between">
                         <label className="text-xs font-extrabold text-amber-950 flex items-center gap-1.5">
                           <FileText className="w-3.5 h-3.5 text-amber-700" />
@@ -1251,7 +1253,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                     </div>
 
                     {/* Commercial Estimate PI Checkbox */}
-                    <div className="h-full p-3 bg-blue-50/80 border border-blue-200 rounded-2xl flex flex-col gap-2 shadow-2xs">
+                    <div data-theme-order-proforma className="h-full p-3 bg-blue-50/80 border border-blue-200 rounded-2xl flex flex-col gap-2 shadow-2xs">
                       <label className="flex items-center gap-2.5 cursor-pointer">
                         <input
                           type="checkbox"
@@ -1541,3 +1543,4 @@ export const CustomOrderFloatingModal: React.FC = () => {
     </>
   );
 };
+

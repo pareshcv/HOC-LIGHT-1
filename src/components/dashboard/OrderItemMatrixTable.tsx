@@ -164,7 +164,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                             Pending
                           </span>
                         ) : (
-                          <span className={`inline-block px-1.5 md:px-2.5 py-0.5 md:py-1 text-[10px] md:text-xs font-bold rounded-md ${
+                          <span data-order-supply-type={supplyTypeTag.toLowerCase()} className={`inline-block px-1.5 md:px-2.5 py-0.5 md:py-1 text-[10px] md:text-xs font-bold rounded-md ${
                             isHousing
                               ? 'bg-purple-100 text-purple-900 border border-purple-300'
                               : isSkd
@@ -232,4 +232,5 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
     </div>
   );
 };
+
 

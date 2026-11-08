@@ -703,6 +703,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
       <div className="flex items-center justify-between gap-3 border-b border-slate-200/80 pb-2.5">
         <button
           onClick={onBack}
+          data-theme-button="primary"
           className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-slate-950 transition-colors py-1 px-2 rounded-lg hover:bg-slate-100 cursor-pointer"
           title="Back to products list"
         >
@@ -719,7 +720,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           </button>
           <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <button 
-            onClick={() => { setActiveCategoryFilter(product.categoryId); setCurrentView('products'); }} 
+            onClick={() => { setActiveCategoryFilter(product.categoryId); setCurrent
+View('products'); }} 
             className="hover:text-amber-700 transition-colors truncate max-w-[110px] sm:max-w-none cursor-pointer"
           >
             {product.categoryName}
@@ -1060,6 +1062,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setManufacturingMode('finished')}
+                aria-pressed={manufacturingMode === 'finished'}
                     className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
                       manufacturingMode === 'finished'
                         ? 'bg-blue-50/90 border-blue-600 text-blue-950 ring-2 ring-blue-500/20 shadow-2xs'
@@ -1085,6 +1088,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setManufacturingMode('skd')}
+                aria-pressed={manufacturingMode === 'skd'}
                     className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
                       manufacturingMode === 'skd'
                         ? 'bg-amber-50/90 border-amber-600 text-amber-950 ring-2 ring-amber-500/20 shadow-2xs'
@@ -1110,6 +1114,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setManufacturingMode('housing')}
+                aria-pressed={manufacturingMode === 'housing'}
                     className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
                       manufacturingMode === 'housing'
                         ? 'bg-slate-900 border-slate-900 text-white ring-2 ring-slate-700 shadow-2xs'
@@ -1238,7 +1243,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                         >
                           {options.wattages.map((watt, idx) => (
                             <option key={idx} value={watt}>{watt}</option>
-                          ))}
+                
+          ))}
                         </select>
                         <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 text-[10px]">▼</div>
                       </div>
@@ -1719,11 +1725,12 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           </div>
 
           {/* Segmented 3-tab bar */}
-          <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-xl">
+          <div data-theme-supply-method-tabs className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-xl">
             {allowFinished && (
               <button
                 type="button"
                 onClick={() => setManufacturingMode('finished')}
+                aria-pressed={manufacturingMode === 'finished'}
                 className={`py-2 px-1 text-center rounded-lg text-xs font-black transition-all cursor-pointer ${
                   manufacturingMode === 'finished'
                     ? 'bg-blue-600 text-white shadow-xs'
@@ -1737,6 +1744,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               <button
                 type="button"
                 onClick={() => setManufacturingMode('skd')}
+                aria-pressed={manufacturingMode === 'skd'}
                 className={`py-2 px-1 text-center rounded-lg text-xs font-black transition-all cursor-pointer ${
                   manufacturingMode === 'skd'
                     ? 'bg-amber-500 text-slate-950 shadow-xs'
@@ -1750,6 +1758,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               <button
                 type="button"
                 onClick={() => setManufacturingMode('housing')}
+                aria-pressed={manufacturingMode === 'housing'}
                 className={`py-2 px-1 text-center rounded-lg text-xs font-black transition-all cursor-pointer ${
                   manufacturingMode === 'housing'
                     ? 'bg-slate-900 text-white shadow-xs'
@@ -1809,7 +1818,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   <select
                     value={selectedReflector}
                     onChange={(e) => setSelectedReflector(e.target.value)}
-                    className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-900 text-xs"
+                    className="w-full p-2 bg-slate-50 border bord
+er-slate-200 rounded-xl font-semibold text-slate-900 text-xs"
                   >
                     {options.reflectorColors.map((s, i) => <option key={i} value={s}>{s}</option>)}
                   </select>
@@ -2096,7 +2106,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
       {/* 4. TABULAR MATRIX VARIANTS (Responsive - Desktop & Mobile)                 */}
       {/* ========================================================================= */}
       {product.showVariantsTable !== false && product.variants && product.variants.length > 0 && (
-        <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-5 border border-slate-200 shadow-2xs space-y-3" id="variants-matrix">
+        <div data-theme-variant-matrix data-theme-surface-level="2" className="theme-token-surface bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-5 border border-slate-200 shadow-2xs space-y-3" id="variants-matrix">
           <div>
             <div className="text-[11px] font-bold text-amber-600 uppercase tracking-wider">
               Variant Matrix
@@ -2135,6 +2145,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   return (
                     <tr
                       key={idx}
+                      aria-selected={isSelected}
                       onClick={() => {
                         setSelectedVariantIndex(idx);
                         const vObj = variant as any;
@@ -2244,3 +2255,4 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     </div>
   );
 };
+
