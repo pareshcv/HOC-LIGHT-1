@@ -794,12 +794,12 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
       {/* CREATE / EDIT PRODUCT MODAL */}
       {(editingProduct || isCreatingNew) && (
         <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white rounded-3xl shadow-2xl max-w-4xl w-full max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] my-auto sm:my-0 flex flex-col border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-150">
+          <div data-theme-product-edit data-theme-surface-level="2" className="theme-token-surface rounded-3xl shadow-2xl max-w-4xl w-full max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] my-auto sm:my-0 flex flex-col border overflow-hidden animate-in zoom-in-95 duration-150">
             {/* Modal Header */}
-            <div className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between shrink-0">
+            <div data-theme-product-edit-header data-theme-surface-level="3" className="theme-token-surface p-4 sm:p-5 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
                 <Edit3 className="w-5 h-5 text-amber-400" />
-                <h3 className="font-bold text-base text-white">
+                <h3 className="font-bold text-base">
                   {editingProduct ? `Edit Model ${editingProduct.modelNumber}` : 'Create New Catalogue Luminaire'}
                 </h3>
               </div>
@@ -1035,9 +1035,9 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                   </div>
 
                   {/* MOQ Settings */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-800/50 p-3.5 rounded-xl border border-slate-700/60">
+                  <div data-theme-product-edit-card data-theme-surface-level="3" className="theme-token-surface grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl border">
                     <div>
-                      <label className="block font-semibold text-slate-300 mb-1">
+                      <label className="block font-semibold mb-1">
                         Complete SKD Kit MOQ (Minimum Order Quantity)
                       </label>
                       <input
@@ -1064,27 +1064,27 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                   </div>
 
                   {/* Top Highlight Carousel Badges Selection */}
-                  <div className="bg-slate-800/60 p-3.5 rounded-xl border border-slate-700 space-y-2">
+                  <div data-theme-product-edit-card data-theme-surface-level="3" className="theme-token-surface p-3.5 rounded-xl border space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-white text-xs flex items-center gap-1.5">
+                      <span className="font-bold text-xs flex items-center gap-1.5">
                         <Sparkles className="w-3.5 h-3.5 text-amber-400" />
                         <span>Homepage Highlight Slider Badges</span>
                       </span>
-                      <span className="text-[10px] text-slate-400">Mark to feature in Top 3-5 Hero Slider</span>
+                      <span className="text-[10px]">Mark to feature in Top 3-5 Hero Slider</span>
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
-                      <label className="flex items-center gap-2 p-2 rounded-lg bg-slate-900/80 border border-slate-700 cursor-pointer">
+                      <label data-theme-surface-level="4" className="theme-token-surface flex items-center gap-2 p-2 rounded-lg border cursor-pointer">
                         <input
                           type="checkbox"
                           checked={!!formData.isTopSearched}
                           onChange={(e) => setFormData({ ...formData, isTopSearched: e.target.checked })}
                           className="w-3.5 h-3.5 text-amber-500 rounded border-slate-600 focus:ring-amber-500"
                         />
-                        <span className="text-[11px] font-semibold text-slate-300">Top Searched</span>
+                        <span className="text-[11px] font-semibold">Top Searched</span>
                       </label>
 
-                      <label className="flex items-center gap-2 p-2 rounded-lg bg-slate-900/80 border border-slate-700 cursor-pointer">
+                      <label data-theme-surface-level="4" className="theme-token-surface flex items-center gap-2 p-2 rounded-lg border cursor-pointer">
                         <input
                           type="checkbox"
                           checked={!!formData.isCustomerPick}
@@ -1094,7 +1094,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                         <span className="text-[11px] font-semibold text-slate-300">Customer Pick</span>
                       </label>
 
-                      <label className="flex items-center gap-2 p-2 rounded-lg bg-slate-900/80 border border-slate-700 cursor-pointer">
+                      <label data-theme-surface-level="4" className="theme-token-surface flex items-center gap-2 p-2 rounded-lg border cursor-pointer">
                         <input
                           type="checkbox"
                           checked={!!formData.isTopInquired}
@@ -1104,7 +1104,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                         <span className="text-[11px] font-semibold text-slate-300">Top Inquired</span>
                       </label>
 
-                      <label className="flex items-center gap-2 p-2 rounded-lg bg-slate-900/80 border border-slate-700 cursor-pointer">
+                      <label data-theme-surface-level="4" className="theme-token-surface flex items-center gap-2 p-2 rounded-lg border cursor-pointer">
                         <input
                           type="checkbox"
                           checked={!!formData.isTopMoving}

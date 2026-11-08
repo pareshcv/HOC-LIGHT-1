@@ -1310,15 +1310,15 @@ export const AdminSettingsPage: React.FC = () => {
             </div>
 
             {/* Right: Live Realistic Device Mockup Previews */}
-            <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-4 space-y-4">
+            <div data-theme-admin-pwa data-theme-surface-level="2" className="theme-token-surface rounded-2xl border p-4 space-y-4">
               <span className="text-xs font-extrabold text-amber-400 uppercase tracking-wider block">
                 Live Home Screen Previews
               </span>
 
               <div className="grid grid-cols-2 gap-3 text-center">
                 {/* 1. Android Adaptive Circle */}
-                <div className="p-3 bg-slate-900 rounded-xl border border-slate-800 flex flex-col items-center">
-                  <div className="w-14 h-14 rounded-full bg-slate-950 p-2 border border-slate-700 shadow-md flex items-center justify-center overflow-hidden">
+                <div data-theme-surface-level="3" className="theme-token-surface p-3 rounded-xl border flex flex-col items-center">
+                  <div data-theme-surface-level="4" className="theme-token-surface w-14 h-14 rounded-full p-2 border shadow-md flex items-center justify-center overflow-hidden">
                     {pwaIconPreview && typeof pwaIconPreview === 'string' && pwaIconPreview.trim() ? (
                       <img
                         src={pwaIconPreview.trim()}
@@ -1336,8 +1336,8 @@ export const AdminSettingsPage: React.FC = () => {
                 </div>
 
                 {/* 2. iOS Squircle */}
-                <div className="p-3 bg-slate-900 rounded-xl border border-slate-800 flex flex-col items-center">
-                  <div className="w-14 h-14 rounded-2xl bg-slate-950 p-2 border border-slate-700 shadow-md flex items-center justify-center overflow-hidden">
+                <div data-theme-surface-level="3" className="theme-token-surface p-3 rounded-xl border flex flex-col items-center">
+                  <div data-theme-surface-level="4" className="theme-token-surface w-14 h-14 rounded-2xl p-2 border shadow-md flex items-center justify-center overflow-hidden">
                     {pwaIconPreview && typeof pwaIconPreview === 'string' && pwaIconPreview.trim() ? (
                       <img
                         src={pwaIconPreview.trim()}
@@ -1355,7 +1355,7 @@ export const AdminSettingsPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="text-[10px] text-slate-400 text-center pt-1 border-t border-slate-800/80">
+              <div data-theme-surface-level="3" className="text-[10px] text-center pt-1 border-t">
                 Active Theme: Deep Midnight Slate (#090d16) • Safe-area padded
               </div>
             </div>
@@ -1656,7 +1656,7 @@ export const AdminSettingsPage: React.FC = () => {
           </div>
 
           {/* Dedicated PDF Brochure File Upload from Mobile Gallery / File Explorer */}
-          <div className="p-5 bg-gradient-to-br from-amber-50/70 to-slate-50 rounded-2xl border border-amber-200/90 space-y-4">
+          <div data-theme-admin-pdf data-theme-surface-level="2" className="theme-token-surface p-5 rounded-2xl border space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <span className="text-xs font-extrabold text-amber-950 flex items-center gap-1.5">
@@ -1668,7 +1668,7 @@ export const AdminSettingsPage: React.FC = () => {
                 </p>
               </div>
 
-              <label className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer shrink-0 disabled:opacity-50">
+              <label data-theme-button="primary" className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer shrink-0 disabled:opacity-50">
                 {isUploadingPdf ? (
                   <>
                     <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -1699,7 +1699,7 @@ export const AdminSettingsPage: React.FC = () => {
             )}
 
             {/* Current Active File Preview Card */}
-            <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 bg-white rounded-xl border border-amber-200/80 shadow-2xs">
+            <div data-theme-surface-level="3" className="theme-token-surface flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border shadow-2xs">
               <div className="flex items-center gap-3 min-w-0">
                 <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-black text-xs ${hasCustomPdf ? 'bg-red-500 text-white shadow-xs' : 'bg-amber-500 text-slate-950 font-bold'}`}>
                   PDF
@@ -2299,7 +2299,7 @@ export const AdminSettingsPage: React.FC = () => {
           {/* Part 4: WhatsApp Button & Mobile Drawer Options */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* WhatsApp CTA */}
-            <div className="p-5 rounded-2xl bg-emerald-50/50 border border-emerald-200 space-y-4">
+            <div data-theme-admin-whatsapp data-theme-surface-level="2" className="theme-token-surface p-5 rounded-2xl border space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-emerald-100">
                 <div className="flex items-center gap-2">
                   <MessageSquare className="w-4 h-4 text-emerald-600" />

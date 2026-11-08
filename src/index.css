@@ -1003,3 +1003,152 @@ div:is([class*="bg-blue-50"],[class*="bg-amber-50"],[class*="bg-cyan-50"])
 }
 .history-cleaner-category-card input[type="checkbox"] { accent-color:var(--theme-accent,#b8750b); }
 .theme-token-surface [class*="text-amber-"] { color:var(--theme-heading,var(--theme-surface-current-text,#172033)) !important; }
+
+
+/* Theme-token alignment for the 13 red-marked settings and dashboard areas. */
+[data-theme-admin-pdf],
+[data-theme-admin-whatsapp],
+[data-theme-admin-pwa],
+[data-theme-section-visibility],
+[data-theme-product-edit],
+[data-theme-product-edit-header],
+[data-theme-product-edit-card],
+[data-theme-order-matrix],
+[data-theme-pcb-journal-usage] {
+  color: var(--theme-surface-current-text, var(--theme-body, #172033)) !important;
+}
+[data-theme-admin-pdf] :is(span, p, strong, small),
+[data-theme-admin-whatsapp] :is(span, p, strong, small, label),
+[data-theme-admin-pwa] :is(span, p, strong, small),
+[data-theme-section-visibility] :is(span, p, strong, small, h3),
+[data-theme-product-edit] :is(label, h3, p),
+[data-theme-product-edit-card] :is(label, span, p),
+[data-theme-pcb-journal-usage] :is(span, p, strong, small) {
+  color: var(--theme-surface-current-text, var(--theme-body, #172033)) !important;
+}
+[data-theme-admin-pdf] label[data-theme-button="primary"] {
+  background: var(--theme-button-menu, var(--theme-button, #b9851d)) !important;
+  color: var(--theme-button-menu-text, var(--theme-button-text, #17130b)) !important;
+  border: 1px solid var(--theme-button-menu, var(--theme-button, #b9851d));
+}
+[data-theme-admin-pdf] label[data-theme-button="primary"] :is(span, svg) { color: inherit !important; }
+[data-theme-admin-pdf] label[data-theme-button="primary"]:hover {
+  background: var(--theme-button-menu-hover, var(--theme-button-hover, #a87510)) !important;
+  color: var(--theme-button-menu-hover-text, var(--theme-button-hover-text, #17130b)) !important;
+}
+[data-theme-admin-whatsapp] {
+  background: var(--theme-surface-2, #e2e8f0) !important;
+  border-color: var(--theme-surface-border-2, #cbd5e1) !important;
+}
+[data-theme-admin-whatsapp] input[type="checkbox"] {
+  accent-color: var(--theme-accent, #b9851d);
+}
+[data-theme-admin-pwa] :is(.text-white, .text-slate-500, .text-slate-400) {
+  color: var(--theme-surface-current-text, var(--theme-muted, #475569)) !important;
+}
+[data-theme-section-visibility] {
+  background: var(--theme-surface-3, #cbd5e1) !important;
+  border-color: var(--theme-surface-border-3, #94a3b8) !important;
+}
+[data-theme-section-visibility] [data-theme-surface-level="4"] {
+  background: var(--theme-surface-4, #e2e8f0) !important;
+}
+[data-theme-product-edit] form {
+  background: var(--theme-surface-2, #e2e8f0);
+}
+[data-theme-product-edit-header] {
+  background: var(--theme-surface-3, #cbd5e1) !important;
+}
+[data-theme-product-edit] [data-theme-surface-level="4"] {
+  background: var(--theme-surface-4, #e2e8f0) !important;
+}
+[data-theme-order-matrix] {
+  background: var(--theme-surface-2, #e2e8f0) !important;
+  border-color: var(--theme-surface-border-2, #cbd5e1) !important;
+}
+[data-theme-order-matrix] thead tr {
+  background: var(--theme-table, var(--theme-surface-3, #cbd5e1)) !important;
+  color: var(--theme-table-heading, var(--theme-surface-text-3, #172033)) !important;
+  border-color: var(--theme-surface-border-3, #94a3b8) !important;
+}
+[data-theme-order-matrix] thead th {
+  color: inherit !important;
+}
+[data-theme-order-matrix] tfoot tr[data-theme-metric="total"] {
+  background: var(--theme-surface-3, #cbd5e1) !important;
+  color: var(--theme-surface-text-3, #172033) !important;
+  border-color: var(--theme-surface-border-3, #94a3b8) !important;
+}
+[data-theme-order-matrix] tfoot tr[data-theme-metric="total"] td:not([data-theme-metric]) {
+  color: inherit !important;
+}
+[data-theme-order-matrix] [data-theme-metric="billed"] > span {
+  color: inherit !important;
+}
+[data-theme-pcb-journal-usage] {
+  background: var(--theme-surface-3, #cbd5e1) !important;
+  border-color: var(--theme-surface-border-3, #94a3b8) !important;
+  touch-action: pan-x pan-y pinch-zoom;
+  -webkit-overflow-scrolling: touch;
+}
+[data-theme-pcb-journal-table] {
+  color: var(--theme-surface-text-3, #172033) !important;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  border-radius: 0.75rem;
+}
+[data-theme-pcb-journal-table] :is(th, td) {
+  border-color: var(--theme-surface-border-3, #94a3b8) !important;
+  color: var(--theme-surface-current-text, var(--theme-surface-text-3, #172033)) !important;
+}
+#order-detail-history-page[data-theme-history-page] {
+  background-color: var(--theme-canvas-color, #f1f5f9) !important;
+  color: var(--theme-page-text, #172033);
+}
+[data-accounting-stage-style="true"] [data-pipeline-stage-card] {
+  background: var(--theme-surface-3, #e2e8f0) !important;
+  border-color: var(--theme-surface-border-3, #cbd5e1) !important;
+  color: var(--theme-surface-text-3, #172033) !important;
+}
+[data-accounting-stage-style="true"] [data-pipeline-stage-card] .pipeline-stage-label {
+  color: var(--theme-surface-text-3, #172033) !important;
+}
+[data-accounting-stage-style="true"] [data-pipeline-stage-card] .pipeline-stage-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--theme-surface-border-4, #cbd5e1);
+  border-radius: 9999px;
+  background: var(--theme-surface-4, #e2e8f0);
+  color: var(--theme-surface-text-4, #172033) !important;
+}
+[data-accounting-stage-style="true"] [data-pipeline-stage-card][aria-pressed="true"] {
+  background: var(--theme-button-menu, #c9983e) !important;
+  border-color: var(--theme-button-menu, #c9983e) !important;
+  color: var(--theme-button-menu-text, #17130b) !important;
+}
+[data-accounting-stage-style="true"] [data-pipeline-stage-card][aria-pressed="true"] .pipeline-stage-label {
+  color: var(--theme-button-menu-text, #17130b) !important;
+}
+[data-accounting-stage-style="true"] [data-pipeline-stage-card][aria-pressed="true"] .pipeline-stage-count {
+  background: color-mix(in srgb, var(--theme-button-menu, #c9983e) 68%, #111 32%);
+  border-color: color-mix(in srgb, var(--theme-button-menu, #c9983e) 56%, #111 44%);
+  color: var(--theme-button-menu-text, #17130b) !important;
+}
+button[data-theme-button="secondary"] {
+  background: var(--theme-button-secondary, #e2e8f0) !important;
+  color: var(--theme-button-secondary-text, #172033) !important;
+  border-color: var(--theme-button-secondary-border, #cbd5e1) !important;
+}
+
+[data-theme-history-page] > header {
+  background: color-mix(in srgb, var(--theme-surface-2, #e2e8f0) 94%, transparent) !important;
+  border-color: var(--theme-surface-border-2, #cbd5e1) !important;
+  color: var(--theme-surface-text-2, #172033) !important;
+}
+:where([id^="order-card-"],[data-order-id]) {
+  background: color-mix(in srgb, var(--theme-surface-3, #e2e8f0) 88%, var(--theme-surface-text-3, #172033) 12%) !important;
+}

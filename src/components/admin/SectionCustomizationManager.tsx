@@ -580,24 +580,24 @@ export const SectionCustomizationManager: React.FC<SectionCustomizationManagerPr
       {activeSubTab === 'whyChoose' && (
         <div className="space-y-6">
           {/* Master Section Toggle */}
-          <div className="p-4 bg-blue-50/70 border border-blue-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div data-theme-section-visibility data-theme-surface-level="3" className="theme-token-surface p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h3 className="font-bold text-xs text-blue-950 uppercase tracking-wider">
+              <h3 className="font-bold text-xs uppercase tracking-wider">
                 Section Visibility Control
               </h3>
-              <p className="text-[11px] text-blue-700 mt-0.5">
+              <p className="text-[11px] mt-0.5">
                 Turn the entire &quot;Why customers choose LACTO ENTERPRISE?&quot; section on or off.
               </p>
             </div>
 
-            <label className="inline-flex items-center gap-2.5 cursor-pointer select-none bg-white px-3.5 py-1.5 rounded-xl border border-blue-200 shadow-2xs">
+            <label data-theme-surface-level="4" className="theme-token-surface inline-flex items-center gap-2.5 cursor-pointer select-none px-3.5 py-1.5 rounded-xl border shadow-2xs">
               <input
                 type="checkbox"
                 checked={showWhyChooseSection}
                 onChange={(e) => setShowWhyChooseSection(e.target.checked)}
-                className="w-4 h-4 text-blue-700 rounded-sm cursor-pointer"
+                className="w-4 h-4 rounded-sm cursor-pointer accent-[var(--theme-accent)]"
               />
-              <span className="text-xs font-bold text-slate-800">
+              <span className="text-xs font-bold">
                 {showWhyChooseSection ? 'Section Visible (On)' : 'Section Hidden (Off)'}
               </span>
             </label>
