@@ -32,7 +32,9 @@ assert.match(preview, /minimumPreviewElapsed = isRefreshLoad \? pageReady : mini
 assert.match(preview, /onLoadedData=\{onPreviewReady\}/, 'video preview must signal when its first frame is ready');
 assert.match(preview, /onLoad=\{onPreviewReady\}/, 'image preview must signal when its image is ready');
 assert.match(preview, /if \(startupDataReady && !currentScene\?\.imageUrl\) setPreviewReady\(true\)/, 'a fallback preview must be ready once startup data has loaded');
-assert.match(preview, /if \(previewReady\) document\.getElementById\('hoc-startup-boot'\)\?\.remove\(\)/, 'the boot mark must remain until the preview is committed');
+assert.match(preview, /if \(!previewReady\) return/, 'the boot screens must remain until the preview is committed');
+assert.match(preview, /getElementById\('hoc-startup-boot'\)\?\.remove\(\)/, 'normal startup boot screen must be removed when the preview is ready');
+assert.match(preview, /getElementById\('hoc-startup-refresh-boot'\)\?\.remove\(\)/, 'refresh-only dual-brand page must be removed when the preview is ready');
 assert.match(preview, /previewReady && !\(pageReady && minimumPreviewElapsed\)/, 'the preview must become visible as soon as media readiness is signaled');
 assert.match(preview, /minimumElapsed && previewDisplayMinimumElapsed/, 'initial preview may honor its minimum display duration');
 assert.match(preview, /className="hoc-startup-content" data-phase="product"/, 'the product preview canvas must use the product phase after the icon intro');

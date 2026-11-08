@@ -225,6 +225,9 @@
 .hoc-startup-overlay[data-orbit="soft-halo"] .hoc-startup-orbit-ring-2,
 .hoc-startup-overlay[data-orbit="soft-halo"] .hoc-startup-orbit-ring-4 { animation-direction: reverse; opacity: .42; }
 
+.hoc-startup-overlay[data-orbit-motion="counter-rotating"] .hoc-startup-orbit-ring { animation-direction: normal; }
+.hoc-startup-overlay[data-orbit-motion="counter-rotating"] .hoc-startup-orbit-ring-2,
+.hoc-startup-overlay[data-orbit-motion="counter-rotating"] .hoc-startup-orbit-ring-4 { animation-name: hoc-startup-orbit-reverse; }
 .hoc-startup-overlay[data-orbit-motion="clockwise"] .hoc-startup-orbit-ring { animation-name: hoc-startup-orbit; animation-direction: normal; }
 .hoc-startup-overlay[data-orbit-motion="counter-clockwise"] .hoc-startup-orbit-ring { animation-name: hoc-startup-orbit-reverse; animation-direction: normal; }
 .hoc-startup-overlay[data-orbit-motion="fast-sweep"] .hoc-startup-orbit-ring { animation-name: hoc-startup-orbit; animation-direction: normal; }
