@@ -102,7 +102,7 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
             <span>Add / Edit Price</span>
           </label>
           <button type="button" onClick={addRow} className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 rounded-lg text-[11px] font-bold">
-            <Plus className="w-3.5 h-3.5" /> Add New Row
+            <Plus className="w-3.5 h-3.5" /> Add More Item
           </button>
         </div>
       </div>
@@ -116,59 +116,69 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
             const units = DEFAULT_UNITS.includes(unit) ? DEFAULT_UNITS : [...DEFAULT_UNITS, unit];
             const rejected = Boolean(item.isRejected || item.status === 'rejected' || item.rejected);
             return (
-              <div key={item.id || index} data-rejected={rejected ? "true" : "false"} data-theme-surface-level="3" className={`order-edit-line-row p-2 space-y-2 lg:space-y-0 lg:grid lg:items-center lg:gap-2 ${showPriceFields ? 'lg:grid-cols-[3rem_7rem_minmax(0,1fr)_5rem_5.5rem_6rem_3rem]' : 'lg:grid-cols-[3rem_7rem_minmax(0,1fr)_5rem_5.5rem_3rem]'} ${rejected ? 'bg-rose-950/35' : ''}`}>
-                <div className="grid grid-cols-[3rem_minmax(0,1fr)_3rem] items-center gap-2 lg:contents">
-                  <span className="order-edit-row-number w-12 h-12 rounded-lg bg-slate-900 text-amber-400 font-mono font-black text-sm inline-flex items-center justify-center lg:col-start-1 lg:row-start-1">{index + 1}</span>
-                  <select
-                    aria-label={`Item ${index + 1} supply type`}
-                    value={supplyType}
-                    onChange={event => updateSupplyType(index, event.target.value)}
-                    disabled={rejected} className="order-line-control w-full min-w-0 px-3 rounded-xl border border-emerald-300 rounded-xl text-xs font-black uppercase text-emerald-950 lg:col-start-2 lg:row-start-1"
-                  >
-                    <option value="">Select supply type</option>
-                    <option value="Finish">Finish</option>
-                    <option value="Housing">Housing</option>
-                    {supplyType === 'SKD' && <option value="SKD" disabled>SKD (existing line)</option>}
-                  </select>
-                  <button type="button" aria-pressed={rejected} aria-label={`${rejected ? "Restore" : "Reject"} order line ${index + 1}`} title={rejected ? "Restore order line" : "Reject order line"} onClick={() => toggleRejected(index)} className={`order-edit-reject-button w-12 h-12 inline-flex items-center justify-center rounded-lg border border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 ${showPriceFields ? 'lg:col-start-7' : 'lg:col-start-6'} lg:row-start-1`}>
+              <div
+                key={item.id || index}
+                data-rejected={rejected ? "true" : "false"}
+                data-theme-surface-level="3"
+                className={`order-edit-line-row p-1.5 bg-slate-50 hover:bg-amber-50/30 border border-slate-200 hover:border-amber-300 rounded-xl flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 transition-all shadow-2xs ${rejected ? 'bg-rose-950/35' : ''}`}
+              >
+                <div className="grid grid-cols-[1.5rem_minmax(0,1fr)_2.5rem] items-center gap-1.5 sm:contents">
+                  <div className="flex justify-center sm:w-8 sm:shrink-0">
+                    <span className="order-edit-row-number w-6 h-6 rounded-lg bg-slate-900 text-amber-400 font-mono font-bold text-xs inline-flex items-center justify-center">{index + 1}</span>
+                  </div>
+                  <div className="w-full min-w-0 sm:w-24 sm:shrink-0">
+                    <select
+                      aria-label={`Item ${index + 1} supply type`}
+                      value={supplyType}
+                      onChange={event => updateSupplyType(index, event.target.value)}
+                      disabled={rejected}
+                      className={`order-line-control w-full rounded-lg text-xs uppercase tracking-wider border cursor-pointer transition-colors ${
+                        supplyType === 'Housing'
+                          ? 'bg-amber-50 text-amber-950 border-amber-300 font-black focus:ring-1 focus:ring-amber-500'
+                          : supplyType === 'Finish'
+                          ? 'bg-emerald-50 text-emerald-950 border-emerald-300 font-black focus:ring-1 focus:ring-amber-500'
+                          : 'bg-white text-slate-600 border-slate-300 font-semibold focus:ring-1 focus:ring-amber-500'
+                      }`}
+                    >
+                      <option value="">Select</option>
+                      <option value="Finish">Finish</option>
+                      <option value="Housing">Housing</option>
+                      {supplyType === 'SKD' && <option value="SKD" disabled>SKD (existing line)</option>}
+                    </select>
+                  </div>
+                  <button type="button" aria-pressed={rejected} aria-label={`${rejected ? "Restore" : "Reject"} order line ${index + 1}`} title={rejected ? "Restore order line" : "Reject order line"} onClick={() => toggleRejected(index)} className="order-edit-reject-button inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-rose-700 hover:bg-rose-50 hover:text-rose-800 transition-colors">
                     {rejected ? <RotateCcw className="w-4 h-4" /> : <Ban className="w-4 h-4" />}
                   </button>
                 </div>
-
-                <OrderItemSuggestionInput supplyType={supplyType || 'Finish'} value={description} onChange={value => updateDescription(index, value)} placeholder="Item description / technical specification" className="relative w-full lg:col-start-3 lg:row-start-1" inputClassName={rejected ? "line-through decoration-rose-600 text-rose-800" : "text-slate-900"} disabled={rejected} ariaLabel={`Item ${index + 1} order line`} />
-
-                <div className={`grid items-center gap-2 ${showPriceFields ? 'grid-cols-[minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1.2fr)] lg:contents' : 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:contents'}`}>
-                  <input
-                    type="number"
-                    min="1"
-                    aria-label={`Item ${index + 1} quantity`}
-                    value={item.quantity ?? ''}
-                    onChange={event => update(index, { quantity: Math.max(1, parseInt(event.target.value, 10) || 1) })}
-                    disabled={rejected} className="order-line-control w-full min-w-0 px-3 rounded-xl border border-slate-300 rounded-xl text-sm lg:text-xs font-mono font-bold text-slate-900 lg:col-start-4 lg:row-start-1"
+                <div className="w-full min-w-0 sm:contents">
+                  <OrderItemSuggestionInput
+                    supplyType={supplyType || 'Finish'}
+                    value={description}
+                    onChange={value => updateDescription(index, value)}
+                    placeholder="Item Name / Technical Specification"
+                    className="relative w-full min-w-0 sm:flex-1"
+                    inputClassName={rejected ? "line-through decoration-rose-600 text-rose-800" : "text-slate-900"}
+                    disabled={rejected}
+                    ariaLabel={`Item ${index + 1} order line`}
                   />
-                  <select
-                    aria-label={`Item ${index + 1} unit`}
-                    value={unit}
-                    onChange={event => update(index, { unit: event.target.value })}
-                    disabled={rejected} className="order-line-control w-full min-w-0 px-3 rounded-xl border border-slate-300 rounded-xl text-sm lg:text-xs font-bold text-slate-800 lg:col-start-5 lg:row-start-1"
-                  >
-                    {units.map(option => <option key={option} value={option}>{option}</option>)}
-                  </select>
+                </div>
+                <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap sm:shrink-0">
+                  <div className="w-[4.25rem] sm:w-16">
+                    <input type="number" min="1" aria-label={`Item ${index + 1} quantity`} value={item.quantity ?? ''} onChange={event => update(index, { quantity: Math.max(1, parseInt(event.target.value, 10) || 1) })} placeholder="Qty" disabled={rejected} className="order-line-control w-full px-1.5 text-center rounded-lg border text-xs font-bold" />
+                  </div>
+                  <div className="w-14 shrink-0">
+                    <select aria-label={`Item ${index + 1} unit`} value={unit} onChange={event => update(index, { unit: event.target.value })} disabled={rejected} className="order-line-control w-full px-1.5 text-center rounded-lg border text-xs font-bold">
+                      {units.map(option => <option key={option} value={option}>{option}</option>)}
+                    </select>
+                  </div>
                   {showPriceFields && (
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      aria-label={`Item ${index + 1} quoted price`}
-                      value={item.quotedPrice !== undefined && item.quotedPrice !== null ? item.quotedPrice : ''}
-                      onChange={event => {
+                    <div className="w-[4.5rem] shrink-0">
+                      <input type="number" min="0" step="any" aria-label={`Item ${index + 1} quoted price`} value={item.quotedPrice !== undefined && item.quotedPrice !== null ? item.quotedPrice : ''} onChange={event => {
                         const value = event.target.value;
                         const price = value === '' ? undefined : Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : undefined;
                         update(index, { quotedPrice: price });
-                      }}
-                      placeholder="₹ Price"
-                      disabled={rejected} className="order-line-control w-full min-w-0 px-3 rounded-xl border border-amber-300 rounded-xl text-sm lg:text-xs font-mono font-bold text-amber-950 lg:col-start-6 lg:row-start-1"
-                    />
+                      }} placeholder="₹ Price" disabled={rejected} className="order-line-control w-full px-1.5 text-center rounded-lg border text-xs font-bold" />
+                    </div>
                   )}
                 </div>
               </div>
