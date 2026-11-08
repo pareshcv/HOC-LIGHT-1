@@ -100,8 +100,8 @@ assert.match(preview, /pullRefreshHoldMs: 1000/, 'saved startup settings must us
 assert.match(types, /startupPreview\?: StartupPreviewConfig/, 'startup preview settings must be typed');
 assert.match(bootstrap, /hoc-startup-boot/, 'the static HTML must show a preview while JavaScript starts');
 assert.match(bootstrap, /hoc_pull_refresh_restore_v1/, 'the dual-brand shell must be reserved for pull-to-refresh');
-assert.match(bootstrap, /data-hoc-pull-refresh="true" #hoc-startup-refresh-boot/, 'only pull-to-refresh may show the dual-brand shell');
-assert.match(bootstrap, /data-hoc-pull-refresh="true" #hoc-startup-boot \{ display: none; \}/, 'pull-to-refresh must replace the generic boot icon with one dual-brand page');
+assert.match(bootstrap, /data-hoc-pull-refresh="true"\] #hoc-startup-refresh-boot/, 'only pull-to-refresh may show the dual-brand shell');
+assert.match(bootstrap, /data-hoc-pull-refresh="true"\] #hoc-startup-boot \{ display: none; \}/, 'pull-to-refresh must replace the generic boot icon with one dual-brand page');
 assert.match(bootstrap, /lactoLogoUrl[\s\S]*hocLogoUrl/, 'the refresh page must place the Lacto logo before the HOC logo');
 assert.match(bootstrap, /LACTO ENTERPRISE • HOC LIGHTING/, 'the refresh page must show one combined brand caption');
 assert.match(bootstrap, /hoc-startup-boot-mark/, 'normal website startup must retain its existing boot icon');
