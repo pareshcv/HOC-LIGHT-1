@@ -178,6 +178,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('accounting:orders', []);
   const [hasOlderOrders, setHasOlderOrders] = useState(false);
   const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
+  const pendingQueueAutoLoadCursorRef = useRef<string | null | undefined>(undefined);
   const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
   const [totalOrderCount, setTotalOrderCount] = useState(0);
   const [accountingOrderCounts, setAccountingOrderCounts] = useState({ orderPiPending: 0, stockJvPending: 0, finishedStockChangePending: 0, billingPending: 0, piRevisions: 0, billingHistory: 0, billingTotalAmount: 0, dispatch: 0 });
@@ -386,7 +387,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           setTotalOrderCount(fetchedOrderTotal);
           if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
           if (Array.isArray(data)) {
-            // Background refreshes replace the first page; allow pending queues to refill older months.
+            // Reset the cursor on refresh; pending orders are included before paged history.
+            pendingQueueAutoLoadCursorRef.current = undefined;
             fetchedOrders = data;
             setOrders(data);
           }
