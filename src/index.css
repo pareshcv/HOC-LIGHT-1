@@ -1340,3 +1340,38 @@ button[data-theme-button="primary"] { background: var(--theme-button-menu, #c998
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
 }
+
+/* Shared site and dashboard navigation surfaces follow the active theme. */
+[data-theme-navigation] {
+  background-color: var(--theme-navigation, #101820) !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  border-color: color-mix(in srgb, var(--theme-navigation, #101820) 72%, var(--theme-accent, #c79532)) !important;
+}
+#main-header, #mobile-bottom-nav {
+  color: var(--theme-navigation-text, #f8fafc) !important;
+}
+[data-theme-navigation] [data-theme-foreground="navigation"] {
+  color: var(--theme-navigation-text, #f8fafc) !important;
+}
+[data-theme-navigation] .text-slate-300,
+[data-theme-navigation] .text-slate-400,
+[data-theme-navigation] .text-slate-500,
+[data-theme-navigation] .text-slate-600,
+[data-theme-navigation] .text-slate-700 {
+  color: var(--theme-navigation-text, #f8fafc) !important;
+}
+[data-theme-navigation] .border-slate-800,
+[data-theme-navigation] .border-slate-800\/80,
+[data-theme-navigation] .border-slate-200 {
+  border-color: color-mix(in srgb, var(--theme-navigation, #101820) 72%, var(--theme-accent, #c79532)) !important;
+}
+[data-theme-navigation] .bg-slate-950,
+[data-theme-navigation] .bg-slate-900,
+[data-theme-navigation] .bg-slate-800 {
+  background-color: color-mix(in srgb, var(--theme-navigation, #101820) 86%, var(--theme-surface, #242424)) !important;
+}
+[data-theme-navigation] .bg-slate-900:hover,
+[data-theme-navigation] .bg-slate-800:hover {
+  background-color: var(--theme-navigation-active, var(--theme-accent, #c79532)) !important;
+  color: var(--theme-navigation-active-text, #171717) !important;
+}
