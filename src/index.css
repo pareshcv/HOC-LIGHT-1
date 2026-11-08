@@ -445,7 +445,8 @@ button, a, input, select, textarea {
 
 
 /* Keep the installed mobile app's pull gesture inside the app; React handles refresh in place. */
-@media (max-width: 767px) {
+@medi
+a (max-width: 767px) {
   html, body { overscroll-behavior-y: contain; }
 }
 
@@ -979,7 +980,8 @@ div:is([class*="bg-blue-50"],[class*="bg-amber-50"],[class*="bg-cyan-50"])
   color:var(--theme-surface-heading-3,#172033) !important;
 }
 .theme-toggle-card[data-theme-toggle-selected="true"] [class*="text-slate-"] {
-  color:var(--theme-button-menu-text,#211a0b) !important;
+  color:var(--t
+heme-button-menu-text,#211a0b) !important;
 }
 
 .history-cleaner-category-card {
@@ -1152,3 +1154,85 @@ button[data-theme-button="secondary"] {
 :where([id^="order-card-"],[data-order-id]) {
   background: color-mix(in srgb, var(--theme-surface-3, #e2e8f0) 88%, var(--theme-surface-text-3, #172033) 12%) !important;
 }
+
+
+/* Screenshot fixes: keep shared order metrics distinct while using theme-readable text. */
+[data-theme-order-matrix] [data-theme-metric="order"] { --theme-metric-current-bg: color-mix(in srgb, var(--theme-surface-2, #e2e8f0) 78%, #3b82f6 22%); --theme-metric-current-text: var(--theme-surface-text-2, #172033); --theme-metric-current-border: color-mix(in srgb, var(--theme-surface-border-2, #cbd5e1) 70%, #3b82f6 30%); }
+[data-theme-order-matrix] [data-theme-metric="physical"] { --theme-metric-current-bg: color-mix(in srgb, var(--theme-surface-2, #e2e8f0) 78%, #10b981 22%); --theme-metric-current-text: var(--theme-surface-text-2, #172033); --theme-metric-current-border: color-mix(in srgb, var(--theme-surface-border-2, #cbd5e1) 70%, #10b981 30%); }
+[data-theme-order-matrix] [data-theme-metric="produced"] { --theme-metric-current-bg: color-mix(in srgb, var(--theme-surface-2, #e2e8f0) 78%, #8b5cf6 22%); --theme-metric-current-text: var(--theme-surface-text-2, #172033); --theme-metric-current-border: color-mix(in srgb, var(--theme-surface-border-2, #cbd5e1) 70%, #8b5cf6 30%); }
+[data-theme-order-matrix] [data-theme-metric="billed"] { --theme-metric-current-bg: color-mix(in srgb, var(--theme-surface-2, #e2e8f0) 78%, #06b6d4 22%); --theme-metric-current-text: var(--theme-surface-text-2, #172033); --theme-metric-current-border: color-mix(in srgb, var(--theme-surface-border-2, #cbd5e1) 70%, #06b6d4 30%); }
+[data-theme-order-matrix] thead th[data-theme-metric], [data-theme-order-matrix] tbody td[data-theme-metric], [data-theme-order-matrix] tfoot td[data-theme-metric] { background-color: var(--theme-metric-current-bg) !important; color: var(--theme-metric-current-text) !important; border-color: var(--theme-metric-current-border) !important; }
+[data-theme-order-matrix] tfoot tr[data-theme-metric="total"] { background: var(--theme-surface-3, #cbd5e1) !important; }
+[data-theme-order-matrix] tfoot td[data-theme-metric="order"], [data-theme-order-matrix] tfoot td[data-theme-metric="physical"], [data-theme-order-matrix] tfoot td[data-theme-metric="produced"], [data-theme-order-matrix] tfoot td[data-theme-metric="billed"] { background-color: var(--theme-metric-current-bg) !important; }
+[data-order-supply-type="finish"] { background-color: #fef3c7 !important; color: #92400e !important; border-color: #f59e0b !important; }
+[data-order-supply-type="skd"] { background-color: #dbeafe !important; color: #1e3a8a !important; border-color: #60a5fa !important; }
+[data-order-supply-type="housing"] { background-color: #f3e8ff !important; color: #581c87 !important; border-color: #c084fc !important; }
+
+/* Theme-aware member form panels used by Add/Edit Member. */
+[data-theme-member-panel] { background: var(--theme-surface-3, #e2e8f0) !important; color: var(--theme-surface-text-3, #172033) !important; border-color: var(--theme-surface-border-3, #cbd5e1) !important; }
+[data-theme-member-panel] :is(label,span,div,p) { color: var(--theme-surface-current-text, var(--theme-surface-text-3, #172033)); }
+[data-theme-member-panel] input:not([type="checkbox"]), [data-theme-member-panel] textarea { background: var(--theme-surface-4, #f8fafc) !important; color: var(--theme-surface-text-4, #172033) !important; border-color: var(--theme-surface-border-4, #cbd5e1) !important; }
+[data-theme-member-panel] label:has(> input[type="checkbox"]) { background: var(--theme-surface-4, #f8fafc) !important; border-color: var(--theme-surface-border-4, #cbd5e1) !important; }
+
+/* Horizontal CRM order tabs keep their swipe behavior and follow the active theme. */
+[data-theme-crm-order-tabs] { background: var(--theme-surface-2, #e2e8f0) !important; border-color: var(--theme-surface-border-2, #cbd5e1) !important; }
+[data-theme-crm-order-tabs] button { background: var(--theme-surface-3, #f8fafc) !important; color: var(--theme-surface-text-3, #172033) !important; border-color: var(--theme-surface-border-3, #cbd5e1) !important; }
+[data-theme-crm-order-tabs] button[aria-pressed="true"] { background: var(--theme-button-menu, #c9983e) !important; color: var(--theme-button-menu-text, #17130b) !important; border-color: var(--theme-button-menu, #c9983e) !important; }
+[data-theme-crm-order-tabs] button[aria-pressed="true"] [data-theme-tab-count] { background: color-mix(in srgb, var(--theme-button-menu, #c9983e) 70%, #111 30%) !important; color: var(--theme-button-menu-text, #17130b) !important; }
+
+/* Preserve Sales/Admin edited-order hues; a generic card rule used to erase them. */
+:where([id^="order-card-"],[data-order-id])[data-order-edit-actor="sales"] { background: var(--theme-order-sales-bg, #DDF4EF) !important; color: var(--theme-order-sales-text, #134E4A) !important; border-color: var(--theme-order-sales-border, #5EEAD4) !important; }
+:where([id^="order-card-"],[data-order-id])[data-order-edit-actor="admin"] { background: var(--theme-order-admin-bg, #E4EEFF) !important; color: var(--theme-order-admin-text, #1E3A8A) !important; border-color: var(--theme-order-admin-border, #93C5FD) !important; }
+[data-order-edit-actor="sales"] :is(h3,h4), [data-order-edit-actor="admin"] :is(h3,h4) { color: #111827 !important; }
+[data-order-edit-actor="sales"] [data-order-supply-type], [data-order-edit-actor="admin"] [data-order-supply-type] { color: #713f12 !important; }
+
+/* Accounting pipeline stage cards now sit directly on the section surface. */
+[data-accounting-stage-style="true"] { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+[data-accounting-stage-style="true"] > div:first-child { color: var(--theme-surface-text-2, #172033); }
+[data-accounting-stage-style="true"] [data-pipeline-stage-card] { background: var(--theme-surface-3, #e2e8f0) !important; color: var(--theme-surface-text-3, #172033) !important; }
+[data-accounting-stage-style="true"] [data-pipeline-stage-card][aria-pressed="true"] { background: var(--theme-button-menu, #c9983e) !important; color: var(--theme-button-menu-text, #17130b) !important; }
+
+/* Admin product table: compact two/three-line cells only on phones; desktop is unchanged. */
+@media (max-width: 767px) {
+  [data-admin-product-catalogue-scroll] { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  [data-admin-product-catalogue-table] { min-width: 980px; table-layout: fixed; }
+  [data-admin-product-catalogue-table] th:nth-child(3), [data-admin-product-catalogue-table] td:nth-child(3) { width: 220px; }
+  [data-admin-product-catalogue-table] th:nth-child(4), [data-admin-product-catalogue-table] td:nth-child(4) { width: 180px; }
+  [data-admin-product-catalogue-table] th:nth-child(6), [data-admin-product-catalogue-table] td:nth-child(6) { width: 190px; }
+  [data-admin-product-catalogue-table] td:nth-child(3) > div { white-space: normal; overflow-wrap: anywhere; }
+  [data-admin-product-catalogue-table] td:nth-child(3) > div:first-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  [data-admin-product-catalogue-table] td:nth-child(3) > div:nth-child(2), [data-admin-product-catalogue-table] td:nth-child(3) > div:nth-child(3) { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  [data-admin-product-catalogue-table] td:nth-child(4) { overflow-wrap: normal; }
+  [data-admin-product-catalogue-table] td:nth-child(6) > div { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+}
+[data-theme-product-config-badge] { background: var(--theme-surface-3, #dbeafe) !important; color: var(--theme-link, var(--theme-surface-text-3, #1e3a8a)) !important; border-color: var(--theme-surface-border-3, #93c5fd) !important; }
+[data-theme-product-catalogue-tabs] [data-theme-product-tab][aria-pressed="true"] { background: var(--theme-button-menu, #c9983e) !important; color: var(--theme-button-menu-text, #17130b) !important; border-color: var(--theme-button-menu, #c9983e) !important; }
+[data-theme-product-catalogue-tabs] [data-theme-product-tab][aria-pressed="false"] { background: var(--theme-surface-3, #111827) !important; color: var(--theme-surface-text-3, #f8fafc) !important; border-color: var(--theme-surface-border-3, #374151) !important; }
+[data-theme-product-catalogue-tabs] [data-theme-product-tab="logic"][aria-pressed="true"] { background: var(--theme-button-menu, #c9983e) !important; color: var(--theme-button-menu-text, #17130b) !important; }
+
+/* Category modal headers, settings badges and order form cards use theme tokens. */
+[data-theme-navigation] { background: var(--theme-navigation, #111827) !important; color: var(--theme-navigation-text, #f8fafc) !important; }
+[data-theme-navigation] h3, [data-theme-navigation] button { color: var(--theme-navigation-text, #f8fafc) !important; }
+[data-theme-live-homepage-badge] { background: var(--theme-button-menu, #c9983e) !important; color: var(--theme-button-menu-text, #17130b) !important; border-color: var(--theme-button-menu, #c9983e) !important; }
+[data-theme-settings-pdf-button] { background: var(--theme-surface-3, #e2e8f0) !important; color: var(--theme-surface-text-3, #172033) !important; border-color: var(--theme-surface-border-3, #cbd5e1) !important; }
+[data-theme-settings-pdf-button] :is(label,span,p) { color: var(--theme-surface-current-text, var(--theme-surface-text-3, #172033)) !important; }
+[data-theme-settings-pdf-button] input:not([type="checkbox"]) { background: var(--theme-surface-4, #f8fafc) !important; color: var(--theme-surface-text-4, #172033) !important; }
+[data-theme-order-instructions], [data-theme-order-proforma] { background: var(--theme-surface-3, #e2e8f0) !important; color: var(--theme-surface-text-3, #172033) !important; border-color: var(--theme-surface-border-3, #cbd5e1) !important; }
+[data-theme-order-instructions] :is(label,span), [data-theme-order-proforma] :is(label,span) { color: var(--theme-surface-current-text, var(--theme-surface-text-3, #172033)) !important; }
+[data-theme-order-instructions] textarea, [data-theme-order-proforma] input[type="text"] { background: var(--theme-surface-4, #f8fafc) !important; color: var(--theme-surface-text-4, #172033) !important; border-color: var(--theme-surface-border-4, #cbd5e1) !important; }
+
+/* Product detail: consistent active supply state, primary back action and variant table. */
+button[data-theme-button="primary"] { background: var(--theme-button-menu, #c9983e) !important; color: var(--theme-button-menu-text, #17130b) !important; border: 1px solid var(--theme-button-menu, #c9983e) !important; }
+[data-theme-supply-method-tabs] { background: var(--theme-surface-2, #111827) !important; }
+[data-theme-supply-method-tabs] button { background: transparent !important; color: var(--theme-surface-text-2, #f8fafc) !important; }
+[data-theme-supply-method-tabs] button[aria-pressed="true"] { background: var(--theme-button-menu, #c9983e) !important; color: var(--theme-button-menu-text, #17130b) !important; }
+[data-theme-variant-matrix] { background: var(--theme-surface-2, #111827) !important; color: var(--theme-surface-text-2, #f8fafc) !important; border-color: var(--theme-surface-border-2, #374151) !important; }
+[data-theme-variant-matrix] h2, [data-theme-variant-matrix] th, [data-theme-variant-matrix] td { color: var(--theme-surface-current-text, var(--theme-surface-text-2, #f8fafc)) !important; border-color: var(--theme-surface-border-2, #374151) !important; }
+[data-theme-variant-matrix] thead tr { background: var(--theme-surface-3, #1f2937) !important; }
+[data-theme-variant-matrix] tbody tr { background: var(--theme-surface-2, #111827) !important; }
+[data-theme-variant-matrix] tbody tr[aria-selected="true"], [data-theme-variant-matrix] tbody tr:focus-within { background: color-mix(in srgb, var(--theme-button-menu, #c9983e) 22%, var(--theme-surface-2, #111827)) !important; }
+
+[data-theme-logic-tabs] button[aria-pressed="true"] { background: var(--theme-button-menu, #c9983e) !important; color: var(--theme-button-menu-text, #17130b) !important; border-color: var(--theme-button-menu, #c9983e) !important; }
+[data-theme-logic-tabs] button[aria-pressed="true"] p { color: color-mix(in srgb, var(--theme-button-menu-text, #17130b) 76%, transparent) !important; }
+[data-theme-logic-tabs] button[aria-pressed="false"] { background: var(--theme-surface-3, #111827) !important; color: var(--theme-surface-text-3, #f8fafc) !important; border-color: var(--theme-surface-border-3, #374151) !important; }
+[data-theme-logic-tabs] button[aria-pressed="false"] p { color: var(--theme-surface-muted-3, #64748b) !important; }
