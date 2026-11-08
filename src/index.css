@@ -1332,3 +1332,11 @@ button[data-theme-button="primary"] { background: var(--theme-button-menu, #c998
   background: var(--theme-button-secondary-hover, #454545) !important;
   color: var(--theme-button-secondary-hover-text, #fff) !important;
 }
+
+/* Apply the selected theme and a consistent blur to every regular modal backdrop.
+   The camera/photo upload modal opts out to preserve its established preview flow. */
+#root .fixed.inset-0:not([data-theme-photo-modal="true"]):not([role="alertdialog"]):not([data-theme-overlay="false"]) {
+  background-color: color-mix(in srgb, var(--theme-overlay, #101820) 62%, transparent) !important;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
