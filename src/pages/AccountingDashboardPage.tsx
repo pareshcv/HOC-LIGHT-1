@@ -509,8 +509,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           setInquiryPiPendingTotal(Number(payload.pendingTotal ?? inquiryPiPendingTotal));
           setInquiryPiDoneTotal(Number(payload.doneTotal ?? inquiryPiDoneTotal));
         } else if (kind === 'stock-jv') {
-          const page = Array.isArray(payload) ? payload : payload.re
-cords || [];
+          const page = Array.isArray(payload) ? payload : payload.records || [];
           setJvHistoryList(current => [...current, ...page.filter((row: any) => !current.some(existing => existing.id === row.id))]);
           setStockJvCursor(payload.nextCursor || null);
           setStockJvHasMore(Boolean(payload.hasMore));
