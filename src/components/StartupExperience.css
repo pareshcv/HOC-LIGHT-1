@@ -154,6 +154,31 @@
 }
 .hoc-startup-network-toast span { opacity: .82; line-height: 1.45; }
 .hoc-startup-product-visual::after { content:""; position:absolute; inset:-8%; z-index:0; pointer-events:none; opacity:0; transform:skewX(-18deg); }
+.hoc-startup-product-visual::before { content:""; position:absolute; inset:0; z-index:0; pointer-events:none; opacity:0; border-radius:50%; }
+.hoc-startup-overlay[data-orbit="particle-burst"] .hoc-startup-product-visual::before {
+  inset:4%;
+  opacity:.62;
+  background:
+    radial-gradient(circle at 50% 8%,var(--hoc-startup-accent,#d5a640) 0 2px,transparent 3px),
+    radial-gradient(circle at 83% 18%,var(--hoc-startup-accent,#d5a640) 0 2px,transparent 3px),
+    radial-gradient(circle at 94% 50%,var(--hoc-startup-accent,#d5a640) 0 2px,transparent 3px),
+    radial-gradient(circle at 78% 84%,var(--hoc-startup-accent,#d5a640) 0 2px,transparent 3px),
+    radial-gradient(circle at 50% 94%,var(--hoc-startup-accent,#d5a640) 0 2px,transparent 3px),
+    radial-gradient(circle at 16% 78%,var(--hoc-startup-accent,#d5a640) 0 2px,transparent 3px),
+    radial-gradient(circle at 7% 50%,var(--hoc-startup-accent,#d5a640) 0 2px,transparent 3px),
+    radial-gradient(circle at 20% 18%,var(--hoc-startup-accent,#d5a640) 0 2px,transparent 3px),
+    repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--hoc-startup-accent,#d5a640) 62%,transparent) 0deg .5deg,transparent .8deg 22.5deg);
+  -webkit-mask:radial-gradient(ellipse,transparent 0 22%,#000 24% 73%,transparent 78%);
+  mask:radial-gradient(ellipse,transparent 0 22%,#000 24% 73%,transparent 78%);
+  animation:hoc-startup-particle-spin 18s linear infinite;
+}
+.hoc-startup-overlay[data-orbit="soft-halo"] .hoc-startup-product-visual::before {
+  inset:12%;
+  opacity:.8;
+  background:radial-gradient(ellipse at 50% 50%,color-mix(in srgb,var(--hoc-startup-accent,#d5a640) 28%,transparent),transparent 62%);
+  filter:blur(24px);
+  animation:hoc-startup-halo-drift 7s ease-in-out infinite;
+}
 .hoc-startup-overlay[data-pattern="light-beam"] .hoc-startup-product-visual::after { width:42%; left:-48%; right:auto; background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--hoc-startup-accent,#d5a640) 48%,transparent),transparent); opacity:1; animation:hoc-startup-beam 4.2s ease-in-out infinite; }
 .hoc-startup-overlay[data-pattern="studio-reveal"] .hoc-startup-atmosphere { background:radial-gradient(ellipse at 50% 43%,color-mix(in srgb,var(--hoc-startup-accent,#d5a640) 36%,transparent),transparent 52%); animation:hoc-startup-studio-light 3s ease-in-out infinite alternate; }
 .hoc-startup-overlay[data-pattern="studio-reveal"] .hoc-startup-product-image { animation:hoc-startup-studio 3.8s ease-in-out infinite alternate; }
@@ -199,6 +224,36 @@
 .hoc-startup-overlay[data-orbit="soft-halo"] .hoc-startup-orbit-ring { border-color: color-mix(in srgb,var(--hoc-startup-accent,#d5a640) 24%,transparent); box-shadow: 0 0 32px color-mix(in srgb,var(--hoc-startup-accent,#d5a640) 18%,transparent); animation-name: hoc-startup-halo-drift; animation-duration: 9s; }
 .hoc-startup-overlay[data-orbit="soft-halo"] .hoc-startup-orbit-ring-2,
 .hoc-startup-overlay[data-orbit="soft-halo"] .hoc-startup-orbit-ring-4 { animation-direction: reverse; opacity: .42; }
+
+.hoc-startup-overlay[data-orbit-motion="clockwise"] .hoc-startup-orbit-ring { animation-name: hoc-startup-orbit; animation-direction: normal; }
+.hoc-startup-overlay[data-orbit-motion="counter-clockwise"] .hoc-startup-orbit-ring { animation-name: hoc-startup-orbit-reverse; animation-direction: normal; }
+.hoc-startup-overlay[data-orbit-motion="fast-sweep"] .hoc-startup-orbit-ring { animation-name: hoc-startup-orbit; animation-direction: normal; }
+.hoc-startup-overlay[data-orbit-motion="fast-sweep"] .hoc-startup-orbit-ring-1 { animation-duration: 8s; }
+.hoc-startup-overlay[data-orbit-motion="fast-sweep"] .hoc-startup-orbit-ring-2 { animation-duration: 10s; }
+.hoc-startup-overlay[data-orbit-motion="fast-sweep"] .hoc-startup-orbit-ring-3 { animation-duration: 12s; }
+.hoc-startup-overlay[data-orbit-motion="fast-sweep"] .hoc-startup-orbit-ring-4 { animation-duration: 14s; }
+.hoc-startup-overlay[data-orbit-motion="fast-sweep"] .hoc-startup-orbit-ring-5 { animation-duration: 16s; }
+.hoc-startup-overlay[data-orbit-motion="slow-drift"] .hoc-startup-orbit-ring { animation-name: hoc-startup-orbit; animation-direction: normal; }
+.hoc-startup-overlay[data-orbit-motion="slow-drift"] .hoc-startup-orbit-ring-1 { animation-duration: 42s; }
+.hoc-startup-overlay[data-orbit-motion="slow-drift"] .hoc-startup-orbit-ring-2 { animation-duration: 48s; }
+.hoc-startup-overlay[data-orbit-motion="slow-drift"] .hoc-startup-orbit-ring-3 { animation-duration: 54s; }
+.hoc-startup-overlay[data-orbit-motion="slow-drift"] .hoc-startup-orbit-ring-4 { animation-duration: 60s; }
+.hoc-startup-overlay[data-orbit-motion="slow-drift"] .hoc-startup-orbit-ring-5 { animation-duration: 66s; }
+.hoc-startup-overlay[data-orbit-motion="breathing"] .hoc-startup-orbit-ring { animation-name: hoc-startup-halo-drift; animation-duration: 6s; animation-direction: alternate; }
+.hoc-startup-overlay[data-orbit-motion="breathing"] .hoc-startup-orbit-ring-2 { animation-delay: -1s; }
+.hoc-startup-overlay[data-orbit-motion="breathing"] .hoc-startup-orbit-ring-3 { animation-delay: -2s; }
+.hoc-startup-overlay[data-orbit-motion="breathing"] .hoc-startup-orbit-ring-4 { animation-delay: -3s; }
+.hoc-startup-overlay[data-orbit-motion="breathing"] .hoc-startup-orbit-ring-5 { animation-delay: -4s; }
+.hoc-startup-overlay[data-orbit-motion="ripple-wave"] .hoc-startup-orbit-ring { animation-name: hoc-startup-ripple; animation-duration: 5s; animation-timing-function: ease-out; }
+.hoc-startup-overlay[data-orbit-motion="ripple-wave"] .hoc-startup-orbit-ring-2 { animation-delay: -1s; }
+.hoc-startup-overlay[data-orbit-motion="ripple-wave"] .hoc-startup-orbit-ring-3 { animation-delay: -2s; }
+.hoc-startup-overlay[data-orbit-motion="ripple-wave"] .hoc-startup-orbit-ring-4 { animation-delay: -3s; }
+.hoc-startup-overlay[data-orbit-motion="ripple-wave"] .hoc-startup-orbit-ring-5 { animation-delay: -4s; }
+.hoc-startup-overlay[data-orbit-motion="radial-weave"] .hoc-startup-orbit-ring { animation-name: hoc-startup-weave; animation-duration: 12s; }
+.hoc-startup-overlay[data-orbit-motion="radial-weave"] .hoc-startup-orbit-ring-2 { animation-duration: 15s; animation-direction: reverse; }
+.hoc-startup-overlay[data-orbit-motion="radial-weave"] .hoc-startup-orbit-ring-3 { animation-duration: 18s; }
+.hoc-startup-overlay[data-orbit-motion="radial-weave"] .hoc-startup-orbit-ring-4 { animation-duration: 21s; animation-direction: reverse; }
+.hoc-startup-overlay[data-orbit-motion="radial-weave"] .hoc-startup-orbit-ring-5 { animation-duration: 24s; }
 
 .hoc-startup-overlay[data-background="aurora-drift"] .hoc-startup-atmosphere { background:linear-gradient(118deg,transparent 20%,color-mix(in srgb,var(--hoc-startup-accent,#d5a640) 18%,transparent) 42%,transparent 58%),linear-gradient(42deg,transparent 30%,color-mix(in srgb,var(--hoc-startup-accent,#d5a640) 11%,transparent) 48%,transparent 68%); background-size:150% 130%; animation:hoc-startup-aurora 8s ease-in-out infinite alternate; }
 .hoc-startup-overlay[data-background="circuit-grid"] .hoc-startup-atmosphere { background:repeating-linear-gradient(0deg,transparent 0 32px,color-mix(in srgb,var(--hoc-startup-accent,#d5a640) 10%,transparent) 33px 34px),repeating-linear-gradient(90deg,transparent 0 32px,color-mix(in srgb,var(--hoc-startup-accent,#d5a640) 10%,transparent) 33px 34px),radial-gradient(ellipse,transparent 35%,var(--hoc-startup-bg,#101318) 82%); animation:hoc-startup-grid-pan 12s linear infinite; }
@@ -272,6 +327,8 @@
 .hoc-startup-live-preview .hoc-startup-description { margin-top: 3px; font-size: clamp(11px, 1.2vw, 13px); }
 .hoc-startup-live-preview .hoc-startup-indicator { flex: 0 0 auto; }
 
+@keyframes hoc-startup-particle-spin { from { transform:rotate(0deg) scale(.96); } to { transform:rotate(360deg) scale(1.04); } }
+@keyframes hoc-startup-weave { 0%,100% { transform:translate(-50%,-50%) rotate(0deg) scale(.98); } 50% { transform:translate(-50%,-50%) rotate(180deg) scale(1.02); } }
 @keyframes hoc-startup-halo-drift { 0%,100% { opacity:.3; transform:translate(-50%,-50%) scale(.94); } 50% { opacity:.85; transform:translate(-50%,-50%) scale(1.04); } }
 @keyframes hoc-startup-ambience { from { opacity: .45; transform: scale(.94); } to { opacity: 1; transform: scale(1.04); } }
 @keyframes hoc-startup-beam { 0% { transform: translateX(0) skewX(-18deg); opacity: 0; } 35% { opacity: .85; } 70%,100% { transform: translateX(390%) skewX(-18deg); opacity: 0; } }

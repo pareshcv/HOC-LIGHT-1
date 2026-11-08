@@ -244,6 +244,7 @@ export interface StartupPreviewConfig {
   animationPattern: string;
   lookPreset: string;
   orbitAnimation?: string;
+  orbitMotion?: string;
   backgroundAnimation?: string;
   durationMs: number;
   noSkip: boolean;

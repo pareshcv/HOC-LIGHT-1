@@ -54,6 +54,32 @@ const resolveOrbitAnimation = (value?: string) => {
   return ORBIT_ANIMATIONS.some(item => item.value === normalized) ? normalized : 'dual-orbit';
 };
 
+
+const ORBIT_MOTIONS = [
+  { value: 'counter-rotating', label: 'Counter-rotating layers' },
+  { value: 'clockwise', label: 'Clockwise sweep' },
+  { value: 'counter-clockwise', label: 'Counter-clockwise sweep' },
+  { value: 'fast-sweep', label: 'Fast sweep' },
+  { value: 'slow-drift', label: 'Slow drift' },
+  { value: 'breathing', label: 'Breathing pulse' },
+  { value: 'ripple-wave', label: 'Expanding ripple' },
+  { value: 'radial-weave', label: 'Radial weave' }
+] as const;
+
+const LEGACY_ORBIT_MOTIONS: Record<string, string> = {
+  clockwise: 'clockwise',
+  'counter-clockwise': 'counter-clockwise',
+  'pulse-rings': 'ripple-wave',
+  'comet-trail': 'radial-weave',
+  'radar-sweep': 'fast-sweep',
+  'halo-pulse': 'breathing'
+};
+
+const resolveOrbitMotion = (value?: string, legacyDesign?: string) => {
+  const normalized = value || (legacyDesign ? LEGACY_ORBIT_MOTIONS[legacyDesign] : undefined);
+  return ORBIT_MOTIONS.some(item => item.value === normalized) ? String(normalized) : 'counter-rotating';
+};
+
 const BACKGROUND_ANIMATIONS = [
   { value: 'ambient-glow', label: 'Ambient glow' },
   { value: 'aurora-drift', label: 'Aurora drift' },
@@ -197,6 +223,7 @@ const StartupPreviewCanvas: React.FC<StartupPreviewCanvasProps> = ({
     ? (config?.lookPreset || 'follow-theme')
     : 'follow-theme';
   const orbitAnimation = resolveOrbitAnimation(config?.orbitAnimation);
+  const orbitMotion = resolveOrbitMotion(config?.orbitMotion, config?.orbitAnimation);
   const backgroundAnimation = BACKGROUND_ANIMATIONS.some(item => item.value === config?.backgroundAnimation)
     ? String(config?.backgroundAnimation)
     : 'ambient-glow';
@@ -206,6 +233,7 @@ const StartupPreviewCanvas: React.FC<StartupPreviewCanvasProps> = ({
       className={'hoc-startup-overlay' + (compact ? ' hoc-startup-live-preview' : '')}
       data-pattern={pattern}
       data-orbit={orbitAnimation}
+      data-orbit-motion={orbitMotion}
       data-background={backgroundAnimation}
       data-phase="product"
       data-look={lookPreset}
@@ -315,7 +343,9 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
   }, [previewReady]);
 
   useLayoutEffect(() => {
-    if (previewReady) document.getElementById('hoc-startup-boot')?.remove();
+    if (!previewReady) return;
+    document.getElementById('hoc-startup-boot')?.remove();
+    document.getElementById('hoc-startup-refresh-boot')?.remove();
   }, [previewReady]);
 
   useEffect(() => {
@@ -418,6 +448,7 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
       animationPattern: configured?.animationPattern || 'light-beam',
       lookPreset: configured?.lookPreset || 'follow-theme',
       orbitAnimation: resolveOrbitAnimation(configured?.orbitAnimation),
+      orbitMotion: resolveOrbitMotion(configured?.orbitMotion, configured?.orbitAnimation),
       backgroundAnimation: configured?.backgroundAnimation || 'ambient-glow',
       durationMs: STARTUP_MIN_DISPLAY_MS,
       noSkip: true,
@@ -579,6 +610,12 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
           <span>Circular product animation</span>
           <select value={draft.orbitAnimation || 'dual-orbit'} onChange={event => { draftDirtyRef.current = true; setDraft(current => ({ ...current, orbitAnimation: event.target.value })); }} className="w-full rounded-xl border px-3 py-2.5">
             {ORBIT_ANIMATIONS.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+        </label>
+        <label className="space-y-1.5 text-xs font-semibold">
+          <span>Circular motion style</span>
+          <select value={draft.orbitMotion || 'counter-rotating'} onChange={event => { draftDirtyRef.current = true; setDraft(current => ({ ...current, orbitMotion: event.target.value })); }} className="w-full rounded-xl border px-3 py-2.5">
+            {ORBIT_MOTIONS.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
           </select>
         </label>
         <label className="space-y-1.5 text-xs font-semibold">
