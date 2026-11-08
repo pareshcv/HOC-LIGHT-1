@@ -2393,7 +2393,7 @@ order-detail/${ord.id}`;
                         </>
                       ) : isOrderLocked(ord) ? (
                         <>
-                          <span className="rounded border border-slate-200 bg-slate-100 px-2 py-1 text-[9px] font-bold text-slate-600">Completed / Dispatched</span>
+                          
                           <button type="button" onClick={() => handleStartEditOrderItems(ord)} className="inline-flex min-h-9 items-center justify-center gap-1 rounded border border-amber-300 bg-amber-100 px-3 py-1 text-xs font-bold text-amber-950" title="Admin: edit completed order lines"><Wrench className="h-3.5 w-3.5" /> Modify Items</button>
                           <a
                             href={`#order-detail/${ord.id}`}
@@ -2531,9 +2531,7 @@ order-detail/${ord.id}`;
                             </div>
                           ) : isOrderLocked(ord) ? (
                             <div className="flex flex-nowrap items-center justify-end gap-1 overflow-x-auto lg:overflow-visible text-[11px] whitespace-nowrap lg:gap-0.5">
-                              <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-100 text-slate-600 border border-slate-200 uppercase shrink-0" title="Completed / dispatched order">
-                                Completed / Dispatched
-                              </span>
+                              
                               <button type="button" onClick={() => handleStartEditOrderItems(ord)} className="px-2 py-1 lg:px-1 lg:py-0.5 bg-amber-100 text-amber-950 border border-amber-300 rounded text-[11px] lg:text-[9px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0" title="Admin: edit completed order lines"><Wrench className="w-3 h-3" /><span>Modify</span></button>
                               <a
                                 href={`#order-detail/${ord.id}`}
@@ -3607,45 +3605,45 @@ span className={`record-status-badge ${rep.status === 'active' ? 'record-status-
 
       {/* Admin: Edit Order Items Modal popup */}
       {modifyingOrder && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white w-full max-w-4xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 my-auto sm:my-0 overflow-hidden flex flex-col max-h-[calc(100dvh-4.5rem)] lg:max-h-[88vh]">
-            <div className="bg-slate-900 text-white p-3 flex items-center justify-between shrink-0">
+        <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
+          <div data-theme-surface-level="2" className="w-full lg:w-[70vw] lg:max-w-[45rem] rounded-2xl sm:rounded-3xl shadow-2xl border my-auto sm:my-0 overflow-hidden flex flex-col max-h-[calc(100dvh-4.5rem)] sm:max-h-[96vh]">
+            <div data-theme-navigation className="px-3 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between border-b shrink-0">
               <div className="flex items-center gap-2">
                 <Briefcase className="w-5 h-5 text-amber-400" />
-                <h3 className="font-bold text-sm sm:text-base">Admin: Modify Order Items & Trigger Alert</h3>
+                <h3 className="font-bold text-sm sm:text-base">Factory Order & Inquiry Portal</h3>
               </div>
-              <button onClick={() => setModifyingOrder(null)} className="text-slate-400 hover:text-white p-1">
+              <button onClick={() => setModifyingOrder(null)} data-theme-foreground="navigation" className="p-1">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-3 sm:p-4 overflow-y-auto space-y-3 flex-1">
-              <div className="bg-amber-50/60 border border-amber-200 p-3 rounded-xl space-y-1">
-                <label className="text-[11px] font-extrabold text-amber-950 block">Select Customer for Order #{modifyingOrder.masterOrderId || modifyingOrder.id}</label>
-                <select value={modifyingCustomerId} onChange={event => setModifyingCustomerId(event.target.value)} className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-bold text-sm text-slate-900">
+            <div className="p-2.5 sm:p-4 overflow-y-auto overscroll-contain space-y-2.5 sm:space-y-3 flex-1">
+              <div data-theme-surface-level="3" className="p-3 rounded-xl border space-y-1">
+                <label data-theme-foreground="primary" className="text-[11px] font-extrabold block">Select Customer for Order #{modifyingOrder.masterOrderId || modifyingOrder.id}</label>
+                <select value={modifyingCustomerId} onChange={event => setModifyingCustomerId(event.target.value)} className="w-full px-3 py-2 rounded-lg border font-bold text-sm">
                   <option value="__current__">{modifyingOrder.customerShopName || modifyingOrder.shopName || modifyingOrder.customerName || 'Keep current customer'}</option>
                   {customers.filter(customer => customer.status !== 'inactive' || customer.id === modifyingOrder.customerId).sort((a, b) => String(a.shopName || a.fullName || '').localeCompare(String(b.shopName || b.fullName || ''), 'en-IN', { sensitivity: 'base' })).map(customer => (
                     <option key={customer.id} value={customer.id}>{customer.shopName || customer.fullName || 'Customer'} · {customer.city || 'City not set'} · {customer.mobile || 'No mobile'}</option>
                   ))}
                 </select>
-                <p className="text-[10px] text-amber-800/80 font-medium">Choose a customer account to update this order's customer details.</p>
+                <p data-theme-foreground="secondary" className="text-[10px] font-medium">Choose a customer account to update this order's customer details.</p>
               </div>
 
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs flex flex-wrap justify-between gap-2">
+              <div data-theme-surface-level="3" className="p-3 border rounded-xl text-xs flex flex-wrap justify-between gap-2">
                 <div>
-                  <span className="text-slate-500 block">Order ID</span>
+                  <span data-theme-foreground="secondary" className="block">Order ID</span>
                   <strong className={`text-slate-900 font-mono text-sm ${isOrderCancelled(modifyingOrder) ? 'cancelled-order-id' : ''}`}>#{modifyingOrder.masterOrderId || modifyingOrder.id}</strong>
                 </div>
                 <div>
-                  <span className="text-slate-500 block">Customer / Shop</span>
+                  <span data-theme-foreground="secondary" className="block">Customer / Shop</span>
                   <strong className="text-slate-900 text-sm">{customers.find(customer => customer.id === modifyingCustomerId)?.shopName || modifyingOrder.shopName || modifyingOrder.customerShopName || modifyingOrder.customerName}</strong>
                 </div>
                 <div>
-                  <span className="text-slate-500 block">City</span>
+                  <span data-theme-foreground="secondary" className="block">City</span>
                   <strong className="text-slate-900 text-sm">{modifyingOrder.customerCity || modifyingOrder.city || 'Surat'}</strong>
                 </div>
                 <div>
-                  <span className="text-slate-500 block">Running Department / Division</span>
+                  <span data-theme-foreground="secondary" className="block">Running Department / Division</span>
                   <strong className="text-amber-700 bg-amber-50 px-2 py-0.5 rounded text-[10px] uppercase font-black tracking-wide border border-amber-200">
                     {modifyingOrder.factoryDivision || 'NOT ROUTED YET'}
                   </strong>
@@ -3656,7 +3654,7 @@ span className={`record-status-badge ${rep.status === 'active' ? 'record-status-
 
             </div>
 
-            <div className="bg-slate-50 p-4 border-t border-slate-200 flex justify-end gap-2 shrink-0">
+            <div data-theme-surface-level="3" className="p-3 sm:p-4 border-t flex justify-end gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setModifyingOrder(null)}
@@ -3669,7 +3667,7 @@ span className={`record-status-badge ${rep.status === 'active' ? 'record-status-
                 type="button"
                 onClick={handleSaveModifiedItems}
                 disabled={isModifyingSaving}
-                className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold text-xs rounded-xl shadow-md flex items-center gap-1.5 cursor-pointer transition-all"
+                data-theme-button="primary" className="px-5 py-2 font-bold text-xs rounded-xl shadow-md flex items-center gap-1.5 cursor-pointer transition-all"
               >
                 {isModifyingSaving ? (
                   <>
