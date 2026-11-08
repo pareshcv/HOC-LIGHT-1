@@ -500,6 +500,7 @@ export const CrmManagementTab: React.FC = () => {
     customerMobile: '',
     customerCity: '',
     customerAddress: '',
+    salesRepId: '',
     shareInstructions: '',
     factoryInstructions: '',
     notes: '',
@@ -547,6 +548,7 @@ export const CrmManagementTab: React.FC = () => {
       customerMobile: order.customerMobile || '',
       customerCity: order.customerCity || order.city || '',
       customerAddress: order.customerAddress || '',
+      salesRepId: order.salesRepId || '',
       shareInstructions: order.shareInstructions || '',
       factoryInstructions: order.factoryInstructions || '',
       notes: order.notes || '',
@@ -3716,6 +3718,16 @@ span className={`record-status-badge ${rep.status === 'active' ? 'record-status-
                   <label className="space-y-1 text-[11px] font-semibold"><span>City / Area</span><input value={modifiedOrderFields.customerCity} onChange={event => setModifiedOrderFields(previous => ({ ...previous, customerCity: event.target.value }))} className="order-line-control w-full rounded-lg border px-2 text-xs" /></label>
                   <label className="space-y-1 text-[11px] font-semibold sm:col-span-2"><span>Address</span><input value={modifiedOrderFields.customerAddress} onChange={event => setModifiedOrderFields(previous => ({ ...previous, customerAddress: event.target.value }))} className="order-line-control w-full rounded-lg border px-2 text-xs" /></label>
                 </div>
+                <label className="block space-y-1 pt-2 text-[11px] font-semibold">
+                  <span>Assigned sales representative</span>
+                  <select value={modifiedOrderFields.salesRepId} onChange={event => setModifiedOrderFields(previous => ({ ...previous, salesRepId: event.target.value }))}
+                    className="w-full rounded-lg border px-3 py-2 text-sm">
+                    <option value="">Unassigned</option>
+                    {salesReps.filter(rep => rep.status === 'active' || rep.id === modifyingOrder.salesRepId).map(rep => (
+                      <option key={rep.id} value={rep.id}>{rep.name} · {rep.employeeId || rep.mobile}</option>
+                    ))}
+                  </select>
+                </label>
                 <p data-theme-foreground="secondary" className="text-[10px] font-medium">Choose a registered customer or edit the saved walk-in customer details.</p>
               </div>
 
