@@ -3,10 +3,19 @@ import path from 'node:path';
 import { PDFDocument, rgb, PDFPage, StandardFonts } from 'pdf-lib';
 
 export type CrmReportTheme = { primary?: string; accent?: string; surface?: string; surface2?: string; surface3?: string; card?: string; text?: string; inverseText?: string };
-const hexColor = (value: unknown, fallback: string) => {
+const normalizedHex = (value: unknown, fallback: string) => {
   const match = String(value || '').match(/^#?([0-9a-f]{6})$/i);
-  const hex = match?.[1] || fallback;
+  return (match?.[1] || fallback).toUpperCase();
+};
+const hexColor = (value: unknown, fallback: string) => {
+  const hex = normalizedHex(value, fallback);
   return rgb(parseInt(hex.slice(0,2),16)/255, parseInt(hex.slice(2,4),16)/255, parseInt(hex.slice(4,6),16)/255);
+};
+const contrastColor = (value: unknown, fallback: string) => {
+  const hex = normalizedHex(value, fallback);
+  const channels = [0,2,4].map(i => parseInt(hex.slice(i,i+2),16)/255).map(c => c <= .04045 ? c/12.92 : ((c+.055)/1.055)**2.4);
+  const luminance = .2126*channels[0] + .7152*channels[1] + .0722*channels[2];
+  return luminance > .43 ? rgb(17/255,24/255,39/255) : rgb(255,255,255);
 };
 const first = (row: any, keys: string[]) => {
   for (const key of keys) {
@@ -38,8 +47,9 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
   const surface2 = hexColor(theme.surface2, 'E8EDF4');
   const surface3 = hexColor(theme.surface3, 'DEE5EE');
   const card = hexColor(theme.card, 'FFFFFF');
-  const bodyText = hexColor(theme.text, '172033');
-  const inverseText = hexColor(theme.inverseText, 'FFFFFF');
+  const bodyText = contrastColor(theme.surface, 'F4F6FA');
+  const cardText = contrastColor(theme.card || theme.surface, 'FFFFFF');
+  const inverseText = contrastColor(theme.primary, '172E4D');
   const pageSize: [number, number] = [595.28, 841.89];
   const left = 36;
   const widths = [48, 38, 92, 62, 62, 104, 60, 57];
@@ -156,12 +166,12 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
       page.drawRectangle({ x: targetX, y: baseY, width: barWidth, height: targetHeight, color: rgb(37/255,99/255,235/255) });
       if (achievedHeight > 0) page.drawRectangle({ x: achievedX, y: baseY, width: barWidth, height: achievedHeight, color: rgb(22/255,163/255,74/255) });
       page.drawLine({ start: { x: x + 12, y: baseY }, end: { x: x + cardWidth - 12, y: baseY }, thickness: .5, color: surface3 });
-      page.drawText('Target', { x: targetX - 2, y: bottom + 8, size: 5.8, font, color: bodyText });
-      page.drawText('Achieved', { x: achievedX - 5, y: bottom + 8, size: 5.8, font, color: bodyText });
+      page.drawText('Target', { x: targetX - 2, y: bottom + 8, size: 5.8, font, color: cardText });
+      page.drawText('Achieved', { x: achievedX - 5, y: bottom + 8, size: 5.8, font, color: cardText });
       const result = entry.metric.toLowerCase() === 'revenue'
         ? `Rs. ${entry.achieved.toLocaleString('en-IN')} / Rs. ${entry.target.toLocaleString('en-IN')}`
         : `${entry.achieved.toLocaleString('en-IN')} / ${entry.target.toLocaleString('en-IN')}`;
-      page.drawText(result, { x: x + 8, y: top - 25, size: 6.2, font, color: bodyText, maxWidth: cardWidth - 16 });
+      page.drawText(result, { x: x + 8, y: top - 25, size: 6.2, font, color: cardText, maxWidth: cardWidth - 16 });
     });
     y -= chartBlockHeight + 8;
   }
@@ -189,16 +199,17 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
       if (y - rowHeight < 55) { newPage(); drawTableHeader(title, rows.length); }
       page.drawRectangle({ x: left, y: y - rowHeight + 3, width: 523, height: rowHeight, color: index % 2 ? card : surface2, borderColor: surface3, borderWidth: .25 });
       let x = left + 4;
+      const rowText = contrastColor(index % 2 ? theme.card || 'FFFFFF' : theme.surface2, index % 2 ? 'FFFFFF' : 'E8EDF4');
       lines.forEach((cellLines, col) => {
-        cellLines.forEach((value, lineIndex) => page.drawText(value, { x, y: y - 5 - lineIndex * 8, size: 6.4, font, color: bodyText }));
+        cellLines.forEach((value, lineIndex) => page.drawText(value, { x, y: y - 5 - lineIndex * 8, size: 6.4, font, color: rowText }));
         x += widths[col];
       });
       y -= rowHeight;
     });
     if (y - 18 < 55) { newPage(); drawTableHeader(title, rows.length); }
     page.drawRectangle({ x: left, y: y - 18, width: 523, height: 18, color: surface3 });
-    page.drawText(`TOTAL · ${rows.length} records`, { x: left + 5, y: y - 12, size: 7.5, font, color: primary });
-    page.drawText(`Rs. ${groupAmount.toLocaleString('en-IN')}`, { x: left + 450, y: y - 12, size: 7.5, font, color: primary });
+    page.drawText(`TOTAL · ${rows.length} records`, { x: left + 5, y: y - 12, size: 7.5, font, color: bodyText });
+    page.drawText(`Rs. ${groupAmount.toLocaleString('en-IN')}`, { x: left + 450, y: y - 12, size: 7.5, font, color: bodyText });
     y -= 28;
   }
   if (detailed) {
@@ -248,3 +259,4 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
   pages.forEach((p, index) => { p.drawRectangle({ x: 0, y: 0, width: pageSize[0], height: 3, color: accent }); p.drawText(`HOC LIGHT · LACTO ENTERPRISE  ·  ${index + 1} / ${pages.length}`, { x: left, y: 22, size: 7, font, color: primary }); });
   return doc.save();
 }
+
