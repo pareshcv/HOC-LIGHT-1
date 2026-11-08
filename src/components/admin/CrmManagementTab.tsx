@@ -514,6 +514,9 @@ export const CrmManagementTab: React.FC = () => {
   const modifyingOrderMedia: { label: string; url: string }[] = modifyingOrder ? [
     ...(modifyingOrder.factoryPhotos || []).map(photo => ({ label: `${photo.stage} photo`, url: photo.photoUrl })),
     ...(modifyingOrder.packingPhotoUrls || []).map((url, index) => ({ label: `Packing photo ${index + 1}`, url })),
+    { label: 'Packing photo', url: modifyingOrder.packingPhotoUrl || '' },
+    { label: 'Parcel / label photo', url: modifyingOrder.parcelPhotoUrl || modifyingOrder.parcelLabelPhoto || '' },
+    { label: 'Material issue photo', url: modifyingOrder.materialIssuedPhoto || '' },
     ...(modifyingOrder.parcelPhotoUrls || []).map((url, index) => ({ label: `Parcel photo ${index + 1}`, url })),
     ...(modifyingOrder.materialPhotoUrls || []).map((url, index) => ({ label: `Material photo ${index + 1}`, url })),
     { label: 'Approved Proforma Invoice', url: modifyingOrder.currentApprovedPi?.piFileUrl || modifyingOrder.piFileUrl || '' },
