@@ -495,6 +495,11 @@ export const CrmManagementTab: React.FC = () => {
   const [showPriceFields, setShowPriceFields] = useState<boolean>(false);
   const [modifiedItems, setModifiedItems] = useState<any[]>([]);
   const [modifiedOrderFields, setModifiedOrderFields] = useState({
+    customerName: '',
+    customerShopName: '',
+    customerMobile: '',
+    customerCity: '',
+    customerAddress: '',
     shareInstructions: '',
     factoryInstructions: '',
     notes: '',
@@ -505,6 +510,7 @@ export const CrmManagementTab: React.FC = () => {
   });
   const [isModifyingSaving, setIsModifyingSaving] = useState(false);
 
+  const modifyingOrderIsOnHold = Boolean(modifyingOrder?.isHold || modifyingOrder?.holdStatus === 'ON_HOLD');
   const modifyingOrderMedia: { label: string; url: string }[] = modifyingOrder ? [
     ...(modifyingOrder.factoryPhotos || []).map(photo => ({ label: `${photo.stage} photo`, url: photo.photoUrl })),
     ...(modifyingOrder.packingPhotoUrls || []).map((url, index) => ({ label: `Packing photo ${index + 1}`, url })),
@@ -533,6 +539,11 @@ export const CrmManagementTab: React.FC = () => {
       isRejected: Boolean(i.isRejected || i.status === 'rejected')
     })));
     setModifiedOrderFields({
+      customerName: order.customerName || '',
+      customerShopName: order.customerShopName || order.shopName || '',
+      customerMobile: order.customerMobile || '',
+      customerCity: order.customerCity || order.city || '',
+      customerAddress: order.customerAddress || '',
       shareInstructions: order.shareInstructions || '',
       factoryInstructions: order.factoryInstructions || '',
       notes: order.notes || '',
@@ -3662,7 +3673,7 @@ span className={`record-status-badge ${rep.status === 'active' ? 'record-status-
 
       {/* Admin: Edit Order Items Modal popup */}
       {modifyingOrder && (
-        <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
+        <div data-theme-overlay="true" data-order-edit-modal="true" role="dialog" aria-modal="true" aria-label="Edit customer order" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
           <div data-theme-surface-level="2" className="w-full lg:w-[70vw] lg:max-w-[45rem] rounded-2xl sm:rounded-3xl shadow-2xl border my-auto sm:my-0 overflow-hidden flex flex-col max-h-[calc(100dvh-4.5rem)] sm:max-h-[96vh]">
             <div data-theme-navigation className="px-3 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between border-b shrink-0">
               <div className="flex items-center gap-2">
@@ -3677,13 +3688,32 @@ span className={`record-status-badge ${rep.status === 'active' ? 'record-status-
             <div className="p-2.5 sm:p-4 overflow-y-auto overscroll-contain space-y-2.5 sm:space-y-3 flex-1">
               <div data-theme-surface-level="3" className="p-3 rounded-xl border space-y-1">
                 <label data-theme-foreground="primary" className="text-[11px] font-extrabold block">Select Customer for Order #{modifyingOrder.masterOrderId || modifyingOrder.id}</label>
-                <select value={modifyingCustomerId} onChange={event => setModifyingCustomerId(event.target.value)} className="w-full px-3 py-2 rounded-lg border font-bold text-sm">
+                <select value={modifyingCustomerId} onChange={event => {
+                  const value = event.target.value;
+                  const customer = customers.find(item => item.id === value);
+                  setModifyingCustomerId(value);
+                  if (customer) setModifiedOrderFields(previous => ({
+                    ...previous,
+                    customerName: customer.fullName || customer.shopName || previous.customerName,
+                    customerShopName: customer.shopName || customer.fullName || previous.customerShopName,
+                    customerMobile: customer.mobile || previous.customerMobile,
+                    customerCity: customer.city || previous.customerCity,
+                    customerAddress: customer.address || previous.customerAddress
+                  }));
+                }} className="w-full px-3 py-2 rounded-lg border font-bold text-sm">
                   <option value="__current__">{modifyingOrder.customerShopName || modifyingOrder.shopName || modifyingOrder.customerName || 'Keep current customer'}</option>
                   {customers.filter(customer => customer.status !== 'inactive' || customer.id === modifyingOrder.customerId).sort((a, b) => String(a.shopName || a.fullName || '').localeCompare(String(b.shopName || b.fullName || ''), 'en-IN', { sensitivity: 'base' })).map(customer => (
                     <option key={customer.id} value={customer.id}>{customer.shopName || customer.fullName || 'Customer'} · {customer.city || 'City not set'} · {customer.mobile || 'No mobile'}</option>
                   ))}
                 </select>
-                <p data-theme-foreground="secondary" className="text-[10px] font-medium">Choose a customer account to update this order's customer details.</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
+                  <label className="space-y-1 text-[11px] font-semibold"><span>Contact person</span><input value={modifiedOrderFields.customerName} onChange={event => setModifiedOrderFields(previous => ({ ...previous, customerName: event.target.value }))} className="order-line-control w-full rounded-lg border px-2 text-xs" /></label>
+                  <label className="space-y-1 text-[11px] font-semibold"><span>Shop / business</span><input value={modifiedOrderFields.customerShopName} onChange={event => setModifiedOrderFields(previous => ({ ...previous, customerShopName: event.target.value }))} className="order-line-control w-full rounded-lg border px-2 text-xs" /></label>
+                  <label className="space-y-1 text-[11px] font-semibold"><span>Mobile number</span><input type="tel" value={modifiedOrderFields.customerMobile} onChange={event => setModifiedOrderFields(previous => ({ ...previous, customerMobile: event.target.value }))} className="order-line-control w-full rounded-lg border px-2 text-xs" /></label>
+                  <label className="space-y-1 text-[11px] font-semibold"><span>City / Area</span><input value={modifiedOrderFields.customerCity} onChange={event => setModifiedOrderFields(previous => ({ ...previous, customerCity: event.target.value }))} className="order-line-control w-full rounded-lg border px-2 text-xs" /></label>
+                  <label className="space-y-1 text-[11px] font-semibold sm:col-span-2"><span>Address</span><input value={modifiedOrderFields.customerAddress} onChange={event => setModifiedOrderFields(previous => ({ ...previous, customerAddress: event.target.value }))} className="order-line-control w-full rounded-lg border px-2 text-xs" /></label>
+                </div>
+                <p data-theme-foreground="secondary" className="text-[10px] font-medium">Choose a registered customer or edit the saved walk-in customer details.</p>
               </div>
 
               <div data-theme-surface-level="3" className="p-3 border rounded-xl text-xs flex flex-wrap justify-between gap-2">
@@ -3766,16 +3796,26 @@ span className={`record-status-badge ${rep.status === 'active' ? 'record-status-
                   </div>
                   <a href={`#order-detail/${modifyingOrder.id}`} className="rounded-lg border px-3 py-2 text-xs font-bold">Open Pipeline & History</a>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => handleSetModifiedOrderHold(false)}
-                    className="rounded-lg border px-3 py-2 text-xs font-bold">Active / Resume</button>
-                  <button type="button" onClick={() => handleSetModifiedOrderHold(true)}
-                    className="rounded-lg border px-3 py-2 text-xs font-bold">Hold Order</button>
+                <div data-order-edit-toolbar="true" className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => handleSetModifiedOrderHold(false)} disabled={!modifyingOrderIsOnHold || isOrderCancelled(modifyingOrder)}
+                    className="rounded-lg border px-3 py-2 text-xs font-bold disabled:opacity-50">Active / Resume</button>
+                  <button type="button" onClick={() => handleSetModifiedOrderHold(true)} disabled={modifyingOrderIsOnHold || isOrderCancelled(modifyingOrder)}
+                    className="rounded-lg border px-3 py-2 text-xs font-bold disabled:opacity-50">Hold Order</button>
                   <button type="button" onClick={() => window.print()}
                     className="rounded-lg border px-3 py-2 text-xs font-bold">Print Order</button>
-                  <button type="button" onClick={() => handleCancelOrder(modifyingOrder)}
-                    className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">Cancel Order</button>
+                  <button type="button" onClick={() => handleCancelOrder(modifyingOrder)} disabled={isOrderCancelled(modifyingOrder)}
+                    className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 disabled:opacity-50">Cancel Order</button>
                 </div>
+                {(modifyingOrder.orderAuditTrail || []).length > 0 && (
+                  <ol className="mt-2 space-y-1 border-t pt-2">
+                    {(modifyingOrder.orderAuditTrail || []).slice(-5).reverse().map(entry => (
+                      <li key={entry.id} className="text-[11px]">
+                        <strong>{entry.title}</strong> · <span>{entry.formattedDate || entry.timestamp}</span>
+                        <div className="opacity-75">{entry.description}</div>
+                      </li>
+                    ))}
+                  </ol>
+                )}
               </section>
 
               <section data-theme-surface-level="3" className="rounded-xl border p-3 space-y-2">
@@ -3794,7 +3834,7 @@ span className={`record-status-badge ${rep.status === 'active' ? 'record-status-
 
             </div>
 
-            <div data-theme-surface-level="3" className="p-3 sm:p-4 border-t flex justify-end gap-2 shrink-0">
+            <div data-order-edit-actions="true" data-theme-surface-level="3" className="p-3 sm:p-4 border-t flex justify-end gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setModifyingOrder(null)}
