@@ -406,8 +406,7 @@ export const AdminSettingsPage: React.FC = () => {
   };
 
   // Helper for PWA app icon file selection
-  const handlePwaIc
-onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePwaIconFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 8 * 1024 * 1024) {
