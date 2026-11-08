@@ -1380,3 +1380,40 @@ button[data-theme-button="primary"] { background: var(--theme-button-menu, #c998
   background-color: var(--theme-navigation-active, var(--theme-accent, #c79532)) !important;
   color: var(--theme-navigation-active-text, #171717) !important;
 }
+
+
+/* Print only the open order editor, with scroll containers expanded for a complete order copy. */
+@media print {
+  body * { visibility: hidden !important; }
+  [data-order-edit-modal="true"],
+  [data-order-edit-modal="true"] * { visibility: visible !important; }
+  [data-order-edit-modal="true"] {
+    position: absolute !important;
+    inset: 0 !important;
+    z-index: 99999 !important;
+    display: block !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    background: #fff !important;
+    color: #111 !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  [data-order-edit-modal="true"] > * {
+    max-height: none !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    color: #111 !important;
+  }
+  [data-order-edit-modal="true"] [data-order-edit-toolbar],
+  [data-order-edit-modal="true"] [data-order-edit-actions] {
+    display: none !important;
+  }
+  [data-order-edit-modal="true"] a { color: #111 !important; text-decoration: none !important; }
+  [data-order-edit-modal="true"] section { break-inside: avoid; }
+}
