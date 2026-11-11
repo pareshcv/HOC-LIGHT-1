@@ -2113,16 +2113,13 @@ html[data-theme-preset^="vista-"] #admin-layout [data-vista-profile-card="true"]
 }
 
 
-/* Vista Aero glass surfaces across themed cards and shared item matrices.
-   The overlay is translucent so existing surface and edited-order colors remain intact. */
-html[data-theme-preset^="vista-"] #root :is(div,section,article,li)[class*="rounded-"][class*="border"]:not([data-vista-no-glass]),
-html[data-theme-preset^="vista-"] #root :is(div,section,article,li)[data-theme-surface-level],
-html[data-theme-preset^="vista-"] #root [data-theme-order-matrix],
-html[data-theme-preset^="vista-"] #root [data-theme-metric]:is(div,article),
-html[data-theme-preset^="vista-"] #root [data-pipeline-stage-card] {
-  background-image:linear-gradient(180deg,rgb(255 255 255 / 31%) 0%,rgb(255 255 255 / 13%) 9%,rgb(255 255 255 / 4%) 22%,transparent 42%) !important;
-  box-shadow:inset 0 1px 0 rgb(255 255 255 / 80%),inset 0 0 0 1px color-mix(in srgb,var(--theme-surface-border-2,#b8cbdc) 45%,transparent),0 4px 11px color-mix(in srgb,var(--theme-shadow,#193a56) 18%,transparent) !important;
+/* Vista glass belongs only to the foreground order and product cards. */
+html[data-theme-preset^="vista-"] #root [id^="order-card-"],
+html[data-theme-preset^="vista-"] #root .featured-product-card {
+  background-image:linear-gradient(180deg,rgb(255 255 255 / 30%) 0%,rgb(255 255 255 / 12%) 12%,rgb(255 255 255 / 3%) 28%,transparent 48%) !important;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 78%),inset 0 0 0 1px color-mix(in srgb,var(--theme-surface-border-2,#b8cbdc) 42%,transparent),0 4px 11px color-mix(in srgb,var(--theme-shadow,#193a56) 18%,transparent) !important;
 }
+
 html[data-theme-preset^="vista-"] #root [data-theme-order-total-row] {
   box-shadow:inset 0 1px 0 rgb(255 255 255 / 58%),0 -2px 6px rgb(0 0 0 / 8%) !important;
 }
@@ -2157,24 +2154,32 @@ html[data-theme-preset^="vista-"] #root [data-accounting-stage-style="true"] [da
   box-shadow:inset 0 1px 0 rgb(255 255 255 / 90%),inset 0 4px 10px rgb(255 255 255 / 22%),inset 0 -2px 1px rgb(0 0 0 / 12%),0 4px 9px rgb(0 0 0 / 18%) !important;
 }
 
-/* Keep the product table's complete status and action controls inside their own columns. */
-html[data-theme-preset^="vista-"] [data-admin-product-catalogue-table] :is(th:nth-child(7),td:nth-child(7)) {
-  box-sizing:border-box;
-  width:112px;
-  min-width:112px;
+/* Keep the whole Admin Product Catalog table inside one horizontal scroller. */
+[data-admin-product-catalogue-scroll] {
+  width:100%;
+  max-width:100%;
+  overflow-x:auto;
+  overscroll-behavior-x:contain;
+  -webkit-overflow-scrolling:touch;
+}
+[data-admin-product-catalogue-table] {
+  width:max-content;
+  min-width:100%;
+  table-layout:auto !important;
+}
+[data-admin-product-catalogue-table] :is(th,td) { white-space:nowrap; }
+[data-admin-product-catalogue-table] :is(th:nth-child(2),td:nth-child(2)) { min-width:80px; }
+[data-admin-product-catalogue-table] td:nth-child(2) img,
+[data-admin-product-catalogue-table] td:nth-child(2) > button { display:block; flex-shrink:0; }
+[data-admin-product-catalogue-table] :is(th:nth-child(7),td:nth-child(7)) { min-width:112px; white-space:nowrap; }
+[data-admin-product-catalogue-table] :is(th[data-theme-product-actions],td[data-theme-product-actions]) {
+  min-width:132px;
   white-space:nowrap;
 }
-html[data-theme-preset^="vista-"] [data-admin-product-catalogue-table] :is(th[data-theme-product-actions],td[data-theme-product-actions]) {
-  box-sizing:border-box;
-  width:168px;
-  min-width:168px;
-  padding-right:calc(12px + 2mm) !important;
-  white-space:nowrap;
-}
-html[data-theme-preset^="vista-"] [data-admin-product-catalogue-table] td[data-theme-product-actions] > div {
+[data-admin-product-catalogue-table] td[data-theme-product-actions] > div {
   display:inline-flex !important;
   width:max-content;
-  max-width:100%;
+  max-width:none;
   align-items:center;
   justify-content:flex-end;
   gap:6px !important;
@@ -2192,6 +2197,31 @@ html[data-theme-preset^="vista-"] [data-admin-product-catalogue-table] td[data-t
   justify-content:center;
 }
 
+/* Vista order detail headers use a glossy strip with plain, readable text. */
+html[data-theme-preset^="vista-"] [data-vista-order-title-bar="true"] {
+  background-color:var(--theme-navigation,#17344b) !important;
+  background-image:linear-gradient(180deg,rgb(255 255 255 / 58%) 0%,rgb(255 255 255 / 28%) 12%,rgb(255 255 255 / 5%) 36%,transparent 58%),linear-gradient(180deg,var(--theme-button,#246fa5),var(--theme-navigation,#17344b)) !important;
+  color:var(--theme-navigation-text,#f7fbff) !important;
+  border-bottom-color:color-mix(in srgb,var(--theme-navigation,#17344b) 48%,#ffffff 52%) !important;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 88%),inset 0 4px 9px rgb(255 255 255 / 16%),0 2px 7px rgb(0 0 0 / 18%) !important;
+}
+html[data-theme-preset^="vista-"] [data-vista-order-title-bar="true"] :is(h3,p) {
+  color:var(--theme-navigation-text,#f7fbff) !important;
+  font-weight:500 !important;
+  text-shadow:none !important;
+}
+html[data-theme-preset^="vista-"] [data-vista-order-title-bar="true"] [data-vista-order-id="true"] {
+  display:inline-flex;
+  align-items:center;
+  max-width:100%;
+  padding:0.06em 0.34em;
+  border:1px solid color-mix(in srgb,var(--theme-navigation-text,#f7fbff) 52%,transparent);
+  border-radius:0.35em;
+  background-image:linear-gradient(180deg,rgb(255 255 255 / 58%),rgb(255 255 255 / 12%) 55%,transparent);
+  color:var(--theme-navigation-text,#f7fbff) !important;
+  overflow-wrap:anywhere;
+  text-shadow:none !important;
+}
 /* Title strips, not title lettering, carry the Aero glass highlight on every Vista dialog. */
 html[data-theme-preset^="vista-"] [role="dialog"] > :first-child:has(h1,h2,h3,[role="heading"]) {
   background-color:var(--theme-navigation,#17344b) !important;
@@ -2207,6 +2237,46 @@ html[data-theme-preset^="vista-"] [role="dialog"] > :first-child:has(h1,h2,h3,[r
 html[data-theme-preset^="vista-"] [role="dialog"] > :first-child:has(h1,h2,h3,[role="heading"]) :is(p,small) {
   color:color-mix(in srgb,var(--theme-navigation-text,#f7fbff) 78%,transparent) !important;
   text-shadow:none !important;
+}
+
+/* Vista keeps the configured semantic metric palette instead of Black Gold colors. */
+html[data-theme-preset^="vista-"] #root [data-theme-order-matrix] [data-theme-metric="order"] { --theme-metric-current-bg:var(--theme-metric-order-bg) !important; --theme-metric-current-text:var(--theme-metric-order-text) !important; --theme-metric-current-border:var(--theme-metric-order-border) !important; }
+html[data-theme-preset^="vista-"] #root [data-theme-order-matrix] [data-theme-metric="physical"] { --theme-metric-current-bg:var(--theme-metric-physical-bg) !important; --theme-metric-current-text:var(--theme-metric-physical-text) !important; --theme-metric-current-border:var(--theme-metric-physical-border) !important; }
+html[data-theme-preset^="vista-"] #root [data-theme-order-matrix] [data-theme-metric="produced"] { --theme-metric-current-bg:var(--theme-metric-produced-bg) !important; --theme-metric-current-text:var(--theme-metric-produced-text) !important; --theme-metric-current-border:var(--theme-metric-produced-border) !important; }
+html[data-theme-preset^="vista-"] #root [data-theme-order-matrix] [data-theme-metric="billed"] { --theme-metric-current-bg:var(--theme-metric-billed-bg) !important; --theme-metric-current-text:var(--theme-metric-billed-text) !important; --theme-metric-current-border:var(--theme-metric-billed-border) !important; }
+html[data-theme-preset^="vista-"] #root [data-theme-order-matrix] :is(th,td)[data-theme-metric] { background-image:none !important; }
+
+/* WhatsApp remains green; Vista adds only a glass highlight. */
+.admin-enquiry-whatsapp { background-color:#16834f !important; color:#ffffff !important; border:1px solid #0c6b40 !important; }
+.admin-enquiry-whatsapp:hover { background-color:#0f7044 !important; color:#ffffff !important; }
+html[data-theme-preset^="vista-"] .admin-enquiry-whatsapp {
+  background-image:linear-gradient(180deg,rgb(255 255 255 / 42%),rgb(255 255 255 / 13%) 30%,transparent 66%) !important;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 74%),inset 0 -1px 2px rgb(0 0 0 / 14%),0 2px 5px rgb(0 0 0 / 18%) !important;
+}
+
+/* Mobile nav buttons share the viewport evenly with no trailing bottom padding band. */
+#mobile-bottom-nav { justify-content:space-between !important; gap:0 !important; padding-inline:0 !important; padding-bottom:0 !important; }
+#mobile-bottom-nav > :is(button,a) { flex:1 1 0 !important; width:0; min-width:0; padding-inline:2px !important; text-align:center; }
+#mobile-bottom-nav > :is(button,a) > span { max-width:100%; line-height:1.1; white-space:normal; }
+
+/* Keep Vista quick-control labels legible when controls are disabled or pale. */
+html[data-theme-preset^="vista-"] [data-vista-quick-controls] [data-vista-quick-action] {
+  color:var(--theme-button-secondary-text,#172033) !important;
+  -webkit-text-fill-color:var(--theme-button-secondary-text,#172033) !important;
+}
+html[data-theme-preset^="vista-"] [data-vista-quick-controls] [data-vista-quick-action]:disabled {
+  color:var(--theme-button-secondary-text,#172033) !important;
+  -webkit-text-fill-color:var(--theme-button-secondary-text,#172033) !important;
+  opacity:.82 !important;
+}
+html[data-theme-preset^="vista-"] [data-vista-quick-surface="lock"] :is(span,label) {
+  color:var(--theme-surface-text-2,#172033) !important;
+  opacity:1 !important;
+}
+html[data-theme-preset^="vista-"] [data-vista-quick-controls] button:disabled:not([data-theme-button="danger"]):not([data-theme-button="delete"]) {
+  background-color:var(--theme-button-secondary,#e2e8f0) !important;
+  color:var(--theme-button-secondary-text,#172033) !important;
+  -webkit-text-fill-color:var(--theme-button-secondary-text,#172033) !important;
 }
 
 /* Universal Photo Viewer controls use Vista glass surfaces and matching readable icon colors. */
