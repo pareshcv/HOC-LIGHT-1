@@ -479,32 +479,15 @@ button, a, input, select, textarea {
 }
 
 
-/* Edited orders retain actor-specific semantic colors in every theme. */
+/* Edited-order markers only tint the card fill. Text, borders, and other card details
+   continue to use the same selected-theme rules as an unedited order. */
 [data-order-edit-actor="sales"] {
-  position:relative;
-  background-color:color-mix(in srgb,var(--theme-order-sales-border,#5EEAD4) 22%,var(--theme-surface-3,#242321) 78%) !important;
-  color:color-mix(in srgb,var(--theme-order-sales-border,#5EEAD4) 76%,#fff 24%) !important;
-  border-color:color-mix(in srgb,var(--theme-order-sales-border,#5EEAD4) 48%,var(--theme-surface-border-3,#4b463d)) !important;
-  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--theme-order-sales-border,#5EEAD4) 36%,transparent) !important;
+  position: relative;
+  background-color: color-mix(in srgb, var(--theme-order-sales-bg, #b6ded4) 30%, var(--theme-surface-3, #2c2a26) 70%) !important;
 }
 [data-order-edit-actor="admin"] {
-  position:relative;
-  background-color:color-mix(in srgb,var(--theme-order-admin-border,#93C5FD) 22%,var(--theme-surface-3,#242321) 78%) !important;
-  color:color-mix(in srgb,var(--theme-order-admin-border,#93C5FD) 76%,#fff 24%) !important;
-  border-color:color-mix(in srgb,var(--theme-order-admin-border,#93C5FD) 48%,var(--theme-surface-border-3,#4b463d)) !important;
-  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--theme-order-admin-border,#93C5FD) 36%,transparent) !important;
-}
-[data-order-edit-actor="normal"] {
-  background-color:var(--theme-order-normal-bg,var(--theme-surface-3,#F8FAFC));
-  color:var(--theme-order-normal-text,var(--theme-surface-text-3,#1F2937));
-  border-color:var(--theme-order-normal-border,var(--theme-surface-border-3,#CBD5E1));
-}
-
-/* Accounting edited orders use the actor-tinted fill without an outline. Factory, production and store-keeper cards retain the shared outline. */
-[data-accounting-dashboard="true"] [data-order-edit-actor="sales"],
-[data-accounting-dashboard="true"] [data-order-edit-actor="admin"] {
-  border:0 !important;
-  box-shadow:none !important;
+  position: relative;
+  background-color: color-mix(in srgb, var(--theme-order-admin-bg, #b9cde8) 30%, var(--theme-surface-3, #2c2a26) 70%) !important;
 }
 
 /* Dashboard cards share one theme-controlled border; nested surfaces still use their depth colors. */
@@ -1183,10 +1166,9 @@ button[data-theme-button="secondary"] {
 [data-theme-crm-order-tabs] button[aria-pressed="true"] { background: var(--theme-button-menu, #c9983e) !important; color: var(--theme-button-menu-text, #17130b) !important; border-color: var(--theme-button-menu, #c9983e) !important; }
 [data-theme-crm-order-tabs] button[aria-pressed="true"] [data-theme-tab-count] { background: color-mix(in srgb, var(--theme-button-menu, #c9983e) 70%, #111 30%) !important; color: var(--theme-button-menu-text, #17130b) !important; }
 
-/* Preserve Sales/Admin edited-order hues; a generic card rule used to erase them. */
-:where([id^="order-card-"],[data-order-id])[data-order-edit-actor="sales"] { background: var(--theme-order-sales-bg, #DDF4EF) !important; color: var(--theme-order-sales-text, #134E4A) !important; border-color: var(--theme-order-sales-border, #5EEAD4) !important; }
-:where([id^="order-card-"],[data-order-id])[data-order-edit-actor="admin"] { background: var(--theme-order-admin-bg, #E4EEFF) !important; color: var(--theme-order-admin-text, #1E3A8A) !important; border-color: var(--theme-order-admin-border, #93C5FD) !important; }
-[data-order-edit-actor="sales"] :is(h3,h4), [data-order-edit-actor="admin"] :is(h3,h4) { color: #111827 !important; }
+/* Keep edited-card fills distinct without overriding text, borders, or headings. */
+:where([id^="order-card-"],[data-order-id])[data-order-edit-actor="sales"] { background-color: var(--theme-order-sales-bg, #DDF4EF) !important; }
+:where([id^="order-card-"],[data-order-id])[data-order-edit-actor="admin"] { background-color: var(--theme-order-admin-bg, #E4EEFF) !important; }
 
 
 /* Accounting pipeline stage cards now sit directly on the section surface. */
@@ -1273,18 +1255,18 @@ button[data-theme-button="primary"] { background: var(--theme-button-menu, #c998
 [data-theme-recorded-instructions] button{background:var(--theme-surface-3,#2c2a26)!important}
 [data-theme-recorded-instructions] [class*=bg-amber-50],[data-theme-recorded-instructions] [class*=bg-white]{background:var(--theme-surface-4,#191816)!important;border-color:var(--theme-surface-border-4,#514c42)!important}
 
-/* Keep actor-colored order cards muted while retaining the green/sky-blue distinction. */
+/* Edited orders change only their fill; all content and card chrome retain theme colors. */
 [data-order-edit-actor="sales"] {
   background-color: color-mix(in srgb, var(--theme-order-sales-bg, #b6ded4) 30%, var(--theme-surface-3, #2c2a26) 70%) !important;
-  color: var(--theme-surface-text-3, #f1eee7) !important;
-  border-color: color-mix(in srgb, var(--theme-order-sales-border, #54a998) 55%, var(--theme-surface-border-3, #5b5548)) !important;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--theme-order-sales-border, #54a998) 42%, transparent) !important;
 }
 [data-order-edit-actor="admin"] {
   background-color: color-mix(in srgb, var(--theme-order-admin-bg, #b9cde8) 30%, var(--theme-surface-3, #2c2a26) 70%) !important;
-  color: var(--theme-surface-text-3, #f1eee7) !important;
-  border-color: color-mix(in srgb, var(--theme-order-admin-border, #6e9bd2) 55%, var(--theme-surface-border-3, #5b5548)) !important;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--theme-order-admin-border, #6e9bd2) 42%, transparent) !important;
+}
+
+/* Finish labels use dark-orange text on their fixed yellow badge surface. */
+[data-order-supply-type="finish"],
+[data-order-supply-type="finished"] {
+  color:#9a3412 !important;
 }
 /* Supply type badges retain their fixed semantic colors when card fills change. */
 [data-theme-pcb-journal-usage] { padding-inline: 8px !important; }
@@ -1601,3 +1583,8 @@ button[class*="from-amber-"],a[class*="from-amber-"] {
   color:#c2410c !important;
   border-color:#ea580c !important;
 }
+
+
+/* Final fixed Finish-badge foreground override: dark orange on yellow. */
+[data-order-supply-type="finish"],
+[data-order-supply-type="finished"] { color:#9a3412 !important; }
