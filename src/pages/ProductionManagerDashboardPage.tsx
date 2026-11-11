@@ -1214,7 +1214,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       {stockCheckOrder && (
         <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
           <div data-theme-surface-level="2" className="w-full max-w-lg max-h-[calc(100dvh-4.5rem)] sm:max-h-[calc(100dvh-1.5rem)] my-auto sm:my-0 rounded-2xl sm:rounded-3xl shadow-2xl border flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div data-theme-navigation data-vista-order-title-bar="true" className="p-3.5 sm:p-4 flex items-center justify-between border-b shrink-0">
+            <div data-theme-navigation className="p-3.5 sm:p-4 flex items-center justify-between border-b shrink-0">
               <div className="flex items-center gap-2">
                 <Boxes className="w-5 h-5 text-amber-400" />
                 <div>
@@ -2143,7 +2143,7 @@ const res = await fetch('/api/upload', {
         <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto">
           <div className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 my-auto sm:my-0 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             {/* Modal Header */}
-            <div data-theme-navigation className="p-3.5 sm:p-4 flex items-center justify-between border-b shrink-0">
+            <div data-theme-navigation data-vista-order-title-bar="true" className="p-3.5 sm:p-4 flex items-center justify-between border-b shrink-0">
               <div className="min-w-0 pr-2">
                 <div className="flex items-center gap-2 flex-wrap">
                   <FileText className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 shrink-0" />
