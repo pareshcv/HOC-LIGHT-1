@@ -1504,7 +1504,7 @@ button[data-theme-button="primary"] { background: var(--theme-button-menu, #c998
 
 /* Theme migration safety net for legacy color utility surfaces across public pages,
    dashboards and dialogs. Semantic accents remain tinted with the active theme. */
-:where([class*="bg-white"],[class*="bg-gray-50"],[class*="bg-gray-100"],[class*="bg-gray-200"],[class*="bg-slate-50"],[class*="bg-slate-100"],[class*="bg-slate-200"]):not([data-theme-surface-level]):not([data-theme-navigation]):not(button):not([data-theme-button]):not([data-theme-metric]):not([data-order-supply-type]) {
+:where([class*="bg-white"],[class*="bg-gray-50"],[class*="bg-gray-100"],[class*="bg-gray-200"],[class*="bg-slate-50"],[class*="bg-slate-100"],[class*="bg-slate-200"]):not([data-theme-surface-level]):not([data-theme-navigation]):not(button):not([data-theme-button]):not([data-theme-metric]):not([data-order-supply-type]):not([id^="order-card-"]):not([data-order-id]) {
   background-color:var(--theme-surface-3,#303030) !important;
   color:var(--theme-surface-text-3,#f5f5f5);
   border-color:var(--theme-surface-border-3,#57534a);
