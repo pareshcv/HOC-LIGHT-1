@@ -153,6 +153,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
             type="button"
             onClick={() => handleNavClick('profile_settings')}
             aria-label="Open admin profile and password settings"
+            data-vista-profile-card="true"
             className="m-3 md:m-2 w-[calc(100%-1.5rem)] md:w-[calc(100%-1rem)] rounded-xl border border-slate-800 bg-slate-900/90 p-3 text-left text-white hover:border-amber-500/70 hover:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 transition-colors"
           >
             <span className="flex items-center gap-3">
