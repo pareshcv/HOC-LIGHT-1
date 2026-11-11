@@ -1167,7 +1167,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
           <div className="bg-white w-full max-w-lg my-auto max-h-[calc(100dvh-4.5rem)] sm:max-h-[calc(100dvh-1.5rem)] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
             {/* Header */}
-            <div data-theme-navigation data-vista-order-title-bar="true" className="p-3.5 sm:p-4 flex items-center justify-between border-b shrink-0">
+            <div data-theme-navigation className="p-3.5 sm:p-4 flex items-center justify-between border-b shrink-0">
               <div className="flex items-center gap-2">
                 <Factory className="w-5 h-5 text-amber-400" />
                 <div>
