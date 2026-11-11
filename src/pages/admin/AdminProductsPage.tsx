@@ -640,7 +640,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
       {/* Products Table */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
         <div data-admin-product-catalogue-scroll className="overflow-x-auto">
-          <table data-admin-product-catalogue-table className="w-full text-left text-xs border-collapse">
+          <table data-admin-product-catalogue-table className="w-max min-w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-900 text-white font-bold text-[11px] uppercase tracking-wider">
                 <th className="py-3.5 px-4">Order</th>
