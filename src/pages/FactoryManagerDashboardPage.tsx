@@ -927,7 +927,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                     {order.piReviewRecommendedAt && <span className="px-2 py-1 bg-orange-50 text-orange-900 border border-orange-300 rounded-md">Review existing PI</span>}
                     {order.responsibleMemberName && <span className="px-2 py-1 bg-blue-50 text-blue-900 rounded-md">Responsible: {order.responsibleMemberName}</span>}
                     {order.productionReportedQty !== undefined && order.materialIssuedQty !== undefined && order.productionReportedQty !== order.materialIssuedQty && <span className="px-2 py-1 bg-rose-50 text-rose-900 rounded-md">Production variance {order.productionReportedQty - order.materialIssuedQty}</span>}
-                    {order.factoryStage === 'completed' && <span className="px-2 py-1 bg-indigo-50 text-indigo-900 rounded-md">Delivery: {order.deliveryStatus === 'DELIVERED' ? 'Delivered' : 'Not confirmed'}</span>}
+                    
                   </div>
                   {/* Pending Cancellation Warning Banner */}
                   {order.approvalPendingStatus === 'PENDING_CANCELLATION' && (
@@ -1188,7 +1188,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
           <div className="bg-white w-full max-w-lg my-auto max-h-[calc(100dvh-4.5rem)] sm:max-h-[calc(100dvh-1.5rem)] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
             {/* Header */}
-            <div className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+            <div data-theme-navigation className="p-3.5 sm:p-4 flex items-center justify-between border-b shrink-0">
               <div className="flex items-center gap-2">
                 <Factory className="w-5 h-5 text-amber-400" />
                 <div>
@@ -1320,10 +1320,10 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
       {/* MODAL 2: Full Order Inspector (Internally Scrollable & Mobile Optimized) */}
       {inspectingOrder && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 my-auto max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
+          <div data-theme-surface-level="2" className="w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border my-auto max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             {/* Modal Header */}
-            <div className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between shrink-0 border-b border-slate-800">
+            <div data-theme-navigation className="p-3.5 sm:p-4 flex items-center justify-between shrink-0 border-b">
               <div className="min-w-0 pr-2">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-bold text-sm text-white">Full Order Details: #{inspectingOrder.id}</h3>
@@ -1682,7 +1682,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
       {cancellingOrder && (
         <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
           <div className="bg-white w-full max-w-lg my-auto max-h-[calc(100dvh-4.5rem)] sm:max-h-[calc(100dvh-1.5rem)] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
-            <div className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+            <div data-theme-navigation className="p-3.5 sm:p-4 flex items-center justify-between border-b shrink-0">
               <div className="flex items-center gap-2">
                 <XCircle className="w-5 h-5 text-rose-500" />
                 <h3 className="font-bold text-sm">Cancel / Reject Order #{cancellingOrder.masterOrderId || cancellingOrder.id}</h3>
