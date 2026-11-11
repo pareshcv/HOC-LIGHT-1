@@ -102,7 +102,7 @@ export const ThemeController: React.FC = () => {
   const warning=!hasThemeAaContrast(effectiveTheme);
 
   return <section id="theme-controller" data-theme-surface-level="2" className="theme-controller rounded-xl border border-slate-300 bg-white p-3 text-slate-900 shadow-sm sm:p-4" aria-labelledby="theme-controller-title">
-    <h2 id="theme-controller-title" className="flex items-center justify-between gap-3 text-sm font-black">Theme Manager <span className="text-xs font-semibold text-slate-500">{activeTheme.name} · 20 business presets</span></h2>
+    <h2 id="theme-controller-title" className="flex items-center justify-between gap-3 text-sm font-black">Theme Manager <span className="text-xs font-semibold text-slate-500">{activeTheme.name} · {THEME_PRESETS.length} business presets</span></h2>
     <div className="mt-3 space-y-3">
       <div className="grid items-end gap-2 sm:grid-cols-[minmax(220px,1.4fr)_minmax(150px,1fr)_minmax(145px,1fr)_auto]">
         <div className="relative min-w-0">
