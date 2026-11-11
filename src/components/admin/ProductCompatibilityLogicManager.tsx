@@ -411,7 +411,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
         <button
           type="button"
           onClick={() => { setActiveTab('model_cct'); resetForm(); }}
-          aria-pressed={activeTab === 'model_cct'}
+          aria-pressed={activeTab === 'model_cct'} data-theme-logic-tab data-theme-selected={activeTab === 'model_cct' ? 'true' : 'false'}
           className={`px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${
             activeTab === 'model_cct'
               ? 'bg-slate-950 text-white font-extrabold shadow-sm'
@@ -426,7 +426,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
               {logicData.modelCctRules.length}
             </span>
           </div>
-          <p className={`text-[10px] mt-0.5 truncate ${activeTab === 'model_cct' ? 'text-slate-300' : 'text-slate-500'}`}>
+          <p className={`text-[10px] mt-0.5 truncate ${activeTab === 'model_cct' ? 'text-slate-950' : 'text-slate-500'}`}>
             Fixture Board Limits
           </p>
         </button>
@@ -434,7 +434,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
         <button
           type="button"
           onClick={() => { setActiveTab('model_driver'); resetForm(); }}
-          aria-pressed={activeTab === 'model_driver'}
+          aria-pressed={activeTab === 'model_driver'} data-theme-logic-tab data-theme-selected={activeTab === 'model_driver' ? 'true' : 'false'}
           className={`px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${
             activeTab === 'model_driver'
               ? 'bg-slate-950 text-white font-extrabold shadow-sm'
@@ -449,7 +449,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
               {logicData.modelDriverRules.length}
             </span>
           </div>
-          <p className={`text-[10px] mt-0.5 truncate ${activeTab === 'model_driver' ? 'text-slate-300' : 'text-slate-500'}`}>
+          <p className={`text-[10px] mt-0.5 truncate ${activeTab === 'model_driver' ? 'text-slate-950' : 'text-slate-500'}`}>
             Chassis Size & Brand Fit
           </p>
         </button>
@@ -457,7 +457,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
         <button
           type="button"
           onClick={() => { setActiveTab('wattage_cct'); resetForm(); }}
-          aria-pressed={activeTab === 'wattage_cct'}
+          aria-pressed={activeTab === 'wattage_cct'} data-theme-logic-tab data-theme-selected={activeTab === 'wattage_cct' ? 'true' : 'false'}
           className={`px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${
             activeTab === 'wattage_cct'
               ? 'bg-slate-950 text-white font-extrabold shadow-sm'
@@ -472,7 +472,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
               {logicData.wattageCctRules.length}
             </span>
           </div>
-          <p className={`text-[10px] mt-0.5 truncate ${activeTab === 'wattage_cct' ? 'text-slate-300' : 'text-slate-500'}`}>
+          <p className={`text-[10px] mt-0.5 truncate ${activeTab === 'wattage_cct' ? 'text-slate-950' : 'text-slate-500'}`}>
             Wattage Color Limits
           </p>
         </button>
@@ -480,7 +480,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
         <button
           type="button"
           onClick={() => { setActiveTab('cct_driver'); resetForm(); }}
-          aria-pressed={activeTab === 'cct_driver'}
+          aria-pressed={activeTab === 'cct_driver'} data-theme-logic-tab data-theme-selected={activeTab === 'cct_driver' ? 'true' : 'false'}
           className={`px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${
             activeTab === 'cct_driver'
               ? 'bg-slate-950 text-white font-extrabold shadow-sm'

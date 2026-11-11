@@ -179,11 +179,11 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                         {isRej ? <span className="text-slate-400 line-through">{formatQuantityUnit(ordQty, it.unit, ' ')}</span> : formatQuantityUnit(ordQty, it.unit, ' ')}
                       </td>
                       {showQuotedPrice && (
-                        <td className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-bold md:font-black text-xs md:text-base text-indigo-900 bg-indigo-50/50">
+                        <td data-theme-metric="pricing" className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-bold md:font-black text-xs md:text-base text-indigo-900 bg-indigo-50/50">
                           {it.quotedPrice !== undefined && it.quotedPrice !== null && it.quotedPrice !== '' && Number.isFinite(Number(it.quotedPrice)) ? `₹${it.quotedPrice}` : '—'}
                         </td>
                       )}
-                      {showApprovedPrices && (() => { const price = getApprovedPiLinePrice(approvedPi, it); return <><td className="px-3 text-right bg-indigo-50">{price ? `₹${price.unitPrice}` : 'Not recorded / changed item'}</td><td className="px-3 text-right bg-indigo-50">{price ? `₹${price.amount} / ${price.quantity}` : '—'}</td></>; })()}
+                      {showApprovedPrices && (() => { const price = getApprovedPiLinePrice(approvedPi, it); return <><td data-theme-metric="pricing" className="px-3 text-right bg-indigo-50">{price ? `₹${price.unitPrice}` : 'Not recorded / changed item'}</td><td data-theme-metric="pricing" className="px-3 text-right bg-indigo-50">{price ? `₹${price.amount} / ${price.quantity}` : '—'}</td></>; })()}
                       <td data-theme-metric="physical" className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-bold md:font-black text-xs md:text-base text-emerald-900 bg-emerald-50/40">
                         {isRej ? '0 pcs' : `${readyQty} pcs`}
                       </td>
@@ -206,14 +206,14 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
             </tbody>
             {/* Last Row: Column-wise Totals Summary */}
             <tfoot>
-              <tr data-theme-metric="total" className="font-bold border-t-2 sticky bottom-0 z-10 shadow-2xs whitespace-nowrap">
+              <tr data-theme-order-total-row className="font-bold border-t-2 sticky bottom-0 z-10 shadow-2xs whitespace-nowrap">
                 <td data-theme-order-total-label colSpan={selection ? 4 : 3} className="py-2.5 md:py-4 px-2.5 md:px-4 uppercase tracking-wider text-[11px] md:text-sm font-black">
                   Total Quantities Summary:
                 </td>
                 <td data-theme-metric="order" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base font-black">
                   {totalOrd} pcs
                 </td>
-                {showQuotedPrice && <td className="py-2.5 md:py-4 px-2 md:px-3 text-right text-[9px] md:text-xs font-semibold text-indigo-800 bg-indigo-50/50">Reference only</td>}
+                {showQuotedPrice && <td data-theme-metric="pricing" className="py-2.5 md:py-4 px-2 md:px-3 text-right text-[9px] md:text-xs font-semibold text-indigo-800 bg-indigo-50/50">Reference only</td>}
                 {showApprovedPrices && <td colSpan={2} className="px-3 text-right text-xs">Verified PI snapshot; excludes unrecorded charges</td>}
                 <td data-theme-metric="physical" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base font-black">
                   {totalReady} pcs

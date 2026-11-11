@@ -93,7 +93,7 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
                     {rejected && <span className="ml-2 rounded border border-rose-300 bg-rose-950 px-1.5 py-0.5 text-[12px] font-black uppercase text-rose-50">Rejected</span>}
                   </td>
                   <td className="whitespace-nowrap px-1.5 py-1.5 text-right font-mono font-bold text-slate-900">{item?.quantity ?? 0} {item?.unit || 'Pcs'}</td>
-                  <td className="whitespace-nowrap px-1.5 py-1.5 text-right font-mono font-bold text-indigo-800">
+                  <td data-theme-metric="pricing" className="whitespace-nowrap px-1.5 py-1.5 text-right font-mono font-bold text-indigo-800">
                     {item?.quotedPrice !== undefined && item?.quotedPrice !== null && item?.quotedPrice !== '' ? `₹${item.quotedPrice}` : '—'}
                   </td>
                 </tr>

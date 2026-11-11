@@ -859,8 +859,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                           {(() => {
                             const stage = ord.factoryStage || 'new_order';
                             const status = String(ord.orderStatus || 'pending').toUpperCase();
-                            const isOrderComplete = status === 'COMPLETED' || String(stage).toUpperCase() === 'COMPLETED' ||
-                              String(ord.deliveryStatus || '').toUpperCase() === 'DELIVERED';
+                            const isOrderComplete = status === 'COMPLETED' || String(stage).toUpperCase() === 'COMPLETED';
                             let activeStep = 0; // 0: Placed
                             if (isOrderComplete) activeStep = 4;
                             else if (status === 'DISPATCHED' || stage === 'dispatch' || stage === 'parcel_packed' || stage === 'packed') activeStep = 4;
@@ -921,15 +920,6 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                           </div>
                         </div>
 
-                        {/* F18: delivery confirmation is independent of completed dispatch. */}
-                        {(ord.orderStatus === 'completed' || ord.factoryStage === 'completed') && (
-                          <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-900">
-                            <strong>Delivery tracking:</strong>{' '}
-                            {ord.deliveryStatus === 'DELIVERED' ? 'Delivered — receipt confirmed' : 'Dispatched — receipt not yet confirmed'}
-                            {ord.deliveredAt && <span className="block mt-1 text-indigo-700">Confirmed: {new Date(ord.deliveredAt).toLocaleString('en-IN')}</span>}
-                            <p className="text-[11px] text-indigo-600 mt-1">Dispatch and physical delivery are tracked separately.</p>
-                          </div>
-                        )}
                         {/* Approved PI & Accounting Terms (if available) */}
                         {approvedPi && (
                           <div className="p-3 bg-blue-50/60 border border-blue-200 rounded-xl text-xs space-y-1.5">

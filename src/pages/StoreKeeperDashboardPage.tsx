@@ -1968,8 +1968,8 @@ const res = await fetch('/api/upload', {
                                 })}
                               </tbody>
                               <tfoot>
-                                <tr className="bg-slate-200/95 text-slate-950 font-bold border-t-2 border-amber-500 sticky bottom-0 z-10 shadow-2xs">
-                                  <td colSpan={3} className="p-3 uppercase tracking-wider text-[11px] text-slate-950 font-black">
+                                <tr data-theme-surface-level="3" className="font-bold border-t-2 border-amber-500 sticky bottom-0 z-10 shadow-2xs">
+                                  <td data-theme-order-total-label colSpan={3} className="p-3 uppercase tracking-wider text-[11px] font-black">
                                     Total Quantities Summary:
                                   </td>
                                   <td className="p-3 text-right font-mono text-xs text-slate-950 font-black">
