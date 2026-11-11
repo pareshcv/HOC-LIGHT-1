@@ -1631,6 +1631,9 @@ button[class*="from-amber-"],a[class*="from-amber-"] {
 #root [data-accounting-stage-style="true"] .pipeline-stage-card {
   border-color: transparent !important;
 }
+#root [data-accounting-stage-style="true"] .pipeline-stage-card[aria-pressed="true"] {
+  box-shadow: none !important;
+}
 #root [data-accounting-stage-style="true"] .pipeline-stage-card .pipeline-stage-count {
   display: inline-flex !important;
   width: fit-content !important;
