@@ -2119,9 +2119,6 @@ html[data-theme-preset^="vista-"] #root .featured-product-card {
   background-image:linear-gradient(180deg,rgb(255 255 255 / 30%) 0%,rgb(255 255 255 / 12%) 12%,rgb(255 255 255 / 3%) 28%,transparent 48%) !important;
   box-shadow:inset 0 1px 0 rgb(255 255 255 / 78%),inset 0 0 0 1px color-mix(in srgb,var(--theme-surface-border-2,#b8cbdc) 42%,transparent),0 4px 11px color-mix(in srgb,var(--theme-shadow,#193a56) 18%,transparent) !important;
 }
-html[data-theme-preset^="vista-"] #root [data-theme-surface-level]:not([id^="order-card-"]):not(.featured-product-card) {
-  background-image:none !important;
-}
 
 html[data-theme-preset^="vista-"] #root [data-theme-order-total-row] {
   box-shadow:inset 0 1px 0 rgb(255 255 255 / 58%),0 -2px 6px rgb(0 0 0 / 8%) !important;
@@ -2201,19 +2198,19 @@ html[data-theme-preset^="vista-"] [data-admin-product-catalogue-table] td[data-t
 }
 
 /* Vista order detail headers use a glossy strip with plain, readable text. */
-html[data-theme-preset^="vista-"] [data-theme-overlay="true"] [data-vista-order-title-bar="true"] {
+html[data-theme-preset^="vista-"] [data-vista-order-title-bar="true"] {
   background-color:var(--theme-navigation,#17344b) !important;
   background-image:linear-gradient(180deg,rgb(255 255 255 / 58%) 0%,rgb(255 255 255 / 28%) 12%,rgb(255 255 255 / 5%) 36%,transparent 58%),linear-gradient(180deg,var(--theme-button,#246fa5),var(--theme-navigation,#17344b)) !important;
   color:var(--theme-navigation-text,#f7fbff) !important;
   border-bottom-color:color-mix(in srgb,var(--theme-navigation,#17344b) 48%,#ffffff 52%) !important;
   box-shadow:inset 0 1px 0 rgb(255 255 255 / 88%),inset 0 4px 9px rgb(255 255 255 / 16%),0 2px 7px rgb(0 0 0 / 18%) !important;
 }
-html[data-theme-preset^="vista-"] [data-theme-overlay="true"] [data-vista-order-title-bar="true"] :is(h3,p) {
+html[data-theme-preset^="vista-"] [data-vista-order-title-bar="true"] :is(h3,p) {
   color:var(--theme-navigation-text,#f7fbff) !important;
   font-weight:500 !important;
   text-shadow:none !important;
 }
-html[data-theme-preset^="vista-"] [data-theme-overlay="true"] [data-vista-order-title-bar="true"] [data-vista-order-id="true"] {
+html[data-theme-preset^="vista-"] [data-vista-order-title-bar="true"] [data-vista-order-id="true"] {
   display:inline-flex;
   align-items:center;
   max-width:100%;
