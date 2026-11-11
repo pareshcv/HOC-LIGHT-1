@@ -1610,7 +1610,7 @@ button[class*="from-amber-"],a[class*="from-amber-"] {
 }
 
 /* Selected pipeline counts use the established dark-gold count pill with black text. */
-.pipeline-stage-card[aria-pressed="true"] .pipeline-stage-count,
+.pipeline-stage-card[aria-pressed="true"] .pipeline-stage-count-badge,
 [data-accounting-stage-style="true"] [data-pipeline-stage-card][aria-pressed="true"] .pipeline-stage-count,
 [role="tab"][aria-selected="true"] .pipeline-stage-tab-count {
   background-color: color-mix(in srgb, var(--theme-button-menu, #c9983e) 82%, #6b4300 18%) !important;
