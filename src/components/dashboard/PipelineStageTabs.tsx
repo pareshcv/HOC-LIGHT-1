@@ -100,7 +100,7 @@ export const PipelineStageTabs: React.FC<PipelineStageTabsProps> = ({
                 isActive
                   ? 'bg-amber-400 text-slate-950 font-black'
                   : 'bg-slate-100 text-slate-600'
-              }`}>
+              } pipeline-stage-tab-count`}>
                 {stage.count}
               </span>
             </button>
