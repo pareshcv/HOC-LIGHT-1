@@ -2269,6 +2269,15 @@ html[data-theme-preset^="vista-"] [data-vista-quick-controls] [data-vista-quick-
   -webkit-text-fill-color:var(--theme-button-secondary-text,#172033) !important;
   opacity:.82 !important;
 }
+html[data-theme-preset^="vista-"] [data-vista-quick-surface="lock"] :is(span,label) {
+  color:var(--theme-surface-text-2,#172033) !important;
+  opacity:1 !important;
+}
+html[data-theme-preset^="vista-"] [data-vista-quick-controls] button:disabled:not([data-theme-button="danger"]):not([data-theme-button="delete"]) {
+  background-color:var(--theme-button-secondary,#e2e8f0) !important;
+  color:var(--theme-button-secondary-text,#172033) !important;
+  -webkit-text-fill-color:var(--theme-button-secondary-text,#172033) !important;
+}
 
 /* Universal Photo Viewer controls use Vista glass surfaces and matching readable icon colors. */
 html[data-theme-preset^="vista-"] #universal-gallery-viewer > div:first-child {
