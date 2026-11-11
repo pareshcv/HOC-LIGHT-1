@@ -1159,11 +1159,11 @@ button[data-theme-button="secondary"] {
 }
 
 
-/* Screenshot fixes: keep shared order metrics distinct while using theme-readable text. */
-[data-theme-order-matrix] [data-theme-metric="order"] { --theme-metric-current-bg: color-mix(in srgb, var(--theme-surface-2, #e2e8f0) 78%, #3b82f6 22%); --theme-metric-current-text: var(--theme-surface-text-2, #172033); --theme-metric-current-border: color-mix(in srgb, var(--theme-surface-border-2, #cbd5e1) 70%, #3b82f6 30%); }
-[data-theme-order-matrix] [data-theme-metric="physical"] { --theme-metric-current-bg: color-mix(in srgb, var(--theme-surface-2, #e2e8f0) 78%, #10b981 22%); --theme-metric-current-text: var(--theme-surface-text-2, #172033); --theme-metric-current-border: color-mix(in srgb, var(--theme-surface-border-2, #cbd5e1) 70%, #10b981 30%); }
-[data-theme-order-matrix] [data-theme-metric="produced"] { --theme-metric-current-bg: color-mix(in srgb, var(--theme-surface-2, #e2e8f0) 78%, #8b5cf6 22%); --theme-metric-current-text: var(--theme-surface-text-2, #172033); --theme-metric-current-border: color-mix(in srgb, var(--theme-surface-border-2, #cbd5e1) 70%, #8b5cf6 30%); }
-[data-theme-order-matrix] [data-theme-metric="billed"] { --theme-metric-current-bg: color-mix(in srgb, var(--theme-surface-2, #e2e8f0) 78%, #06b6d4 22%); --theme-metric-current-text: var(--theme-surface-text-2, #172033); --theme-metric-current-border: color-mix(in srgb, var(--theme-surface-border-2, #cbd5e1) 70%, #06b6d4 30%); }
+/* Fixed shared-order-matrix palette: column colors stay identical across themes. */
+[data-theme-order-matrix] [data-theme-metric="order"] { --theme-metric-current-bg: color-mix(in srgb, #1F1E1B 78%, #3b82f6 22%); --theme-metric-current-text: #F4F1E8; --theme-metric-current-border: color-mix(in srgb, #4A463B 70%, #3b82f6 30%); }
+[data-theme-order-matrix] [data-theme-metric="physical"] { --theme-metric-current-bg: color-mix(in srgb, #1F1E1B 78%, #10b981 22%); --theme-metric-current-text: #F4F1E8; --theme-metric-current-border: color-mix(in srgb, #4A463B 70%, #10b981 30%); }
+[data-theme-order-matrix] [data-theme-metric="produced"] { --theme-metric-current-bg: color-mix(in srgb, #1F1E1B 78%, #8b5cf6 22%); --theme-metric-current-text: #F4F1E8; --theme-metric-current-border: color-mix(in srgb, #4A463B 70%, #8b5cf6 30%); }
+[data-theme-order-matrix] [data-theme-metric="billed"] { --theme-metric-current-bg: color-mix(in srgb, #1F1E1B 78%, #06b6d4 22%); --theme-metric-current-text: #F4F1E8; --theme-metric-current-border: color-mix(in srgb, #4A463B 70%, #06b6d4 30%); }
 [data-theme-order-matrix] thead th[data-theme-metric], [data-theme-order-matrix] tbody td[data-theme-metric], [data-theme-order-matrix] tfoot td[data-theme-metric] { background-color: var(--theme-metric-current-bg) !important; color: var(--theme-metric-current-text) !important; border-color: var(--theme-metric-current-border) !important; }
 [data-theme-order-matrix] tfoot tr[data-theme-metric="total"] { background: var(--theme-surface-3, #cbd5e1) !important; }
 [data-theme-order-matrix] tfoot td[data-theme-metric="order"], [data-theme-order-matrix] tfoot td[data-theme-metric="physical"], [data-theme-order-matrix] tfoot td[data-theme-metric="produced"], [data-theme-order-matrix] tfoot td[data-theme-metric="billed"] { background-color: var(--theme-metric-current-bg) !important; }
@@ -1187,7 +1187,7 @@ button[data-theme-button="secondary"] {
 :where([id^="order-card-"],[data-order-id])[data-order-edit-actor="sales"] { background: var(--theme-order-sales-bg, #DDF4EF) !important; color: var(--theme-order-sales-text, #134E4A) !important; border-color: var(--theme-order-sales-border, #5EEAD4) !important; }
 :where([id^="order-card-"],[data-order-id])[data-order-edit-actor="admin"] { background: var(--theme-order-admin-bg, #E4EEFF) !important; color: var(--theme-order-admin-text, #1E3A8A) !important; border-color: var(--theme-order-admin-border, #93C5FD) !important; }
 [data-order-edit-actor="sales"] :is(h3,h4), [data-order-edit-actor="admin"] :is(h3,h4) { color: #111827 !important; }
-[data-order-edit-actor="sales"] [data-order-supply-type], [data-order-edit-actor="admin"] [data-order-supply-type] { color: #713f12 !important; }
+
 
 /* Accounting pipeline stage cards now sit directly on the section surface. */
 [data-accounting-stage-style="true"] { background: transparent !important; border: 0 !important; box-shadow: none !important; }
@@ -1236,7 +1236,7 @@ button[data-theme-button="primary"] { background: var(--theme-button-menu, #c998
 [data-theme-variant-matrix] tbody tr[aria-selected="true"], [data-theme-variant-matrix] tbody tr:focus-within { background: color-mix(in srgb, var(--theme-button-menu, #c9983e) 22%, var(--theme-surface-2, #111827)) !important; }
 
 [data-theme-logic-tabs] button[aria-pressed="true"] { background: var(--theme-button-menu, #c9983e) !important; color: var(--theme-button-menu-text, #17130b) !important; border-color: var(--theme-button-menu, #c9983e) !important; }
-[data-theme-logic-tabs] button[aria-pressed="true"] p { color: color-mix(in srgb, var(--theme-button-menu-text, #17130b) 76%, transparent) !important; }
+[data-theme-logic-tabs] button[aria-pressed="true"] p { color: var(--theme-button-menu-text, #17130b) !important; }
 [data-theme-logic-tabs] button[aria-pressed="false"] { background: var(--theme-surface-3, #111827) !important; color: var(--theme-surface-text-3, #f8fafc) !important; border-color: var(--theme-surface-border-3, #374151) !important; }
 [data-theme-logic-tabs] button[aria-pressed="false"] p { color: var(--theme-surface-muted-3, #64748b) !important; }
 
@@ -1286,10 +1286,7 @@ button[data-theme-button="primary"] { background: var(--theme-button-menu, #c998
   border-color: color-mix(in srgb, var(--theme-order-admin-border, #6e9bd2) 55%, var(--theme-surface-border-3, #5b5548)) !important;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--theme-order-admin-border, #6e9bd2) 42%, transparent) !important;
 }
-/* Supply type badges use consistent, legible theme colors in every order state. */
-[data-order-supply-type="finish"] { background-color: color-mix(in srgb, var(--theme-button-menu, #c9a64e) 25%, var(--theme-surface-3, #2c2a26)) !important; color: var(--theme-button-menu-text, #17130b) !important; border-color: var(--theme-button-menu, #c9a64e) !important; }
-[data-order-supply-type="skd"] { background-color: color-mix(in srgb, #60a5fa 24%, var(--theme-surface-3, #2c2a26)) !important; color: var(--theme-surface-text-3, #f1eee7) !important; border-color: color-mix(in srgb, #60a5fa 55%, var(--theme-surface-border-3, #5b5548)) !important; }
-[data-order-supply-type="housing"] { background-color: color-mix(in srgb, #c084fc 22%, var(--theme-surface-3, #2c2a26)) !important; color: var(--theme-surface-text-3, #f1eee7) !important; border-color: color-mix(in srgb, #c084fc 55%, var(--theme-surface-border-3, #5b5548)) !important; }
+/* Supply type badges retain their fixed semantic colors when card fills change. */
 [data-theme-pcb-journal-usage] { padding-inline: 8px !important; }
 [data-theme-pcb-journal-table] { margin-inline: 2px; width: calc(100% - 4px) !important; }
 [data-theme-pcb-journal-table] th:first-child,[data-theme-pcb-journal-table] td:first-child { padding-left: 8px !important; }
@@ -1416,4 +1413,85 @@ button[data-theme-button="primary"] { background: var(--theme-button-menu, #c998
   }
   [data-order-edit-modal="true"] a { color: #111 !important; text-decoration: none !important; }
   [data-order-edit-modal="true"] section { break-inside: avoid; }
+}
+
+
+/* Screenshot audit: theme aware popup content, party picker and shared item summary label.
+   Metric and pricing columns inside OrderItemMatrixTable intentionally retain fixed colors. */
+#root :is([class*="bg-slate-950"][class*="border-b"], [class*="bg-slate-900"][class*="border-b"]) {
+  background: var(--theme-navigation, #101820) !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  border-color: color-mix(in srgb, var(--theme-navigation, #101820) 72%, var(--theme-accent, #c79532)) !important;
+}
+#root :is([class*="bg-slate-950"][class*="border-b"], [class*="bg-slate-900"][class*="border-b"]) :is(h1,h2,h3,h4,.text-white,.text-slate-300,.text-slate-400,.text-slate-500,.text-slate-600,.text-slate-700) {
+  color: var(--theme-navigation-text, #f8fafc) !important;
+}
+[data-theme-order-id-badge] {
+  background: color-mix(in srgb, var(--theme-button-menu, #c9983e) 22%, var(--theme-surface-3, #242321)) !important;
+  color: var(--theme-button-menu-text, #17130b) !important;
+  border-color: var(--theme-button-menu, #c9983e) !important;
+}
+[data-theme-order-total-label] {
+  background: var(--theme-surface-3, #303030) !important;
+  color: var(--theme-surface-text-3, #f5f5f5) !important;
+}
+[data-theme-production-summary],
+[data-theme-production-tracking] {
+  background: var(--theme-surface-3, #303030) !important;
+  color: var(--theme-surface-text-3, #f5f5f5) !important;
+  border-color: var(--theme-surface-border-3, #57534a) !important;
+}
+[data-theme-production-summary] :is(span, p, strong, label, div),
+[data-theme-production-tracking] :is(span, p, strong, label, div) {
+  color: var(--theme-surface-text-3, #f5f5f5) !important;
+}
+[data-theme-production-summary] [data-theme-production-helper] {
+  color: var(--theme-surface-muted-3, #c8c3b8) !important;
+}
+[data-theme-production-input] {
+  background: var(--theme-input, #1d1d1d) !important;
+  color: var(--theme-input-text, #f5f5f5) !important;
+  border-color: var(--theme-input-border, #5e5b53) !important;
+}
+[data-theme-customer-party-picker] {
+  color: var(--theme-surface-text-3, #f5f5f5) !important;
+}
+[data-theme-customer-party-picker] input {
+  background: var(--theme-input, #1d1d1d) !important;
+  color: var(--theme-input-text, #f5f5f5) !important;
+  border-color: var(--theme-input-border, #5e5b53) !important;
+}
+[data-theme-customer-party-picker] [role="listbox"] {
+  background: var(--theme-surface-3, #303030) !important;
+  color: var(--theme-surface-text-3, #f5f5f5) !important;
+  border-color: var(--theme-surface-border-3, #57534a) !important;
+}
+[data-theme-customer-party-picker] [role="option"] {
+  color: var(--theme-surface-text-3, #f5f5f5) !important;
+}
+[data-theme-customer-party-picker] [role="option"]:hover,
+[data-theme-customer-party-picker] [role="option"][aria-selected="true"] {
+  background: var(--theme-dropdown-hover, var(--theme-button-menu, #c9983e)) !important;
+  color: var(--theme-dropdown-hover-text, var(--theme-button-menu-text, #17130b)) !important;
+}
+[data-theme-share-options] {
+  background: var(--theme-surface-3, #303030) !important;
+  color: var(--theme-surface-text-3, #f5f5f5) !important;
+  border-color: var(--theme-surface-border-3, #57534a) !important;
+}
+[data-theme-share-options] :is(label, span, p) {
+  color: var(--theme-surface-text-3, #f5f5f5) !important;
+}
+[data-theme-order-edit-items] {
+  color: var(--theme-surface-text-2, #f5f5f5) !important;
+}
+[data-theme-order-edit-items] :is(h4, .order-edit-row-number) {
+  color: var(--theme-heading, var(--theme-surface-text-2, #f5f5f5)) !important;
+}
+[data-theme-order-edit-items] input:not([type="checkbox"]),
+[data-theme-order-edit-items] select,
+[data-theme-order-edit-items] textarea {
+  background: var(--theme-input, #1d1d1d) !important;
+  color: var(--theme-input-text, #f5f5f5) !important;
+  border-color: var(--theme-input-border, #5e5b53) !important;
 }

@@ -1212,9 +1212,9 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
           MODAL 1: Ready Stock Check & Manufacturing Qty Submission
           ======================================================== */}
       {stockCheckOrder && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white w-full max-w-lg max-h-[calc(100dvh-4.5rem)] sm:max-h-[calc(100dvh-1.5rem)] my-auto sm:my-0 rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+        <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
+          <div data-theme-surface-level="2" className="w-full max-w-lg max-h-[calc(100dvh-4.5rem)] sm:max-h-[calc(100dvh-1.5rem)] my-auto sm:my-0 rounded-2xl sm:rounded-3xl shadow-2xl border flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div data-theme-navigation className="p-3.5 sm:p-4 flex items-center justify-between border-b shrink-0">
               <div className="flex items-center gap-2">
                 <Boxes className="w-5 h-5 text-amber-400" />
                 <div>
@@ -1435,11 +1435,11 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
               )}
             </div>
 
-            <div className="p-3 sm:p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2 shrink-0">
+            <div data-theme-surface-level="3" className="p-3 sm:p-4 border-t flex items-center justify-end gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setStockCheckOrder(null)}
-                className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer"
+                data-theme-button="secondary" className="px-4 py-2 text-xs font-bold rounded-xl cursor-pointer"
               >
                 Cancel
               </button>
@@ -1468,9 +1468,9 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
           MODAL 2: Accept Material from Store Keeper
           ======================================================== */}
       {acceptingMaterialOrder && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white w-full max-w-lg max-h-[calc(100dvh-4.5rem)] sm:max-h-[calc(100dvh-1.5rem)] my-auto sm:my-0 rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+        <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
+          <div data-theme-surface-level="2" className="w-full max-w-lg max-h-[calc(100dvh-4.5rem)] sm:max-h-[calc(100dvh-1.5rem)] my-auto sm:my-0 rounded-2xl sm:rounded-3xl shadow-2xl border flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div data-theme-navigation className="p-3.5 sm:p-4 flex items-center justify-between border-b shrink-0">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-5 h-5 text-cyan-400" />
                 <div>
@@ -1554,11 +1554,11 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
               </div>
             </div>
 
-            <div className="p-3 sm:p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2 shrink-0">
+            <div data-theme-surface-level="3" className="p-3 sm:p-4 border-t flex items-center justify-end gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setAcceptingMaterialOrder(null)}
-                className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer"
+                data-theme-button="secondary" className="px-4 py-2 text-xs font-bold rounded-xl cursor-pointer"
               >
                 Cancel
               </button>
@@ -1579,9 +1579,9 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
           MODAL 3: Complete Production (Moves to QC & Queues for Billing)
           ======================================================== */}
       {completingOrder && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white w-full max-w-lg max-h-[calc(100dvh-4.5rem)] sm:max-h-[calc(100dvh-1.5rem)] my-auto sm:my-0 rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+        <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
+          <div data-theme-surface-level="2" className="w-full max-w-lg max-h-[calc(100dvh-4.5rem)] sm:max-h-[calc(100dvh-1.5rem)] my-auto sm:my-0 rounded-2xl sm:rounded-3xl shadow-2xl border flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div data-theme-navigation className="p-3.5 sm:p-4 flex items-center justify-between border-b shrink-0">
               <div className="flex items-center gap-2">
                 <Wrench className="w-5 h-5 text-blue-400" />
                 <div>
@@ -1598,12 +1598,12 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
             </div>
 
             <div className="p-3.5 sm:p-5 space-y-4 overflow-y-auto min-h-0 flex-1 overscroll-contain">
-              <div className="bg-blue-50 p-3 rounded-2xl border border-blue-200/80 text-xs space-y-1">
-                <div className="flex justify-between font-bold text-blue-900">
+              <div data-theme-production-summary className="p-3 rounded-2xl border text-xs space-y-1">
+                <div className="flex justify-between font-bold">
                   <span>Ready Stock:</span>
                   <span>{completingOrder.readyStockQty || 0} units</span>
                 </div>
-                <div className="flex justify-between font-bold text-blue-900">
+                <div className="flex justify-between font-bold">
                   <span>Planned Mfg Deficit:</span>
                   <span>{completingOrder.toManufactureQty || completingOrder.totalOrderedQty || 100} units</span>
                 </div>
@@ -1618,9 +1618,9 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                   min="1"
                   value={producedQuantityInput}
                   onChange={e => setProducedQuantityInput(e.target.value)}
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl font-bold text-blue-900"
+                  data-theme-production-input className="w-full px-3 py-2 text-sm border rounded-xl font-bold"
                 />
-                <p className="text-[11px] text-blue-900 mt-2">Issued: {completingOrder.materialIssuedQty ?? 'N/A'} · Reported: {producedQuantityInput || '0'} · Variance: {Number(producedQuantityInput || 0) - Number(completingOrder.materialIssuedQty || 0)} units. QC will review differences. Existing billing / Stock JV calculations remain unchanged.</p>
+                <p data-theme-production-helper className="text-[11px] mt-2">Issued: {completingOrder.materialIssuedQty ?? 'N/A'} · Reported: {producedQuantityInput || '0'} · Variance: {Number(producedQuantityInput || 0) - Number(completingOrder.materialIssuedQty || 0)} units. QC will review differences. Existing billing / Stock JV calculations remain unchanged.</p>
               </div>
 
               <div>
@@ -1632,16 +1632,16 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                   value={completeNotes}
                   onChange={(e) => setCompleteNotes(e.target.value)}
                   placeholder="e.g. Wiring completed and initial burn-in test successful"
-                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500 text-slate-800"
+                  data-theme-production-input className="w-full px-3 py-2 text-xs border rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500"
                 />
               </div>
             </div>
 
-            <div className="p-3 sm:p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2 shrink-0">
+            <div data-theme-surface-level="3" className="p-3 sm:p-4 border-t flex items-center justify-end gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setCompletingOrder(null)}
-                className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer"
+                data-theme-button="secondary" className="px-4 py-2 text-xs font-bold rounded-xl cursor-pointer"
               >
                 Cancel
               </button>
@@ -1649,7 +1649,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 type="button"
                 onClick={handleConfirmCompleteProduction}
                 disabled={submittingComplete}
-                className="px-5 py-2.5 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-xl shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                data-theme-button="primary" className="px-5 py-2.5 text-xs font-bold rounded-xl shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
               >
                 {submittingComplete ? 'Completing...' : 'Complete Production → Send to QC'}
               </button>
@@ -1662,9 +1662,9 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
           MODAL 4: Technical 4-Point QC Modal
           ======================================================== */}
       {qcOrder && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white w-full max-w-lg max-h-[calc(100dvh-4.5rem)] sm:max-h-[calc(100dvh-1.5rem)] my-auto sm:my-0 rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+        <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
+          <div data-theme-surface-level="2" className="w-full max-w-lg max-h-[calc(100dvh-4.5rem)] sm:max-h-[calc(100dvh-1.5rem)] my-auto sm:my-0 rounded-2xl sm:rounded-3xl shadow-2xl border flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div data-theme-navigation className="p-3.5 sm:p-4 flex items-center justify-between border-b shrink-0">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-indigo-400" />
                 <div>
@@ -1813,7 +1813,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
           MODAL 6: Dispatch Dual Photos (Multiple Parcel Photos + Single Bilty)
           ======================================================== */}
       {dispatchOrder && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
+        <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
           <div className="bg-white w-full max-w-xl my-auto rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col">
             <div className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-2">
@@ -2110,7 +2110,7 @@ const res = await fetch('/api/upload', {
               </div>
             </div>
 
-            <div className="p-3 sm:p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2 shrink-0">
+            <div data-theme-surface-level="3" className="p-3 sm:p-4 border-t flex items-center justify-end gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -2119,7 +2119,7 @@ const res = await fetch('/api/upload', {
                   setLrNumber('');
                   setIsLocalDelivery(false);
                 }}
-                className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer"
+                data-theme-button="secondary" className="px-4 py-2 text-xs font-bold rounded-xl cursor-pointer"
               >
                 Cancel
               </button>
@@ -2143,7 +2143,7 @@ const res = await fetch('/api/upload', {
         <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto">
           <div className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 my-auto sm:my-0 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             {/* Modal Header */}
-            <div className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+            <div data-theme-navigation className="p-3.5 sm:p-4 flex items-center justify-between border-b shrink-0">
               <div className="min-w-0 pr-2">
                 <div className="flex items-center gap-2 flex-wrap">
                   <FileText className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 shrink-0" />
@@ -2335,20 +2335,20 @@ const res = await fetch('/api/upload', {
                 const deliverableTotal = calculateOrderDeliverableQty(inspectingOrder);
 
                 return (
-                  <div className="p-3 bg-amber-500/10 rounded-2xl border border-amber-500/30 text-xs">
-                    <span className="font-bold text-amber-950 block mb-1">Production Tracking Summary</span>
+                  <div data-theme-production-tracking className="p-3 rounded-2xl border text-xs">
+                    <span className="font-bold block mb-1">Production Tracking Summary</span>
                     <div className="grid grid-cols-3 gap-2 text-center pt-1 font-mono">
-                      <div className="bg-white p-2 rounded-xl border border-amber-200">
-                        <span className="block text-[9px] text-slate-400 font-sans">Ready Stock</span>
-                        <strong className="text-blue-700 text-sm">{readyQty}</strong>
+                      <div data-theme-surface-level="4" className="p-2 rounded-xl border">
+                        <span className="block text-[9px] font-sans">Ready Stock</span>
+                        <strong className="text-sm">{readyQty}</strong>
                       </div>
-                      <div className="bg-white p-2 rounded-xl border border-amber-200">
-                        <span className="block text-[9px] text-slate-400 font-sans">Manufacturing</span>
-                        <strong className="text-orange-700 text-sm">{mfgQty}</strong>
+                      <div data-theme-surface-level="4" className="p-2 rounded-xl border">
+                        <span className="block text-[9px] font-sans">Manufacturing</span>
+                        <strong className="text-sm">{mfgQty}</strong>
                       </div>
-                      <div className="bg-white p-2 rounded-xl border border-amber-200">
-                        <span className="block text-[9px] text-slate-400 font-sans">Total Deliverable</span>
-                        <strong className="text-amber-950 text-sm">{deliverableTotal}</strong>
+                      <div data-theme-surface-level="4" className="p-2 rounded-xl border">
+                        <span className="block text-[9px] font-sans">Total Deliverable</span>
+                        <strong className="text-sm">{deliverableTotal}</strong>
                       </div>
                     </div>
                   </div>

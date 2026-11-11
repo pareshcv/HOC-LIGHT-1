@@ -54,7 +54,7 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
   const inverseText = contrastColor(theme.primary, '172E4D');
   const pageSize: [number, number] = [595.28, 841.89];
   const left = 36;
-  const widths = [48, 38, 92, 62, 62, 104, 60, 57];
+  const widths = [48, 52, 88, 58, 58, 98, 58, 63];
   const headers = ['Date', 'Time', 'Shop / Party', 'Contact', 'Mobile', 'Activity / Product', 'Status', 'Amount (Rs.)'];
   let page: PDFPage;
   let y: number;

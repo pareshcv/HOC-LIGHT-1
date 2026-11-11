@@ -62,13 +62,13 @@ export const ProformaInvoiceMatrixView: React.FC<ProformaInvoiceMatrixViewProps>
   const activePieces = activeItems.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0);
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden text-xs">
+    <div data-theme-surface-level="2" className="rounded-2xl border shadow-xs overflow-hidden text-xs">
       {/* Clean Client, Metadata & Deliverables Header (No redundant dark inner banner) */}
-      <div className="p-3.5 sm:p-4 bg-slate-50/90 border-b border-slate-200/80 space-y-3">
+      <div data-theme-surface-level="3" className="p-3.5 sm:p-4 border-b space-y-3">
         {/* Top summary strip: Order Ref & Status Badge */}
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200/60">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-extrabold font-mono text-xs sm:text-sm bg-amber-500/15 text-amber-900 border border-amber-400/40 px-3 py-1 rounded-xl shadow-2xs">
+            <span data-theme-order-id-badge className="font-extrabold font-mono text-xs sm:text-sm border px-3 py-1 rounded-xl shadow-2xs">
               #{referenceId}
             </span>
             {statusBadge && (

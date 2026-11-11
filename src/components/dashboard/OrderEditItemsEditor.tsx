@@ -8,6 +8,8 @@ type Props = {
   showPriceFields: boolean;
   onShowPriceFieldsChange: (show: boolean) => void;
   title?: string;
+  showPriceToggle?: boolean;
+  showSummary?: boolean;
 };
 
 const DEFAULT_UNITS = ['Pcs', 'PCS', 'Mtrs', 'Kgs', 'Ft', 'Gms', 'Sets', 'Kits', 'Boxes', 'Rolls'];
@@ -34,7 +36,7 @@ const lineDescriptionOf = (item: any): string => {
 };
 
 export const OrderEditItemsEditor: React.FC<Props> = ({
-  items, onItemsChange, showPriceFields, onShowPriceFieldsChange, title = 'Order Line Items'
+  items, onItemsChange, showPriceFields, onShowPriceFieldsChange, title = 'Order Line Items', showPriceToggle = true, showSummary = true
 }) => {
   const update = (index: number, patch: Record<string, unknown>) => {
     onItemsChange(previous => previous.map((item, row) => row === index ? { ...item, ...patch } : item));
@@ -94,11 +96,11 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
   }, 0);
 
   return (
-    <section className="w-full min-w-0 space-y-2">
+    <section data-theme-order-edit-items className="w-full min-w-0 space-y-2">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <h4 className="font-extrabold text-xs text-slate-800 uppercase tracking-wide">{title} ({items.length})</h4>
         <div className="flex items-center gap-2">
-          <label className="inline-flex items-center gap-1.5 cursor-pointer bg-slate-100 hover:bg-slate-200 px-2.5 py-1.5 rounded-lg border border-slate-300 text-[11px] font-bold text-slate-800 select-none">
+          {showPriceToggle && <label className="inline-flex items-center gap-1.5 cursor-pointer bg-slate-100 hover:bg-slate-200 px-2.5 py-1.5 rounded-lg border border-slate-300 text-[11px] font-bold text-slate-800 select-none">
             <input
               type="checkbox"
               checked={showPriceFields}
@@ -106,7 +108,7 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
               className="w-4 h-4 accent-amber-600 cursor-pointer"
             />
             <span>Add / Edit Price</span>
-          </label>
+          </label>}
           <button type="button" onClick={addRow} className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 rounded-lg text-[11px] font-bold">
             <Plus className="w-3.5 h-3.5" /> Add More Item
           </button>
@@ -205,11 +207,11 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
           {items.length === 0 && <p className="p-4 text-center text-xs text-slate-500">No order lines yet. Add a row to continue.</p>}
         </div>
       </div>
-      <div data-theme-surface-level="3" className="grid grid-cols-2 sm:grid-cols-3 gap-2 rounded-xl border p-2.5 text-xs">
+      {showSummary && <div data-theme-surface-level="3" className="grid grid-cols-2 sm:grid-cols-3 gap-2 rounded-xl border p-2.5 text-xs">
         <div><span className="block opacity-70">Active lines</span><strong>{activeItems.length}</strong></div>
         <div><span className="block opacity-70">Total quantity</span><strong>{totalQuantity} units</strong></div>
         {showPriceFields && <div><span className="block opacity-70">Quoted subtotal · reference only</span><strong>₹{quotedSubtotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></div>}
-      </div>
+      </div>}
     </section>
   );
 };

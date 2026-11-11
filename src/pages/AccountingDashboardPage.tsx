@@ -2328,7 +2328,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
       {selectedInquiryForPi && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-12 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
           <div data-theme-surface-level="2" className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[calc(100dvh-3.5rem)] sm:max-h-[92vh] flex flex-col">
-            <div data-theme-surface-level="3" className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+            <div data-theme-navigation className="p-4 flex items-center justify-between border-b shrink-0">
               <div className="flex items-center gap-2">
                 <FileText className="w-5 h-5 text-amber-400" />
                 <div>
@@ -2433,7 +2433,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
       {selectedOrderForPi && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-12 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
           <div data-theme-surface-level="2" className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[calc(100dvh-3.5rem)] sm:max-h-[92vh] flex flex-col">
-            <div data-theme-surface-level="3" className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+            <div data-theme-navigation className="p-4 flex items-center justify-between border-b shrink-0">
               <div className="flex items-center gap-2">
                 <Plus className="w-5 h-5 text-orange-400" />
                 <div>
@@ -3165,7 +3165,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
       {viewingRevisionOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
           <div data-theme-surface-level="2" className="bg-white w-full max-w-xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
-            <div data-theme-surface-level="3" className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+            <div data-theme-navigation className="p-4 flex items-center justify-between border-b shrink-0">
               <div className="flex items-center gap-2">
                 <Layers className="w-5 h-5 text-indigo-400" />
                 <div>
@@ -3250,7 +3250,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
       {selectedJvForVoucher && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
           <div data-theme-surface-level="2" className="bg-white w-full max-w-lg max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
-            <div data-theme-surface-level="3" className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+            <div data-theme-navigation className="p-4 flex items-center justify-between border-b shrink-0">
               <div className="flex items-center gap-2">
                 <Printer className="w-5 h-5 text-purple-400" />
                 <div>
@@ -3764,7 +3764,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
       {viewingInquiryRevision && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
           <div data-theme-surface-level="2" className="bg-white w-full max-w-xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
-            <div data-theme-surface-level="3" className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+            <div data-theme-navigation className="p-4 flex items-center justify-between border-b shrink-0">
               <div className="flex items-center gap-2">
                 <Layers className="w-5 h-5 text-indigo-400" />
                 <div>
