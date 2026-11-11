@@ -98,13 +98,13 @@ export const ShareBrochureModal: React.FC<ShareBrochureModalProps> = ({ isOpen, 
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/75 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-200">
+    <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto animate-in fade-in duration-200">
       <div 
-        className="w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col my-auto sm:my-0 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] animate-in zoom-in-95 duration-200"
+        data-theme-surface-level="2" className="w-full max-w-2xl rounded-3xl shadow-2xl border overflow-hidden flex flex-col my-auto sm:my-0 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] animate-in zoom-in-95 duration-200"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="p-4 sm:p-5 bg-slate-900 text-white flex items-center justify-between shrink-0 border-b border-slate-800">
+        <div data-theme-navigation className="p-4 sm:p-5 flex items-center justify-between shrink-0 border-b">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center">
               <FileText className="w-5 h-5" />
