@@ -368,7 +368,7 @@ export function isStockPlanningActiveOrder(order: any): boolean {
   if (!order || isOrderCancelled(order)) return false;
 
   const statuses = [order.status, order.orderStatus, order.factoryStage, order.stage,
-    order.dispatchStatus, order.deliveryStatus]
+    order.dispatchStatus]
     .filter(Boolean)
     .map(value => String(value).trim().toLowerCase());
   const terminalStatuses = new Set(['completed', 'complete', 'cancelled', 'canceled',

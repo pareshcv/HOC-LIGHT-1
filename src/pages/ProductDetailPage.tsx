@@ -1395,20 +1395,17 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                 </div>
 
                 {targetCustomer && (
-                  <div className="flex items-center justify-between px-3.5 py-2 bg-slate-800/90 border border-amber-500/30 rounded-xl text-xs">
+                  <div data-theme-surface-level="3" className="flex items-center justify-between px-3.5 py-2 border rounded-xl text-xs">
                     <div className="flex items-center gap-2 truncate">
                       <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
-                      <span className="text-slate-300 truncate">
-                        Active Cart for: <strong className="text-amber-400">{targetCustomer.shopName}</strong> ({targetCustomer.city})
+                      <span data-theme-foreground="secondary" className="truncate">
+                        Active Cart for: <strong data-theme-foreground="accent">{targetCustomer.shopName}</strong> ({targetCustomer.city})
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setIsCustomerModalOpen(true)}
-                      className="text-amber-400 hover:text-amber-300 font-bold underline shrink-0 ml-2 cursor-pointer"
-                    >
-                      Change
-                    </button>
+                    <div className="flex items-center gap-2 shrink-0 ml-2">
+                      {wishlistCount === 0 && <button type="button" onClick={() => setTargetCustomer(null)} data-theme-button="ghost" className="font-bold underline cursor-pointer">Clear</button>}
+                      <button type="button" onClick={() => setIsCustomerModalOpen(true)} data-theme-button="ghost" className="font-bold underline cursor-pointer">Change</button>
+                    </div>
                   </div>
                 )}
 
@@ -1426,9 +1423,9 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   <button
                     type="button"
                     onClick={handleRepAddToCart}
-                    data-theme-button="secondary" className="py-3.5 px-4 font-black text-sm rounded-2xl flex items-center justify-center gap-2 shadow-lg active:scale-98 transition-all cursor-pointer"
+                    data-theme-button="primary" className="py-3.5 px-4 font-black text-sm rounded-2xl flex items-center justify-center gap-2 shadow-lg active:scale-98 transition-all cursor-pointer"
                   >
-                    <ShoppingCart className="w-4 h-4 text-white shrink-0" />
+                    <ShoppingCart className="w-4 h-4 text-[var(--theme-button-text,#fff)] shrink-0" />
                     <span>Add to Cart</span>
                   </button>
                 </div>

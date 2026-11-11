@@ -205,19 +205,6 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     finally { setAssigningResponsible(false); }
   };
 
-  const confirmReceipt = async (order: OrderRecord) => {
-    if (!window.confirm('Confirm that this parcel was physically delivered to the customer?')) return;
-    try {
-      const res = await fetch('/api/orders/' + order.id + '/confirm-delivery', {
-        method: 'POST', headers: getStaffHeader(), body: JSON.stringify({})
-      });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error || 'Unable to confirm receipt');
-      setInspectingOrder(body.order);
-      await fetchOrders();
-    } catch (error: any) { alert(error.message || 'Delivery update failed'); }
-  };
-
   useEffect(() => {
     const token = localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_admin_token');
     if (!token) return;
@@ -1419,20 +1406,6 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                       ).map(member => <option key={member.id} value={member.id}>{member.name} ({member.role})</option>)}
                     </select>
                   </div>
-                  {inspectingOrder.orderStatus === 'completed' && (
-                    <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-2 flex items-center justify-between gap-2 flex-wrap">
-                      <span className="text-indigo-900 font-bold">
-                        Delivery: {inspectingOrder.deliveryStatus === 'DELIVERED' ? 'Delivered and confirmed' : 'Awaiting receipt confirmation'}
-                        {inspectingOrder.deliveredAt && ' · ' + inspectingOrder.deliveredAt}
-                      </span>
-                      {inspectingOrder.deliveryStatus !== 'DELIVERED' && (
-                        <button type="button" onClick={() => confirmReceipt(inspectingOrder)}
-                          className="px-3 py-1.5 rounded-lg bg-indigo-700 text-white font-bold">
-                          Confirm Received
-                        </button>
-                      )}
-                    </div>
-                  )}
                   {/* Summary Metric Cards */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 p-2.5 sm:p-3 rounded-2xl border border-slate-200">
                     <div>
@@ -1561,8 +1534,8 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                                 })}
                               </tbody>
                               <tfoot>
-                                <tr className="bg-slate-200/95 text-slate-950 font-bold border-t-2 border-amber-500 sticky bottom-0 z-10 shadow-2xs">
-                                  <td colSpan={3} className="p-3 uppercase tracking-wider text-[11px] text-slate-950 font-black">
+                                <tr data-theme-surface-level="3" className="font-bold border-t-2 border-amber-500 sticky bottom-0 z-10 shadow-2xs">
+                                  <td data-theme-order-total-label colSpan={3} className="p-3 uppercase tracking-wider text-[11px] font-black">
                                     Total Quantities Summary:
                                   </td>
                                   <td className="p-3 text-right font-mono text-xs text-slate-950 font-black">

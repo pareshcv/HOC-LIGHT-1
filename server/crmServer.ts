@@ -6464,37 +6464,6 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json({ success: true, order });
   });
 
-  // F18 — proof-of-delivery is independent of dispatch completion.
-  router.post('/orders/:id/confirm-delivery', requireRoles('FACTORY_MANAGER', 'SALES_REPRESENTATIVE', 'SALES_HEAD'), (req: Request, res: Response) => {
-    const db = ensureCrmDataInitialized(getDatabase());
-    const order = (db.orders || []).find(o => o.id === req.params.id || o.masterOrderId === req.params.id);
-    if (!order) return res.status(404).json({ error: 'Order not found.' });
-    if (order.orderStatus !== 'completed' || (!order.biltyPhotoUrl && !order.isLocalDelivery && !order.noBiltyRequired)) {
-      return res.status(409).json({ error: 'Confirm delivery only after parcel and dispatch completion.' });
-    }
-    if (order.deliveryStatus === 'DELIVERED') return res.json({ success: true, order, unchanged: true });
-    const user = (req as any).user;
-    if (['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(String(user?.role || '').toUpperCase()) &&
-        String(order.salesRepId || '') !== String(user?.userId || '')) {
-      return res.status(403).json({ error: 'Only the assigned Sales Rep can confirm delivery of this order.' });
-    }
-    order.deliveryStatus = 'DELIVERED';
-    order.deliveredAt = new Date().toISOString();
-    order.deliveryConfirmedBy = String(user?.name || 'Authorized Staff');
-    // Optional existing stored photo URL; do not overwrite or delete media.
-    if (typeof req.body?.proofUrl === 'string' && /^\/uploads\/|^https:\/\//i.test(req.body.proofUrl)) {
-      order.deliveryProofUrl = req.body.proofUrl.slice(0, 2048);
-    }
-    appendOrderAudit(order, 'DELIVERY_CONFIRMED', 'Delivery Received (Independent Tracking)',
-      `Delivery confirmed by ${order.deliveryConfirmedBy}. Original order and factory Completed statuses remain unchanged.`,
-      order.deliveryConfirmedBy, String(user?.role || 'FACTORY_MANAGER'));
-    if (order.customerId) addUserNotification(db, String(order.customerId), 'CUSTOMER',
-      'Delivery confirmation updated', `Order #${order.masterOrderId || order.id} marked Delivered. Thank you.`,
-      { type: 'order', masterOrderId: order.masterOrderId || order.id });
-    saveDatabase(db);
-    return res.json({ success: true, order });
-  });
-
   // Read-only Company Running Orders endpoint for Sales Representatives, Sales Head, and Staff
   // Stock Planning Reference: Strips private customer info, passwords, phones, balances, and billing documents
   router.get(
@@ -9032,8 +9001,6 @@ const oldName = order.responsibleMemberName || 'unassigned';
           warning, { type: 'billing', masterOrderId: completedNumber });
       }
     }
-    // F18: independent delivery confirmation overlay; completed remains completed.
-    if (!order.deliveryStatus) order.deliveryStatus = 'NOT_CONFIRMED';
     if (String(notes || '').trim()) (order as any).dispatchInstructions = String(notes).trim();
     appendWorkflowInstruction(order, notes, 'DISPATCH', 'Dispatch / delivery', updatedBy || 'System', 'PRODUCTION_TEAM');
     saveDatabase(db);

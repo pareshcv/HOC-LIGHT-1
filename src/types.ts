@@ -913,10 +913,6 @@ export interface OrderRecord {
   archivedBy?: string;
   archiveReason?: string;
   /** Independent proof-of-delivery overlay, not a replacement for completed. */
-  deliveryStatus?: 'NOT_CONFIRMED' | 'IN_TRANSIT' | 'DELIVERED';
-  deliveredAt?: string;
-  deliveryConfirmedBy?: string;
-  deliveryProofUrl?: string;
   packingPhotoUrl?: string;
   packingPhotoUrls?: string[];
   parcelPhotoUrl?: string;

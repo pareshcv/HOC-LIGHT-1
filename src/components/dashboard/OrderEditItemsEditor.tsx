@@ -79,7 +79,6 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
     variant: '',
     quantity: 1,
     unit: 'Pcs',
-    modelNumber: 'Custom',
     status: 'active',
     isRejected: false
   }]);
@@ -98,9 +97,9 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
   return (
     <section data-theme-order-edit-items className="w-full min-w-0 space-y-2">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h4 className="font-extrabold text-xs text-slate-800 uppercase tracking-wide">{title} ({items.length})</h4>
+        <h4 className="font-extrabold text-xs uppercase tracking-wide">{title} ({items.length})</h4>
         <div className="flex items-center gap-2">
-          {showPriceToggle && <label className="inline-flex items-center gap-1.5 cursor-pointer bg-slate-100 hover:bg-slate-200 px-2.5 py-1.5 rounded-lg border border-slate-300 text-[11px] font-bold text-slate-800 select-none">
+          {showPriceToggle && <label data-theme-surface-level="3" className="inline-flex items-center gap-1.5 cursor-pointer px-2.5 py-1.5 rounded-lg border text-[11px] font-bold select-none">
             <input
               type="checkbox"
               checked={showPriceFields}
@@ -109,7 +108,7 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
             />
             <span>Add / Edit Price</span>
           </label>}
-          <button type="button" onClick={addRow} className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 rounded-lg text-[11px] font-bold">
+          <button type="button" onClick={addRow} data-theme-button="success" className="inline-flex items-center gap-1 px-2.5 py-1.5 border rounded-lg text-[11px] font-bold">
             <Plus className="w-3.5 h-3.5" /> Add More Item
           </button>
         </div>
@@ -118,7 +117,7 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
       <div data-theme-surface-level="2" className="w-full min-w-0 rounded-xl border overflow-hidden">
         <div className="hidden sm:flex items-center gap-2 px-2 py-1.5 text-[10px] font-bold uppercase tracking-wide opacity-70">
           <div className="w-6 text-center">#</div><div className="w-24">Supply Type</div>
-          <div className="flex-1 min-w-0">Item Name / Technical Specification</div><div className="w-20">Model</div>
+          <div className="flex-1 min-w-0">Item Name / Technical Specification</div>
           <div className="w-16 text-center">Qty</div><div className="w-14 text-center">Unit</div>
           {showPriceFields && <div className="w-[4.5rem] text-center">Price</div>}<div className="w-16 text-center">Action</div>
         </div>
@@ -134,11 +133,11 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
                 key={item.id || index}
                 data-rejected={rejected ? "true" : "false"}
                 data-theme-surface-level="3"
-                className={`order-edit-line-row p-1.5 bg-slate-50 hover:bg-amber-50/30 border border-slate-200 hover:border-amber-300 rounded-xl flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 transition-all shadow-2xs ${rejected ? 'bg-rose-950/35' : ''}`}
+                className={`order-edit-line-row p-1.5 border rounded-xl flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 transition-all shadow-2xs ${rejected ? 'order-edit-line-row-rejected' : ''}`}
               >
                 <div className="grid grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-1.5 sm:contents">
                   <div className="flex justify-center sm:w-8 sm:shrink-0">
-                    <span className="order-edit-row-number w-6 h-6 rounded-lg bg-slate-900 text-amber-400 font-mono font-bold text-xs inline-flex items-center justify-center">{index + 1}</span>
+                    <span className="order-edit-row-number w-6 h-6 rounded-lg font-mono font-bold text-xs inline-flex items-center justify-center">{index + 1}</span>
                   </div>
                   <div className="w-full min-w-0 sm:w-24 sm:shrink-0">
                     <select
@@ -148,10 +147,10 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
                       disabled={rejected}
                       className={`order-line-control w-full rounded-lg text-xs uppercase tracking-wider border cursor-pointer transition-colors ${
                         supplyType === 'Housing'
-                          ? 'bg-amber-50 text-amber-950 border-amber-300 font-black focus:ring-1 focus:ring-amber-500'
+                          ? 'font-black focus:ring-1 focus:ring-amber-500'
                           : supplyType === 'Finish'
-                          ? 'bg-emerald-50 text-emerald-950 border-emerald-300 font-black focus:ring-1 focus:ring-amber-500'
-                          : 'bg-white text-slate-600 border-slate-300 font-semibold focus:ring-1 focus:ring-amber-500'
+                          ? 'font-black focus:ring-1 focus:ring-amber-500'
+                          : 'font-semibold focus:ring-1 focus:ring-amber-500'
                       }`}
                     >
                       <option value="">Select</option>
@@ -177,12 +176,7 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
                     ariaLabel={`Item ${index + 1} order line`}
                   />
                 </div>
-                <div className="w-full min-w-0 sm:w-20 sm:shrink-0">
-                  <input type="text" aria-label={`Item ${index + 1} model number`} value={item.modelNumber || ''}
-                    onChange={event => update(index, { modelNumber: event.target.value })} placeholder="Model"
-                    disabled={rejected} className="order-line-control w-full rounded-lg border px-2 text-xs font-semibold" />
-                </div>
-                <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap sm:shrink-0">
+                                <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap sm:shrink-0">
                   <div className="w-[4.25rem] sm:w-16">
                     <input type="number" min="1" aria-label={`Item ${index + 1} quantity`} value={item.quantity ?? ''} onChange={event => update(index, { quantity: Math.max(1, parseInt(event.target.value, 10) || 1) })} placeholder="Qty" disabled={rejected} className="order-line-control w-full px-1.5 text-center rounded-lg border text-xs font-bold" />
                   </div>

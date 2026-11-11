@@ -94,13 +94,12 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   useEffect(() => {
     try {
       const stored = safeLocalStorage.getItem(userKey);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed)) {
-          setWishlist(parsed);
-        }
-      } else {
-        setWishlist([]);
+      const parsed = stored ? JSON.parse(stored) : [];
+      const savedItems = Array.isArray(parsed) ? parsed : [];
+      setWishlist(savedItems);
+      if (savedItems.length === 0) {
+        safeLocalStorage.removeItem(targetCustomerKey);
+        setTargetCustomerState(null);
       }
     } catch (e) {
       console.error('Error loading wishlist from storage:', e);
@@ -110,7 +109,9 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     try {
       const storedTarget = safeLocalStorage.getItem(targetCustomerKey);
       if (storedTarget) {
-        setTargetCustomerState(JSON.parse(storedTarget));
+        const parsedItems = JSON.parse(safeLocalStorage.getItem(userKey) || '[]');
+        if (Array.isArray(parsedItems) && parsedItems.length > 0) setTargetCustomerState(JSON.parse(storedTarget));
+        else { safeLocalStorage.removeItem(targetCustomerKey); setTargetCustomerState(null); }
       } else {
         setTargetCustomerState(null);
       }
@@ -124,6 +125,10 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setWishlist(items);
     try {
       localStorage.setItem(userKey, JSON.stringify(items));
+      if (items.length === 0) {
+        localStorage.removeItem(targetCustomerKey);
+        setTargetCustomerState(null);
+      }
     } catch (e) {
       console.error('Error saving wishlist:', e);
     }

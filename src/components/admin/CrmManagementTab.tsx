@@ -495,6 +495,7 @@ export const CrmManagementTab: React.FC = () => {
   const [modifyingCustomerSearch, setModifyingCustomerSearch] = useState('');
   const [isModifyingCustomerListOpen, setIsModifyingCustomerListOpen] = useState(false);
   const [modifiedItems, setModifiedItems] = useState<any[]>([]);
+  const [showModifiedPriceFields, setShowModifiedPriceFields] = useState(false);
   const [modifiedOrderFields, setModifiedOrderFields] = useState({
     customerName: '',
     customerShopName: '',
@@ -520,6 +521,7 @@ export const CrmManagementTab: React.FC = () => {
     setModifyingCustomerSearch(matchedCustomer?.shopName || matchedCustomer?.fullName || order.customerShopName || order.shopName || order.customerName || '');
     setIsModifyingCustomerListOpen(false);
     const orderItems = order.items || [];
+    setShowModifiedPriceFields(orderItems.some(item => item.quotedPrice !== undefined && item.quotedPrice !== null && item.quotedPrice !== ''));
     setModifiedItems(orderItems.map(item => ({
       ...item,
       id: item.id || `item-${Date.now()}-${Math.random()}`,
@@ -3712,9 +3714,9 @@ span className={`record-status-badge ${rep.status === 'active' ? 'record-status-
               <OrderEditItemsEditor
                 items={modifiedItems}
                 onItemsChange={setModifiedItems}
-                showPriceFields={false}
-                onShowPriceFieldsChange={() => undefined}
-                showPriceToggle={false}
+                showPriceFields={showModifiedPriceFields}
+                onShowPriceFieldsChange={setShowModifiedPriceFields}
+                showPriceToggle={true}
                 showSummary={false}
                 title="Order Lines & Item Specifications"
               />

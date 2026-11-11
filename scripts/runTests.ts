@@ -316,7 +316,7 @@ const tests: Test[] = [
   },
   ...developmentTests,
   {
-    name: 'Option B preserves historical stages while supporting optional staff, archive and delivery metadata',
+    name: 'Option B preserves historical stages with optional staff, archives, and dispatch completion',
     run: async () => {
       const baseOrder: any = {
         id: 'b-completed', masterOrderId: 'b-completed', customerId: 'b-customer',
@@ -439,15 +439,11 @@ const tests: Test[] = [
         const restore = await post('/orders/b-completed/restore');
         assert.equal(restore.status, 200);
         assert.equal(baseOrder.archivedAt, undefined);
-        const delivered = await post('/orders/b-completed/confirm-delivery');
-        assert.equal(delivered.status, 200);
-        assert.equal(baseOrder.deliveryStatus, 'DELIVERED');
+        const receiptConfirmation = await post('/orders/b-completed/confirm-delivery');
+        assert.equal(receiptConfirmation.status, 404, 'receipt confirmation is not part of the dispatch completion workflow');
+        assert.equal(baseOrder.deliveryStatus, undefined, 'dispatch completion must not create a delivery confirmation status');
         assert.equal(baseOrder.orderStatus, 'completed');
         assert.equal(baseOrder.factoryStage, 'completed');
-        const deliveredAgain = await post('/orders/b-completed/confirm-delivery');
-        assert.equal(deliveredAgain.status, 200);
-        const duplicateDelivery: any = await deliveredAgain.json();
-        assert.equal(duplicateDelivery.unchanged, true, 'repeated delivery confirmation must be idempotent');
       } finally {
         await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
       }
