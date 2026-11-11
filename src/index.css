@@ -490,6 +490,12 @@ button, a, input, select, textarea {
   background-color: color-mix(in srgb, var(--theme-order-admin-bg, #b9cde8) 30%, var(--theme-surface-3, #2c2a26) 70%) !important;
 }
 
+/* Accounting highlights retain their established fill-only treatment. */
+[data-accounting-dashboard="true"] [data-order-edit-actor="sales"],
+[data-accounting-dashboard="true"] [data-order-edit-actor="admin"] {
+  box-shadow: none !important;
+}
+
 /* Dashboard cards share one theme-controlled border; nested surfaces still use their depth colors. */
 :where([data-theme-surface-level="1"],[data-theme-surface-level="2"],[data-theme-surface-level="3"],[data-theme-surface-level="4"],[data-theme-surface-level="5"],[data-order-id],[id^="order-card-"],.accounting-card-neutral) {
   border-color:var(--theme-card-border-color,var(--theme-surface-border-2,#cbd5e1)) !important;
