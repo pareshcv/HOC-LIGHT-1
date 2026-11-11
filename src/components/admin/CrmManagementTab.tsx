@@ -494,7 +494,6 @@ export const CrmManagementTab: React.FC = () => {
   const [modifyingCustomerId, setModifyingCustomerId] = useState<string>('__current__');
   const [modifyingCustomerSearch, setModifyingCustomerSearch] = useState('');
   const [isModifyingCustomerListOpen, setIsModifyingCustomerListOpen] = useState(false);
-  const [showPriceFields, setShowPriceFields] = useState<boolean>(false);
   const [modifiedItems, setModifiedItems] = useState<any[]>([]);
   const [modifiedOrderFields, setModifiedOrderFields] = useState({
     customerName: '',
@@ -512,6 +511,40 @@ export const CrmManagementTab: React.FC = () => {
     piRequired: false
   });
   const [isModifyingSaving, setIsModifyingSaving] = useState(false);
+
+  const handleStartEditOrderItems = (order: OrderRecord) => {
+    setModifyingOrder(order);
+    const matchedCustomer = customers.find(customer => customer.id === order.customerId)
+      || customers.find(customer => String(customer.shopName || '').toLowerCase() === String(order.customerShopName || order.shopName || '').toLowerCase());
+    setModifyingCustomerId(matchedCustomer?.id || '__current__');
+    setModifyingCustomerSearch(matchedCustomer?.shopName || matchedCustomer?.fullName || order.customerShopName || order.shopName || order.customerName || '');
+    setIsModifyingCustomerListOpen(false);
+    const orderItems = order.items || [];
+    setModifiedItems(orderItems.map(item => ({
+      ...item,
+      id: item.id || `item-${Date.now()}-${Math.random()}`,
+      productName: item.productName || item.description || '',
+      quantity: Number(item.quantity) || 1,
+      unit: item.unit || 'Pcs',
+      status: item.status || 'active',
+      isRejected: Boolean(item.isRejected || item.status === 'rejected' || item.rejected)
+    })));
+    setModifiedOrderFields({
+      customerName: order.customerName || '',
+      customerShopName: order.customerShopName || order.shopName || '',
+      customerMobile: order.customerMobile || '',
+      customerCity: order.customerCity || order.city || '',
+      customerAddress: order.customerAddress || '',
+      salesRepId: order.salesRepId || '',
+      shareInstructions: order.shareInstructions || '',
+      factoryInstructions: order.factoryInstructions || '',
+      notes: order.notes || '',
+      piInstructions: order.piInstructions || '',
+      deliveryTimeline: Number(order.deliveryTimeline) || 4,
+      emergencyProduction: Boolean(order.emergencyProduction),
+      piRequired: Boolean(order.piRequired)
+    });
+  };
 
   const handleSaveModifiedItems = async () => {
     if (!modifyingOrder) return;
