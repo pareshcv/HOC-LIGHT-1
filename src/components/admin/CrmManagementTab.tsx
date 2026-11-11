@@ -1533,6 +1533,7 @@ nt-black ${
                                 setSelectedRepPerformance(rep);
                                 setPipelineStageFilter('all');
                               }}
+                              data-theme-inline-link="true"
                               className="font-bold text-slate-900 text-left hover:text-amber-600 hover:underline cursor-pointer flex items-center gap-1.5 group"
                               title="Click to open this representative's complete 8-stage pipeline"
                             >
