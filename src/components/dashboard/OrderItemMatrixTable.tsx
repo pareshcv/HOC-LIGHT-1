@@ -207,7 +207,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
             {/* Last Row: Column-wise Totals Summary */}
             <tfoot>
               <tr data-theme-metric="total" className="font-bold border-t-2 sticky bottom-0 z-10 shadow-2xs whitespace-nowrap">
-                <td colSpan={selection ? 4 : 3} className="py-2.5 md:py-4 px-2.5 md:px-4 uppercase tracking-wider text-[11px] md:text-sm font-black">
+                <td data-theme-order-total-label colSpan={selection ? 4 : 3} className="py-2.5 md:py-4 px-2.5 md:px-4 uppercase tracking-wider text-[11px] md:text-sm font-black">
                   Total Quantities Summary:
                 </td>
                 <td data-theme-metric="order" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base font-black">
