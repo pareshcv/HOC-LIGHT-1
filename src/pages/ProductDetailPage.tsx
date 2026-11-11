@@ -1426,7 +1426,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   <button
                     type="button"
                     onClick={handleRepAddToCart}
-                    className="py-3.5 px-4 bg-blue-600 hover:bg-blue-500 text-white font-black text-sm rounded-2xl flex items-center justify-center gap-2 shadow-lg active:scale-98 transition-all cursor-pointer border border-blue-400/30"
+                    data-theme-button="secondary" className="py-3.5 px-4 font-black text-sm rounded-2xl flex items-center justify-center gap-2 shadow-lg active:scale-98 transition-all cursor-pointer"
                   >
                     <ShoppingCart className="w-4 h-4 text-white shrink-0" />
                     <span>Add to Cart</span>
