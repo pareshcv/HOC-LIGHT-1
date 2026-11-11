@@ -1609,14 +1609,111 @@ button[class*="from-amber-"],a[class*="from-amber-"] {
   -webkit-text-fill-color: currentColor;
 }
 
-/* Selected pipeline counts use the established dark-gold count pill with black text. */
-.pipeline-stage-card[aria-pressed="true"] .pipeline-stage-count-badge,
-[data-accounting-stage-style="true"] [data-pipeline-stage-card][aria-pressed="true"] .pipeline-stage-count,
-[role="tab"][aria-selected="true"] .pipeline-stage-tab-count {
+/* Pipeline count pills use readable theme pairs, with dark gold for selected stages. */
+#root [role="tab"] .pipeline-stage-tab-count {
+  background-color: var(--theme-button-secondary, #e2e8f0) !important;
+  border-color: var(--theme-button-secondary-border, #cbd5e1) !important;
+  color: var(--theme-button-secondary-text, #0f172a) !important;
+  -webkit-text-fill-color: var(--theme-button-secondary-text, #0f172a) !important;
+}
+#root [role="tab"][aria-selected="true"] .pipeline-stage-tab-count,
+#root .pipeline-stage-card[aria-pressed="true"] .pipeline-stage-count-badge,
+#root [data-accounting-stage-style="true"] [data-pipeline-stage-card][aria-pressed="true"] .pipeline-stage-count,
+#root [data-theme-accounting-subtabs] [role="tab"][aria-selected="true"] > span:last-child,
+#root .pipeline-stage-substage-count-active {
   background-color: #c9983e !important;
-  border-color: #946c1e !important;
+  border-color: transparent !important;
   color: #17130b !important;
   -webkit-text-fill-color: #17130b !important;
+}
+
+/* Accounting's main stage tiles keep their established fills without extra outlines. */
+#root [data-accounting-stage-style="true"] .pipeline-stage-card {
+  border-color: transparent !important;
+}
+#root [data-accounting-stage-style="true"] .pipeline-stage-card .pipeline-stage-count {
+  display: inline-flex !important;
+  width: fit-content !important;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent !important;
+  border-radius: 9999px;
+  background-color: var(--theme-button-secondary, #e2e8f0) !important;
+  color: var(--theme-button-secondary-text, #0f172a) !important;
+  -webkit-text-fill-color: var(--theme-button-secondary-text, #0f172a) !important;
+}
+#root [data-accounting-stage-style="true"] .pipeline-stage-card[aria-pressed="true"] .pipeline-stage-count {
+  background-color: #c9983e !important;
+  color: #17130b !important;
+  -webkit-text-fill-color: #17130b !important;
+}
+
+/* Factory production and SKD substage count pills. */
+#root .pipeline-stage-substage-count {
+  border: 1px solid transparent !important;
+  background-color: var(--theme-button-secondary, #e2e8f0) !important;
+  color: var(--theme-button-secondary-text, #0f172a) !important;
+  -webkit-text-fill-color: var(--theme-button-secondary-text, #0f172a) !important;
+}
+
+/* Accounting substage surfaces and count pills use matching readable theme colors. */
+#root [data-theme-accounting-subtabs] [role="tab"] {
+  border-color: transparent !important;
+  background-color: var(--theme-surface-3, #f1f5f9) !important;
+  color: var(--theme-surface-text-3, #172033) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-3, #172033) !important;
+}
+#root [data-theme-accounting-subtabs] [role="tab"] > span:last-child {
+  border: 1px solid transparent !important;
+  background-color: var(--theme-button-secondary, #e2e8f0) !important;
+  color: var(--theme-button-secondary-text, #0f172a) !important;
+  -webkit-text-fill-color: var(--theme-button-secondary-text, #0f172a) !important;
+}
+#root [data-theme-accounting-subtabs] [role="tab"][aria-selected="true"] {
+  background-color: var(--theme-button-menu, #c9983e) !important;
+  color: var(--theme-button-menu-text, #17130b) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, #17130b) !important;
+}
+
+/* A single fine highlight rotates around the selected Interactive Lighting switch. */
+@property --lighting-highlight-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes lighting-switch-highlight-rotation {
+  to { --lighting-highlight-angle: 360deg; }
+}
+
+#hoc-lighting-simulator-section [role="switch"][aria-checked="true"] {
+  isolation: isolate;
+}
+
+#hoc-lighting-simulator-section [role="switch"][aria-checked="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: conic-gradient(
+    from var(--lighting-highlight-angle),
+    transparent 0deg 300deg,
+    rgba(255, 247, 204, 0.2) 320deg,
+    rgba(255, 247, 204, 0.95) 345deg,
+    #d9a83e 360deg
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: lighting-switch-highlight-rotation 2.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #hoc-lighting-simulator-section [role="switch"][aria-checked="true"]::after {
+    animation: none;
+  }
 }
 
 /* A single fine highlight rotates around the selected Interactive Lighting switch. */
