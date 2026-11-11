@@ -1118,7 +1118,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       {issuingOrder && (
         <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
           <div className="bg-white w-full max-w-xl my-auto sm:my-0 rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div data-theme-navigation className="p-3.5 sm:p-4 flex items-center justify-between shrink-0 border-b">
+            <div data-theme-navigation data-vista-order-title-bar="true" className="p-3.5 sm:p-4 flex items-center justify-between shrink-0 border-b">
               <div className="flex items-center gap-2">
                 <Boxes className="w-5 h-5 text-amber-400" />
                 <h3 className="font-bold text-sm">Material Issue: #{issuingOrder.masterOrderId || issuingOrder.id}</h3>
@@ -1773,7 +1773,7 @@ const res = await fetch('/api/upload', {
             <div data-theme-navigation className="p-3.5 sm:p-4 flex items-center justify-between shrink-0 border-b">
               <div className="min-w-0 pr-2">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="font-bold text-sm text-white">Full Order Details: #{inspectingOrder.id}</h3>
+                  <h3 className="font-medium text-sm text-white">Full Order Details: <span data-vista-order-id="true">#{inspectingOrder.id}</span></h3>
                   <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full shadow-xs tracking-wider ${
                     inspectingOrder.orderSource === 'DIRECT_SKD' || inspectingOrder.factoryDivision === 'RAW_MATERIAL'
                       ? 'bg-blue-600 text-white'
