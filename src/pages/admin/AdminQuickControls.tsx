@@ -220,7 +220,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
             )}
 
             <span 
-              data-vista-quick-status="database" data-vista-quick-status="database" title={databaseConnected ? 'Database connection is live' : 'Database connection status'} 
+              data-vista-quick-status="database" title={databaseConnected ? 'Database connection is live' : 'Database connection status'} 
               className={`inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold whitespace-nowrap ${databaseConnected ? 'border-emerald-500/40 bg-emerald-950/80 text-emerald-300' : 'border-slate-700 bg-slate-900 text-slate-300'}`}
             >
               <span className={`h-2 w-2 rounded-full ${databaseConnected ? 'bg-emerald-400' : 'bg-slate-400'}`} />
@@ -231,7 +231,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
               type="button" 
               onClick={() => runDashboardAction('hoc-admin-open-db-config')} 
               className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/90 px-3 py-1 text-xs font-bold text-slate-200 hover:bg-slate-700 transition-colors cursor-pointer whitespace-nowrap" 
-              data-vista-quick-action="config" data-vista-quick-action="config" title="Configure database connection"
+              data-vista-quick-action="config" title="Configure database connection"
             >
               <Settings2 className="h-3.5 w-3.5" /> Config
             </button>
@@ -241,7 +241,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
               disabled={busy} 
               onClick={() => runDashboardAction('hoc-admin-sync-database')} 
               className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500 px-3.5 py-1 text-xs font-black text-slate-950 hover:bg-amber-400 disabled:opacity-50 transition-colors cursor-pointer shadow-xs whitespace-nowrap" 
-              data-vista-quick-action="sync" data-vista-quick-action="sync" title="Synchronize with Hostinger MySQL"
+              data-vista-quick-action="sync" title="Synchronize with Hostinger MySQL"
             >
               <RefreshCw className="h-3.5 w-3.5" /> Sync
             </button>
