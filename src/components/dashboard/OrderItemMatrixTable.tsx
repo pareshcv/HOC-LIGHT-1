@@ -164,13 +164,13 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                             Pending
                           </span>
                         ) : (
-                          <span data-order-supply-type={isHousing ? 'housing' : isSkd ? 'skd' : 'finish'} className={`inline-block px-1.5 md:px-2.5 py-0.5 md:py-1 text-[10px] md:text-xs font-bold rounded-md ${
+                          <span data-order-supply-type={isHousing ? 'housing' : isSkd ? 'skd' : 'finish'} className={`order-supply-badge inline-block px-1.5 md:px-2.5 py-0.5 md:py-1 text-[10px] md:text-xs font-bold rounded-md ${
                             isHousing
                               ? 'bg-purple-100 text-purple-900 border border-purple-300'
                               : isSkd
                                 ? 'bg-blue-100 text-blue-900 border border-blue-300'
                                 : 'bg-amber-100 text-amber-900 border border-amber-300'
-                          }`}>
+                          }`} style={!isHousing && !isSkd ? { backgroundColor: '#fef3c7', color: '#9a3412', WebkitTextFillColor: '#9a3412', borderColor: '#f59e0b' } : undefined}>
                             {supplyTypeTag}
                           </span>
                         )}
