@@ -1599,3 +1599,22 @@ button[class*="from-amber-"],a[class*="from-amber-"] {
   -webkit-text-fill-color:#9a3412 !important;
   border-color:#f59e0b !important;
 }
+
+
+/* Screenshot fixes: transparent selects inherit their single themed wrapper frame. */
+#root select.bg-transparent {
+  background-color: transparent !important;
+  color: inherit !important;
+  border-color: transparent !important;
+  -webkit-text-fill-color: currentColor;
+}
+
+/* Selected pipeline counts use the established dark-gold count pill with black text. */
+.pipeline-stage-card[aria-pressed="true"] .pipeline-stage-count,
+[data-accounting-stage-style="true"] [data-pipeline-stage-card][aria-pressed="true"] .pipeline-stage-count,
+[role="tab"][aria-selected="true"] .pipeline-stage-tab-count {
+  background-color: color-mix(in srgb, var(--theme-button-menu, #c9983e) 82%, #6b4300 18%) !important;
+  border-color: color-mix(in srgb, var(--theme-button-menu, #c9983e) 75%, #6b4300 25%) !important;
+  color: #17130b !important;
+  -webkit-text-fill-color: #17130b !important;
+}
