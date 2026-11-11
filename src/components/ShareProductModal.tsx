@@ -287,14 +287,14 @@ export const ShareProductModal: React.FC<ShareProductModalProps> = ({
   const isCustomerView = !!currentUser && !salesRepUser && !isAuthedAdmin;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150">
+    <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto animate-in fade-in duration-150">
       <div 
-        className="bg-white rounded-2xl shadow-2xl max-w-lg w-full my-auto sm:my-0 overflow-hidden border border-slate-200 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col"
+        data-theme-surface-level="2" className="rounded-2xl shadow-2xl max-w-lg w-full my-auto sm:my-0 overflow-hidden border max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
         id="share-product-modal"
       >
         {/* Header */}
-        <div className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
+        <div data-theme-navigation className="p-4 sm:p-5 flex items-center justify-between border-b shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center">
               <Share2 className="w-4 h-4" />
@@ -452,7 +452,7 @@ export const ShareProductModal: React.FC<ShareProductModalProps> = ({
             /* SALES REP & ADMIN VIEW: Customer directory + search + CRM log toggle */
             <div className="space-y-4">
               {/* Option: Checkbox to toggle whether to log to CRM */}
-              <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-xl space-y-2.5 shadow-2xs">
+              <div data-theme-share-options className="p-3 border rounded-xl space-y-2.5 shadow-2xs">
                 <div className="flex items-start gap-2.5">
                   <input
                     type="checkbox"
@@ -461,11 +461,11 @@ export const ShareProductModal: React.FC<ShareProductModalProps> = ({
                     onChange={(e) => setLogToCrm(e.target.checked)}
                     className="mt-0.5 w-4 h-4 text-amber-600 rounded border-slate-300 focus:ring-amber-500 cursor-pointer shrink-0"
                   />
-                  <label htmlFor="logToCrmCheckbox" className="text-xs text-slate-800 cursor-pointer select-none">
-                    <span className="font-extrabold text-slate-950 block">
+                  <label htmlFor="logToCrmCheckbox" className="text-xs cursor-pointer select-none">
+                    <span className="font-extrabold block">
                       Send to CRM Dashboard
                     </span>
-                    <span className="text-[11px] text-slate-600 block mt-0.5">
+                    <span className="text-[11px] block mt-0.5">
                       {logToCrm 
                         ? '✅ Automatically records inquiry lead in CRM sales dashboard.' 
                         : '⚪ Direct WhatsApp message only (bypass CRM logging).'}
@@ -481,12 +481,12 @@ export const ShareProductModal: React.FC<ShareProductModalProps> = ({
                     onChange={(e) => setSendViaWhatsApp(e.target.checked)}
                     className="mt-0.5 w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer shrink-0"
                   />
-                  <label htmlFor="modalSendViaWhatsAppCheckbox" className="text-xs text-slate-800 cursor-pointer select-none">
-                    <span className="font-bold text-slate-900 block flex items-center gap-1.5">
+                  <label htmlFor="modalSendViaWhatsAppCheckbox" className="text-xs cursor-pointer select-none">
+                    <span className="font-bold block flex items-center gap-1.5">
                       <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
                       Send WhatsApp Message
                     </span>
-                    <span className="text-[11px] text-slate-600 block mt-0.5">
+                    <span className="text-[11px] block mt-0.5">
                       {sendViaWhatsApp
                         ? 'Checked: Opens WhatsApp conversation with client.'
                         : 'Unchecked: Creates inquiry in CRM without opening WhatsApp.'}
