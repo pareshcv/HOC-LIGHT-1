@@ -25,10 +25,14 @@ const itemMatrixSource = readFileSync(new URL('../src/components/dashboard/Order
 const productEditorSource = readFileSync(new URL('../src/pages/admin/AdminProductsPage.tsx', import.meta.url), 'utf8');
 const adminSettingsSource = readFileSync(new URL('../src/pages/admin/AdminSettingsPage.tsx', import.meta.url), 'utf8');
 const historyCleanerSource = readFileSync(new URL('../src/components/admin/AdminHistoryCleanerTab.tsx', import.meta.url), 'utf8');
-assert.match(itemMatrixSource, /<tr data-theme-metric="total"[^>]*>[\s\S]*?Total Quantities Summary:/,
-  'the shared Item Matrix totals row must use the semantic theme metric token');
-assert.match(themeCss, /\[data-theme-metric="total"\] \{[^}]*--theme-metric-total-bg/,
-  'the Item Matrix totals row must resolve to the selected theme metric colors');
+assert.match(itemMatrixSource, /<tr data-theme-order-total-row[^>]*>[\s\S]*?<td data-theme-order-total-label[^>]*>[\s\S]*?Total Quantities Summary:/,
+  'the shared Item Matrix total label must use the theme-aware order-total surface');
+assert.match(themeCss, /\[data-theme-order-total-row\] \{[^}]*--theme-surface-3/,
+  'the Item Matrix total label surface must follow the selected theme');
+for (const metric of ['order', 'pricing', 'physical', 'produced', 'billed']) {
+  assert.match(itemMatrixSource, new RegExp('data-theme-metric="' + metric + '"'),
+    'fixed Item Matrix metric column ' + metric + ' must retain its semantic metric token');
+}
 assert.match(themeCss, /\.theme-toggle-card\[data-theme-toggle-selected="true"\] \{[^}]*--theme-button-menu/,
   'selected product visibility toggles must use the selected theme accent tokens');
 assert.equal((productEditorSource.match(/data-theme-toggle-selected=\{/g) || []).length, 13,
