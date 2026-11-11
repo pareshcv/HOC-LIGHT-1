@@ -2204,121 +2204,19 @@ const res = await fetch('/api/upload', {
                   </span>
                 </div>
 
-                {(() => {
-                  const isDirectSkd = inspectingOrder.orderSource === 'DIRECT_SKD' || inspectingOrder.factoryDivision === 'RAW_MATERIAL' || inspectingOrder.orderType === 'SKD';
-                  const processedItems = (inspectingOrder.items || []).map(it => calculateItemQuantities(it, isDirectSkd));
-                  const sumOrdQty = processedItems.reduce((s, q) => s + (q.isRej ? 0 : q.ordQty), 0);
-                  const sumReadyStock = processedItems.reduce((s, q) => s + (q.isRej ? 0 : q.readyQty), 0);
-                  const sumIssuedQty = processedItems.reduce((s, q) => s + (q.isRej ? 0 : q.issuedQty), 0);
-                  const sumDeliverable = processedItems.reduce((s, q) => s + (q.isRej ? 0 : q.deliverableQty), 0);
+                <OrderItemMatrixTable
+                  items={inspectingOrder.items || []}
+                  isSkdOrder={inspectingOrder.orderSource === 'DIRECT_SKD' || inspectingOrder.factoryDivision === 'RAW_MATERIAL' || inspectingOrder.orderType === 'SKD'}
+                  showQuotedPrice
+                  showTitleHeader={false}
+                  maxHeightClass="max-h-96"
+                  quantityResolver={(item) => calculatePipelineItemQuantities(
+                    item,
+                    inspectingOrder.orderSource === 'DIRECT_SKD' || inspectingOrder.factoryDivision === 'RAW_MATERIAL' || inspectingOrder.orderType === 'SKD',
+                    hasRecordedMaterialIssue(inspectingOrder)
+                  )}
+                />
 
-                  return (
-                    <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-2xs">
-                      <MatrixScrollContainer minWidth="min-w-[800px]" maxHeightClass="max-h-96">
-                        <table className="w-full min-w-[800px] text-left border-collapse text-xs">
-                          <thead>
-                            <tr className="bg-slate-200/90 text-slate-950 font-black uppercase tracking-wider text-[10px] border-b-2 border-slate-300 sticky top-0 z-10 shadow-2xs">
-                              <th className="p-2.5 w-10 text-center text-slate-950 font-black">#</th>
-                              <th className="p-2.5 min-w-[120px] text-slate-950 font-black">Supply Type</th>
-                              <th className="p-2.5 min-w-[180px] text-slate-950 font-black">Product Description & Specs</th>
-                              <th className="p-2.5 text-right min-w-[80px] text-slate-950 font-black">Ordered Qty</th>
-                              <th className="p-2.5 text-right min-w-[80px] text-slate-950 font-black">Ready Stock</th>
-                              <th className="p-2.5 text-right min-w-[80px] text-slate-950 font-black">To Make / Issued</th>
-                              <th className="p-2.5 text-right min-w-[90px] text-slate-950 font-black bg-slate-300/40">Deliverable Qty</th>
-                              <th className="p-2.5 text-right min-w-[90px] text-slate-950 font-black">Status</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100 text-xs">
-                            {(inspectingOrder.items || []).map((it, idx) => {
-                              const q = calculateItemQuantities(it, isDirectSkd);
-                              const isRej = q.isRej;
-
-                              const modelStr = (it.modelNumber || '').trim();
-
-                              const isSkdItem = isDirectSkd || it.itemType === 'SKD' || (it as any).supplyMode === 'skd' || (modelStr && modelStr.toLowerCase().includes('skd'));
-                              const rawSupplyTag = String(it.supplyType || it.supply_type || it.supplyPrefix || it.itemType || '');
-                              const finishSkdBadge = /housing/i.test(rawSupplyTag) ? 'Housing' : isSkdItem ? 'SKD' : 'Finish';
-
-                              return (
-                                <tr
-                                  key={idx}
-                                  className={`transition-colors ${
-                                    isRej ? 'bg-rose-50/70 text-slate-400 line-through opacity-70' : 'hover:bg-slate-50 text-slate-800'
-                                  }`}
-                                >
-                                  <td className="p-2.5 text-center font-mono font-bold text-slate-400">{idx + 1}</td>
-                                  <td className="p-2.5 font-mono font-bold break-words">
-                                    <div className="flex items-center gap-1 flex-wrap">
-                                      <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase inline-block ${
-                                        isRej
-                                          ? 'text-slate-400 line-through bg-slate-100'
-                                          : finishSkdBadge === 'SKD'
-                                          ? 'bg-blue-100 text-blue-900 border border-blue-300'
-                                          : 'bg-red-100 text-red-900 border border-red-300'
-                                      }`}>
-                                        {finishSkdBadge}
-                                      </span>
-                                    </div>
-                                  </td>
-                                  <td className="p-2.5 break-words whitespace-normal">
-                                    <span className={`font-bold block ${isRej ? 'line-through text-slate-400' : 'text-slate-900'}`}>{formatOrderItemLine(it, { includeSupplyType: false })}</span>
-                                  </td>
-                                  <td className="p-2.5 text-right font-bold font-mono">
-                                    {isRej ? (
-                                      <span className="line-through text-slate-400">{q.ordQty}</span>
-                                    ) : (
-                                      <span className="text-slate-900 font-bold">{q.ordQty} pcs</span>
-                                    )}
-                                  </td>
-                                  <td className="p-2.5 text-right font-mono text-slate-900 font-bold bg-slate-50/50">
-                                    {isRej ? '0 pcs' : `${q.readyQty} pcs`}
-                                  </td>
-                                  <td className="p-2.5 text-right font-mono text-slate-900 font-bold bg-slate-50/50">
-                                    {isRej ? '0 pcs' : `${q.issuedQty} pcs`}
-                                  </td>
-                                  <td className="p-2.5 text-right font-mono text-slate-950 font-black bg-slate-200/40">
-                                    {isRej ? '0 pcs' : `${q.deliverableQty} pcs`}
-                                  </td>
-                                  <td className="p-2.5 text-right">
-                                    {isRej ? (
-                                      <span className="no-underline px-1.5 py-0.5 rounded text-[9px] font-black bg-rose-100 text-rose-700 border border-rose-200 uppercase tracking-wider inline-block">
-                                        REJECTED
-                                      </span>
-                                    ) : (
-                                      <span className="no-underline px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 uppercase tracking-wide inline-block">
-                                        ACTIVE
-                                      </span>
-                                    )}
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                          <tfoot>
-                            <tr data-theme-surface-level="3" className="font-bold border-t-2 border-slate-300 sticky bottom-0 z-10 shadow-2xs">
-                              <td data-theme-order-total-label colSpan={3} className="p-3 uppercase tracking-wider text-[11px] font-black">
-                                Total Quantities Summary:
-                              </td>
-                              <td className="p-3 text-right font-mono text-xs text-slate-950 font-black">
-                                {sumOrdQty} pcs
-                              </td>
-                              <td className="p-3 text-right font-mono text-xs text-slate-950 font-black bg-slate-300/30">
-                                {sumReadyStock} pcs
-                              </td>
-                              <td className="p-3 text-right font-mono text-xs text-slate-950 font-black bg-slate-300/30">
-                                {sumIssuedQty} pcs
-                              </td>
-                              <td className="p-3 text-right font-mono text-sm text-slate-950 font-black bg-slate-300/60 border-l border-slate-300">
-                                {sumDeliverable} pcs
-                              </td>
-                              <td className="p-3 font-mono text-center font-bold text-xs text-slate-400">-</td>
-                            </tr>
-                          </tfoot>
-                        </table>
-                      </MatrixScrollContainer>
-                    </div>
-                  );
-                })()}
               </div>
 
               {/* Quantities Summary */}
