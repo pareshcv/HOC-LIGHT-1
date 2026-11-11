@@ -141,7 +141,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
 
   return (
     <div data-theme-navigation className="sticky top-0 z-40 bg-slate-950 px-2 shadow-md sm:px-4">
-      <section className="border-b border-slate-800 bg-slate-950 py-1.5 px-2 sm:px-3" aria-label="Administrator Dashboard Quick Controls">
+      <section data-vista-quick-controls="true" className="border-b border-slate-800 bg-slate-950 py-1.5 px-2 sm:px-3" aria-label="Administrator Dashboard Quick Controls">
         
         {/* ============================================================== */}
         {/* DESKTOP VIEW: STRICT SINGLE-ROW LAYOUT (All 7 items in 1 row) */}
@@ -152,7 +152,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
           </h1>
 
           <div className="flex items-center justify-end gap-2 flex-1 min-w-0">
-            <label className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-blue-400/30 bg-slate-900/90 px-3 py-1.5 cursor-pointer">
+            <label data-vista-quick-surface="pi" className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-blue-400/30 bg-slate-900/90 px-3 py-1.5 cursor-pointer">
               <input 
                 type="checkbox" 
                 checked={piEnabled} 
@@ -167,7 +167,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
               </span>
             </label>
 
-            <div className="flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/90 px-3 py-1.5">
+            <div data-vista-quick-surface="lock" className="flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/90 px-3 py-1.5">
               <label htmlFor="admin-access-lock-duration-desktop" className="text-xs font-bold text-slate-100 whitespace-nowrap">Lock:</label>
               <input
                 id="admin-access-lock-duration-desktop"
@@ -204,7 +204,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
                 type="button" 
                 disabled={busy || lockActive} 
                 onClick={() => void handleInactivateAll()} 
-                className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-rose-400/40 bg-rose-600 px-3 py-1 text-xs font-black text-white hover:bg-rose-700 disabled:opacity-50 transition-colors cursor-pointer shadow-xs whitespace-nowrap"
+                data-vista-quick-action="inactivate" className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-rose-400/40 bg-rose-600 px-3 py-1 text-xs font-black text-white hover:bg-rose-700 disabled:opacity-50 transition-colors cursor-pointer shadow-xs whitespace-nowrap"
               >
                 <LockKeyhole className="h-3 w-3" /> Inactivate All
               </button>
@@ -213,14 +213,14 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
                 type="button" 
                 disabled={busy || lockActive || !status?.staff.inactiveStaff} 
                 onClick={() => void handleActivateAll()} 
-                className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-700 px-3 py-1 text-xs font-black text-white hover:bg-emerald-800 disabled:opacity-50 transition-colors cursor-pointer shadow-xs whitespace-nowrap"
+                data-vista-quick-action="activate" className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-700 px-3 py-1 text-xs font-black text-white hover:bg-emerald-800 disabled:opacity-50 transition-colors cursor-pointer shadow-xs whitespace-nowrap"
               >
                 <UnlockKeyhole className="h-3 w-3" /> Activate All
               </button>
             )}
 
             <span 
-              title={databaseConnected ? 'Database connection is live' : 'Database connection status'} 
+              data-vista-quick-status="database" title={databaseConnected ? 'Database connection is live' : 'Database connection status'} 
               className={`inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold whitespace-nowrap ${databaseConnected ? 'border-emerald-500/40 bg-emerald-950/80 text-emerald-300' : 'border-slate-700 bg-slate-900 text-slate-300'}`}
             >
               <span className={`h-2 w-2 rounded-full ${databaseConnected ? 'bg-emerald-400' : 'bg-slate-400'}`} />
@@ -231,7 +231,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
               type="button" 
               onClick={() => runDashboardAction('hoc-admin-open-db-config')} 
               className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/90 px-3 py-1 text-xs font-bold text-slate-200 hover:bg-slate-700 transition-colors cursor-pointer whitespace-nowrap" 
-              title="Configure database connection"
+              data-vista-quick-action="config" title="Configure database connection"
             >
               <Settings2 className="h-3.5 w-3.5" /> Config
             </button>
@@ -241,7 +241,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
               disabled={busy} 
               onClick={() => runDashboardAction('hoc-admin-sync-database')} 
               className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500 px-3.5 py-1 text-xs font-black text-slate-950 hover:bg-amber-400 disabled:opacity-50 transition-colors cursor-pointer shadow-xs whitespace-nowrap" 
-              title="Synchronize with Hostinger MySQL"
+              data-vista-quick-action="sync" title="Synchronize with Hostinger MySQL"
             >
               <RefreshCw className="h-3.5 w-3.5" /> Sync
             </button>
@@ -274,7 +274,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
               {/* ROW 2: Exactly 2 side-by-side cards with identical compact height */}
               <div className="grid grid-cols-2 gap-2 items-stretch">
                 {/* Left Card: Lock duration */}
-                <div className="rounded-xl border border-slate-800 bg-slate-900/90 py-1.5 px-2 flex flex-col justify-between h-full">
+                <div data-vista-quick-surface="lock" className="rounded-xl border border-slate-800 bg-slate-900/90 py-1.5 px-2 flex flex-col justify-between h-full">
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-[10px] font-bold text-white whitespace-nowrap">Lock duration</span>
                     <div className="flex items-center gap-1">
