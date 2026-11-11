@@ -716,7 +716,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                     }`}
                   >
                     <span>{s.label}</span>
-                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                    <span className={`pipeline-stage-substage-count ${isActive ? 'pipeline-stage-substage-count-active' : ''} px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
                       isActive ? 'bg-amber-400/20 text-amber-300' : 'bg-slate-100 text-slate-600'
                     }`}>
                       {s.count}
@@ -757,7 +757,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                     }`}
                   >
                     <span>{s.label}</span>
-                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                    <span className={`pipeline-stage-substage-count ${isActive ? 'pipeline-stage-substage-count-active' : ''} px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
                       isActive ? 'bg-amber-400/20 text-amber-300' : 'bg-slate-100 text-slate-600'
                     }`}>
                       {s.count}
