@@ -111,13 +111,13 @@ export const SelectCustomerForCartModal: React.FC<SelectCustomerForCartModalProp
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/70 backdrop-blur-xs p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto animate-in fade-in duration-200">
+    <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto animate-in fade-in duration-200">
       <div 
-        className="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col my-auto sm:my-0 max-h-[calc(100dvh-4.5rem)] sm:max-h-[90vh] animate-in zoom-in-95 duration-200"
+        data-theme-surface-level="2" className="w-full max-w-lg rounded-3xl shadow-2xl border overflow-hidden flex flex-col my-auto sm:my-0 max-h-[calc(100dvh-4.5rem)] sm:max-h-[90vh] animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="p-4 sm:p-5 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800 shrink-0">
+        <div data-theme-navigation className="p-4 sm:p-5 flex items-center justify-between border-b shrink-0">
           <div>
             <div className="flex items-center gap-2">
               <Store className="w-5 h-5 text-amber-400" />
