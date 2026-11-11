@@ -1300,7 +1300,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-3">
         <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2 min-w-0"><Truck className="w-5 h-5 text-amber-600 shrink-0" /><h2 className="font-bold text-base sm:text-lg text-slate-900 tracking-tight">Recent Customer Orders</h2></div>
-          <button onClick={() => setActiveTab('crm')} className="text-xs font-bold text-amber-700 hover:text-amber-800 shrink-0">View All ({orderSnapshot.total}) →</button>
+          <button onClick={() => setActiveTab('crm')} data-theme-inline-link="true" className="text-xs font-bold text-amber-700 hover:text-amber-800 shrink-0">View All ({orderSnapshot.total}) →</button>
         </div>
         {recentOrders.length === 0 ? (
           <div className="py-6 text-center text-xs text-slate-400">{ordersLoading ? 'Loading recent orders…' : 'No customer orders recorded yet.'}</div>
@@ -1317,6 +1317,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                         type="button"
                         onClick={() => setMatrixOrder(ord)}
                         aria-label={`View item details for order ${ord.id}`}
+                        data-admin-recent-order-id="true"
                         className={`shrink-0 whitespace-nowrap rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 font-mono text-[15px] font-extrabold text-blue-700 hover:border-sky-300 hover:bg-sky-100 hover:text-blue-800 underline-offset-2 hover:underline ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}
                       >
                         #{ord.id}
@@ -1380,6 +1381,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
             </div>
             <button
               onClick={() => setActiveTab('enquiries')}
+              data-theme-inline-link="true"
               className="text-xs font-bold text-amber-700 hover:text-amber-800"
             >
               View All ({enquiries.length}) →
