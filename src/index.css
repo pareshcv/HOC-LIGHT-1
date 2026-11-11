@@ -1591,6 +1591,11 @@ button[class*="from-amber-"],a[class*="from-amber-"] {
 }
 
 
-/* Final fixed Finish-badge foreground override: dark orange on yellow. */
-[data-order-supply-type="finish"],
-[data-order-supply-type="finished"] { color:#9a3412 !important; }
+/* Finish badges keep a readable dark-orange label in every theme and card state. */
+#root [data-order-supply-type="finish"],
+#root [data-order-supply-type="finished"] {
+  background-color:#fef3c7 !important;
+  color:#9a3412 !important;
+  -webkit-text-fill-color:#9a3412 !important;
+  border-color:#f59e0b !important;
+}
