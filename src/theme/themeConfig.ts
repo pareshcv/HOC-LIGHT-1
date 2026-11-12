@@ -131,7 +131,7 @@ function mixColor(color:string,target:string,amount:number):string {
 
 export function normalizeThemeSurfaces(theme:Pick<ThemeConfig,'presetId'|'canvas'|'surfaces'>):ThemeConfig['surfaces'] {
   if(!REFINED_PRESET_IDS.has(theme.presetId))return theme.surfaces;
-  const canvasColors=[theme.canvas.color,theme.canvas.gradientTo];
+  const canvasColors=theme.canvas.mode==='gradient'?[theme.canvas.color,theme.canvas.gradientTo]:[theme.canvas.color];
   return theme.surfaces.map(surface=>{
     const background=distinctSurfaceBackground(surface.background,canvasColors);
     return {...surface,background,textColor:ensureTextContrast(surface.textColor,background)};
