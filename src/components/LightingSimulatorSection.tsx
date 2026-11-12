@@ -20,7 +20,7 @@ const readCachedPublicSimulatorData = (): PublicSimulatorData | null => {
     if (!saved || !Number.isFinite(saved.savedAt) || Date.now() - saved.savedAt > PUBLIC_SIMULATOR_CACHE_MAX_AGE) return null;
     const data = saved.data as PublicSimulatorData;
     const first = data?.simulators?.[0];
-    if (data?.visible !== true || !first?.id || !Array.isArray(first.scenes)) return null;
+    if (data?.visible !== true || !first?.id || !Array.isArray(first.scenes) || !first.scenes.some(scene => scene.sceneNumber === 1 && scene.imageUrl)) return null;
     cachedPublicSimulatorData = { visible: true, simulators: [{ ...first, scenes: first.scenes.filter(scene => scene.sceneNumber === 1) }] };
     return cachedPublicSimulatorData;
   } catch {
@@ -55,7 +55,11 @@ const fetchPublicSimulators = async (): Promise<PublicSimulatorData> => {
         simulators: Array.isArray(data.simulators) ? data.simulators : []
       };
       cachedPublicSimulatorData = result;
-      persistPublicSimulatorSnapshot(result);
+      if (result.visible && result.simulators.length > 0) {
+        persistPublicSimulatorSnapshot(result);
+      } else if (typeof window !== 'undefined') {
+        try { window.localStorage.removeItem(PUBLIC_SIMULATOR_STORAGE_KEY); } catch {}
+      }
       return result;
     })().finally(() => {
       publicSimulatorRequest = null;
