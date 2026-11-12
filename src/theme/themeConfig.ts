@@ -186,7 +186,7 @@ export function getThemeSemanticTokens(theme: ThemeConfig): ThemeSemanticTokens 
     return createThemeSemanticTokens(relativeLuminance(surfaces[0].background)<.18);
   }
   if (theme.semanticTokens) return theme.semanticTokens;
-  const dark = relativeLuminance(theme.surfaces[0]?.background || theme.canvas.color) < .18;
+  const dark = relativeLuminance(theme.canvas.color) < .18;
   return createThemeSemanticTokens(dark, theme.presetId === 'black-gold-master');
 }
 
