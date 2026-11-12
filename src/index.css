@@ -656,6 +656,15 @@ header [data-vista-live-site-link="true"] {
   color:var(--theme-surface-text-3,var(--theme-input-text,#172033)) !important;
   box-shadow:inset 0 0 0 1px var(--theme-surface-border-3,var(--theme-card-border-color,#cbd5e1));
 }
+.pipeline-stage-tab-count {
+  background-color: var(--theme-surface-3, var(--theme-input,#f8fafc)) !important;
+  color: var(--theme-surface-text-3, var(--theme-input-text,#172033)) !important;
+}
+[role="tab"][aria-selected="true"] .pipeline-stage-tab-count,
+.pipeline-stage-card[aria-pressed="true"] .pipeline-stage-count {
+  background-color: var(--theme-button-menu, var(--theme-accent, #c9983e)) !important;
+  color: var(--theme-button-menu-text, #17130b) !important;
+}
 
 
 /* Keep global dashboard navigation and floating notifications readable in every theme. */

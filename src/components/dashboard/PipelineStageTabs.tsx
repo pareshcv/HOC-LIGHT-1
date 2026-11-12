@@ -96,11 +96,7 @@ export const PipelineStageTabs: React.FC<PipelineStageTabsProps> = ({
               }`}
             >
               <span className={`min-w-0 truncate ${compactDesktop ? 'xl:min-w-0' : ''}`} title={stage.label}>{mobileFixed && stage.compactLabel ? <><span className="sm:hidden">{stage.compactLabel}</span><span className="hidden sm:inline">{stage.label}</span></> : stage.label}</span>
-              <span className={`w-4 h-4 sm:w-5 sm:h-5 rounded-full flex items-center justify-center text-[9px] sm:text-[10px] font-black ${compactDesktop ? 'xl:w-4 xl:h-4 xl:shrink-0' : ''} ${
-                isActive
-                  ? 'bg-amber-400 text-slate-950 font-black'
-                  : 'bg-slate-100 text-slate-600'
-              } pipeline-stage-tab-count`}>
+              <span className={`w-4 h-4 sm:w-5 sm:h-5 rounded-full flex items-center justify-center text-[9px] sm:text-[10px] font-black ${compactDesktop ? 'xl:w-4 xl:h-4 xl:shrink-0' : ''} pipeline-stage-tab-count`}>
                 {stage.count}
               </span>
             </button>
