@@ -16,18 +16,25 @@ if (!fs.existsSync(serverCjsPath) || !fs.existsSync(distIndexPath)) {
   console.warn('[Hostinger Boot] Compiled assets (dist/server.cjs or dist/index.html) not found.');
   console.log('[Hostinger Boot] Executing automated fallback build: npm run build ...');
   try {
+    const nodeBinDir = path.dirname(process.execPath);
+    const localBinDir = path.resolve(__dirname, 'node_modules', '.bin');
+    const combinedPath = [localBinDir, nodeBinDir, process.env.PATH || '', '/usr/local/bin', '/usr/bin', '/bin'].filter(Boolean).join(':');
+
     execSync('npm run build', {
       cwd: __dirname,
       stdio: 'inherit',
       env: {
         ...process.env,
+        PATH: combinedPath,
         GOMAXPROCS: '2',
         UV_THREADPOOL_SIZE: '2',
       },
     });
     console.log('[Hostinger Boot] Automated fallback build completed successfully.');
   } catch (buildError) {
-    console.error('[Hostinger Boot Error] Automated fallback build failed:', buildError);
+    console.error('[Hostinger Boot Error] Automated fallback build failed:', buildError?.message || buildError);
+    if (buildError?.stdout) console.error('[Hostinger Boot Error STDOUT]:', buildError.stdout.toString());
+    if (buildError?.stderr) console.error('[Hostinger Boot Error STDERR]:', buildError.stderr.toString());
     process.exit(1);
   }
 }

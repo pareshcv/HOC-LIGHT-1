@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx watch server.ts",
     "build": "GOMAXPROCS=2 UV_THREADPOOL_SIZE=2 vite build && GOMAXPROCS=2 UV_THREADPOOL_SIZE=2 esbuild server.ts --bundle --platform=node --format=cjs --packages=external --outfile=dist/server.cjs",
+    "postinstall": "npm run build",
     "start": "node server.js",
     "preview": "vite preview",
     "clean": "rm -rf dist",
@@ -46,10 +47,10 @@
     "tsx": "^4.19.2",
     "typescript": "^5.7.3",
     "vite": "^6.1.1",
-    "web-push": "^3.6.7"
+    "web-push": "^3.6.7",
+    "@rollup/rollup-linux-x64-gnu": "4.68.2"
   },
   "devDependencies": {
-    "@rollup/rollup-linux-x64-gnu": "4.68.2",
     "@types/web-push": "^3.6.4"
   },
   "overrides": {
