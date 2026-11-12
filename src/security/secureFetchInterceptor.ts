@@ -62,5 +62,19 @@ export function installSecureFetchInterceptor() {
     }
     return response;
   };
-  window.fetch = wrappedFetch;
+
+  try {
+    Object.defineProperty(window, 'fetch', {
+      value: wrappedFetch,
+      writable: true,
+      configurable: true,
+      enumerable: true
+    });
+  } catch {
+    try {
+      window.fetch = wrappedFetch;
+    } catch (err) {
+      console.warn('[secureFetchInterceptor] Failed to patch window.fetch:', err);
+    }
+  }
 }

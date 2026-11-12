@@ -170,7 +170,7 @@ export function installDashboardApiCache(): void {
   cacheInstalled = true;
   nativeFetch = window.fetch.bind(window);
 
-  window.fetch = (async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
+  const cachedFetch = (async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
     const info = requestInfo(input, init);
     let url: URL;
     try { url = new URL(info.rawUrl, window.location.origin); } catch { return nativeFetch(input, init); }
@@ -211,6 +211,21 @@ export function installDashboardApiCache(): void {
     try { return await requestPromise; }
     finally { pendingInitialFetches.delete(key); }
   }) as typeof window.fetch;
+
+  try {
+    Object.defineProperty(window, 'fetch', {
+      value: cachedFetch,
+      writable: true,
+      configurable: true,
+      enumerable: true
+    });
+  } catch {
+    try {
+      window.fetch = cachedFetch;
+    } catch (err) {
+      console.warn('[dashboardApiCache] Failed to patch window.fetch:', err);
+    }
+  }
 
   window.addEventListener('hoc-database-revision', () => invalidateCurrentSessionCache());
   window.setInterval(() => refreshActiveEntries(), 5000);

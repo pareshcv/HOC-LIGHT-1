@@ -12,7 +12,6 @@
     "lint": "tsc --noEmit",
     "test": "node --import tsx/esm scripts/runTests.ts && node --import tsx/esm scripts/startupPreviewTests.ts",
     "test:lighting-simulator": "node --import tsx/esm scripts/testLightingSimulator.ts",
-    "postinstall": "GOMAXPROCS=2 UV_THREADPOOL_SIZE=2 npm run build",
     "test:theme": "node --import tsx/esm scripts/themeArchitectureTests.ts",
     "audit:theme-colors": "node --import tsx/esm scripts/themeColorAudit.ts --write"
   },
@@ -50,6 +49,7 @@
     "web-push": "^3.6.7"
   },
   "devDependencies": {
+    "@rollup/rollup-linux-x64-gnu": "4.68.2",
     "@types/web-push": "^3.6.4"
   },
   "overrides": {
