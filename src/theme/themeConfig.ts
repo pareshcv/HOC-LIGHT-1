@@ -110,6 +110,32 @@ function makeSurface(background: string, textColor: string, d: ThemeDefinition):
     borderEnabled:true, borderColor:d.border, borderWidth:1, borderStyle:'solid', radius:d.radius, shadow:2, shadowColor:d.shadow, shadowOpacity:d.shadowOpacity };
 }
 
+const REFERENCE_PRESET_IDS = new Set([
+  'black-gold-executive','black-gold-master',
+  'vista-black-gold','vista-white','vista-white-blue','vista-white-purple',
+  'vista-silver-aero','vista-black-purple','vista-black-green'
+]);
+
+function mixColor(color:string,target:string,amount:number):string {
+  return '#'+[1,3,5].map(index=>Math.round(
+    parseInt(color.slice(index,index+2),16)*(1-amount)+parseInt(target.slice(index,index+2),16)*amount
+  ).toString(16).padStart(2,'0')).join('');
+}
+
+function distinctSurfaceBackground(background:string,canvasColors:string[],minimum=1.14):string {
+  const references=[...new Set(canvasColors)];
+  const score=(candidate:string)=>Math.min(...references.map(reference=>contrastRatio(candidate,reference)));
+  if(score(background)>=minimum)return background;
+  const candidates=['#000000','#FFFFFF'].map(target=>{
+    for(let step=1;step<=100;step++){
+      const candidate=mixColor(background,target,step/100);
+      if(score(candidate)>=minimum)return {color:candidate,amount:step/100};
+    }
+    return {color:mixColor(background,target,1),amount:1};
+  });
+  return candidates.sort((a,b)=>a.amount-b.amount)[0].color;
+}
+
 export function createThemeSemanticTokens(isDark: boolean, isBlackGoldMaster = false): ThemeSemanticTokens {
   const metrics: ThemeSemanticTokens['metrics'] = isDark ? {
     order:{background:'#173451',foreground:'#DBEAFE',border:'#3B82F6'},
@@ -151,8 +177,14 @@ export function getThemeSemanticTokens(theme: ThemeConfig): ThemeSemanticTokens 
 }
 
 function makePreset(d: ThemeDefinition): ThemeConfig {
-  const surfaces = d.surfaces.map(([background, text]) => makeSurface(background, text, d)) as ThemeConfig['surfaces'];
-  return { version:3, presetId:d.id, name:d.name, semanticTokens:createThemeSemanticTokens(relativeLuminance(d.canvas[0]) < .18, d.id === 'black-gold-master'), canvas:{mode:'gradient',color:d.canvas[0],gradientTo:d.canvas[1],angle:145,ambience:'soft',ambienceColor:d.ambience,ambienceOpacity:d.ambienceOpacity}, surfaces,
+  const preserveReference = REFERENCE_PRESET_IDS.has(d.id);
+  const surfaces = d.surfaces.map(([background, text]) => {
+    const cardBackground = preserveReference ? background : distinctSurfaceBackground(background, d.canvas);
+    const surface = makeSurface(cardBackground, text, d);
+    return preserveReference ? surface : { ...surface, textColor:ensureTextContrast(text, cardBackground) };
+  }) as ThemeConfig['surfaces'];
+  const darkSurfaces = relativeLuminance(surfaces[0].background) < .18;
+  return { version:3, presetId:d.id, name:d.name, semanticTokens:createThemeSemanticTokens(darkSurfaces, d.id === 'black-gold-master'), canvas:{mode:'gradient',color:d.canvas[0],gradientTo:d.canvas[1],angle:145,ambience:'soft',ambienceColor:d.ambience,ambienceOpacity:d.ambienceOpacity}, surfaces,
     colors:{heading:d.page,body:d.page,pageText:d.page,muted:d.muted,link:d.accent,accent:d.accent,
       button:d.accent,buttonText:d.accentText,buttonHover:d.hover,
       buttonSecondary:surfaces[1].background,buttonSecondaryText:surfaces[1].textColor,buttonSecondaryBorder:d.border,buttonSecondaryHover:darken(surfaces[1].background,.08),
