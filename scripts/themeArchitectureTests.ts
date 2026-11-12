@@ -10,10 +10,11 @@ const expectedPresetIds = [
   'vista-black-gold','vista-white','vista-white-blue','vista-white-purple','vista-silver-aero','vista-black-purple','vista-black-green',
   'vista-black-glass','vista-black-gold-glass','vista-black-blue-glass','vista-black-emerald-glass','vista-black-amethyst-glass',
   'vista-white-blue-glass','vista-white-green-glass','vista-white-gold-glass','vista-white-amethyst-glass','vista-white-rose-glass',
-  'vista-grey-cyan-glass','vista-grey-gold-glass','vista-grey-emerald-glass'
+  'vista-grey-cyan-glass','vista-grey-gold-glass','vista-grey-emerald-glass',
+  'vista-white-grey-glass','vista-offwhite-grey-glass','vista-light-grey-glass','vista-dark-grey-glass','vista-slate-grey-glass'
 ];
 const ids = THEME_PRESETS.map(theme => theme.presetId);
-assert.equal(THEME_PRESETS.length, 27, 'the 5 White Master/Executive presets, 2 Black Gold presets, 7 Vista presets, and 13 Glass Vista presets must be registered');
+assert.equal(THEME_PRESETS.length, 32, 'the 5 White Master/Executive presets, 2 Black Gold presets, 7 Vista presets, and 18 Glass Vista presets must be registered');
 assert.equal(new Set(ids).size, ids.length, 'theme preset IDs must be unique');
 for (const id of expectedPresetIds) assert.ok(ids.includes(id), `missing preset ${id}`);
 assert.ok(ids.includes('black-gold-master'));
