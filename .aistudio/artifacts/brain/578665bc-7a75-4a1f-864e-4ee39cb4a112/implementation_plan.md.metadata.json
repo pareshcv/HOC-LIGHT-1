@@ -1,6 +1,0 @@
-{
-  "summary": "Implementation plan to fix Hostinger MySQL live database persistence across redeployments, Git pulls, and AI Studio updates.",
-  "updatedAt": "2026-10-13T10:31:27.500690879Z",
-  "requestFeedback": true,
-  "userFacing": true
-}
