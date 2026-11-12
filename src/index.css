@@ -2388,3 +2388,38 @@ html[data-theme-preset^="vista-"] #root #admin-layout :is(div,section,article,li
   background-image:linear-gradient(180deg,rgb(255 255 255 / 28%) 0%,rgb(255 255 255 / 11%) 13%,rgb(255 255 255 / 2%) 38%,transparent 60%),var(--theme-surface-current-ambience,none) !important;
   box-shadow:inset 0 1px 0 rgb(255 255 255 / 70%),inset 0 3px 8px rgb(255 255 255 / 9%),0 4px 12px color-mix(in srgb,var(--theme-shadow,#193a56) 20%,transparent) !important;
 }
+
+
+/* Vista correction: matte dashboard and pipeline shells; gloss stays on records/cards. */
+html[data-theme-preset^="vista-"] #root :where(
+  #admin-layout,#admin-dashboard-page,#operational-dashboard-layout,#customer-dashboard-layout,
+  #rep-layout,#sales-rep-dashboard-main,#mounting-pcb-party-dashboard,#sales-head-dashboard,
+  #universal-order-search-page,#order-detail-history-page
+) [data-theme-surface-level]:not(.accounting-card-neutral):not(.history-cleaner-category-card):not(.featured-product-card):not([id^="order-card-"]):not([data-order-id]):not([id^="enquiry-card-"]):not([id^="inquiry-pi-card-"]):not([data-vista-accounting-inquiry-card]):not([data-vista-accounting-ledger-card]),
+html[data-theme-preset^="vista-"] #root :where(
+  #admin-layout,#admin-dashboard-page,#operational-dashboard-layout,#customer-dashboard-layout,
+  #rep-layout,#sales-rep-dashboard-main,#mounting-pcb-party-dashboard,#sales-head-dashboard,
+  #universal-order-search-page,#order-detail-history-page
+) :is(div,section,article,li):is([class*="rounded-xl"],[class*="rounded-2xl"],[class*="rounded-3xl"]):is([class~="bg-white"],[class~="bg-white/80"],[class~="bg-white/90"],[class~="bg-slate-50"],[class~="bg-slate-50/50"],[class~="bg-slate-50/80"],[class~="bg-slate-100"],[class~="bg-gray-50"],[class~="bg-gray-100"]):not(.accounting-card-neutral):not(.history-cleaner-category-card):not(.featured-product-card):not([id^="order-card-"]):not([data-order-id]):not([id^="enquiry-card-"]):not([id^="inquiry-pi-card-"]):not([data-vista-accounting-inquiry-card]):not([data-vista-accounting-ledger-card]) {
+  background-image:none !important;
+  box-shadow:var(--theme-surface-current-shadow,none) !important;
+}
+
+/* Gloss only foreground order, inquiry, accounting ledger, and History Cleaner cards. */
+html[data-theme-preset^="vista-"] #root :is(
+  [id^="order-card-"],[data-order-id],[id^="enquiry-card-"],[id^="inquiry-pi-card-"],
+  [data-vista-accounting-inquiry-card],[data-vista-accounting-ledger-card],
+  .accounting-card-neutral,.history-cleaner-category-card,
+  .featured-product-card:not(#hero-product-highlight-slider .featured-product-card)
+) {
+  background-image:linear-gradient(180deg,rgb(255 255 255 / 30%) 0%,rgb(255 255 255 / 12%) 11%,rgb(255 255 255 / 3%) 34%,transparent 60%),var(--theme-surface-current-ambience,none) !important;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 74%),inset 0 3px 8px rgb(255 255 255 / 10%),0 4px 12px color-mix(in srgb,var(--theme-shadow,#193a56) 22%,transparent) !important;
+}
+
+/* The homepage hero shell and Interactive Lighting shell are background cards.
+   Keep their theme fills and native elevation, but remove the gloss layer. */
+html[data-theme-preset^="vista-"] #hero-product-highlight-slider .featured-product-card,
+html[data-theme-preset^="vista-"] #hoc-lighting-simulator-section [data-vista-lighting-card="true"] {
+  background-image:none !important;
+  box-shadow:var(--theme-surface-current-shadow,none) !important;
+}
