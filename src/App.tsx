@@ -44,7 +44,6 @@ import { CrmManagementTab } from './components/admin/CrmManagementTab';
 import { AdminOrderRequestsTab } from './components/admin/AdminOrderRequestsTab';
 import { AdminMemberManagementTab } from './components/admin/AdminMemberManagementTab';
 import { AdminHistoryCleanerTab } from './components/admin/AdminHistoryCleanerTab';
-import { AdminThemeDiagnosticsPage } from './components/admin/AdminThemeDiagnosticsPage';
 import { OrderDetailHistoryPage } from './pages/OrderDetailHistoryPage';
 import { UniversalOrderSearchPage } from './pages/UniversalOrderSearchPage';
 import { StaffProfileSettingsSection } from './components/dashboard/StaffProfileSettingsSection';
@@ -206,7 +205,17 @@ function CatalogueAppContent() {
       }
       sessionStorage.removeItem(ORDER_DETAIL_RETURN_STORAGE_KEY);
       window.requestAnimationFrame(() => {
-        window.requestAnimationFrame(() => window.scrollTo({ top: Math.max(0, Number(saved.scrollY) || 0), behavior: 'auto' }));
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: Math.max(0, Number(saved.scrollY) || 0), behavior: 'auto' });
+          const adminMain = document.querySelector<HTMLElement>('#admin-layout > main');
+          if (adminMain && Number.isFinite(saved.adminScrollTop)) {
+            adminMain.scrollTop = Math.max(0, Number(saved.adminScrollTop) || 0);
+          }
+          const opMain = document.querySelector<HTMLElement>('#operational-dashboard-layout > main');
+          if (opMain && Number.isFinite(saved.opScrollTop)) {
+            opMain.scrollTop = Math.max(0, Number(saved.opScrollTop) || 0);
+          }
+        });
       });
     } catch {
       sessionStorage.removeItem(ORDER_DETAIL_RETURN_STORAGE_KEY);
@@ -377,10 +386,14 @@ function CatalogueAppContent() {
             ? previousState.hocView
             : currentView;
           try {
+            const adminMain = document.querySelector<HTMLElement>('#admin-layout > main');
+            const opMain = document.querySelector<HTMLElement>('#operational-dashboard-layout > main');
             sessionStorage.setItem('hoc_prev_return_view', sourceView);
             sessionStorage.setItem(ORDER_DETAIL_RETURN_STORAGE_KEY, JSON.stringify({
               view: sourceView,
               scrollY: window.scrollY,
+              adminScrollTop: adminMain ? adminMain.scrollTop : 0,
+              opScrollTop: opMain ? opMain.scrollTop : 0,
               savedAt: Date.now()
             }));
           } catch {}
@@ -470,9 +483,13 @@ function CatalogueAppContent() {
       try {
         sessionStorage.setItem('hoc_prev_return_view', currentView);
         if (view === 'order-detail') {
+          const adminMain = document.querySelector<HTMLElement>('#admin-layout > main');
+          const opMain = document.querySelector<HTMLElement>('#operational-dashboard-layout > main');
           sessionStorage.setItem(ORDER_DETAIL_RETURN_STORAGE_KEY, JSON.stringify({
             view: currentView,
             scrollY: window.scrollY,
+            adminScrollTop: adminMain ? adminMain.scrollTop : 0,
+            opScrollTop: opMain ? opMain.scrollTop : 0,
             savedAt: Date.now()
           }));
         }
@@ -628,7 +645,6 @@ function CatalogueAppContent() {
         {adminActiveTab === 'categories' && <AdminCategoriesPage />}
         {adminActiveTab === 'enquiries' && <AdminEnquiriesPage />}
         {adminActiveTab === 'settings' && <AdminSettingsPage />}
-        {adminActiveTab === 'theme_diagnostics' && <AdminThemeDiagnosticsPage />}
         {adminActiveTab === 'lighting_simulator' && <AdminLightingSimulatorTab />}
         {adminActiveTab === 'profile_settings' && <StaffProfileSettingsSection roleName="System Administrator" />}
       </AdminLayout>

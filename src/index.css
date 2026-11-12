@@ -1259,14 +1259,55 @@ button[data-theme-button="secondary"] {
 }
 
 
-/* Fixed shared-order-matrix palette: column colors stay identical across themes. */
-[data-theme-order-matrix] [data-theme-metric="order"] { --theme-metric-current-bg: color-mix(in srgb, #1F1E1B 78%, #3b82f6 22%); --theme-metric-current-text: #F4F1E8; --theme-metric-current-border: color-mix(in srgb, #4A463B 70%, #3b82f6 30%); }
-[data-theme-order-matrix] [data-theme-metric="physical"] { --theme-metric-current-bg: color-mix(in srgb, #1F1E1B 78%, #10b981 22%); --theme-metric-current-text: #F4F1E8; --theme-metric-current-border: color-mix(in srgb, #4A463B 70%, #10b981 30%); }
-[data-theme-order-matrix] [data-theme-metric="produced"] { --theme-metric-current-bg: color-mix(in srgb, #1F1E1B 78%, #8b5cf6 22%); --theme-metric-current-text: #F4F1E8; --theme-metric-current-border: color-mix(in srgb, #4A463B 70%, #8b5cf6 30%); }
-[data-theme-order-matrix] [data-theme-metric="billed"] { --theme-metric-current-bg: color-mix(in srgb, #1F1E1B 78%, #06b6d4 22%); --theme-metric-current-text: #F4F1E8; --theme-metric-current-border: color-mix(in srgb, #4A463B 70%, #06b6d4 30%); }
-[data-theme-order-matrix] thead th[data-theme-metric], [data-theme-order-matrix] tbody td[data-theme-metric], [data-theme-order-matrix] tfoot td[data-theme-metric] { background-color: var(--theme-metric-current-bg) !important; color: var(--theme-metric-current-text) !important; border-color: var(--theme-metric-current-border) !important; }
+/* Fixed shared-order-matrix palette: column colors stay identical across ALL themes (non-changeable by themes). */
+#root [data-theme-metric="billed"] {
+  --theme-metric-current-bg: #143832 !important;
+  --theme-metric-current-text: #CCFBF1 !important;
+  --theme-metric-current-border: #14B8A6 !important;
+  background-color: #143832 !important;
+  color: #CCFBF1 !important;
+  border-color: #14B8A6 !important;
+}
+#root [data-theme-order-matrix] [data-theme-metric="order"] {
+  --theme-metric-current-bg: #1B2E4B !important;
+  --theme-metric-current-text: #DBEAFE !important;
+  --theme-metric-current-border: #3B82F6 !important;
+}
+#root [data-theme-order-matrix] [data-theme-metric="pricing"],
+#root [data-theme-order-matrix] thead th[class*="bg-indigo-"] {
+  --theme-metric-current-bg: #27204A !important;
+  --theme-metric-current-text: #E0E7FF !important;
+  --theme-metric-current-border: #6366F1 !important;
+  background-color: #27204A !important;
+  color: #E0E7FF !important;
+  border-color: #6366F1 !important;
+}
+#root [data-theme-order-matrix] [data-theme-metric="physical"] {
+  --theme-metric-current-bg: #143829 !important;
+  --theme-metric-current-text: #D1FAE5 !important;
+  --theme-metric-current-border: #10B981 !important;
+}
+#root [data-theme-order-matrix] [data-theme-metric="produced"] {
+  --theme-metric-current-bg: #2E1F47 !important;
+  --theme-metric-current-text: #EDE9FE !important;
+  --theme-metric-current-border: #8B5CF6 !important;
+}
+#root [data-theme-order-matrix] [data-theme-metric="billed"] {
+  --theme-metric-current-bg: #143832 !important;
+  --theme-metric-current-text: #CCFBF1 !important;
+  --theme-metric-current-border: #14B8A6 !important;
+}
+#root [data-theme-order-matrix] thead th[data-theme-metric],
+#root [data-theme-order-matrix] tbody td[data-theme-metric],
+#root [data-theme-order-matrix] tfoot td[data-theme-metric] {
+  background-color: var(--theme-metric-current-bg) !important;
+  background-image: none !important;
+  color: var(--theme-metric-current-text) !important;
+  -webkit-text-fill-color: var(--theme-metric-current-text) !important;
+  border-color: var(--theme-metric-current-border) !important;
+}
 [data-theme-order-matrix] tfoot tr[data-theme-metric="total"] { background: var(--theme-surface-3, #cbd5e1) !important; }
-[data-theme-order-matrix] tfoot td[data-theme-metric="order"], [data-theme-order-matrix] tfoot td[data-theme-metric="physical"], [data-theme-order-matrix] tfoot td[data-theme-metric="produced"], [data-theme-order-matrix] tfoot td[data-theme-metric="billed"] { background-color: var(--theme-metric-current-bg) !important; }
+[data-theme-order-matrix] tfoot td[data-theme-metric="order"], [data-theme-order-matrix] tfoot td[data-theme-metric="pricing"], [data-theme-order-matrix] tfoot td[data-theme-metric="physical"], [data-theme-order-matrix] tfoot td[data-theme-metric="produced"], [data-theme-order-matrix] tfoot td[data-theme-metric="billed"] { background-color: var(--theme-metric-current-bg) !important; }
 [data-order-supply-type="finish"] { background-color: #fef3c7 !important; color: #92400e !important; border-color: #f59e0b !important; }
 [data-order-supply-type="skd"] { background-color: #dbeafe !important; color: #1e3a8a !important; border-color: #60a5fa !important; }
 [data-order-supply-type="housing"] { background-color: #f3e8ff !important; color: #581c87 !important; border-color: #c084fc !important; }
@@ -1636,38 +1677,88 @@ button[data-theme-button="primary"] { background: var(--theme-button-menu, #c998
   color:var(--theme-surface-text-3,#f5f5f5);
   border-color:var(--theme-surface-border-3,#57534a);
 }
-:where([class*="bg-blue-"],[class*="bg-sky-"],[class*="bg-indigo-"],[class*="bg-cyan-"],[class*="bg-violet-"],[class*="bg-purple-"]):not([data-theme-surface-level]):not([data-theme-navigation]):not(button):not([data-theme-button]):not([data-theme-metric]):not([data-theme-metric="pricing"]):not([data-order-supply-type]) {
+:where([class*="bg-blue-"],[class*="bg-sky-"],[class*="bg-indigo-"],[class*="bg-cyan-"],[class*="bg-violet-"],[class*="bg-purple-"]):not([data-theme-surface-level]):not([data-theme-navigation]):not(button):not([data-theme-button]):not([data-theme-metric]):not([data-theme-metric="pricing"]):not([data-order-supply-type]):not([data-timeline-stage]) {
   background-color:color-mix(in srgb,var(--theme-surface-3,#303030) 86%,var(--theme-button-info,#146c94) 14%) !important;
   color:var(--theme-surface-text-3,#f5f5f5);
   border-color:var(--theme-surface-border-3,#57534a);
 }
-:where([class*="bg-amber-"],[class*="bg-yellow-"],[class*="bg-orange-"]):not([data-theme-surface-level]):not([data-theme-navigation]):not(button):not([data-theme-button]):not([data-theme-metric]):not([data-theme-metric="pricing"]):not([data-order-supply-type]) {
+:where([class*="bg-amber-"],[class*="bg-yellow-"],[class*="bg-orange-"]):not([data-theme-surface-level]):not([data-theme-navigation]):not(button):not([data-theme-button]):not([data-theme-metric]):not([data-theme-metric="pricing"]):not([data-order-supply-type]):not([data-timeline-stage]) {
   background-color:color-mix(in srgb,var(--theme-surface-3,#303030) 84%,var(--theme-accent,#c9983e) 16%) !important;
   color:var(--theme-surface-text-3,#f5f5f5);
   border-color:var(--theme-surface-border-3,#57534a);
 }
-:where([class*="bg-emerald-"],[class*="bg-green-"],[class*="bg-teal-"],[class*="bg-lime-"]):not([data-theme-surface-level]):not([data-theme-navigation]):not(button):not([data-theme-button]):not([data-theme-metric]):not([data-theme-metric="pricing"]):not([data-order-supply-type]) {
+:where([class*="bg-emerald-"],[class*="bg-green-"],[class*="bg-teal-"],[class*="bg-lime-"]):not([data-theme-surface-level]):not([data-theme-navigation]):not(button):not([data-theme-button]):not([data-theme-metric]):not([data-theme-metric="pricing"]):not([data-order-supply-type]):not([data-timeline-stage]) {
   background-color:color-mix(in srgb,var(--theme-surface-3,#303030) 86%,var(--theme-button-success,#16794b) 14%) !important;
   color:var(--theme-surface-text-3,#f5f5f5);
   border-color:var(--theme-surface-border-3,#57534a);
 }
-:where([class*="bg-rose-"],[class*="bg-red-"],[class*="bg-pink-"]):not([data-theme-surface-level]):not([data-theme-navigation]):not(button):not([data-theme-button]):not([data-theme-metric]):not([data-theme-metric="pricing"]):not([data-order-supply-type]) {
+:where([class*="bg-rose-"],[class*="bg-red-"],[class*="bg-pink-"]):not([data-theme-surface-level]):not([data-theme-navigation]):not(button):not([data-theme-button]):not([data-theme-metric]):not([data-theme-metric="pricing"]):not([data-order-supply-type]):not([data-timeline-stage]) {
   background-color:color-mix(in srgb,var(--theme-surface-3,#303030) 86%,var(--theme-button-danger,#b42318) 14%) !important;
   color:var(--theme-surface-text-3,#f5f5f5);
   border-color:var(--theme-surface-border-3,#57534a);
 }
-:where([class*="bg-slate-800"],[class*="bg-slate-900"],[class*="bg-slate-950"],[class*="bg-gray-800"],[class*="bg-gray-900"]):not([data-theme-surface-level]):not([data-theme-navigation]):not(button):not([data-theme-button]):not([data-theme-metric]):not([data-order-supply-type]) {
+:where([class*="bg-slate-800"],[class*="bg-slate-900"],[class*="bg-slate-950"],[class*="bg-gray-800"],[class*="bg-gray-900"]):not([data-theme-surface-level]):not([data-theme-navigation]):not(button):not([data-theme-button]):not([data-theme-metric]):not([data-order-supply-type]):not([data-timeline-stage]) {
   background-color:var(--theme-surface-2,#242321) !important;
   color:var(--theme-surface-text-2,#f5f5f5);
   border-color:var(--theme-surface-border-2,#57534a);
 }
-[class*="text-blue-"],[class*="text-sky-"],[class*="text-indigo-"],[class*="text-cyan-"],[class*="text-violet-"],[class*="text-purple-"],
+:is([class*="text-blue-"],[class*="text-sky-"],[class*="text-indigo-"],[class*="text-cyan-"],[class*="text-violet-"],[class*="text-purple-"],
 [class*="text-amber-"],[class*="text-yellow-"],[class*="text-orange-"],[class*="text-emerald-"],[class*="text-green-"],[class*="text-teal-"],[class*="text-lime-"],
-[class*="text-rose-"],[class*="text-red-"],[class*="text-pink-"] {
+[class*="text-rose-"],[class*="text-red-"],[class*="text-pink-"]):not([data-timeline-stage]) {
   color:var(--theme-surface-body-3,var(--theme-surface-text-3,#f5f5f5));
 }
 :is([data-theme-metric],[data-order-supply-type],[data-theme-foreground="fixed"]) :is([class*="text-blue-"],[class*="text-indigo-"],[class*="text-amber-"],[class*="text-emerald-"],[class*="text-green-"],[class*="text-purple-"],[class*="text-rose-"],[class*="text-red-"]) {
   color:inherit;
+}
+
+/* Fixed Default Order Timeline Stage Colors Across All Themes:
+   Completed = Green, Pending = Orange, Cancelled = Red. */
+#root [data-timeline-stage="completed"][data-timeline-part="circle"] {
+  background-color: #16A34A !important;
+  border-color: #15803D !important;
+  color: #FFFFFF !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+}
+#root [data-timeline-stage="completed"][data-timeline-part="circle"] svg {
+  color: #FFFFFF !important;
+  stroke: #FFFFFF !important;
+}
+#root [data-timeline-stage="completed"][data-timeline-part="label"] {
+  color: #16A34A !important;
+  -webkit-text-fill-color: #16A34A !important;
+}
+#root [data-timeline-stage="completed"][data-timeline-part="line"] {
+  background-color: #16A34A !important;
+}
+#root [data-timeline-stage="pending"][data-timeline-part="circle"] {
+  background-color: #EA580C !important;
+  border-color: #C2410C !important;
+  color: #FFFFFF !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+}
+#root [data-timeline-stage="pending"][data-timeline-part="label"] {
+  color: #EA580C !important;
+  -webkit-text-fill-color: #EA580C !important;
+}
+#root [data-timeline-stage="pending"][data-timeline-part="line"] {
+  background-color: #F59E0B !important;
+}
+#root [data-timeline-stage="cancelled"][data-timeline-part="circle"] {
+  background-color: #DC2626 !important;
+  border-color: #B91C1C !important;
+  color: #FFFFFF !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+}
+#root [data-timeline-stage="cancelled"][data-timeline-part="circle"] svg {
+  color: #FFFFFF !important;
+  stroke: #FFFFFF !important;
+}
+#root [data-timeline-stage="cancelled"][data-timeline-part="label"] {
+  color: #DC2626 !important;
+  -webkit-text-fill-color: #DC2626 !important;
+}
+#root [data-timeline-stage="cancelled"][data-timeline-part="line"] {
+  background-color: #DC2626 !important;
 }
 button[class*="from-amber-"],a[class*="from-amber-"] {
   background-image:linear-gradient(to right,var(--theme-button,#c9983e),var(--theme-button-hover,#ddb95f),var(--theme-button,#c9983e)) !important;
@@ -2366,17 +2457,48 @@ html[data-theme-preset^="vista-"] [role="dialog"] > :first-child:has(h1,h2,h3,[r
   text-shadow:none !important;
 }
 
-/* Vista keeps the configured semantic metric palette instead of Black Gold colors. */
-html[data-theme-preset^="vista-"] #root [data-theme-order-matrix] [data-theme-metric="order"] { --theme-metric-current-bg:var(--theme-metric-order-bg) !important; --theme-metric-current-text:var(--theme-metric-order-text) !important; --theme-metric-current-border:var(--theme-metric-order-border) !important; }
-html[data-theme-preset^="vista-"] #root [data-theme-order-matrix] [data-theme-metric="physical"] { --theme-metric-current-bg:var(--theme-metric-physical-bg) !important; --theme-metric-current-text:var(--theme-metric-physical-text) !important; --theme-metric-current-border:var(--theme-metric-physical-border) !important; }
-html[data-theme-preset^="vista-"] #root [data-theme-order-matrix] [data-theme-metric="produced"] { --theme-metric-current-bg:var(--theme-metric-produced-bg) !important; --theme-metric-current-text:var(--theme-metric-produced-text) !important; --theme-metric-current-border:var(--theme-metric-produced-border) !important; }
-html[data-theme-preset^="vista-"] #root [data-theme-order-matrix] [data-theme-metric="billed"] { --theme-metric-current-bg:var(--theme-metric-billed-bg) !important; --theme-metric-current-text:var(--theme-metric-billed-text) !important; --theme-metric-current-border:var(--theme-metric-billed-border) !important; }
+/* Item Matrix metric columns stay fixed and non-changeable across all Vista and Glass themes. */
 html[data-theme-preset^="vista-"] #root [data-theme-order-matrix] :is(th,td)[data-theme-metric] { background-image:none !important; }
 
-/* WhatsApp remains green; Vista adds only a glass highlight. */
-.admin-enquiry-whatsapp { background-color:#16834f !important; color:#ffffff !important; border:1px solid #0c6b40 !important; }
-.admin-enquiry-whatsapp:hover { background-color:#0f7044 !important; color:#ffffff !important; }
-html[data-theme-preset^="vista-"] .admin-enquiry-whatsapp {
+/* WhatsApp controls remain green across all themes; Vista adds only a glass highlight. */
+html[data-theme-preset] :is(
+  .admin-enquiry-whatsapp,
+  #floating-whatsapp-btn,
+  #cta-whatsapp-project-btn,
+  #submit-whatsapp-enquiry-btn,
+  #wishlist-share-whatsapp-btn,
+  [id^="btn-whatsapp-"],
+  [data-vista-whatsapp-action="true"],
+  a[href*="wa.me"][class*="bg-"]
+) {
+  background-color:#16834f !important;
+  color:#ffffff !important;
+  -webkit-text-fill-color:#ffffff !important;
+  border:1px solid #0c6b40 !important;
+}
+html[data-theme-preset] :is(
+  .admin-enquiry-whatsapp,
+  #floating-whatsapp-btn,
+  #cta-whatsapp-project-btn,
+  #submit-whatsapp-enquiry-btn,
+  #wishlist-share-whatsapp-btn,
+  [id^="btn-whatsapp-"],
+  [data-vista-whatsapp-action="true"],
+  a[href*="wa.me"][class*="bg-"]
+):hover {
+  background-color:#0f7044 !important;
+  color:#ffffff !important;
+}
+html[data-theme-preset^="vista-"] :is(
+  .admin-enquiry-whatsapp,
+  #floating-whatsapp-btn,
+  #cta-whatsapp-project-btn,
+  #submit-whatsapp-enquiry-btn,
+  #wishlist-share-whatsapp-btn,
+  [id^="btn-whatsapp-"],
+  [data-vista-whatsapp-action="true"],
+  a[href*="wa.me"][class*="bg-"]
+) {
   background-image:linear-gradient(180deg,rgb(255 255 255 / 42%),rgb(255 255 255 / 13%) 30%,transparent 66%) !important;
   box-shadow:inset 0 1px 0 rgb(255 255 255 / 74%),inset 0 -1px 2px rgb(0 0 0 / 14%),0 2px 5px rgb(0 0 0 / 18%) !important;
 }
@@ -2552,88 +2674,467 @@ html[data-theme-preset^="vista-"] #hoc-lighting-simulator-section [data-vista-li
 }
 
 /* ============================================================================
-   BLACK GLASS (VISTA) — TRUE TRANSLUCENT SMOKED BLACK AERO GLASS THEME
-   Reference: Black Sapphire (Vista) (`vista-black-gold`).
-   Scoped strictly to `html[data-theme-preset="vista-black-glass"]` so existing
-   28 themes, UI components, and layouts remain 100% untouched.
+   VISTA AERO TRANSPARENT GLASS THEME COLLECTION (10 GLASS PRESETS)
+   5 Smoked Black Glass Presets + 5 Frosted White Crystal Glass Presets:
+     1. vista-black-glass          — Black Glass (Vista)
+     2. vista-black-gold-glass     — Black Gold Glass (Vista)
+     3. vista-black-blue-glass     — Black Blue Glass (Vista)
+     4. vista-black-emerald-glass  — Black Emerald Glass (Vista)
+     5. vista-black-amethyst-glass — Black Amethyst Glass (Vista)
+     6. vista-white-blue-glass     — White Blue Glass (Vista)
+     7. vista-white-green-glass    — White Green Glass (Vista)
+     8. vista-white-gold-glass     — White Gold Glass (Vista)
+     9. vista-white-amethyst-glass — White Amethyst Glass (Vista)
+    10. vista-white-rose-glass     — White Rose Glass (Vista)
+
+   CRITICAL VIEWPORT MODAL GUARANTEE:
+   `backdrop-filter` is NEVER applied to `<main>`, `[data-theme-surface-level="1"]`,
+   `[data-theme-surface-level="2"]`, or any ancestor containing a `.fixed` or
+   `[role="dialog"]` element (`:not(:has(.fixed, [role="dialog"]))`), ensuring
+   `position: fixed` modals ("View Order", "Item Matrix", etc.) ALWAYS open
+   centered on the user's current screen viewport without scrolling to the top.
    ============================================================================ */
 
-html[data-theme-preset="vista-black-glass"],
-html[data-theme-preset="vista-black-glass"] body,
-html[data-theme-preset="vista-black-glass"] #root {
-  background-color: #020408 !important;
-  background-image:
-    radial-gradient(circle at 14% 16%, rgba(56, 189, 248, 0.24) 0%, rgba(14, 165, 233, 0.08) 26%, transparent 54%),
-    radial-gradient(circle at 86% 12%, rgba(99, 102, 241, 0.20) 0%, rgba(56, 189, 248, 0.06) 28%, transparent 56%),
-    radial-gradient(circle at 50% 84%, rgba(14, 165, 233, 0.20) 0%, rgba(6, 182, 212, 0.06) 32%, transparent 62%),
-    linear-gradient(145deg, #070B12 0%, #030509 48%, #010204 100%) !important;
-  background-attachment: fixed !important;
-  color: #F8FAFC !important;
+/* 1. Black Glass (Vista) — Smoked Obsidian & Sapphire Cyan Aurora */
+html[data-theme-preset="vista-black-glass"] {
+  --glass-mode: dark;
+  --glass-canvas-base: #020408;
+  --glass-canvas-bg:
+    radial-gradient(circle at 14% 16%, rgba(56, 189, 248, 0.25) 0%, rgba(14, 165, 233, 0.09) 28%, transparent 56%),
+    radial-gradient(circle at 86% 12%, rgba(99, 102, 241, 0.22) 0%, rgba(56, 189, 248, 0.07) 30%, transparent 58%),
+    radial-gradient(circle at 50% 84%, rgba(6, 182, 212, 0.22) 0%, rgba(14, 165, 233, 0.07) 34%, transparent 64%),
+    linear-gradient(145deg, #070B12 0%, #030509 48%, #010204 100%);
+  --glass-page-text: #F8FAFC;
+  --glass-nav-bg: rgba(3, 6, 12, 0.76);
+  --glass-nav-border: rgba(56, 189, 248, 0.38);
+  --glass-shell-bg: rgba(7, 11, 18, 0.56);
+  --glass-shell-grad: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.04) 24%, rgba(56, 189, 248, 0.04) 52%, rgba(2, 4, 9, 0.64) 100%);
+  --glass-shell-border: rgba(148, 163, 184, 0.28);
+  --glass-well-bg: rgba(4, 7, 13, 0.66);
+  --glass-well-border: rgba(148, 163, 184, 0.24);
+  --glass-card-bg: rgba(18, 28, 44, 0.72);
+  --glass-card-grad:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.12) 13%, rgba(56, 189, 248, 0.08) 36%, rgba(4, 8, 15, 0.66) 100%),
+    radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.22), transparent 68%);
+  --glass-card-border: rgba(56, 189, 248, 0.54);
+  --glass-card-border-hover: rgba(125, 211, 252, 0.86);
+  --glass-card-glow: rgba(56, 189, 248, 0.22);
+  --glass-btn-secondary-bg: rgba(12, 18, 29, 0.72);
+  --glass-btn-secondary-text: #F8FAFC;
+  --glass-btn-secondary-border: rgba(125, 211, 252, 0.38);
+  --glass-accent-bg: rgba(2, 132, 199, 0.78);
+  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.46) 0%, rgba(125, 211, 252, 0.24) 46%, rgba(3, 105, 161, 0.78) 52%, rgba(56, 189, 248, 0.36) 100%);
+  --glass-accent-border: rgba(125, 211, 252, 0.88);
+  --glass-accent-text: #FFFFFF;
+  --glass-input-bg: rgba(6, 10, 17, 0.74);
+  --glass-input-text: #F8FAFC;
+  --glass-input-border: rgba(148, 163, 184, 0.38);
+  --glass-input-focus: rgba(56, 189, 248, 0.86);
 }
 
-/* Transparent Smoked Black Glass Navigation Bars, Top Headers, Sidebars & Mobile Docks */
-html[data-theme-preset="vista-black-glass"] :is(
+/* 2. Black Gold Glass (Vista) — Smoked Obsidian & Royal 24K Gold Aurora */
+html[data-theme-preset="vista-black-gold-glass"] {
+  --glass-mode: dark;
+  --glass-canvas-base: #050402;
+  --glass-canvas-bg:
+    radial-gradient(circle at 15% 15%, rgba(234, 179, 8, 0.26) 0%, rgba(202, 138, 4, 0.09) 28%, transparent 56%),
+    radial-gradient(circle at 85% 14%, rgba(245, 158, 11, 0.22) 0%, rgba(180, 83, 9, 0.07) 30%, transparent 58%),
+    radial-gradient(circle at 50% 85%, rgba(217, 119, 6, 0.20) 0%, rgba(234, 179, 8, 0.06) 34%, transparent 64%),
+    linear-gradient(145deg, #0D0A06 0%, #060503 48%, #020100 100%);
+  --glass-page-text: #FAF8F5;
+  --glass-nav-bg: rgba(8, 6, 3, 0.78);
+  --glass-nav-border: rgba(234, 179, 8, 0.42);
+  --glass-shell-bg: rgba(14, 11, 7, 0.58);
+  --glass-shell-grad: linear-gradient(135deg, rgba(255, 248, 220, 0.14) 0%, rgba(255, 255, 255, 0.04) 24%, rgba(234, 179, 8, 0.05) 52%, rgba(6, 4, 2, 0.66) 100%);
+  --glass-shell-border: rgba(217, 169, 78, 0.30);
+  --glass-well-bg: rgba(8, 6, 4, 0.68);
+  --glass-well-border: rgba(217, 169, 78, 0.24);
+  --glass-card-bg: rgba(34, 27, 16, 0.72);
+  --glass-card-grad:
+    linear-gradient(180deg, rgba(255, 250, 230, 0.34) 0%, rgba(254, 240, 138, 0.12) 13%, rgba(234, 179, 8, 0.09) 36%, rgba(10, 8, 4, 0.68) 100%),
+    radial-gradient(circle at 50% 0%, rgba(234, 179, 8, 0.24), transparent 68%);
+  --glass-card-border: rgba(234, 179, 8, 0.56);
+  --glass-card-border-hover: rgba(253, 224, 71, 0.88);
+  --glass-card-glow: rgba(234, 179, 8, 0.24);
+  --glass-btn-secondary-bg: rgba(22, 18, 11, 0.74);
+  --glass-btn-secondary-text: #FAF8F5;
+  --glass-btn-secondary-border: rgba(234, 179, 8, 0.40);
+  --glass-accent-bg: rgba(180, 120, 8, 0.82);
+  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.46) 0%, rgba(253, 224, 71, 0.26) 46%, rgba(146, 64, 14, 0.80) 52%, rgba(234, 179, 8, 0.38) 100%);
+  --glass-accent-border: rgba(253, 224, 71, 0.88);
+  --glass-accent-text: #FFFFFF;
+  --glass-input-bg: rgba(12, 9, 5, 0.76);
+  --glass-input-text: #FAF8F5;
+  --glass-input-border: rgba(217, 169, 78, 0.40);
+  --glass-input-focus: rgba(234, 179, 8, 0.88);
+}
+
+/* 3. Black Blue Glass (Vista) — Smoked Obsidian & Electric Cobalt Blue Aurora */
+html[data-theme-preset="vista-black-blue-glass"] {
+  --glass-mode: dark;
+  --glass-canvas-base: #02050D;
+  --glass-canvas-bg:
+    radial-gradient(circle at 14% 16%, rgba(59, 130, 246, 0.28) 0%, rgba(37, 99, 235, 0.10) 28%, transparent 56%),
+    radial-gradient(circle at 86% 12%, rgba(99, 102, 241, 0.24) 0%, rgba(59, 130, 246, 0.08) 30%, transparent 58%),
+    radial-gradient(circle at 50% 84%, rgba(37, 99, 235, 0.24) 0%, rgba(29, 78, 216, 0.08) 34%, transparent 64%),
+    linear-gradient(145deg, #060C1A 0%, #030610 48%, #010308 100%);
+  --glass-page-text: #F8FAFC;
+  --glass-nav-bg: rgba(3, 7, 16, 0.78);
+  --glass-nav-border: rgba(96, 165, 250, 0.42);
+  --glass-shell-bg: rgba(7, 13, 26, 0.58);
+  --glass-shell-grad: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(191, 219, 254, 0.04) 24%, rgba(59, 130, 246, 0.05) 52%, rgba(2, 5, 13, 0.66) 100%);
+  --glass-shell-border: rgba(96, 165, 250, 0.30);
+  --glass-well-bg: rgba(4, 9, 19, 0.68);
+  --glass-well-border: rgba(96, 165, 250, 0.24);
+  --glass-card-bg: rgba(17, 29, 54, 0.72);
+  --glass-card-grad:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(191, 219, 254, 0.13) 13%, rgba(59, 130, 246, 0.09) 36%, rgba(4, 8, 20, 0.68) 100%),
+    radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.25), transparent 68%);
+  --glass-card-border: rgba(96, 165, 250, 0.56);
+  --glass-card-border-hover: rgba(147, 197, 253, 0.88);
+  --glass-card-glow: rgba(59, 130, 246, 0.24);
+  --glass-btn-secondary-bg: rgba(11, 19, 36, 0.74);
+  --glass-btn-secondary-text: #F8FAFC;
+  --glass-btn-secondary-border: rgba(96, 165, 250, 0.40);
+  --glass-accent-bg: rgba(37, 99, 235, 0.80);
+  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.46) 0%, rgba(147, 197, 253, 0.26) 46%, rgba(29, 78, 216, 0.82) 52%, rgba(59, 130, 246, 0.38) 100%);
+  --glass-accent-border: rgba(147, 197, 253, 0.88);
+  --glass-accent-text: #FFFFFF;
+  --glass-input-bg: rgba(6, 12, 24, 0.76);
+  --glass-input-text: #F8FAFC;
+  --glass-input-border: rgba(96, 165, 250, 0.38);
+  --glass-input-focus: rgba(96, 165, 250, 0.88);
+}
+
+/* 4. Black Emerald Glass (Vista) — Smoked Obsidian & Emerald Jade Aurora */
+html[data-theme-preset="vista-black-emerald-glass"] {
+  --glass-mode: dark;
+  --glass-canvas-base: #020705;
+  --glass-canvas-bg:
+    radial-gradient(circle at 14% 16%, rgba(16, 185, 129, 0.26) 0%, rgba(5, 150, 105, 0.09) 28%, transparent 56%),
+    radial-gradient(circle at 86% 12%, rgba(20, 184, 166, 0.22) 0%, rgba(16, 185, 129, 0.07) 30%, transparent 58%),
+    radial-gradient(circle at 50% 84%, rgba(5, 150, 105, 0.22) 0%, rgba(4, 120, 87, 0.07) 34%, transparent 64%),
+    linear-gradient(145deg, #06120C 0%, #030906 48%, #010402 100%);
+  --glass-page-text: #F2FBF7;
+  --glass-nav-bg: rgba(3, 10, 7, 0.78);
+  --glass-nav-border: rgba(52, 211, 153, 0.40);
+  --glass-shell-bg: rgba(6, 17, 12, 0.58);
+  --glass-shell-grad: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(167, 243, 208, 0.04) 24%, rgba(16, 185, 129, 0.05) 52%, rgba(2, 7, 5, 0.66) 100%);
+  --glass-shell-border: rgba(52, 211, 153, 0.28);
+  --glass-well-bg: rgba(4, 12, 8, 0.68);
+  --glass-well-border: rgba(52, 211, 153, 0.24);
+  --glass-card-bg: rgba(14, 38, 28, 0.72);
+  --glass-card-grad:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(167, 243, 208, 0.12) 13%, rgba(16, 185, 129, 0.09) 36%, rgba(3, 10, 7, 0.68) 100%),
+    radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.24), transparent 68%);
+  --glass-card-border: rgba(52, 211, 153, 0.54);
+  --glass-card-border-hover: rgba(110, 231, 183, 0.88);
+  --glass-card-glow: rgba(16, 185, 129, 0.22);
+  --glass-btn-secondary-bg: rgba(9, 24, 18, 0.74);
+  --glass-btn-secondary-text: #F2FBF7;
+  --glass-btn-secondary-border: rgba(52, 211, 153, 0.38);
+  --glass-accent-bg: rgba(5, 150, 105, 0.80);
+  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.46) 0%, rgba(110, 231, 183, 0.24) 46%, rgba(4, 120, 87, 0.82) 52%, rgba(16, 185, 129, 0.36) 100%);
+  --glass-accent-border: rgba(110, 231, 183, 0.88);
+  --glass-accent-text: #FFFFFF;
+  --glass-input-bg: rgba(5, 15, 10, 0.76);
+  --glass-input-text: #F2FBF7;
+  --glass-input-border: rgba(52, 211, 153, 0.38);
+  --glass-input-focus: rgba(52, 211, 153, 0.88);
+}
+
+/* 5. Black Amethyst Glass (Vista) — Smoked Obsidian & Royal Amethyst Violet Aurora */
+html[data-theme-preset="vista-black-amethyst-glass"] {
+  --glass-mode: dark;
+  --glass-canvas-base: #05020A;
+  --glass-canvas-bg:
+    radial-gradient(circle at 14% 16%, rgba(168, 85, 247, 0.27) 0%, rgba(126, 34, 206, 0.10) 28%, transparent 56%),
+    radial-gradient(circle at 86% 12%, rgba(217, 70, 239, 0.22) 0%, rgba(168, 85, 247, 0.08) 30%, transparent 58%),
+    radial-gradient(circle at 50% 84%, rgba(139, 92, 246, 0.24) 0%, rgba(109, 40, 217, 0.08) 34%, transparent 64%),
+    linear-gradient(145deg, #0D0718 0%, #06030D 48%, #020105 100%);
+  --glass-page-text: #FAF5FF;
+  --glass-nav-bg: rgba(7, 4, 14, 0.78);
+  --glass-nav-border: rgba(192, 132, 252, 0.42);
+  --glass-shell-bg: rgba(14, 8, 26, 0.58);
+  --glass-shell-grad: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(233, 213, 255, 0.04) 24%, rgba(168, 85, 247, 0.05) 52%, rgba(5, 2, 11, 0.66) 100%);
+  --glass-shell-border: rgba(192, 132, 252, 0.30);
+  --glass-well-bg: rgba(9, 5, 18, 0.68);
+  --glass-well-border: rgba(192, 132, 252, 0.24);
+  --glass-card-bg: rgba(31, 18, 53, 0.72);
+  --glass-card-grad:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(233, 213, 255, 0.13) 13%, rgba(168, 85, 247, 0.09) 36%, rgba(7, 4, 15, 0.68) 100%),
+    radial-gradient(circle at 50% 0%, rgba(168, 85, 247, 0.25), transparent 68%);
+  --glass-card-border: rgba(192, 132, 252, 0.56);
+  --glass-card-border-hover: rgba(216, 180, 254, 0.88);
+  --glass-card-glow: rgba(168, 85, 247, 0.24);
+  --glass-btn-secondary-bg: rgba(20, 12, 35, 0.74);
+  --glass-btn-secondary-text: #FAF5FF;
+  --glass-btn-secondary-border: rgba(192, 132, 252, 0.40);
+  --glass-accent-bg: rgba(126, 34, 206, 0.80);
+  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.46) 0%, rgba(216, 180, 254, 0.26) 46%, rgba(107, 33, 168, 0.82) 52%, rgba(168, 85, 247, 0.38) 100%);
+  --glass-accent-border: rgba(216, 180, 254, 0.88);
+  --glass-accent-text: #FFFFFF;
+  --glass-input-bg: rgba(11, 6, 22, 0.76);
+  --glass-input-text: #FAF5FF;
+  --glass-input-border: rgba(192, 132, 252, 0.38);
+  --glass-input-focus: rgba(192, 132, 252, 0.88);
+}
+
+/* 6. White Blue Glass (Vista) — Frosted White Crystal & Sky Sapphire Ambient */
+html[data-theme-preset="vista-white-blue-glass"] {
+  --glass-mode: light;
+  --glass-canvas-base: #D5E8FA;
+  --glass-canvas-bg:
+    radial-gradient(circle at 14% 16%, rgba(14, 165, 233, 0.32) 0%, rgba(56, 189, 248, 0.14) 30%, transparent 58%),
+    radial-gradient(circle at 86% 14%, rgba(59, 130, 246, 0.28) 0%, rgba(96, 165, 250, 0.12) 32%, transparent 60%),
+    radial-gradient(circle at 50% 85%, rgba(2, 132, 199, 0.24) 0%, rgba(56, 189, 248, 0.10) 36%, transparent 66%),
+    linear-gradient(145deg, #E6F2FE 0%, #D2E7FB 50%, #BDDCF7 100%);
+  --glass-page-text: #0F2942;
+  --glass-nav-bg: rgba(15, 41, 66, 0.84);
+  --glass-nav-border: rgba(56, 189, 248, 0.50);
+  --glass-shell-bg: rgba(232, 244, 254, 0.62);
+  --glass-shell-grad: linear-gradient(135deg, rgba(255, 255, 255, 0.74) 0%, rgba(224, 242, 254, 0.48) 45%, rgba(186, 230, 253, 0.38) 100%);
+  --glass-shell-border: rgba(56, 189, 248, 0.42);
+  --glass-well-bg: rgba(214, 234, 252, 0.68);
+  --glass-well-border: rgba(56, 189, 248, 0.36);
+  --glass-card-bg: rgba(255, 255, 255, 0.84);
+  --glass-card-grad:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(240, 249, 255, 0.82) 38%, rgba(224, 242, 254, 0.76) 100%),
+    radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.22), transparent 70%);
+  --glass-card-border: rgba(14, 165, 233, 0.58);
+  --glass-card-border-hover: rgba(2, 132, 199, 0.88);
+  --glass-card-glow: rgba(14, 165, 233, 0.22);
+  --glass-btn-secondary-bg: rgba(255, 255, 255, 0.82);
+  --glass-btn-secondary-text: #0F2942;
+  --glass-btn-secondary-border: rgba(14, 165, 233, 0.48);
+  --glass-accent-bg: rgba(2, 132, 199, 0.88);
+  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.52) 0%, rgba(125, 211, 252, 0.25) 45%, rgba(3, 105, 161, 0.90) 52%, rgba(2, 132, 199, 0.88) 100%);
+  --glass-accent-border: rgba(2, 132, 199, 0.92);
+  --glass-accent-text: #FFFFFF;
+  --glass-input-bg: rgba(255, 255, 255, 0.90);
+  --glass-input-text: #0F2942;
+  --glass-input-border: rgba(14, 165, 233, 0.48);
+  --glass-input-focus: rgba(2, 132, 199, 0.90);
+}
+
+/* 7. White Green Glass (Vista) — Frosted White Crystal & Emerald Mint Ambient */
+html[data-theme-preset="vista-white-green-glass"] {
+  --glass-mode: light;
+  --glass-canvas-base: #D2F0E2;
+  --glass-canvas-bg:
+    radial-gradient(circle at 14% 16%, rgba(16, 185, 129, 0.30) 0%, rgba(52, 211, 153, 0.14) 30%, transparent 58%),
+    radial-gradient(circle at 86% 14%, rgba(20, 184, 166, 0.26) 0%, rgba(45, 212, 191, 0.12) 32%, transparent 60%),
+    radial-gradient(circle at 50% 85%, rgba(5, 150, 105, 0.22) 0%, rgba(52, 211, 153, 0.10) 36%, transparent 66%),
+    linear-gradient(145deg, #E6F8EF 0%, #D0EFE0 50%, #BCE6D1 100%);
+  --glass-page-text: #0D3122;
+  --glass-nav-bg: rgba(13, 49, 34, 0.84);
+  --glass-nav-border: rgba(52, 211, 153, 0.50);
+  --glass-shell-bg: rgba(230, 249, 239, 0.62);
+  --glass-shell-grad: linear-gradient(135deg, rgba(255, 255, 255, 0.74) 0%, rgba(209, 250, 229, 0.48) 45%, rgba(167, 243, 208, 0.36) 100%);
+  --glass-shell-border: rgba(16, 185, 129, 0.42);
+  --glass-well-bg: rgba(208, 240, 224, 0.68);
+  --glass-well-border: rgba(16, 185, 129, 0.36);
+  --glass-card-bg: rgba(255, 255, 255, 0.84);
+  --glass-card-grad:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(236, 253, 245, 0.82) 38%, rgba(209, 250, 229, 0.76) 100%),
+    radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.22), transparent 70%);
+  --glass-card-border: rgba(16, 185, 129, 0.58);
+  --glass-card-border-hover: rgba(5, 150, 105, 0.88);
+  --glass-card-glow: rgba(16, 185, 129, 0.22);
+  --glass-btn-secondary-bg: rgba(255, 255, 255, 0.82);
+  --glass-btn-secondary-text: #0D3122;
+  --glass-btn-secondary-border: rgba(16, 185, 129, 0.48);
+  --glass-accent-bg: rgba(5, 150, 105, 0.88);
+  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.52) 0%, rgba(110, 231, 183, 0.25) 45%, rgba(4, 120, 87, 0.90) 52%, rgba(5, 150, 105, 0.88) 100%);
+  --glass-accent-border: rgba(5, 150, 105, 0.92);
+  --glass-accent-text: #FFFFFF;
+  --glass-input-bg: rgba(255, 255, 255, 0.90);
+  --glass-input-text: #0D3122;
+  --glass-input-border: rgba(16, 185, 129, 0.48);
+  --glass-input-focus: rgba(5, 150, 105, 0.90);
+}
+
+/* 8. White Gold Glass (Vista) — Frosted White Crystal & Champagne Gold Ambient */
+html[data-theme-preset="vista-white-gold-glass"] {
+  --glass-mode: light;
+  --glass-canvas-base: #EFE2C2;
+  --glass-canvas-bg:
+    radial-gradient(circle at 14% 16%, rgba(245, 158, 11, 0.30) 0%, rgba(251, 191, 36, 0.14) 30%, transparent 58%),
+    radial-gradient(circle at 86% 14%, rgba(217, 119, 6, 0.26) 0%, rgba(245, 158, 11, 0.12) 32%, transparent 60%),
+    radial-gradient(circle at 50% 85%, rgba(180, 83, 9, 0.20) 0%, rgba(251, 191, 36, 0.10) 36%, transparent 66%),
+    linear-gradient(145deg, #FBF3DF 0%, #EFE2C2 50%, #E2CFA6 100%);
+  --glass-page-text: #2E230D;
+  --glass-nav-bg: rgba(46, 35, 13, 0.86);
+  --glass-nav-border: rgba(245, 158, 11, 0.52);
+  --glass-shell-bg: rgba(250, 242, 222, 0.64);
+  --glass-shell-grad: linear-gradient(135deg, rgba(255, 255, 255, 0.76) 0%, rgba(254, 243, 199, 0.48) 45%, rgba(253, 230, 138, 0.36) 100%);
+  --glass-shell-border: rgba(217, 119, 6, 0.42);
+  --glass-well-bg: rgba(238, 225, 194, 0.68);
+  --glass-well-border: rgba(217, 119, 6, 0.36);
+  --glass-card-bg: rgba(255, 255, 255, 0.86);
+  --glass-card-grad:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(255, 251, 235, 0.84) 38%, rgba(254, 243, 199, 0.76) 100%),
+    radial-gradient(circle at 50% 0%, rgba(245, 158, 11, 0.22), transparent 70%);
+  --glass-card-border: rgba(217, 119, 6, 0.58);
+  --glass-card-border-hover: rgba(180, 83, 9, 0.88);
+  --glass-card-glow: rgba(217, 119, 6, 0.22);
+  --glass-btn-secondary-bg: rgba(255, 255, 255, 0.84);
+  --glass-btn-secondary-text: #2E230D;
+  --glass-btn-secondary-border: rgba(217, 119, 6, 0.48);
+  --glass-accent-bg: rgba(180, 83, 9, 0.88);
+  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.52) 0%, rgba(253, 224, 71, 0.25) 45%, rgba(146, 64, 14, 0.90) 52%, rgba(180, 83, 9, 0.88) 100%);
+  --glass-accent-border: rgba(180, 83, 9, 0.92);
+  --glass-accent-text: #FFFFFF;
+  --glass-input-bg: rgba(255, 255, 255, 0.90);
+  --glass-input-text: #2E230D;
+  --glass-input-border: rgba(217, 119, 6, 0.48);
+  --glass-input-focus: rgba(180, 83, 9, 0.90);
+}
+
+/* 9. White Amethyst Glass (Vista) — Frosted White Crystal & Lavender Amethyst Ambient */
+html[data-theme-preset="vista-white-amethyst-glass"] {
+  --glass-mode: light;
+  --glass-canvas-base: #E6DAF8;
+  --glass-canvas-bg:
+    radial-gradient(circle at 14% 16%, rgba(139, 92, 246, 0.30) 0%, rgba(167, 139, 250, 0.14) 30%, transparent 58%),
+    radial-gradient(circle at 86% 14%, rgba(168, 85, 247, 0.26) 0%, rgba(192, 132, 252, 0.12) 32%, transparent 60%),
+    radial-gradient(circle at 50% 85%, rgba(124, 58, 237, 0.22) 0%, rgba(167, 139, 250, 0.10) 36%, transparent 66%),
+    linear-gradient(145deg, #F3ECFC 0%, #E5D7F7 50%, #D4C2EE 100%);
+  --glass-page-text: #2A1B42;
+  --glass-nav-bg: rgba(40, 24, 64, 0.86);
+  --glass-nav-border: rgba(167, 139, 250, 0.52);
+  --glass-shell-bg: rgba(242, 234, 252, 0.62);
+  --glass-shell-grad: linear-gradient(135deg, rgba(255, 255, 255, 0.76) 0%, rgba(243, 232, 255, 0.48) 45%, rgba(233, 213, 255, 0.36) 100%);
+  --glass-shell-border: rgba(139, 92, 246, 0.42);
+  --glass-well-bg: rgba(228, 216, 245, 0.68);
+  --glass-well-border: rgba(139, 92, 246, 0.36);
+  --glass-card-bg: rgba(255, 255, 255, 0.86);
+  --glass-card-grad:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(250, 245, 255, 0.84) 38%, rgba(243, 232, 255, 0.76) 100%),
+    radial-gradient(circle at 50% 0%, rgba(139, 92, 246, 0.22), transparent 70%);
+  --glass-card-border: rgba(139, 92, 246, 0.58);
+  --glass-card-border-hover: rgba(109, 40, 217, 0.88);
+  --glass-card-glow: rgba(139, 92, 246, 0.22);
+  --glass-btn-secondary-bg: rgba(255, 255, 255, 0.84);
+  --glass-btn-secondary-text: #2A1B42;
+  --glass-btn-secondary-border: rgba(139, 92, 246, 0.48);
+  --glass-accent-bg: rgba(109, 40, 217, 0.88);
+  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.52) 0%, rgba(216, 180, 254, 0.25) 45%, rgba(91, 33, 182, 0.90) 52%, rgba(109, 40, 217, 0.88) 100%);
+  --glass-accent-border: rgba(109, 40, 217, 0.92);
+  --glass-accent-text: #FFFFFF;
+  --glass-input-bg: rgba(255, 255, 255, 0.90);
+  --glass-input-text: #2A1B42;
+  --glass-input-border: rgba(139, 92, 246, 0.48);
+  --glass-input-focus: rgba(109, 40, 217, 0.90);
+}
+
+/* 10. White Rose Glass (Vista) — Frosted White Crystal & Rose Quartz Ambient */
+html[data-theme-preset="vista-white-rose-glass"] {
+  --glass-mode: light;
+  --glass-canvas-base: #F5D8E3;
+  --glass-canvas-bg:
+    radial-gradient(circle at 14% 16%, rgba(236, 72, 153, 0.28) 0%, rgba(244, 114, 182, 0.14) 30%, transparent 58%),
+    radial-gradient(circle at 86% 14%, rgba(244, 63, 94, 0.24) 0%, rgba(251, 113, 133, 0.12) 32%, transparent 60%),
+    radial-gradient(circle at 50% 85%, rgba(219, 39, 119, 0.22) 0%, rgba(244, 114, 182, 0.10) 36%, transparent 66%),
+    linear-gradient(145deg, #FCEBF1 0%, #F5D8E3 50%, #E8C2D0 100%);
+  --glass-page-text: #3B1826;
+  --glass-nav-bg: rgba(56, 22, 36, 0.86);
+  --glass-nav-border: rgba(244, 114, 182, 0.52);
+  --glass-shell-bg: rgba(251, 233, 240, 0.64);
+  --glass-shell-grad: linear-gradient(135deg, rgba(255, 255, 255, 0.76) 0%, rgba(252, 231, 243, 0.48) 45%, rgba(251, 207, 232, 0.36) 100%);
+  --glass-shell-border: rgba(236, 72, 153, 0.42);
+  --glass-well-bg: rgba(242, 216, 226, 0.68);
+  --glass-well-border: rgba(236, 72, 153, 0.36);
+  --glass-card-bg: rgba(255, 255, 255, 0.86);
+  --glass-card-grad:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(253, 242, 248, 0.84) 38%, rgba(252, 231, 243, 0.76) 100%),
+    radial-gradient(circle at 50% 0%, rgba(236, 72, 153, 0.22), transparent 70%);
+  --glass-card-border: rgba(219, 39, 119, 0.58);
+  --glass-card-border-hover: rgba(190, 24, 93, 0.88);
+  --glass-card-glow: rgba(219, 39, 119, 0.22);
+  --glass-btn-secondary-bg: rgba(255, 255, 255, 0.84);
+  --glass-btn-secondary-text: #3B1826;
+  --glass-btn-secondary-border: rgba(219, 39, 119, 0.48);
+  --glass-accent-bg: rgba(190, 24, 93, 0.88);
+  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.52) 0%, rgba(249, 168, 212, 0.25) 45%, rgba(157, 23, 77, 0.90) 52%, rgba(190, 24, 93, 0.88) 100%);
+  --glass-accent-border: rgba(190, 24, 93, 0.92);
+  --glass-accent-text: #FFFFFF;
+  --glass-input-bg: rgba(255, 255, 255, 0.90);
+  --glass-input-text: #3B1826;
+  --glass-input-border: rgba(219, 39, 119, 0.48);
+  --glass-input-focus: rgba(190, 24, 93, 0.90);
+}
+
+/* Shared Aurora Canvas Backdrop for All 10 Glass Themes */
+html[data-theme-preset$="-glass"],
+html[data-theme-preset$="-glass"] body,
+html[data-theme-preset$="-glass"] #root,
+html[data-theme-preset$="-glass"] :where(#admin-layout,#operational-dashboard-layout,#customer-dashboard-layout,#rep-layout,#sales-rep-dashboard-main,#mounting-pcb-party-dashboard,#sales-head-dashboard,#universal-order-search-page,#order-detail-history-page) {
+  background-color: var(--glass-canvas-base) !important;
+  background-image: var(--glass-canvas-bg) !important;
+  background-attachment: fixed !important;
+  color: var(--glass-page-text) !important;
+}
+
+/* Transparent Glass Navigation Bars, Top Headers, Sidebars & Mobile Docks */
+html[data-theme-preset$="-glass"] :is(
   [data-theme-navigation],
   #main-header,
   #mobile-bottom-nav,
   #admin-sidebar,
   #admin-mobile-header
-) {
-  background-color: rgba(3, 5, 10, 0.72) !important;
+):not(:has(.fixed, [role="dialog"])) {
+  background-color: var(--glass-nav-bg) !important;
   background-image:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.06) 16%, rgba(56, 189, 248, 0.04) 48%, rgba(2, 4, 8, 0.82) 100%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(190%) !important;
-  backdrop-filter: blur(24px) saturate(190%) !important;
-  border-color: rgba(56, 189, 248, 0.34) !important;
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.06) 18%, transparent 56%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(185%) !important;
+  backdrop-filter: blur(20px) saturate(185%) !important;
+  border-color: var(--glass-nav-border) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.42),
-    0 10px 30px rgba(0, 0, 0, 0.78) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.44),
+    0 8px 26px rgba(0, 0, 0, 0.35) !important;
 }
 
-/* Outer Dashboard Shells, Page Containers & Section Surfaces (Surface 1 & 2) — Deep Smoked Black Glass */
-html[data-theme-preset="vista-black-glass"] #root :is(
+/* Outer Dashboard Shells & Section Surfaces (Surface 1 & 2) — Translucent Glass
+   NOTE: No `backdrop-filter` here so `.fixed.inset-0` modals rendered inside `<main>`
+   or `<section>` always anchor to the screen viewport instead of top-of-page! */
+html[data-theme-preset$="-glass"] #root :is(
   [data-theme-surface-level="1"],
   [data-theme-surface-level="2"],
   #hero-product-highlight-slider .featured-product-card,
   #hoc-lighting-simulator-section [data-vista-lighting-card="true"],
   [role="dialog"]
 ):not(.accounting-card-neutral):not(.history-cleaner-category-card):not([id^="order-card-"]):not([data-order-id]):not([id^="enquiry-card-"]):not([data-enquiry-id]):not([id^="inquiry-pi-card-"]):not([data-vista-accounting-inquiry-card]):not([data-vista-accounting-ledger-card]),
-html[data-theme-preset="vista-black-glass"] #root :where(
+html[data-theme-preset$="-glass"] #root :where(
   #admin-layout,#admin-dashboard-page,#operational-dashboard-layout,#customer-dashboard-layout,
   #rep-layout,#sales-rep-dashboard-main,#mounting-pcb-party-dashboard,#sales-head-dashboard,
   #universal-order-search-page,#order-detail-history-page
 ) :is(div,section,article):is([class*="rounded-xl"],[class*="rounded-2xl"],[class*="rounded-3xl"]):is([class~="bg-white"],[class~="bg-white/80"],[class~="bg-white/90"],[class~="bg-slate-50"],[class~="bg-slate-50/50"],[class~="bg-slate-50/80"],[class~="bg-slate-100"],[class~="bg-gray-50"],[class~="bg-gray-100"]):not([data-theme-surface-level="3"]):not([data-theme-surface-level="4"]):not([data-theme-surface-level="5"]):not(.accounting-card-neutral):not(.history-cleaner-category-card):not(.featured-product-card):not([id^="order-card-"]):not([data-order-id]):not([id^="enquiry-card-"]):not([data-enquiry-id]):not([id^="inquiry-pi-card-"]):not([data-vista-accounting-inquiry-card]):not([data-vista-accounting-ledger-card]) {
-  background-color: rgba(6, 9, 15, 0.56) !important;
-  background-image:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.04) 24%, rgba(56, 189, 248, 0.03) 52%, rgba(2, 4, 9, 0.64) 100%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
-  backdrop-filter: blur(18px) saturate(180%) !important;
-  border-color: rgba(148, 163, 184, 0.28) !important;
+  background-color: var(--glass-shell-bg) !important;
+  background-image: var(--glass-shell-grad) !important;
+  border-color: var(--glass-shell-border) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.34),
-    inset 0 0 0 1px rgba(56, 189, 248, 0.08),
-    0 14px 34px -6px rgba(0, 0, 0, 0.82) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 12px 30px -6px rgba(0, 0, 0, 0.28) !important;
 }
 
-/* Inner Sub-Panels, Item Matrix Wells & Nested Recessed Blocks (Surface 3 & 4) — Obsidian Trench Glass */
-html[data-theme-preset="vista-black-glass"] #root :is(
+/* Inner Sub-Panels & Recessed Wells (Surface 3 & 4) — Translucent Trench Glass */
+html[data-theme-preset$="-glass"] #root :is(
   [data-theme-surface-level="3"],
   [data-theme-surface-level="4"]
 ):not(.accounting-card-neutral):not(.history-cleaner-category-card):not(.featured-product-card):not([id^="order-card-"]):not([data-order-id]) {
-  background-color: rgba(3, 5, 10, 0.64) !important;
+  background-color: var(--glass-well-bg) !important;
   background-image:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.02) 22%, rgba(1, 3, 7, 0.72) 100%) !important;
-  -webkit-backdrop-filter: blur(14px) saturate(170%) !important;
-  backdrop-filter: blur(14px) saturate(170%) !important;
-  border-color: rgba(148, 163, 184, 0.22) !important;
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.03) 34%, transparent 100%) !important;
+  border-color: var(--glass-well-border) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 4px 14px rgba(0, 0, 0, 0.65) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.30),
+    0 4px 12px rgba(0, 0, 0, 0.18) !important;
 }
 
 /* Foreground Order Cards, Inquiry Cards, Accounting Cards, Pipeline Cards & Product Cards (Surface 5)
-   Vibrant Highlighted Black Sapphire Crystal Glass — Distinctly Elevated from Container Backgrounds */
-html[data-theme-preset="vista-black-glass"] #root :is(
+   Vibrant Crystal Glass — Distinctly Highlighted from Container Backgrounds */
+html[data-theme-preset$="-glass"] #root :is(
   [data-theme-surface-level="5"],
   [id^="order-card-"],
   [data-order-id],
@@ -2647,101 +3148,126 @@ html[data-theme-preset="vista-black-glass"] #root :is(
   .featured-product-card:not(#hero-product-highlight-slider .featured-product-card),
   .pipeline-stage-card,
   [data-pipeline-stage-card]
-) {
-  background-color: rgba(18, 27, 42, 0.68) !important;
-  background-image:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.13) 12%, rgba(56, 189, 248, 0.07) 34%, rgba(4, 7, 14, 0.62) 100%),
-    radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.20), transparent 68%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(200%) !important;
-  backdrop-filter: blur(22px) saturate(200%) !important;
-  border-color: rgba(56, 189, 248, 0.50) !important;
+):not([aria-pressed="true"]):not([data-theme-toggle-selected="true"]) {
+  background-color: var(--glass-card-bg) !important;
+  background-image: var(--glass-card-grad) !important;
+  border-color: var(--glass-card-border) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.76),
-    inset 0 0 18px rgba(56, 189, 248, 0.12),
-    0 10px 28px -4px rgba(0, 0, 0, 0.88),
-    0 0 16px rgba(14, 165, 233, 0.18) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.80),
+    inset 0 0 18px var(--glass-card-glow),
+    0 10px 26px -4px rgba(0, 0, 0, 0.32),
+    0 0 14px var(--glass-card-glow) !important;
 }
 
-html[data-theme-preset="vista-black-glass"] #root :is(
+/* Apply backdrop blur only to leaf cards that do NOT contain fixed modals */
+html[data-theme-preset$="-glass"] #root :is(
+  [id^="order-card-"],
+  [data-order-id],
+  [id^="enquiry-card-"],
+  [data-enquiry-id],
+  [id^="inquiry-pi-card-"],
+  .accounting-card-neutral,
+  .featured-product-card:not(#hero-product-highlight-slider .featured-product-card),
+  .pipeline-stage-card
+):not(:has(.fixed, [role="dialog"], [role="alertdialog"], [aria-modal="true"])) {
+  -webkit-backdrop-filter: blur(16px) saturate(185%) !important;
+  backdrop-filter: blur(16px) saturate(185%) !important;
+}
+
+html[data-theme-preset$="-glass"] #root :is(
   [data-theme-surface-level="5"],
   [id^="order-card-"],
   [data-order-id],
   .accounting-card-neutral,
   .featured-product-card:not(#hero-product-highlight-slider .featured-product-card),
   .pipeline-stage-card
-):hover {
-  border-color: rgba(125, 211, 252, 0.78) !important;
+):not([aria-pressed="true"]):hover {
+  border-color: var(--glass-card-border-hover) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.88),
-    inset 0 0 22px rgba(56, 189, 248, 0.18),
-    0 14px 32px -4px rgba(0, 0, 0, 0.92),
-    0 0 22px rgba(56, 189, 248, 0.28) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 0 22px var(--glass-card-glow),
+    0 14px 30px -4px rgba(0, 0, 0, 0.38),
+    0 0 20px var(--glass-card-glow) !important;
 }
 
-/* Transparent Black Glass Buttons & Interactive Controls */
-html[data-theme-preset="vista-black-glass"] #root :is(
-  button:not([role="switch"]):not(.theme-swatch-button),
-  a[class*="rounded-"][class*="px-"][class*="py-"]
-):not([class*="bg-transparent"]):not([class*="border-0"]) {
-  background-color: rgba(10, 15, 24, 0.68) !important;
+/* Neutral / Secondary Glass Buttons keep theme glass translucency while semantic buttons
+   (Red close/danger/delete, Green WhatsApp/success, Amber/Orange warning, Blue/Purple info)
+   retain their distinct semantic colors with Vista Aero specular highlights! */
+html[data-theme-preset$="-glass"] #root :is(
+  button[data-theme-button="secondary"],
+  button[class*="bg-slate-"]:not([data-theme-navigation] *):not(aside *):not([data-vista-profile-card="true"]):not([data-vista-live-site-link="true"]),
+  button[class*="bg-gray-"]:not([data-theme-navigation] *):not(aside *):not([data-vista-profile-card="true"]):not([data-vista-live-site-link="true"]),
+  button[class*="bg-white"]:not([data-theme-navigation] *):not(aside *)
+):not(:has(svg.lucide-x)):not([aria-label*="close" i]):not([title*="close" i]):not([id^="close-"]):not([id*="-close-"]):not([aria-pressed="true"]):not([aria-selected="true"]) {
+  background-color: var(--glass-btn-secondary-bg) !important;
   background-image:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.14) 48%, rgba(4, 8, 15, 0.58) 51%, rgba(56, 189, 248, 0.12) 100%) !important;
-  -webkit-backdrop-filter: blur(14px) saturate(185%) !important;
-  backdrop-filter: blur(14px) saturate(185%) !important;
-  border-color: rgba(125, 211, 252, 0.38) !important;
-  color: #F8FAFC !important;
+    linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.14) 48%, transparent 52%) !important;
+  border-color: var(--glass-btn-secondary-border) !important;
+  color: var(--glass-btn-secondary-text) !important;
+  -webkit-text-fill-color: var(--glass-btn-secondary-text) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.62),
-    0 4px 14px rgba(0, 0, 0, 0.68) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.68),
+    0 3px 10px rgba(0, 0, 0, 0.22) !important;
 }
 
-/* Active / Selected / Primary Action Buttons in Black Glass */
-html[data-theme-preset="vista-black-glass"] #root :is(
+/* Active / Selected / Primary Action Controls in Glass Themes */
+html[data-theme-preset$="-glass"] #root :is(
+  button[data-theme-button="primary"],
+  button[data-theme-button="menu"],
   button[aria-pressed="true"],
   button[aria-selected="true"],
   button[data-state="active"],
+  .pipeline-stage-card[aria-pressed="true"],
+  [data-accounting-stage-style="true"] [data-pipeline-stage-card][aria-pressed="true"],
   .theme-toggle-card[data-theme-toggle-selected="true"],
   .history-cleaner-category-card[data-theme-toggle-selected="true"]
-) {
-  background-color: rgba(14, 116, 144, 0.66) !important;
-  background-image:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.44) 0%, rgba(125, 211, 252, 0.22) 48%, rgba(8, 47, 73, 0.68) 52%, rgba(56, 189, 248, 0.32) 100%) !important;
-  border-color: rgba(125, 211, 252, 0.85) !important;
-  color: #FFFFFF !important;
+):not(:has(svg.lucide-x)):not([aria-label*="close" i]):not([title*="close" i]) {
+  background-color: var(--glass-accent-bg) !important;
+  background-image: var(--glass-accent-grad) !important;
+  border-color: var(--glass-accent-border) !important;
+  color: var(--glass-accent-text) !important;
+  -webkit-text-fill-color: var(--glass-accent-text) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.82),
-    0 0 18px rgba(56, 189, 248, 0.36),
-    0 6px 16px rgba(0, 0, 0, 0.78) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.86),
+    0 0 16px var(--glass-card-glow),
+    0 6px 16px rgba(0, 0, 0, 0.32) !important;
 }
 
-/* Transparent Smoked Black Glass Inputs, Selects, Textareas & Search Fields */
-html[data-theme-preset="vista-black-glass"] #root :is(
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+html[data-theme-preset$="-glass"] #root :is(
+  .pipeline-stage-card[aria-pressed="true"],
+  [data-accounting-stage-style="true"] [data-pipeline-stage-card][aria-pressed="true"]
+) :is(.pipeline-stage-label, span, p) {
+  color: var(--glass-accent-text) !important;
+  -webkit-text-fill-color: var(--glass-accent-text) !important;
+}
+
+/* Transparent Glass Inputs, Selects, Textareas & Search Fields */
+html[data-theme-preset$="-glass"] #root :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
   select:not(.bg-transparent),
   textarea
 ) {
-  background-color: rgba(5, 8, 14, 0.68) !important;
+  background-color: var(--glass-input-bg) !important;
   background-image:
-    linear-gradient(180deg, rgba(2, 4, 8, 0.56) 0%, rgba(15, 23, 36, 0.36) 100%) !important;
-  -webkit-backdrop-filter: blur(12px) saturate(160%) !important;
-  backdrop-filter: blur(12px) saturate(160%) !important;
-  border-color: rgba(148, 163, 184, 0.36) !important;
-  color: #F8FAFC !important;
-  -webkit-text-fill-color: #F8FAFC !important;
+    linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, transparent 100%) !important;
+  border-color: var(--glass-input-border) !important;
+  color: var(--glass-input-text) !important;
+  -webkit-text-fill-color: var(--glass-input-text) !important;
   box-shadow:
-    inset 0 1px 3px rgba(0, 0, 0, 0.72),
-    0 1px 0 rgba(255, 255, 255, 0.16) !important;
+    inset 0 1px 2px rgba(0, 0, 0, 0.22),
+    0 1px 0 rgba(255, 255, 255, 0.24) !important;
 }
 
-html[data-theme-preset="vista-black-glass"] #root :is(
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+html[data-theme-preset$="-glass"] #root :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
   select:not(.bg-transparent),
   textarea
 ):focus {
-  border-color: rgba(56, 189, 248, 0.82) !important;
+  border-color: var(--glass-input-focus) !important;
   box-shadow:
-    inset 0 1px 3px rgba(0, 0, 0, 0.75),
-    0 0 0 2px rgba(56, 189, 248, 0.28),
-    0 0 14px rgba(56, 189, 248, 0.24) !important;
+    inset 0 1px 2px rgba(0, 0, 0, 0.22),
+    0 0 0 2px var(--glass-card-glow),
+    0 0 14px var(--glass-card-glow) !important;
 }
+
 

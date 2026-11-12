@@ -10,12 +10,30 @@ let savedStyles: {
   bodyOverflow: string;
   bodyOverscrollBehavior: string;
   scrollY: number;
+  containers: Array<{
+    element: HTMLElement;
+    overflowY: string;
+    overscrollBehavior: string;
+    scrollTop: number;
+  }>;
 } | null = null;
 
 export function lockBodyScroll() {
   if (activeLocks === 0) {
     const html = document.documentElement;
     const body = document.body;
+    const containerNodes = Array.from(
+      document.querySelectorAll<HTMLElement>(
+        '#admin-layout > main, #operational-dashboard-layout > main'
+      )
+    );
+    const containers = containerNodes.map((element) => ({
+      element,
+      overflowY: element.style.overflowY,
+      overscrollBehavior: element.style.overscrollBehavior,
+      scrollTop: element.scrollTop,
+    }));
+
     savedStyles = {
       htmlOverflow: html.style.overflow,
       htmlOverscrollBehavior: html.style.overscrollBehavior,
@@ -25,6 +43,7 @@ export function lockBodyScroll() {
       bodyOverflow: body.style.overflow,
       bodyOverscrollBehavior: body.style.overscrollBehavior,
       scrollY: window.scrollY,
+      containers,
     };
 
     html.style.overflow = 'hidden';
@@ -34,6 +53,11 @@ export function lockBodyScroll() {
     body.style.width = '100%';
     body.style.overflow = 'hidden';
     body.style.overscrollBehavior = 'none';
+
+    for (const item of containers) {
+      item.element.style.overflowY = 'hidden';
+      item.element.style.overscrollBehavior = 'none';
+    }
   }
 
   activeLocks += 1;
@@ -57,6 +81,12 @@ export function lockBodyScroll() {
     body.style.overflow = previous.bodyOverflow;
     body.style.overscrollBehavior = previous.bodyOverscrollBehavior;
     window.scrollTo(0, previous.scrollY);
+
+    for (const item of previous.containers) {
+      item.element.style.overflowY = item.overflowY;
+      item.element.style.overscrollBehavior = item.overscrollBehavior;
+      item.element.scrollTop = item.scrollTop;
+    }
   };
 }
 

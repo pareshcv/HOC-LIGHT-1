@@ -881,22 +881,31 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                                   {stepLabels.map((st, sIdx) => {
                                     const isDone = !isCancelledOrRejected && (isOrderComplete || sIdx < activeStep);
                                     const isCurrent = !isCancelledOrRejected && !isOrderComplete && sIdx === activeStep;
+                                    const stageState = isCancelledOrRejected ? 'cancelled' : isDone ? 'completed' : 'pending';
                                     return (
                                       <div key={sIdx} className="flex flex-col items-center text-center">
-                                        <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold border transition-all ${
-                                          isCancelledOrRejected
-                                            ? 'bg-rose-600 border-rose-700 text-white'
-                                            : isDone
-                                            ? 'bg-emerald-600 border-emerald-600 text-white'
-                                            : isCurrent
-                                            ? 'bg-amber-500 border-amber-600 text-slate-950 ring-2 ring-amber-200 animate-pulse'
-                                            : 'bg-white border-slate-300 text-slate-400'
-                                        }`}>
+                                        <div
+                                          data-timeline-stage={stageState}
+                                          data-timeline-part="circle"
+                                          className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold border transition-all ${
+                                            isCancelledOrRejected
+                                              ? 'bg-rose-600 border-rose-700 text-white'
+                                              : isDone
+                                              ? 'bg-emerald-600 border-emerald-600 text-white'
+                                              : isCurrent
+                                              ? 'bg-amber-500 border-amber-600 text-white ring-2 ring-amber-200 animate-pulse'
+                                              : 'bg-orange-500 border-orange-600 text-white'
+                                          }`}
+                                        >
                                           {isCancelledOrRejected ? <X className="w-3.5 h-3.5 stroke-[3]" /> : isDone ? <Check className="w-3 h-3 stroke-[3]" /> : sIdx + 1}
                                         </div>
-                                        <span className={`text-[10px] mt-1 font-bold truncate max-w-full ${
-                                          isCancelledOrRejected ? 'text-rose-700 line-through decoration-rose-600' : isCurrent ? 'text-amber-700' : isDone ? 'text-slate-800' : 'text-slate-400'
-                                        }`}>
+                                        <span
+                                          data-timeline-stage={stageState}
+                                          data-timeline-part="label"
+                                          className={`text-[10px] mt-1 font-bold truncate max-w-full ${
+                                            isCancelledOrRejected ? 'text-rose-700 line-through decoration-rose-600' : isDone ? 'text-emerald-700' : 'text-amber-700'
+                                          }`}
+                                        >
                                           {st.title}
                                         </span>
                                         <span className="text-[9px] text-slate-400 hidden sm:block truncate max-w-full">

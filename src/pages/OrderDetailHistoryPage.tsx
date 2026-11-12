@@ -1247,31 +1247,48 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
           </h3>
           <div className="overflow-x-auto pb-2 scrollbar-thin">
             <div className="flex items-center min-w-[700px] justify-between">
-              {milestones.map((m, idx) => (
-                <div key={m.key} className="flex items-center flex-1 last:flex-none">
-                  <div className="flex flex-col items-center">
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
-                      isCancelled ? 'bg-rose-600 text-white shadow-md' : m.done 
-                        ? 'bg-emerald-600 text-white shadow-md' 
-                        : m.active 
-                        ? 'bg-amber-500 text-slate-950 animate-pulse' 
-                        : 'bg-slate-100 text-slate-400 border border-slate-200'
-                    }`}>
-                      {isCancelled && idx === milestones.length - 1 ? <X className="w-4 h-4 stroke-[3]" /> : m.done ? <Check className="w-4 h-4 stroke-[3]" /> : idx + 1}
+              {milestones.map((m, idx) => {
+                const stageState = isCancelled ? 'cancelled' : m.done ? 'completed' : 'pending';
+                return (
+                  <div key={m.key} className="flex items-center flex-1 last:flex-none">
+                    <div className="flex flex-col items-center">
+                      <div
+                        data-timeline-stage={stageState}
+                        data-timeline-part="circle"
+                        className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
+                          isCancelled
+                            ? 'bg-rose-600 text-white shadow-md'
+                            : m.done
+                            ? 'bg-emerald-600 text-white shadow-md'
+                            : m.active
+                            ? 'bg-amber-500 text-white shadow-md animate-pulse'
+                            : 'bg-orange-500 text-white border border-orange-600 shadow-xs'
+                        }`}
+                      >
+                        {isCancelled ? <X className="w-4 h-4 stroke-[3]" /> : m.done ? <Check className="w-4 h-4 stroke-[3]" /> : idx + 1}
+                      </div>
+                      <span
+                        data-timeline-stage={stageState}
+                        data-timeline-part="label"
+                        className={`text-[11px] font-bold mt-1 text-center whitespace-nowrap ${
+                          isCancelled ? 'text-rose-700' : m.done ? 'text-emerald-700' : 'text-amber-700'
+                        }`}
+                      >
+                        {m.label}
+                      </span>
                     </div>
-                    <span className={`text-[11px] font-bold mt-1 text-center whitespace-nowrap ${
-                      isCancelled ? 'text-rose-700' : m.done ? 'text-emerald-700' : m.active ? 'text-amber-700' : 'text-slate-400'
-                    }`}>
-                      {m.label}
-                    </span>
+                    {idx < milestones.length - 1 && (
+                      <div
+                        data-timeline-stage={stageState}
+                        data-timeline-part="line"
+                        className={`flex-1 h-0.5 mx-2 ${
+                          isCancelled ? 'bg-rose-500' : m.done ? 'bg-emerald-500' : 'bg-amber-400'
+                        }`}
+                      />
+                    )}
                   </div>
-                  {idx < milestones.length - 1 && (
-                    <div className={`flex-1 h-0.5 mx-2 ${
-                      isCancelled ? 'bg-rose-400' : m.done ? 'bg-emerald-500' : 'bg-slate-200'
-                    }`} />
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>

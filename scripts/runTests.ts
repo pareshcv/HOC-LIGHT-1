@@ -1801,8 +1801,8 @@ tests.push({
 tests.push({
   name: 'global theme presets are versioned, readable, and safely fall back',
   run: () => {
-    assert.equal(THEME_PRESETS.length, 29);
-    assert.deepEqual(THEME_PRESETS.map(theme => theme.name), ['HOC Graphite Classic', 'Pearl Grey', 'Cool Silver', 'Steel Graphite', 'Black Titanium', 'HOC Amber & Charcoal', 'Executive Navy & Brass', 'Lacto Copper & Graphite', 'Corporate Blue', 'Slate Blue', 'Midnight Navy', 'Emerald Executive', 'Forest Green', 'Teal Industrial', 'Sandstone & Brass', 'Ivory & Champagne', 'Cobalt Executive', 'Burgundy Executive', 'Steel Blue & Copper', 'Black & Gold Executive', 'Black Gold Master', 'Black Sapphire (Vista)', 'Classic White (Vista)', 'Aero Blue (Vista)', 'Amethyst White (Vista)', 'Silver Aero (Vista)', 'Black Amethyst (Vista)', 'Black Emerald (Vista)', 'Black Glass (Vista)']);
+    assert.equal(THEME_PRESETS.length, 38);
+    assert.deepEqual(THEME_PRESETS.map(theme => theme.name), ['HOC Graphite Classic', 'Pearl Grey', 'Cool Silver', 'Steel Graphite', 'Black Titanium', 'HOC Amber & Charcoal', 'Executive Navy & Brass', 'Lacto Copper & Graphite', 'Corporate Blue', 'Slate Blue', 'Midnight Navy', 'Emerald Executive', 'Forest Green', 'Teal Industrial', 'Sandstone & Brass', 'Ivory & Champagne', 'Cobalt Executive', 'Burgundy Executive', 'Steel Blue & Copper', 'Black & Gold Executive', 'Black Gold Master', 'Black Sapphire (Vista)', 'Classic White (Vista)', 'Aero Blue (Vista)', 'Amethyst White (Vista)', 'Silver Aero (Vista)', 'Black Amethyst (Vista)', 'Black Emerald (Vista)', 'Black Glass (Vista)', 'Black Gold Glass (Vista)', 'Black Blue Glass (Vista)', 'Black Emerald Glass (Vista)', 'Black Amethyst Glass (Vista)', 'White Blue Glass (Vista)', 'White Green Glass (Vista)', 'White Gold Glass (Vista)', 'White Amethyst Glass (Vista)', 'White Rose Glass (Vista)']);
     assert.deepEqual(THEME_PRESETS.filter(theme => !isValidThemeConfig(theme)).map(theme => theme.name), [], 'shipped presets failing validation');
     assert(THEME_PRESETS.every(hasThemeAaContrast), 'all shipped presets must meet WCAG AA contrast');
     for (const theme of THEME_PRESETS) {
