@@ -1,6 +1,6 @@
 import React, { createContext, ReactNode, useContext, useLayoutEffect, useMemo, useState, useEffect } from 'react';
 import { useCatalogue } from '../context/CatalogueContext';
-import { DEFAULT_THEME_CONFIG, ensureTextContrast, getThemeSemanticTokens, normalizeThemeConfig, resolveThemeScope, surfaceTextColor, themeLinkColor, ThemeConfig, ThemeScopeId, ThemeSemanticColor, THEME_PRESETS } from './themeConfig';
+import { DEFAULT_THEME_CONFIG, ensureTextContrast, getThemeSemanticTokens, normalizeThemeConfig, resolveThemeScope, surfaceTextColor, themeLinkColor, normalizeThemeSurfaces, ThemeConfig, ThemeScopeId, ThemeSemanticColor, THEME_PRESETS } from './themeConfig';
 
 interface ThemeContextValue {
   activeTheme: ThemeConfig;
@@ -29,6 +29,7 @@ export function cssThemeValues(theme: ThemeConfig): Record<string, string> {
     : theme.canvas.color;
   const canvasTextBackground = theme.canvas.color;
   const semantic = getThemeSemanticTokens(theme);
+  const surfaces = normalizeThemeSurfaces(theme);
   const values: Record<string, string> = {
     '--theme-canvas': canvas,
     '--theme-canvas-color': theme.canvas.color,
@@ -128,7 +129,7 @@ export function cssThemeValues(theme: ThemeConfig): Record<string, string> {
     values[`--theme-urgency-${key}-text`] = color.foreground;
     values[`--theme-urgency-${key}-border`] = color.border;
   });
-  theme.surfaces.forEach((surface, index) => {
+  surfaces.forEach((surface, index) => {
     const depth = index + 1;
     const background = surface.ambience === 'glow'
       ? `color-mix(in srgb, ${surface.background} ${100 - Math.round(surface.ambienceOpacity * 100)}%, ${surface.ambienceColor})`
@@ -147,7 +148,7 @@ export function cssThemeValues(theme: ThemeConfig): Record<string, string> {
     values[`--theme-surface-shadow-${depth}`] = shadowFor(surface);
     values[`--theme-surface-ambience-${depth}`] = surface.ambience === 'none' ? 'none' : `radial-gradient(ellipse at top left, ${rgba(surface.ambienceColor, surface.ambienceOpacity)}, transparent 65%)`;
   });
-  const cardBorderSurface = theme.surfaces[1];
+  const cardBorderSurface = surfaces[1];
   values['--theme-card-border-color'] = cardBorderSurface.borderEnabled ? cardBorderSurface.borderColor : 'transparent';
   values['--theme-card-border-width'] = cardBorderSurface.borderEnabled ? `${cardBorderSurface.borderWidth}px` : '0px';
   values['--theme-card-border-style'] = cardBorderSurface.borderStyle;
