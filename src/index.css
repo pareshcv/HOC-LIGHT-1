@@ -2550,3 +2550,198 @@ html[data-theme-preset^="vista-"] #hoc-lighting-simulator-section [data-vista-li
   background-image:none !important;
   box-shadow:var(--theme-surface-current-shadow,none) !important;
 }
+
+/* ============================================================================
+   BLACK GLASS (VISTA) — TRUE TRANSLUCENT SMOKED BLACK AERO GLASS THEME
+   Reference: Black Sapphire (Vista) (`vista-black-gold`).
+   Scoped strictly to `html[data-theme-preset="vista-black-glass"]` so existing
+   28 themes, UI components, and layouts remain 100% untouched.
+   ============================================================================ */
+
+html[data-theme-preset="vista-black-glass"],
+html[data-theme-preset="vista-black-glass"] body,
+html[data-theme-preset="vista-black-glass"] #root {
+  background-color: #020408 !important;
+  background-image:
+    radial-gradient(circle at 14% 16%, rgba(56, 189, 248, 0.24) 0%, rgba(14, 165, 233, 0.08) 26%, transparent 54%),
+    radial-gradient(circle at 86% 12%, rgba(99, 102, 241, 0.20) 0%, rgba(56, 189, 248, 0.06) 28%, transparent 56%),
+    radial-gradient(circle at 50% 84%, rgba(14, 165, 233, 0.20) 0%, rgba(6, 182, 212, 0.06) 32%, transparent 62%),
+    linear-gradient(145deg, #070B12 0%, #030509 48%, #010204 100%) !important;
+  background-attachment: fixed !important;
+  color: #F8FAFC !important;
+}
+
+/* Transparent Smoked Black Glass Navigation Bars, Top Headers, Sidebars & Mobile Docks */
+html[data-theme-preset="vista-black-glass"] :is(
+  [data-theme-navigation],
+  #main-header,
+  #mobile-bottom-nav,
+  #admin-sidebar,
+  #admin-mobile-header
+) {
+  background-color: rgba(3, 5, 10, 0.72) !important;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.06) 16%, rgba(56, 189, 248, 0.04) 48%, rgba(2, 4, 8, 0.82) 100%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(190%) !important;
+  backdrop-filter: blur(24px) saturate(190%) !important;
+  border-color: rgba(56, 189, 248, 0.34) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 10px 30px rgba(0, 0, 0, 0.78) !important;
+}
+
+/* Outer Dashboard Shells, Page Containers & Section Surfaces (Surface 1 & 2) — Deep Smoked Black Glass */
+html[data-theme-preset="vista-black-glass"] #root :is(
+  [data-theme-surface-level="1"],
+  [data-theme-surface-level="2"],
+  #hero-product-highlight-slider .featured-product-card,
+  #hoc-lighting-simulator-section [data-vista-lighting-card="true"],
+  [role="dialog"]
+):not(.accounting-card-neutral):not(.history-cleaner-category-card):not([id^="order-card-"]):not([data-order-id]):not([id^="enquiry-card-"]):not([data-enquiry-id]):not([id^="inquiry-pi-card-"]):not([data-vista-accounting-inquiry-card]):not([data-vista-accounting-ledger-card]),
+html[data-theme-preset="vista-black-glass"] #root :where(
+  #admin-layout,#admin-dashboard-page,#operational-dashboard-layout,#customer-dashboard-layout,
+  #rep-layout,#sales-rep-dashboard-main,#mounting-pcb-party-dashboard,#sales-head-dashboard,
+  #universal-order-search-page,#order-detail-history-page
+) :is(div,section,article):is([class*="rounded-xl"],[class*="rounded-2xl"],[class*="rounded-3xl"]):is([class~="bg-white"],[class~="bg-white/80"],[class~="bg-white/90"],[class~="bg-slate-50"],[class~="bg-slate-50/50"],[class~="bg-slate-50/80"],[class~="bg-slate-100"],[class~="bg-gray-50"],[class~="bg-gray-100"]):not([data-theme-surface-level="3"]):not([data-theme-surface-level="4"]):not([data-theme-surface-level="5"]):not(.accounting-card-neutral):not(.history-cleaner-category-card):not(.featured-product-card):not([id^="order-card-"]):not([data-order-id]):not([id^="enquiry-card-"]):not([data-enquiry-id]):not([id^="inquiry-pi-card-"]):not([data-vista-accounting-inquiry-card]):not([data-vista-accounting-ledger-card]) {
+  background-color: rgba(6, 9, 15, 0.56) !important;
+  background-image:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.04) 24%, rgba(56, 189, 248, 0.03) 52%, rgba(2, 4, 9, 0.64) 100%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
+  backdrop-filter: blur(18px) saturate(180%) !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 0 0 1px rgba(56, 189, 248, 0.08),
+    0 14px 34px -6px rgba(0, 0, 0, 0.82) !important;
+}
+
+/* Inner Sub-Panels, Item Matrix Wells & Nested Recessed Blocks (Surface 3 & 4) — Obsidian Trench Glass */
+html[data-theme-preset="vista-black-glass"] #root :is(
+  [data-theme-surface-level="3"],
+  [data-theme-surface-level="4"]
+):not(.accounting-card-neutral):not(.history-cleaner-category-card):not(.featured-product-card):not([id^="order-card-"]):not([data-order-id]) {
+  background-color: rgba(3, 5, 10, 0.64) !important;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.02) 22%, rgba(1, 3, 7, 0.72) 100%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(170%) !important;
+  backdrop-filter: blur(14px) saturate(170%) !important;
+  border-color: rgba(148, 163, 184, 0.22) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 4px 14px rgba(0, 0, 0, 0.65) !important;
+}
+
+/* Foreground Order Cards, Inquiry Cards, Accounting Cards, Pipeline Cards & Product Cards (Surface 5)
+   Vibrant Highlighted Black Sapphire Crystal Glass — Distinctly Elevated from Container Backgrounds */
+html[data-theme-preset="vista-black-glass"] #root :is(
+  [data-theme-surface-level="5"],
+  [id^="order-card-"],
+  [data-order-id],
+  [id^="enquiry-card-"],
+  [data-enquiry-id],
+  [id^="inquiry-pi-card-"],
+  [data-vista-accounting-inquiry-card],
+  [data-vista-accounting-ledger-card],
+  .accounting-card-neutral,
+  .history-cleaner-category-card,
+  .featured-product-card:not(#hero-product-highlight-slider .featured-product-card),
+  .pipeline-stage-card,
+  [data-pipeline-stage-card]
+) {
+  background-color: rgba(18, 27, 42, 0.68) !important;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.13) 12%, rgba(56, 189, 248, 0.07) 34%, rgba(4, 7, 14, 0.62) 100%),
+    radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.20), transparent 68%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(200%) !important;
+  backdrop-filter: blur(22px) saturate(200%) !important;
+  border-color: rgba(56, 189, 248, 0.50) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.76),
+    inset 0 0 18px rgba(56, 189, 248, 0.12),
+    0 10px 28px -4px rgba(0, 0, 0, 0.88),
+    0 0 16px rgba(14, 165, 233, 0.18) !important;
+}
+
+html[data-theme-preset="vista-black-glass"] #root :is(
+  [data-theme-surface-level="5"],
+  [id^="order-card-"],
+  [data-order-id],
+  .accounting-card-neutral,
+  .featured-product-card:not(#hero-product-highlight-slider .featured-product-card),
+  .pipeline-stage-card
+):hover {
+  border-color: rgba(125, 211, 252, 0.78) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    inset 0 0 22px rgba(56, 189, 248, 0.18),
+    0 14px 32px -4px rgba(0, 0, 0, 0.92),
+    0 0 22px rgba(56, 189, 248, 0.28) !important;
+}
+
+/* Transparent Black Glass Buttons & Interactive Controls */
+html[data-theme-preset="vista-black-glass"] #root :is(
+  button:not([role="switch"]):not(.theme-swatch-button),
+  a[class*="rounded-"][class*="px-"][class*="py-"]
+):not([class*="bg-transparent"]):not([class*="border-0"]) {
+  background-color: rgba(10, 15, 24, 0.68) !important;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.14) 48%, rgba(4, 8, 15, 0.58) 51%, rgba(56, 189, 248, 0.12) 100%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(185%) !important;
+  backdrop-filter: blur(14px) saturate(185%) !important;
+  border-color: rgba(125, 211, 252, 0.38) !important;
+  color: #F8FAFC !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.62),
+    0 4px 14px rgba(0, 0, 0, 0.68) !important;
+}
+
+/* Active / Selected / Primary Action Buttons in Black Glass */
+html[data-theme-preset="vista-black-glass"] #root :is(
+  button[aria-pressed="true"],
+  button[aria-selected="true"],
+  button[data-state="active"],
+  .theme-toggle-card[data-theme-toggle-selected="true"],
+  .history-cleaner-category-card[data-theme-toggle-selected="true"]
+) {
+  background-color: rgba(14, 116, 144, 0.66) !important;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.44) 0%, rgba(125, 211, 252, 0.22) 48%, rgba(8, 47, 73, 0.68) 52%, rgba(56, 189, 248, 0.32) 100%) !important;
+  border-color: rgba(125, 211, 252, 0.85) !important;
+  color: #FFFFFF !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.82),
+    0 0 18px rgba(56, 189, 248, 0.36),
+    0 6px 16px rgba(0, 0, 0, 0.78) !important;
+}
+
+/* Transparent Smoked Black Glass Inputs, Selects, Textareas & Search Fields */
+html[data-theme-preset="vista-black-glass"] #root :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select:not(.bg-transparent),
+  textarea
+) {
+  background-color: rgba(5, 8, 14, 0.68) !important;
+  background-image:
+    linear-gradient(180deg, rgba(2, 4, 8, 0.56) 0%, rgba(15, 23, 36, 0.36) 100%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(160%) !important;
+  backdrop-filter: blur(12px) saturate(160%) !important;
+  border-color: rgba(148, 163, 184, 0.36) !important;
+  color: #F8FAFC !important;
+  -webkit-text-fill-color: #F8FAFC !important;
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.72),
+    0 1px 0 rgba(255, 255, 255, 0.16) !important;
+}
+
+html[data-theme-preset="vista-black-glass"] #root :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select:not(.bg-transparent),
+  textarea
+):focus {
+  border-color: rgba(56, 189, 248, 0.82) !important;
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.75),
+    0 0 0 2px rgba(56, 189, 248, 0.28),
+    0 0 14px rgba(56, 189, 248, 0.24) !important;
+}
+

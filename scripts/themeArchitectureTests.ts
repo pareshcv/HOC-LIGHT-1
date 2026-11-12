@@ -11,7 +11,7 @@ const originalPresetIds = [
   'ivory-champagne','cobalt-executive','burgundy-executive','steel-blue-copper','black-gold-executive'
 ];
 const ids = THEME_PRESETS.map(theme => theme.presetId);
-assert.equal(THEME_PRESETS.length, 28, 'the 20 existing presets, Black Gold Master, and seven Vista presets must be registered');
+assert.equal(THEME_PRESETS.length, 29, 'the 20 existing presets, Black Gold Master, and eight Vista presets (including Black Glass) must be registered');
 assert.equal(new Set(ids).size, ids.length, 'theme preset IDs must be unique');
 for (const id of originalPresetIds) assert.ok(ids.includes(id), `missing existing preset ${id}`);
 assert.ok(ids.includes('black-gold-master'));

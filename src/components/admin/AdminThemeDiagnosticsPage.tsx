@@ -165,7 +165,7 @@ export const AdminThemeDiagnosticsPage: React.FC = () => {
                 Contrast &amp; Accessibility Suite
               </span>
               <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-                28 Registered Themes
+                {stats.total} Registered Themes
               </span>
             </div>
             <h1 className="text-2xl font-black text-white flex items-center gap-2">
@@ -173,7 +173,7 @@ export const AdminThemeDiagnosticsPage: React.FC = () => {
               Theme Semantic &amp; Contrast Diagnostic View
             </h1>
             <p className="text-sm text-slate-400 max-w-3xl mt-1">
-              Inspects all 28 registered themes and their calculated semantic tokens (Surface, Text, Link, Button, and Navigation).
+              Inspects all {stats.total} registered themes and their calculated semantic tokens (Surface, Text, Link, Button, and Navigation).
               Use the live DOM highlighter to visually outline any elements with identical or low-contrast foreground/background colors.
             </p>
           </div>
