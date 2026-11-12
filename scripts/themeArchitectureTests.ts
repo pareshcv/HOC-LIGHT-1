@@ -4,16 +4,18 @@ import { contrastRatio, getThemeSemanticTokens, hasThemeAaContrast, resolveTheme
 import { getMobileCircleDaysBadge, getOrderUrgencyInfo } from '../src/utils/urgencyUtils';
 import type { OrderRecord } from '../src/types';
 
-const originalPresetIds = [
-  'hoc-graphite-classic','pearl-grey','cool-silver','steel-graphite','black-titanium',
-  'hoc-amber-charcoal','executive-navy-brass','lacto-copper-graphite','corporate-blue','slate-blue',
-  'midnight-navy','emerald-executive','forest-green','teal-industrial','sandstone-brass',
-  'ivory-champagne','cobalt-executive','burgundy-executive','steel-blue-copper','black-gold-executive'
+const expectedPresetIds = [
+  'white-grey-master','white-black-master','white-sky-blue-master','white-navy-blue-master','white-blue-master',
+  'black-gold-executive','black-gold-master',
+  'vista-black-gold','vista-white','vista-white-blue','vista-white-purple','vista-silver-aero','vista-black-purple','vista-black-green',
+  'vista-black-glass','vista-black-gold-glass','vista-black-blue-glass','vista-black-emerald-glass','vista-black-amethyst-glass',
+  'vista-white-blue-glass','vista-white-green-glass','vista-white-gold-glass','vista-white-amethyst-glass','vista-white-rose-glass',
+  'vista-grey-cyan-glass','vista-grey-gold-glass','vista-grey-emerald-glass'
 ];
 const ids = THEME_PRESETS.map(theme => theme.presetId);
-assert.equal(THEME_PRESETS.length, 38, 'the 20 existing presets, Black Gold Master, seven Vista presets, and ten Glass Vista presets must be registered');
+assert.equal(THEME_PRESETS.length, 27, 'the 5 White Master/Executive presets, 2 Black Gold presets, 7 Vista presets, and 13 Glass Vista presets must be registered');
 assert.equal(new Set(ids).size, ids.length, 'theme preset IDs must be unique');
-for (const id of originalPresetIds) assert.ok(ids.includes(id), `missing existing preset ${id}`);
+for (const id of expectedPresetIds) assert.ok(ids.includes(id), `missing preset ${id}`);
 assert.ok(ids.includes('black-gold-master'));
 assert.equal(THEME_PRESETS.find(theme => theme.presetId === 'black-gold-executive')?.name, 'Black & Gold Executive');
 

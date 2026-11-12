@@ -2674,8 +2674,8 @@ html[data-theme-preset^="vista-"] #hoc-lighting-simulator-section [data-vista-li
 }
 
 /* ============================================================================
-   VISTA AERO TRANSPARENT GLASS THEME COLLECTION (10 GLASS PRESETS)
-   5 Smoked Black Glass Presets + 5 Frosted White Crystal Glass Presets:
+   VISTA AERO TRANSPARENT GLASS THEME COLLECTION (13 GLASS PRESETS)
+   5 Smoked Black Glass + 5 Frosted White Crystal Glass + 3 Smoked Grey Glass:
      1. vista-black-glass          — Black Glass (Vista)
      2. vista-black-gold-glass     — Black Gold Glass (Vista)
      3. vista-black-blue-glass     — Black Blue Glass (Vista)
@@ -2686,6 +2686,9 @@ html[data-theme-preset^="vista-"] #hoc-lighting-simulator-section [data-vista-li
      8. vista-white-gold-glass     — White Gold Glass (Vista)
      9. vista-white-amethyst-glass — White Amethyst Glass (Vista)
     10. vista-white-rose-glass     — White Rose Glass (Vista)
+    11. vista-grey-cyan-glass      — Smoked Grey & Cyan Glass (Vista)
+    12. vista-grey-gold-glass      — Smoked Grey & Gold Glass (Vista)
+    13. vista-grey-emerald-glass   — Smoked Grey & Emerald Glass (Vista)
 
    CRITICAL VIEWPORT MODAL GUARANTEE:
    `backdrop-filter` is NEVER applied to `<main>`, `[data-theme-surface-level="1"]`,
@@ -2698,374 +2701,498 @@ html[data-theme-preset^="vista-"] #hoc-lighting-simulator-section [data-vista-li
 /* 1. Black Glass (Vista) — Smoked Obsidian & Sapphire Cyan Aurora */
 html[data-theme-preset="vista-black-glass"] {
   --glass-mode: dark;
-  --glass-canvas-base: #020408;
+  --glass-canvas-base: #040810;
   --glass-canvas-bg:
-    radial-gradient(circle at 14% 16%, rgba(56, 189, 248, 0.25) 0%, rgba(14, 165, 233, 0.09) 28%, transparent 56%),
-    radial-gradient(circle at 86% 12%, rgba(99, 102, 241, 0.22) 0%, rgba(56, 189, 248, 0.07) 30%, transparent 58%),
-    radial-gradient(circle at 50% 84%, rgba(6, 182, 212, 0.22) 0%, rgba(14, 165, 233, 0.07) 34%, transparent 64%),
-    linear-gradient(145deg, #070B12 0%, #030509 48%, #010204 100%);
+    radial-gradient(circle at 14% 16%, rgba(56, 189, 248, 0.34) 0%, rgba(14, 165, 233, 0.14) 30%, transparent 58%),
+    radial-gradient(circle at 86% 14%, rgba(99, 102, 241, 0.30) 0%, rgba(56, 189, 248, 0.10) 32%, transparent 60%),
+    radial-gradient(circle at 50% 84%, rgba(6, 182, 212, 0.28) 0%, rgba(14, 165, 233, 0.10) 36%, transparent 66%),
+    linear-gradient(145deg, #0A1220 0%, #050912 48%, #020408 100%);
   --glass-page-text: #F8FAFC;
-  --glass-nav-bg: rgba(3, 6, 12, 0.76);
-  --glass-nav-border: rgba(56, 189, 248, 0.38);
-  --glass-shell-bg: rgba(7, 11, 18, 0.56);
-  --glass-shell-grad: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.04) 24%, rgba(56, 189, 248, 0.04) 52%, rgba(2, 4, 9, 0.64) 100%);
-  --glass-shell-border: rgba(148, 163, 184, 0.28);
-  --glass-well-bg: rgba(4, 7, 13, 0.66);
-  --glass-well-border: rgba(148, 163, 184, 0.24);
-  --glass-card-bg: rgba(18, 28, 44, 0.72);
+  --glass-nav-bg: rgba(6, 11, 20, 0.62);
+  --glass-nav-border: rgba(56, 189, 248, 0.46);
+  --glass-shell-bg: rgba(12, 20, 34, 0.42);
+  --glass-shell-grad:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.05) 26%, rgba(56, 189, 248, 0.06) 54%, rgba(4, 8, 16, 0.48) 100%);
+  --glass-shell-border: rgba(125, 211, 252, 0.34);
+  --glass-well-bg: rgba(8, 14, 24, 0.48);
+  --glass-well-border: rgba(125, 211, 252, 0.28);
+  --glass-card-bg: rgba(24, 38, 60, 0.50);
   --glass-card-grad:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.12) 13%, rgba(56, 189, 248, 0.08) 36%, rgba(4, 8, 15, 0.66) 100%),
-    radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.22), transparent 68%);
-  --glass-card-border: rgba(56, 189, 248, 0.54);
-  --glass-card-border-hover: rgba(125, 211, 252, 0.86);
-  --glass-card-glow: rgba(56, 189, 248, 0.22);
-  --glass-btn-secondary-bg: rgba(12, 18, 29, 0.72);
+    linear-gradient(135deg, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0.12) 18%, rgba(56, 189, 248, 0.10) 42%, rgba(8, 14, 26, 0.52) 100%),
+    radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.28), transparent 70%);
+  --glass-card-border: rgba(56, 189, 248, 0.62);
+  --glass-card-border-hover: rgba(125, 211, 252, 0.92);
+  --glass-card-glow: rgba(56, 189, 248, 0.26);
+  --glass-btn-secondary-bg: rgba(18, 28, 46, 0.56);
   --glass-btn-secondary-text: #F8FAFC;
-  --glass-btn-secondary-border: rgba(125, 211, 252, 0.38);
+  --glass-btn-secondary-border: rgba(125, 211, 252, 0.44);
   --glass-accent-bg: rgba(2, 132, 199, 0.78);
-  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.46) 0%, rgba(125, 211, 252, 0.24) 46%, rgba(3, 105, 161, 0.78) 52%, rgba(56, 189, 248, 0.36) 100%);
-  --glass-accent-border: rgba(125, 211, 252, 0.88);
+  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.48) 0%, rgba(125, 211, 252, 0.26) 46%, rgba(3, 105, 161, 0.80) 52%, rgba(56, 189, 248, 0.40) 100%);
+  --glass-accent-border: rgba(125, 211, 252, 0.90);
   --glass-accent-text: #FFFFFF;
-  --glass-input-bg: rgba(6, 10, 17, 0.74);
+  --glass-input-bg: rgba(9, 15, 26, 0.60);
   --glass-input-text: #F8FAFC;
-  --glass-input-border: rgba(148, 163, 184, 0.38);
-  --glass-input-focus: rgba(56, 189, 248, 0.86);
+  --glass-input-border: rgba(125, 211, 252, 0.42);
+  --glass-input-focus: rgba(56, 189, 248, 0.90);
 }
 
 /* 2. Black Gold Glass (Vista) — Smoked Obsidian & Royal 24K Gold Aurora */
 html[data-theme-preset="vista-black-gold-glass"] {
   --glass-mode: dark;
-  --glass-canvas-base: #050402;
+  --glass-canvas-base: #080603;
   --glass-canvas-bg:
-    radial-gradient(circle at 15% 15%, rgba(234, 179, 8, 0.26) 0%, rgba(202, 138, 4, 0.09) 28%, transparent 56%),
-    radial-gradient(circle at 85% 14%, rgba(245, 158, 11, 0.22) 0%, rgba(180, 83, 9, 0.07) 30%, transparent 58%),
-    radial-gradient(circle at 50% 85%, rgba(217, 119, 6, 0.20) 0%, rgba(234, 179, 8, 0.06) 34%, transparent 64%),
-    linear-gradient(145deg, #0D0A06 0%, #060503 48%, #020100 100%);
+    radial-gradient(circle at 15% 15%, rgba(234, 179, 8, 0.34) 0%, rgba(202, 138, 4, 0.14) 30%, transparent 58%),
+    radial-gradient(circle at 85% 14%, rgba(245, 158, 11, 0.28) 0%, rgba(180, 83, 9, 0.10) 32%, transparent 60%),
+    radial-gradient(circle at 50% 85%, rgba(217, 119, 6, 0.26) 0%, rgba(234, 179, 8, 0.10) 36%, transparent 66%),
+    linear-gradient(145deg, #140F08 0%, #090703 48%, #030201 100%);
   --glass-page-text: #FAF8F5;
-  --glass-nav-bg: rgba(8, 6, 3, 0.78);
-  --glass-nav-border: rgba(234, 179, 8, 0.42);
-  --glass-shell-bg: rgba(14, 11, 7, 0.58);
-  --glass-shell-grad: linear-gradient(135deg, rgba(255, 248, 220, 0.14) 0%, rgba(255, 255, 255, 0.04) 24%, rgba(234, 179, 8, 0.05) 52%, rgba(6, 4, 2, 0.66) 100%);
-  --glass-shell-border: rgba(217, 169, 78, 0.30);
-  --glass-well-bg: rgba(8, 6, 4, 0.68);
-  --glass-well-border: rgba(217, 169, 78, 0.24);
-  --glass-card-bg: rgba(34, 27, 16, 0.72);
+  --glass-nav-bg: rgba(12, 9, 4, 0.64);
+  --glass-nav-border: rgba(234, 179, 8, 0.48);
+  --glass-shell-bg: rgba(22, 17, 10, 0.42);
+  --glass-shell-grad:
+    linear-gradient(135deg, rgba(255, 248, 220, 0.20) 0%, rgba(255, 255, 255, 0.05) 26%, rgba(234, 179, 8, 0.07) 54%, rgba(8, 6, 3, 0.48) 100%);
+  --glass-shell-border: rgba(250, 204, 21, 0.36);
+  --glass-well-bg: rgba(14, 11, 6, 0.48);
+  --glass-well-border: rgba(250, 204, 21, 0.28);
+  --glass-card-bg: rgba(44, 35, 20, 0.50);
   --glass-card-grad:
-    linear-gradient(180deg, rgba(255, 250, 230, 0.34) 0%, rgba(254, 240, 138, 0.12) 13%, rgba(234, 179, 8, 0.09) 36%, rgba(10, 8, 4, 0.68) 100%),
-    radial-gradient(circle at 50% 0%, rgba(234, 179, 8, 0.24), transparent 68%);
-  --glass-card-border: rgba(234, 179, 8, 0.56);
-  --glass-card-border-hover: rgba(253, 224, 71, 0.88);
-  --glass-card-glow: rgba(234, 179, 8, 0.24);
-  --glass-btn-secondary-bg: rgba(22, 18, 11, 0.74);
+    linear-gradient(135deg, rgba(255, 250, 230, 0.38) 0%, rgba(254, 240, 138, 0.14) 18%, rgba(234, 179, 8, 0.11) 42%, rgba(14, 11, 5, 0.52) 100%),
+    radial-gradient(circle at 50% 0%, rgba(234, 179, 8, 0.28), transparent 70%);
+  --glass-card-border: rgba(234, 179, 8, 0.62);
+  --glass-card-border-hover: rgba(253, 224, 71, 0.92);
+  --glass-card-glow: rgba(234, 179, 8, 0.26);
+  --glass-btn-secondary-bg: rgba(30, 24, 14, 0.56);
   --glass-btn-secondary-text: #FAF8F5;
-  --glass-btn-secondary-border: rgba(234, 179, 8, 0.40);
-  --glass-accent-bg: rgba(180, 120, 8, 0.82);
-  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.46) 0%, rgba(253, 224, 71, 0.26) 46%, rgba(146, 64, 14, 0.80) 52%, rgba(234, 179, 8, 0.38) 100%);
-  --glass-accent-border: rgba(253, 224, 71, 0.88);
+  --glass-btn-secondary-border: rgba(234, 179, 8, 0.44);
+  --glass-accent-bg: rgba(180, 120, 8, 0.80);
+  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.48) 0%, rgba(253, 224, 71, 0.28) 46%, rgba(146, 64, 14, 0.82) 52%, rgba(234, 179, 8, 0.40) 100%);
+  --glass-accent-border: rgba(253, 224, 71, 0.90);
   --glass-accent-text: #FFFFFF;
-  --glass-input-bg: rgba(12, 9, 5, 0.76);
+  --glass-input-bg: rgba(16, 12, 6, 0.60);
   --glass-input-text: #FAF8F5;
-  --glass-input-border: rgba(217, 169, 78, 0.40);
-  --glass-input-focus: rgba(234, 179, 8, 0.88);
+  --glass-input-border: rgba(234, 179, 8, 0.44);
+  --glass-input-focus: rgba(234, 179, 8, 0.90);
 }
 
 /* 3. Black Blue Glass (Vista) — Smoked Obsidian & Electric Cobalt Blue Aurora */
 html[data-theme-preset="vista-black-blue-glass"] {
   --glass-mode: dark;
-  --glass-canvas-base: #02050D;
+  --glass-canvas-base: #030714;
   --glass-canvas-bg:
-    radial-gradient(circle at 14% 16%, rgba(59, 130, 246, 0.28) 0%, rgba(37, 99, 235, 0.10) 28%, transparent 56%),
-    radial-gradient(circle at 86% 12%, rgba(99, 102, 241, 0.24) 0%, rgba(59, 130, 246, 0.08) 30%, transparent 58%),
-    radial-gradient(circle at 50% 84%, rgba(37, 99, 235, 0.24) 0%, rgba(29, 78, 216, 0.08) 34%, transparent 64%),
-    linear-gradient(145deg, #060C1A 0%, #030610 48%, #010308 100%);
+    radial-gradient(circle at 14% 16%, rgba(59, 130, 246, 0.36) 0%, rgba(37, 99, 235, 0.14) 30%, transparent 58%),
+    radial-gradient(circle at 86% 12%, rgba(99, 102, 241, 0.30) 0%, rgba(59, 130, 246, 0.11) 32%, transparent 60%),
+    radial-gradient(circle at 50% 84%, rgba(37, 99, 235, 0.30) 0%, rgba(29, 78, 216, 0.10) 36%, transparent 66%),
+    linear-gradient(145deg, #091226 0%, #040916 48%, #02040A 100%);
   --glass-page-text: #F8FAFC;
-  --glass-nav-bg: rgba(3, 7, 16, 0.78);
-  --glass-nav-border: rgba(96, 165, 250, 0.42);
-  --glass-shell-bg: rgba(7, 13, 26, 0.58);
-  --glass-shell-grad: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(191, 219, 254, 0.04) 24%, rgba(59, 130, 246, 0.05) 52%, rgba(2, 5, 13, 0.66) 100%);
-  --glass-shell-border: rgba(96, 165, 250, 0.30);
-  --glass-well-bg: rgba(4, 9, 19, 0.68);
-  --glass-well-border: rgba(96, 165, 250, 0.24);
-  --glass-card-bg: rgba(17, 29, 54, 0.72);
+  --glass-nav-bg: rgba(5, 10, 24, 0.64);
+  --glass-nav-border: rgba(96, 165, 250, 0.48);
+  --glass-shell-bg: rgba(11, 20, 40, 0.42);
+  --glass-shell-grad:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.20) 0%, rgba(191, 219, 254, 0.06) 26%, rgba(59, 130, 246, 0.07) 54%, rgba(3, 7, 18, 0.48) 100%);
+  --glass-shell-border: rgba(96, 165, 250, 0.36);
+  --glass-well-bg: rgba(7, 13, 28, 0.48);
+  --glass-well-border: rgba(96, 165, 250, 0.28);
+  --glass-card-bg: rgba(22, 38, 70, 0.50);
   --glass-card-grad:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(191, 219, 254, 0.13) 13%, rgba(59, 130, 246, 0.09) 36%, rgba(4, 8, 20, 0.68) 100%),
-    radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.25), transparent 68%);
-  --glass-card-border: rgba(96, 165, 250, 0.56);
-  --glass-card-border-hover: rgba(147, 197, 253, 0.88);
-  --glass-card-glow: rgba(59, 130, 246, 0.24);
-  --glass-btn-secondary-bg: rgba(11, 19, 36, 0.74);
+    linear-gradient(135deg, rgba(255, 255, 255, 0.38) 0%, rgba(191, 219, 254, 0.14) 18%, rgba(59, 130, 246, 0.11) 42%, rgba(6, 12, 28, 0.52) 100%),
+    radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.28), transparent 70%);
+  --glass-card-border: rgba(96, 165, 250, 0.62);
+  --glass-card-border-hover: rgba(147, 197, 253, 0.92);
+  --glass-card-glow: rgba(59, 130, 246, 0.26);
+  --glass-btn-secondary-bg: rgba(15, 26, 48, 0.56);
   --glass-btn-secondary-text: #F8FAFC;
-  --glass-btn-secondary-border: rgba(96, 165, 250, 0.40);
+  --glass-btn-secondary-border: rgba(96, 165, 250, 0.44);
   --glass-accent-bg: rgba(37, 99, 235, 0.80);
-  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.46) 0%, rgba(147, 197, 253, 0.26) 46%, rgba(29, 78, 216, 0.82) 52%, rgba(59, 130, 246, 0.38) 100%);
-  --glass-accent-border: rgba(147, 197, 253, 0.88);
+  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.48) 0%, rgba(147, 197, 253, 0.28) 46%, rgba(29, 78, 216, 0.82) 52%, rgba(59, 130, 246, 0.40) 100%);
+  --glass-accent-border: rgba(147, 197, 253, 0.90);
   --glass-accent-text: #FFFFFF;
-  --glass-input-bg: rgba(6, 12, 24, 0.76);
+  --glass-input-bg: rgba(8, 16, 32, 0.60);
   --glass-input-text: #F8FAFC;
-  --glass-input-border: rgba(96, 165, 250, 0.38);
-  --glass-input-focus: rgba(96, 165, 250, 0.88);
+  --glass-input-border: rgba(96, 165, 250, 0.42);
+  --glass-input-focus: rgba(96, 165, 250, 0.90);
 }
 
 /* 4. Black Emerald Glass (Vista) — Smoked Obsidian & Emerald Jade Aurora */
 html[data-theme-preset="vista-black-emerald-glass"] {
   --glass-mode: dark;
-  --glass-canvas-base: #020705;
+  --glass-canvas-base: #030A07;
   --glass-canvas-bg:
-    radial-gradient(circle at 14% 16%, rgba(16, 185, 129, 0.26) 0%, rgba(5, 150, 105, 0.09) 28%, transparent 56%),
-    radial-gradient(circle at 86% 12%, rgba(20, 184, 166, 0.22) 0%, rgba(16, 185, 129, 0.07) 30%, transparent 58%),
-    radial-gradient(circle at 50% 84%, rgba(5, 150, 105, 0.22) 0%, rgba(4, 120, 87, 0.07) 34%, transparent 64%),
-    linear-gradient(145deg, #06120C 0%, #030906 48%, #010402 100%);
+    radial-gradient(circle at 14% 16%, rgba(16, 185, 129, 0.34) 0%, rgba(5, 150, 105, 0.14) 30%, transparent 58%),
+    radial-gradient(circle at 86% 12%, rgba(20, 184, 166, 0.28) 0%, rgba(16, 185, 129, 0.10) 32%, transparent 60%),
+    radial-gradient(circle at 50% 84%, rgba(5, 150, 105, 0.28) 0%, rgba(4, 120, 87, 0.10) 36%, transparent 66%),
+    linear-gradient(145deg, #081A12 0%, #040D09 48%, #020604 100%);
   --glass-page-text: #F2FBF7;
-  --glass-nav-bg: rgba(3, 10, 7, 0.78);
-  --glass-nav-border: rgba(52, 211, 153, 0.40);
-  --glass-shell-bg: rgba(6, 17, 12, 0.58);
-  --glass-shell-grad: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(167, 243, 208, 0.04) 24%, rgba(16, 185, 129, 0.05) 52%, rgba(2, 7, 5, 0.66) 100%);
-  --glass-shell-border: rgba(52, 211, 153, 0.28);
-  --glass-well-bg: rgba(4, 12, 8, 0.68);
-  --glass-well-border: rgba(52, 211, 153, 0.24);
-  --glass-card-bg: rgba(14, 38, 28, 0.72);
+  --glass-nav-bg: rgba(4, 14, 10, 0.64);
+  --glass-nav-border: rgba(52, 211, 153, 0.46);
+  --glass-shell-bg: rgba(9, 25, 18, 0.42);
+  --glass-shell-grad:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.20) 0%, rgba(167, 243, 208, 0.06) 26%, rgba(16, 185, 129, 0.07) 54%, rgba(3, 10, 7, 0.48) 100%);
+  --glass-shell-border: rgba(52, 211, 153, 0.34);
+  --glass-well-bg: rgba(6, 17, 12, 0.48);
+  --glass-well-border: rgba(52, 211, 153, 0.28);
+  --glass-card-bg: rgba(18, 48, 35, 0.50);
   --glass-card-grad:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(167, 243, 208, 0.12) 13%, rgba(16, 185, 129, 0.09) 36%, rgba(3, 10, 7, 0.68) 100%),
-    radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.24), transparent 68%);
-  --glass-card-border: rgba(52, 211, 153, 0.54);
-  --glass-card-border-hover: rgba(110, 231, 183, 0.88);
-  --glass-card-glow: rgba(16, 185, 129, 0.22);
-  --glass-btn-secondary-bg: rgba(9, 24, 18, 0.74);
+    linear-gradient(135deg, rgba(255, 255, 255, 0.38) 0%, rgba(167, 243, 208, 0.14) 18%, rgba(16, 185, 129, 0.11) 42%, rgba(5, 14, 10, 0.52) 100%),
+    radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.28), transparent 70%);
+  --glass-card-border: rgba(52, 211, 153, 0.62);
+  --glass-card-border-hover: rgba(110, 231, 183, 0.92);
+  --glass-card-glow: rgba(16, 185, 129, 0.26);
+  --glass-btn-secondary-bg: rgba(12, 32, 24, 0.56);
   --glass-btn-secondary-text: #F2FBF7;
-  --glass-btn-secondary-border: rgba(52, 211, 153, 0.38);
+  --glass-btn-secondary-border: rgba(52, 211, 153, 0.44);
   --glass-accent-bg: rgba(5, 150, 105, 0.80);
-  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.46) 0%, rgba(110, 231, 183, 0.24) 46%, rgba(4, 120, 87, 0.82) 52%, rgba(16, 185, 129, 0.36) 100%);
-  --glass-accent-border: rgba(110, 231, 183, 0.88);
+  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.48) 0%, rgba(110, 231, 183, 0.26) 46%, rgba(4, 120, 87, 0.82) 52%, rgba(16, 185, 129, 0.38) 100%);
+  --glass-accent-border: rgba(110, 231, 183, 0.90);
   --glass-accent-text: #FFFFFF;
-  --glass-input-bg: rgba(5, 15, 10, 0.76);
+  --glass-input-bg: rgba(7, 20, 14, 0.60);
   --glass-input-text: #F2FBF7;
-  --glass-input-border: rgba(52, 211, 153, 0.38);
-  --glass-input-focus: rgba(52, 211, 153, 0.88);
+  --glass-input-border: rgba(52, 211, 153, 0.42);
+  --glass-input-focus: rgba(52, 211, 153, 0.90);
 }
 
 /* 5. Black Amethyst Glass (Vista) — Smoked Obsidian & Royal Amethyst Violet Aurora */
 html[data-theme-preset="vista-black-amethyst-glass"] {
   --glass-mode: dark;
-  --glass-canvas-base: #05020A;
+  --glass-canvas-base: #07030F;
   --glass-canvas-bg:
-    radial-gradient(circle at 14% 16%, rgba(168, 85, 247, 0.27) 0%, rgba(126, 34, 206, 0.10) 28%, transparent 56%),
-    radial-gradient(circle at 86% 12%, rgba(217, 70, 239, 0.22) 0%, rgba(168, 85, 247, 0.08) 30%, transparent 58%),
-    radial-gradient(circle at 50% 84%, rgba(139, 92, 246, 0.24) 0%, rgba(109, 40, 217, 0.08) 34%, transparent 64%),
-    linear-gradient(145deg, #0D0718 0%, #06030D 48%, #020105 100%);
+    radial-gradient(circle at 14% 16%, rgba(168, 85, 247, 0.36) 0%, rgba(126, 34, 206, 0.14) 30%, transparent 58%),
+    radial-gradient(circle at 86% 12%, rgba(217, 70, 239, 0.28) 0%, rgba(168, 85, 247, 0.11) 32%, transparent 60%),
+    radial-gradient(circle at 50% 84%, rgba(139, 92, 246, 0.30) 0%, rgba(109, 40, 217, 0.10) 36%, transparent 66%),
+    linear-gradient(145deg, #120922 0%, #080412 48%, #030108 100%);
   --glass-page-text: #FAF5FF;
-  --glass-nav-bg: rgba(7, 4, 14, 0.78);
-  --glass-nav-border: rgba(192, 132, 252, 0.42);
-  --glass-shell-bg: rgba(14, 8, 26, 0.58);
-  --glass-shell-grad: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(233, 213, 255, 0.04) 24%, rgba(168, 85, 247, 0.05) 52%, rgba(5, 2, 11, 0.66) 100%);
-  --glass-shell-border: rgba(192, 132, 252, 0.30);
-  --glass-well-bg: rgba(9, 5, 18, 0.68);
-  --glass-well-border: rgba(192, 132, 252, 0.24);
-  --glass-card-bg: rgba(31, 18, 53, 0.72);
+  --glass-nav-bg: rgba(10, 5, 20, 0.64);
+  --glass-nav-border: rgba(192, 132, 252, 0.48);
+  --glass-shell-bg: rgba(20, 11, 36, 0.42);
+  --glass-shell-grad:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.20) 0%, rgba(233, 213, 255, 0.06) 26%, rgba(168, 85, 247, 0.07) 54%, rgba(7, 3, 15, 0.48) 100%);
+  --glass-shell-border: rgba(192, 132, 252, 0.36);
+  --glass-well-bg: rgba(13, 7, 25, 0.48);
+  --glass-well-border: rgba(192, 132, 252, 0.28);
+  --glass-card-bg: rgba(40, 23, 68, 0.50);
   --glass-card-grad:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(233, 213, 255, 0.13) 13%, rgba(168, 85, 247, 0.09) 36%, rgba(7, 4, 15, 0.68) 100%),
-    radial-gradient(circle at 50% 0%, rgba(168, 85, 247, 0.25), transparent 68%);
-  --glass-card-border: rgba(192, 132, 252, 0.56);
-  --glass-card-border-hover: rgba(216, 180, 254, 0.88);
-  --glass-card-glow: rgba(168, 85, 247, 0.24);
-  --glass-btn-secondary-bg: rgba(20, 12, 35, 0.74);
+    linear-gradient(135deg, rgba(255, 255, 255, 0.38) 0%, rgba(233, 213, 255, 0.15) 18%, rgba(168, 85, 247, 0.11) 42%, rgba(10, 5, 22, 0.52) 100%),
+    radial-gradient(circle at 50% 0%, rgba(168, 85, 247, 0.28), transparent 70%);
+  --glass-card-border: rgba(192, 132, 252, 0.62);
+  --glass-card-border-hover: rgba(216, 180, 254, 0.92);
+  --glass-card-glow: rgba(168, 85, 247, 0.26);
+  --glass-btn-secondary-bg: rgba(26, 15, 45, 0.56);
   --glass-btn-secondary-text: #FAF5FF;
-  --glass-btn-secondary-border: rgba(192, 132, 252, 0.40);
+  --glass-btn-secondary-border: rgba(192, 132, 252, 0.44);
   --glass-accent-bg: rgba(126, 34, 206, 0.80);
-  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.46) 0%, rgba(216, 180, 254, 0.26) 46%, rgba(107, 33, 168, 0.82) 52%, rgba(168, 85, 247, 0.38) 100%);
-  --glass-accent-border: rgba(216, 180, 254, 0.88);
+  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.48) 0%, rgba(216, 180, 254, 0.28) 46%, rgba(107, 33, 168, 0.82) 52%, rgba(168, 85, 247, 0.40) 100%);
+  --glass-accent-border: rgba(216, 180, 254, 0.90);
   --glass-accent-text: #FFFFFF;
-  --glass-input-bg: rgba(11, 6, 22, 0.76);
+  --glass-input-bg: rgba(15, 8, 28, 0.60);
   --glass-input-text: #FAF5FF;
-  --glass-input-border: rgba(192, 132, 252, 0.38);
-  --glass-input-focus: rgba(192, 132, 252, 0.88);
+  --glass-input-border: rgba(192, 132, 252, 0.42);
+  --glass-input-focus: rgba(192, 132, 252, 0.90);
 }
 
 /* 6. White Blue Glass (Vista) — Frosted White Crystal & Sky Sapphire Ambient */
 html[data-theme-preset="vista-white-blue-glass"] {
   --glass-mode: light;
-  --glass-canvas-base: #D5E8FA;
+  --glass-canvas-base: #CCE4FA;
   --glass-canvas-bg:
-    radial-gradient(circle at 14% 16%, rgba(14, 165, 233, 0.32) 0%, rgba(56, 189, 248, 0.14) 30%, transparent 58%),
-    radial-gradient(circle at 86% 14%, rgba(59, 130, 246, 0.28) 0%, rgba(96, 165, 250, 0.12) 32%, transparent 60%),
-    radial-gradient(circle at 50% 85%, rgba(2, 132, 199, 0.24) 0%, rgba(56, 189, 248, 0.10) 36%, transparent 66%),
-    linear-gradient(145deg, #E6F2FE 0%, #D2E7FB 50%, #BDDCF7 100%);
+    radial-gradient(circle at 14% 16%, rgba(14, 165, 233, 0.42) 0%, rgba(56, 189, 248, 0.20) 32%, transparent 60%),
+    radial-gradient(circle at 86% 14%, rgba(59, 130, 246, 0.36) 0%, rgba(96, 165, 250, 0.16) 34%, transparent 62%),
+    radial-gradient(circle at 50% 85%, rgba(2, 132, 199, 0.32) 0%, rgba(56, 189, 248, 0.14) 38%, transparent 68%),
+    linear-gradient(145deg, #E2F1FE 0%, #C8E2FA 50%, #B2D4F5 100%);
   --glass-page-text: #0F2942;
-  --glass-nav-bg: rgba(15, 41, 66, 0.84);
-  --glass-nav-border: rgba(56, 189, 248, 0.50);
-  --glass-shell-bg: rgba(232, 244, 254, 0.62);
-  --glass-shell-grad: linear-gradient(135deg, rgba(255, 255, 255, 0.74) 0%, rgba(224, 242, 254, 0.48) 45%, rgba(186, 230, 253, 0.38) 100%);
-  --glass-shell-border: rgba(56, 189, 248, 0.42);
-  --glass-well-bg: rgba(214, 234, 252, 0.68);
-  --glass-well-border: rgba(56, 189, 248, 0.36);
-  --glass-card-bg: rgba(255, 255, 255, 0.84);
+  --glass-nav-bg: rgba(15, 41, 66, 0.78);
+  --glass-nav-border: rgba(56, 189, 248, 0.56);
+  --glass-shell-bg: rgba(235, 246, 255, 0.44);
+  --glass-shell-grad:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.68) 0%, rgba(224, 242, 254, 0.34) 45%, rgba(186, 230, 253, 0.24) 100%);
+  --glass-shell-border: rgba(14, 165, 233, 0.46);
+  --glass-well-bg: rgba(214, 234, 252, 0.50);
+  --glass-well-border: rgba(14, 165, 233, 0.38);
+  --glass-card-bg: rgba(255, 255, 255, 0.62);
   --glass-card-grad:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(240, 249, 255, 0.82) 38%, rgba(224, 242, 254, 0.76) 100%),
-    radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.22), transparent 70%);
-  --glass-card-border: rgba(14, 165, 233, 0.58);
-  --glass-card-border-hover: rgba(2, 132, 199, 0.88);
-  --glass-card-glow: rgba(14, 165, 233, 0.22);
-  --glass-btn-secondary-bg: rgba(255, 255, 255, 0.82);
+    linear-gradient(135deg, rgba(255, 255, 255, 0.88) 0%, rgba(240, 249, 255, 0.56) 38%, rgba(224, 242, 254, 0.48) 100%),
+    radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.28), transparent 70%);
+  --glass-card-border: rgba(14, 165, 233, 0.64);
+  --glass-card-border-hover: rgba(2, 132, 199, 0.92);
+  --glass-card-glow: rgba(14, 165, 233, 0.26);
+  --glass-btn-secondary-bg: rgba(255, 255, 255, 0.66);
   --glass-btn-secondary-text: #0F2942;
-  --glass-btn-secondary-border: rgba(14, 165, 233, 0.48);
-  --glass-accent-bg: rgba(2, 132, 199, 0.88);
-  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.52) 0%, rgba(125, 211, 252, 0.25) 45%, rgba(3, 105, 161, 0.90) 52%, rgba(2, 132, 199, 0.88) 100%);
+  --glass-btn-secondary-border: rgba(14, 165, 233, 0.52);
+  --glass-accent-bg: rgba(2, 132, 199, 0.86);
+  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.54) 0%, rgba(125, 211, 252, 0.28) 45%, rgba(3, 105, 161, 0.90) 52%, rgba(2, 132, 199, 0.86) 100%);
   --glass-accent-border: rgba(2, 132, 199, 0.92);
   --glass-accent-text: #FFFFFF;
-  --glass-input-bg: rgba(255, 255, 255, 0.90);
+  --glass-input-bg: rgba(255, 255, 255, 0.72);
   --glass-input-text: #0F2942;
-  --glass-input-border: rgba(14, 165, 233, 0.48);
-  --glass-input-focus: rgba(2, 132, 199, 0.90);
+  --glass-input-border: rgba(14, 165, 233, 0.52);
+  --glass-input-focus: rgba(2, 132, 199, 0.92);
 }
 
 /* 7. White Green Glass (Vista) — Frosted White Crystal & Emerald Mint Ambient */
 html[data-theme-preset="vista-white-green-glass"] {
   --glass-mode: light;
-  --glass-canvas-base: #D2F0E2;
+  --glass-canvas-base: #C8ECDA;
   --glass-canvas-bg:
-    radial-gradient(circle at 14% 16%, rgba(16, 185, 129, 0.30) 0%, rgba(52, 211, 153, 0.14) 30%, transparent 58%),
-    radial-gradient(circle at 86% 14%, rgba(20, 184, 166, 0.26) 0%, rgba(45, 212, 191, 0.12) 32%, transparent 60%),
-    radial-gradient(circle at 50% 85%, rgba(5, 150, 105, 0.22) 0%, rgba(52, 211, 153, 0.10) 36%, transparent 66%),
-    linear-gradient(145deg, #E6F8EF 0%, #D0EFE0 50%, #BCE6D1 100%);
+    radial-gradient(circle at 14% 16%, rgba(16, 185, 129, 0.40) 0%, rgba(52, 211, 153, 0.18) 32%, transparent 60%),
+    radial-gradient(circle at 86% 14%, rgba(20, 184, 166, 0.34) 0%, rgba(45, 212, 191, 0.16) 34%, transparent 62%),
+    radial-gradient(circle at 50% 85%, rgba(5, 150, 105, 0.30) 0%, rgba(52, 211, 153, 0.14) 38%, transparent 68%),
+    linear-gradient(145deg, #E2F7EC 0%, #C6ECDA 50%, #B0E0C8 100%);
   --glass-page-text: #0D3122;
-  --glass-nav-bg: rgba(13, 49, 34, 0.84);
-  --glass-nav-border: rgba(52, 211, 153, 0.50);
-  --glass-shell-bg: rgba(230, 249, 239, 0.62);
-  --glass-shell-grad: linear-gradient(135deg, rgba(255, 255, 255, 0.74) 0%, rgba(209, 250, 229, 0.48) 45%, rgba(167, 243, 208, 0.36) 100%);
-  --glass-shell-border: rgba(16, 185, 129, 0.42);
-  --glass-well-bg: rgba(208, 240, 224, 0.68);
-  --glass-well-border: rgba(16, 185, 129, 0.36);
-  --glass-card-bg: rgba(255, 255, 255, 0.84);
+  --glass-nav-bg: rgba(13, 49, 34, 0.78);
+  --glass-nav-border: rgba(52, 211, 153, 0.56);
+  --glass-shell-bg: rgba(232, 250, 241, 0.44);
+  --glass-shell-grad:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.68) 0%, rgba(209, 250, 229, 0.34) 45%, rgba(167, 243, 208, 0.24) 100%);
+  --glass-shell-border: rgba(16, 185, 129, 0.46);
+  --glass-well-bg: rgba(208, 240, 224, 0.50);
+  --glass-well-border: rgba(16, 185, 129, 0.38);
+  --glass-card-bg: rgba(255, 255, 255, 0.62);
   --glass-card-grad:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(236, 253, 245, 0.82) 38%, rgba(209, 250, 229, 0.76) 100%),
-    radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.22), transparent 70%);
-  --glass-card-border: rgba(16, 185, 129, 0.58);
-  --glass-card-border-hover: rgba(5, 150, 105, 0.88);
-  --glass-card-glow: rgba(16, 185, 129, 0.22);
-  --glass-btn-secondary-bg: rgba(255, 255, 255, 0.82);
+    linear-gradient(135deg, rgba(255, 255, 255, 0.88) 0%, rgba(236, 253, 245, 0.56) 38%, rgba(209, 250, 229, 0.48) 100%),
+    radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.28), transparent 70%);
+  --glass-card-border: rgba(16, 185, 129, 0.64);
+  --glass-card-border-hover: rgba(5, 150, 105, 0.92);
+  --glass-card-glow: rgba(16, 185, 129, 0.26);
+  --glass-btn-secondary-bg: rgba(255, 255, 255, 0.66);
   --glass-btn-secondary-text: #0D3122;
-  --glass-btn-secondary-border: rgba(16, 185, 129, 0.48);
-  --glass-accent-bg: rgba(5, 150, 105, 0.88);
-  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.52) 0%, rgba(110, 231, 183, 0.25) 45%, rgba(4, 120, 87, 0.90) 52%, rgba(5, 150, 105, 0.88) 100%);
+  --glass-btn-secondary-border: rgba(16, 185, 129, 0.52);
+  --glass-accent-bg: rgba(5, 150, 105, 0.86);
+  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.54) 0%, rgba(110, 231, 183, 0.28) 45%, rgba(4, 120, 87, 0.90) 52%, rgba(5, 150, 105, 0.86) 100%);
   --glass-accent-border: rgba(5, 150, 105, 0.92);
   --glass-accent-text: #FFFFFF;
-  --glass-input-bg: rgba(255, 255, 255, 0.90);
+  --glass-input-bg: rgba(255, 255, 255, 0.72);
   --glass-input-text: #0D3122;
-  --glass-input-border: rgba(16, 185, 129, 0.48);
-  --glass-input-focus: rgba(5, 150, 105, 0.90);
+  --glass-input-border: rgba(16, 185, 129, 0.52);
+  --glass-input-focus: rgba(5, 150, 105, 0.92);
 }
 
 /* 8. White Gold Glass (Vista) — Frosted White Crystal & Champagne Gold Ambient */
 html[data-theme-preset="vista-white-gold-glass"] {
   --glass-mode: light;
-  --glass-canvas-base: #EFE2C2;
+  --glass-canvas-base: #EBDCB8;
   --glass-canvas-bg:
-    radial-gradient(circle at 14% 16%, rgba(245, 158, 11, 0.30) 0%, rgba(251, 191, 36, 0.14) 30%, transparent 58%),
-    radial-gradient(circle at 86% 14%, rgba(217, 119, 6, 0.26) 0%, rgba(245, 158, 11, 0.12) 32%, transparent 60%),
-    radial-gradient(circle at 50% 85%, rgba(180, 83, 9, 0.20) 0%, rgba(251, 191, 36, 0.10) 36%, transparent 66%),
-    linear-gradient(145deg, #FBF3DF 0%, #EFE2C2 50%, #E2CFA6 100%);
+    radial-gradient(circle at 14% 16%, rgba(245, 158, 11, 0.40) 0%, rgba(251, 191, 36, 0.18) 32%, transparent 60%),
+    radial-gradient(circle at 86% 14%, rgba(217, 119, 6, 0.34) 0%, rgba(245, 158, 11, 0.16) 34%, transparent 62%),
+    radial-gradient(circle at 50% 85%, rgba(180, 83, 9, 0.28) 0%, rgba(251, 191, 36, 0.14) 38%, transparent 68%),
+    linear-gradient(145deg, #FAF1DA 0%, #EBDCB8 50%, #DEC79A 100%);
   --glass-page-text: #2E230D;
-  --glass-nav-bg: rgba(46, 35, 13, 0.86);
-  --glass-nav-border: rgba(245, 158, 11, 0.52);
-  --glass-shell-bg: rgba(250, 242, 222, 0.64);
-  --glass-shell-grad: linear-gradient(135deg, rgba(255, 255, 255, 0.76) 0%, rgba(254, 243, 199, 0.48) 45%, rgba(253, 230, 138, 0.36) 100%);
-  --glass-shell-border: rgba(217, 119, 6, 0.42);
-  --glass-well-bg: rgba(238, 225, 194, 0.68);
-  --glass-well-border: rgba(217, 119, 6, 0.36);
-  --glass-card-bg: rgba(255, 255, 255, 0.86);
+  --glass-nav-bg: rgba(46, 35, 13, 0.80);
+  --glass-nav-border: rgba(245, 158, 11, 0.56);
+  --glass-shell-bg: rgba(252, 245, 228, 0.44);
+  --glass-shell-grad:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.68) 0%, rgba(254, 243, 199, 0.34) 45%, rgba(253, 230, 138, 0.24) 100%);
+  --glass-shell-border: rgba(217, 119, 6, 0.46);
+  --glass-well-bg: rgba(238, 225, 194, 0.50);
+  --glass-well-border: rgba(217, 119, 6, 0.38);
+  --glass-card-bg: rgba(255, 255, 255, 0.62);
   --glass-card-grad:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(255, 251, 235, 0.84) 38%, rgba(254, 243, 199, 0.76) 100%),
-    radial-gradient(circle at 50% 0%, rgba(245, 158, 11, 0.22), transparent 70%);
-  --glass-card-border: rgba(217, 119, 6, 0.58);
-  --glass-card-border-hover: rgba(180, 83, 9, 0.88);
-  --glass-card-glow: rgba(217, 119, 6, 0.22);
-  --glass-btn-secondary-bg: rgba(255, 255, 255, 0.84);
+    linear-gradient(135deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 251, 235, 0.56) 38%, rgba(254, 243, 199, 0.48) 100%),
+    radial-gradient(circle at 50% 0%, rgba(245, 158, 11, 0.28), transparent 70%);
+  --glass-card-border: rgba(217, 119, 6, 0.64);
+  --glass-card-border-hover: rgba(180, 83, 9, 0.92);
+  --glass-card-glow: rgba(217, 119, 6, 0.26);
+  --glass-btn-secondary-bg: rgba(255, 255, 255, 0.66);
   --glass-btn-secondary-text: #2E230D;
-  --glass-btn-secondary-border: rgba(217, 119, 6, 0.48);
-  --glass-accent-bg: rgba(180, 83, 9, 0.88);
-  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.52) 0%, rgba(253, 224, 71, 0.25) 45%, rgba(146, 64, 14, 0.90) 52%, rgba(180, 83, 9, 0.88) 100%);
+  --glass-btn-secondary-border: rgba(217, 119, 6, 0.52);
+  --glass-accent-bg: rgba(180, 83, 9, 0.86);
+  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.54) 0%, rgba(253, 224, 71, 0.28) 45%, rgba(146, 64, 14, 0.90) 52%, rgba(180, 83, 9, 0.86) 100%);
   --glass-accent-border: rgba(180, 83, 9, 0.92);
   --glass-accent-text: #FFFFFF;
-  --glass-input-bg: rgba(255, 255, 255, 0.90);
+  --glass-input-bg: rgba(255, 255, 255, 0.72);
   --glass-input-text: #2E230D;
-  --glass-input-border: rgba(217, 119, 6, 0.48);
-  --glass-input-focus: rgba(180, 83, 9, 0.90);
+  --glass-input-border: rgba(217, 119, 6, 0.52);
+  --glass-input-focus: rgba(180, 83, 9, 0.92);
 }
 
 /* 9. White Amethyst Glass (Vista) — Frosted White Crystal & Lavender Amethyst Ambient */
 html[data-theme-preset="vista-white-amethyst-glass"] {
   --glass-mode: light;
-  --glass-canvas-base: #E6DAF8;
+  --glass-canvas-base: #DFD0F5;
   --glass-canvas-bg:
-    radial-gradient(circle at 14% 16%, rgba(139, 92, 246, 0.30) 0%, rgba(167, 139, 250, 0.14) 30%, transparent 58%),
-    radial-gradient(circle at 86% 14%, rgba(168, 85, 247, 0.26) 0%, rgba(192, 132, 252, 0.12) 32%, transparent 60%),
-    radial-gradient(circle at 50% 85%, rgba(124, 58, 237, 0.22) 0%, rgba(167, 139, 250, 0.10) 36%, transparent 66%),
-    linear-gradient(145deg, #F3ECFC 0%, #E5D7F7 50%, #D4C2EE 100%);
+    radial-gradient(circle at 14% 16%, rgba(139, 92, 246, 0.40) 0%, rgba(167, 139, 250, 0.18) 32%, transparent 60%),
+    radial-gradient(circle at 86% 14%, rgba(168, 85, 247, 0.34) 0%, rgba(192, 132, 252, 0.16) 34%, transparent 62%),
+    radial-gradient(circle at 50% 85%, rgba(124, 58, 237, 0.30) 0%, rgba(167, 139, 250, 0.14) 38%, transparent 68%),
+    linear-gradient(145deg, #F1E8FC 0%, #DFD0F5 50%, #CEBAEC 100%);
   --glass-page-text: #2A1B42;
-  --glass-nav-bg: rgba(40, 24, 64, 0.86);
-  --glass-nav-border: rgba(167, 139, 250, 0.52);
-  --glass-shell-bg: rgba(242, 234, 252, 0.62);
-  --glass-shell-grad: linear-gradient(135deg, rgba(255, 255, 255, 0.76) 0%, rgba(243, 232, 255, 0.48) 45%, rgba(233, 213, 255, 0.36) 100%);
-  --glass-shell-border: rgba(139, 92, 246, 0.42);
-  --glass-well-bg: rgba(228, 216, 245, 0.68);
-  --glass-well-border: rgba(139, 92, 246, 0.36);
-  --glass-card-bg: rgba(255, 255, 255, 0.86);
+  --glass-nav-bg: rgba(40, 24, 64, 0.80);
+  --glass-nav-border: rgba(167, 139, 250, 0.56);
+  --glass-shell-bg: rgba(244, 236, 254, 0.44);
+  --glass-shell-grad:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.68) 0%, rgba(243, 232, 255, 0.34) 45%, rgba(233, 213, 255, 0.24) 100%);
+  --glass-shell-border: rgba(139, 92, 246, 0.46);
+  --glass-well-bg: rgba(228, 216, 245, 0.50);
+  --glass-well-border: rgba(139, 92, 246, 0.38);
+  --glass-card-bg: rgba(255, 255, 255, 0.62);
   --glass-card-grad:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(250, 245, 255, 0.84) 38%, rgba(243, 232, 255, 0.76) 100%),
-    radial-gradient(circle at 50% 0%, rgba(139, 92, 246, 0.22), transparent 70%);
-  --glass-card-border: rgba(139, 92, 246, 0.58);
-  --glass-card-border-hover: rgba(109, 40, 217, 0.88);
-  --glass-card-glow: rgba(139, 92, 246, 0.22);
-  --glass-btn-secondary-bg: rgba(255, 255, 255, 0.84);
+    linear-gradient(135deg, rgba(255, 255, 255, 0.88) 0%, rgba(250, 245, 255, 0.56) 38%, rgba(243, 232, 255, 0.48) 100%),
+    radial-gradient(circle at 50% 0%, rgba(139, 92, 246, 0.28), transparent 70%);
+  --glass-card-border: rgba(139, 92, 246, 0.64);
+  --glass-card-border-hover: rgba(109, 40, 217, 0.92);
+  --glass-card-glow: rgba(139, 92, 246, 0.26);
+  --glass-btn-secondary-bg: rgba(255, 255, 255, 0.66);
   --glass-btn-secondary-text: #2A1B42;
-  --glass-btn-secondary-border: rgba(139, 92, 246, 0.48);
-  --glass-accent-bg: rgba(109, 40, 217, 0.88);
-  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.52) 0%, rgba(216, 180, 254, 0.25) 45%, rgba(91, 33, 182, 0.90) 52%, rgba(109, 40, 217, 0.88) 100%);
+  --glass-btn-secondary-border: rgba(139, 92, 246, 0.52);
+  --glass-accent-bg: rgba(109, 40, 217, 0.86);
+  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.54) 0%, rgba(216, 180, 254, 0.28) 45%, rgba(91, 33, 182, 0.90) 52%, rgba(109, 40, 217, 0.86) 100%);
   --glass-accent-border: rgba(109, 40, 217, 0.92);
   --glass-accent-text: #FFFFFF;
-  --glass-input-bg: rgba(255, 255, 255, 0.90);
+  --glass-input-bg: rgba(255, 255, 255, 0.72);
   --glass-input-text: #2A1B42;
-  --glass-input-border: rgba(139, 92, 246, 0.48);
-  --glass-input-focus: rgba(109, 40, 217, 0.90);
+  --glass-input-border: rgba(139, 92, 246, 0.52);
+  --glass-input-focus: rgba(109, 40, 217, 0.92);
 }
 
 /* 10. White Rose Glass (Vista) — Frosted White Crystal & Rose Quartz Ambient */
 html[data-theme-preset="vista-white-rose-glass"] {
   --glass-mode: light;
-  --glass-canvas-base: #F5D8E3;
+  --glass-canvas-base: #F2CEE0;
   --glass-canvas-bg:
-    radial-gradient(circle at 14% 16%, rgba(236, 72, 153, 0.28) 0%, rgba(244, 114, 182, 0.14) 30%, transparent 58%),
-    radial-gradient(circle at 86% 14%, rgba(244, 63, 94, 0.24) 0%, rgba(251, 113, 133, 0.12) 32%, transparent 60%),
-    radial-gradient(circle at 50% 85%, rgba(219, 39, 119, 0.22) 0%, rgba(244, 114, 182, 0.10) 36%, transparent 66%),
-    linear-gradient(145deg, #FCEBF1 0%, #F5D8E3 50%, #E8C2D0 100%);
+    radial-gradient(circle at 14% 16%, rgba(236, 72, 153, 0.38) 0%, rgba(244, 114, 182, 0.18) 32%, transparent 60%),
+    radial-gradient(circle at 86% 14%, rgba(244, 63, 94, 0.32) 0%, rgba(251, 113, 133, 0.16) 34%, transparent 62%),
+    radial-gradient(circle at 50% 85%, rgba(219, 39, 119, 0.28) 0%, rgba(244, 114, 182, 0.14) 38%, transparent 68%),
+    linear-gradient(145deg, #FCE8F0 0%, #F2CEE0 50%, #E5B8CD 100%);
   --glass-page-text: #3B1826;
-  --glass-nav-bg: rgba(56, 22, 36, 0.86);
-  --glass-nav-border: rgba(244, 114, 182, 0.52);
-  --glass-shell-bg: rgba(251, 233, 240, 0.64);
-  --glass-shell-grad: linear-gradient(135deg, rgba(255, 255, 255, 0.76) 0%, rgba(252, 231, 243, 0.48) 45%, rgba(251, 207, 232, 0.36) 100%);
-  --glass-shell-border: rgba(236, 72, 153, 0.42);
-  --glass-well-bg: rgba(242, 216, 226, 0.68);
-  --glass-well-border: rgba(236, 72, 153, 0.36);
-  --glass-card-bg: rgba(255, 255, 255, 0.86);
+  --glass-nav-bg: rgba(56, 22, 36, 0.80);
+  --glass-nav-border: rgba(244, 114, 182, 0.56);
+  --glass-shell-bg: rgba(252, 235, 242, 0.44);
+  --glass-shell-grad:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.68) 0%, rgba(252, 231, 243, 0.34) 45%, rgba(251, 207, 232, 0.24) 100%);
+  --glass-shell-border: rgba(236, 72, 153, 0.46);
+  --glass-well-bg: rgba(242, 216, 226, 0.50);
+  --glass-well-border: rgba(236, 72, 153, 0.38);
+  --glass-card-bg: rgba(255, 255, 255, 0.62);
   --glass-card-grad:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(253, 242, 248, 0.84) 38%, rgba(252, 231, 243, 0.76) 100%),
-    radial-gradient(circle at 50% 0%, rgba(236, 72, 153, 0.22), transparent 70%);
-  --glass-card-border: rgba(219, 39, 119, 0.58);
-  --glass-card-border-hover: rgba(190, 24, 93, 0.88);
-  --glass-card-glow: rgba(219, 39, 119, 0.22);
-  --glass-btn-secondary-bg: rgba(255, 255, 255, 0.84);
+    linear-gradient(135deg, rgba(255, 255, 255, 0.88) 0%, rgba(253, 242, 248, 0.56) 38%, rgba(252, 231, 243, 0.48) 100%),
+    radial-gradient(circle at 50% 0%, rgba(236, 72, 153, 0.28), transparent 70%);
+  --glass-card-border: rgba(219, 39, 119, 0.64);
+  --glass-card-border-hover: rgba(190, 24, 93, 0.92);
+  --glass-card-glow: rgba(219, 39, 119, 0.26);
+  --glass-btn-secondary-bg: rgba(255, 255, 255, 0.66);
   --glass-btn-secondary-text: #3B1826;
-  --glass-btn-secondary-border: rgba(219, 39, 119, 0.48);
-  --glass-accent-bg: rgba(190, 24, 93, 0.88);
-  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.52) 0%, rgba(249, 168, 212, 0.25) 45%, rgba(157, 23, 77, 0.90) 52%, rgba(190, 24, 93, 0.88) 100%);
+  --glass-btn-secondary-border: rgba(219, 39, 119, 0.52);
+  --glass-accent-bg: rgba(190, 24, 93, 0.86);
+  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.54) 0%, rgba(249, 168, 212, 0.28) 45%, rgba(157, 23, 77, 0.90) 52%, rgba(190, 24, 93, 0.86) 100%);
   --glass-accent-border: rgba(190, 24, 93, 0.92);
   --glass-accent-text: #FFFFFF;
-  --glass-input-bg: rgba(255, 255, 255, 0.90);
+  --glass-input-bg: rgba(255, 255, 255, 0.72);
   --glass-input-text: #3B1826;
-  --glass-input-border: rgba(219, 39, 119, 0.48);
-  --glass-input-focus: rgba(190, 24, 93, 0.90);
+  --glass-input-border: rgba(219, 39, 119, 0.52);
+  --glass-input-focus: rgba(190, 24, 93, 0.92);
 }
 
-/* Shared Aurora Canvas Backdrop for All 10 Glass Themes */
+/* 11. Smoked Grey & Cyan Glass (Vista) — Translucent Titanium-Grey / Light-Black Glass & Electric Cyan Aurora */
+html[data-theme-preset="vista-grey-cyan-glass"] {
+  --glass-mode: dark;
+  --glass-canvas-base: #121822;
+  --glass-canvas-bg:
+    radial-gradient(circle at 12% 16%, rgba(6, 182, 212, 0.42) 0%, rgba(56, 189, 248, 0.18) 32%, transparent 60%),
+    radial-gradient(circle at 88% 14%, rgba(99, 102, 241, 0.36) 0%, rgba(59, 130, 246, 0.15) 34%, transparent 62%),
+    radial-gradient(circle at 50% 86%, rgba(14, 165, 233, 0.34) 0%, rgba(6, 182, 212, 0.14) 38%, transparent 68%),
+    linear-gradient(145deg, #1E2836 0%, #141B25 50%, #0D1219 100%);
+  --glass-page-text: #F8FAFC;
+  --glass-nav-bg: rgba(15, 21, 30, 0.58);
+  --glass-nav-border: rgba(56, 189, 248, 0.52);
+  --glass-shell-bg: rgba(34, 45, 60, 0.38);
+  --glass-shell-grad:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.26) 0%, rgba(226, 232, 240, 0.09) 28%, rgba(56, 189, 248, 0.08) 56%, rgba(15, 23, 34, 0.42) 100%);
+  --glass-shell-border: rgba(125, 211, 252, 0.42);
+  --glass-well-bg: rgba(24, 33, 45, 0.44);
+  --glass-well-border: rgba(125, 211, 252, 0.32);
+  --glass-card-bg: rgba(52, 68, 88, 0.46);
+  --glass-card-grad:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.44) 0%, rgba(226, 232, 240, 0.16) 20%, rgba(56, 189, 248, 0.12) 45%, rgba(22, 30, 42, 0.48) 100%),
+    radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.32), transparent 72%);
+  --glass-card-border: rgba(56, 189, 248, 0.68);
+  --glass-card-border-hover: rgba(165, 243, 252, 0.95);
+  --glass-card-glow: rgba(56, 189, 248, 0.30);
+  --glass-btn-secondary-bg: rgba(42, 55, 72, 0.52);
+  --glass-btn-secondary-text: #F8FAFC;
+  --glass-btn-secondary-border: rgba(125, 211, 252, 0.48);
+  --glass-accent-bg: rgba(2, 132, 199, 0.80);
+  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.52) 0%, rgba(125, 211, 252, 0.30) 46%, rgba(3, 105, 161, 0.82) 52%, rgba(6, 182, 212, 0.44) 100%);
+  --glass-accent-border: rgba(165, 243, 252, 0.92);
+  --glass-accent-text: #FFFFFF;
+  --glass-input-bg: rgba(22, 30, 42, 0.54);
+  --glass-input-text: #F8FAFC;
+  --glass-input-border: rgba(125, 211, 252, 0.46);
+  --glass-input-focus: rgba(56, 189, 248, 0.92);
+}
+
+/* 12. Smoked Grey & Gold Glass (Vista) — Translucent Graphite-Grey / Light-Black Glass & Champagne Gold Aurora */
+html[data-theme-preset="vista-grey-gold-glass"] {
+  --glass-mode: dark;
+  --glass-canvas-base: #171512;
+  --glass-canvas-bg:
+    radial-gradient(circle at 14% 16%, rgba(245, 158, 11, 0.40) 0%, rgba(234, 179, 8, 0.18) 32%, transparent 60%),
+    radial-gradient(circle at 86% 14%, rgba(217, 119, 6, 0.34) 0%, rgba(251, 191, 36, 0.14) 34%, transparent 62%),
+    radial-gradient(circle at 50% 86%, rgba(234, 179, 8, 0.32) 0%, rgba(180, 83, 9, 0.14) 38%, transparent 68%),
+    linear-gradient(145deg, #28241E 0%, #1A1814 50%, #110F0D 100%);
+  --glass-page-text: #FAF8F5;
+  --glass-nav-bg: rgba(20, 18, 15, 0.58);
+  --glass-nav-border: rgba(251, 191, 36, 0.52);
+  --glass-shell-bg: rgba(46, 42, 36, 0.38);
+  --glass-shell-grad:
+    linear-gradient(135deg, rgba(255, 250, 235, 0.26) 0%, rgba(254, 243, 199, 0.09) 28%, rgba(245, 158, 11, 0.08) 56%, rgba(20, 18, 15, 0.42) 100%);
+  --glass-shell-border: rgba(251, 191, 36, 0.42);
+  --glass-well-bg: rgba(32, 29, 25, 0.44);
+  --glass-well-border: rgba(251, 191, 36, 0.32);
+  --glass-card-bg: rgba(68, 62, 52, 0.46);
+  --glass-card-grad:
+    linear-gradient(135deg, rgba(255, 252, 240, 0.44) 0%, rgba(254, 240, 138, 0.16) 20%, rgba(245, 158, 11, 0.12) 45%, rgba(28, 25, 20, 0.48) 100%),
+    radial-gradient(circle at 50% 0%, rgba(251, 191, 36, 0.32), transparent 72%);
+  --glass-card-border: rgba(251, 191, 36, 0.68);
+  --glass-card-border-hover: rgba(254, 240, 138, 0.95);
+  --glass-card-glow: rgba(245, 158, 11, 0.30);
+  --glass-btn-secondary-bg: rgba(54, 49, 41, 0.52);
+  --glass-btn-secondary-text: #FAF8F5;
+  --glass-btn-secondary-border: rgba(251, 191, 36, 0.48);
+  --glass-accent-bg: rgba(180, 110, 8, 0.82);
+  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.52) 0%, rgba(254, 240, 138, 0.30) 46%, rgba(146, 64, 14, 0.84) 52%, rgba(245, 158, 11, 0.44) 100%);
+  --glass-accent-border: rgba(254, 240, 138, 0.92);
+  --glass-accent-text: #FFFFFF;
+  --glass-input-bg: rgba(28, 25, 21, 0.54);
+  --glass-input-text: #FAF8F5;
+  --glass-input-border: rgba(251, 191, 36, 0.46);
+  --glass-input-focus: rgba(251, 191, 36, 0.92);
+}
+
+/* 13. Smoked Grey & Emerald Glass (Vista) — Translucent Slate-Grey / Light-Black Glass & Aurora Emerald */
+html[data-theme-preset="vista-grey-emerald-glass"] {
+  --glass-mode: dark;
+  --glass-canvas-base: #111A16;
+  --glass-canvas-bg:
+    radial-gradient(circle at 14% 16%, rgba(16, 185, 129, 0.42) 0%, rgba(52, 211, 153, 0.18) 32%, transparent 60%),
+    radial-gradient(circle at 86% 14%, rgba(20, 184, 166, 0.36) 0%, rgba(6, 182, 212, 0.15) 34%, transparent 62%),
+    radial-gradient(circle at 50% 86%, rgba(5, 150, 105, 0.34) 0%, rgba(16, 185, 129, 0.14) 38%, transparent 68%),
+    linear-gradient(145deg, #1D2C26 0%, #131E19 50%, #0C1310 100%);
+  --glass-page-text: #F2FBF7;
+  --glass-nav-bg: rgba(14, 23, 19, 0.58);
+  --glass-nav-border: rgba(52, 211, 153, 0.52);
+  --glass-shell-bg: rgba(32, 48, 41, 0.38);
+  --glass-shell-grad:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.26) 0%, rgba(209, 250, 229, 0.09) 28%, rgba(16, 185, 129, 0.08) 56%, rgba(14, 23, 19, 0.42) 100%);
+  --glass-shell-border: rgba(52, 211, 153, 0.42);
+  --glass-well-bg: rgba(22, 35, 30, 0.44);
+  --glass-well-border: rgba(52, 211, 153, 0.32);
+  --glass-card-bg: rgba(50, 74, 64, 0.46);
+  --glass-card-grad:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.44) 0%, rgba(209, 250, 229, 0.16) 20%, rgba(16, 185, 129, 0.12) 45%, rgba(20, 32, 27, 0.48) 100%),
+    radial-gradient(circle at 50% 0%, rgba(52, 211, 153, 0.32), transparent 72%);
+  --glass-card-border: rgba(52, 211, 153, 0.68);
+  --glass-card-border-hover: rgba(167, 243, 208, 0.95);
+  --glass-card-glow: rgba(16, 185, 129, 0.30);
+  --glass-btn-secondary-bg: rgba(40, 58, 50, 0.52);
+  --glass-btn-secondary-text: #F2FBF7;
+  --glass-btn-secondary-border: rgba(52, 211, 153, 0.48);
+  --glass-accent-bg: rgba(5, 150, 105, 0.80);
+  --glass-accent-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.52) 0%, rgba(110, 231, 183, 0.30) 46%, rgba(4, 120, 87, 0.82) 52%, rgba(16, 185, 129, 0.44) 100%);
+  --glass-accent-border: rgba(167, 243, 208, 0.92);
+  --glass-accent-text: #FFFFFF;
+  --glass-input-bg: rgba(20, 32, 27, 0.54);
+  --glass-input-text: #F2FBF7;
+  --glass-input-border: rgba(52, 211, 153, 0.46);
+  --glass-input-focus: rgba(52, 211, 153, 0.92);
+}
+
+/* Shared Aurora Canvas Backdrop for All 13 Glass Themes */
 html[data-theme-preset$="-glass"],
 html[data-theme-preset$="-glass"] body,
 html[data-theme-preset$="-glass"] #root,
@@ -3086,16 +3213,17 @@ html[data-theme-preset$="-glass"] :is(
 ):not(:has(.fixed, [role="dialog"])) {
   background-color: var(--glass-nav-bg) !important;
   background-image:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.06) 18%, transparent 56%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(185%) !important;
-  backdrop-filter: blur(20px) saturate(185%) !important;
+    linear-gradient(135deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.08) 24%, transparent 58%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(195%) !important;
+  backdrop-filter: blur(22px) saturate(195%) !important;
   border-color: var(--glass-nav-border) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.44),
-    0 8px 26px rgba(0, 0, 0, 0.35) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.52),
+    inset 1px 0 0 rgba(255, 255, 255, 0.22),
+    0 10px 28px rgba(0, 0, 0, 0.36) !important;
 }
 
-/* Outer Dashboard Shells & Section Surfaces (Surface 1 & 2) — Translucent Glass
+/* Outer Dashboard Shells & Section Surfaces (Surface 1 & 2) — Translucent Window Glass
    NOTE: No `backdrop-filter` here so `.fixed.inset-0` modals rendered inside `<main>`
    or `<section>` always anchor to the screen viewport instead of top-of-page! */
 html[data-theme-preset$="-glass"] #root :is(
@@ -3114,8 +3242,10 @@ html[data-theme-preset$="-glass"] #root :where(
   background-image: var(--glass-shell-grad) !important;
   border-color: var(--glass-shell-border) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.42),
-    0 12px 30px -6px rgba(0, 0, 0, 0.28) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.56),
+    inset 1px 0 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 var(--glass-shell-border),
+    0 14px 34px -6px rgba(0, 0, 0, 0.30) !important;
 }
 
 /* Inner Sub-Panels & Recessed Wells (Surface 3 & 4) — Translucent Trench Glass */
@@ -3125,15 +3255,16 @@ html[data-theme-preset$="-glass"] #root :is(
 ):not(.accounting-card-neutral):not(.history-cleaner-category-card):not(.featured-product-card):not([id^="order-card-"]):not([data-order-id]) {
   background-color: var(--glass-well-bg) !important;
   background-image:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.03) 34%, transparent 100%) !important;
+    linear-gradient(135deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.05) 38%, transparent 100%) !important;
   border-color: var(--glass-well-border) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.30),
-    0 4px 12px rgba(0, 0, 0, 0.18) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    inset 1px 0 0 rgba(255, 255, 255, 0.18),
+    0 6px 16px rgba(0, 0, 0, 0.20) !important;
 }
 
 /* Foreground Order Cards, Inquiry Cards, Accounting Cards, Pipeline Cards & Product Cards (Surface 5)
-   Vibrant Crystal Glass — Distinctly Highlighted from Container Backgrounds */
+   Vibrant Optical Crystal Glass — Dual-Edge Specular Rim + Ambient Inner Refraction */
 html[data-theme-preset$="-glass"] #root :is(
   [data-theme-surface-level="5"],
   [id^="order-card-"],
@@ -3153,10 +3284,12 @@ html[data-theme-preset$="-glass"] #root :is(
   background-image: var(--glass-card-grad) !important;
   border-color: var(--glass-card-border) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.80),
-    inset 0 0 18px var(--glass-card-glow),
-    0 10px 26px -4px rgba(0, 0, 0, 0.32),
-    0 0 14px var(--glass-card-glow) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    inset 1px 0 0 rgba(255, 255, 255, 0.42),
+    inset 0 -1px 0 var(--glass-card-border),
+    inset 0 0 20px var(--glass-card-glow),
+    0 12px 28px -4px rgba(0, 0, 0, 0.34),
+    0 0 16px var(--glass-card-glow) !important;
 }
 
 /* Apply backdrop blur only to leaf cards that do NOT contain fixed modals */
@@ -3170,8 +3303,8 @@ html[data-theme-preset$="-glass"] #root :is(
   .featured-product-card:not(#hero-product-highlight-slider .featured-product-card),
   .pipeline-stage-card
 ):not(:has(.fixed, [role="dialog"], [role="alertdialog"], [aria-modal="true"])) {
-  -webkit-backdrop-filter: blur(16px) saturate(185%) !important;
-  backdrop-filter: blur(16px) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(195%) !important;
+  backdrop-filter: blur(18px) saturate(195%) !important;
 }
 
 html[data-theme-preset$="-glass"] #root :is(
@@ -3184,10 +3317,12 @@ html[data-theme-preset$="-glass"] #root :is(
 ):not([aria-pressed="true"]):hover {
   border-color: var(--glass-card-border-hover) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    inset 0 0 22px var(--glass-card-glow),
-    0 14px 30px -4px rgba(0, 0, 0, 0.38),
-    0 0 20px var(--glass-card-glow) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 1px 0 0 rgba(255, 255, 255, 0.54),
+    inset 0 -1px 0 var(--glass-card-border-hover),
+    inset 0 0 24px var(--glass-card-glow),
+    0 16px 32px -4px rgba(0, 0, 0, 0.40),
+    0 0 22px var(--glass-card-glow) !important;
 }
 
 /* Neutral / Secondary Glass Buttons keep theme glass translucency while semantic buttons
@@ -3201,13 +3336,14 @@ html[data-theme-preset$="-glass"] #root :is(
 ):not(:has(svg.lucide-x)):not([aria-label*="close" i]):not([title*="close" i]):not([id^="close-"]):not([id*="-close-"]):not([aria-pressed="true"]):not([aria-selected="true"]) {
   background-color: var(--glass-btn-secondary-bg) !important;
   background-image:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.14) 48%, transparent 52%) !important;
+    linear-gradient(180deg, rgba(255, 255, 255, 0.46) 0%, rgba(255, 255, 255, 0.16) 48%, transparent 52%) !important;
   border-color: var(--glass-btn-secondary-border) !important;
   color: var(--glass-btn-secondary-text) !important;
   -webkit-text-fill-color: var(--glass-btn-secondary-text) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.68),
-    0 3px 10px rgba(0, 0, 0, 0.22) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.74),
+    inset 1px 0 0 rgba(255, 255, 255, 0.28),
+    0 4px 12px rgba(0, 0, 0, 0.24) !important;
 }
 
 /* Active / Selected / Primary Action Controls in Glass Themes */
@@ -3228,9 +3364,10 @@ html[data-theme-preset$="-glass"] #root :is(
   color: var(--glass-accent-text) !important;
   -webkit-text-fill-color: var(--glass-accent-text) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.86),
-    0 0 16px var(--glass-card-glow),
-    0 6px 16px rgba(0, 0, 0, 0.32) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    inset 1px 0 0 rgba(255, 255, 255, 0.40),
+    0 0 18px var(--glass-card-glow),
+    0 6px 16px rgba(0, 0, 0, 0.34) !important;
 }
 
 html[data-theme-preset$="-glass"] #root :is(
@@ -3249,13 +3386,13 @@ html[data-theme-preset$="-glass"] #root :is(
 ) {
   background-color: var(--glass-input-bg) !important;
   background-image:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, transparent 100%) !important;
+    linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, transparent 100%) !important;
   border-color: var(--glass-input-border) !important;
   color: var(--glass-input-text) !important;
   -webkit-text-fill-color: var(--glass-input-text) !important;
   box-shadow:
-    inset 0 1px 2px rgba(0, 0, 0, 0.22),
-    0 1px 0 rgba(255, 255, 255, 0.24) !important;
+    inset 0 1px 2px rgba(0, 0, 0, 0.24),
+    0 1px 0 rgba(255, 255, 255, 0.28) !important;
 }
 
 html[data-theme-preset$="-glass"] #root :is(
@@ -3265,9 +3402,9 @@ html[data-theme-preset$="-glass"] #root :is(
 ):focus {
   border-color: var(--glass-input-focus) !important;
   box-shadow:
-    inset 0 1px 2px rgba(0, 0, 0, 0.22),
+    inset 0 1px 2px rgba(0, 0, 0, 0.24),
     0 0 0 2px var(--glass-card-glow),
-    0 0 14px var(--glass-card-glow) !important;
+    0 0 16px var(--glass-card-glow) !important;
 }
 
 

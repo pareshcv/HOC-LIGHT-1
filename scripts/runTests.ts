@@ -1801,8 +1801,8 @@ tests.push({
 tests.push({
   name: 'global theme presets are versioned, readable, and safely fall back',
   run: () => {
-    assert.equal(THEME_PRESETS.length, 38);
-    assert.deepEqual(THEME_PRESETS.map(theme => theme.name), ['HOC Graphite Classic', 'Pearl Grey', 'Cool Silver', 'Steel Graphite', 'Black Titanium', 'HOC Amber & Charcoal', 'Executive Navy & Brass', 'Lacto Copper & Graphite', 'Corporate Blue', 'Slate Blue', 'Midnight Navy', 'Emerald Executive', 'Forest Green', 'Teal Industrial', 'Sandstone & Brass', 'Ivory & Champagne', 'Cobalt Executive', 'Burgundy Executive', 'Steel Blue & Copper', 'Black & Gold Executive', 'Black Gold Master', 'Black Sapphire (Vista)', 'Classic White (Vista)', 'Aero Blue (Vista)', 'Amethyst White (Vista)', 'Silver Aero (Vista)', 'Black Amethyst (Vista)', 'Black Emerald (Vista)', 'Black Glass (Vista)', 'Black Gold Glass (Vista)', 'Black Blue Glass (Vista)', 'Black Emerald Glass (Vista)', 'Black Amethyst Glass (Vista)', 'White Blue Glass (Vista)', 'White Green Glass (Vista)', 'White Gold Glass (Vista)', 'White Amethyst Glass (Vista)', 'White Rose Glass (Vista)']);
+    assert.equal(THEME_PRESETS.length, 27);
+    assert.deepEqual(THEME_PRESETS.map(theme => theme.name), ['White & Grey Master', 'White & Black Executive', 'White & Sky Blue Master', 'White & Navy Blue Executive', 'White & Royal Blue Master', 'Black & Gold Executive', 'Black Gold Master', 'Black Sapphire (Vista)', 'Classic White (Vista)', 'Aero Blue (Vista)', 'Amethyst White (Vista)', 'Silver Aero (Vista)', 'Black Amethyst (Vista)', 'Black Emerald (Vista)', 'Black Glass (Vista)', 'Black Gold Glass (Vista)', 'Black Blue Glass (Vista)', 'Black Emerald Glass (Vista)', 'Black Amethyst Glass (Vista)', 'White Blue Glass (Vista)', 'White Green Glass (Vista)', 'White Gold Glass (Vista)', 'White Amethyst Glass (Vista)', 'White Rose Glass (Vista)', 'Smoked Grey & Cyan Glass (Vista)', 'Smoked Grey & Gold Glass (Vista)', 'Smoked Grey & Emerald Glass (Vista)']);
     assert.deepEqual(THEME_PRESETS.filter(theme => !isValidThemeConfig(theme)).map(theme => theme.name), [], 'shipped presets failing validation');
     assert(THEME_PRESETS.every(hasThemeAaContrast), 'all shipped presets must meet WCAG AA contrast');
     for (const theme of THEME_PRESETS) {
@@ -1813,8 +1813,9 @@ tests.push({
     for (const background of ['#FFFFFF', '#F8FAFC', '#F1F5F9', '#E2E8F0', '#F3F4F6', '#E5E7EB']) {
       assert(contrastRatio('#1F2937', background) >= 4.5, 'neutral badge foreground contrast on ' + background);
     }
-    assert.equal(DEFAULT_THEME_CONFIG.presetId, 'hoc-graphite-classic');
-    assert.equal(normalizeThemeConfig({ version: 999 }).presetId, 'hoc-graphite-classic');
+    assert.equal(DEFAULT_THEME_CONFIG.presetId, 'white-grey-master');
+    assert.equal(normalizeThemeConfig({ version: 999 }).presetId, 'white-grey-master');
+    assert.equal(normalizeThemeConfig({ version: 3, presetId: 'hoc-graphite-classic', name: 'Legacy' }).presetId, 'white-grey-master');
     const invalidTheme = { ...DEFAULT_THEME_CONFIG, canvas: { ...DEFAULT_THEME_CONFIG.canvas, color: 'not-a-color' } };
     assert.equal(isValidThemeConfig(invalidTheme), false, 'invalid colors are rejected before persistence');
     const migratedV2 = normalizeThemeConfig({ version: 2, presetId: 'legacy', name: 'Legacy', canvas: { mode: 'solid', color: '#ffffff', gradientTo: '#eeeeee', angle: 145, ambience: 'none' }, surfaces: DEFAULT_THEME_CONFIG.surfaces, colors: DEFAULT_THEME_CONFIG.colors });
