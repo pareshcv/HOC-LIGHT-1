@@ -117,12 +117,6 @@ function makeSurface(background: string, textColor: string, d: ThemeDefinition):
     borderEnabled:true, borderColor:d.border, borderWidth:1, borderStyle:'solid', radius:d.radius, shadow:2, shadowColor:d.shadow, shadowOpacity:d.shadowOpacity };
 }
 
-const REFERENCE_PRESET_IDS = new Set([
-  'black-gold-executive','black-gold-master',
-  'vista-black-gold','vista-white','vista-white-blue','vista-white-purple',
-  'vista-silver-aero','vista-black-purple','vista-black-green'
-]);
-
 function mixColor(color:string,target:string,amount:number):string {
   return '#'+[1,3,5].map(index=>Math.round(
     parseInt(color.slice(index,index+2),16)*(1-amount)+parseInt(target.slice(index,index+2),16)*amount
