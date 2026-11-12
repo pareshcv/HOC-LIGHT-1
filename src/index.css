@@ -2336,3 +2336,45 @@ html[data-theme-preset^="vista-"] #hoc-lighting-simulator-section [data-vista-li
 html[data-theme-preset^="vista-"] #hoc-lighting-simulator-section [data-vista-lighting-card="true"] > div:first-child {
   color:var(--theme-surface-text-2,#f7fbff);
 }
+
+
+/* Screenshot scope: 23 Vista glass surfaces and controls.
+   Translucent highlights sit above the existing theme/semantic fill; no layout,
+   sizing, content, or behavior is changed. These rules run only on Vista presets. */
+html[data-theme-preset^="vista-"] #root [data-theme-surface-level],
+html[data-theme-preset^="vista-"] #root :where(#admin-layout,#admin-dashboard-page,#operational-dashboard-layout,#customer-dashboard-layout,#rep-layout,#sales-rep-dashboard-main,#mounting-pcb-party-dashboard,#sales-head-dashboard,#universal-order-search-page,#order-detail-history-page)
+:is(div,section,article,li):is([class*="rounded-xl"],[class*="rounded-2xl"],[class*="rounded-3xl"]):not([data-theme-surface-level]):is([class~="bg-white"],[class~="bg-white/80"],[class~="bg-white/90"],[class~="bg-slate-50"],[class~="bg-slate-50/50"],[class~="bg-slate-50/80"],[class~="bg-slate-100"],[class~="bg-gray-50"],[class~="bg-gray-100"]),
+html[data-theme-preset^="vista-"] #root :is(#product-detail-page .rounded-2xl,#product-detail-page .rounded-3xl,.featured-product-card,[id^="order-card-"],[data-pipeline-stage-card]) {
+  background-image:linear-gradient(180deg,rgb(255 255 255 / 28%) 0%,rgb(255 255 255 / 12%) 10%,rgb(255 255 255 / 3%) 32%,transparent 58%),var(--theme-surface-current-ambience,none) !important;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 72%),inset 0 3px 8px rgb(255 255 255 / 10%),0 4px 12px color-mix(in srgb,var(--theme-shadow,#193a56) 22%,transparent) !important;
+}
+
+/* All listed action and form controls receive a gloss layer without replacing
+   their existing theme or semantic background colors. */
+html[data-theme-preset^="vista-"] #root :is(button,[role="button"],select,input:not([type="checkbox"]):not([type="radio"]),textarea,label[for]) {
+  background-image:linear-gradient(180deg,rgb(255 255 255 / 34%) 0%,rgb(255 255 255 / 14%) 22%,rgb(255 255 255 / 3%) 55%,transparent 72%) !important;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 72%),inset 0 -1px 1px rgb(0 0 0 / 9%),0 2px 5px rgb(0 0 0 / 13%) !important;
+}
+
+/* Popup headers are black glossy glass in every Vista preset. Text stays plain
+   and readable; semantic red close controls retain their red background. */
+html[data-theme-preset^="vista-"] [data-vista-order-title-bar="true"],
+html[data-theme-preset^="vista-"] [role="dialog"] > :first-child:has(h1,h2,h3,[role="heading"]) {
+  background-color:#080b10 !important;
+  background-image:linear-gradient(180deg,rgb(255 255 255 / 42%) 0%,rgb(255 255 255 / 18%) 12%,rgb(255 255 255 / 4%) 34%,transparent 58%),linear-gradient(180deg,#171c24 0%,#080b10 62%,#030405 100%) !important;
+  color:#f8fafc !important;
+  border-bottom-color:rgb(255 255 255 / 28%) !important;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 78%),inset 0 4px 10px rgb(255 255 255 / 11%),0 3px 9px rgb(0 0 0 / 28%) !important;
+}
+html[data-theme-preset^="vista-"] [role="dialog"] > :first-child:has(h1,h2,h3,[role="heading"]) :is(h1,h2,h3,[role="heading"]),
+html[data-theme-preset^="vista-"] [data-vista-order-title-bar="true"] :is(h1,h2,h3,p) {
+  color:#f8fafc !important;
+  font-weight:500 !important;
+  text-shadow:none !important;
+}
+html[data-theme-preset^="vista-"] [role="dialog"] button:has(svg.lucide-x),
+html[data-theme-preset^="vista-"] [role="dialog"] button[aria-label*="close" i],
+html[data-theme-preset^="vista-"] [role="dialog"] button[title*="close" i] {
+  background-color:var(--theme-button-danger,#b42318) !important;
+  color:var(--theme-button-danger-text,#fff) !important;
+}
