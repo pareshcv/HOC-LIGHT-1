@@ -7,6 +7,43 @@ type PublicSimulatorData = { visible: boolean; simulators: LightingSimulatorReco
 let cachedPublicSimulatorData: PublicSimulatorData | null = null;
 let publicSimulatorRequest: Promise<PublicSimulatorData> | null = null;
 
+const PUBLIC_SIMULATOR_STORAGE_KEY = 'hoc_public_lighting_simulator_snapshot_v1';
+const PUBLIC_SIMULATOR_CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+let didReadPublicSimulatorStorage = false;
+
+const readCachedPublicSimulatorData = (): PublicSimulatorData | null => {
+  if (cachedPublicSimulatorData) return cachedPublicSimulatorData;
+  if (didReadPublicSimulatorStorage || typeof window === 'undefined') return null;
+  didReadPublicSimulatorStorage = true;
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(PUBLIC_SIMULATOR_STORAGE_KEY) || 'null');
+    if (!saved || !Number.isFinite(saved.savedAt) || Date.now() - saved.savedAt > PUBLIC_SIMULATOR_CACHE_MAX_AGE) return null;
+    const data = saved.data as PublicSimulatorData;
+    const first = data?.simulators?.[0];
+    if (data?.visible !== true || !first?.id || !Array.isArray(first.scenes)) return null;
+    cachedPublicSimulatorData = { visible: true, simulators: [{ ...first, scenes: first.scenes.filter(scene => scene.sceneNumber === 1) }] };
+    return cachedPublicSimulatorData;
+  } catch {
+    return null;
+  }
+};
+
+const persistPublicSimulatorSnapshot = (data: PublicSimulatorData): void => {
+  if (typeof window === 'undefined' || data.visible !== true) return;
+  const first = data.simulators.find(item => item.scenes.some(scene => scene.sceneNumber === 1));
+  if (!first) return;
+  const snapshot: PublicSimulatorData = {
+    visible: true,
+    simulators: [{ ...first, scenes: first.scenes.filter(scene => scene.sceneNumber === 1) }]
+  };
+  try {
+    const serialized = JSON.stringify({ savedAt: Date.now(), data: snapshot });
+    if (serialized.length <= 2_500_000) window.localStorage.setItem(PUBLIC_SIMULATOR_STORAGE_KEY, serialized);
+  } catch {
+    // The simulator still works from the live API if browser storage is unavailable.
+  }
+};
+
 const fetchPublicSimulators = async (): Promise<PublicSimulatorData> => {
   if (!publicSimulatorRequest) {
     publicSimulatorRequest = (async () => {
@@ -18,6 +55,7 @@ const fetchPublicSimulators = async (): Promise<PublicSimulatorData> => {
         simulators: Array.isArray(data.simulators) ? data.simulators : []
       };
       cachedPublicSimulatorData = result;
+      persistPublicSimulatorSnapshot(result);
       return result;
     })().finally(() => {
       publicSimulatorRequest = null;
@@ -27,9 +65,10 @@ const fetchPublicSimulators = async (): Promise<PublicSimulatorData> => {
 };
 
 export const LightingSimulatorSection: React.FC = () => {
-  const [simulators, setSimulators] = useState<LightingSimulatorRecord[]>(() => cachedPublicSimulatorData?.simulators || []);
-  const [visible, setVisible] = useState(() => cachedPublicSimulatorData?.visible || false);
-  const [selectedId, setSelectedId] = useState(() => cachedPublicSimulatorData?.simulators[0]?.id || '');
+  const [simulators, setSimulators] = useState<LightingSimulatorRecord[]>(() => readCachedPublicSimulatorData()?.simulators || []);
+  const [visible, setVisible] = useState(() => readCachedPublicSimulatorData()?.visible || false);
+  const [selectedId, setSelectedId] = useState(() => readCachedPublicSimulatorData()?.simulators[0]?.id || '');
+  const [loading, setLoading] = useState(() => !readCachedPublicSimulatorData()?.visible);
   const [lights, setLights] = useState({ track: true, cob: true, strip: true });
   const [shownScene, setShownScene] = useState(1);
   const [incomingScene, setIncomingScene] = useState<number | null>(null);
@@ -50,13 +89,9 @@ export const LightingSimulatorSection: React.FC = () => {
         setVisible(data.visible && data.simulators.length > 0);
         setSimulators(data.simulators);
         setSelectedId(current => data.simulators.some(item => item.id === current) ? current : (data.simulators[0]?.id || ''));
+        setLoading(false);
       } catch {
-        if (active) {
-          cachedPublicSimulatorData = { visible: false, simulators: [] };
-          setVisible(false);
-          setSimulators([]);
-          setSelectedId('');
-        }
+        if (active) setLoading(false);
       }
     };
     void refresh();
@@ -184,11 +219,18 @@ export const LightingSimulatorSection: React.FC = () => {
     };
   }, [visible, selectedId, shownUrl, incomingUrl]);
 
-  if (!visible || !selected || !scene) return null;
+  if (!visible || !selected || !scene) {
+    if (!loading) return null;
+    return (
+      <section id="hoc-lighting-simulator-section" data-theme-scope="public" className="w-full px-2 py-2 sm:px-4 sm:py-3" aria-label="Interactive lighting loading">
+        <div className="mx-auto aspect-[4/3] w-full max-w-5xl animate-pulse rounded-3xl border border-slate-300/60 bg-slate-200/50 sm:aspect-video" />
+      </section>
+    );
+  }
 
   return (
     <section id="hoc-lighting-simulator-section" ref={sectionRef} style={touchDevice ? { height: "auto", minHeight: 0 } : undefined} className="w-full px-2 py-2 sm:px-4 sm:py-4 md:box-border md:flex md:justify-center md:h-[calc(100svh-4rem)] md:min-h-0 md:px-3 md:py-1" aria-label="HOC Lighting Simulator">
-      <div ref={cardRef} style={touchDevice ? { width: "100%", height: "auto" } : desktopCardSize ? { width: `${desktopCardSize.width}px`, height: `${desktopCardSize.height}px` } : undefined} className="flex h-full min-h-0 flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/5">
+      <div ref={cardRef} data-vista-lighting-card="true" style={touchDevice ? { width: "100%", height: "auto" } : desktopCardSize ? { width: `${desktopCardSize.width}px`, height: `${desktopCardSize.height}px` } : undefined} className="flex h-full min-h-0 flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/5">
         <div className="flex shrink-0 flex-col gap-2 px-3 pt-2 pb-1 sm:flex-row sm:items-end sm:justify-between sm:gap-4 sm:px-5 sm:pt-2 sm:pb-1">
           <div>
             <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-amber-700">
