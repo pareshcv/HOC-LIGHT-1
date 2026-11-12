@@ -64,16 +64,8 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
 
   const pendingEnquiries = enquiries.filter(e => e.status === 'pending').length;
 
-  useEffect(() => {
-    const htmlOverflow = document.documentElement.style.overflow;
-    const bodyOverflow = document.body.style.overflow;
-    document.documentElement.style.overflow = 'hidden';
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.documentElement.style.overflow = htmlOverflow;
-      document.body.style.overflow = bodyOverflow;
-    };
-  }, []);
+  // Admin content scrolls inside its own viewport; keep document scrolling enabled
+  // so switching back to the public site never inherits a stale body scroll lock.
 
   const navItems = [
     { id: 'order_search', label: 'Universal Order Search', icon: Search },

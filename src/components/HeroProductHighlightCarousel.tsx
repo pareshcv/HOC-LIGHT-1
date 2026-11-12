@@ -186,7 +186,6 @@ export const HeroProductHighlightCarousel: React.FC<HeroProductHighlightCarousel
   return (
     <section 
       data-theme-scope="public"
-      data-theme-surface-level="1"
       className="relative border-b overflow-hidden"
       id="hero-product-highlight-slider"
       onMouseEnter={() => setIsPaused(true)}
@@ -211,7 +210,7 @@ export const HeroProductHighlightCarousel: React.FC<HeroProductHighlightCarousel
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5 items-center">
             
             {/* 1. PRODUCT IMAGE STAGE (Highest Priority: 65-70% visual prominence) */}
-            <div data-theme-surface-level="3" className="lg:col-span-8 relative aspect-4/3 sm:aspect-16/10 lg:aspect-16/9 h-[360px] sm:h-[450px] lg:h-[540px] w-full rounded-lg sm:rounded-2xl border overflow-hidden flex items-center justify-center p-1 sm:p-3 shadow-inner group/stage">
+            <div className="lg:col-span-8 relative aspect-4/3 sm:aspect-16/10 lg:aspect-16/9 h-[360px] sm:h-[450px] lg:h-[540px] w-full rounded-lg sm:rounded-2xl border overflow-hidden flex items-center justify-center p-1 sm:p-3 shadow-inner group/stage">
               
               {/* Radial backdrop accent */}
               <div className="absolute inset-0 pointer-events-none" style={{ background: 'var(--theme-surface-ambience-3)' }} />
@@ -285,7 +284,7 @@ export const HeroProductHighlightCarousel: React.FC<HeroProductHighlightCarousel
             {/* 2. SECONDARY INFORMATION PANEL (30-35% visual weight, minimal text) with smooth transition */}
             <div 
               key={`info-${product.id}`} 
-              data-theme-surface-level="3" className="lg:col-span-4 flex flex-col justify-center space-y-2.5 sm:space-y-3 rounded-2xl p-4 shadow-lg px-1 sm:px-2 animate-in fade-in slide-in-from-right-3 duration-500"
+              className="lg:col-span-4 flex flex-col justify-center space-y-2.5 sm:space-y-3 px-1 sm:px-2 animate-in fade-in slide-in-from-right-3 duration-500"
             >
               
               {/* Small Category / Highlight Label */}
