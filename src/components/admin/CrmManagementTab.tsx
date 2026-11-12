@@ -2375,6 +2375,9 @@ nt-black ${
                 return (
                   <article
                     key={`mobile-${ord.id}`}
+                    id={`order-card-mobile-${ord.id}`}
+                    data-order-id={ord.masterOrderId || ord.id}
+                    data-order-edit-actor={(ord as any).isModifiedBySalesRep ? 'sales' : (ord as any).isModifiedByAdmin ? 'admin' : undefined}
                     className={`rounded-xl border border-slate-200 p-2.5 shadow-sm ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}
                   >
                     <div className="flex min-w-0 items-start justify-between gap-2">

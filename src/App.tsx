@@ -44,6 +44,7 @@ import { CrmManagementTab } from './components/admin/CrmManagementTab';
 import { AdminOrderRequestsTab } from './components/admin/AdminOrderRequestsTab';
 import { AdminMemberManagementTab } from './components/admin/AdminMemberManagementTab';
 import { AdminHistoryCleanerTab } from './components/admin/AdminHistoryCleanerTab';
+import { AdminThemeDiagnosticsPage } from './components/admin/AdminThemeDiagnosticsPage';
 import { OrderDetailHistoryPage } from './pages/OrderDetailHistoryPage';
 import { UniversalOrderSearchPage } from './pages/UniversalOrderSearchPage';
 import { StaffProfileSettingsSection } from './components/dashboard/StaffProfileSettingsSection';
@@ -627,6 +628,7 @@ function CatalogueAppContent() {
         {adminActiveTab === 'categories' && <AdminCategoriesPage />}
         {adminActiveTab === 'enquiries' && <AdminEnquiriesPage />}
         {adminActiveTab === 'settings' && <AdminSettingsPage />}
+        {adminActiveTab === 'theme_diagnostics' && <AdminThemeDiagnosticsPage />}
         {adminActiveTab === 'lighting_simulator' && <AdminLightingSimulatorTab />}
         {adminActiveTab === 'profile_settings' && <StaffProfileSettingsSection roleName="System Administrator" />}
       </AdminLayout>

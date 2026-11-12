@@ -29,8 +29,10 @@ import {
   User,
   Key,
   Search,
-  Trash2
+  Trash2,
+  Palette
 } from 'lucide-react';
+import { ThemeContrastDebuggerFloating } from '../../components/admin/ThemeContrastDebuggerFloating';
 
 interface AdminLayoutProps {
   children: React.ReactNode;
@@ -82,7 +84,8 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     { id: 'categories', label: 'Categories', icon: Layers },
     { id: 'enquiries', label: 'WhatsApp Enquiries', icon: MessageSquare, badge: pendingEnquiries > 0 ? pendingEnquiries : undefined },
     { id: 'lighting_simulator', label: 'HOC Lighting Simulator', icon: Lightbulb },
-    { id: 'settings', label: 'Website Settings', icon: Settings }
+    { id: 'settings', label: 'Website Settings', icon: Settings },
+    { id: 'theme_diagnostics', label: 'Theme Contrast Diagnostics', icon: Palette }
   ];
 
   const handleNavClick = (tabId: string) => {
@@ -237,6 +240,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         <AdminQuickControls activeTab={activeTab} setActiveTab={setActiveTab} />
         <div className={activeTab === 'dashboard' ? 'px-1.5 py-1 sm:p-4' : 'px-1.5 py-1 sm:px-4 sm:py-4'}>{children}</div>
       </main>
+      <ThemeContrastDebuggerFloating onOpenDiagnostics={() => handleNavClick('theme_diagnostics')} />
     </div>
   );
 };

@@ -94,6 +94,11 @@ for (const theme of THEME_PRESETS) {
     assert.ok(contrastRatio(token.background, token.foreground) >= 4.5, `${theme.presetId} semantic text contrast`);
     assert.ok(contrastRatio(token.background, token.border) >= 3, `${theme.presetId} semantic boundary contrast`);
   }
+  const orderCardBg = theme.surfaces[4].background;
+  for (const bgRef of [theme.canvas.color, theme.canvas.gradientTo, theme.surfaces[0].background, theme.surfaces[1].background, theme.surfaces[2].background]) {
+    assert.notEqual(orderCardBg.toUpperCase(), bgRef.toUpperCase(), `${theme.presetId} order card surface must not equal background/container ${bgRef}`);
+    assert.ok(contrastRatio(orderCardBg, bgRef) >= 1.12, `${theme.presetId} order card surface (${orderCardBg}) must be visually distinct from background/container (${bgRef})`);
+  }
   assert.equal(resolveThemeScope(theme, 'factory').presetId, theme.presetId);
 }
 

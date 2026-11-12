@@ -58,6 +58,7 @@ import {
 import {
   isPreviousDeploymentMarker,
   resolveHostingerDeploymentId,
+  resolveHostingerPersistentDataDir,
   resolveHostingerPersistentUploadsDir
 } from './server/uploadStorageUtils';
 
@@ -812,11 +813,12 @@ export function getWritableUploadsDir(): { dir: string; status: StorageDiagnosti
 }
 
 // Persistent CMS Database & Upload Storage Directory
+const HOSTINGER_PERSISTENT_DATA_DIR = resolveHostingerPersistentDataDir(process.cwd());
 const DB_DIR = process.env.HOC_DATA_DIR
   ? path.resolve(process.env.HOC_DATA_DIR)
   : process.env.DATA_DIR
   ? path.resolve(process.env.DATA_DIR)
-  : path.join(process.cwd(), 'data');
+  : HOSTINGER_PERSISTENT_DATA_DIR || path.join(process.cwd(), 'data');
 
 // Upload Storage Directory (Default/configured directory)
 const UPLOADS_DIR = determineUploadsDir();
@@ -1293,7 +1295,7 @@ function getDatabase(): DatabaseSchema {
       }
       return ensureCrmDataInitialized(parsed) as any;
     } else {
-      console.warn(`[CMS Persistent Storage Warning] Database file not found at ${DB_FILE}.`);
+      console.log(`[CMS Storage] Deployment initialization: Starting with default data snapshot (MySQL will hydrate if configured).`);
     }
   } catch (err) {
     console.error('Error reading database file:', err);
@@ -1779,6 +1781,15 @@ app.post('/api/admin/firestore-sync', requireAdminAuth, async (req: Request, res
 });
 
 // Health & Real-Time Sync Status
+app.get(['/health', '/ping'], (req: Request, res: Response) => {
+  res.status(200).json({
+    status: 'ok',
+    uptime: Math.round(process.uptime()),
+    databaseReady: !isMySQLConfigured() || mysqlStartupReady,
+    time: new Date().toISOString()
+  });
+});
+
 app.get('/api/health', (req: Request, res: Response) => {
   // This is a liveness endpoint: keep it available while persistence hydrates.
   res.json({
@@ -3050,17 +3061,24 @@ async function start() {
     }
   }
 
-  // Handle process.env.PORT correctly for both numeric ports and Unix socket paths
+  // Handle process.env.PORT correctly for Phusion Passenger, Unix sockets, and TCP ports
   const rawPort = process.env.PORT;
-  if (rawPort && (isNaN(Number(rawPort)) || rawPort.startsWith('/') || rawPort.startsWith('\\\\') || rawPort.includes('.sock'))) {
-    // Unix socket path or named pipe signature
+  if (typeof (global as any).PhusionPassenger !== 'undefined' || process.env.PASSENGER_APP_ENV) {
+    // Phusion Passenger reverse port binding (Hostinger production)
+    app.listen('passenger', () => {
+      console.log('HOC Lighting Solution server active via Phusion Passenger');
+    });
+  } else if (rawPort && (rawPort === 'passenger' || isNaN(Number(rawPort)) || rawPort.startsWith('/') || rawPort.startsWith('\\\\') || rawPort.includes('.sock'))) {
+    // Explicit passenger string, Unix socket path or named pipe signature
     app.listen(rawPort, () => {
-      console.log(`HOC Lighting Solution server listening on socket: ${rawPort}`);
+      console.log(`HOC Lighting Solution server listening on socket/target: ${rawPort}`);
     });
   } else {
+    // Standard TCP port: listen(portNum) without hardcoded '0.0.0.0' enables both local
+    // execution and proxy/container socket capture without bypass.
     const portNum = rawPort ? parseInt(rawPort, 10) : 3000;
-    app.listen(portNum, '0.0.0.0', () => {
-      console.log(`HOC Lighting Solution server active on http://0.0.0.0:${portNum}`);
+    app.listen(portNum, () => {
+      console.log(`HOC Lighting Solution server active on port ${portNum}`);
     });
   }
 

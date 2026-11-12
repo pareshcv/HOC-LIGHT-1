@@ -21,6 +21,22 @@ export function resolveHostingerPersistentUploadsDir(cwd: string): string | null
   return path.join(path.sep, ...parts.slice(0, hbuildsIndex), 'hoc_persistent_uploads');
 }
 
+export function resolveHostingerPersistentDataDir(cwd: string): string | null {
+  const resolved = path.resolve(cwd);
+  const parts = resolved.split(path.sep).filter(Boolean);
+  const hbuildsIndex = parts.findIndex((part, index) =>
+    part === 'hbuilds' &&
+    parts[index - 2] === 'domains' &&
+    parts[index + 1] === 'versions' &&
+    Boolean(parts[index + 2]) &&
+    parts[index + 3] === 'nodejs' &&
+    index + 4 === parts.length
+  );
+
+  if (hbuildsIndex < 2 || parts[hbuildsIndex - 2] !== 'domains') return null;
+  return path.join(path.sep, ...parts.slice(0, hbuildsIndex), 'hoc_persistent_data');
+}
+
 export function resolveHostingerDeploymentId(cwd: string): string | null {
   const resolved = path.resolve(cwd);
   const parts = resolved.split(path.sep).filter(Boolean);
