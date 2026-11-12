@@ -105,9 +105,45 @@ const definitions: ThemeDefinition[] = [
   {id:'vista-black-green',name:'Black Emerald (Vista)',canvas:['#142019','#090F0B'],page:'#F2F8F4',surfaces:[['#202D24','#F2F8F4'],['#18251C','#EFF6F0'],['#29392D','#F7FBF8'],['#111B14','#ECF3EE'],['#34483A','#FAFCFA']],accent:'#267C5B',accentText:'#FFFFFF',hover:'#1D6247',nav:'#0B150E',navText:'#F2F8F4',active:'#267C5B',activeText:'#FFFFFF',input:'#18251C',inputText:'#F2F8F4',muted:'#AEC1B3',border:'#42594A',ambience:'#4F9B72',ambienceOpacity:.065,radius:12,shadow:'#000000',shadowOpacity:.32},
 ];
 
+const REFINED_PRESET_IDS = new Set([
+  'hoc-graphite-classic','pearl-grey','cool-silver','steel-graphite','black-titanium',
+  'hoc-amber-charcoal','executive-navy-brass','lacto-copper-graphite','corporate-blue',
+  'slate-blue','midnight-navy','emerald-executive','forest-green','teal-industrial',
+  'sandstone-brass','ivory-champagne','cobalt-executive','burgundy-executive','steel-blue-copper'
+]);
+
 function makeSurface(background: string, textColor: string, d: ThemeDefinition): ThemeSurfaceConfig {
   return { background, textColor, textMode:'manual', ambience:'none', ambienceColor:d.ambience, ambienceOpacity:d.ambienceOpacity,
     borderEnabled:true, borderColor:d.border, borderWidth:1, borderStyle:'solid', radius:d.radius, shadow:2, shadowColor:d.shadow, shadowOpacity:d.shadowOpacity };
+}
+
+function mixColor(color:string,target:string,amount:number):string {
+  return '#'+[1,3,5].map(index=>Math.round(
+    parseInt(color.slice(index,index+2),16)*(1-amount)+parseInt(target.slice(index,index+2),16)*amount
+  ).toString(16).padStart(2,'0')).join('');
+}
+
+export function normalizeThemeSurfaces(theme:Pick<ThemeConfig,'presetId'|'canvas'|'surfaces'>):ThemeConfig['surfaces'] {
+  if(!REFINED_PRESET_IDS.has(theme.presetId))return theme.surfaces;
+  const canvasColors=theme.canvas.mode==='gradient'?[theme.canvas.color,theme.canvas.gradientTo]:[theme.canvas.color];
+  return theme.surfaces.map(surface=>{
+    const background=distinctSurfaceBackground(surface.background,canvasColors);
+    return {...surface,background,textColor:ensureTextContrast(surface.textColor,background)};
+  }) as ThemeConfig['surfaces'];
+}
+
+function distinctSurfaceBackground(background:string,canvasColors:string[],minimum=1.14):string {
+  const references=[...new Set(canvasColors)];
+  const score=(candidate:string)=>Math.min(...references.map(reference=>contrastRatio(candidate,reference)));
+  if(score(background)>=minimum)return background;
+  const candidates=['#000000','#FFFFFF'].map(target=>{
+    for(let step=1;step<=100;step++){
+      const candidate=mixColor(background,target,step/100);
+      if(score(candidate)>=minimum)return {color:candidate,amount:step/100};
+    }
+    return {color:mixColor(background,target,1),amount:1};
+  });
+  return candidates.sort((a,b)=>a.amount-b.amount)[0].color;
 }
 
 export function createThemeSemanticTokens(isDark: boolean, isBlackGoldMaster = false): ThemeSemanticTokens {
@@ -145,14 +181,21 @@ export function createThemeSemanticTokens(isDark: boolean, isBlackGoldMaster = f
 }
 
 export function getThemeSemanticTokens(theme: ThemeConfig): ThemeSemanticTokens {
+  if (REFINED_PRESET_IDS.has(theme.presetId)) {
+    const surfaces=normalizeThemeSurfaces(theme);
+    return createThemeSemanticTokens(relativeLuminance(surfaces[0].background)<.18);
+  }
   if (theme.semanticTokens) return theme.semanticTokens;
   const dark = relativeLuminance(theme.canvas.color) < .18;
   return createThemeSemanticTokens(dark, theme.presetId === 'black-gold-master');
 }
 
 function makePreset(d: ThemeDefinition): ThemeConfig {
-  const surfaces = d.surfaces.map(([background, text]) => makeSurface(background, text, d)) as ThemeConfig['surfaces'];
-  return { version:3, presetId:d.id, name:d.name, semanticTokens:createThemeSemanticTokens(relativeLuminance(d.canvas[0]) < .18, d.id === 'black-gold-master'), canvas:{mode:'gradient',color:d.canvas[0],gradientTo:d.canvas[1],angle:145,ambience:'soft',ambienceColor:d.ambience,ambienceOpacity:d.ambienceOpacity}, surfaces,
+  const canvas={mode:'gradient' as const,color:d.canvas[0],gradientTo:d.canvas[1],angle:145,ambience:'soft' as const,ambienceColor:d.ambience,ambienceOpacity:d.ambienceOpacity};
+  const rawSurfaces=d.surfaces.map(([background,text])=>makeSurface(background,text,d)) as ThemeConfig['surfaces'];
+  const surfaces=normalizeThemeSurfaces({presetId:d.id,canvas,surfaces:rawSurfaces});
+  const darkSurfaces=relativeLuminance(surfaces[0].background)<.18;
+  return { version:3, presetId:d.id, name:d.name, semanticTokens:createThemeSemanticTokens(darkSurfaces, d.id === 'black-gold-master'), canvas, surfaces,
     colors:{heading:d.page,body:d.page,pageText:d.page,muted:d.muted,link:d.accent,accent:d.accent,
       button:d.accent,buttonText:d.accentText,buttonHover:d.hover,
       buttonSecondary:surfaces[1].background,buttonSecondaryText:surfaces[1].textColor,buttonSecondaryBorder:d.border,buttonSecondaryHover:darken(surfaces[1].background,.08),
