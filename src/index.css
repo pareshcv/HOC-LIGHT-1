@@ -2378,3 +2378,13 @@ html[data-theme-preset^="vista-"] [role="dialog"] button[title*="close" i] {
   background-color:var(--theme-button-danger,#b42318) !important;
   color:var(--theme-button-danger-text,#fff) !important;
 }
+
+
+/* Nested cards and popup bodies from the screenshot list use the same surface
+   overlay while retaining each card's own theme/status fill. */
+html[data-theme-preset^="vista-"] #root [role="dialog"],
+html[data-theme-preset^="vista-"] #root [role="dialog"] :is(div,section,article,li):is([class*="rounded-xl"],[class*="rounded-2xl"],[class*="rounded-3xl"]),
+html[data-theme-preset^="vista-"] #root #admin-layout :is(div,section,article,li):is([class*="rounded-xl"],[class*="rounded-2xl"],[class*="rounded-3xl"]):is([class~="bg-white"],[class~="bg-white/80"],[class~="bg-slate-50"],[class~="bg-slate-100"],[class~="bg-gray-50"]) {
+  background-image:linear-gradient(180deg,rgb(255 255 255 / 28%) 0%,rgb(255 255 255 / 11%) 13%,rgb(255 255 255 / 2%) 38%,transparent 60%),var(--theme-surface-current-ambience,none) !important;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 70%),inset 0 3px 8px rgb(255 255 255 / 9%),0 4px 12px color-mix(in srgb,var(--theme-shadow,#193a56) 20%,transparent) !important;
+}
