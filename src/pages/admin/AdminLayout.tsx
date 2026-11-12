@@ -107,7 +107,8 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         <div className="flex items-center gap-2">
           <button
             onClick={onExitAdmin}
-            data-theme-button="secondary" data-vista-live-site-link="true" className="px-2.5 py-1 text-xs rounded-lg"
+            data-vista-live-site-link="true"
+            className="px-2.5 py-1 text-xs rounded-lg font-semibold transition-colors cursor-pointer"
           >
             Live Site
           </button>
@@ -146,7 +147,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
             onClick={() => handleNavClick('profile_settings')}
             aria-label="Open admin profile and password settings"
             data-vista-profile-card="true"
-            className="m-3 md:m-2 w-[calc(100%-1.5rem)] md:w-[calc(100%-1rem)] rounded-xl border border-slate-800 bg-slate-900/90 p-3 text-left text-white hover:border-amber-500/70 hover:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 transition-colors"
+            className="m-3 md:m-2 w-[calc(100%-1.5rem)] md:w-[calc(100%-1rem)] rounded-xl border p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 transition-colors cursor-pointer"
           >
             <span className="flex items-center gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-500/40 bg-amber-500/20 text-sm font-black text-amber-400">{(memberUser?.name || 'Admin').charAt(0).toUpperCase()}</span>
@@ -207,7 +208,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           <button
             onClick={onExitAdmin}
             data-vista-live-site-link="true"
-            className="w-full flex min-h-[46px] md:min-h-7 items-center gap-3 md:gap-2 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-xl md:rounded-lg text-sm md:text-[11px] font-semibold text-slate-300 hover:text-white hover:bg-slate-900 transition-colors cursor-pointer"
+            className="w-full flex min-h-[46px] md:min-h-7 items-center gap-3 md:gap-2 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-xl md:rounded-lg text-sm md:text-[11px] font-semibold transition-colors cursor-pointer"
           >
             <Globe className="w-5 h-5 md:w-4 md:h-4 text-emerald-400 shrink-0" />
             <span>View Live Website</span>
