@@ -5289,3 +5289,267 @@ html[data-theme-preset^="vista-"] #root [data-theme-crm-order-list="mobile"] {
   background-color: transparent !important;
   background-image: none !important;
 }
+
+
+/* Screenshot fixes for Vista and Liquid Glass dashboard surfaces. */
+html[data-theme-preset^="vista-"] #root :is([data-theme-universal-order-list], [data-theme-crm-order-list="mobile"]) {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset^="vista-"] #root [data-theme-order-card="true"]:not([data-order-edit-actor]) {
+  background: color-mix(in srgb, var(--theme-button-menu, #62afd1) 10%, #f3faff 90%) !important;
+  background-color: color-mix(in srgb, var(--theme-button-menu, #62afd1) 10%, #f3faff 90%) !important;
+  background-image: none !important;
+  border-color: color-mix(in srgb, var(--theme-button-menu, #62afd1) 32%, #ffffff 68%) !important;
+  box-shadow: 0 8px 18px rgb(27 55 77 / 18%), 0 2px 5px rgb(27 55 77 / 10%), inset 0 1px 0 rgb(255 255 255 / 95%) !important;
+}
+
+/* CRM search keeps a useful width; filters remain in a separate touch-scrollable row. */
+#root [data-theme-crm-order-filters="true"] {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  overscroll-behavior-x: contain !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-x pan-y !important;
+  scrollbar-width: thin !important;
+  scroll-behavior: auto !important;
+  padding: 5px 4px 8px !important;
+  margin: -3px 0 0 !important;
+}
+#root [data-theme-crm-order-search="true"] {
+  display: block !important;
+  flex: 0 0 clamp(190px, 58vw, 280px) !important;
+  width: clamp(190px, 58vw, 280px) !important;
+  min-width: 190px !important;
+  max-width: 78vw !important;
+  position: relative !important;
+}
+#root [data-theme-crm-order-filters="true"] > :not([data-theme-crm-order-search="true"]) {
+  flex: 0 0 auto !important;
+  width: max-content !important;
+  min-width: max-content !important;
+  max-width: none !important;
+}
+#root [data-theme-crm-order-search="true"] > input {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+@media (min-width: 640px) {
+  #root [data-theme-crm-order-search="true"] {
+    flex-basis: 240px !important;
+    width: 240px !important;
+    min-width: 220px !important;
+    max-width: 280px !important;
+  }
+}
+
+/* Clear selected/unselected contrast on CRM tiles and order-stage tabs. */
+html[data-theme-preset^="vista-"] #root [data-theme-crm-stats] [data-theme-crm-stat],
+html[data-theme-preset^="vista-"] #root [data-theme-crm-order-tabs] > button {
+  background: color-mix(in srgb, var(--theme-button-menu, #62afd1) 9%, #f5faff 91%) !important;
+  color: #193247 !important;
+  -webkit-text-fill-color: #193247 !important;
+  border: 1px solid color-mix(in srgb, var(--theme-button-menu, #62afd1) 34%, #ffffff 66%) !important;
+  box-shadow: 0 3px 8px rgb(24 54 76 / 12%), inset 0 1px 0 rgb(255 255 255 / 92%) !important;
+}
+html[data-theme-preset^="vista-"] #root [data-theme-crm-stats] [data-theme-crm-stat][aria-pressed="true"],
+html[data-theme-preset^="vista-"] #root [data-theme-crm-order-tabs] > button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--theme-button-menu, #62afd1) 70%, #17334a 30%) !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border: 2px solid color-mix(in srgb, var(--theme-button-menu, #62afd1) 70%, #ffffff 30%) !important;
+  box-shadow: 0 5px 13px rgb(20 47 68 / 25%), inset 0 1px 0 rgb(255 255 255 / 32%) !important;
+}
+html[data-theme-preset^="vista-"] #root [data-theme-crm-stats] [data-theme-crm-stat][aria-pressed="true"] [data-theme-crm-stat-count],
+html[data-theme-preset^="vista-"] #root [data-theme-crm-order-tabs] > button[aria-pressed="true"] [data-theme-tab-count] {
+  background: #f6fbff !important;
+  color: #14283a !important;
+  -webkit-text-fill-color: #14283a !important;
+  border-color: #ffffff !important;
+}
+
+/* Accounting pipeline tiles keep clean individual surfaces and visible selection. */
+html[data-theme-preset^="vista-"] #root [data-accounting-pipeline="true"] [data-accounting-stage-style],
+html[data-theme-preset^="vista-"] #root [data-accounting-pipeline="true"] [data-theme-accounting-subtabs] {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  padding-inline: 0 !important;
+}
+html[data-theme-preset^="vista-"] #root [data-accounting-pipeline="true"] [data-accounting-stage-style] > :last-child > :first-child {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+}
+html[data-theme-preset^="vista-"] #root [data-accounting-pipeline="true"] [data-pipeline-stage-card] {
+  background: color-mix(in srgb, var(--theme-button-menu, #62afd1) 8%, #f5faff 92%) !important;
+  border-color: color-mix(in srgb, var(--theme-button-menu, #62afd1) 30%, #ffffff 70%) !important;
+  box-shadow: 0 5px 12px rgb(22 54 78 / 15%), inset 0 1px 0 rgb(255 255 255 / 95%) !important;
+}
+html[data-theme-preset^="vista-"] #root [data-accounting-pipeline="true"] [data-pipeline-stage-card][aria-pressed="true"] {
+  background: color-mix(in srgb, var(--theme-button-menu, #62afd1) 65%, #153148 35%) !important;
+  border-color: color-mix(in srgb, var(--theme-button-menu, #62afd1) 72%, #ffffff 28%) !important;
+  box-shadow: 0 6px 14px rgb(20 47 68 / 25%), inset 0 1px 0 rgb(255 255 255 / 30%) !important;
+}
+html[data-theme-preset^="vista-"] #root [data-accounting-pipeline="true"] [data-pipeline-stage-card][aria-pressed="true"] :is(.pipeline-stage-label, [data-theme-pipeline-count]) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+html[data-theme-preset^="vista-"] #root [data-accounting-pipeline="true"] [data-theme-accounting-subtabs] > button {
+  background: color-mix(in srgb, var(--theme-button-menu, #62afd1) 9%, #f5faff 91%) !important;
+  border: 1px solid color-mix(in srgb, var(--theme-button-menu, #62afd1) 30%, #ffffff 70%) !important;
+  box-shadow: 0 4px 10px rgb(22 54 78 / 14%), inset 0 1px 0 rgb(255 255 255 / 92%) !important;
+}
+html[data-theme-preset^="vista-"] #root [data-accounting-pipeline="true"] [data-theme-accounting-subtabs] > button[aria-selected="true"] {
+  background: color-mix(in srgb, var(--theme-button-menu, #62afd1) 68%, #17334a 32%) !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border-color: color-mix(in srgb, var(--theme-button-menu, #62afd1) 68%, #ffffff 32%) !important;
+}
+
+/* Approval stages are a framed horizontal scroller, with clear swipe affordance. */
+html[data-theme-preset^="vista-"] #root [data-theme-approval-stage-tabs="true"] {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  overscroll-behavior-x: contain !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-x pan-y !important;
+  padding: 8px !important;
+  border: 1px solid color-mix(in srgb, var(--theme-button-menu, #62afd1) 40%, #ffffff 60%) !important;
+  border-radius: 18px !important;
+  background: color-mix(in srgb, var(--theme-button-menu, #62afd1) 6%, #f5faff 94%) !important;
+  box-shadow: inset 0 1px 3px rgb(25 55 78 / 12%) !important;
+  scrollbar-width: thin !important;
+}
+
+/* The administrator title rail and Quick Controls share the navigation's light Vista tint. */
+html[data-theme-preset^="vista-"] #root [data-theme-navigation]:has(> [data-vista-quick-controls]),
+html[data-theme-preset^="vista-"] #root [data-vista-quick-controls] {
+  background: color-mix(in srgb, var(--theme-button-menu, #62afd1) 12%, #eaf6ff 88%) !important;
+  border-color: color-mix(in srgb, var(--theme-button-menu, #62afd1) 30%, #ffffff 70%) !important;
+}
+html[data-theme-preset^="vista-"] #root [data-vista-quick-controls] [data-theme-foreground="navigation"] {
+  color: #173047 !important;
+  -webkit-text-fill-color: #173047 !important;
+}
+html[data-theme-preset^="vista-"] #root [data-vista-quick-controls] [data-vista-quick-surface] {
+  background: color-mix(in srgb, var(--theme-button-menu, #62afd1) 8%, #f8fcff 92%) !important;
+  border-color: color-mix(in srgb, var(--theme-button-menu, #62afd1) 28%, #ffffff 72%) !important;
+}
+html[data-theme-preset^="vista-"] #root [data-vista-quick-controls] [data-vista-quick-action="inactivate"] {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border-color: #b91c1c !important;
+}
+html[data-theme-preset^="vista-"] #root [data-vista-quick-controls] [data-vista-quick-action="activate"],
+html[data-theme-preset^="vista-"] #root [data-vista-quick-controls] [data-connection-state="live"] {
+  background: #15803d !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border-color: #166534 !important;
+}
+html[data-theme-preset^="vista-"] #root [data-vista-quick-controls] [data-vista-quick-action="sync"] {
+  background: #1684c4 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border-color: #0b6da9 !important;
+}
+
+/* Navigation counters, close controls, and sign-out use stable semantic colors. */
+html[data-theme-preset^="vista-"] #admin-layout [data-theme-navigation] .operational-nav-badge {
+  background: color-mix(in srgb, var(--theme-button-menu, #62afd1) 46%, #9dc9e2 54%) !important;
+  color: #14283a !important;
+  -webkit-text-fill-color: #14283a !important;
+  border-color: color-mix(in srgb, var(--theme-button-menu, #62afd1) 55%, #ffffff 45%) !important;
+}
+#root [data-shared-header-menu][aria-expanded="true"] {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border-color: #b91c1c !important;
+}
+#root [data-shared-header-menu][aria-expanded="true"] :is(svg, span) {
+  color: #ffffff !important;
+}
+#admin-layout [data-theme-navigation] :is(button, a):has(svg.lucide-log-out) {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border-color: #b91c1c !important;
+}
+
+/* Non-Vista accounting sort control needs a dark, distinct outer and inner surface. */
+html[data-theme-preset]:not([data-theme-preset^="vista-"]) #root [data-accounting-pipeline="true"] [data-accounting-sort-control],
+html[data-theme-preset]:not([data-theme-preset^="vista-"]) #root [data-accounting-pipeline="true"] [data-accounting-sort-control] select {
+  background: #26394d !important;
+  background-color: #26394d !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border-color: #536b82 !important;
+}
+
+/* Continuous, restrained Vista bell motion and a pulsing circular light ring. */
+@keyframes vista-notification-bell-sway {
+  0%, 100% { transform: rotate(0deg); }
+  12% { transform: rotate(9deg); }
+  24% { transform: rotate(-8deg); }
+  36% { transform: rotate(5deg); }
+  48% { transform: rotate(-4deg); }
+  60%, 100% { transform: rotate(0deg); }
+}
+@keyframes vista-notification-ring {
+  0%, 100% { opacity: .42; transform: scale(.96); }
+  50% { opacity: .82; transform: scale(1.08); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme-preset^="vista-"] .theme-notification-bell-icon {
+    transform-origin: 50% 12% !important;
+    animation: vista-notification-bell-sway 2.8s ease-in-out infinite !important;
+  }
+  html[data-theme-preset^="vista-"] .theme-notification-bell-shell::before {
+    content: "" !important;
+    position: absolute !important;
+    inset: -5px !important;
+    z-index: -1 !important;
+    border-radius: 9999px !important;
+    border: 2px solid color-mix(in srgb, var(--theme-button-menu, #62afd1) 58%, #ffffff 42%) !important;
+    box-shadow: 0 0 14px color-mix(in srgb, var(--theme-button-menu, #62afd1) 48%, transparent) !important;
+    pointer-events: none !important;
+    animation: vista-notification-ring 2.8s ease-in-out infinite !important;
+  }
+  html[data-theme-preset^="vista-"] .theme-notification-bell-shell::after {
+    content: "" !important;
+    position: absolute !important;
+    inset: -9px !important;
+    z-index: -1 !important;
+    border-radius: 9999px !important;
+    border: 1px solid color-mix(in srgb, var(--theme-button-menu, #62afd1) 35%, #ffffff 65%) !important;
+    pointer-events: none !important;
+    animation: vista-notification-ring 2.8s ease-in-out infinite .35s !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme-preset^="vista-"] .theme-notification-bell-icon,
+  html[data-theme-preset^="vista-"] .theme-notification-bell-shell::before,
+  html[data-theme-preset^="vista-"] .theme-notification-bell-shell::after {
+    animation: none !important;
+  }
+}
