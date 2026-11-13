@@ -3805,3 +3805,97 @@ html[data-theme-preset] #root [aria-label="Select option picker"] button[class~=
   background: var(--theme-button-menu, #2563eb);
   color: var(--theme-button-menu-text, #fff);
 }
+
+/* Vista glass consistency fixes: one preset accent for ordinary actions, clear text links,
+   flat dropdown fills, and one uninterrupted admin title band. Semantic danger, success,
+   warning and close controls keep their established meaning colors. */
+html[data-theme-preset^="vista-"] #root :is(
+  button[data-theme-button="primary"],
+  button[data-theme-button="secondary"],
+  button[data-theme-button="menu"],
+  button[data-theme-button="sign-in"],
+  button[aria-pressed="true"],
+  button[aria-selected="true"],
+  button[data-state="active"],
+  button[class*="bg-"]:not([class*="bg-transparent"])
+):not([data-theme-button="success"]):not([data-theme-button="warning"]):not([data-theme-button="danger"]):not([data-theme-button="delete"]):not([data-theme-button="logout"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-green-"]):not([class*="bg-emerald-"]):not([class*="bg-teal-"]):not([class*="bg-amber-"]):not([class*="bg-yellow-"]):not([class*="bg-orange-"]):not(:has(svg.lucide-x)):not([aria-label*="close" i]):not([title*="close" i]):not([id^="close-"]):not([id*="-close-"]) {
+  background-color: var(--theme-button, #0284C7) !important;
+  background-image: none !important;
+  border-color: var(--theme-button, #0284C7) !important;
+  color: var(--theme-button-text, #FFFFFF) !important;
+  -webkit-text-fill-color: var(--theme-button-text, #FFFFFF) !important;
+}
+
+/* Text links and report-name actions stay text-only; their click targets still work. */
+html[data-theme-preset^="vista-"] #root :is(
+  a:not([role="button"]):not([data-theme-button]):not([class*="bg-"]),
+  button[data-theme-inline-link="true"]
+) {
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  color: var(--theme-link, #246FA5) !important;
+  -webkit-text-fill-color: var(--theme-link, #246FA5) !important;
+  text-shadow: none !important;
+}
+html[data-theme-preset^="vista-"] #root :is(
+  a:not([role="button"]):not([data-theme-button]):not([class*="bg-"]),
+  button[data-theme-inline-link="true"]
+):hover {
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  text-decoration: underline;
+}
+
+/* Match the select wrapper, select, and custom option panel with a single flat fill. */
+html[data-theme-preset^="vista-"] #root :is(
+  div:has(> select:not(.bg-transparent)),
+  label:has(> select:not(.bg-transparent)),
+  select:not(.bg-transparent),
+  .select-picker-menu,
+  [aria-label="Select option picker"] > div
+) {
+  background-color: var(--theme-input, #FFFFFF) !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset^="vista-"] #root .select-picker-option:not(.is-selected) {
+  background-color: var(--theme-input, #FFFFFF) !important;
+  background-image: none !important;
+}
+
+/* Pipeline tabs use flat fills so no shadow or gradient bar remains behind the square stages. */
+html[data-theme-preset^="vista-"] #root button[role="tab"][data-theme-surface-level] {
+  background-image: none !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset^="vista-"] #root button[role="tab"][data-theme-surface-level][aria-selected="false"] {
+  background-color: var(--theme-surface-3, #E8EEF4) !important;
+}
+html[data-theme-preset^="vista-"] #root button[role="tab"][data-theme-surface-level][aria-selected="true"] {
+  background-color: var(--theme-button, #0284C7) !important;
+  color: var(--theme-button-text, #FFFFFF) !important;
+  -webkit-text-fill-color: var(--theme-button-text, #FFFFFF) !important;
+  border-color: var(--theme-button, #0284C7) !important;
+}
+
+/* Use one solid theme-colored strip across the admin dashboard quick-control header. */
+html[data-theme-preset^="vista-"] #root :is(
+  [data-vista-quick-controls],
+  [data-theme-navigation]:has(> [data-vista-quick-controls])
+) {
+  background-color: var(--theme-navigation, #13293D) !important;
+  background-image: none !important;
+  border-color: var(--theme-surface-border-1, #7AAAD4) !important;
+  box-shadow: none !important;
+}
+
+/* Liquid themes share one preset accent across primary, secondary and active menu controls. */
+html[data-theme-preset^="vista-liquid-"] {
+  --glass-btn-secondary-bg: var(--theme-button, #0284C7);
+  --glass-btn-secondary-text: var(--theme-button-text, #FFFFFF);
+  --glass-btn-secondary-border: var(--theme-button, #0284C7);
+  --glass-accent-grad: none;
+}

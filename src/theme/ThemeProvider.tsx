@@ -35,11 +35,11 @@ function lightenLiquidGlassTheme(theme: ThemeConfig): ThemeConfig {
   };
   const colors = theme.colors;
   const button = lighten(colors.button);
-  const buttonSecondary = lighten(colors.buttonSecondary);
-  const buttonMenu = lighten(colors.buttonMenu);
+  const buttonSecondary = button;
+  const buttonMenu = button;
   const buttonSignIn = lighten(colors.buttonSignIn);
   const navigation = lighten(colors.navigation);
-  const navigationActive = lighten(colors.navigationActive);
+  const navigationActive = button;
   const input = lighten(colors.input);
   const table = lighten(colors.table);
   const tableAlt = lighten(colors.tableAlt);
@@ -87,10 +87,10 @@ function lightenLiquidGlassTheme(theme: ThemeConfig): ThemeConfig {
       buttonSecondary,
       buttonSecondaryText: ensureTextContrast(colors.buttonSecondaryText, buttonSecondary),
       buttonSecondaryBorder: lighten(colors.buttonSecondaryBorder, 0.22),
-      buttonSecondaryHover: lighten(colors.buttonSecondaryHover),
+      buttonSecondaryHover: lighten(colors.buttonHover),
       buttonMenu,
       buttonMenuText: ensureTextContrast(colors.buttonMenuText, buttonMenu),
-      buttonMenuHover: lighten(colors.buttonMenuHover),
+      buttonMenuHover: lighten(colors.buttonHover),
       buttonSignIn,
       buttonSignInText: ensureTextContrast(colors.buttonSignInText, buttonSignIn),
       buttonSignInHover: lighten(colors.buttonSignInHover),
