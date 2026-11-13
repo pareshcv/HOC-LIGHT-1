@@ -1276,7 +1276,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       ) : (
       <div className="space-y-3 sm:space-y-6">
         {/* Main Action Card with Horizontal Pipeline Tabs */}
-        <div data-accounting-pipeline="true" data-theme-surface-level="2" className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden>
+        <div data-accounting-pipeline="true" data-theme-surface-level="2" className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
           {/* Pipeline Stage Bar */}
           <div className="p-2 sm:p-5 border-b border-slate-100 space-y-3">
             <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 px-0.5 pb-2 sm:pb-2.5">
