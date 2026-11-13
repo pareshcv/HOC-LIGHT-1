@@ -100,7 +100,7 @@ export const MonthlyOrderReport: React.FC<{ salesRepId?: string; onOpenOrder?: (
 
   return (
     <>
-      <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-bold text-slate-700 shadow-3xs" aria-label="Select completed order month">
+      <label data-month-select-shell="true" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-bold text-slate-700 shadow-3xs" aria-label="Select completed order month">
         <span className="hidden sm:inline">Completed:</span>
         <select
           aria-label="Select completed order month"
