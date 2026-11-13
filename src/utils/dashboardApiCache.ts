@@ -14,10 +14,14 @@ type DashboardApiCacheEntry = {
 };
 
 const CACHE_TTL_MS = 30_000;
+const PERSISTENT_CACHE_STORAGE_KEY = 'hoc_dashboard_api_cache_v1';
+const PERSISTENT_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const MAX_PERSISTENT_CACHE_CHARS = 1_700_000;
 const ACTIVE_WINDOW_MS = 90_000;
 const MAX_CACHE_ENTRIES = 300;
 const MAX_RESPONSE_CHARS = 2_000_000;
 const apiCache = new Map<string, DashboardApiCacheEntry>();
+let persistentCacheScope = '';
 const pendingInitialFetches = new Map<string, Promise<Response>>();
 let cacheInstalled = false;
 let nativeFetch: typeof window.fetch;
@@ -79,6 +83,63 @@ function trimApiCache(): void {
   for (const [key] of oldest.slice(0, apiCache.size - MAX_CACHE_ENTRIES)) apiCache.delete(key);
 }
 
+function persistedHeaders(headers: Array<[string, string]>): Array<[string, string]> {
+  return headers.filter(([name]) => ['content-type', 'etag', 'last-modified'].includes(name.toLowerCase()));
+}
+
+function persistApiCache(): void {
+  try {
+    const now = Date.now();
+    const entries = Array.from(apiCache.entries())
+      .filter(([, entry]) => entry.scope === persistentCacheScope && now - entry.updatedAt < PERSISTENT_CACHE_TTL_MS)
+      .sort((a, b) => b[1].lastUsedAt - a[1].lastUsedAt)
+      .map(([key, entry]) => [key, {
+        url: entry.url, scope: entry.scope, body: entry.body, status: entry.status,
+        statusText: entry.statusText, headers: persistedHeaders(entry.headers),
+        updatedAt: entry.updatedAt, lastUsedAt: entry.lastUsedAt
+      }]);
+    let payload = JSON.stringify({ scope: persistentCacheScope, entries });
+    while (payload.length > MAX_PERSISTENT_CACHE_CHARS && entries.length > 0) {
+      entries.pop();
+      payload = JSON.stringify({ scope: persistentCacheScope, entries });
+    }
+    if (persistentCacheScope && entries.length) localStorage.setItem(PERSISTENT_CACHE_STORAGE_KEY, payload);
+    else localStorage.removeItem(PERSISTENT_CACHE_STORAGE_KEY);
+  } catch {
+    // Storage is optional; keep the in-memory dashboard cache available.
+  }
+}
+
+function restorePersistentCache(): void {
+  try {
+    const raw = localStorage.getItem(PERSISTENT_CACHE_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    const scope = getUserCacheScope(new Headers());
+    const now = Date.now();
+    if (!scope || parsed?.scope !== scope || !Array.isArray(parsed?.entries)) {
+      localStorage.removeItem(PERSISTENT_CACHE_STORAGE_KEY);
+      return;
+    }
+    persistentCacheScope = scope;
+    for (const item of parsed.entries) {
+      if (!item || item.scope !== scope || typeof item.url !== 'string' || typeof item.body !== 'string'
+        || now - Number(item.updatedAt) >= PERSISTENT_CACHE_TTL_MS || item.body.length > MAX_RESPONSE_CHARS) continue;
+      const key = scope + '|' + item.url;
+      apiCache.set(key, {
+        url: item.url, scope, body: item.body, status: Number(item.status) || 200,
+        statusText: String(item.statusText || 'OK'),
+        headers: Array.isArray(item.headers) ? persistedHeaders(item.headers) : [['content-type', 'application/json']],
+        requestHeaders: [], credentials: 'same-origin', updatedAt: Number(item.updatedAt),
+        freshUntil: 0, lastUsedAt: now - ACTIVE_WINDOW_MS - 1
+      });
+    }
+    trimApiCache();
+  } catch {
+    try { localStorage.removeItem(PERSISTENT_CACHE_STORAGE_KEY); } catch {}
+  }
+}
+
 async function storeResponse(key: string, url: string, scope: string, requestHeaders: Headers, credentials: RequestCredentials, response: Response, previous?: DashboardApiCacheEntry): Promise<boolean> {
   if (!response.ok || response.status === 204 || response.status === 304) return false;
   const contentType = response.headers.get('content-type') || '';
@@ -88,6 +149,8 @@ async function storeResponse(key: string, url: string, scope: string, requestHea
   if (!body || body.length > MAX_RESPONSE_CHARS) return false;
   const changed = Boolean(previous && previous.body !== body);
   const now = Date.now();
+  if (persistentCacheScope && persistentCacheScope !== scope) apiCache.clear();
+  persistentCacheScope = scope;
   apiCache.set(key, {
     url,
     scope,
@@ -102,12 +165,20 @@ async function storeResponse(key: string, url: string, scope: string, requestHea
     lastUsedAt: now
   });
   trimApiCache();
+  persistApiCache();
   return changed;
 }
 
 async function refreshEntry(key: string, entry: DashboardApiCacheEntry): Promise<void> {
   if (!nativeFetch || entry.inFlight) return entry.inFlight;
   const headers = new Headers(entry.requestHeaders);
+  if (!headers.has('Authorization')) {
+    const token = readStorage('hoc_admin_token') || readStorage('hoc_member_token') || readStorage('member_token')
+      || readStorage('hoc_rep_token') || readStorage('hoc_customer_token');
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+  }
+  const deviceId = readStorage('hoc_device_id');
+  if (deviceId && !headers.has('x-hoc-device-id')) headers.set('x-hoc-device-id', deviceId);
   const refresh = (async () => {
     try {
       const response = await nativeFetch(entry.url, {
@@ -123,6 +194,7 @@ async function refreshEntry(key: string, entry: DashboardApiCacheEntry): Promise
     } finally {
       const current = apiCache.get(key);
       if (current) current.inFlight = undefined;
+      persistApiCache();
     }
   })();
   entry.inFlight = refresh;
@@ -143,6 +215,7 @@ function invalidateCurrentSessionCache(): void {
   for (const entry of apiCache.values()) {
     if (now - entry.lastUsedAt <= ACTIVE_WINDOW_MS) entry.freshUntil = 0;
   }
+  if (persistentCacheScope) persistApiCache();
   notifyDashboardDataChanged();
   window.setTimeout(() => refreshActiveEntries(true), 250);
 }
@@ -162,13 +235,14 @@ function requestInfo(input: RequestInfo | URL, init: RequestInit) {
 
 /**
  * A session-scoped stale-while-revalidate cache for JSON dashboard GETs.
- * Screens paint the last response immediately; active entries refresh every 30 seconds
- * and publish the updated snapshot through the existing app data refresh event.
+ * Successful snapshots persist for six hours; screens paint them immediately and refresh in the background.
  */
 export function installDashboardApiCache(): void {
   if (cacheInstalled || typeof window === 'undefined' || typeof fetch === 'undefined') return;
   cacheInstalled = true;
   nativeFetch = window.fetch.bind(window);
+  persistentCacheScope = getUserCacheScope(new Headers());
+  restorePersistentCache();
 
   const cachedFetch = (async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
     const info = requestInfo(input, init);
@@ -176,7 +250,7 @@ export function installDashboardApiCache(): void {
     try { url = new URL(info.rawUrl, window.location.origin); } catch { return nativeFetch(input, init); }
     const isSameOriginApi = url.origin === window.location.origin
       && (url.pathname === '/api' || url.pathname.startsWith('/api/'));
-    const cacheable = isSameOriginApi && info.method === 'GET' && !info.hasAbortSignal && !info.explicitNoStore
+    const cacheable = isSameOriginApi && info.method === 'GET'
       && !url.pathname.startsWith('/api/events/')
       && !url.pathname.startsWith('/api/auth/');
     if (!cacheable) {

@@ -24,7 +24,7 @@ export const DualBrandLogo: React.FC<DualBrandLogoProps> = ({
           className="flex items-center gap-1.5 cursor-pointer group"
           title="HOC light - Finished Architectural & Commercial Lights"
         >
-          <HocLightLogo className="h-9 sm:h-11 w-auto object-contain transition-transform group-hover:scale-105" />
+          <span className="rounded-lg bg-white px-1.5 py-1"><HocLightLogo className="h-10 sm:h-12 w-auto object-contain transition-transform group-hover:scale-105" /></span>
           <div className="hidden lg:flex flex-col text-left">
             <span className="text-[10px] uppercase font-bold tracking-wider text-blue-700 leading-none">Finished</span>
             <span className="text-[11px] font-extrabold text-slate-800 leading-tight">Light Brand</span>
@@ -32,7 +32,7 @@ export const DualBrandLogo: React.FC<DualBrandLogoProps> = ({
         </div>
 
         {/* Elegant Vertical Divider */}
-        <div className="h-7 sm:h-9 w-px bg-slate-300 mx-0.5 sm:mx-1" />
+        <div className="h-8 sm:h-10 w-px bg-black mx-0.5 sm:mx-1" />
 
         {/* Lacto Enterprise Logo */}
         <div 
@@ -40,7 +40,7 @@ export const DualBrandLogo: React.FC<DualBrandLogoProps> = ({
           className="flex items-center gap-1.5 cursor-pointer group"
           title="Lacto Enterprise - Complete SKD and Housing Solution (Est. 2016)"
         >
-          <LactoLogo className="h-8 sm:h-10 w-auto object-contain transition-transform group-hover:scale-105" showSubtitle={false} />
+          <span className="rounded-lg bg-white px-1.5 py-1"><LactoLogo className="h-9 sm:h-11 w-auto object-contain transition-transform group-hover:scale-105" showSubtitle={false} /></span>
           <div className="hidden lg:flex flex-col text-left">
             <span className="text-[10px] uppercase font-bold tracking-wider text-amber-600 leading-none">SKD & Housing</span>
             <span className="text-[11px] font-extrabold text-slate-800 leading-tight">Raw Materials</span>

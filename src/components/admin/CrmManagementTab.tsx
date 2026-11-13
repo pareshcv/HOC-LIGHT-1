@@ -1316,11 +1316,13 @@ export const CrmManagementTab: React.FC = () => {
 
 
       {/* 6 Management Tab Buttons */}
-      <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 sm:gap-2.5 md:gap-3 w-full">
+      <div data-theme-crm-stats className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 sm:gap-2.5 md:gap-3 w-full">
         {/* 1. Sales Representatives */}
         <button
           type="button"
           onClick={() => setSubTab('reps')}
+          data-theme-crm-stat="reps"
+          aria-pressed={subTab === 'reps'}
           className={`p-2 sm:p-3 rounded-xl sm:rounded-2xl border text-left flex flex-col justify-between transition-all cursor-pointer shadow-2xs min-h-[72px] sm:min-h-[82px] min-w-0 ${
             subTab === 'reps'
               ? 'bg-amber-500 text-slate-950 border-amber-400 font-black shadow-md ring-2 ring-amber-400/40'
@@ -1329,7 +1331,7 @@ export const CrmManagementTab: React.FC = () => {
         >
           <div className="flex items-center justify-between w-full">
             <Briefcase className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'reps' ? 'text-slate-950' : 'text-amber-600'}`} />
-            <span className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
+            <span data-theme-crm-stat-count className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
               subTab === 'reps' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
             }`}>
               {salesReps.length}
@@ -1344,6 +1346,8 @@ export const CrmManagementTab: React.FC = () => {
         <button
           type="button"
           onClick={() => setSubTab('customers')}
+          data-theme-crm-stat="customers"
+          aria-pressed={subTab === 'customers'}
           className={`p-2 sm:p-3 rounded-xl sm:rounded-2xl border text-left flex flex-col justify-between transition-all cursor-pointer shadow-2xs min-h-[72px] sm:min-h-[82px] min-w-0 ${
             subTab === 'customers'
               ? 'bg-amber-500 text-slate-950 border-amber-400 font-black shadow-md ring-2 ring-amber-400/40'
@@ -1368,6 +1372,8 @@ nt-black ${
         <button
           type="button"
           onClick={() => setSubTab('inquiries')}
+          data-theme-crm-stat="inquiries"
+          aria-pressed={subTab === 'inquiries'}
           className={`p-2 sm:p-3 rounded-xl sm:rounded-2xl border text-left flex flex-col justify-between transition-all cursor-pointer shadow-2xs min-h-[72px] sm:min-h-[82px] min-w-0 ${
             subTab === 'inquiries'
               ? 'bg-amber-500 text-slate-950 border-amber-400 font-black shadow-md ring-2 ring-amber-400/40'
@@ -1376,7 +1382,7 @@ nt-black ${
         >
           <div className="flex items-center justify-between w-full">
             <MessageSquare className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'inquiries' ? 'text-slate-950' : 'text-amber-600'}`} />
-            <span className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
+            <span data-theme-crm-stat-count className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
               subTab === 'inquiries' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
             }`}>
               {inquiryTotal}
@@ -1391,6 +1397,8 @@ nt-black ${
         <button
           type="button"
           onClick={() => setSubTab('orders')}
+          data-theme-crm-stat="orders"
+          aria-pressed={subTab === 'orders'}
           className={`p-2 sm:p-3 rounded-xl sm:rounded-2xl border text-left flex flex-col justify-between transition-all cursor-pointer shadow-2xs min-h-[72px] sm:min-h-[82px] min-w-0 ${
             subTab === 'orders'
               ? 'bg-amber-500 text-slate-950 border-amber-400 font-black shadow-md ring-2 ring-amber-400/40'
@@ -1399,7 +1407,7 @@ nt-black ${
         >
           <div className="flex items-center justify-between w-full">
             <ShoppingBag className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'orders' ? 'text-slate-950' : 'text-purple-600'}`} />
-            <span className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
+            <span data-theme-crm-stat-count className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
               subTab === 'orders' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
             }`}>
               {totalOrderCount}
@@ -1422,7 +1430,7 @@ nt-black ${
         >
           <div className="flex items-center justify-between w-full">
             <ShieldCheck className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'audit' ? 'text-slate-950' : 'text-blue-600'}`} />
-            <span className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
+            <span data-theme-crm-stat-count className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
               subTab === 'audit' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
             }`}>
               {auditTotal}
@@ -1437,6 +1445,8 @@ nt-black ${
         <button
           type="button"
           onClick={() => setSubTab('sessions')}
+          data-theme-crm-stat="sessions"
+          aria-pressed={subTab === 'sessions'}
           className={`p-2 sm:p-3 rounded-xl sm:rounded-2xl border text-left flex flex-col justify-between transition-all cursor-pointer shadow-2xs min-h-[72px] sm:min-h-[82px] min-w-0 ${
             subTab === 'sessions'
               ? 'bg-amber-500 text-slate-950 border-amber-400 font-black shadow-md ring-2 ring-amber-400/40'
@@ -1445,7 +1455,7 @@ nt-black ${
         >
           <div className="flex items-center justify-between w-full">
             <Activity className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'sessions' ? 'text-slate-950' : 'text-emerald-600'}`} />
-            <span className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
+            <span data-theme-crm-stat-count className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
               subTab === 'sessions' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
             }`}>
               Active
