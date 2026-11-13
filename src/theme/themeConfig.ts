@@ -270,7 +270,7 @@ export function isValidThemeConfig(value:unknown):value is ThemeConfig{return va
 
 export function applyThemeOverride(base:ThemeConfig,override?:ThemeScopeOverride):ThemeConfig {
   if(!override||override.inherit)return base;
-  const preset=override.presetId ? (base.presetLibrary?.[override.presetId] || THEME_PRESETS.find(item=>item.presetId===override.presetId)) : undefined;
+  const preset=override.presetId ? (THEME_PRESETS.find(item=>item.presetId===override.presetId) || base.presetLibrary?.[override.presetId]) : undefined;
   const source=preset ? {...base,...preset} : base;
   const surfaces=source.surfaces.map((surface,index)=>({...surface,...(override.surfaces?.[index]||{})})) as ThemeConfig['surfaces'];
   return {...source,canvas:{...source.canvas,...override.canvas},surfaces,colors:{...source.colors,...override.colors},scopeOverrides:base.scopeOverrides,presetLibrary:base.presetLibrary};
