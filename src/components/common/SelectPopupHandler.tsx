@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 
 interface SelectOption {
   value: string;
@@ -8,11 +9,22 @@ interface SelectOption {
   group?: string;
 }
 
+interface SelectMenuAnchor {
+  top: number;
+  left: number;
+  width: number;
+  maxHeight: number;
+}
+
 export function SelectPopupHandler() {
   const [activeSelect, setActiveSelect] = useState<HTMLSelectElement | null>(null);
   const [options, setOptions] = useState<SelectOption[]>([]);
   const [selectedValue, setSelectedValue] = useState<string>('');
   const [isOpen, setIsOpen] = useState(false);
+  const [anchor, setAnchor] = useState<SelectMenuAnchor>({ top: 0, left: 0, width: 0, maxHeight: 0 });
+  const isOpenRef = useRef(false);
+  const activeSelectRef = useRef<HTMLSelectElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let activePointer: {
@@ -27,18 +39,17 @@ export function SelectPopupHandler() {
       time: number;
     } | null = null;
 
+    function isMenuTarget(target: EventTarget | null): boolean {
+      return target instanceof Element && Boolean(target.closest('[data-select-popup-menu]'));
+    }
+
     function findSelectAtPoint(x: number, y: number): HTMLSelectElement | null {
       const hit = document.elementFromPoint(x, y);
-      if (!(hit instanceof Element)) return null;
-
-      // Never interpret taps inside the themed picker as taps on a select
-      // behind its fixed overlay.
-      if (hit.closest('[aria-label="Select option picker"]')) return null;
-
+      if (!(hit instanceof Element) || hit.closest('[data-select-popup-menu]')) return null;
       if (hit instanceof HTMLSelectElement) return hit;
 
-      // The native select is pointer-transparent so the page can still scroll.
-      // Resolve its visible wrapper from the actual topmost hit-test result.
+      // The select itself is pointer-transparent so browser page panning stays
+      // available. Resolve the actual select whose visible wrapper was hit.
       let element: Element | null = hit;
       while (element && element !== document.documentElement) {
         for (const child of Array.from(element.children)) {
@@ -51,8 +62,54 @@ export function SelectPopupHandler() {
       return null;
     }
 
+    function findSelectFromTarget(target: EventTarget | null): HTMLSelectElement | null {
+      let element = target instanceof Element ? target : null;
+      if (element instanceof HTMLSelectElement) return element;
+      const label = element?.closest('label');
+      if (label instanceof HTMLLabelElement && label.control instanceof HTMLSelectElement) return label.control;
+
+      while (element && element !== document.documentElement) {
+        for (const child of Array.from(element.children)) {
+          if (child instanceof HTMLSelectElement) return child;
+        }
+        element = element.parentElement;
+      }
+      return null;
+    }
+
+    function measureSelect(select: HTMLSelectElement): SelectMenuAnchor | null {
+      if (!select.isConnected) return null;
+      const rect = select.getBoundingClientRect();
+      const viewportWidth = document.documentElement.clientWidth;
+      const viewportHeight = window.innerHeight;
+      if (rect.bottom < 0 || rect.top > viewportHeight || rect.right < 0 || rect.left > viewportWidth) return null;
+
+      const gutter = 8;
+      const gap = 4;
+      const width = Math.max(120, Math.min(rect.width, viewportWidth - gutter * 2));
+      const left = Math.max(gutter, Math.min(rect.left, viewportWidth - width - gutter));
+      const below = Math.max(0, viewportHeight - rect.bottom - gap - gutter);
+      const above = Math.max(0, rect.top - gap - gutter);
+      const openAbove = below < 160 && above > below;
+      const available = openAbove ? above : below;
+      const maxHeight = Math.max(60, Math.min(320, available, viewportHeight - gutter * 2));
+      const requestedTop = openAbove ? rect.top - gap - maxHeight : rect.bottom + gap;
+      const top = Math.max(gutter, Math.min(requestedTop, viewportHeight - maxHeight - gutter));
+
+      return { top, left, width, maxHeight };
+    }
+
+    function closeMenu() {
+      isOpenRef.current = false;
+      activeSelectRef.current = null;
+      setIsOpen(false);
+      setActiveSelect(null);
+    }
+
     function openSelect(select: HTMLSelectElement) {
       if (select.disabled || !select.isConnected) return;
+      const nextAnchor = measureSelect(select);
+      if (!nextAnchor) return;
 
       const extracted: SelectOption[] = [];
       Array.from(select.children).forEach(child => {
@@ -81,15 +138,27 @@ export function SelectPopupHandler() {
         }
       });
 
+      activeSelectRef.current = select;
+      isOpenRef.current = true;
       setActiveSelect(select);
       setOptions(extracted);
       setSelectedValue(select.value);
+      setAnchor(nextAnchor);
       setIsOpen(true);
     }
 
     function handlePointerDown(e: PointerEvent) {
       if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      if (isMenuTarget(e.target)) return;
+
       const select = findSelectAtPoint(e.clientX, e.clientY);
+      if (isOpenRef.current) {
+        if (!select || select === activeSelectRef.current) {
+          closeMenu();
+          return;
+        }
+        closeMenu();
+      }
       if (!select || select.disabled) return;
 
       activePointer = {
@@ -99,10 +168,6 @@ export function SelectPopupHandler() {
         startY: e.clientY,
         moved: false
       };
-
-      // Do not cancel or capture pointerdown: touch-action: pan-y must let the
-      // browser start native page scrolling. The select itself is pointer-
-      // transparent, so this cannot invoke Android's native picker.
     }
 
     function handlePointerMove(e: PointerEvent) {
@@ -113,10 +178,21 @@ export function SelectPopupHandler() {
     }
 
     function handleScroll() {
-      // Scroll can begin with little pointer movement (for example, a slow
-      // finger drag). Any scroll during the active gesture means it is a pan,
-      // never a request to open the select menu.
       if (activePointer) activePointer.moved = true;
+      const select = activeSelectRef.current;
+      if (isOpenRef.current && select) {
+        const nextAnchor = measureSelect(select);
+        if (nextAnchor) setAnchor(nextAnchor);
+        else closeMenu();
+      }
+    }
+
+    function handleResize() {
+      const select = activeSelectRef.current;
+      if (!isOpenRef.current || !select) return;
+      const nextAnchor = measureSelect(select);
+      if (nextAnchor) setAnchor(nextAnchor);
+      else closeMenu();
     }
 
     function handlePointerUp(e: PointerEvent) {
@@ -130,8 +206,6 @@ export function SelectPopupHandler() {
       const releasedOnSameSelect = findSelectAtPoint(e.clientX, e.clientY) === gesture.select;
       lastGesture = { select: gesture.select, time: Date.now() };
 
-      // Only a short, stationary tap that ends on the same control opens the
-      // custom picker. Scrolls, drags, and taps that leave the control do not.
       if (moved || !releasedOnSameSelect) return;
 
       e.preventDefault();
@@ -147,10 +221,10 @@ export function SelectPopupHandler() {
     }
 
     function handleClick(e: MouseEvent) {
-      const select = findSelectAtPoint(e.clientX, e.clientY);
+      if (isMenuTarget(e.target)) return;
+      const select = findSelectAtPoint(e.clientX, e.clientY) || (e.detail === 0 ? findSelectFromTarget(e.target) : null);
       if (!select || select.disabled) return;
 
-      // Suppress label/native activation following our pointer gesture.
       if (lastGesture && lastGesture.select === select && Date.now() - lastGesture.time < 700) {
         e.preventDefault();
         e.stopPropagation();
@@ -168,9 +242,14 @@ export function SelectPopupHandler() {
 
     function handleKeyDown(e: KeyboardEvent) {
       const target = e.target as Element | null;
-      const select = target instanceof HTMLSelectElement
-        ? target
-        : target?.closest('select') || null;
+      if (e.key === 'Escape' && isOpenRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeMenu();
+        return;
+      }
+
+      const select = target instanceof HTMLSelectElement ? target : target?.closest('select') || null;
       if (!select || select.disabled || !['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
 
       e.preventDefault();
@@ -181,6 +260,7 @@ export function SelectPopupHandler() {
     document.addEventListener('pointerdown', handlePointerDown, true);
     document.addEventListener('pointermove', handlePointerMove, true);
     document.addEventListener('scroll', handleScroll, true);
+    window.addEventListener('resize', handleResize);
     document.addEventListener('pointerup', handlePointerUp, true);
     document.addEventListener('pointercancel', handlePointerCancel, true);
     document.addEventListener('click', handleClick, true);
@@ -189,6 +269,7 @@ export function SelectPopupHandler() {
       document.removeEventListener('pointerdown', handlePointerDown, true);
       document.removeEventListener('pointermove', handlePointerMove, true);
       document.removeEventListener('scroll', handleScroll, true);
+      window.removeEventListener('resize', handleResize);
       document.removeEventListener('pointerup', handlePointerUp, true);
       document.removeEventListener('pointercancel', handlePointerCancel, true);
       document.removeEventListener('click', handleClick, true);
@@ -196,39 +277,48 @@ export function SelectPopupHandler() {
     };
   }, []);
 
-  if (!isOpen) return null;
-
   function handleSelect(val: string) {
-    if (activeSelect) {
-      activeSelect.value = val;
-      activeSelect.dispatchEvent(new Event('change', { bubbles: true }));
-      activeSelect.dispatchEvent(new Event('input', { bubbles: true }));
+    const select = activeSelectRef.current || activeSelect;
+    if (select) {
+      // Bypass React's value tracker so controlled selects observe the change.
+      const valueSetter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
+      if (valueSetter) valueSetter.call(select, val);
+      else select.value = val;
+      select.dispatchEvent(new Event('input', { bubbles: true }));
+      select.dispatchEvent(new Event('change', { bubbles: true }));
     }
+    isOpenRef.current = false;
+    activeSelectRef.current = null;
     setIsOpen(false);
+    setActiveSelect(null);
   }
 
-  return (
-    <div className="fixed inset-0 z-[250] flex items-center justify-center bg-black/70 p-4 backdrop-blur-md animate-in fade-in duration-200" role="dialog" aria-modal="true" aria-label="Select option picker">
-      <div className="w-full max-w-sm max-h-[80vh] overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl space-y-3 text-slate-900 border border-slate-200">
-        <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-          <h3 className="text-base font-black text-slate-900">Select Option</h3>
-          <button type="button" onClick={() => setIsOpen(false)} className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700 hover:bg-slate-200">Close</button>
-        </div>
-        <div className="space-y-1">
-          {options.map((opt, idx) => (
-            <button
-              key={idx}
-              type="button"
-              disabled={opt.disabled}
-              onClick={() => handleSelect(opt.value)}
-              className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-bold transition-all ${opt.value === selectedValue ? 'bg-blue-600 text-white shadow-md' : 'bg-slate-50 text-slate-800 hover:bg-blue-50 hover:text-blue-900'} ${opt.disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
-            >
-              {opt.group && <span className="block text-[10px] uppercase tracking-wider text-slate-400 font-extrabold mb-0.5">{opt.group}</span>}
-              <span>{opt.label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
+  if (!isOpen || !activeSelect) return null;
+
+  return createPortal(
+    <div
+      ref={menuRef}
+      data-select-popup-menu
+      role="listbox"
+      aria-label="Dropdown options"
+      className="select-picker-menu fixed z-[9999] overflow-y-auto rounded-lg border p-1 shadow-xl"
+      style={{ top: anchor.top, left: anchor.left, width: anchor.width, maxHeight: anchor.maxHeight }}
+    >
+      {options.map((opt, idx) => (
+        <button
+          key={idx}
+          type="button"
+          role="option"
+          aria-selected={opt.value === selectedValue}
+          disabled={opt.disabled}
+          onClick={() => handleSelect(opt.value)}
+          className={`select-picker-option block w-full rounded-md px-3 py-2 text-left text-sm transition-colors ${opt.value === selectedValue ? 'is-selected' : ''} ${opt.disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+        >
+          {opt.group && <span className="mb-0.5 block text-[10px] font-extrabold uppercase tracking-wider opacity-70">{opt.group}</span>}
+          <span>{opt.label}</span>
+        </button>
+      ))}
+    </div>,
+    document.body
   );
 }

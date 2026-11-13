@@ -3785,3 +3785,23 @@ html[data-theme-preset] #root [aria-label="Select option picker"] button[class~=
   -webkit-text-fill-color: #000000 !important;
   text-shadow: none !important;
 }
+
+
+/* App-wide select options open as an anchored list directly below the control. */
+.select-picker-menu {
+  box-sizing: border-box;
+  background: var(--theme-input, #fff);
+  color: var(--theme-input-text, #172033);
+  border-color: var(--theme-input-border, #cbd5e1);
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.select-picker-option { color: var(--theme-input-text, #172033); }
+.select-picker-option:not(.is-selected):hover,
+.select-picker-option:not(.is-selected):focus-visible {
+  background: color-mix(in srgb, var(--theme-button-menu, #2563eb) 14%, var(--theme-input, #fff));
+}
+.select-picker-option.is-selected {
+  background: var(--theme-button-menu, #2563eb);
+  color: var(--theme-button-menu-text, #fff);
+}
