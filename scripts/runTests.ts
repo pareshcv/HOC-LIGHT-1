@@ -1801,8 +1801,10 @@ tests.push({
 tests.push({
   name: 'global theme presets are versioned, readable, and safely fall back',
   run: () => {
-    assert.equal(THEME_PRESETS.length, 39);
-    assert.deepEqual(THEME_PRESETS.map(theme => theme.name), ['White & Grey Master', 'White & Black Executive', 'White & Sky Blue Master', 'White & Navy Blue Executive', 'White & Royal Blue Master', 'Black & Gold Executive', 'Black Gold Master', 'Black Sapphire (Vista)', 'Classic White (Vista)', 'Aero Blue (Vista)', 'Amethyst White (Vista)', 'Silver Aero (Vista)', 'Black Amethyst (Vista)', 'Black Emerald (Vista)', 'Black Glass (Vista)', 'Black Gold Glass (Vista)', 'Black Blue Glass (Vista)', 'Black Emerald Glass (Vista)', 'Black Amethyst Glass (Vista)', 'White Blue Glass (Vista)', 'White Green Glass (Vista)', 'White Gold Glass (Vista)', 'White Amethyst Glass (Vista)', 'White Rose Glass (Vista)', 'Smoked Grey & Cyan Glass (Vista)', 'Smoked Grey & Gold Glass (Vista)', 'Smoked Grey & Emerald Glass (Vista)', 'White & Grey Crystal Glass (Vista)', 'Off-White & Warm Grey Glass (Vista)', 'Light Silver Grey Glass (Vista)', 'Dark Gunmetal Grey Glass (Vista)', 'Smoked Slate & White-Edge Glass (Vista)', 'Vista Liquid Crystal Glass', 'Vista Liquid Silver Glass', 'Vista Liquid Frost Blue Glass', 'Vista Liquid Pearl Glass', 'Vista Liquid Slate Glass', 'Vista Liquid Champagne Glass', 'Vista Liquid Azure Glass']);
+    assert.equal(THEME_PRESETS.length, 15);
+    assert.deepEqual(THEME_PRESETS.map(theme => theme.name), ["Steel Grey Glass", "Royal Blue Glass", "Black Gold Glass", "Sapphire Liquid Glass", "Amethyst Liquid Glass", "Emerald Liquid Glass", "Silver Crystal Glass", "Silver Mist Glass", "Gunmetal Blue Glass", "Smoked Slate Edge Glass", "Champagne Liquid Glass", "Slate Liquid Glass", "Pearl Liquid Glass", "Silver Liquid Glass", "Crystal Liquid Glass"]);
+    assert(THEME_PRESETS.every(theme => /glass/i.test(theme.name)), 'every shipped preset must use a Glass name');
+    assert(THEME_PRESETS.every(theme => !/vista/i.test(theme.name)), 'Vista must not appear in shipped preset names');
     assert.deepEqual(THEME_PRESETS.filter(theme => !isValidThemeConfig(theme)).map(theme => theme.name), [], 'shipped presets failing validation');
     assert(THEME_PRESETS.every(hasThemeAaContrast), 'all shipped presets must meet WCAG AA contrast');
     for (const theme of THEME_PRESETS) {
