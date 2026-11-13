@@ -28,6 +28,23 @@ export function SelectPopupHandler() {
       time: number;
     } | null = null;
 
+    function findSelect(target: EventTarget | null, x: number, y: number): HTMLSelectElement | null {
+      let element = target instanceof Element ? target : null;
+      if (element instanceof HTMLSelectElement) return element;
+
+      // Active selects ignore pointer hits, so walk the actual event path and
+      // find a select that is a direct child of one of its wrapper elements.
+      while (element && element !== document.documentElement) {
+        for (const child of Array.from(element.children)) {
+          if (!(child instanceof HTMLSelectElement)) continue;
+          const rect = child.getBoundingClientRect();
+          if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return child;
+        }
+        element = element.parentElement;
+      }
+      return null;
+    }
+
     function openSelect(select: HTMLSelectElement) {
       if (select.disabled) return;
 
@@ -65,11 +82,9 @@ export function SelectPopupHandler() {
     }
 
     function handlePointerDown(e: PointerEvent) {
-      const target = e.target as HTMLElement;
-      const select = target.closest('select');
+      const select = findSelect(e.target, e.clientX, e.clientY);
       if (!select || select.disabled) return;
 
-      // Record the gesture; touch-action: pan-y preserves vertical page scrolling.
       activePointer = {
         id: e.pointerId,
         select,
@@ -77,8 +92,8 @@ export function SelectPopupHandler() {
         startY: e.clientY,
         moved: false
       };
-      // Cancel the native select activation before Android launches its picker.
-      // touch-action: pan-y still allows vertical drags to scroll the page.
+      // Suppress native select activation at the source. Vertical drags remain
+      // available because the wrapper explicitly allows pan-y touch gestures.
       e.preventDefault();
       e.stopPropagation();
     }
@@ -98,8 +113,6 @@ export function SelectPopupHandler() {
 
       if (gesture.moved) return;
 
-      // Suppress the select's native picker only after a stationary tap is
-      // confirmed; scrolling gestures never open the website picker.
       e.preventDefault();
       e.stopPropagation();
       openSelect(gesture.select);
@@ -112,8 +125,7 @@ export function SelectPopupHandler() {
     }
 
     function handleClick(e: MouseEvent) {
-      const target = e.target as HTMLElement;
-      const select = target.closest('select');
+      const select = findSelect(e.target, e.clientX, e.clientY);
       if (!select || select.disabled) return;
 
       if (lastGesture && lastGesture.select === select && Date.now() - lastGesture.time < 1000) {
@@ -132,8 +144,10 @@ export function SelectPopupHandler() {
     }
 
     function handleKeyDown(e: KeyboardEvent) {
-      const target = e.target as HTMLElement;
-      const select = target.closest('select');
+      const target = e.target as Element | null;
+      const select = target instanceof HTMLSelectElement
+        ? target
+        : target?.closest('select') || null;
       if (!select || select.disabled || !['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
 
       e.preventDefault();
