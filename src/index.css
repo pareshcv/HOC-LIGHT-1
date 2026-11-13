@@ -3867,6 +3867,11 @@ html[data-theme-preset^="vista-"] #root .select-picker-option:not(.is-selected) 
 }
 
 /* Pipeline tabs use flat fills so no shadow or gradient bar remains behind the square stages. */
+html[data-theme-preset^="vista-"] #root :is(div, section):has(> button[role="tab"][data-theme-surface-level]) {
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
 html[data-theme-preset^="vista-"] #root button[role="tab"][data-theme-surface-level] {
   background-image: none !important;
   box-shadow: none !important;
