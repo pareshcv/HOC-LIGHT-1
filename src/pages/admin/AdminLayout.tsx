@@ -113,7 +113,8 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             aria-label="Toggle Navigation Menu"
             aria-expanded={mobileMenuOpen}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white"
+            className="shrink-0 rounded-full transition-colors cursor-pointer"
+            data-shared-header-menu="true"
           >
             {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </button>
