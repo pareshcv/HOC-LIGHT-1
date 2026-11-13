@@ -4336,3 +4336,92 @@ html[data-theme-preset] #root [data-startup-scene-image] {
 #root [data-brand-logo-panel] :is(img, svg) {
   object-fit: contain;
 }
+
+
+/* One dropdown visual: its outer shell and selected value share the same highlighted fill. */
+html[data-theme-preset] #root :is(label, div):has(> select),
+html[data-theme-preset] #root [data-order-filter-row] > div:has(select),
+html[data-theme-preset] #root [data-order-sort-control]:has(select),
+html[data-theme-preset] #root [data-accounting-sort-control]:has(select) {
+  background-color: color-mix(in srgb, var(--theme-surface-2, var(--theme-input, #fff)) 80%, var(--theme-accent, #334155) 20%) !important;
+  border: 1px solid var(--theme-input-border, var(--theme-surface-border-2, #718096)) !important;
+  border-radius: 0.75rem !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] #root :is(label, div):has(> select) > select,
+html[data-theme-preset] #root [data-order-filter-row] > div:has(select) select,
+html[data-theme-preset] #root [data-order-sort-control]:has(select) select,
+html[data-theme-preset] #root [data-accounting-sort-control]:has(select) select {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  border-radius: 0.625rem !important;
+  box-shadow: none !important;
+}
+
+/* Keep public and portal brand panels identical and lock the install icon to white. */
+#root [data-brand-header-row] {
+  box-sizing: border-box;
+  height: 64px !important;
+  min-height: 64px !important;
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+}
+#root [data-brand-logo-panel] {
+  box-sizing: border-box;
+  height: 52px !important;
+  min-height: 52px !important;
+  padding: 4px 10px !important;
+  gap: 8px !important;
+}
+#root [data-brand-logo-panel] :is(img, svg) {
+  height: 38px !important;
+  max-height: 38px !important;
+  max-width: 112px !important;
+  width: auto !important;
+  object-fit: contain !important;
+}
+#root [data-brand-logo-tile],
+#root [data-theme-pwa-icon] {
+  background: #fff !important;
+  color: #111827 !important;
+  border-color: #cbd5e1 !important;
+  border-radius: 0.75rem !important;
+}
+
+/* Admin quick controls inherit the active theme instead of a fixed navy strip. */
+html[data-theme-preset] #root [data-vista-quick-controls] {
+  background: var(--theme-surface-2, var(--theme-canvas, #e2e8f0)) !important;
+  color: var(--theme-surface-text-2, var(--theme-page-text, #172033)) !important;
+  border-color: var(--theme-surface-border-2, var(--theme-border, #64748b)) !important;
+}
+html[data-theme-preset] #root [data-vista-quick-controls] [data-vista-quick-surface] {
+  background: var(--theme-surface-3, var(--theme-surface-2, #e2e8f0)) !important;
+  color: var(--theme-surface-text-3, var(--theme-page-text, #172033)) !important;
+  border-color: var(--theme-surface-border-3, var(--theme-border, #64748b)) !important;
+}
+html[data-theme-preset] #root [data-vista-quick-controls] :is(h1, label, span, p, small) {
+  color: var(--theme-surface-text-2, var(--theme-page-text, #172033)) !important;
+}
+html[data-theme-preset] #root [data-vista-quick-controls] [data-vista-quick-surface] :is(label, span) {
+  color: var(--theme-surface-text-3, var(--theme-page-text, #172033)) !important;
+}
+html[data-theme-preset] #root [data-vista-quick-controls] input:not([type="checkbox"]) {
+  background: var(--theme-input, #fff) !important;
+  color: var(--theme-input-text, #172033) !important;
+  border: 1px solid var(--theme-input-border, #718096) !important;
+}
+html[data-theme-preset] #root [data-vista-quick-controls] [data-vista-quick-action="utility"] {
+  background: var(--theme-button, #334155) !important;
+  color: var(--theme-button-text, #fff) !important;
+  border-color: var(--theme-button, #334155) !important;
+}
+html[data-theme-preset] #root [data-vista-quick-controls] [data-vista-quick-action="inactivate"] {
+  background: var(--theme-button-danger, #b42318) !important;
+  color: var(--theme-button-danger-text, #fff) !important;
+  border-color: var(--theme-button-danger, #b42318) !important;
+}
+html[data-theme-preset] #root [data-vista-quick-controls] [data-vista-quick-action="activate"] {
+  background: var(--theme-button-success, #18794e) !important;
+  color: var(--theme-button-success-text, #fff) !important;
+  border-color: var(--theme-button-success, #18794e) !important;
+}
