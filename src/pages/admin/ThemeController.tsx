@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, ChevronDown, Save, Trash2 } from 'lucide-react';
+import { Check, Save, Trash2 } from 'lucide-react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { useThemeController } from '../../theme/ThemeProvider';
-import { DEFAULT_THEME_CONFIG, ensureTextContrast, hasThemeAaContrast, isValidThemeConfig, normalizeThemeConfig, readableTextColor, THEME_PRESETS, THEME_SCOPES, ThemeConfig, ThemePresetSnapshot, ThemeScopeId } from '../../theme/themeConfig';
+import { DEFAULT_THEME_CONFIG, ensureTextContrast, isValidThemeConfig, normalizeThemeConfig, readableTextColor, THEME_PRESETS, THEME_SCOPES, ThemeConfig, ThemePresetSnapshot, ThemeScopeId } from '../../theme/themeConfig';
 
 type CategoryId = 'executive' | 'jewel' | 'silver-slate' | 'soft-crystal';
 const CUSTOMIZE = '__customize_theme__';
