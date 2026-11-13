@@ -115,8 +115,9 @@
     <script>
       try {
         const settings = JSON.parse(localStorage.getItem('hoc_settings') || '{}');
+        const logoSettings = { lactoLogoUrl: settings.lactoLogoUrl, hocLogoUrl: settings.hocLogoUrl };
         const image = document.getElementById('hoc-startup-refresh-hoc-logo');
-        if (image && typeof settings.hocLogoUrl === 'string' && settings.hocLogoUrl.trim()) image.src = settings.hocLogoUrl;
+        if (image && typeof logoSettings.hocLogoUrl === 'string' && logoSettings.hocLogoUrl.trim()) image.src = logoSettings.hocLogoUrl;
         if (image) image.addEventListener('error', () => { image.src = '/logos/hoc-light.jpg'; }, { once: true });
       } catch {}
     </script>
