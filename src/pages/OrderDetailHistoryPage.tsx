@@ -448,7 +448,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               {/* 4. Close Button */}
               <button
                 onClick={onBack}
-                className="p-2 sm:p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 transition-all cursor-pointer shrink-0 border border-slate-200 shadow-2xs ml-1"
+                className="p-2 sm:p-2.5 rounded-xl transition-all cursor-pointer shrink-0 shadow-2xs ml-1"
+                data-order-detail-action="close"
                 title="Close and return"
               >
                 <X className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -524,8 +525,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   <span>HOLD</span>
                 </span>
               ) : (
-                <span className="w-full px-1.5 sm:px-3 py-1.5 rounded-lg text-[10px] sm:text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center justify-center gap-1 shadow-2xs whitespace-nowrap">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span data-order-detail-action="active" className="w-full px-1.5 sm:px-3 py-1.5 rounded-lg text-[10px] sm:text-xs font-bold flex items-center justify-center gap-1 shadow-2xs whitespace-nowrap">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                   <span>ACTIVE</span>
                 </span>
               )}
@@ -581,6 +582,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               <button
                 type="button"
                 onClick={() => setIsCancelModalOpen(true)}
+                data-order-detail-action="cancel"
                 disabled={!canHoldOrCancel || isCancelled || isPackingOrDispatchStage}
                 className={`w-full px-1.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold rounded-lg shadow-2xs transition-all flex items-center justify-center gap-1 whitespace-nowrap ${
                   !canHoldOrCancel || isPackingOrDispatchStage || isCancelled
@@ -717,8 +719,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                     <span>HOLD</span>
                   </span>
                 ) : (
-                  <span className="px-3 py-1.5 h-8 rounded-lg text-[11px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center justify-center gap-1.5 shadow-2xs whitespace-nowrap">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span data-order-detail-action="active" className="px-3 py-1.5 h-8 rounded-lg text-[11px] font-black flex items-center justify-center gap-1.5 shadow-2xs whitespace-nowrap">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                     <span>ACTIVE</span>
                   </span>
                 )}
@@ -770,6 +772,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 {/* Cancel Order Button */}
                 <button
                   onClick={() => setIsCancelModalOpen(true)}
+                  data-order-detail-action="cancel"
                   disabled={!canHoldOrCancel || isCancelled || isPackingOrDispatchStage}
                   className={`px-3 py-1.5 h-8 text-[11px] font-black rounded-lg shadow-2xs border transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
                     !canHoldOrCancel || isPackingOrDispatchStage || isCancelled
@@ -802,7 +805,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               {/* 8. Close Button (Last right corner) */}
               <button
                 onClick={onBack}
-                className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 transition-all cursor-pointer shrink-0 border border-slate-200 shadow-2xs flex items-center justify-center h-9 w-9"
+                className="p-2 rounded-xl transition-all cursor-pointer shrink-0 shadow-2xs flex items-center justify-center h-9 w-9"
+                data-order-detail-action="close"
                 title="Close and return"
               >
                 <X className="w-5 h-5" />
