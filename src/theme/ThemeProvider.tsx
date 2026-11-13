@@ -23,7 +23,114 @@ const shadowFor = (surface: ThemeConfig['surfaces'][number]) => {
   return `0 ${Math.max(1, surface.shadow)}px ${surface.shadow * 4}px ${rgba(surface.shadowColor, alpha)}`;
 };
 
+function lightenLiquidGlassTheme(theme: ThemeConfig): ThemeConfig {
+  if (!theme.presetId.startsWith('vista-liquid-')) return theme;
+
+  // Blend liquid-glass colors halfway toward white while preserving their hues.
+  const lighten = (color: string, amount = 0.5) => {
+    if (!/^#[0-9a-fA-F]{6}$/.test(color)) return color;
+    return '#' + [1, 3, 5].map(index => Math.round(
+      parseInt(color.slice(index, index + 2), 16) * (1 - amount) + 255 * amount
+    ).toString(16).padStart(2, '0')).join('');
+  };
+  const colors = theme.colors;
+  const button = lighten(colors.button);
+  const buttonSecondary = lighten(colors.buttonSecondary);
+  const buttonMenu = lighten(colors.buttonMenu);
+  const buttonSignIn = lighten(colors.buttonSignIn);
+  const navigation = lighten(colors.navigation);
+  const navigationActive = lighten(colors.navigationActive);
+  const input = lighten(colors.input);
+  const table = lighten(colors.table);
+  const tableAlt = lighten(colors.tableAlt);
+  const semantic = getThemeSemanticTokens(theme);
+  const lightenSemanticColor = (token: ThemeSemanticColor): ThemeSemanticColor => {
+    const background = lighten(token.background);
+    return {
+      background,
+      foreground: ensureTextContrast(token.foreground, background),
+      border: lighten(token.border, 0.22),
+    };
+  };
+  const semanticTokens = {
+    metrics: Object.fromEntries(Object.entries(semantic.metrics).map(([key, token]) => [key, lightenSemanticColor(token)])) as typeof semantic.metrics,
+    editedOrders: Object.fromEntries(Object.entries(semantic.editedOrders).map(([key, token]) => [key, lightenSemanticColor(token)])) as typeof semantic.editedOrders,
+    urgency: Object.fromEntries(Object.entries(semantic.urgency).map(([key, token]) => [key, lightenSemanticColor(token)])) as typeof semantic.urgency,
+  };
+
+  return {
+    ...theme,
+    canvas: {
+      ...theme.canvas,
+      color: lighten(theme.canvas.color),
+      gradientTo: lighten(theme.canvas.gradientTo),
+      ambienceColor: lighten(theme.canvas.ambienceColor),
+    },
+    surfaces: theme.surfaces.map(surface => {
+      const background = lighten(surface.background);
+      return {
+        ...surface,
+        background,
+        textColor: ensureTextContrast(surface.textColor, background),
+        ambienceColor: lighten(surface.ambienceColor),
+        borderColor: lighten(surface.borderColor, 0.22),
+        shadowColor: lighten(surface.shadowColor),
+        shadowOpacity: surface.shadowOpacity * 0.55,
+      };
+    }) as ThemeConfig['surfaces'],
+    colors: {
+      ...colors,
+      accent: lighten(colors.accent),
+      button,
+      buttonText: ensureTextContrast(colors.buttonText, button),
+      buttonHover: lighten(colors.buttonHover),
+      buttonSecondary,
+      buttonSecondaryText: ensureTextContrast(colors.buttonSecondaryText, buttonSecondary),
+      buttonSecondaryBorder: lighten(colors.buttonSecondaryBorder, 0.22),
+      buttonSecondaryHover: lighten(colors.buttonSecondaryHover),
+      buttonMenu,
+      buttonMenuText: ensureTextContrast(colors.buttonMenuText, buttonMenu),
+      buttonMenuHover: lighten(colors.buttonMenuHover),
+      buttonSignIn,
+      buttonSignInText: ensureTextContrast(colors.buttonSignInText, buttonSignIn),
+      buttonSignInHover: lighten(colors.buttonSignInHover),
+      buttonLogout: lighten(colors.buttonLogout),
+      buttonLogoutText: ensureTextContrast(colors.buttonLogoutText, lighten(colors.buttonLogout)),
+      buttonLogoutHover: lighten(colors.buttonLogoutHover),
+      buttonDelete: lighten(colors.buttonDelete),
+      buttonDeleteText: ensureTextContrast(colors.buttonDeleteText, lighten(colors.buttonDelete)),
+      buttonDeleteHover: lighten(colors.buttonDeleteHover),
+      buttonSuccess: lighten(colors.buttonSuccess),
+      buttonSuccessText: ensureTextContrast(colors.buttonSuccessText, lighten(colors.buttonSuccess)),
+      buttonSuccessHover: lighten(colors.buttonSuccessHover),
+      buttonWarning: lighten(colors.buttonWarning),
+      buttonWarningText: ensureTextContrast(colors.buttonWarningText, lighten(colors.buttonWarning)),
+      buttonWarningHover: lighten(colors.buttonWarningHover),
+      buttonDanger: lighten(colors.buttonDanger),
+      buttonDangerText: ensureTextContrast(colors.buttonDangerText, lighten(colors.buttonDanger)),
+      buttonDangerHover: lighten(colors.buttonDangerHover),
+      buttonInfo: lighten(colors.buttonInfo),
+      buttonInfoText: ensureTextContrast(colors.buttonInfoText, lighten(colors.buttonInfo)),
+      buttonInfoHover: lighten(colors.buttonInfoHover),
+      input,
+      inputText: ensureTextContrast(colors.inputText, input),
+      inputBorder: lighten(colors.inputBorder, 0.22),
+      navigation,
+      navigationText: ensureTextContrast(colors.navigationText, navigation),
+      navigationActive,
+      navigationActiveText: ensureTextContrast(colors.navigationActiveText, navigationActive),
+      overlay: lighten(colors.overlay),
+      overlayText: ensureTextContrast(colors.overlayText, lighten(colors.overlay)),
+      table,
+      tableAlt,
+      tableText: ensureTextContrast(colors.tableText, table),
+    },
+    semanticTokens,
+  };
+}
+
 export function cssThemeValues(theme: ThemeConfig): Record<string, string> {
+  theme = lightenLiquidGlassTheme(theme);
   const canvas = theme.canvas.mode === 'gradient'
     ? `linear-gradient(${theme.canvas.angle}deg, ${theme.canvas.color}, ${theme.canvas.gradientTo})`
     : theme.canvas.color;
