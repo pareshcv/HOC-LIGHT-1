@@ -304,7 +304,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
   return (
     <div id="universal-order-search-page" className={`bg-slate-100 flex flex-col font-sans overflow-x-clip ${staffRole ? "min-h-0 pb-0" : "min-h-screen pb-16"}`}>
       {/* Top Header Navigation Bar */}
-      <header data-theme-navigation className="bg-slate-950 text-white border-b border-slate-800 sticky z-30 px-1.5 sm:px-6 py-3" style={{ top: stickyHeaderOffset }}>
+      <header data-theme-navigation data-universal-search-toolbar className="bg-slate-950 text-white border-b border-slate-800 sticky z-30 px-1.5 sm:px-6 py-1.5" style={{ top: stickyHeaderOffset }}>
         <div className="w-full flex items-center justify-between gap-3">
           
           {/* Left: Back Button & Title */}
@@ -326,7 +326,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
               </div>
               <div>
                 <h1 data-theme-foreground="navigation" className="text-sm sm:text-base font-black text-white flex items-center gap-1.5">
-                  <Search className="w-4 h-4 text-amber-400" />
+                  <Search data-universal-search-icon className="w-4 h-4 shrink-0" />
                   Universal Order Search
                 </h1>
                 <p data-theme-foreground="navigation" className="text-[10px] hidden sm:block opacity-80">
