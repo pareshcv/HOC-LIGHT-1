@@ -4503,14 +4503,14 @@ html[data-theme-preset] #root [data-accounting-sort-control]:has(select) {
 }
 
 
-/* Compact, consistently aligned public/admin brand headers. */
+/* Shared, compact HOC/Lacto header logo panel used by public and admin headers. */
 #root [data-brand-header-row] {
   box-sizing: border-box;
   height: 54px !important;
   min-height: 54px !important;
   padding: 4px 12px !important;
 }
-#root [data-brand-logo-panel] {
+#root [data-brand-logo-panel].brand-header-logo-panel {
   box-sizing: border-box;
   width: clamp(152px, 40vw, 210px) !important;
   min-width: 0 !important;
@@ -4521,12 +4521,22 @@ html[data-theme-preset] #root [data-accounting-sort-control]:has(select) {
   justify-content: center !important;
   border-radius: 11px !important;
 }
-#root [data-brand-logo-panel] :is(img, svg) {
-  height: 28px !important;
-  max-height: 28px !important;
-  max-width: 64px !important;
+#root [data-brand-logo-panel].brand-header-logo-panel :is(img, svg) {
+  height: 20px !important;
+  max-height: 20px !important;
+  max-width: 112px !important;
   width: auto !important;
   object-fit: contain !important;
+}
+#root [data-brand-logo-panel].brand-header-logo-panel.brand-header-logo-panel--sidebar {
+  width: calc(100% - 4px) !important;
+  max-width: 100% !important;
+}
+#root .brand-header-logo-divider {
+  height: 28px !important;
+  width: 1px !important;
+  flex: 0 0 1px !important;
+  background: #000 !important;
 }
 
 /* Admin quick controls span the full available display width with compact, themed surfaces. */
