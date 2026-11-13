@@ -55,7 +55,7 @@ export const DualBrandLogo: React.FC<DualBrandLogoProps> = ({
       <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-4xl mx-auto ${className}`} id="dual-brand-hero">
         {/* Brand 1: HOC light */}
         <div className="bg-white/90 backdrop-blur-md rounded-2xl p-5 border border-slate-200/80 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col items-center text-center group">
-          <div className="bg-slate-50 rounded-xl p-3 w-full flex items-center justify-center mb-3 group-hover:bg-blue-50/50 transition-colors">
+          <div data-brand-logo-tile className="bg-white rounded-xl p-3 w-full flex items-center justify-center mb-3 border border-slate-200 transition-colors">
             <HocLightLogo className="h-16 sm:h-20 w-auto" />
           </div>
           <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 text-xs font-bold mb-1.5">
