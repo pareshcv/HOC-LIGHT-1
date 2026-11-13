@@ -555,42 +555,42 @@ aside[data-theme-navigation] {
   color: var(--theme-button-menu, #ffffff) !important;
 }
 
-/* Administrator identity card: dark integrated surface with accent highlights in every theme */
+/* Administrator identity card: theme surface and foreground tokens keep every field readable. */
 #admin-layout [data-vista-profile-card="true"],
 [data-theme-navigation] [data-vista-profile-card="true"] {
-  background-color: color-mix(in srgb, var(--theme-navigation, #111827) 82%, rgba(255, 255, 255, 0.08) 18%) !important;
-  border: 1px solid color-mix(in srgb, var(--theme-navigation-text, #f8fafc) 16%, transparent) !important;
-  color: var(--theme-navigation-text, #f8fafc) !important;
+  background-color: var(--theme-surface-2, var(--theme-navigation, #111827)) !important;
+  border: 1px solid var(--theme-surface-border-2, var(--theme-navigation-text, #f8fafc)) !important;
+  color: var(--theme-surface-text-2, var(--theme-navigation-text, #f8fafc)) !important;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25) !important;
 }
 #admin-layout [data-vista-profile-card="true"]:hover,
 [data-theme-navigation] [data-vista-profile-card="true"]:hover {
-  background-color: color-mix(in srgb, var(--theme-navigation, #111827) 70%, var(--theme-accent, #c9983e) 30%) !important;
-  border-color: color-mix(in srgb, var(--theme-accent, #c9983e) 55%, transparent) !important;
+  background-color: var(--theme-surface-3, var(--theme-surface-2, #111827)) !important;
+  border-color: var(--theme-surface-border-3, var(--theme-surface-border-2, #64748b)) !important;
 }
-#admin-layout [data-vista-profile-card="true"] > span > span:first-child,
-[data-theme-navigation] [data-vista-profile-card="true"] > span > span:first-child {
-  background-color: color-mix(in srgb, var(--theme-accent, #c9983e) 24%, transparent) !important;
-  color: var(--theme-accent, #c9983e) !important;
-  border: 1px solid color-mix(in srgb, var(--theme-accent, #c9983e) 48%, transparent) !important;
+#admin-layout [data-vista-profile-card="true"] .admin-profile-avatar > div,
+[data-theme-navigation] [data-vista-profile-card="true"] .admin-profile-avatar > div {
+  background-color: var(--theme-button-menu, var(--theme-button, #334155)) !important;
+  color: var(--theme-button-menu-text, var(--theme-button-text, #ffffff)) !important;
+  border-color: var(--theme-button-menu, var(--theme-input-border, #64748b)) !important;
+}
+#admin-layout [data-vista-profile-card="true"] .admin-profile-avatar > img,
+[data-theme-navigation] [data-vista-profile-card="true"] .admin-profile-avatar > img {
+  border-color: var(--theme-surface-border-2, #64748b) !important;
 }
 #admin-layout [data-vista-profile-card="true"] > span > span:last-child,
 [data-theme-navigation] [data-vista-profile-card="true"] > span > span:last-child {
-  color: var(--theme-navigation-text, #f8fafc) !important;
+  color: var(--theme-surface-body-2, var(--theme-surface-text-2, #f8fafc)) !important;
 }
 #admin-layout [data-vista-profile-card="true"] > span > span:last-child span:first-child,
 [data-theme-navigation] [data-vista-profile-card="true"] > span > span:last-child span:first-child {
-  color: var(--theme-navigation-text, #f8fafc) !important;
+  color: var(--theme-surface-heading-2, var(--theme-surface-text-2, #f8fafc)) !important;
   font-weight: 700 !important;
 }
-#admin-layout [data-vista-profile-card="true"] > span > span:last-child span:nth-child(2),
-[data-theme-navigation] [data-vista-profile-card="true"] > span > span:last-child span:nth-child(2) {
-  color: var(--theme-accent, #c9983e) !important;
+#admin-layout [data-vista-profile-card="true"] > span > span:last-child span:nth-child(n+2),
+[data-theme-navigation] [data-vista-profile-card="true"] > span > span:last-child span:nth-child(n+2) {
+  color: var(--theme-surface-body-2, var(--theme-surface-text-2, #f8fafc)) !important;
   font-weight: 600 !important;
-}
-#admin-layout [data-vista-profile-card="true"] > span > span:last-child span:nth-child(3),
-[data-theme-navigation] [data-vista-profile-card="true"] > span > span:last-child span:nth-child(3) {
-  color: color-mix(in srgb, var(--theme-navigation-text, #f8fafc) 72%, transparent) !important;
 }
 
 /* View Live Website & Live Site buttons across all themes */
@@ -2380,26 +2380,29 @@ html[data-theme-preset^="vista-"] [data-theme-overlay="true"] [role="dialog"] bu
 }
 
 
-/* The administrator identity card keeps readable contrast on light Vista palettes. */
+/* Vista keeps its glossy highlight while using the same high-contrast theme tokens. */
 html[data-theme-preset^="vista-"] #admin-layout [data-vista-profile-card="true"] {
   background-image:linear-gradient(180deg,rgb(255 255 255 / 24%),rgb(255 255 255 / 5%) 42%,transparent 100%) !important;
-  background-color:var(--theme-navigation,#17344b) !important;
-  color:var(--theme-navigation-text,#f8fafc) !important;
-  border-color:color-mix(in srgb,var(--theme-navigation,#17344b) 52%,#ffffff 48%) !important;
+  background-color:var(--theme-surface-2,var(--theme-navigation,#17344b)) !important;
+  color:var(--theme-surface-text-2,var(--theme-navigation-text,#f8fafc)) !important;
+  border-color:var(--theme-surface-border-2,var(--theme-navigation-text,#f8fafc)) !important;
   box-shadow:inset 0 1px 0 rgb(255 255 255 / 78%),0 3px 9px rgb(0 0 0 / 18%) !important;
 }
-html[data-theme-preset^="vista-"] #admin-layout [data-vista-profile-card="true"] > span > span:first-child {
-  background:linear-gradient(180deg,color-mix(in srgb,var(--theme-accent,#2e73a8) 72%,#ffffff 28%),var(--theme-accent,#2e73a8)) !important;
-  color:var(--theme-button-primary-text,#ffffff) !important;
-  border-color:color-mix(in srgb,var(--theme-accent,#2e73a8) 55%,#ffffff 45%) !important;
+html[data-theme-preset^="vista-"] #admin-layout [data-vista-profile-card="true"] .admin-profile-avatar > div {
+  background:linear-gradient(180deg,color-mix(in srgb,var(--theme-button-menu,#2e73a8) 72%,#ffffff 28%),var(--theme-button-menu,#2e73a8)) !important;
+  color:var(--theme-button-menu-text,#ffffff) !important;
+  border-color:var(--theme-button-menu,#2e73a8) !important;
   box-shadow:inset 0 1px 0 rgb(255 255 255 / 82%),0 2px 5px rgb(0 0 0 / 18%) !important;
 }
 html[data-theme-preset^="vista-"] #admin-layout [data-vista-profile-card="true"] > span > span:last-child,
 html[data-theme-preset^="vista-"] #admin-layout [data-vista-profile-card="true"] > span > span:last-child * {
-  color:var(--theme-navigation-text,#f8fafc) !important;
+  color:var(--theme-surface-body-2,var(--theme-surface-text-2,#f8fafc)) !important;
+}
+html[data-theme-preset^="vista-"] #admin-layout [data-vista-profile-card="true"] > span > span:last-child span:first-child {
+  color:var(--theme-surface-heading-2,var(--theme-surface-text-2,#f8fafc)) !important;
 }
 html[data-theme-preset^="vista-"] #admin-layout [data-vista-profile-card="true"] > span > span:last-child span:nth-child(n+2) {
-  color:color-mix(in srgb,var(--theme-navigation-text,#f8fafc) 76%,var(--theme-navigation,#17344b) 24%) !important;
+  color:var(--theme-surface-body-2,var(--theme-surface-text-2,#f8fafc)) !important;
 }
 
 
@@ -4512,14 +4515,14 @@ html[data-theme-preset] #root [data-accounting-sort-control]:has(select) {
 }
 #root [data-brand-logo-panel].brand-header-logo-panel {
   box-sizing: border-box;
-  width: clamp(152px, 40vw, 210px) !important;
+  width: clamp(106px, 28vw, 147px) !important;
   min-width: 0 !important;
-  height: 42px !important;
-  min-height: 42px !important;
-  padding: 4px 7px !important;
-  gap: 6px !important;
+  height: 29px !important;
+  min-height: 29px !important;
+  padding: 2px 3px !important;
+  gap: 3px !important;
   justify-content: center !important;
-  border-radius: 11px !important;
+  border-radius: 8px !important;
 }
 #root [data-brand-logo-panel].brand-header-logo-panel :is(img, svg) {
   height: 20px !important;
@@ -4529,8 +4532,9 @@ html[data-theme-preset] #root [data-accounting-sort-control]:has(select) {
   object-fit: contain !important;
 }
 #root [data-brand-logo-panel].brand-header-logo-panel.brand-header-logo-panel--sidebar {
-  width: calc(100% - 4px) !important;
-  max-width: 100% !important;
+  width: 70% !important;
+  max-width: 147px !important;
+  margin-inline: auto !important;
 }
 #root .brand-header-logo-divider {
   height: 28px !important;
