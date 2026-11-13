@@ -179,7 +179,6 @@ export const AdminEnquiriesPage: React.FC = () => {
           {/* Universal Sort Selector */}
           <div className="flex min-w-0 items-center gap-1.5 rounded-xl border border-slate-300 px-2 py-1.5">
             <ArrowUpDown className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-            <span className="text-[11px] font-bold text-amber-900 whitespace-nowrap">Sort:</span>
             <select
               value={sortOption}
               onChange={(e) => setSortOption(e.target.value as UniversalOrderSortOption)}
