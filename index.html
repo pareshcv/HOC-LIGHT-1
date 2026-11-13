@@ -120,6 +120,10 @@
         if (image) image.addEventListener('error', () => { image.src = '/logos/hoc-light.jpg'; }, { once: true });
       } catch {}
     </script>
+    <div id="hoc-startup-boot" role="status" aria-label="HOC Lighting preview is loading">
+      <div id="hoc-startup-boot-content"><img id="hoc-startup-boot-logo" class="hoc-startup-fallback-logo" alt="HOC Lighting logo" src="/logos/hoc-light.jpg" /></div>
+      <div id="hoc-startup-boot-network" hidden>Slow network connection. Please check your network connection; the website is still loading.</div>
+    </div>
     <script>
       try {
         const settings = JSON.parse(localStorage.getItem('hoc_settings') || '{}');
@@ -128,10 +132,6 @@
         if (image) image.addEventListener('error', () => { image.src = '/logos/hoc-light.jpg'; }, { once: true });
       } catch {}
     </script>
-    <div id="hoc-startup-boot" role="status" aria-label="HOC Lighting preview is loading">
-      <div id="hoc-startup-boot-content"><img id="hoc-startup-boot-logo" class="hoc-startup-fallback-logo" alt="HOC Lighting logo" src="/logos/hoc-light.jpg" /></div>
-      <div id="hoc-startup-boot-network" hidden>Slow network connection. Please check your network connection; the website is still loading.</div>
-    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
     <script>
