@@ -15,13 +15,8 @@ export function SelectPopupHandler() {
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
-    function handleClick(e: MouseEvent) {
-      const target = e.target as HTMLElement;
-      const select = target.closest('select');
-      if (!select || select.disabled) return;
-      
-      e.preventDefault();
-      e.stopPropagation();
+    function openSelect(select: HTMLSelectElement) {
+      if (select.disabled) return;
 
       const extracted: SelectOption[] = [];
       Array.from(select.children).forEach(child => {
@@ -56,8 +51,34 @@ export function SelectPopupHandler() {
       setIsOpen(true);
     }
 
-    document.addEventListener('click', handleClick, true);
-    return () => document.removeEventListener('click', handleClick, true);
+    // Intercept before the browser opens its native picker (notably Android's
+    // system select dialog), so the page renders only the themed picker below.
+    function handlePointerDown(e: PointerEvent) {
+      const target = e.target as HTMLElement;
+      const select = target.closest('select');
+      if (!select || select.disabled) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      openSelect(select);
+    }
+
+    function handleKeyDown(e: KeyboardEvent) {
+      const target = e.target as HTMLElement;
+      const select = target.closest('select');
+      if (!select || select.disabled || !['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      openSelect(select);
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown, true);
+    document.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown, true);
+      document.removeEventListener('keydown', handleKeyDown, true);
+    };
   }, []);
 
   if (!isOpen) return null;
