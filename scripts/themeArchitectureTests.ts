@@ -22,9 +22,9 @@ const expectedPresetIds = [
   'vista-liquid-crystal-glass'
 ];
 const expectedPresetNames = [
-  'Steel Grey Glass',
-  'Royal Blue Glass',
-  'Black Gold Glass',
+  'Steel Grey Master',
+  'Royal Blue Master',
+  'Black Gold Master',
   'Sapphire Liquid Glass',
   'Amethyst Liquid Glass',
   'Emerald Liquid Glass',
@@ -41,7 +41,8 @@ const expectedPresetNames = [
 const ids = THEME_PRESETS.map(theme => theme.presetId);
 assert.deepEqual(ids, expectedPresetIds, 'only the 15 screenshot-approved presets must be registered');
 assert.deepEqual(THEME_PRESETS.map(theme => theme.name), expectedPresetNames, 'the approved themes must use their final Glass names');
-assert.ok(THEME_PRESETS.every(theme => /glass/i.test(theme.name)), 'every retained theme name must include Glass');
+assert.ok(THEME_PRESETS.slice(0, 3).every(theme => !/glass/i.test(theme.name)), 'executive master themes must not use Glass names');
+assert.ok(THEME_PRESETS.slice(3).every(theme => /glass/i.test(theme.name)), 'glass presets must use Glass names');
 assert.ok(THEME_PRESETS.every(theme => !/vista/i.test(theme.name)), 'Vista must not appear in retained theme names');
 
 const themeCss = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
