@@ -157,9 +157,9 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
       {/* Mobile Top Header */}
       <div data-theme-navigation className="md:hidden p-3 flex items-center justify-between border-b sticky top-0 z-30">
         <div className="flex min-w-0 items-center gap-2">
-          <div className="shrink-0 rounded-lg bg-white px-1.5 py-1 shadow-2xs flex items-center gap-1">
-            <DynamicBrandLogo type="hoc" className="h-4 w-auto max-w-[46px]" showSubtitle={false} />
-            <span className="h-5 w-px bg-slate-200" />
+          <div className="shrink-0 rounded-xl bg-white px-2 py-1.5 shadow-sm flex items-center gap-2">
+            <DynamicBrandLogo type="hoc" className="h-6 w-auto max-w-[78px]" showSubtitle={false} />
+            <span className="h-7 w-px bg-black" />
             <DynamicBrandLogo type="lacto" className="h-4 w-auto max-w-[46px]" showSubtitle={false} />
           </div>
           <span className="min-w-0 truncate font-bold text-xs text-[var(--theme-accent)]">{departmentTitle}</span>
@@ -193,13 +193,13 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 md:p-4 space-y-3.5 md:space-y-4">
           {/* Logo Brand Header */}
           <div className="hidden md:block pb-3 border-b border-slate-800/80">
-            <div data-theme-surface-level="3" className="bg-white p-3 rounded-xl flex items-center justify-between gap-2 shadow-xs min-h-[58px]">
+            <div data-brand-logo-panel data-theme-surface-level="3" className="bg-white p-3 rounded-xl flex items-center justify-between gap-2 shadow-xs min-h-[58px]">
               <div className="flex-1 flex items-center justify-center">
-                <DynamicBrandLogo type="hoc" className="h-8.5 sm:h-9 w-auto max-w-[95px] object-contain" />
+                <DynamicBrandLogo type="hoc" className="h-10 w-auto max-w-[110px] object-contain" />
               </div>
-              <div className="h-7 w-px bg-slate-200 shrink-0" />
+              <div className="h-8 w-px bg-black shrink-0" />
               <div className="flex-1 flex items-center justify-center">
-                <DynamicBrandLogo type="lacto" className="h-10 sm:h-11 w-auto max-w-[125px] object-contain scale-110" showSubtitle={false} />
+                <DynamicBrandLogo type="lacto" className="h-11 w-auto max-w-[135px] object-contain scale-110" showSubtitle={false} />
               </div>
             </div>
             <div className="flex items-center justify-between px-1 mt-2">
