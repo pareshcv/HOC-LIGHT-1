@@ -123,7 +123,7 @@ export const ThemeController: React.FC = () => {
     try{
       const library=theme.presetLibrary||activeTheme.presetLibrary||{};
       const payload:ThemeConfig=scope==='global'
-        ? {...theme,presetLibrary:library,scopeOverrides:activeTheme.scopeOverrides}
+        ? {...theme,presetLibrary:library,scopeOverrides:{}}
         : {...activeTheme,presetLibrary:library,scopeOverrides:{...activeTheme.scopeOverrides,[scope]:{inherit:false,presetId:theme.presetId}}};
       if(scope==='global')clearDashboardPresets();
       const result=await updateSettings({themeConfig:payload});
