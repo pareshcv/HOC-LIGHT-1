@@ -645,7 +645,7 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
           const product = products.find(item => item.id === scene.productId);
           const imageUrl = scene.imageUrl || product?.mainImage || '';
           return (
-            <div key={scene.id} className="grid grid-cols-1 gap-3 rounded-2xl border border-current/15 p-3 sm:grid-cols-[minmax(180px,1fr)_minmax(220px,1.3fr)_auto] sm:items-start">
+            <div key={scene.id} data-startup-scene-card className="grid grid-cols-1 gap-3 rounded-2xl border border-current/15 p-3 sm:grid-cols-[minmax(180px,1fr)_minmax(220px,1.3fr)_auto] sm:items-start">
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <strong className="text-xs">Scene {index + 1}</strong>

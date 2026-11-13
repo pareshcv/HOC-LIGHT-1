@@ -57,6 +57,33 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
     <link rel="shortcut icon" href="/favicon.ico" />
+      <style>
+      /* Startup fallback is only the HOC mark; the configured product preview takes over when ready. */
+      #hoc-startup-boot, #hoc-startup-refresh-boot {
+        background: #f8fafc !important;
+        color: #111827 !important;
+      }
+      #hoc-startup-boot::before, #hoc-startup-boot::after,
+      #hoc-startup-refresh-boot::before, #hoc-startup-refresh-boot::after,
+      #hoc-startup-boot-mark { display: none !important; content: none !important; }
+      #hoc-startup-boot-content {
+        display: grid !important;
+        place-items: center;
+        width: min(72vw, 320px);
+        text-align: center;
+        font-size: 0 !important;
+        letter-spacing: 0 !important;
+      }
+      #hoc-startup-refresh-boot { grid-template-columns: 1fr; }
+      .hoc-startup-fallback-logo {
+        display: block;
+        width: min(64vw, 280px);
+        height: min(28vh, 160px);
+        object-fit: contain;
+        filter: none !important;
+      }
+      #hoc-startup-boot-network { display: none !important; }
+    </style>
   </head>
   <body>
     <script>
@@ -82,55 +109,31 @@
         }
       }, 15000);
     </script>
-    <div id="hoc-startup-refresh-boot" role="status" aria-label="Lacto Enterprise and HOC Lighting refresh preview is loading">
-      <div id="hoc-startup-refresh-boot-content">
-        <div id="hoc-startup-refresh-logos">
-          <div>
-            <img id="hoc-startup-refresh-lacto-logo" class="hoc-startup-refresh-logo" alt="Lacto Enterprise logo" />
-            <span id="hoc-startup-refresh-lacto-fallback" class="hoc-startup-refresh-fallback">LACTO</span>
-          </div>
-          <div>
-            <img id="hoc-startup-refresh-hoc-logo" class="hoc-startup-refresh-logo" alt="HOC Lighting logo" />
-            <span id="hoc-startup-refresh-hoc-fallback" class="hoc-startup-refresh-fallback">HOC</span>
-          </div>
-        </div>
-        <div id="hoc-startup-refresh-caption">LACTO ENTERPRISE • HOC LIGHTING</div>
-      </div>
+    <div id="hoc-startup-refresh-boot" role="status" aria-label="HOC Lighting preview is loading">
+      <img id="hoc-startup-refresh-hoc-logo" class="hoc-startup-fallback-logo" alt="HOC Lighting logo" src="/logos/hoc-light.jpg" />
+      <span id="hoc-startup-refresh-caption" aria-hidden="true" hidden>LACTO ENTERPRISE • HOC LIGHTING</span>
     </div>
     <script>
       try {
         const settings = JSON.parse(localStorage.getItem('hoc_settings') || '{}');
-        const brands = [
-          { key: 'lacto', logo: settings.lactoLogoUrl },
-          { key: 'hoc', logo: settings.hocLogoUrl }
-        ];
-        for (const brand of brands) {
-          const image = document.getElementById('hoc-startup-refresh-' + brand.key + '-logo');
-          const fallback = document.getElementById('hoc-startup-refresh-' + brand.key + '-fallback');
-          if (image && typeof brand.logo === 'string' && brand.logo.trim()) {
-            image.src = brand.logo;
-            image.addEventListener('error', () => {
-              image.hidden = true;
-              if (fallback) fallback.style.display = 'grid';
-            }, { once: true });
-          } else {
-            if (image) image.hidden = true;
-            if (fallback) fallback.style.display = 'grid';
-          }
-        }
-      } catch {
-        for (const key of ['lacto', 'hoc']) {
-          const image = document.getElementById('hoc-startup-refresh-' + key + '-logo');
-          const fallback = document.getElementById('hoc-startup-refresh-' + key + '-fallback');
-          if (image) image.hidden = true;
-          if (fallback) fallback.style.display = 'grid';
-        }
-      }
+        const logoSettings = { lactoLogoUrl: settings.lactoLogoUrl, hocLogoUrl: settings.hocLogoUrl };
+        const image = document.getElementById('hoc-startup-refresh-hoc-logo');
+        if (image && typeof logoSettings.hocLogoUrl === 'string' && logoSettings.hocLogoUrl.trim()) image.src = logoSettings.hocLogoUrl;
+        if (image) image.addEventListener('error', () => { image.src = '/logos/hoc-light.jpg'; }, { once: true });
+      } catch {}
     </script>
     <div id="hoc-startup-boot" role="status" aria-label="HOC Lighting preview is loading">
-      <div id="hoc-startup-boot-content"><div id="hoc-startup-boot-mark" aria-hidden="true"></div>HOC LIGHTING</div>
+      <div id="hoc-startup-boot-content"><img id="hoc-startup-boot-logo" class="hoc-startup-fallback-logo" alt="HOC Lighting logo" src="/logos/hoc-light.jpg" /></div>
       <div id="hoc-startup-boot-network" hidden>Slow network connection. Please check your network connection; the website is still loading.</div>
     </div>
+    <script>
+      try {
+        const settings = JSON.parse(localStorage.getItem('hoc_settings') || '{}');
+        const image = document.getElementById('hoc-startup-boot-logo');
+        if (image && typeof settings.hocLogoUrl === 'string' && settings.hocLogoUrl.trim()) image.src = settings.hocLogoUrl;
+        if (image) image.addEventListener('error', () => { image.src = '/logos/hoc-light.jpg'; }, { once: true });
+      } catch {}
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
     <script>

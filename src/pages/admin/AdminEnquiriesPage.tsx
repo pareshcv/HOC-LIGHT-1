@@ -163,7 +163,7 @@ export const AdminEnquiriesPage: React.FC = () => {
       )}
 
       {/* Filter and Search Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
+      <div data-theme-surface-level="2" className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
         <div className="relative flex-1">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
@@ -179,7 +179,6 @@ export const AdminEnquiriesPage: React.FC = () => {
           {/* Universal Sort Selector */}
           <div className="flex min-w-0 items-center gap-1.5 rounded-xl border border-slate-300 px-2 py-1.5">
             <ArrowUpDown className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-            <span className="text-[11px] font-bold text-amber-900 whitespace-nowrap">Sort:</span>
             <select
               value={sortOption}
               onChange={(e) => setSortOption(e.target.value as UniversalOrderSortOption)}

@@ -379,7 +379,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
         )}
 
         {/* Search & Live Filter Card */}
-        <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div data-theme-surface-level="2" className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
           
           {/* Universal Search Input */}
           <div className="relative">
@@ -404,7 +404,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
           </div>
 
           {/* Desktop quick filters */}
-          <div className="hidden sm:flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div data-order-filter-row className="hidden sm:flex flex-wrap items-center justify-between gap-3 pt-1">
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1 mr-1">
                 <Filter className="w-3 h-3" /> Status:
@@ -432,9 +432,8 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
             </div>
 
             <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto justify-between sm:justify-end">
-              <div className="flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/30 rounded-lg px-2.5 py-1 shadow-3xs">
+              <div data-order-sort-control className="flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/30 rounded-lg px-2.5 py-1 shadow-3xs">
                 <ArrowUpDown className="w-3 h-3 text-amber-700 shrink-0" />
-                <span className="text-[11px] font-black text-amber-900 whitespace-nowrap hidden sm:inline">Sort:</span>
                 <select
                   value={orderSortOption}
                   onChange={(e) => setOrderSortOption(e.target.value as UniversalOrderSortOption)}
@@ -471,7 +470,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
 
           {/* Three-row mobile filter layout: search, status/sort, then rep/count. */}
           <div className="sm:hidden space-y-2 pt-1">
-            <div className="grid grid-cols-2 gap-2">
+            <div data-order-filter-row className="grid grid-cols-2 gap-2">
               <label className="sr-only" htmlFor="universal-order-status-filter">Order status</label>
               <select
                 id="universal-order-status-filter"
