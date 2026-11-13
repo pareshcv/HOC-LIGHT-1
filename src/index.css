@@ -4721,3 +4721,18 @@ html[data-theme-preset] #root button[role="tab"] .pipeline-stage-tab-count {
   color: var(--theme-surface-text-4, var(--theme-input-text, #172033)) !important;
   border: 1px solid var(--theme-surface-border-4, var(--theme-input-border, #718096)) !important;
 }
+
+
+/* Keep quick-control button labels and icons readable after theme text resets. */
+html[data-theme-preset] #root [data-vista-quick-controls] [data-vista-quick-action="inactivate"] :is(span, svg) {
+  color: #fff !important;
+}
+html[data-theme-preset] #root [data-vista-quick-controls] [data-vista-quick-action="activate"] :is(span, svg) {
+  color: #fff !important;
+}
+html[data-theme-preset] #root [data-vista-quick-controls] [data-vista-quick-action="config"] :is(span, svg) {
+  color: var(--theme-button-secondary-text, var(--theme-button-text, #fff)) !important;
+}
+html[data-theme-preset] #root [data-vista-quick-controls] [data-vista-quick-action="sync"] :is(span, svg) {
+  color: var(--theme-button-text, #fff) !important;
+}
