@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useCatalogue } from '../context/CatalogueContext';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useWishlist } from '../context/WishlistContext';
-import { DynamicBrandLogo } from './logos/DynamicBrandLogo';
+import { HeaderBrandLogo } from './logos/HeaderBrandLogo';
 import { SidebarMenuDrawer } from './SidebarMenuDrawer';
 import { 
   Search, 
@@ -103,17 +103,11 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
             id="brand-logo-button"
             title={`${settings.companyName} - ${settings.tagline}`}
           >
-            <div data-brand-logo-panel className="flex min-w-0 items-center justify-center gap-2 rounded-xl bg-white px-2 py-1.5 shadow-sm">
-              {settings.headerShowHocLogo !== false && (
-                <DynamicBrandLogo type="hoc" variant="compact" className="h-9 xs:h-10 sm:h-11 w-auto max-w-[112px] object-contain transition-transform group-hover:scale-102" />
-              )}
-              {settings.headerShowHocLogo !== false && settings.headerShowLactoLogo !== false && (
-                <span aria-hidden="true" className="h-7 w-px shrink-0 bg-black" />
-              )}
-              {settings.headerShowLactoLogo !== false && (
-                <DynamicBrandLogo type="lacto" variant="compact" className="h-9 xs:h-10 sm:h-11 w-auto max-w-[112px] object-contain transition-transform group-hover:scale-102" />
-              )}
-            </div>
+            <HeaderBrandLogo
+              showHoc={settings.headerShowHocLogo !== false}
+              showLacto={settings.headerShowLactoLogo !== false}
+              className="group-hover:[&>img]:scale-[1.02]"
+            />
           </div>
 
           {/* Center: Search Bar on Tablet & Desktop */}
