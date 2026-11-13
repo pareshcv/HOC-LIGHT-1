@@ -3680,22 +3680,8 @@ html[data-theme-preset$="-glass"] #root :is(
 
 
 
-/* Liquid Vista presets: map the shared glass system to each preset's resolved theme tokens. */
-html[data-theme-preset="vista-white-blue-glass"],
-html[data-theme-preset="vista-white-green-glass"],
-html[data-theme-preset="vista-white-gold-glass"],
-html[data-theme-preset="vista-white-amethyst-glass"],
-html[data-theme-preset="vista-white-rose-glass"],
-html[data-theme-preset="vista-white-grey-glass"],
-html[data-theme-preset="vista-offwhite-grey-glass"],
-html[data-theme-preset="vista-light-grey-glass"],
-html[data-theme-preset="vista-liquid-crystal-glass"],
-html[data-theme-preset="vista-liquid-silver-glass"],
-html[data-theme-preset="vista-liquid-frost-blue-glass"],
-html[data-theme-preset="vista-liquid-pearl-glass"],
-html[data-theme-preset="vista-liquid-slate-glass"],
-html[data-theme-preset="vista-liquid-champagne-glass"],
-html[data-theme-preset="vista-liquid-azure-glass"] {
+/* Map the seven liquid presets to resolved theme tokens required by the shared glass rules. */
+html:is([data-theme-preset="vista-liquid-crystal-glass"], [data-theme-preset="vista-liquid-silver-glass"], [data-theme-preset="vista-liquid-frost-blue-glass"], [data-theme-preset="vista-liquid-pearl-glass"], [data-theme-preset="vista-liquid-slate-glass"], [data-theme-preset="vista-liquid-champagne-glass"], [data-theme-preset="vista-liquid-azure-glass"]) {
   --glass-mode: light;
   --glass-canvas-base: var(--theme-canvas-color, #D5E1ED);
   --glass-canvas-bg: var(--theme-canvas, linear-gradient(145deg, #D5E1ED, #B8CDE3));
@@ -3725,186 +3711,30 @@ html[data-theme-preset="vista-liquid-azure-glass"] {
   --glass-input-focus: var(--theme-input-focus, #0284C7);
 }
 
-/* Light glass surfaces must not inherit white utility text onto pale cards. */
-html[data-theme-preset="vista-white-blue-glass"] #root :is(
-  [data-theme-surface-level="1"], [data-theme-surface-level="2"], [data-theme-surface-level="3"],
-  [data-theme-surface-level="4"], [data-theme-surface-level="5"], [role="dialog"], [role="alertdialog"],
-  [aria-modal="true"], [id^="order-card-"], [data-order-id], .dashboard-card-outline,
-  [id^="enquiry-card-"], [data-enquiry-id], [id^="inquiry-pi-card-"],
-  [data-vista-accounting-inquiry-card], [data-vista-accounting-ledger-card],
-  .accounting-card-neutral, .history-cleaner-category-card, .pipeline-stage-card, [data-pipeline-stage-card]
-) :is([class~="text-white"], [class*="text-white/"], [class*="text-slate-50"], [class*="text-gray-50"], [class*="text-neutral-50"], [class*="text-zinc-50"]):not(button):not([class*="bg-blue-"]):not([class*="bg-indigo-"]):not([class*="bg-purple-"]):not([class*="bg-violet-"]):not([class*="bg-green-"]):not([class*="bg-emerald-"]):not([class*="bg-teal-"]):not([class*="bg-cyan-"]):not([class*="bg-sky-"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-pink-"]):not([class*="bg-amber-"]):not([class*="bg-yellow-"]):not([class*="bg-orange-"]):not([class*="bg-success"]):not([class*="bg-danger"]):not([class*="bg-warning"]):not([class*="bg-info"]),
-html[data-theme-preset="vista-white-green-glass"] #root :is(
-  [data-theme-surface-level="1"], [data-theme-surface-level="2"], [data-theme-surface-level="3"],
-  [data-theme-surface-level="4"], [data-theme-surface-level="5"], [role="dialog"], [role="alertdialog"],
-  [aria-modal="true"], [id^="order-card-"], [data-order-id], .dashboard-card-outline,
-  [id^="enquiry-card-"], [data-enquiry-id], [id^="inquiry-pi-card-"],
-  [data-vista-accounting-inquiry-card], [data-vista-accounting-ledger-card],
-  .accounting-card-neutral, .history-cleaner-category-card, .pipeline-stage-card, [data-pipeline-stage-card]
-) :is([class~="text-white"], [class*="text-white/"], [class*="text-slate-50"], [class*="text-gray-50"], [class*="text-neutral-50"], [class*="text-zinc-50"]):not(button):not([class*="bg-blue-"]):not([class*="bg-indigo-"]):not([class*="bg-purple-"]):not([class*="bg-violet-"]):not([class*="bg-green-"]):not([class*="bg-emerald-"]):not([class*="bg-teal-"]):not([class*="bg-cyan-"]):not([class*="bg-sky-"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-pink-"]):not([class*="bg-amber-"]):not([class*="bg-yellow-"]):not([class*="bg-orange-"]):not([class*="bg-success"]):not([class*="bg-danger"]):not([class*="bg-warning"]):not([class*="bg-info"]),
-html[data-theme-preset="vista-white-gold-glass"] #root :is(
-  [data-theme-surface-level="1"], [data-theme-surface-level="2"], [data-theme-surface-level="3"],
-  [data-theme-surface-level="4"], [data-theme-surface-level="5"], [role="dialog"], [role="alertdialog"],
-  [aria-modal="true"], [id^="order-card-"], [data-order-id], .dashboard-card-outline,
-  [id^="enquiry-card-"], [data-enquiry-id], [id^="inquiry-pi-card-"],
-  [data-vista-accounting-inquiry-card], [data-vista-accounting-ledger-card],
-  .accounting-card-neutral, .history-cleaner-category-card, .pipeline-stage-card, [data-pipeline-stage-card]
-) :is([class~="text-white"], [class*="text-white/"], [class*="text-slate-50"], [class*="text-gray-50"], [class*="text-neutral-50"], [class*="text-zinc-50"]):not(button):not([class*="bg-blue-"]):not([class*="bg-indigo-"]):not([class*="bg-purple-"]):not([class*="bg-violet-"]):not([class*="bg-green-"]):not([class*="bg-emerald-"]):not([class*="bg-teal-"]):not([class*="bg-cyan-"]):not([class*="bg-sky-"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-pink-"]):not([class*="bg-amber-"]):not([class*="bg-yellow-"]):not([class*="bg-orange-"]):not([class*="bg-success"]):not([class*="bg-danger"]):not([class*="bg-warning"]):not([class*="bg-info"]),
-html[data-theme-preset="vista-white-amethyst-glass"] #root :is(
-  [data-theme-surface-level="1"], [data-theme-surface-level="2"], [data-theme-surface-level="3"],
-  [data-theme-surface-level="4"], [data-theme-surface-level="5"], [role="dialog"], [role="alertdialog"],
-  [aria-modal="true"], [id^="order-card-"], [data-order-id], .dashboard-card-outline,
-  [id^="enquiry-card-"], [data-enquiry-id], [id^="inquiry-pi-card-"],
-  [data-vista-accounting-inquiry-card], [data-vista-accounting-ledger-card],
-  .accounting-card-neutral, .history-cleaner-category-card, .pipeline-stage-card, [data-pipeline-stage-card]
-) :is([class~="text-white"], [class*="text-white/"], [class*="text-slate-50"], [class*="text-gray-50"], [class*="text-neutral-50"], [class*="text-zinc-50"]):not(button):not([class*="bg-blue-"]):not([class*="bg-indigo-"]):not([class*="bg-purple-"]):not([class*="bg-violet-"]):not([class*="bg-green-"]):not([class*="bg-emerald-"]):not([class*="bg-teal-"]):not([class*="bg-cyan-"]):not([class*="bg-sky-"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-pink-"]):not([class*="bg-amber-"]):not([class*="bg-yellow-"]):not([class*="bg-orange-"]):not([class*="bg-success"]):not([class*="bg-danger"]):not([class*="bg-warning"]):not([class*="bg-info"]),
-html[data-theme-preset="vista-white-rose-glass"] #root :is(
-  [data-theme-surface-level="1"], [data-theme-surface-level="2"], [data-theme-surface-level="3"],
-  [data-theme-surface-level="4"], [data-theme-surface-level="5"], [role="dialog"], [role="alertdialog"],
-  [aria-modal="true"], [id^="order-card-"], [data-order-id], .dashboard-card-outline,
-  [id^="enquiry-card-"], [data-enquiry-id], [id^="inquiry-pi-card-"],
-  [data-vista-accounting-inquiry-card], [data-vista-accounting-ledger-card],
-  .accounting-card-neutral, .history-cleaner-category-card, .pipeline-stage-card, [data-pipeline-stage-card]
-) :is([class~="text-white"], [class*="text-white/"], [class*="text-slate-50"], [class*="text-gray-50"], [class*="text-neutral-50"], [class*="text-zinc-50"]):not(button):not([class*="bg-blue-"]):not([class*="bg-indigo-"]):not([class*="bg-purple-"]):not([class*="bg-violet-"]):not([class*="bg-green-"]):not([class*="bg-emerald-"]):not([class*="bg-teal-"]):not([class*="bg-cyan-"]):not([class*="bg-sky-"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-pink-"]):not([class*="bg-amber-"]):not([class*="bg-yellow-"]):not([class*="bg-orange-"]):not([class*="bg-success"]):not([class*="bg-danger"]):not([class*="bg-warning"]):not([class*="bg-info"]),
-html[data-theme-preset="vista-white-grey-glass"] #root :is(
-  [data-theme-surface-level="1"], [data-theme-surface-level="2"], [data-theme-surface-level="3"],
-  [data-theme-surface-level="4"], [data-theme-surface-level="5"], [role="dialog"], [role="alertdialog"],
-  [aria-modal="true"], [id^="order-card-"], [data-order-id], .dashboard-card-outline,
-  [id^="enquiry-card-"], [data-enquiry-id], [id^="inquiry-pi-card-"],
-  [data-vista-accounting-inquiry-card], [data-vista-accounting-ledger-card],
-  .accounting-card-neutral, .history-cleaner-category-card, .pipeline-stage-card, [data-pipeline-stage-card]
-) :is([class~="text-white"], [class*="text-white/"], [class*="text-slate-50"], [class*="text-gray-50"], [class*="text-neutral-50"], [class*="text-zinc-50"]):not(button):not([class*="bg-blue-"]):not([class*="bg-indigo-"]):not([class*="bg-purple-"]):not([class*="bg-violet-"]):not([class*="bg-green-"]):not([class*="bg-emerald-"]):not([class*="bg-teal-"]):not([class*="bg-cyan-"]):not([class*="bg-sky-"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-pink-"]):not([class*="bg-amber-"]):not([class*="bg-yellow-"]):not([class*="bg-orange-"]):not([class*="bg-success"]):not([class*="bg-danger"]):not([class*="bg-warning"]):not([class*="bg-info"]),
-html[data-theme-preset="vista-offwhite-grey-glass"] #root :is(
-  [data-theme-surface-level="1"], [data-theme-surface-level="2"], [data-theme-surface-level="3"],
-  [data-theme-surface-level="4"], [data-theme-surface-level="5"], [role="dialog"], [role="alertdialog"],
-  [aria-modal="true"], [id^="order-card-"], [data-order-id], .dashboard-card-outline,
-  [id^="enquiry-card-"], [data-enquiry-id], [id^="inquiry-pi-card-"],
-  [data-vista-accounting-inquiry-card], [data-vista-accounting-ledger-card],
-  .accounting-card-neutral, .history-cleaner-category-card, .pipeline-stage-card, [data-pipeline-stage-card]
-) :is([class~="text-white"], [class*="text-white/"], [class*="text-slate-50"], [class*="text-gray-50"], [class*="text-neutral-50"], [class*="text-zinc-50"]):not(button):not([class*="bg-blue-"]):not([class*="bg-indigo-"]):not([class*="bg-purple-"]):not([class*="bg-violet-"]):not([class*="bg-green-"]):not([class*="bg-emerald-"]):not([class*="bg-teal-"]):not([class*="bg-cyan-"]):not([class*="bg-sky-"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-pink-"]):not([class*="bg-amber-"]):not([class*="bg-yellow-"]):not([class*="bg-orange-"]):not([class*="bg-success"]):not([class*="bg-danger"]):not([class*="bg-warning"]):not([class*="bg-info"]),
-html[data-theme-preset="vista-light-grey-glass"] #root :is(
-  [data-theme-surface-level="1"], [data-theme-surface-level="2"], [data-theme-surface-level="3"],
-  [data-theme-surface-level="4"], [data-theme-surface-level="5"], [role="dialog"], [role="alertdialog"],
-  [aria-modal="true"], [id^="order-card-"], [data-order-id], .dashboard-card-outline,
-  [id^="enquiry-card-"], [data-enquiry-id], [id^="inquiry-pi-card-"],
-  [data-vista-accounting-inquiry-card], [data-vista-accounting-ledger-card],
-  .accounting-card-neutral, .history-cleaner-category-card, .pipeline-stage-card, [data-pipeline-stage-card]
-) :is([class~="text-white"], [class*="text-white/"], [class*="text-slate-50"], [class*="text-gray-50"], [class*="text-neutral-50"], [class*="text-zinc-50"]):not(button):not([class*="bg-blue-"]):not([class*="bg-indigo-"]):not([class*="bg-purple-"]):not([class*="bg-violet-"]):not([class*="bg-green-"]):not([class*="bg-emerald-"]):not([class*="bg-teal-"]):not([class*="bg-cyan-"]):not([class*="bg-sky-"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-pink-"]):not([class*="bg-amber-"]):not([class*="bg-yellow-"]):not([class*="bg-orange-"]):not([class*="bg-success"]):not([class*="bg-danger"]):not([class*="bg-warning"]):not([class*="bg-info"]),
-html[data-theme-preset="vista-liquid-crystal-glass"] #root :is(
-  [data-theme-surface-level="1"], [data-theme-surface-level="2"], [data-theme-surface-level="3"],
-  [data-theme-surface-level="4"], [data-theme-surface-level="5"], [role="dialog"], [role="alertdialog"],
-  [aria-modal="true"], [id^="order-card-"], [data-order-id], .dashboard-card-outline,
-  [id^="enquiry-card-"], [data-enquiry-id], [id^="inquiry-pi-card-"],
-  [data-vista-accounting-inquiry-card], [data-vista-accounting-ledger-card],
-  .accounting-card-neutral, .history-cleaner-category-card, .pipeline-stage-card, [data-pipeline-stage-card]
-) :is([class~="text-white"], [class*="text-white/"], [class*="text-slate-50"], [class*="text-gray-50"], [class*="text-neutral-50"], [class*="text-zinc-50"]):not(button):not([class*="bg-blue-"]):not([class*="bg-indigo-"]):not([class*="bg-purple-"]):not([class*="bg-violet-"]):not([class*="bg-green-"]):not([class*="bg-emerald-"]):not([class*="bg-teal-"]):not([class*="bg-cyan-"]):not([class*="bg-sky-"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-pink-"]):not([class*="bg-amber-"]):not([class*="bg-yellow-"]):not([class*="bg-orange-"]):not([class*="bg-success"]):not([class*="bg-danger"]):not([class*="bg-warning"]):not([class*="bg-info"]),
-html[data-theme-preset="vista-liquid-silver-glass"] #root :is(
-  [data-theme-surface-level="1"], [data-theme-surface-level="2"], [data-theme-surface-level="3"],
-  [data-theme-surface-level="4"], [data-theme-surface-level="5"], [role="dialog"], [role="alertdialog"],
-  [aria-modal="true"], [id^="order-card-"], [data-order-id], .dashboard-card-outline,
-  [id^="enquiry-card-"], [data-enquiry-id], [id^="inquiry-pi-card-"],
-  [data-vista-accounting-inquiry-card], [data-vista-accounting-ledger-card],
-  .accounting-card-neutral, .history-cleaner-category-card, .pipeline-stage-card, [data-pipeline-stage-card]
-) :is([class~="text-white"], [class*="text-white/"], [class*="text-slate-50"], [class*="text-gray-50"], [class*="text-neutral-50"], [class*="text-zinc-50"]):not(button):not([class*="bg-blue-"]):not([class*="bg-indigo-"]):not([class*="bg-purple-"]):not([class*="bg-violet-"]):not([class*="bg-green-"]):not([class*="bg-emerald-"]):not([class*="bg-teal-"]):not([class*="bg-cyan-"]):not([class*="bg-sky-"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-pink-"]):not([class*="bg-amber-"]):not([class*="bg-yellow-"]):not([class*="bg-orange-"]):not([class*="bg-success"]):not([class*="bg-danger"]):not([class*="bg-warning"]):not([class*="bg-info"]),
-html[data-theme-preset="vista-liquid-frost-blue-glass"] #root :is(
-  [data-theme-surface-level="1"], [data-theme-surface-level="2"], [data-theme-surface-level="3"],
-  [data-theme-surface-level="4"], [data-theme-surface-level="5"], [role="dialog"], [role="alertdialog"],
-  [aria-modal="true"], [id^="order-card-"], [data-order-id], .dashboard-card-outline,
-  [id^="enquiry-card-"], [data-enquiry-id], [id^="inquiry-pi-card-"],
-  [data-vista-accounting-inquiry-card], [data-vista-accounting-ledger-card],
-  .accounting-card-neutral, .history-cleaner-category-card, .pipeline-stage-card, [data-pipeline-stage-card]
-) :is([class~="text-white"], [class*="text-white/"], [class*="text-slate-50"], [class*="text-gray-50"], [class*="text-neutral-50"], [class*="text-zinc-50"]):not(button):not([class*="bg-blue-"]):not([class*="bg-indigo-"]):not([class*="bg-purple-"]):not([class*="bg-violet-"]):not([class*="bg-green-"]):not([class*="bg-emerald-"]):not([class*="bg-teal-"]):not([class*="bg-cyan-"]):not([class*="bg-sky-"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-pink-"]):not([class*="bg-amber-"]):not([class*="bg-yellow-"]):not([class*="bg-orange-"]):not([class*="bg-success"]):not([class*="bg-danger"]):not([class*="bg-warning"]):not([class*="bg-info"]),
-html[data-theme-preset="vista-liquid-pearl-glass"] #root :is(
-  [data-theme-surface-level="1"], [data-theme-surface-level="2"], [data-theme-surface-level="3"],
-  [data-theme-surface-level="4"], [data-theme-surface-level="5"], [role="dialog"], [role="alertdialog"],
-  [aria-modal="true"], [id^="order-card-"], [data-order-id], .dashboard-card-outline,
-  [id^="enquiry-card-"], [data-enquiry-id], [id^="inquiry-pi-card-"],
-  [data-vista-accounting-inquiry-card], [data-vista-accounting-ledger-card],
-  .accounting-card-neutral, .history-cleaner-category-card, .pipeline-stage-card, [data-pipeline-stage-card]
-) :is([class~="text-white"], [class*="text-white/"], [class*="text-slate-50"], [class*="text-gray-50"], [class*="text-neutral-50"], [class*="text-zinc-50"]):not(button):not([class*="bg-blue-"]):not([class*="bg-indigo-"]):not([class*="bg-purple-"]):not([class*="bg-violet-"]):not([class*="bg-green-"]):not([class*="bg-emerald-"]):not([class*="bg-teal-"]):not([class*="bg-cyan-"]):not([class*="bg-sky-"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-pink-"]):not([class*="bg-amber-"]):not([class*="bg-yellow-"]):not([class*="bg-orange-"]):not([class*="bg-success"]):not([class*="bg-danger"]):not([class*="bg-warning"]):not([class*="bg-info"]),
-html[data-theme-preset="vista-liquid-slate-glass"] #root :is(
-  [data-theme-surface-level="1"], [data-theme-surface-level="2"], [data-theme-surface-level="3"],
-  [data-theme-surface-level="4"], [data-theme-surface-level="5"], [role="dialog"], [role="alertdialog"],
-  [aria-modal="true"], [id^="order-card-"], [data-order-id], .dashboard-card-outline,
-  [id^="enquiry-card-"], [data-enquiry-id], [id^="inquiry-pi-card-"],
-  [data-vista-accounting-inquiry-card], [data-vista-accounting-ledger-card],
-  .accounting-card-neutral, .history-cleaner-category-card, .pipeline-stage-card, [data-pipeline-stage-card]
-) :is([class~="text-white"], [class*="text-white/"], [class*="text-slate-50"], [class*="text-gray-50"], [class*="text-neutral-50"], [class*="text-zinc-50"]):not(button):not([class*="bg-blue-"]):not([class*="bg-indigo-"]):not([class*="bg-purple-"]):not([class*="bg-violet-"]):not([class*="bg-green-"]):not([class*="bg-emerald-"]):not([class*="bg-teal-"]):not([class*="bg-cyan-"]):not([class*="bg-sky-"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-pink-"]):not([class*="bg-amber-"]):not([class*="bg-yellow-"]):not([class*="bg-orange-"]):not([class*="bg-success"]):not([class*="bg-danger"]):not([class*="bg-warning"]):not([class*="bg-info"]),
-html[data-theme-preset="vista-liquid-champagne-glass"] #root :is(
-  [data-theme-surface-level="1"], [data-theme-surface-level="2"], [data-theme-surface-level="3"],
-  [data-theme-surface-level="4"], [data-theme-surface-level="5"], [role="dialog"], [role="alertdialog"],
-  [aria-modal="true"], [id^="order-card-"], [data-order-id], .dashboard-card-outline,
-  [id^="enquiry-card-"], [data-enquiry-id], [id^="inquiry-pi-card-"],
-  [data-vista-accounting-inquiry-card], [data-vista-accounting-ledger-card],
-  .accounting-card-neutral, .history-cleaner-category-card, .pipeline-stage-card, [data-pipeline-stage-card]
-) :is([class~="text-white"], [class*="text-white/"], [class*="text-slate-50"], [class*="text-gray-50"], [class*="text-neutral-50"], [class*="text-zinc-50"]):not(button):not([class*="bg-blue-"]):not([class*="bg-indigo-"]):not([class*="bg-purple-"]):not([class*="bg-violet-"]):not([class*="bg-green-"]):not([class*="bg-emerald-"]):not([class*="bg-teal-"]):not([class*="bg-cyan-"]):not([class*="bg-sky-"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-pink-"]):not([class*="bg-amber-"]):not([class*="bg-yellow-"]):not([class*="bg-orange-"]):not([class*="bg-success"]):not([class*="bg-danger"]):not([class*="bg-warning"]):not([class*="bg-info"]),
-html[data-theme-preset="vista-liquid-azure-glass"] #root :is(
-  [data-theme-surface-level="1"], [data-theme-surface-level="2"], [data-theme-surface-level="3"],
-  [data-theme-surface-level="4"], [data-theme-surface-level="5"], [role="dialog"], [role="alertdialog"],
-  [aria-modal="true"], [id^="order-card-"], [data-order-id], .dashboard-card-outline,
-  [id^="enquiry-card-"], [data-enquiry-id], [id^="inquiry-pi-card-"],
-  [data-vista-accounting-inquiry-card], [data-vista-accounting-ledger-card],
-  .accounting-card-neutral, .history-cleaner-category-card, .pipeline-stage-card, [data-pipeline-stage-card]
-) :is([class~="text-white"], [class*="text-white/"], [class*="text-slate-50"], [class*="text-gray-50"], [class*="text-neutral-50"], [class*="text-zinc-50"]):not(button):not([class*="bg-blue-"]):not([class*="bg-indigo-"]):not([class*="bg-purple-"]):not([class*="bg-violet-"]):not([class*="bg-green-"]):not([class*="bg-emerald-"]):not([class*="bg-teal-"]):not([class*="bg-cyan-"]):not([class*="bg-sky-"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-pink-"]):not([class*="bg-amber-"]):not([class*="bg-yellow-"]):not([class*="bg-orange-"]):not([class*="bg-success"]):not([class*="bg-danger"]):not([class*="bg-warning"]):not([class*="bg-info"]) {
+/* Correct white utility text on pale glass surfaces without recoloring semantic action controls. */
+html:is([data-theme-preset="vista-white-blue-glass"], [data-theme-preset="vista-white-green-glass"], [data-theme-preset="vista-white-gold-glass"], [data-theme-preset="vista-white-amethyst-glass"], [data-theme-preset="vista-white-rose-glass"], [data-theme-preset="vista-white-grey-glass"], [data-theme-preset="vista-offwhite-grey-glass"], [data-theme-preset="vista-light-grey-glass"], [data-theme-preset="vista-liquid-crystal-glass"], [data-theme-preset="vista-liquid-silver-glass"], [data-theme-preset="vista-liquid-frost-blue-glass"], [data-theme-preset="vista-liquid-pearl-glass"], [data-theme-preset="vista-liquid-slate-glass"], [data-theme-preset="vista-liquid-champagne-glass"], [data-theme-preset="vista-liquid-azure-glass"]) 
+#root :is([data-theme-surface-level="1"], [data-theme-surface-level="2"], [data-theme-surface-level="3"],
+[data-theme-surface-level="4"], [data-theme-surface-level="5"], [role="dialog"], [role="alertdialog"], [aria-modal="true"],
+[id^="order-card-"], [data-order-id], .dashboard-card-outline, [id^="enquiry-card-"], [data-enquiry-id],
+[id^="inquiry-pi-card-"], [data-vista-accounting-inquiry-card], [data-vista-accounting-ledger-card],
+.accounting-card-neutral, .history-cleaner-category-card, .pipeline-stage-card, [data-pipeline-stage-card]) :is([class~="text-white"], [class*="text-white/"], [class*="text-slate-50"], [class*="text-gray-50"], [class*="text-neutral-50"], [class*="text-zinc-50"]):not(button):not([class*="bg-blue-"]):not([class*="bg-indigo-"]):not([class*="bg-purple-"]):not([class*="bg-violet-"]):not([class*="bg-green-"]):not([class*="bg-emerald-"]):not([class*="bg-teal-"]):not([class*="bg-cyan-"]):not([class*="bg-sky-"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-pink-"]):not([class*="bg-amber-"]):not([class*="bg-yellow-"]):not([class*="bg-orange-"]):not([class*="bg-success"]):not([class*="bg-danger"]):not([class*="bg-warning"]):not([class*="bg-info"]) {
   color: var(--theme-surface-text-5, var(--glass-page-text)) !important;
   -webkit-text-fill-color: var(--theme-surface-text-5, var(--glass-page-text)) !important;
 }
 
-/* Neutral count and metadata pills often use white text with a pale translucent fill. */
-html[data-theme-preset="vista-white-blue-glass"] #root :is([class*="text-white"], [class*="text-slate-50"], [class*="text-gray-50"]):is([class*="bg-white"], [class*="bg-slate-"], [class*="bg-gray-"], [class*="bg-neutral-"], [class*="bg-zinc-"]),
-html[data-theme-preset="vista-white-green-glass"] #root :is([class*="text-white"], [class*="text-slate-50"], [class*="text-gray-50"]):is([class*="bg-white"], [class*="bg-slate-"], [class*="bg-gray-"], [class*="bg-neutral-"], [class*="bg-zinc-"]),
-html[data-theme-preset="vista-white-gold-glass"] #root :is([class*="text-white"], [class*="text-slate-50"], [class*="text-gray-50"]):is([class*="bg-white"], [class*="bg-slate-"], [class*="bg-gray-"], [class*="bg-neutral-"], [class*="bg-zinc-"]),
-html[data-theme-preset="vista-white-amethyst-glass"] #root :is([class*="text-white"], [class*="text-slate-50"], [class*="text-gray-50"]):is([class*="bg-white"], [class*="bg-slate-"], [class*="bg-gray-"], [class*="bg-neutral-"], [class*="bg-zinc-"]),
-html[data-theme-preset="vista-white-rose-glass"] #root :is([class*="text-white"], [class*="text-slate-50"], [class*="text-gray-50"]):is([class*="bg-white"], [class*="bg-slate-"], [class*="bg-gray-"], [class*="bg-neutral-"], [class*="bg-zinc-"]),
-html[data-theme-preset="vista-white-grey-glass"] #root :is([class*="text-white"], [class*="text-slate-50"], [class*="text-gray-50"]):is([class*="bg-white"], [class*="bg-slate-"], [class*="bg-gray-"], [class*="bg-neutral-"], [class*="bg-zinc-"]),
-html[data-theme-preset="vista-offwhite-grey-glass"] #root :is([class*="text-white"], [class*="text-slate-50"], [class*="text-gray-50"]):is([class*="bg-white"], [class*="bg-slate-"], [class*="bg-gray-"], [class*="bg-neutral-"], [class*="bg-zinc-"]),
-html[data-theme-preset="vista-light-grey-glass"] #root :is([class*="text-white"], [class*="text-slate-50"], [class*="text-gray-50"]):is([class*="bg-white"], [class*="bg-slate-"], [class*="bg-gray-"], [class*="bg-neutral-"], [class*="bg-zinc-"]),
-html[data-theme-preset="vista-liquid-crystal-glass"] #root :is([class*="text-white"], [class*="text-slate-50"], [class*="text-gray-50"]):is([class*="bg-white"], [class*="bg-slate-"], [class*="bg-gray-"], [class*="bg-neutral-"], [class*="bg-zinc-"]),
-html[data-theme-preset="vista-liquid-silver-glass"] #root :is([class*="text-white"], [class*="text-slate-50"], [class*="text-gray-50"]):is([class*="bg-white"], [class*="bg-slate-"], [class*="bg-gray-"], [class*="bg-neutral-"], [class*="bg-zinc-"]),
-html[data-theme-preset="vista-liquid-frost-blue-glass"] #root :is([class*="text-white"], [class*="text-slate-50"], [class*="text-gray-50"]):is([class*="bg-white"], [class*="bg-slate-"], [class*="bg-gray-"], [class*="bg-neutral-"], [class*="bg-zinc-"]),
-html[data-theme-preset="vista-liquid-pearl-glass"] #root :is([class*="text-white"], [class*="text-slate-50"], [class*="text-gray-50"]):is([class*="bg-white"], [class*="bg-slate-"], [class*="bg-gray-"], [class*="bg-neutral-"], [class*="bg-zinc-"]),
-html[data-theme-preset="vista-liquid-slate-glass"] #root :is([class*="text-white"], [class*="text-slate-50"], [class*="text-gray-50"]):is([class*="bg-white"], [class*="bg-slate-"], [class*="bg-gray-"], [class*="bg-neutral-"], [class*="bg-zinc-"]),
-html[data-theme-preset="vista-liquid-champagne-glass"] #root :is([class*="text-white"], [class*="text-slate-50"], [class*="text-gray-50"]):is([class*="bg-white"], [class*="bg-slate-"], [class*="bg-gray-"], [class*="bg-neutral-"], [class*="bg-zinc-"]),
-html[data-theme-preset="vista-liquid-azure-glass"] #root :is([class*="text-white"], [class*="text-slate-50"], [class*="text-gray-50"]):is([class*="bg-white"], [class*="bg-slate-"], [class*="bg-gray-"], [class*="bg-neutral-"], [class*="bg-zinc-"]) {
+/* Make neutral count and metadata pills readable when they pair white text with pale fills. */
+html:is([data-theme-preset="vista-white-blue-glass"], [data-theme-preset="vista-white-green-glass"], [data-theme-preset="vista-white-gold-glass"], [data-theme-preset="vista-white-amethyst-glass"], [data-theme-preset="vista-white-rose-glass"], [data-theme-preset="vista-white-grey-glass"], [data-theme-preset="vista-offwhite-grey-glass"], [data-theme-preset="vista-light-grey-glass"], [data-theme-preset="vista-liquid-crystal-glass"], [data-theme-preset="vista-liquid-silver-glass"], [data-theme-preset="vista-liquid-frost-blue-glass"], [data-theme-preset="vista-liquid-pearl-glass"], [data-theme-preset="vista-liquid-slate-glass"], [data-theme-preset="vista-liquid-champagne-glass"], [data-theme-preset="vista-liquid-azure-glass"]) #root :is([class*="text-white"], [class*="text-slate-50"], [class*="text-gray-50"]):is([class*="bg-white"], [class*="bg-slate-"], [class*="bg-gray-"], [class*="bg-neutral-"], [class*="bg-zinc-"]) {
   color: var(--theme-page-text, #172033) !important;
   -webkit-text-fill-color: var(--theme-page-text, #172033) !important;
 }
 
-/* Keep native and custom dropdown choices legible when their glass surface is pale. */
-html[data-theme-preset="vista-white-blue-glass"] #root :is(select, [role="menu"], [role="listbox"], [role="option"], [role="menuitem"], .dropdown-menu, [data-radix-popper-content-wrapper]),
-html[data-theme-preset="vista-white-green-glass"] #root :is(select, [role="menu"], [role="listbox"], [role="option"], [role="menuitem"], .dropdown-menu, [data-radix-popper-content-wrapper]),
-html[data-theme-preset="vista-white-gold-glass"] #root :is(select, [role="menu"], [role="listbox"], [role="option"], [role="menuitem"], .dropdown-menu, [data-radix-popper-content-wrapper]),
-html[data-theme-preset="vista-white-amethyst-glass"] #root :is(select, [role="menu"], [role="listbox"], [role="option"], [role="menuitem"], .dropdown-menu, [data-radix-popper-content-wrapper]),
-html[data-theme-preset="vista-white-rose-glass"] #root :is(select, [role="menu"], [role="listbox"], [role="option"], [role="menuitem"], .dropdown-menu, [data-radix-popper-content-wrapper]),
-html[data-theme-preset="vista-white-grey-glass"] #root :is(select, [role="menu"], [role="listbox"], [role="option"], [role="menuitem"], .dropdown-menu, [data-radix-popper-content-wrapper]),
-html[data-theme-preset="vista-offwhite-grey-glass"] #root :is(select, [role="menu"], [role="listbox"], [role="option"], [role="menuitem"], .dropdown-menu, [data-radix-popper-content-wrapper]),
-html[data-theme-preset="vista-light-grey-glass"] #root :is(select, [role="menu"], [role="listbox"], [role="option"], [role="menuitem"], .dropdown-menu, [data-radix-popper-content-wrapper]),
-html[data-theme-preset="vista-liquid-crystal-glass"] #root :is(select, [role="menu"], [role="listbox"], [role="option"], [role="menuitem"], .dropdown-menu, [data-radix-popper-content-wrapper]),
-html[data-theme-preset="vista-liquid-silver-glass"] #root :is(select, [role="menu"], [role="listbox"], [role="option"], [role="menuitem"], .dropdown-menu, [data-radix-popper-content-wrapper]),
-html[data-theme-preset="vista-liquid-frost-blue-glass"] #root :is(select, [role="menu"], [role="listbox"], [role="option"], [role="menuitem"], .dropdown-menu, [data-radix-popper-content-wrapper]),
-html[data-theme-preset="vista-liquid-pearl-glass"] #root :is(select, [role="menu"], [role="listbox"], [role="option"], [role="menuitem"], .dropdown-menu, [data-radix-popper-content-wrapper]),
-html[data-theme-preset="vista-liquid-slate-glass"] #root :is(select, [role="menu"], [role="listbox"], [role="option"], [role="menuitem"], .dropdown-menu, [data-radix-popper-content-wrapper]),
-html[data-theme-preset="vista-liquid-champagne-glass"] #root :is(select, [role="menu"], [role="listbox"], [role="option"], [role="menuitem"], .dropdown-menu, [data-radix-popper-content-wrapper]),
-html[data-theme-preset="vista-liquid-azure-glass"] #root :is(select, [role="menu"], [role="listbox"], [role="option"], [role="menuitem"], .dropdown-menu, [data-radix-popper-content-wrapper]) {
+/* Force dropdown surfaces and options to use the theme's input foreground/background pair. */
+html:is([data-theme-preset="vista-white-blue-glass"], [data-theme-preset="vista-white-green-glass"], [data-theme-preset="vista-white-gold-glass"], [data-theme-preset="vista-white-amethyst-glass"], [data-theme-preset="vista-white-rose-glass"], [data-theme-preset="vista-white-grey-glass"], [data-theme-preset="vista-offwhite-grey-glass"], [data-theme-preset="vista-light-grey-glass"], [data-theme-preset="vista-liquid-crystal-glass"], [data-theme-preset="vista-liquid-silver-glass"], [data-theme-preset="vista-liquid-frost-blue-glass"], [data-theme-preset="vista-liquid-pearl-glass"], [data-theme-preset="vista-liquid-slate-glass"], [data-theme-preset="vista-liquid-champagne-glass"], [data-theme-preset="vista-liquid-azure-glass"]) #root :is(select, [role="menu"], [role="listbox"], [role="option"], [role="menuitem"], .dropdown-menu, [data-radix-popper-content-wrapper]) {
   background-color: var(--theme-input, #FFFFFF) !important;
   color: var(--theme-input-text, var(--glass-page-text)) !important;
   -webkit-text-fill-color: var(--theme-input-text, var(--glass-page-text)) !important;
 }
-html[data-theme-preset="vista-white-blue-glass"] #root select option, #root select optgroup,
-html[data-theme-preset="vista-white-green-glass"] #root select option, #root select optgroup,
-html[data-theme-preset="vista-white-gold-glass"] #root select option, #root select optgroup,
-html[data-theme-preset="vista-white-amethyst-glass"] #root select option, #root select optgroup,
-html[data-theme-preset="vista-white-rose-glass"] #root select option, #root select optgroup,
-html[data-theme-preset="vista-white-grey-glass"] #root select option, #root select optgroup,
-html[data-theme-preset="vista-offwhite-grey-glass"] #root select option, #root select optgroup,
-html[data-theme-preset="vista-light-grey-glass"] #root select option, #root select optgroup,
-html[data-theme-preset="vista-liquid-crystal-glass"] #root select option, #root select optgroup,
-html[data-theme-preset="vista-liquid-silver-glass"] #root select option, #root select optgroup,
-html[data-theme-preset="vista-liquid-frost-blue-glass"] #root select option, #root select optgroup,
-html[data-theme-preset="vista-liquid-pearl-glass"] #root select option, #root select optgroup,
-html[data-theme-preset="vista-liquid-slate-glass"] #root select option, #root select optgroup,
-html[data-theme-preset="vista-liquid-champagne-glass"] #root select option, #root select optgroup,
-html[data-theme-preset="vista-liquid-azure-glass"] #root select option, #root select optgroup {
+html:is([data-theme-preset="vista-white-blue-glass"], [data-theme-preset="vista-white-green-glass"], [data-theme-preset="vista-white-gold-glass"], [data-theme-preset="vista-white-amethyst-glass"], [data-theme-preset="vista-white-rose-glass"], [data-theme-preset="vista-white-grey-glass"], [data-theme-preset="vista-offwhite-grey-glass"], [data-theme-preset="vista-light-grey-glass"], [data-theme-preset="vista-liquid-crystal-glass"], [data-theme-preset="vista-liquid-silver-glass"], [data-theme-preset="vista-liquid-frost-blue-glass"], [data-theme-preset="vista-liquid-pearl-glass"], [data-theme-preset="vista-liquid-slate-glass"], [data-theme-preset="vista-liquid-champagne-glass"], [data-theme-preset="vista-liquid-azure-glass"]) #root select :is(option, optgroup) {
   background-color: var(--theme-input, #FFFFFF) !important;
   color: var(--theme-input-text, var(--glass-page-text)) !important;
   -webkit-text-fill-color: var(--theme-input-text, var(--glass-page-text)) !important;
