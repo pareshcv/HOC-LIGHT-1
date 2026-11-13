@@ -24,7 +24,7 @@ const shadowFor = (surface: ThemeConfig['surfaces'][number]) => {
 };
 
 function lightenLiquidGlassTheme(theme: ThemeConfig): ThemeConfig {
-  if (!theme.presetId.startsWith('vista-liquid-')) return theme;
+  if (theme.presetId.startsWith('custom-') || !(theme.basePresetId || theme.presetId).startsWith('vista-liquid-')) return theme;
 
   // Blend liquid-glass colors halfway toward white while preserving their hues.
   const lighten = (color: string, amount = 0.5) => {
@@ -284,7 +284,7 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     if(!saved||typeof saved!=='object'||Array.isArray(saved))return {};
     const {admin:_legacyAdminPreset,...presets}=saved;
     const allowedPresetIds=new Set(THEME_PRESETS.map(preset=>preset.presetId));
-    return Object.fromEntries(Object.entries(presets).filter(([,presetId])=>typeof presetId==='string'&&allowedPresetIds.has(presetId)));
+    return Object.fromEntries(Object.entries(presets).filter(([,presetId])=>typeof presetId==='string'&&(allowedPresetIds.has(presetId)||presetId.startsWith('custom-'))));
   }catch{return {}}});
   useEffect(()=>{try{localStorage.setItem('hoc-dashboard-theme-presets',JSON.stringify(dashboardPresets))}catch{}},[dashboardPresets]);
   const activeTheme = useMemo(() => settingsRemoteLoaded ? normalizeThemeConfig(settings.themeConfig || DEFAULT_THEME_CONFIG) : DEFAULT_THEME_CONFIG, [settings.themeConfig, settingsRemoteLoaded]);
@@ -297,7 +297,7 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     applyValues(html, values);
     const themeColorMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (themeColorMeta) themeColorMeta.content = resolvedTheme.canvas.color;
-    html.dataset.themePreset = resolvedTheme.presetId;
+    html.dataset.themePreset = resolvedTheme.basePresetId || resolvedTheme.presetId;
     html.dataset.themeVersion = String(resolvedTheme.version);
     const appRoot = document.getElementById('root');
     if (appRoot instanceof HTMLElement) applyExplicitThemeScopes(appRoot, resolvedTheme, dashboardPresets);
@@ -336,7 +336,7 @@ const DashboardThemePicker:React.FC=()=>{
   useEffect(()=>{const read=()=>{const node=document.querySelector<HTMLElement>('[data-theme-scope]');const next=node?.dataset.themeScope as ThemeScopeId|undefined;setScope(next&&next!=='public'?next:null)};read();const observer=new MutationObserver(read);observer.observe(document.getElementById('root')||document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-theme-scope']});return()=>observer.disconnect()},[]);
   // Admin themes are managed centrally in Website Settings; avoid a floating picker covering Sign Out.
   if(!scope||scope==='admin')return null;
-  return <label className="theme-picker fixed bottom-3 left-3 z-[110] flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-bold shadow-lg"><span>{SCOPE_LABELS[scope]} theme</span><select aria-label={SCOPE_LABELS[scope]+' theme'} className="theme-select-frame max-w-36 rounded border px-2 py-1 text-xs" value={dashboardPresets[scope]||activeTheme.presetId} onChange={event=>selectDashboardPreset(scope,event.target.value)}>{THEME_PRESETS.map(preset=><option key={preset.presetId} value={preset.presetId}>{preset.name}</option>)}</select></label>;
+  return <label className="theme-picker fixed bottom-3 left-3 z-[110] flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-bold shadow-lg"><span>{SCOPE_LABELS[scope]} theme</span><select aria-label={SCOPE_LABELS[scope]+' theme'} className="theme-select-frame max-w-36 rounded border px-2 py-1 text-xs" value={dashboardPresets[scope]||activeTheme.presetId} onChange={event=>selectDashboardPreset(scope,event.target.value)}>{THEME_PRESETS.map(preset=><option key={preset.presetId} value={preset.presetId}>{preset.name}</option>)}{Object.entries(activeTheme.presetLibrary||{}).filter(([id,snapshot])=>id.startsWith('custom-')&&!!snapshot.basePresetId).map(([id,snapshot])=><option key={id} value={id}>{snapshot.name}</option>)}</select></label>;
 };
 
 export function useThemeController(): ThemeContextValue {
