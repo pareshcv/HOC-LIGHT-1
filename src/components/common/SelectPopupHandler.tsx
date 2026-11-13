@@ -280,7 +280,10 @@ export function SelectPopupHandler() {
   function handleSelect(val: string) {
     const select = activeSelectRef.current || activeSelect;
     if (select) {
-      select.value = val;
+      // Bypass React's value tracker so controlled selects observe the change.
+      const valueSetter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
+      if (valueSetter) valueSetter.call(select, val);
+      else select.value = val;
       select.dispatchEvent(new Event('input', { bubbles: true }));
       select.dispatchEvent(new Event('change', { bubbles: true }));
     }
