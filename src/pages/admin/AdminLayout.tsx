@@ -94,7 +94,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     <div className="h-dvh min-h-0 overflow-hidden flex flex-col md:flex-row w-full max-w-full overflow-x-hidden" id="admin-layout" data-theme-scope="admin" style={adminThemeStyle}>
       <NotificationCenter />
       {/* Mobile Top Header */}
-      <div data-theme-navigation className="md:hidden p-3 flex items-center justify-between border-b sticky top-0 z-30">
+      <div data-theme-navigation data-brand-header-row className="md:hidden p-3 flex items-center justify-between border-b sticky top-0 z-30">
         <div className="flex items-center gap-2">
           <div data-brand-logo-panel className="bg-white px-2.5 py-1.5 rounded-xl flex items-center gap-2 shadow-sm">
             <DynamicBrandLogo type="hoc" className="h-7 w-auto max-w-[100px]" />
