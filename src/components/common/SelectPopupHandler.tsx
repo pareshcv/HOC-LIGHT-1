@@ -116,7 +116,7 @@ export function SelectPopupHandler() {
 
       const dx = e.clientX - gesture.startX;
       const dy = e.clientY - gesture.startY;
-      const moved = Math.hypot(dx, dy) > 12;
+      const moved = Math.abs(dx) > 12 || Math.abs(dy) > 8;
       const releasedOnSameSelect = findSelectAtPoint(e.clientX, e.clientY) === gesture.select;
       lastGesture = { select: gesture.select, time: Date.now() };
 
