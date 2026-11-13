@@ -3678,3 +3678,110 @@ html[data-theme-preset$="-glass"] #root :is(
 }
 
 
+
+
+/* Map the seven liquid presets to resolved theme tokens required by the shared glass rules. */
+html:is([data-theme-preset="vista-liquid-crystal-glass"], [data-theme-preset="vista-liquid-silver-glass"], [data-theme-preset="vista-liquid-frost-blue-glass"], [data-theme-preset="vista-liquid-pearl-glass"], [data-theme-preset="vista-liquid-slate-glass"], [data-theme-preset="vista-liquid-champagne-glass"], [data-theme-preset="vista-liquid-azure-glass"]) {
+  --glass-mode: light;
+  --glass-canvas-base: var(--theme-canvas-color, #D5E1ED);
+  --glass-canvas-bg: var(--theme-canvas, linear-gradient(145deg, #D5E1ED, #B8CDE3));
+  --glass-page-text: var(--theme-page-text, #101D2B);
+  --glass-nav-bg: var(--theme-navigation, #13293D);
+  --glass-nav-border: var(--theme-surface-border-1, #7AAAD4);
+  --glass-shell-bg: var(--theme-surface-1, #E8F1FA);
+  --glass-shell-grad: linear-gradient(135deg, rgba(255,255,255,.44), rgba(255,255,255,.10) 55%, transparent);
+  --glass-shell-border: var(--theme-surface-border-1, #7AAAD4);
+  --glass-well-bg: var(--theme-surface-2, #D8E8F5);
+  --glass-well-border: var(--theme-surface-border-2, #7AAAD4);
+  --glass-card-bg: var(--theme-surface-5, #E2E8F0);
+  --glass-card-grad: linear-gradient(135deg, rgba(255,255,255,.48), rgba(255,255,255,.16) 48%, transparent 100%);
+  --glass-card-border: var(--theme-surface-border-5, #7AAAD4);
+  --glass-card-border-hover: var(--theme-accent, #0284C7);
+  --glass-card-glow: color-mix(in srgb, var(--theme-accent, #0284C7) 24%, transparent);
+  --glass-btn-secondary-bg: var(--theme-button-secondary, #1E40AF);
+  --glass-btn-secondary-text: var(--theme-button-secondary-text, #FFFFFF);
+  --glass-btn-secondary-border: var(--theme-button-secondary-border, #7AAAD4);
+  --glass-accent-bg: var(--theme-button, #0284C7);
+  --glass-accent-grad: linear-gradient(180deg, rgba(255,255,255,.35), rgba(255,255,255,.08) 48%, transparent 52%);
+  --glass-accent-border: var(--theme-accent, #0284C7);
+  --glass-accent-text: var(--theme-button-text, #FFFFFF);
+  --glass-input-bg: var(--theme-input, #FFFFFF);
+  --glass-input-text: var(--theme-input-text, #101D2B);
+  --glass-input-border: var(--theme-input-border, #7AAAD4);
+  --glass-input-focus: var(--theme-input-focus, #0284C7);
+}
+
+/* Correct white utility text on pale foreground cards only; preserve title bars and action controls. */
+html:is([data-theme-preset="vista-white-blue-glass"], [data-theme-preset="vista-white-green-glass"], [data-theme-preset="vista-white-gold-glass"], [data-theme-preset="vista-white-amethyst-glass"], [data-theme-preset="vista-white-rose-glass"], [data-theme-preset="vista-white-grey-glass"], [data-theme-preset="vista-offwhite-grey-glass"], [data-theme-preset="vista-light-grey-glass"], [data-theme-preset="vista-liquid-crystal-glass"], [data-theme-preset="vista-liquid-silver-glass"], [data-theme-preset="vista-liquid-frost-blue-glass"], [data-theme-preset="vista-liquid-pearl-glass"], [data-theme-preset="vista-liquid-slate-glass"], [data-theme-preset="vista-liquid-champagne-glass"], [data-theme-preset="vista-liquid-azure-glass"]) 
+#root :is([data-theme-surface-level="3"], [data-theme-surface-level="4"], [data-theme-surface-level="5"],
+[id^="order-card-"], [data-order-id], .dashboard-card-outline, [id^="enquiry-card-"], [data-enquiry-id],
+[id^="inquiry-pi-card-"], [data-vista-accounting-inquiry-card], [data-vista-accounting-ledger-card],
+.accounting-card-neutral, .history-cleaner-category-card, .pipeline-stage-card, [data-pipeline-stage-card]) :is([class~="text-white"], [class*="text-white/"], [class*="text-slate-50"], [class*="text-gray-50"], [class*="text-neutral-50"], [class*="text-zinc-50"]):not(button):not(button *):not(a):not(a *):not([data-theme-navigation] *):not([data-theme-foreground="fixed"]):not([class*="bg-blue-"]):not([class*="bg-indigo-"]):not([class*="bg-purple-"]):not([class*="bg-violet-"]):not([class*="bg-green-"]):not([class*="bg-emerald-"]):not([class*="bg-teal-"]):not([class*="bg-cyan-"]):not([class*="bg-sky-"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-pink-"]):not([class*="bg-amber-"]):not([class*="bg-yellow-"]):not([class*="bg-orange-"]):not([class*="bg-success"]):not([class*="bg-danger"]):not([class*="bg-warning"]):not([class*="bg-info"]) {
+  color: var(--theme-surface-text-5, var(--glass-page-text)) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-5, var(--glass-page-text)) !important;
+}
+
+/* Dark Vista title/control bars keep their intended bright foreground for readable labels. */
+html[data-theme-preset$="-glass"] #root :is([data-theme-navigation], [class~="bg-slate-950"], [class~="bg-slate-900"], [class~="bg-gray-900"], [data-vista-quick-controls], [data-vista-quick-surface="pi"], [data-vista-quick-surface="lock"]) :is(h1, h2, h3, h4, h5, h6, [data-theme-foreground="fixed"], [class~="text-white"], [class~="text-slate-100"], [class~="text-gray-100"], [class~="text-slate-900"], [class~="text-slate-800"], [class~="text-slate-700"]):not(button):not(button *):not(a):not(a *):not([class*="bg-"]) {
+  color: var(--theme-navigation-text, #F8FAFC) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #F8FAFC) !important;
+}
+
+/* Neutral count and metadata pills need a dark foreground on pale glass fills. */
+html:is([data-theme-preset="vista-white-blue-glass"], [data-theme-preset="vista-white-green-glass"], [data-theme-preset="vista-white-gold-glass"], [data-theme-preset="vista-white-amethyst-glass"], [data-theme-preset="vista-white-rose-glass"], [data-theme-preset="vista-white-grey-glass"], [data-theme-preset="vista-offwhite-grey-glass"], [data-theme-preset="vista-light-grey-glass"], [data-theme-preset="vista-liquid-crystal-glass"], [data-theme-preset="vista-liquid-silver-glass"], [data-theme-preset="vista-liquid-frost-blue-glass"], [data-theme-preset="vista-liquid-pearl-glass"], [data-theme-preset="vista-liquid-slate-glass"], [data-theme-preset="vista-liquid-champagne-glass"], [data-theme-preset="vista-liquid-azure-glass"]) #root :is([class*="text-white"], [class*="text-slate-50"], [class*="text-gray-50"]):is([class*="bg-white"], [class*="bg-slate-"], [class*="bg-gray-"], [class*="bg-neutral-"], [class*="bg-zinc-"]) {
+  color: var(--theme-page-text, #172033) !important;
+  -webkit-text-fill-color: var(--theme-page-text, #172033) !important;
+}
+
+/* Give select wrappers and controls one matching theme surface in every preset. */
+html[data-theme-preset] #root :is(div, label):has(> select:not(.bg-transparent)) {
+  background-color: var(--theme-input, #FFFFFF) !important;
+  background-image: none !important;
+  border-color: var(--theme-input-border, #CBD5E1) !important;
+  touch-action: pan-y;
+}
+html[data-theme-preset] #root :has(> select:not(:disabled)) {
+  touch-action: pan-y !important;
+}
+html[data-theme-preset] #root select:not(:disabled) {
+  pointer-events: none !important;
+  touch-action: pan-y !important;
+}
+html[data-theme-preset] #root select:not(.bg-transparent) {
+  touch-action: pan-y;
+  background-color: var(--theme-input, #FFFFFF) !important;
+  background-image: none !important;
+  color: var(--theme-input-text, #172033) !important;
+  -webkit-text-fill-color: var(--theme-input-text, #172033) !important;
+}
+html[data-theme-preset] #root select option,
+html[data-theme-preset] #root select optgroup {
+  background-color: var(--theme-input, #FFFFFF) !important;
+  color: var(--theme-input-text, #172033) !important;
+  -webkit-text-fill-color: var(--theme-input-text, #172033) !important;
+}
+
+/* The themed picker uses one surface for its panel and neutral options; selection stays distinct. */
+html[data-theme-preset] #root [aria-label="Select option picker"] > div,
+html[data-theme-preset] #root [aria-label="Select option picker"] button:not([class~="bg-blue-600"]) {
+  background-color: var(--theme-input, #FFFFFF) !important;
+  background-image: none !important;
+  color: var(--theme-input-text, #172033) !important;
+  -webkit-text-fill-color: var(--theme-input-text, #172033) !important;
+  border-color: var(--theme-input-border, #CBD5E1) !important;
+}
+html[data-theme-preset] #root [aria-label="Select option picker"] button[class~="bg-blue-600"] {
+  background-color: var(--theme-button-menu, #2563EB) !important;
+  color: var(--theme-button-menu-text, #FFFFFF) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, #FFFFFF) !important;
+}
+
+/* Packing slips are documents, so keep the preview and printed page pure white and black. */
+.thermal-packing-slip,
+.thermal-packing-slip * {
+  background-color: #FFFFFF !important;
+  background-image: none !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  text-shadow: none !important;
+}
