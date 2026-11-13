@@ -129,7 +129,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
         <div className="grid grid-cols-2 gap-2">
           {/* HOC light */}
           <div data-theme-surface-level="2" className="rounded-xl p-2 flex items-center gap-2">
-            <div className="bg-white p-1.5 rounded-lg shrink-0 shadow-xs">
+            <div data-brand-logo-tile className="bg-white p-1.5 rounded-lg shrink-0 shadow-xs">
               <DynamicBrandLogo type="hoc" className="h-6 w-auto max-w-[78px]" />
             </div>
             <div className="min-w-0">
@@ -144,7 +144,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
 
           {/* Lacto Enterprise */}
           <div data-theme-surface-level="2" className="rounded-xl p-2 flex items-center gap-2">
-            <div className="bg-white p-1.5 rounded-lg shrink-0 shadow-xs">
+            <div data-brand-logo-tile className="bg-white p-1.5 rounded-lg shrink-0 shadow-xs">
               <DynamicBrandLogo type="lacto" className="h-6 w-auto max-w-[78px]" showSubtitle={false} />
             </div>
             <div className="min-w-0">
@@ -230,7 +230,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {/* HOC light Brand Card */}
           <div data-theme-surface-level="2" className="rounded-2xl p-4 flex items-center gap-4 transition-all">
-            <div className="bg-white p-2.5 rounded-xl shrink-0 flex items-center justify-center shadow-xs">
+            <div data-brand-logo-tile className="bg-white p-2.5 rounded-xl shrink-0 flex items-center justify-center shadow-xs">
               <DynamicBrandLogo type="hoc" className="h-8 sm:h-9 w-auto max-w-[130px]" />
             </div>
             <div className="min-w-0">
@@ -250,7 +250,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
 
           {/* Lacto Enterprise Brand Card */}
           <div data-theme-surface-level="2" className="rounded-2xl p-4 flex items-center gap-4 transition-all">
-            <div className="bg-white p-2.5 rounded-xl shrink-0 flex items-center justify-center shadow-xs">
+            <div data-brand-logo-tile className="bg-white p-2.5 rounded-xl shrink-0 flex items-center justify-center shadow-xs">
               <DynamicBrandLogo type="lacto" className="h-8 sm:h-9 w-auto max-w-[130px]" showSubtitle={false} />
             </div>
             <div className="min-w-0">
