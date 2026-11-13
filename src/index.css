@@ -3738,6 +3738,11 @@ html[data-theme-preset] #root :is(div, label):has(> select:not(.bg-transparent))
   background-color: var(--theme-input, #FFFFFF) !important;
   background-image: none !important;
   border-color: var(--theme-input-border, #CBD5E1) !important;
+  touch-action: pan-y;
+}
+html[data-theme-preset] #root select:not(:disabled) {
+  pointer-events: none !important;
+  touch-action: pan-y !important;
 }
 html[data-theme-preset] #root select:not(.bg-transparent) {
   touch-action: pan-y;
