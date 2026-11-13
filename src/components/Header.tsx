@@ -200,7 +200,8 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
               <button
                 type="button"
                 onClick={() => setCurrentView('admin-panel')}
-                className="flex items-center gap-1 py-1 px-2 sm:px-3 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-black transition-all shadow-xs cursor-pointer border border-amber-600/30 max-w-[95px] xs:max-w-[120px] sm:max-w-[180px] shrink min-w-0"
+                className="flex items-center gap-1 py-1 px-2 sm:px-3 rounded-xl text-xs font-semibold transition-all cursor-pointer border max-w-[95px] xs:max-w-[120px] sm:max-w-[180px] shrink min-w-0"
+                data-vista-live-site-link="true"
                 id="header-admin-portal-btn"
                 title="Return to Admin Portal"
               >
@@ -308,12 +309,12 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
             <button
               type="button"
               onClick={() => setIsMenuDrawerOpen(true)}
-              className="p-1.5 sm:px-3 sm:py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer shrink-0"
+              className="shrink-0 rounded-full transition-colors cursor-pointer"
+              data-shared-header-menu="true"
               id="header-main-menu-btn"
               aria-label="Open Navigation Menu"
             >
-              <Menu className="w-4 h-4 text-amber-400" />
-              <span className="hidden sm:inline">Menu</span>
+              <Menu className="w-6 h-6" />
             </button>
           </div>
         </div>
