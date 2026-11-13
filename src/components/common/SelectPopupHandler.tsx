@@ -20,6 +20,7 @@ export function SelectPopupHandler() {
       select: HTMLSelectElement;
       startX: number;
       startY: number;
+      moved: boolean;
     } | null = null;
     let lastGesture: {
       select: HTMLSelectElement;
@@ -95,7 +96,8 @@ export function SelectPopupHandler() {
         id: e.pointerId,
         select,
         startX: e.clientX,
-        startY: e.clientY
+        startY: e.clientY,
+        moved: false
       };
 
       // Do not cancel or capture pointerdown: touch-action: pan-y must let the
@@ -105,8 +107,16 @@ export function SelectPopupHandler() {
 
     function handlePointerMove(e: PointerEvent) {
       if (!activePointer || activePointer.id !== e.pointerId) return;
-      // Keep tracking only; the final pointerup coordinates are also checked
-      // because some mobile browsers coalesce or omit intermediate move events.
+      const dx = e.clientX - activePointer.startX;
+      const dy = e.clientY - activePointer.startY;
+      if (Math.abs(dx) > 12 || Math.abs(dy) > 8) activePointer.moved = true;
+    }
+
+    function handleScroll() {
+      // Scroll can begin with little pointer movement (for example, a slow
+      // finger drag). Any scroll during the active gesture means it is a pan,
+      // never a request to open the select menu.
+      if (activePointer) activePointer.moved = true;
     }
 
     function handlePointerUp(e: PointerEvent) {
@@ -116,7 +126,7 @@ export function SelectPopupHandler() {
 
       const dx = e.clientX - gesture.startX;
       const dy = e.clientY - gesture.startY;
-      const moved = Math.abs(dx) > 12 || Math.abs(dy) > 8;
+      const moved = gesture.moved || Math.abs(dx) > 12 || Math.abs(dy) > 8;
       const releasedOnSameSelect = findSelectAtPoint(e.clientX, e.clientY) === gesture.select;
       lastGesture = { select: gesture.select, time: Date.now() };
 
@@ -170,6 +180,7 @@ export function SelectPopupHandler() {
 
     document.addEventListener('pointerdown', handlePointerDown, true);
     document.addEventListener('pointermove', handlePointerMove, true);
+    document.addEventListener('scroll', handleScroll, true);
     document.addEventListener('pointerup', handlePointerUp, true);
     document.addEventListener('pointercancel', handlePointerCancel, true);
     document.addEventListener('click', handleClick, true);
@@ -177,6 +188,7 @@ export function SelectPopupHandler() {
     return () => {
       document.removeEventListener('pointerdown', handlePointerDown, true);
       document.removeEventListener('pointermove', handlePointerMove, true);
+      document.removeEventListener('scroll', handleScroll, true);
       document.removeEventListener('pointerup', handlePointerUp, true);
       document.removeEventListener('pointercancel', handlePointerCancel, true);
       document.removeEventListener('click', handleClick, true);
