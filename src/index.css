@@ -5722,6 +5722,12 @@ html[data-theme-preset] #root [data-theme-approval-stage-tabs="true"] {
   box-shadow: inset 0 1px 3px color-mix(in srgb, var(--theme-navigation, #17344b) 14%, transparent) !important;
   scrollbar-width: thin !important;
 }
+@media (min-width: 640px) {
+  html[data-theme-preset] #root [data-theme-approval-stage-tabs="true"] {
+    width: auto !important;
+    flex: 0 1 auto !important;
+  }
+}
 
 /* Match the Admin title rail to the menu; keep Quick Controls on theme surfaces. */
 html[data-theme-preset] #root [data-theme-navigation]:has(> [data-vista-quick-controls]),
