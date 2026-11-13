@@ -557,7 +557,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
             )}
           </div>
         ) : (
-          <div className="space-y-3.5">
+          <div data-theme-universal-order-list="true" className="space-y-3.5">
             {filteredOrders.map((ord, orderIndex) => {
               const badge = getStatusBadge(ord);
               const shopDisplayName = ord.shopName || ord.customerShopName || ord.customerName || 'Customer Shop';
@@ -580,6 +580,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                 <div
                   key={ord.id}
                   id={`order-card-${ord.id}`}
+                  data-theme-order-card="true"
                   data-order-id={ord.masterOrderId || ord.id}
                   data-order-edit-actor={(ord as any).isModifiedBySalesRep ? 'sales' : (ord as any).isModifiedByAdmin ? 'admin' : undefined}
                   className={`rounded-2xl border hover:border-amber-400 shadow-sm hover:shadow-md transition-all p-2.5 sm:p-5 space-y-2 sm:space-y-3.5 ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}
