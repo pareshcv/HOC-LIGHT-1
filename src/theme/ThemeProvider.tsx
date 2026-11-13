@@ -76,20 +76,16 @@ function lightenLiquidGlassTheme(theme: ThemeConfig): ThemeConfig {
       button,
       buttonText: ensureTextContrast(colors.buttonText, button),
       buttonHover,
-      buttonHoverText: ensureTextContrast(colors.buttonHoverText, buttonHover),
       buttonSecondary,
       buttonSecondaryText: ensureTextContrast(colors.buttonSecondaryText, buttonSecondary),
       buttonSecondaryBorder: lighten(colors.buttonSecondaryBorder, 0.22),
       buttonSecondaryHover,
-      buttonSecondaryHoverText: ensureTextContrast(colors.buttonSecondaryHoverText, buttonSecondaryHover),
       buttonMenu,
       buttonMenuText: ensureTextContrast(colors.buttonMenuText, buttonMenu),
       buttonMenuHover,
-      buttonMenuHoverText: ensureTextContrast(colors.buttonMenuHoverText, buttonMenuHover),
       buttonSignIn,
       buttonSignInText: ensureTextContrast(colors.buttonSignInText, buttonSignIn),
       buttonSignInHover,
-      buttonSignInHoverText: ensureTextContrast(colors.buttonSignInHoverText, buttonSignInHover),
       buttonLogout: lighten(colors.buttonLogout),
       buttonLogoutText: ensureTextContrast(colors.buttonLogoutText, lighten(colors.buttonLogout)),
       buttonLogoutHover: lighten(colors.buttonLogoutHover),
@@ -99,19 +95,15 @@ function lightenLiquidGlassTheme(theme: ThemeConfig): ThemeConfig {
       buttonSuccess: lighten(colors.buttonSuccess),
       buttonSuccessText: ensureTextContrast(colors.buttonSuccessText, lighten(colors.buttonSuccess)),
       buttonSuccessHover: lighten(colors.buttonSuccessHover),
-      buttonSuccessHoverText: ensureTextContrast(colors.buttonSuccessText, lighten(colors.buttonSuccessHover)),
       buttonWarning: lighten(colors.buttonWarning),
       buttonWarningText: ensureTextContrast(colors.buttonWarningText, lighten(colors.buttonWarning)),
       buttonWarningHover: lighten(colors.buttonWarningHover),
-      buttonWarningHoverText: ensureTextContrast(colors.buttonWarningText, lighten(colors.buttonWarningHover)),
       buttonDanger: lighten(colors.buttonDanger),
       buttonDangerText: ensureTextContrast(colors.buttonDangerText, lighten(colors.buttonDanger)),
       buttonDangerHover: lighten(colors.buttonDangerHover),
-      buttonDangerHoverText: ensureTextContrast(colors.buttonDangerText, lighten(colors.buttonDangerHover)),
       buttonInfo: lighten(colors.buttonInfo),
       buttonInfoText: ensureTextContrast(colors.buttonInfoText, lighten(colors.buttonInfo)),
       buttonInfoHover: lighten(colors.buttonInfoHover),
-      buttonInfoHoverText: ensureTextContrast(colors.buttonInfoText, lighten(colors.buttonInfoHover)),
       input,
       inputText: ensureTextContrast(colors.inputText, input),
       inputBorder: lighten(colors.inputBorder, 0.22),
@@ -125,6 +117,20 @@ function lightenLiquidGlassTheme(theme: ThemeConfig): ThemeConfig {
       tableAlt,
       tableText: ensureTextContrast(colors.tableText, table),
     },
+    semanticTokens: theme.semanticTokens ? {
+      metrics: Object.fromEntries(Object.entries(theme.semanticTokens.metrics).map(([key, token]) => {
+        const background = lighten(token.background);
+        return [key, { background, foreground: ensureTextContrast(token.foreground, background), border: lighten(token.border, 0.22) }];
+      })) as ThemeConfig['semanticTokens'] extends infer T ? T extends { metrics: infer M } ? M : never : never,
+      editedOrders: Object.fromEntries(Object.entries(theme.semanticTokens.editedOrders).map(([key, token]) => {
+        const background = lighten(token.background);
+        return [key, { background, foreground: ensureTextContrast(token.foreground, background), border: lighten(token.border, 0.22) }];
+      })) as ThemeConfig['semanticTokens'] extends infer T ? T extends { editedOrders: infer E } ? E : never : never,
+      urgency: Object.fromEntries(Object.entries(theme.semanticTokens.urgency).map(([key, token]) => {
+        const background = lighten(token.background);
+        return [key, { background, foreground: ensureTextContrast(token.foreground, background), border: lighten(token.border, 0.22) }];
+      })) as ThemeConfig['semanticTokens'] extends infer T ? T extends { urgency: infer U } ? U : never : never,
+    } : theme.semanticTokens,
   };
 }
 
