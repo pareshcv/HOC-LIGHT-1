@@ -220,7 +220,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
             )}
 
             <span 
-              data-vista-quick-status="database" title={databaseConnected ? 'Database connection is live' : 'Database connection status'} 
+              data-vista-quick-status="database" data-connection-state={databaseConnected ? 'live' : 'offline'} title={databaseConnected ? 'Database connection is live' : 'Database connection status'} 
               className={`inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold whitespace-nowrap ${databaseConnected ? 'border-emerald-500/40 bg-emerald-950/80 text-emerald-300' : 'border-slate-700 bg-slate-900 text-slate-300'}`}
             >
               <span className={`h-2 w-2 rounded-full ${databaseConnected ? 'bg-emerald-400' : 'bg-slate-400'}`} />
@@ -230,7 +230,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
             <button 
               type="button" 
               onClick={() => runDashboardAction('hoc-admin-open-db-config')} 
-              data-vista-quick-action="utility"
+              data-vista-quick-action="config"
               className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/90 px-3 py-1 text-xs font-bold text-slate-200 hover:bg-slate-700 transition-colors cursor-pointer whitespace-nowrap" 
               title="Configure database connection"
             >
@@ -241,7 +241,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
               type="button" 
               disabled={busy} 
               onClick={() => runDashboardAction('hoc-admin-sync-database')} 
-              data-vista-quick-action="utility"
+              data-vista-quick-action="sync"
               className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500 px-3.5 py-1 text-xs font-black text-slate-950 hover:bg-amber-400 disabled:opacity-50 transition-colors cursor-pointer shadow-xs whitespace-nowrap" 
               title="Synchronize with Hostinger MySQL"
             >
@@ -341,7 +341,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
                       type="button" 
                       disabled={busy || lockActive} 
                       onClick={() => void handleInactivateAll()} 
-                      className="w-full inline-flex h-8 items-center justify-center gap-0.5 rounded-lg border border-rose-400/40 bg-rose-600 px-0.5 text-[9px] font-black text-white hover:bg-rose-700 disabled:opacity-50 transition-colors cursor-pointer shadow-xs truncate"
+                      data-vista-quick-action="inactivate" className="w-full inline-flex h-8 items-center justify-center gap-0.5 rounded-lg border border-rose-400/40 bg-rose-600 px-0.5 text-[9px] font-black text-white hover:bg-rose-700 disabled:opacity-50 transition-colors cursor-pointer shadow-xs truncate"
                       title="Inactivate All"
                     >
                       <LockKeyhole className="h-2.5 w-2.5 shrink-0" /> <span className="truncate">Inactivate</span>
@@ -351,7 +351,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
                       type="button" 
                       disabled={busy || lockActive || !status?.staff.inactiveStaff} 
                       onClick={() => void handleActivateAll()} 
-                      className="w-full inline-flex h-8 items-center justify-center gap-0.5 rounded-lg border border-emerald-400/40 bg-emerald-700 px-0.5 text-[9px] font-black text-white hover:bg-emerald-800 disabled:opacity-50 transition-colors cursor-pointer shadow-xs truncate"
+                      data-vista-quick-action="activate" className="w-full inline-flex h-8 items-center justify-center gap-0.5 rounded-lg border border-emerald-400/40 bg-emerald-700 px-0.5 text-[9px] font-black text-white hover:bg-emerald-800 disabled:opacity-50 transition-colors cursor-pointer shadow-xs truncate"
                       title="Activate All"
                     >
                       <UnlockKeyhole className="h-2.5 w-2.5 shrink-0" /> <span className="truncate">Activate</span>
@@ -364,7 +364,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
 
                 {/* Button 2: Live */}
                 <div className="flex flex-col">
-                  <span 
+                  <span data-vista-quick-status="database" data-connection-state={databaseConnected ? 'live' : 'offline'}
                     title={databaseConnected ? 'Database connection is live' : 'Database connection status'} 
                     className={`w-full inline-flex h-8 items-center justify-center gap-1 rounded-lg border text-[9px] font-bold ${databaseConnected ? 'border-emerald-500/40 bg-emerald-950/80 text-emerald-300' : 'border-slate-700 bg-slate-900 text-slate-300'}`}
                   >
@@ -379,7 +379,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
                   <button 
                     type="button" 
                     onClick={() => runDashboardAction('hoc-admin-open-db-config')} 
-                    data-vista-quick-action="utility"
+                    data-vista-quick-action="config"
                     className="w-full inline-flex h-8 items-center justify-center gap-0.5 rounded-lg border border-slate-700 bg-slate-800/90 px-0.5 text-[9px] font-bold text-slate-200 hover:bg-slate-700 transition-colors cursor-pointer truncate" 
                     title="Configure database connection"
                   >
@@ -394,7 +394,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
                     type="button" 
                     disabled={busy} 
                     onClick={() => runDashboardAction('hoc-admin-sync-database')} 
-                    data-vista-quick-action="utility"
+                    data-vista-quick-action="sync"
                     className="w-full inline-flex h-8 items-center justify-center gap-0.5 rounded-lg border border-amber-500/30 bg-amber-500 px-0.5 text-[9px] font-black text-slate-950 hover:bg-amber-400 disabled:opacity-50 transition-colors cursor-pointer shadow-xs truncate" 
                     title="Synchronize with Hostinger MySQL"
                   >
