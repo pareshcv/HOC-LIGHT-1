@@ -232,7 +232,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
               onClick={() => runDashboardAction('hoc-admin-open-db-config')} 
               data-vista-quick-action="utility"
               className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/90 px-3 py-1 text-xs font-bold text-slate-200 hover:bg-slate-700 transition-colors cursor-pointer whitespace-nowrap" 
-              data-vista-quick-action="config" title="Configure database connection"
+              title="Configure database connection"
             >
               <Settings2 className="h-3.5 w-3.5" /> Config
             </button>
@@ -243,7 +243,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
               onClick={() => runDashboardAction('hoc-admin-sync-database')} 
               data-vista-quick-action="utility"
               className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500 px-3.5 py-1 text-xs font-black text-slate-950 hover:bg-amber-400 disabled:opacity-50 transition-colors cursor-pointer shadow-xs whitespace-nowrap" 
-              data-vista-quick-action="sync" title="Synchronize with Hostinger MySQL"
+              title="Synchronize with Hostinger MySQL"
             >
               <RefreshCw className="h-3.5 w-3.5" /> Sync
             </button>
