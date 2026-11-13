@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useCatalogue } from '../../context/CatalogueContext';
-import { DynamicBrandLogo } from '../../components/logos/DynamicBrandLogo';
+import { HeaderBrandLogo } from '../../components/logos/HeaderBrandLogo';
 import { NotificationCenter } from '../../components/dashboard/NotificationCenter';
 import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../../utils/notificationNavigation';
 import { AdminQuickControls } from './AdminQuickControls';
@@ -96,11 +96,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       {/* Mobile Top Header */}
       <div data-theme-navigation data-brand-header-row className="md:hidden p-3 flex items-center justify-between border-b sticky top-0 z-30">
         <div className="flex items-center gap-2">
-          <div data-brand-logo-panel className="bg-white px-2.5 py-1.5 rounded-xl flex items-center gap-2 shadow-sm">
-            <DynamicBrandLogo type="hoc" className="h-7 w-auto max-w-[100px]" />
-            <span className="text-xs font-black text-black">/</span>
-            <DynamicBrandLogo type="lacto" className="h-6 w-auto max-w-[100px]" showSubtitle={false} />
-          </div>
+          <HeaderBrandLogo />
           <span className="font-bold text-xs">CMS</span>
         </div>
 
@@ -131,15 +127,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
           {/* Logo Brand Header */}
           <div className="p-2 border-b border-slate-800/80 hidden md:block">
-            <div data-brand-logo-panel className="bg-white p-2 rounded-xl flex items-center justify-between gap-2 shadow-xs min-h-[50px]">
-              <div className="flex-1 flex items-center justify-center">
-                <DynamicBrandLogo type="hoc" className="h-9 w-auto max-w-[110px] object-contain" />
-              </div>
-              <div className="h-7 w-px bg-black shrink-0" />
-              <div className="flex-1 flex items-center justify-center">
-                <DynamicBrandLogo type="lacto" className="h-9 w-auto max-w-[135px] object-contain" showSubtitle={false} />
-              </div>
-            </div>
+            <HeaderBrandLogo className="brand-header-logo-panel--sidebar" />
           </div>
 
           <button
