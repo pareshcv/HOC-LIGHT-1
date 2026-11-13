@@ -43,7 +43,7 @@ function withAutomaticText(theme:ThemeConfig):ThemeConfig {
   colors.navigation=theme.surfaces[3].background;colors.navigationText=readable(colors.navigation);
   colors.navigationActive=colors.button;colors.navigationActiveText=readable(colors.navigationActive);
   colors.overlayText=readable(colors.overlay);
-  const surfaces=theme.surfaces.map(surface=>({...surface,textColor:readable(surface.background),textMode:'auto' as const}));
+  const surfaces=theme.surfaces.map(surface=>({...surface,textColor:readable(surface.background),textMode:'auto' as const})) as ThemeConfig['surfaces'];
   return {...theme,surfaces,colors};
 }
 
@@ -53,7 +53,7 @@ function setColor(theme:ThemeConfig,role:string,value:string):ThemeConfig {
     next.canvas={...next.canvas,mode:'solid',color:value,gradientTo:value};
   } else if(role==='ambient'){
     next.canvas={...next.canvas,ambience:'soft',ambienceColor:value};
-    next.surfaces=next.surfaces.map(surface=>({...surface,ambience:'soft',ambienceColor:value}));
+    next.surfaces=next.surfaces.map(surface=>({...surface,ambience:'soft',ambienceColor:value})) as ThemeConfig['surfaces'];
   } else if(role==='button'){
     next.colors={...next.colors,accent:value,button:value,buttonSignIn:value,buttonMenu:value,buttonHover:darken(value),buttonSignInHover:darken(value),buttonMenuHover:darken(value),navigationActive:value};
   } else if(role==='button-secondary'){
