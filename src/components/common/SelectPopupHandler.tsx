@@ -78,6 +78,10 @@ export function SelectPopupHandler() {
         startY: e.clientY,
         moved: false
       };
+      // Cancel the native select activation before Android launches its picker.
+      // touch-action: pan-y still allows vertical drags to scroll the page.
+      e.preventDefault();
+      e.stopPropagation();
     }
 
     function handlePointerMove(e: PointerEvent) {
