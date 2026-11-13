@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { HeaderBrandLogo } from '../../components/logos/HeaderBrandLogo';
+import { UserAvatar } from '../../components/common/UserAvatar';
 import { NotificationCenter } from '../../components/dashboard/NotificationCenter';
 import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../../utils/notificationNavigation';
 import { AdminQuickControls } from './AdminQuickControls';
@@ -138,7 +139,14 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
             className="m-3 md:m-2 w-[calc(100%-1.5rem)] md:w-[calc(100%-1rem)] rounded-xl border p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 transition-colors cursor-pointer"
           >
             <span className="flex items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-500/40 bg-amber-500/20 text-sm font-black text-amber-400">{(memberUser?.name || 'Admin').charAt(0).toUpperCase()}</span>
+              <UserAvatar
+                src={memberUser?.photoUrl || memberUser?.avatarUrl}
+                name={memberUser?.name || 'Admin'}
+                size="md"
+                shape="square"
+                className="admin-profile-avatar"
+                enableEnlarge={false}
+              />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-xs font-bold">{memberUser?.name || 'Administrator'}</span>
                 <span className="block truncate font-mono text-[10px] text-amber-400">{memberUser?.memberId || 'Admin account'}</span>
