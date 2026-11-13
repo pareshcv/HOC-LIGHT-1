@@ -55,7 +55,7 @@ export interface ThemeConfig {
   presetLibrary?: Record<string, ThemePresetSnapshot>;
 }
 
-export type ThemePresetSnapshot = Pick<ThemeConfig, 'presetId' | 'name' | 'canvas' | 'surfaces' | 'colors' | 'semanticTokens'>;
+export type ThemePresetSnapshot = Pick<ThemeConfig, 'presetId' | 'name' | 'canvas' | 'surfaces' | 'colors' | 'semanticTokens'> & Pick<ThemeConfig, 'basePresetId'>;
 
 type ThemeDefinition = {
   id: string; name: string; canvas: [string, string]; page: string;
@@ -245,7 +245,7 @@ function contrastPairs(c:ThemeConfig):Array<[string,string]>{
   const buttons:Array<[string,string,string,string]>=[[x.button,x.buttonHover,x.buttonText,x.buttonText],[x.buttonSecondary,x.buttonSecondaryHover,x.buttonSecondaryText,x.buttonSecondaryText],[x.buttonMenu,x.buttonMenuHover,x.buttonMenuText,x.buttonMenuText],[x.buttonSignIn,x.buttonSignInHover,x.buttonSignInText,x.buttonSignInText],[x.buttonLogout,x.buttonLogoutHover,x.buttonLogoutText,x.buttonLogoutText],[x.buttonDelete,x.buttonDeleteHover,x.buttonDeleteText,x.buttonDeleteText],[x.buttonSuccess,x.buttonSuccessHover,x.buttonSuccessText,x.buttonSuccessText],[x.buttonWarning,x.buttonWarningHover,x.buttonWarningText,x.buttonWarningText],[x.buttonDanger,x.buttonDangerHover,x.buttonDangerText,x.buttonDangerText],[x.buttonInfo,x.buttonInfoHover,x.buttonInfoText,x.buttonInfoText]];
   return [...pageBackgrounds.flatMap(bg=>[[bg,x.pageText],[bg,x.heading],[bg,x.body],[bg,ensureTextContrast(x.muted,bg)],[bg,themeLinkColor(c,bg)]] as [string,string][]),
     ...buttons.flatMap(([bg,hover,text])=>[[bg,ensureTextContrast(text,bg)],[hover,ensureTextContrast(text,hover)] ] as [string,string][]),
-    [x.input,x.inputText],[x.input,ensureTextContrast(x.inputPlaceholder,x.input)],[x.table,x.tableText],[x.tableAlt,x.tableText],[x.navigation,x.navigationText],[x.navigationActive,ensureTextContrast(x.navigationActiveText,x.navigationActive)],[x.overlay,x.overlayText],
+    [x.input,x.inputText],[x.input,ensureTextContrast(x.inputPlaceholder,x.input)],[x.table,ensureTextContrast(x.tableText,x.table)],[x.tableAlt,ensureTextContrast(x.tableText,x.tableAlt)],[x.navigation,x.navigationText],[x.navigationActive,ensureTextContrast(x.navigationActiveText,x.navigationActive)],[x.overlay,x.overlayText],
     ...c.surfaces.flatMap(s=>[[s.background,surfaceTextColor(s)],[s.background,ensureTextContrast(x.muted,s.background)],[s.background,themeLinkColor(c,s.background)]] as [string,string][])];
 }
 export function hasThemeAaContrast(c:ThemeConfig):boolean{return contrastPairs(c).every(([bg,fg])=>contrastRatio(bg,fg)>=4.5);}
@@ -270,7 +270,7 @@ export function isValidThemeConfig(value:unknown):value is ThemeConfig{return va
 
 export function applyThemeOverride(base:ThemeConfig,override?:ThemeScopeOverride):ThemeConfig {
   if(!override||override.inherit)return base;
-  const preset=override.presetId ? (base.presetLibrary?.[override.presetId] || THEME_PRESETS.find(item=>item.presetId===override.presetId)) : undefined;
+  const preset=override.presetId ? (THEME_PRESETS.find(item=>item.presetId===override.presetId) || base.presetLibrary?.[override.presetId]) : undefined;
   const source=preset ? {...base,...preset} : base;
   const surfaces=source.surfaces.map((surface,index)=>({...surface,...(override.surfaces?.[index]||{})})) as ThemeConfig['surfaces'];
   return {...source,canvas:{...source.canvas,...override.canvas},surfaces,colors:{...source.colors,...override.colors},scopeOverrides:base.scopeOverrides,presetLibrary:base.presetLibrary};
