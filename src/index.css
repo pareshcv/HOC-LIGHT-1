@@ -4057,7 +4057,7 @@ html[data-theme-preset] #root :is(div, label):has(> select:not(.bg-transparent))
 html[data-theme-preset] #root label:has(select:not(.bg-transparent)),
 html[data-theme-preset] #root [data-order-sort-control],
 html[data-theme-preset] #root [data-accounting-sort-control],
-html[data-theme-preset] #root [data-order-filter-row] > div {
+html[data-theme-preset] #root [data-operational-order-filter-row] > div {
   background-color: transparent !important;
   background-image: none !important;
   border-color: transparent !important;
@@ -4074,7 +4074,7 @@ html[data-theme-preset] #root select {
 html[data-theme-preset] #root select.bg-transparent {
   background-color: var(--theme-input, #FFFFFF) !important;
 }
-html[data-theme-preset] #root :is(label:has(select), [data-order-filter-row] > div, [data-order-sort-control], [data-accounting-sort-control]) {
+html[data-theme-preset] #root :is(label:has(select), [data-operational-order-filter-row] > div, [data-order-sort-control], [data-accounting-sort-control]) {
   color: var(--theme-surface-text-2, #172033) !important;
   -webkit-text-fill-color: var(--theme-surface-text-2, #172033) !important;
 }
@@ -4133,12 +4133,12 @@ html[data-theme-preset] #root [data-enquiry-filter-controls] select {
   padding-inline: .65rem !important;
   font-size: .75rem !important;
 }
-html[data-theme-preset] #root [data-order-filter-row] {
+html[data-theme-preset] #root [data-operational-order-filter-row] {
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
 }
-html[data-theme-preset] #root [data-order-filter-row] select {
+html[data-theme-preset] #root [data-operational-order-filter-row] select {
   min-width: 0 !important;
   width: 100% !important;
   max-width: 100%;
@@ -4233,7 +4233,7 @@ html[data-theme-preset] #root select optgroup {
   background: var(--theme-input, #fff) !important;
   color: var(--theme-input-text, var(--theme-page-text, #172033)) !important;
 }
-html[data-theme-preset] #root :is(label:has(> select), [data-order-filter-row] > div:has(> select), [data-order-sort-control]:has(> select), [data-accounting-sort-control]:has(> select)) {
+html[data-theme-preset] #root :is(label:has(> select), [data-operational-order-filter-row] > div:has(> select), [data-order-sort-control]:has(> select), [data-accounting-sort-control]:has(> select)) {
   background: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;
@@ -4342,7 +4342,7 @@ html[data-theme-preset] #root [data-startup-scene-image] {
 
 /* One dropdown visual: its outer shell and selected value share the same highlighted fill. */
 html[data-theme-preset] #root :is(label, div):has(> select),
-html[data-theme-preset] #root [data-order-filter-row] > div:has(select),
+html[data-theme-preset] #root [data-operational-order-filter-row] > div:has(select),
 html[data-theme-preset] #root [data-order-sort-control]:has(select),
 html[data-theme-preset] #root [data-accounting-sort-control]:has(select) {
   background-color: color-mix(in srgb, var(--theme-surface-2, var(--theme-input, #fff)) 80%, var(--theme-accent, #334155) 20%) !important;
@@ -4351,7 +4351,7 @@ html[data-theme-preset] #root [data-accounting-sort-control]:has(select) {
   box-shadow: none !important;
 }
 html[data-theme-preset] #root :is(label, div):has(> select) > select,
-html[data-theme-preset] #root [data-order-filter-row] > div:has(select) select,
+html[data-theme-preset] #root [data-operational-order-filter-row] > div:has(select) select,
 html[data-theme-preset] #root [data-order-sort-control]:has(select) select,
 html[data-theme-preset] #root [data-accounting-sort-control]:has(select) select {
   background-color: transparent !important;
@@ -4496,7 +4496,7 @@ html[data-theme-preset] #root [data-theme-interactive-lighting-admin] header > b
 
 /* Ensure the selected-value area does not create an inset white strip inside its shell. */
 html[data-theme-preset] #root :is(label, div):has(> select),
-html[data-theme-preset] #root [data-order-filter-row] > div:has(select),
+html[data-theme-preset] #root [data-operational-order-filter-row] > div:has(select),
 html[data-theme-preset] #root [data-order-sort-control]:has(select),
 html[data-theme-preset] #root [data-accounting-sort-control]:has(select) {
   background-color: color-mix(in srgb, var(--theme-surface-2, var(--theme-input, #fff)) 80%, var(--theme-accent, #334155) 20%) !important;
@@ -4871,28 +4871,28 @@ html[data-theme-preset] #root [data-month-select-shell="true"] > select {
 }
 
 /* Keep due-date and sort selectors on one row in every operational pipeline. */
-#root [data-order-filter-row] {
+#root [data-operational-order-filter-row] {
   display: grid !important;
   grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr) !important;
   gap: 0.5rem !important;
   width: 100% !important;
 }
-#root [data-order-filter-row] > div {
+#root [data-operational-order-filter-row] > div {
   box-sizing: border-box !important;
   width: 100% !important;
   min-width: 0 !important;
 }
-#root [data-order-filter-row] select {
+#root [data-operational-order-filter-row] select {
   min-width: 0 !important;
   max-width: 100% !important;
 }
 @media (min-width: 640px) {
-  #root [data-order-filter-row] {
+  #root [data-operational-order-filter-row] {
     display: flex !important;
     flex-wrap: nowrap !important;
     width: auto !important;
   }
-  #root [data-order-filter-row] > div {
+  #root [data-operational-order-filter-row] > div {
     width: auto !important;
   }
 }
@@ -4907,4 +4907,123 @@ html[data-theme-preset] #root [data-month-select-shell="true"] > select {
   padding: 0.375rem 0.625rem !important;
   border-radius: 0.75rem !important;
   box-shadow: none !important;
+}
+
+
+/* Keep month selector shell and inner select white as one stable control across themes. */
+html[data-theme-preset] #root label[data-month-select-shell="true"] {
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  background: #ffffff !important;
+  color: #111827 !important;
+  border: 2px solid #ffffff !important;
+  outline: 1px solid #94a3b8 !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] #root label[data-month-select-shell="true"] > select {
+  box-sizing: border-box !important;
+  background: #ffffff !important;
+  color: #111827 !important;
+  -webkit-text-fill-color: #111827 !important;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* Muted search guidance in Universal Order Search. */
+#root [data-universal-order-search-input="true"] {
+  color: #334155 !important;
+  font-weight: 500 !important;
+}
+#root [data-universal-order-search-input="true"]::placeholder {
+  color: #64748b !important;
+  -webkit-text-fill-color: #64748b !important;
+  opacity: 1 !important;
+  font-weight: 500 !important;
+}
+
+/* CRM counts stay gray while idle and black while selected in every theme. */
+html[data-theme-preset] #root [data-theme-crm-stats] [data-theme-crm-stat-count] {
+  background: #d7e0e9 !important;
+  color: #475569 !important;
+  -webkit-text-fill-color: #475569 !important;
+  border-color: #94a3b8 !important;
+}
+html[data-theme-preset] #root [data-theme-crm-stats] [data-theme-crm-stat][aria-pressed="true"] [data-theme-crm-stat-count] {
+  background: #f8fafc !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border-color: #94a3b8 !important;
+}
+
+/* Accounting main and sub-stage counts use identical neutral white pills. */
+html[data-theme-preset] #root [data-accounting-pipeline="true"] :is([data-theme-pipeline-count], [data-theme-accounting-count]) {
+  background: #ffffff !important;
+  color: #111827 !important;
+  -webkit-text-fill-color: #111827 !important;
+  border: 1px solid #94a3b8 !important;
+}
+html[data-theme-preset] #root [data-accounting-pipeline="true"] [data-theme-pipeline-count],
+html[data-theme-preset] #root [data-accounting-pipeline="true"] [data-theme-accounting-count] {
+  box-sizing: border-box !important;
+  border-radius: 9999px !important;
+  text-align: center !important;
+}
+
+/* Fixed order detail actions across theme presets. */
+html[data-theme-preset] #root [data-theme-history-page] [data-order-detail-action="close"] {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border: 1px solid #b91c1c !important;
+}
+html[data-theme-preset] #root [data-theme-history-page] [data-order-detail-action="close"] :is(svg, span) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+html[data-theme-preset] #root [data-theme-history-page] [data-order-detail-action="active"] {
+  background: #15803d !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border: 1px solid #166534 !important;
+}
+html[data-theme-preset] #root [data-theme-history-page] [data-order-detail-action="active"] :is(svg, span) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+html[data-theme-preset] #root [data-theme-history-page] [data-order-detail-action="cancel"] {
+  background: #b91c1c !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border: 1px solid #991b1b !important;
+}
+html[data-theme-preset] #root [data-theme-history-page] [data-order-detail-action="cancel"] :is(svg, span) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+html[data-theme-preset] #root [data-theme-history-page] [data-order-detail-action="cancel"]:disabled {
+  opacity: 0.55 !important;
+  cursor: not-allowed !important;
+}
+html[data-theme-preset] #root [data-theme-history-page] [data-timeline-stage="completed"][data-timeline-part="circle"] {
+  background: #15803d !important;
+  color: #ffffff !important;
+  border-color: #166534 !important;
+  box-shadow: 0 2px 6px rgb(22 101 52 / 28%) !important;
+}
+html[data-theme-preset] #root [data-theme-history-page] [data-timeline-stage="completed"][data-timeline-part="label"] {
+  color: #166534 !important;
+}
+html[data-theme-preset] #root [data-theme-history-page] [data-timeline-stage="completed"][data-timeline-part="line"] {
+  background: #15803d !important;
+}
+
+/* Keep the History Cleaner cutoff date on one line and move the whole pill if needed. */
+html[data-theme-preset] #root [data-history-cutoff-date="true"] {
+  display: inline-flex !important;
+  flex: 0 0 auto !important;
+  width: max-content !important;
+  max-width: 100% !important;
+  white-space: nowrap !important;
 }
