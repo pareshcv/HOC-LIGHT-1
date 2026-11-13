@@ -188,8 +188,8 @@ export function createThemeSemanticTokens(isDark: boolean, isBlackGoldMaster = f
   return {
     metrics,
     editedOrders:{
-      sales:isDark?{background:'#173D3B',foreground:'#D1FAE5',border:'#2DD4BF'}:{background:'#DDF4EF',foreground:'#134E4A',border:'#115E59'},
-      admin:isDark?{background:'#263858',foreground:'#DBEAFE',border:'#60A5FA'}:{background:'#E4EEFF',foreground:'#1E3A8A',border:'#1E3A8A'},
+      sales:isDark?{background:'#173D3B',foreground:'#D1FAE5',border:'#2DD4BF'}:{background:'#B9DFD7',foreground:'#0E3F3A',border:'#115E59'},
+      admin:isDark?{background:'#263858',foreground:'#DBEAFE',border:'#60A5FA'}:{background:'#BCD0EC',foreground:'#122C55',border:'#1E3A8A'},
       normal:{background:isDark?'#292B2D':'#F8FAFC',foreground:isDark?'#F5F5F4':'#1F2937',border:isDark?'#8A8D91':'#1F2937'}
     },
     urgency:{

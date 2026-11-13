@@ -672,8 +672,8 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
                 </label>
               </div>
 
-              <div className="flex items-center gap-3 sm:flex-col">
-                <div className="grid h-20 w-24 shrink-0 place-items-center overflow-hidden rounded-xl border bg-white/20">
+              <div data-startup-scene-upload className="flex items-center gap-3 rounded-xl p-2 sm:flex-col">
+                <div className="grid h-20 w-24 shrink-0 place-items-center overflow-hidden rounded-xl border bg-white/20" data-startup-scene-image>
                   {imageUrl ? (isStartupVideo(imageUrl)
                     ? <video key={imageUrl} src={imageUrl} className="h-full w-full object-contain" autoPlay loop muted playsInline preload="metadata" aria-label={'Scene ' + String(index + 1) + ' video preview'} />
                     : <img key={imageUrl} src={imageUrl} alt="" className="h-full w-full object-contain" />)

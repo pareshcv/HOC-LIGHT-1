@@ -234,7 +234,7 @@ export const LightingSimulatorSection: React.FC = () => {
 
   return (
     <section id="hoc-lighting-simulator-section" ref={sectionRef} style={touchDevice ? { height: "auto", minHeight: 0 } : undefined} className="w-full px-2 py-2 sm:px-4 sm:py-4 md:box-border md:flex md:justify-center md:h-[calc(100svh-4rem)] md:min-h-0 md:px-3 md:py-1" aria-label="HOC Lighting Simulator">
-      <div ref={cardRef} data-vista-lighting-card="true" style={touchDevice ? { width: "100%", height: "auto" } : desktopCardSize ? { width: `${desktopCardSize.width}px`, height: `${desktopCardSize.height}px` } : undefined} className="flex h-full min-h-0 flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/5">
+      <div ref={cardRef} data-vista-lighting-card="true" data-theme-interactive-lighting style={touchDevice ? { width: "100%", height: "auto" } : desktopCardSize ? { width: `${desktopCardSize.width}px`, height: `${desktopCardSize.height}px` } : undefined} className="flex h-full min-h-0 flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/5">
         <div className="flex shrink-0 flex-col gap-2 px-3 pt-2 pb-1 sm:flex-row sm:items-end sm:justify-between sm:gap-4 sm:px-5 sm:pt-2 sm:pb-1">
           <div>
             <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-amber-700">

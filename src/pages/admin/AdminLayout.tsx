@@ -94,12 +94,12 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     <div className="h-dvh min-h-0 overflow-hidden flex flex-col md:flex-row w-full max-w-full overflow-x-hidden" id="admin-layout" data-theme-scope="admin" style={adminThemeStyle}>
       <NotificationCenter />
       {/* Mobile Top Header */}
-      <div data-theme-navigation className="md:hidden p-3 flex items-center justify-between border-b sticky top-0 z-30">
+      <div data-theme-navigation data-brand-header-row className="md:hidden p-3 flex items-center justify-between border-b sticky top-0 z-30">
         <div className="flex items-center gap-2">
-          <div className="bg-white px-2 py-1 rounded-lg flex items-center gap-1.5">
-            <DynamicBrandLogo type="hoc" className="h-5 w-auto max-w-[80px]" />
-            <span className="text-[10px] text-slate-400">/</span>
-            <DynamicBrandLogo type="lacto" className="h-4 w-auto max-w-[80px]" showSubtitle={false} />
+          <div data-brand-logo-panel className="bg-white px-2.5 py-1.5 rounded-xl flex items-center gap-2 shadow-sm">
+            <DynamicBrandLogo type="hoc" className="h-7 w-auto max-w-[100px]" />
+            <span className="text-xs font-black text-black">/</span>
+            <DynamicBrandLogo type="lacto" className="h-6 w-auto max-w-[100px]" showSubtitle={false} />
           </div>
           <span className="font-bold text-xs">CMS</span>
         </div>
@@ -131,13 +131,13 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
           {/* Logo Brand Header */}
           <div className="p-2 border-b border-slate-800/80 hidden md:block">
-            <div className="bg-white p-2 rounded-xl flex items-center justify-between gap-2 shadow-xs min-h-[50px]">
+            <div data-brand-logo-panel className="bg-white p-2 rounded-xl flex items-center justify-between gap-2 shadow-xs min-h-[50px]">
               <div className="flex-1 flex items-center justify-center">
-                <DynamicBrandLogo type="hoc" className="h-7.5 w-auto max-w-[95px] object-contain" />
+                <DynamicBrandLogo type="hoc" className="h-9 w-auto max-w-[110px] object-contain" />
               </div>
-              <div className="h-6 w-px bg-slate-200 shrink-0" />
+              <div className="h-7 w-px bg-black shrink-0" />
               <div className="flex-1 flex items-center justify-center">
-                <DynamicBrandLogo type="lacto" className="h-8 w-auto max-w-[125px] object-contain" showSubtitle={false} />
+                <DynamicBrandLogo type="lacto" className="h-9 w-auto max-w-[135px] object-contain" showSubtitle={false} />
               </div>
             </div>
           </div>

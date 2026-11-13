@@ -613,7 +613,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
               {items.map((item, idx) => (
                 <div 
                   key={item.id} 
-                  className="p-2 sm:p-1.5 bg-slate-50 border border-slate-200 rounded-2xl flex flex-col sm:flex-row items-stretch sm:items-center gap-2 hover:border-blue-300 transition-colors"
+                  data-theme-order-item-row className="p-2 sm:p-1.5 bg-slate-50 border border-slate-200 rounded-2xl flex flex-col sm:flex-row items-stretch sm:items-center gap-2 hover:border-blue-300 transition-colors"
                 >
                   {/* Row Number */}
                   <div className="flex items-center justify-between sm:justify-center w-full sm:w-8 shrink-0">

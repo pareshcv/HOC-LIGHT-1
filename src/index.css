@@ -4212,3 +4212,292 @@ html[data-theme-preset] #root [data-theme-product-division-tabs] {
 .select-picker-option-label {
   white-space: nowrap;
 }
+
+
+/* Screenshot fixes: one unified, theme-aware control surface across every portal. */
+html[data-theme-preset] #root select,
+html[data-theme-preset] #root select.order-line-control {
+  box-sizing: border-box;
+  background-color: color-mix(in srgb, var(--theme-surface-2, var(--theme-input, #fff)) 82%, var(--theme-accent, #334155) 18%) !important;
+  background-image: none !important;
+  color: var(--theme-input-text, var(--theme-page-text, #172033)) !important;
+  -webkit-text-fill-color: var(--theme-input-text, var(--theme-page-text, #172033)) !important;
+  border: 1px solid var(--theme-input-border, var(--theme-surface-border, #718096)) !important;
+  border-radius: 0.75rem;
+  box-shadow: none !important;
+}
+html[data-theme-preset] #root select option,
+html[data-theme-preset] #root select optgroup {
+  background: var(--theme-input, #fff) !important;
+  color: var(--theme-input-text, var(--theme-page-text, #172033)) !important;
+}
+html[data-theme-preset] #root :is(label:has(> select), [data-order-filter-row] > div:has(> select), [data-order-sort-control]:has(> select), [data-accounting-sort-control]:has(> select)) {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] #root [data-theme-order-item-row] {
+  background: var(--theme-surface-3, var(--theme-surface-2, #e2e8f0)) !important;
+  color: var(--theme-page-text, #172033);
+  border-color: var(--theme-input-border, #718096) !important;
+}
+html[data-theme-preset] #root [data-theme-order-lines] {
+  background: var(--theme-surface-2, transparent) !important;
+  border-color: var(--theme-input-border, #718096) !important;
+}
+html[data-theme-preset] #root [data-theme-member-role-counts] [aria-pressed] > :last-child {
+  background: var(--theme-surface-4, var(--theme-input, #fff)) !important;
+  color: var(--theme-input-text, var(--theme-page-text, #172033)) !important;
+  border: 1px solid var(--theme-input-border, #718096) !important;
+}
+html[data-theme-preset] #root [data-theme-member-role-counts] [aria-pressed="true"] > :last-child {
+  background: var(--theme-button-secondary, var(--theme-surface-4, #dbeafe)) !important;
+  color: var(--theme-button-secondary-text, var(--theme-input-text, #172033)) !important;
+}
+html[data-theme-preset] #root [data-theme-crm-stats] [data-theme-crm-stat][aria-pressed="true"] {
+  background: var(--theme-button, #334155) !important;
+  color: var(--theme-button-text, #fff) !important;
+  border-color: var(--theme-button, #334155) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-button, #334155) 35%, transparent) !important;
+}
+html[data-theme-preset] #root [data-theme-crm-stats] [data-theme-crm-stat][aria-pressed="true"] :is(svg, span, div) {
+  color: inherit;
+}
+html[data-theme-preset] #root [data-theme-crm-stats] [data-theme-crm-stat-count] {
+  background: var(--theme-surface-4, var(--theme-input, #fff)) !important;
+  color: var(--theme-input-text, var(--theme-page-text, #172033)) !important;
+  border: 1px solid var(--theme-input-border, #718096) !important;
+}
+html[data-theme-preset] #root [data-theme-crm-stats] [data-theme-crm-stat][aria-pressed="true"] [data-theme-crm-stat-count] {
+  background: var(--theme-surface-3, var(--theme-button, #334155)) !important;
+  color: var(--theme-surface-text-3, var(--theme-button-text, #fff)) !important;
+}
+html[data-theme-preset] #root [data-accounting-stage-style="true"] [data-pipeline-stage-card] {
+  color: var(--theme-page-text, #172033) !important;
+  background: var(--theme-surface-3, var(--theme-surface-2, #e2e8f0)) !important;
+  border-color: var(--theme-input-border, #718096) !important;
+}
+html[data-theme-preset] #root [data-accounting-stage-style="true"] [data-pipeline-stage-card][aria-pressed="true"] {
+  color: var(--theme-button-text, #fff) !important;
+  background: var(--theme-button, #334155) !important;
+  border-color: var(--theme-button, #334155) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-button, #334155) 35%, transparent) !important;
+}
+html[data-theme-preset] #root [data-theme-pipeline-count] {
+  color: var(--theme-page-text, #172033) !important;
+  background: var(--theme-surface-4, var(--theme-input, #fff)) !important;
+  border: 1px solid var(--theme-input-border, #718096) !important;
+}
+html[data-theme-preset] #root [data-pipeline-stage-card][aria-pressed="true"] [data-theme-pipeline-count] {
+  color: var(--theme-button-secondary-text, var(--theme-button-text, #fff)) !important;
+  background: var(--theme-button-secondary, var(--theme-surface-3, #26364a)) !important;
+  border-color: var(--theme-button-text, #fff) !important;
+}
+html[data-theme-preset] #root [data-theme-accounting-subtabs] [role="tab"][aria-selected="true"] {
+  color: var(--theme-button-text, #fff) !important;
+  background: var(--theme-button, #334155) !important;
+  border-color: var(--theme-button, #334155) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-button, #334155) 35%, transparent) !important;
+}
+html[data-theme-preset] #root [data-theme-accounting-subtabs] [role="tab"][aria-selected="true"] [data-theme-accounting-count] {
+  color: var(--theme-input-text, #172033) !important;
+  background: var(--theme-surface-4, var(--theme-input, #fff)) !important;
+}
+html[data-theme-preset] #root [data-theme-interactive-lighting] {
+  color: var(--theme-page-text, #172033) !important;
+  background: var(--theme-surface-2, #e2e8f0) !important;
+  border-color: var(--theme-input-border, #718096) !important;
+}
+html[data-theme-preset] #root [data-theme-interactive-lighting] :is(p, label, h1, h2, h3, h4) {
+  color: var(--theme-page-text, #172033) !important;
+}
+html[data-theme-preset] #root [data-theme-interactive-lighting] :is(button:not([aria-label*="next"]):not([aria-label*="previous"])) {
+  background-color: var(--theme-button, #334155);
+  color: var(--theme-button-text, #fff);
+  border-color: var(--theme-input-border, #718096);
+}
+html[data-theme-preset] #root [data-startup-scene-card] {
+  background: var(--theme-surface-2, transparent) !important;
+  border-color: var(--theme-input-border, currentColor) !important;
+}
+html[data-theme-preset] #root [data-startup-scene-upload] {
+  background: var(--theme-surface-2, transparent) !important;
+}
+html[data-theme-preset] #root [data-startup-scene-image] {
+  background: var(--theme-surface-4, var(--theme-input, #fff)) !important;
+  border-color: var(--theme-input-border, #718096) !important;
+}
+#root [data-brand-logo-panel] {
+  background: #fff !important;
+  color: #111827 !important;
+  border-radius: 0.75rem !important;
+  flex-shrink: 0;
+}
+#root [data-brand-logo-panel] :is(img, svg) {
+  object-fit: contain;
+}
+
+
+/* One dropdown visual: its outer shell and selected value share the same highlighted fill. */
+html[data-theme-preset] #root :is(label, div):has(> select),
+html[data-theme-preset] #root [data-order-filter-row] > div:has(select),
+html[data-theme-preset] #root [data-order-sort-control]:has(select),
+html[data-theme-preset] #root [data-accounting-sort-control]:has(select) {
+  background-color: color-mix(in srgb, var(--theme-surface-2, var(--theme-input, #fff)) 80%, var(--theme-accent, #334155) 20%) !important;
+  border: 1px solid var(--theme-input-border, var(--theme-surface-border-2, #718096)) !important;
+  border-radius: 0.75rem !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] #root :is(label, div):has(> select) > select,
+html[data-theme-preset] #root [data-order-filter-row] > div:has(select) select,
+html[data-theme-preset] #root [data-order-sort-control]:has(select) select,
+html[data-theme-preset] #root [data-accounting-sort-control]:has(select) select {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  border-radius: 0.625rem !important;
+  box-shadow: none !important;
+}
+
+/* Keep public and portal brand panels identical and lock the install icon to white. */
+#root [data-brand-header-row] {
+  box-sizing: border-box;
+  height: 64px !important;
+  min-height: 64px !important;
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+}
+#root [data-brand-logo-panel] {
+  box-sizing: border-box;
+  height: 52px !important;
+  min-height: 52px !important;
+  padding: 4px 10px !important;
+  gap: 8px !important;
+}
+#root [data-brand-logo-panel] :is(img, svg) {
+  height: 38px !important;
+  max-height: 38px !important;
+  max-width: 112px !important;
+  width: auto !important;
+  object-fit: contain !important;
+}
+#root [data-brand-logo-tile],
+#root [data-theme-pwa-icon] {
+  background: #fff !important;
+  color: #111827 !important;
+  border-color: #cbd5e1 !important;
+  border-radius: 0.75rem !important;
+}
+
+/* Admin quick controls inherit the active theme instead of a fixed navy strip. */
+html[data-theme-preset] #root [data-vista-quick-controls] {
+  background: var(--theme-surface-2, var(--theme-canvas, #e2e8f0)) !important;
+  color: var(--theme-surface-text-2, var(--theme-page-text, #172033)) !important;
+  border-color: var(--theme-surface-border-2, var(--theme-border, #64748b)) !important;
+}
+html[data-theme-preset] #root [data-vista-quick-controls] [data-vista-quick-surface] {
+  background: var(--theme-surface-3, var(--theme-surface-2, #e2e8f0)) !important;
+  color: var(--theme-surface-text-3, var(--theme-page-text, #172033)) !important;
+  border-color: var(--theme-surface-border-3, var(--theme-border, #64748b)) !important;
+}
+html[data-theme-preset] #root [data-vista-quick-controls] :is(h1, label, span, p, small) {
+  color: var(--theme-surface-text-2, var(--theme-page-text, #172033)) !important;
+}
+html[data-theme-preset] #root [data-vista-quick-controls] [data-vista-quick-surface] :is(label, span) {
+  color: var(--theme-surface-text-3, var(--theme-page-text, #172033)) !important;
+}
+html[data-theme-preset] #root [data-vista-quick-controls] input:not([type="checkbox"]) {
+  background: var(--theme-input, #fff) !important;
+  color: var(--theme-input-text, #172033) !important;
+  border: 1px solid var(--theme-input-border, #718096) !important;
+}
+html[data-theme-preset] #root [data-vista-quick-controls] [data-vista-quick-action="utility"] {
+  background: var(--theme-button, #334155) !important;
+  color: var(--theme-button-text, #fff) !important;
+  border-color: var(--theme-button, #334155) !important;
+}
+html[data-theme-preset] #root [data-vista-quick-controls] [data-vista-quick-action="inactivate"] {
+  background: var(--theme-button-danger, #b42318) !important;
+  color: var(--theme-button-danger-text, #fff) !important;
+  border-color: var(--theme-button-danger, #b42318) !important;
+}
+html[data-theme-preset] #root [data-vista-quick-controls] [data-vista-quick-action="activate"] {
+  background: var(--theme-button-success, #18794e) !important;
+  color: var(--theme-button-success-text, #fff) !important;
+  border-color: var(--theme-button-success, #18794e) !important;
+}
+
+
+/* Use the theme's menu/selection token for pipeline and CRM selected states. */
+html[data-theme-preset] #root [data-theme-crm-stats] [data-theme-crm-stat][aria-pressed="true"] {
+  background: var(--theme-button-menu, var(--theme-button, #334155)) !important;
+  color: var(--theme-button-menu-text, var(--theme-button-text, #fff)) !important;
+  border-color: var(--theme-button-menu, var(--theme-button, #334155)) !important;
+}
+html[data-theme-preset] #root [data-accounting-stage-style="true"] [data-pipeline-stage-card][aria-pressed="true"] {
+  background: var(--theme-button-menu, var(--theme-button, #334155)) !important;
+  color: var(--theme-button-menu-text, var(--theme-button-text, #fff)) !important;
+  border-color: var(--theme-button-menu, var(--theme-button, #334155)) !important;
+}
+html[data-theme-preset] #root [data-theme-accounting-subtabs] [role="tab"][aria-selected="true"] {
+  background: var(--theme-button-menu, var(--theme-button, #334155)) !important;
+  color: var(--theme-button-menu-text, var(--theme-button-text, #fff)) !important;
+  border-color: var(--theme-button-menu, var(--theme-button, #334155)) !important;
+}
+html[data-theme-preset] #root [data-accounting-stage-style="true"] [data-pipeline-stage-card][aria-pressed="true"] [data-theme-pipeline-count],
+html[data-theme-preset] #root [data-theme-accounting-subtabs] [role="tab"][aria-selected="true"] [data-theme-accounting-count] {
+  background: var(--theme-surface-4, var(--theme-input, #fff)) !important;
+  color: var(--theme-surface-text-4, var(--theme-input-text, #172033)) !important;
+  border-color: var(--theme-surface-border-4, var(--theme-input-border, #718096)) !important;
+}
+
+/* Quick controls include an outer navigation shell as well as their inner control card. */
+html[data-theme-preset] #root [data-theme-navigation]:has(> [data-vista-quick-controls]) {
+  background: var(--theme-surface-2, var(--theme-canvas, #e2e8f0)) !important;
+}
+
+/* Theme the Admin Interactive Lighting manager, including its selected room card. */
+html[data-theme-preset] #root [data-theme-interactive-lighting-admin] {
+  color: var(--theme-page-text, #172033) !important;
+}
+html[data-theme-preset] #root [data-theme-interactive-lighting-admin] :is(header, main, .simulator-list-panel) {
+  background: var(--theme-surface-2, var(--theme-canvas, #e2e8f0)) !important;
+  color: var(--theme-surface-text-2, var(--theme-page-text, #172033)) !important;
+  border-color: var(--theme-surface-border-2, var(--theme-border, #718096)) !important;
+}
+html[data-theme-preset] #root [data-theme-interactive-lighting-admin] :is(h1, h2, h3, p, label, .simulator-list-heading) {
+  color: var(--theme-page-text, #172033) !important;
+}
+html[data-theme-preset] #root [data-theme-interactive-lighting-admin] .simulator-list-item {
+  background: var(--theme-surface-3, #e2e8f0) !important;
+  color: var(--theme-surface-text-3, var(--theme-page-text, #172033)) !important;
+  border-color: var(--theme-surface-border-3, var(--theme-border, #718096)) !important;
+}
+html[data-theme-preset] #root [data-theme-interactive-lighting-admin] .simulator-list-item[data-selected="true"] {
+  background: var(--theme-button-menu, var(--theme-button, #334155)) !important;
+  color: var(--theme-button-menu-text, var(--theme-button-text, #fff)) !important;
+  border-color: var(--theme-button-menu, var(--theme-button, #334155)) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-button-menu, #334155) 32%, transparent) !important;
+}
+html[data-theme-preset] #root [data-theme-interactive-lighting-admin] .simulator-list-item :is([data-simulator-name], [data-simulator-status], [data-simulator-position]) {
+  color: inherit !important;
+}
+html[data-theme-preset] #root [data-theme-interactive-lighting-admin] :is(input, textarea, select) {
+  background: var(--theme-input, #fff) !important;
+  color: var(--theme-input-text, #172033) !important;
+  border-color: var(--theme-input-border, #718096) !important;
+}
+html[data-theme-preset] #root [data-theme-interactive-lighting-admin] header > button {
+  background: var(--theme-button, #334155) !important;
+  color: var(--theme-button-text, #fff) !important;
+  border-color: var(--theme-button, #334155) !important;
+}
+
+/* Ensure the selected-value area does not create an inset white strip inside its shell. */
+html[data-theme-preset] #root :is(label, div):has(> select),
+html[data-theme-preset] #root [data-order-filter-row] > div:has(select),
+html[data-theme-preset] #root [data-order-sort-control]:has(select),
+html[data-theme-preset] #root [data-accounting-sort-control]:has(select) {
+  background-color: color-mix(in srgb, var(--theme-surface-2, var(--theme-input, #fff)) 80%, var(--theme-accent, #334155) 20%) !important;
+  color: var(--theme-input-text, var(--theme-page-text, #172033)) !important;
+  border-color: var(--theme-input-border, var(--theme-surface-border-2, #718096)) !important;
+}
