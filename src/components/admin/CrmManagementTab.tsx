@@ -2214,7 +2214,7 @@ nt-black ${
           <div className="bg-white p-2.5 sm:p-3 rounded-2xl border border-slate-200 shadow-2xs space-y-2">
             <div data-theme-crm-order-filters="true" className="flex items-center gap-2 overflow-x-auto scrollbar-thin pb-1 sm:pb-0 w-full">
               {/* 1. Search Box (Order ID, Customer Name, Rep Name) */}
-              <div className="relative flex-1 min-w-[180px] sm:min-w-[220px] shrink-0 sm:shrink">
+              <div data-theme-crm-order-search="true" className="relative flex min-w-0 basis-0 flex-1 sm:min-w-[220px] sm:basis-[220px] sm:flex-none">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
@@ -2370,7 +2370,7 @@ nt-black ${
             </div>
           </div>
 
-          <div className="space-y-3 lg:hidden">
+          <div data-theme-crm-order-list="mobile" className="space-y-3 lg:hidden">
             {filteredOrders.length === 0 ? (
               <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-400 shadow-sm">
                 {hasActiveOrderFilters
