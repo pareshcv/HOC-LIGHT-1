@@ -1802,8 +1802,9 @@ tests.push({
   name: 'global theme presets are versioned, readable, and safely fall back',
   run: () => {
     assert.equal(THEME_PRESETS.length, 15);
-    assert.deepEqual(THEME_PRESETS.map(theme => theme.name), ["Steel Grey Glass", "Royal Blue Glass", "Black Gold Glass", "Sapphire Liquid Glass", "Amethyst Liquid Glass", "Emerald Liquid Glass", "Silver Crystal Glass", "Silver Mist Glass", "Gunmetal Blue Glass", "Smoked Slate Edge Glass", "Champagne Liquid Glass", "Slate Liquid Glass", "Pearl Liquid Glass", "Silver Liquid Glass", "Crystal Liquid Glass"]);
-    assert(THEME_PRESETS.every(theme => /glass/i.test(theme.name)), 'every shipped preset must use a Glass name');
+    assert.deepEqual(THEME_PRESETS.map(theme => theme.name), ["Steel Grey Master", "Royal Blue Master", "Black Gold Master", "Sapphire Liquid Glass", "Amethyst Liquid Glass", "Emerald Liquid Glass", "Silver Crystal Glass", "Silver Mist Glass", "Gunmetal Blue Glass", "Smoked Slate Edge Glass", "Champagne Liquid Glass", "Slate Liquid Glass", "Pearl Liquid Glass", "Silver Liquid Glass", "Crystal Liquid Glass"]);
+    assert.ok(THEME_PRESETS.slice(0, 3).every(theme => !/glass/i.test(theme.name)), 'executive master themes must not use Glass names');
+assert.ok(THEME_PRESETS.slice(3).every(theme => /glass/i.test(theme.name)), 'glass presets must use Glass names');
     assert(THEME_PRESETS.every(theme => !/vista/i.test(theme.name)), 'Vista must not appear in shipped preset names');
     assert.deepEqual(THEME_PRESETS.filter(theme => !isValidThemeConfig(theme)).map(theme => theme.name), [], 'shipped presets failing validation');
     assert(THEME_PRESETS.every(hasThemeAaContrast), 'all shipped presets must meet WCAG AA contrast');
