@@ -69,8 +69,7 @@ export function SelectPopupHandler() {
       const select = target.closest('select');
       if (!select || select.disabled) return;
 
-      // Record the gesture without cancelling it: the browser can still scroll
-      // the page if this touch turns into a vertical drag over the control.
+      // Record the gesture; touch-action: pan-y preserves vertical page scrolling.
       activePointer = {
         id: e.pointerId,
         select,
