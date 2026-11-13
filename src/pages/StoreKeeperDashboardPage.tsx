@@ -812,7 +812,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
           </div>
 
           {/* Due Days & Order Sorting */}
-          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
+          <div data-order-filter-row className="grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
             <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs">
               <span className="text-xs font-bold text-slate-500 whitespace-nowrap hidden md:inline">Due Days:</span>
               <select
@@ -825,9 +825,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                 ))}
               </select>
             </div>{/* Universal Sort Selector */}
-            <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto bg-amber-500/10 border border-amber-500/30 rounded-xl px-2.5 py-1.5 shadow-3xs col-span-2 sm:col-span-1">
+            <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto bg-amber-500/10 border border-amber-500/30 rounded-xl px-2.5 py-1.5 shadow-3xs min-w-0">
               <ArrowUpDown className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-              <span className="text-[11px] font-black text-amber-900 whitespace-nowrap hidden sm:inline">Sort:</span>
               <select
                 value={orderSortOption}
                 onChange={(e) => setOrderSortOption(e.target.value as UniversalOrderSortOption)}
