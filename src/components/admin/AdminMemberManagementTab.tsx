@@ -599,7 +599,7 @@ export const AdminMemberManagementTab: React.FC = () => {
       </div>
 
       {/* Role Counts Summary Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-8 gap-2.5">
+      <div data-theme-member-role-counts className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-8 gap-2.5">
         {(Object.keys(ROLE_INFO) as MemberRole[]).map(roleKey => {
           const info = ROLE_INFO[roleKey];
           const Icon = info.icon;
@@ -629,6 +629,7 @@ export const AdminMemberManagementTab: React.FC = () => {
                 {info.label}
               </h4>
               <span
+                data-theme-member-role-count
                 className={`shrink-0 text-xs font-black px-1.5 py-0.5 rounded ${isSelected ? '' : 'bg-slate-100 text-slate-700'}`}
                 style={isSelected ? {
                   backgroundColor: 'var(--theme-button-text, #ffffff)',

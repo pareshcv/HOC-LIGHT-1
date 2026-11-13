@@ -175,15 +175,15 @@ export const AdminEnquiriesPage: React.FC = () => {
           />
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div data-enquiry-filter-controls className="flex min-w-0 items-center gap-2">
           {/* Universal Sort Selector */}
-          <div className="flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/30 rounded-xl px-2.5 py-1.5 shadow-3xs">
+          <div className="flex min-w-0 items-center gap-1.5 rounded-xl border border-slate-300 px-2 py-1.5">
             <ArrowUpDown className="w-3.5 h-3.5 text-amber-700 shrink-0" />
             <span className="text-[11px] font-bold text-amber-900 whitespace-nowrap">Sort:</span>
             <select
               value={sortOption}
               onChange={(e) => setSortOption(e.target.value as UniversalOrderSortOption)}
-              className="bg-transparent text-slate-800 text-xs font-bold outline-hidden cursor-pointer focus:text-amber-700"
+              className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-slate-800 text-xs font-bold outline-hidden cursor-pointer"
             >
               {UNIVERSAL_SORT_OPTIONS.map(opt => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -194,7 +194,7 @@ export const AdminEnquiriesPage: React.FC = () => {
           <select
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
-            className="text-xs p-2 bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 outline-hidden"
+            className="min-w-0 text-xs p-2 bg-white border border-slate-200 rounded-xl font-medium text-slate-700 outline-hidden"
           >
             <option value="all">All Statuses</option>
             <option value="pending">Pending</option>

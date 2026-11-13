@@ -584,10 +584,12 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Division Filter Tabs */}
-          <div className="flex items-center p-1 bg-slate-100 rounded-xl gap-1">
+          <div data-theme-product-division-tabs className="flex items-center p-1 bg-slate-100 rounded-xl gap-1">
             <button
               type="button"
               onClick={() => setAdminDivisionFilter('all')}
+              data-theme-product-division-tab="all"
+              aria-pressed={adminDivisionFilter === 'all'}
               className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 adminDivisionFilter === 'all'
                   ? 'bg-white text-slate-900 shadow-xs'
@@ -599,6 +601,8 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
             <button
               type="button"
               onClick={() => setAdminDivisionFilter('finished')}
+              data-theme-product-division-tab="finished"
+              aria-pressed={adminDivisionFilter === 'finished'}
               className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
                 adminDivisionFilter === 'finished'
                   ? 'bg-blue-600 text-white shadow-xs'
@@ -611,6 +615,8 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
             <button
               type="button"
               onClick={() => setAdminDivisionFilter('skd')}
+              data-theme-product-division-tab="skd"
+              aria-pressed={adminDivisionFilter === 'skd'}
               className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
                 adminDivisionFilter === 'skd'
                   ? 'bg-amber-500 text-slate-950 shadow-xs'
