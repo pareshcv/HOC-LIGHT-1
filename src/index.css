@@ -4270,7 +4270,7 @@ html[data-theme-preset] #root [data-theme-crm-stats] [data-theme-crm-stat-count]
 }
 html[data-theme-preset] #root [data-theme-crm-stats] [data-theme-crm-stat][aria-pressed="true"] [data-theme-crm-stat-count] {
   background: var(--theme-surface-3, var(--theme-button, #334155)) !important;
-  color: var(--theme-surface-3-text, var(--theme-button-text, #fff)) !important;
+  color: var(--theme-surface-text-3, var(--theme-button-text, #fff)) !important;
 }
 html[data-theme-preset] #root [data-accounting-stage-style="true"] [data-pipeline-stage-card] {
   color: var(--theme-page-text, #172033) !important;
