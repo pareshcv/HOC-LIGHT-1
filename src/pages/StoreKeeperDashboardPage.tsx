@@ -812,7 +812,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
           </div>
 
           {/* Due Days & Order Sorting */}
-          <div data-order-filter-row className="grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
+          <div data-operational-order-filter-row className="grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
             <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs">
               <span className="text-xs font-bold text-slate-500 whitespace-nowrap hidden md:inline">Due Days:</span>
               <select

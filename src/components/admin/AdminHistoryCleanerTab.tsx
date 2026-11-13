@@ -334,8 +334,8 @@ export const AdminHistoryCleanerTab: React.FC = () => {
           
           {/* 1. Retention Period Options */}
           <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
                 <div className="p-2 bg-rose-50 text-rose-600 rounded-xl">
                   <Clock className="w-4 h-4" />
                 </div>
@@ -344,7 +344,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
                   <p className="text-xs text-slate-500">Any completed or closed history older than this period will be wiped.</p>
                 </div>
               </div>
-              <span className="text-xs font-bold text-rose-600 bg-rose-50 px-2.5 py-1 rounded-lg">
+              <span data-history-cutoff-date="true" className="inline-flex shrink-0 whitespace-nowrap text-[11px] sm:text-xs font-bold text-rose-600 bg-rose-50 px-2.5 py-1 rounded-lg">
                 Cutoff: {preview?.cutoffDate || 'Calculating...'}
               </span>
             </div>
