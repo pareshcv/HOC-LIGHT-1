@@ -189,7 +189,7 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
                 <span className={`text-xs sm:text-sm ${compactDesktop ? (desktopBadgeLayout ? 'lg:text-base' : 'xl:text-[9px]') : ''} ${mobileFixed ? 'text-[11px] sm:text-xs' : ''} font-bold block truncate leading-tight pipeline-stage-label ${colorClass}`} title={card.label}>
                   {mobileFixed && card.compactLabel ? <><span className="sm:hidden">{card.compactLabel}</span><span className="hidden sm:inline">{card.label}</span></> : card.label}
                 </span>
-                <span className={`inline-flex w-fit items-center justify-center rounded-full border border-transparent px-2 py-0.5 text-xl sm:text-3xl ${compactDesktop ? (desktopBadgeLayout ? 'lg:text-xl lg:mt-0 lg:px-3 lg:py-1 lg:rounded-full' : 'xl:text-lg xl:mt-1') : ''} ${desktopBadgeLayout ? 'pipeline-stage-count-badge' : ''} pipeline-stage-count font-black mt-1.5 font-mono tabular-nums leading-none`}>
+                <span className={`inline-flex w-fit items-center justify-center rounded-full border border-transparent px-2 py-0.5 text-xl sm:text-3xl ${compactDesktop ? (desktopBadgeLayout ? 'lg:text-xl lg:mt-0 lg:px-3 lg:py-1 lg:rounded-full' : 'xl:text-lg xl:mt-1') : ''} ${desktopBadgeLayout ? 'pipeline-stage-count-badge' : ''} pipeline-stage-count data-theme-pipeline-count font-black mt-1.5 font-mono tabular-nums leading-none`}>
                   {card.count}
                 </span>
               </div>
