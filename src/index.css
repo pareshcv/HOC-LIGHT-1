@@ -4896,3 +4896,15 @@ html[data-theme-preset] #root [data-month-select-shell="true"] > select {
     width: auto !important;
   }
 }
+
+
+/* Keep the logo backing white and make the CMS/public account buttons the same size. */
+#root [data-brand-logo-panel].brand-header-logo-panel {
+  background-color: #ffffff !important;
+}
+#root #admin-layout [data-vista-live-site-link="true"] {
+  min-height: 36px !important;
+  padding: 0.375rem 0.625rem !important;
+  border-radius: 0.75rem !important;
+  box-shadow: none !important;
+}
