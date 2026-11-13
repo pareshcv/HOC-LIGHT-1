@@ -15,6 +15,19 @@ export function SelectPopupHandler() {
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
+    let activePointer: {
+      id: number;
+      select: HTMLSelectElement;
+      startX: number;
+      startY: number;
+      moved: boolean;
+    } | null = null;
+    let lastGesture: {
+      select: HTMLSelectElement;
+      moved: boolean;
+      time: number;
+    } | null = null;
+
     function openSelect(select: HTMLSelectElement) {
       if (select.disabled) return;
 
@@ -51,16 +64,68 @@ export function SelectPopupHandler() {
       setIsOpen(true);
     }
 
-    // Intercept before the browser opens its native picker (notably Android's
-    // system select dialog), so the page renders only the themed picker below.
     function handlePointerDown(e: PointerEvent) {
       const target = e.target as HTMLElement;
       const select = target.closest('select');
       if (!select || select.disabled) return;
 
+      // Record the gesture without cancelling it: the browser can still scroll
+      // the page if this touch turns into a vertical drag over the control.
+      activePointer = {
+        id: e.pointerId,
+        select,
+        startX: e.clientX,
+        startY: e.clientY,
+        moved: false
+      };
+    }
+
+    function handlePointerMove(e: PointerEvent) {
+      if (!activePointer || activePointer.id !== e.pointerId) return;
+      if (Math.hypot(e.clientX - activePointer.startX, e.clientY - activePointer.startY) > 10) {
+        activePointer.moved = true;
+      }
+    }
+
+    function handlePointerUp(e: PointerEvent) {
+      if (!activePointer || activePointer.id !== e.pointerId) return;
+      const gesture = activePointer;
+      activePointer = null;
+      lastGesture = { select: gesture.select, moved: gesture.moved, time: Date.now() };
+
+      if (gesture.moved) return;
+
+      // Suppress the select's native picker only after a stationary tap is
+      // confirmed; scrolling gestures never open the website picker.
       e.preventDefault();
       e.stopPropagation();
-      openSelect(select);
+      openSelect(gesture.select);
+    }
+
+    function handlePointerCancel(e: PointerEvent) {
+      if (!activePointer || activePointer.id !== e.pointerId) return;
+      lastGesture = { select: activePointer.select, moved: true, time: Date.now() };
+      activePointer = null;
+    }
+
+    function handleClick(e: MouseEvent) {
+      const target = e.target as HTMLElement;
+      const select = target.closest('select');
+      if (!select || select.disabled) return;
+
+      if (lastGesture && lastGesture.select === select && Date.now() - lastGesture.time < 1000) {
+        e.preventDefault();
+        e.stopPropagation();
+        lastGesture = null;
+        return;
+      }
+
+      // Keyboard and assistive-technology clicks have no pointer gesture.
+      if (e.detail === 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        openSelect(select);
+      }
     }
 
     function handleKeyDown(e: KeyboardEvent) {
@@ -74,9 +139,17 @@ export function SelectPopupHandler() {
     }
 
     document.addEventListener('pointerdown', handlePointerDown, true);
+    document.addEventListener('pointermove', handlePointerMove, true);
+    document.addEventListener('pointerup', handlePointerUp, true);
+    document.addEventListener('pointercancel', handlePointerCancel, true);
+    document.addEventListener('click', handleClick, true);
     document.addEventListener('keydown', handleKeyDown, true);
     return () => {
       document.removeEventListener('pointerdown', handlePointerDown, true);
+      document.removeEventListener('pointermove', handlePointerMove, true);
+      document.removeEventListener('pointerup', handlePointerUp, true);
+      document.removeEventListener('pointercancel', handlePointerCancel, true);
+      document.removeEventListener('click', handleClick, true);
       document.removeEventListener('keydown', handleKeyDown, true);
     };
   }, []);
