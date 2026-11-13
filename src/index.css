@@ -4289,7 +4289,7 @@ html[data-theme-preset] #root [data-theme-pipeline-count] {
   border: 1px solid var(--theme-input-border, #718096) !important;
 }
 html[data-theme-preset] #root [data-pipeline-stage-card][aria-pressed="true"] [data-theme-pipeline-count] {
-  color: var(--theme-button-text, #fff) !important;
+  color: var(--theme-button-secondary-text, var(--theme-button-text, #fff)) !important;
   background: var(--theme-button-secondary, var(--theme-surface-3, #26364a)) !important;
   border-color: var(--theme-button-text, #fff) !important;
 }
@@ -4311,7 +4311,7 @@ html[data-theme-preset] #root [data-theme-interactive-lighting] {
 html[data-theme-preset] #root [data-theme-interactive-lighting] :is(p, label, h1, h2, h3, h4) {
   color: var(--theme-page-text, #172033) !important;
 }
-html[data-theme-preset] #root [data-theme-interactive-lighting] :is(select, button:not([aria-label*="next"]):not([aria-label*="previous"])) {
+html[data-theme-preset] #root [data-theme-interactive-lighting] :is(button:not([aria-label*="next"]):not([aria-label*="previous"])) {
   background-color: var(--theme-button, #334155);
   color: var(--theme-button-text, #fff);
   border-color: var(--theme-input-border, #718096);
