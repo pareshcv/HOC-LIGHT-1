@@ -2389,10 +2389,9 @@ html[data-theme-preset^="vista-"] #admin-layout [data-vista-profile-card="true"]
   box-shadow:inset 0 1px 0 rgb(255 255 255 / 78%),0 3px 9px rgb(0 0 0 / 18%) !important;
 }
 html[data-theme-preset^="vista-"] #admin-layout [data-vista-profile-card="true"] .admin-profile-avatar > div {
-  background:linear-gradient(180deg,color-mix(in srgb,var(--theme-button-menu,#2e73a8) 72%,#ffffff 28%),var(--theme-button-menu,#2e73a8)) !important;
+  background:var(--theme-button-menu,#2e73a8) !important;
   color:var(--theme-button-menu-text,#ffffff) !important;
   border-color:var(--theme-button-menu,#2e73a8) !important;
-  box-shadow:inset 0 1px 0 rgb(255 255 255 / 82%),0 2px 5px rgb(0 0 0 / 18%) !important;
 }
 html[data-theme-preset^="vista-"] #admin-layout [data-vista-profile-card="true"] > span > span:last-child,
 html[data-theme-preset^="vista-"] #admin-layout [data-vista-profile-card="true"] > span > span:last-child * {
