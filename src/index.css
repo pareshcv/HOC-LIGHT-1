@@ -5402,16 +5402,20 @@ html[data-theme-preset^="vista-"] #root [data-accounting-pipeline="true"] [data-
   border-color: color-mix(in srgb, var(--theme-button-menu, #62afd1) 72%, #ffffff 28%) !important;
   box-shadow: 0 6px 14px rgb(20 47 68 / 25%), inset 0 1px 0 rgb(255 255 255 / 30%) !important;
 }
-html[data-theme-preset^="vista-"] #root [data-accounting-pipeline="true"] [data-pipeline-stage-card][aria-pressed="true"] :is(.pipeline-stage-label, [data-theme-pipeline-count]) {
+html[data-theme-preset^="vista-"] #root [data-accounting-pipeline="true"] [data-pipeline-stage-card][aria-pressed="true"] .pipeline-stage-label {
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
 }
-html[data-theme-preset^="vista-"] #root [data-accounting-pipeline="true"] [data-theme-accounting-subtabs] > button {
+html[data-theme-preset^="vista-"] #root [data-accounting-pipeline="true"] [data-pipeline-stage-card][aria-pressed="true"] [data-theme-pipeline-count] {
+  color: #14283a !important;
+  -webkit-text-fill-color: #14283a !important;
+}
+html[data-theme-preset^="vista-"] #root [data-accounting-pipeline="true"] [data-theme-accounting-subtabs] [data-theme-accounting-tab] {
   background: color-mix(in srgb, var(--theme-button-menu, #62afd1) 9%, #f5faff 91%) !important;
   border: 1px solid color-mix(in srgb, var(--theme-button-menu, #62afd1) 30%, #ffffff 70%) !important;
   box-shadow: 0 4px 10px rgb(22 54 78 / 14%), inset 0 1px 0 rgb(255 255 255 / 92%) !important;
 }
-html[data-theme-preset^="vista-"] #root [data-accounting-pipeline="true"] [data-theme-accounting-subtabs] > button[aria-selected="true"] {
+html[data-theme-preset^="vista-"] #root [data-accounting-pipeline="true"] [data-theme-accounting-subtabs] [data-theme-accounting-tab][aria-selected="true"] {
   background: color-mix(in srgb, var(--theme-button-menu, #62afd1) 68%, #17334a 32%) !important;
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
@@ -5479,13 +5483,15 @@ html[data-theme-preset^="vista-"] #admin-layout [data-theme-navigation] .operati
   -webkit-text-fill-color: #14283a !important;
   border-color: color-mix(in srgb, var(--theme-button-menu, #62afd1) 55%, #ffffff 45%) !important;
 }
-#root [data-shared-header-menu][aria-expanded="true"] {
+#root #admin-layout [data-shared-header-menu="true"][aria-expanded="true"],
+#root #main-header [data-shared-header-menu="true"][aria-expanded="true"] {
   background: #dc2626 !important;
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
   border-color: #b91c1c !important;
 }
-#root [data-shared-header-menu][aria-expanded="true"] :is(svg, span) {
+#root #admin-layout [data-shared-header-menu="true"][aria-expanded="true"] :is(svg, span),
+#root #main-header [data-shared-header-menu="true"][aria-expanded="true"] :is(svg, span) {
   color: #ffffff !important;
 }
 #admin-layout [data-theme-navigation] :is(button, a):has(svg.lucide-log-out) {
@@ -5520,6 +5526,10 @@ html[data-theme-preset]:not([data-theme-preset^="vista-"]) #root [data-accountin
   50% { opacity: .82; transform: scale(1.08); }
 }
 @media (prefers-reduced-motion: no-preference) {
+  html[data-theme-preset^="vista-"] .theme-notification-bell-core {
+    position: relative !important;
+    z-index: 1 !important;
+  }
   html[data-theme-preset^="vista-"] .theme-notification-bell-icon {
     transform-origin: 50% 12% !important;
     animation: vista-notification-bell-sway 2.8s ease-in-out infinite !important;
@@ -5528,7 +5538,7 @@ html[data-theme-preset]:not([data-theme-preset^="vista-"]) #root [data-accountin
     content: "" !important;
     position: absolute !important;
     inset: -5px !important;
-    z-index: -1 !important;
+    z-index: 0 !important;
     border-radius: 9999px !important;
     border: 2px solid color-mix(in srgb, var(--theme-button-menu, #62afd1) 58%, #ffffff 42%) !important;
     box-shadow: 0 0 14px color-mix(in srgb, var(--theme-button-menu, #62afd1) 48%, transparent) !important;
@@ -5539,7 +5549,7 @@ html[data-theme-preset]:not([data-theme-preset^="vista-"]) #root [data-accountin
     content: "" !important;
     position: absolute !important;
     inset: -9px !important;
-    z-index: -1 !important;
+    z-index: 0 !important;
     border-radius: 9999px !important;
     border: 1px solid color-mix(in srgb, var(--theme-button-menu, #62afd1) 35%, #ffffff 65%) !important;
     pointer-events: none !important;
