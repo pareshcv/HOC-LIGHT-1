@@ -76,7 +76,6 @@ export const ThemeController: React.FC = () => {
   const {activeTheme,previewTheme,clearPreview,clearDashboardPresets}=useThemeController();
   const [scope,setScope]=useState<'global'|ThemeScopeId>('global');
   const [categoryId,setCategoryId]=useState<CategoryId>(()=>categoryFor(activeTheme));
-  const initialCategory=CATEGORIES.find(item=>item.id===categoryFor(activeTheme))||CATEGORIES[0];
   const [selectedId,setSelectedId]=useState(activeTheme.presetId);
   const [draft,setDraft]=useState<ThemeConfig>(()=>cloneTheme(activeTheme));
   const [customizing,setCustomizing]=useState(false);
@@ -96,10 +95,11 @@ export const ThemeController: React.FC = () => {
   const isCustomSelected=selectedId.startsWith('custom-');
 
   const themeFromId=(id:string):ThemeConfig|null=>{
+    const fixedPreset=presetById(id);
+    if(fixedPreset)return {...cloneTheme(fixedPreset),presetLibrary:activeTheme.presetLibrary||{},scopeOverrides:activeTheme.scopeOverrides};
     const saved=activeTheme.presetLibrary?.[id];
     if(saved)return {...cloneTheme(DEFAULT_THEME_CONFIG),...JSON.parse(JSON.stringify(saved)),presetId:id,basePresetId:saved.basePresetId||category.presetIds[0],scopeOverrides:activeTheme.scopeOverrides,presetLibrary:activeTheme.presetLibrary||{}};
-    const preset=presetById(id);
-    return preset?{...cloneTheme(preset),presetLibrary:activeTheme.presetLibrary||{},scopeOverrides:activeTheme.scopeOverrides}:null;
+    return null;
   };
   const chooseCategory=(id:CategoryId)=>{
     const next=CATEGORIES.find(item=>item.id===id)||CATEGORIES[0];
