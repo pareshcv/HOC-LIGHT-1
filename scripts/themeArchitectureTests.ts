@@ -5,21 +5,44 @@ import { getMobileCircleDaysBadge, getOrderUrgencyInfo } from '../src/utils/urge
 import type { OrderRecord } from '../src/types';
 
 const expectedPresetIds = [
-  'white-grey-master','white-black-master','white-sky-blue-master','white-navy-blue-master','white-blue-master',
-  'black-gold-executive','black-gold-master',
-  'vista-black-gold','vista-white','vista-white-blue','vista-white-purple','vista-silver-aero','vista-black-purple','vista-black-green',
-  'vista-black-glass','vista-black-gold-glass','vista-black-blue-glass','vista-black-emerald-glass','vista-black-amethyst-glass',
-  'vista-white-blue-glass','vista-white-green-glass','vista-white-gold-glass','vista-white-amethyst-glass','vista-white-rose-glass',
-  'vista-grey-cyan-glass','vista-grey-gold-glass','vista-grey-emerald-glass',
-  'vista-white-grey-glass','vista-offwhite-grey-glass','vista-light-grey-glass','vista-dark-grey-glass','vista-slate-grey-glass',
-  'vista-liquid-crystal-glass','vista-liquid-silver-glass','vista-liquid-frost-blue-glass','vista-liquid-pearl-glass','vista-liquid-slate-glass','vista-liquid-champagne-glass','vista-liquid-azure-glass'
+  'white-grey-master',
+  'white-blue-master',
+  'black-gold-master',
+  'vista-black-gold',
+  'vista-black-purple',
+  'vista-black-green',
+  'vista-white-grey-glass',
+  'vista-light-grey-glass',
+  'vista-dark-grey-glass',
+  'vista-slate-grey-glass',
+  'vista-liquid-champagne-glass',
+  'vista-liquid-slate-glass',
+  'vista-liquid-pearl-glass',
+  'vista-liquid-silver-glass',
+  'vista-liquid-crystal-glass'
+];
+const expectedPresetNames = [
+  'Steel Grey Glass',
+  'Royal Blue Glass',
+  'Black Gold Glass',
+  'Sapphire Liquid Glass',
+  'Amethyst Liquid Glass',
+  'Emerald Liquid Glass',
+  'Silver Crystal Glass',
+  'Silver Mist Glass',
+  'Gunmetal Blue Glass',
+  'Smoked Slate Edge Glass',
+  'Champagne Liquid Glass',
+  'Slate Liquid Glass',
+  'Pearl Liquid Glass',
+  'Silver Liquid Glass',
+  'Crystal Liquid Glass'
 ];
 const ids = THEME_PRESETS.map(theme => theme.presetId);
-assert.equal(THEME_PRESETS.length, 39, 'the 5 White Master/Executive presets, 2 Black Gold presets, 7 Vista presets, and 25 Glass Vista presets must be registered');
-assert.equal(new Set(ids).size, ids.length, 'theme preset IDs must be unique');
-for (const id of expectedPresetIds) assert.ok(ids.includes(id), `missing preset ${id}`);
-assert.ok(ids.includes('black-gold-master'));
-assert.equal(THEME_PRESETS.find(theme => theme.presetId === 'black-gold-executive')?.name, 'Black & Gold Executive');
+assert.deepEqual(ids, expectedPresetIds, 'only the 15 screenshot-approved presets must be registered');
+assert.deepEqual(THEME_PRESETS.map(theme => theme.name), expectedPresetNames, 'the approved themes must use their final Glass names');
+assert.ok(THEME_PRESETS.every(theme => /glass/i.test(theme.name)), 'every retained theme name must include Glass');
+assert.ok(THEME_PRESETS.every(theme => !/vista/i.test(theme.name)), 'Vista must not appear in retained theme names');
 
 const themeCss = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
 const providerSource = readFileSync(new URL('../src/theme/ThemeProvider.tsx', import.meta.url), 'utf8');
