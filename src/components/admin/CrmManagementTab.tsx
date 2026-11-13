@@ -1356,7 +1356,7 @@ export const CrmManagementTab: React.FC = () => {
         >
           <div className="flex items-center justify-between w-full">
             <Users className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'customers' ? 'text-slate-950' : 'text-indigo-600'}`} />
-            <span className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm fo
+            <span data-theme-crm-stat-count className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm fo
 nt-black ${
               subTab === 'customers' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
             }`}>
@@ -1422,6 +1422,8 @@ nt-black ${
         <button
           type="button"
           onClick={() => { setSubTab('audit'); void refreshAuditLogs(); }}
+          data-theme-crm-stat="audit"
+          aria-pressed={subTab === 'audit'}
           className={`p-2 sm:p-3 rounded-xl sm:rounded-2xl border text-left flex flex-col justify-between transition-all cursor-pointer shadow-2xs min-h-[72px] sm:min-h-[82px] min-w-0 ${
             subTab === 'audit'
               ? 'bg-amber-500 text-slate-950 border-amber-400 font-black shadow-md ring-2 ring-amber-400/40'
