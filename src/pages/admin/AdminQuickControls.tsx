@@ -230,6 +230,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
             <button 
               type="button" 
               onClick={() => runDashboardAction('hoc-admin-open-db-config')} 
+              data-vista-quick-action="utility"
               className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/90 px-3 py-1 text-xs font-bold text-slate-200 hover:bg-slate-700 transition-colors cursor-pointer whitespace-nowrap" 
               data-vista-quick-action="config" title="Configure database connection"
             >
@@ -240,6 +241,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
               type="button" 
               disabled={busy} 
               onClick={() => runDashboardAction('hoc-admin-sync-database')} 
+              data-vista-quick-action="utility"
               className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500 px-3.5 py-1 text-xs font-black text-slate-950 hover:bg-amber-400 disabled:opacity-50 transition-colors cursor-pointer shadow-xs whitespace-nowrap" 
               data-vista-quick-action="sync" title="Synchronize with Hostinger MySQL"
             >
@@ -377,6 +379,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
                   <button 
                     type="button" 
                     onClick={() => runDashboardAction('hoc-admin-open-db-config')} 
+                    data-vista-quick-action="utility"
                     className="w-full inline-flex h-8 items-center justify-center gap-0.5 rounded-lg border border-slate-700 bg-slate-800/90 px-0.5 text-[9px] font-bold text-slate-200 hover:bg-slate-700 transition-colors cursor-pointer truncate" 
                     title="Configure database connection"
                   >
@@ -391,6 +394,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
                     type="button" 
                     disabled={busy} 
                     onClick={() => runDashboardAction('hoc-admin-sync-database')} 
+                    data-vista-quick-action="utility"
                     className="w-full inline-flex h-8 items-center justify-center gap-0.5 rounded-lg border border-amber-500/30 bg-amber-500 px-0.5 text-[9px] font-black text-slate-950 hover:bg-amber-400 disabled:opacity-50 transition-colors cursor-pointer shadow-xs truncate" 
                     title="Synchronize with Hostinger MySQL"
                   >
