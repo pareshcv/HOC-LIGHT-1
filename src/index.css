@@ -5307,7 +5307,7 @@ html[data-theme-preset^="vista-"] #root [data-theme-order-card="true"]:not([data
 }
 
 /* CRM search keeps a useful width; filters remain in a separate touch-scrollable row. */
-#root [data-theme-crm-order-filters="true"] {
+html[data-theme-preset^="vista-"] #root [data-theme-crm-order-filters="true"] {
   display: flex !important;
   flex-wrap: nowrap !important;
   align-items: center !important;
@@ -5323,7 +5323,7 @@ html[data-theme-preset^="vista-"] #root [data-theme-order-card="true"]:not([data
   padding: 5px 4px 8px !important;
   margin: -3px 0 0 !important;
 }
-#root [data-theme-crm-order-search="true"] {
+html[data-theme-preset^="vista-"] #root [data-theme-crm-order-search="true"] {
   display: block !important;
   flex: 0 0 clamp(190px, 58vw, 280px) !important;
   width: clamp(190px, 58vw, 280px) !important;
@@ -5331,20 +5331,20 @@ html[data-theme-preset^="vista-"] #root [data-theme-order-card="true"]:not([data
   max-width: 78vw !important;
   position: relative !important;
 }
-#root [data-theme-crm-order-filters="true"] > :not([data-theme-crm-order-search="true"]) {
+html[data-theme-preset^="vista-"] #root [data-theme-crm-order-filters="true"] > :not([data-theme-crm-order-search="true"]) {
   flex: 0 0 auto !important;
   width: max-content !important;
   min-width: max-content !important;
   max-width: none !important;
 }
-#root [data-theme-crm-order-search="true"] > input {
+html[data-theme-preset^="vista-"] #root [data-theme-crm-order-search="true"] > input {
   box-sizing: border-box !important;
   width: 100% !important;
   min-width: 0 !important;
   max-width: 100% !important;
 }
 @media (min-width: 640px) {
-  #root [data-theme-crm-order-search="true"] {
+  html[data-theme-preset^="vista-"] #root [data-theme-crm-order-search="true"] {
     flex-basis: 240px !important;
     width: 240px !important;
     min-width: 220px !important;
