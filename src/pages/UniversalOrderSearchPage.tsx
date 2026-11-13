@@ -387,11 +387,12 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
               <Search className="h-5 w-5 text-amber-500" />
             </div>
             <input
+              data-universal-order-search-input="true"
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by Order ID (#ORD-1001), Shop Name, Person Name, Mobile Number, or Sales Rep..."
-              className="w-full pl-11 pr-10 py-3 sm:py-3.5 bg-slate-50 border-2 border-slate-200 rounded-xl text-xs sm:text-sm font-bold text-slate-900 placeholder-slate-400 focus:bg-white focus:border-amber-500 focus:outline-none transition-all shadow-inner"
+              className="w-full pl-11 pr-10 py-3 sm:py-3.5 bg-slate-50 border-2 border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-800 placeholder:text-slate-500 focus:bg-white focus:border-amber-500 focus:outline-none transition-all shadow-inner"
             />
             {searchQuery && (
               <button
