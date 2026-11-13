@@ -288,6 +288,7 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   }catch{return {}}});
   useEffect(()=>{try{localStorage.setItem('hoc-dashboard-theme-presets',JSON.stringify(dashboardPresets))}catch{}},[dashboardPresets]);
   const activeTheme = useMemo(() => settingsRemoteLoaded ? normalizeThemeConfig(settings.themeConfig || DEFAULT_THEME_CONFIG) : DEFAULT_THEME_CONFIG, [settings.themeConfig, settingsRemoteLoaded]);
+  useEffect(()=>{if(!settingsRemoteLoaded)return;const fixed=new Set(THEME_PRESETS.map(preset=>preset.presetId));setDashboardPresets(current=>Object.fromEntries(Object.entries(current).filter(([,id])=>typeof id==='string'&&(fixed.has(id)||!!activeTheme.presetLibrary?.[id]))));},[activeTheme.presetLibrary,settingsRemoteLoaded]);
   const resolvedTheme = preview || activeTheme;
 
   useLayoutEffect(() => {
