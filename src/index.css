@@ -4047,3 +4047,168 @@ html[data-theme-preset^="vista-liquid-"] [data-theme-navigation] :is(a,button):n
   color: var(--theme-surface-text-5, #172033) !important;
   -webkit-text-fill-color: var(--theme-surface-text-5, #172033) !important;
 }
+
+
+/* Stable cross-theme controls: wrappers stay on the card surface and only the select
+   itself owns a fill and border. This prevents white trays and double outlines. */
+html[data-theme-preset] #root :is(div, label):has(> select:not(.bg-transparent)),
+html[data-theme-preset] #root label:has(select:not(.bg-transparent)),
+html[data-theme-preset] #root [data-order-sort-control],
+html[data-theme-preset] #root [data-accounting-sort-control],
+html[data-theme-preset] #root [data-order-filter-row] > div {
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] #root select {
+  background-color: var(--theme-input, #FFFFFF) !important;
+  background-image: none !important;
+  color: var(--theme-input-text, #172033) !important;
+  -webkit-text-fill-color: var(--theme-input-text, #172033) !important;
+  border: 1px solid var(--theme-input-border, #CBD5E1) !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] #root select.bg-transparent {
+  background-color: var(--theme-input, #FFFFFF) !important;
+}
+html[data-theme-preset] #root :is(label:has(select), [data-order-filter-row] > div, [data-order-sort-control], [data-accounting-sort-control]) {
+  color: var(--theme-surface-text-2, #172033) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-2, #172033) !important;
+}
+
+/* Startup controls use the settings card as their label surface; inputs remain distinct. */
+html[data-theme-preset] #startup-preview-settings label:not(:has(input[type="file"])),
+html[data-theme-preset] #startup-preview-settings label:not(:has(input[type="file"])) > span {
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  color: var(--theme-surface-text-2, #172033) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-2, #172033) !important;
+}
+html[data-theme-preset] #startup-preview-settings [data-startup-scene-card] {
+  background: var(--theme-surface-2, #F1F5F9) !important;
+  border-color: var(--theme-surface-border-2, #CBD5E1) !important;
+  color: var(--theme-surface-text-2, #172033);
+}
+html[data-theme-preset] #startup-preview-settings [data-startup-scene-card] :is(input:not([type="file"]), textarea, select) {
+  background: var(--theme-input, #FFFFFF) !important;
+  color: var(--theme-input-text, #172033) !important;
+  -webkit-text-fill-color: var(--theme-input-text, #172033) !important;
+  border-color: var(--theme-input-border, #CBD5E1) !important;
+}
+html[data-theme-preset] #startup-preview-settings [data-startup-scene-card] > div:first-child,
+html[data-theme-preset] #startup-preview-settings [data-startup-scene-card] label:not(:has(input[type="file"])) {
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] #startup-preview-settings [data-startup-scene-card] label:has(input[type="file"]) {
+  background: var(--theme-button-menu, #334155) !important;
+  color: var(--theme-button-menu-text, #FFFFFF) !important;
+  border-color: var(--theme-button-menu, #334155) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, #FFFFFF) !important;
+}
+html[data-theme-preset] #startup-preview-settings [data-startup-scene-card] > div:has(> .bg-white\/20) {
+  background: var(--theme-surface-3, #E2E8F0) !important;
+  border-color: var(--theme-surface-border-3, #CBD5E1) !important;
+}
+
+/* Keep both enquiry filters on one compact row; controls share the same size and fill. */
+html[data-theme-preset] #root [data-enquiry-filter-controls] {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] #root [data-enquiry-filter-controls] > :first-child {
+  min-width: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+}
+html[data-theme-preset] #root [data-enquiry-filter-controls] select {
+  height: 2.5rem;
+  border-radius: .75rem !important;
+  padding-inline: .65rem !important;
+  font-size: .75rem !important;
+}
+html[data-theme-preset] #root [data-order-filter-row] {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] #root [data-order-filter-row] select {
+  min-width: 0 !important;
+  width: 100% !important;
+  max-width: 100%;
+}
+
+/* Pipeline stage tabs follow each theme; numeric pills stay visibly separate from their tab. */
+html[data-theme-preset] #root button[role="tab"][data-theme-surface-level] {
+  background: var(--theme-surface-3, #E2E8F0) !important;
+  color: var(--theme-surface-text-3, #172033) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-3, #172033) !important;
+  border-color: var(--theme-surface-border-3, #CBD5E1) !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] #root button[role="tab"][data-theme-surface-level][aria-selected="true"] {
+  background: var(--theme-button-menu, #334155) !important;
+  color: var(--theme-button-menu-text, #FFFFFF) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, #FFFFFF) !important;
+  border-color: var(--theme-button-menu, #334155) !important;
+}
+html[data-theme-preset] #root button[role="tab"][data-theme-surface-level] .pipeline-stage-tab-count,
+html[data-theme-preset] #root [data-theme-accounting-subtabs] button[role="tab"] > span:last-child,
+html[data-theme-preset] #root [data-theme-crm-stat-count],
+html[data-theme-preset] #root [data-theme-member-role-count] {
+  background: var(--theme-surface-5, #FFFFFF) !important;
+  color: var(--theme-surface-text-5, #172033) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-5, #172033) !important;
+  border: 1px solid var(--theme-surface-border-5, #CBD5E1) !important;
+}
+html[data-theme-preset] #root [data-theme-accounting-subtabs] button[role="tab"] {
+  background: var(--theme-surface-3, #E2E8F0) !important;
+  color: var(--theme-surface-text-3, #172033) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-3, #172033) !important;
+  border-color: var(--theme-surface-border-3, #CBD5E1) !important;
+}
+html[data-theme-preset] #root [data-theme-accounting-subtabs] button[role="tab"][aria-selected="true"] {
+  background: var(--theme-button-menu, #334155) !important;
+  color: var(--theme-button-menu-text, #FFFFFF) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, #FFFFFF) !important;
+  border-color: var(--theme-button-menu, #334155) !important;
+}
+html[data-theme-preset] #root [data-accounting-stage-style] [data-pipeline-stage-card] {
+  background: var(--theme-surface-3, #E2E8F0) !important;
+  color: var(--theme-surface-text-3, #172033) !important;
+  border-color: var(--theme-surface-border-3, #CBD5E1) !important;
+}
+html[data-theme-preset] #root [data-accounting-stage-style] [data-pipeline-stage-card][aria-pressed="true"] {
+  background: var(--theme-button-menu, #334155) !important;
+  color: var(--theme-button-menu-text, #FFFFFF) !important;
+  border-color: var(--theme-button-menu, #334155) !important;
+}
+html[data-theme-preset] #root [data-accounting-stage-style] .pipeline-stage-count,
+html[data-theme-preset] #root [data-pipeline-stage-card] .pipeline-stage-count,
+html[data-theme-preset] #root [data-pipeline-stage-card] .pipeline-stage-count-badge {
+  background: var(--theme-surface-5, #FFFFFF) !important;
+  color: var(--theme-surface-text-5, #172033) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-5, #172033) !important;
+  border-color: var(--theme-surface-border-5, #CBD5E1) !important;
+}
+html[data-theme-preset] #root [data-theme-product-division-tabs] {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* The anchored options list may grow wider than the control so option names stay on one line. */
+.select-picker-menu {
+  width: max-content;
+  min-width: var(--select-popup-control-width, 7.5rem);
+  max-width: calc(100vw - 1rem);
+  overflow-x: auto;
+}
+.select-picker-option,
+.select-picker-option-label {
+  white-space: nowrap;
+}
