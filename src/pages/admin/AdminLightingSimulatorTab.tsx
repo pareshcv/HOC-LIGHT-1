@@ -143,7 +143,7 @@ export const AdminLightingSimulatorTab: React.FC = () => {
   const statusLabel = (simulator: LightingSimulatorRecord) => simulator.isArchived ? 'Archived' : simulator.isPublished ? 'Published' : 'Draft / Hidden';
 
   return (
-    <div data-theme-surface-level="1" className="mx-auto max-w-7xl space-y-5" id="admin-lighting-simulator">
+    <div data-theme-surface-level="1" data-theme-interactive-lighting-admin className="mx-auto max-w-7xl space-y-5" id="admin-lighting-simulator">
       <header data-theme-surface-level="2" className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-amber-700">Homepage Experience</p><h1 className="mt-1 text-2xl font-bold text-slate-950">HOC Lighting Simulator</h1><p className="mt-1 text-sm text-slate-600">Three independent switches and eight true 16:9 photos. No brightness or CCT controls.</p></div>
         <button type="button" onClick={() => void createSimulator()} disabled={busy} className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-50"><Plus className="h-4 w-4" /> Create simulator</button>
