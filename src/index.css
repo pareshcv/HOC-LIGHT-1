@@ -5027,3 +5027,140 @@ html[data-theme-preset] #root [data-history-cutoff-date="true"] {
   max-width: 100% !important;
   white-space: nowrap !important;
 }
+
+
+/* Follow-up screenshot fixes: keep month shells visibly white on every dashboard. */
+html[data-theme-preset] body [data-month-select-shell="true"] {
+  box-sizing: border-box !important;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  color: #111827 !important;
+  -webkit-text-fill-color: #111827 !important;
+  border: 2px solid #ffffff !important;
+  outline: none !important;
+  box-shadow: 0 1px 4px rgb(15 23 42 / 24%) !important;
+}
+html[data-theme-preset] body [data-month-select-shell="true"] > select {
+  box-sizing: border-box !important;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  color: #111827 !important;
+  -webkit-text-fill-color: #111827 !important;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* CRM order tabs have a strong selected state, while completed-order filters remain swipeable. */
+html[data-theme-preset] #root [data-theme-crm-order-tabs] > button[aria-pressed="true"] {
+  background: var(--theme-button-menu, #2563eb) !important;
+  color: var(--theme-button-menu-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, #ffffff) !important;
+  border: 2px solid var(--theme-button-menu, #2563eb) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-button-menu, #2563eb) 34%, transparent), 0 3px 8px rgb(15 23 42 / 18%) !important;
+  position: relative;
+  z-index: 1;
+}
+html[data-theme-preset] #root [data-theme-crm-order-tabs] > button[aria-pressed="true"] > span:first-child {
+  color: var(--theme-button-menu-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, #ffffff) !important;
+}
+html[data-theme-preset] #root [data-theme-crm-order-tabs] > button[aria-pressed="true"] [data-theme-tab-count] {
+  background: var(--theme-surface-5, #ffffff) !important;
+  color: var(--theme-surface-text-5, #111827) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-5, #111827) !important;
+  border: 1px solid var(--theme-surface-border-5, #cbd5e1) !important;
+}
+#root [data-theme-crm-order-filters="true"] {
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  overscroll-behavior-x: contain !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-x !important;
+  scrollbar-width: thin;
+  scroll-behavior: smooth;
+}
+#root [data-theme-crm-order-filters="true"] > * {
+  flex-shrink: 0 !important;
+}
+
+/* Accounting stage labels are larger and centered without changing the card geometry. */
+html[data-theme-preset] #root [data-accounting-stage-style="true"] [data-pipeline-stage-card] {
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0.35rem !important;
+}
+html[data-theme-preset] #root [data-accounting-stage-style="true"] [data-pipeline-stage-card] .pipeline-stage-label {
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: normal !important;
+  text-align: center !important;
+  font-size: clamp(0.75rem, 2.7vw, 1rem) !important;
+  line-height: 1.15 !important;
+  font-weight: 700 !important;
+}
+html[data-theme-preset] #root [data-accounting-pipeline="true"] [data-theme-accounting-subtabs] [role="tab"] {
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0.4rem !important;
+  min-height: 4.25rem !important;
+  text-align: center !important;
+}
+html[data-theme-preset] #root [data-accounting-pipeline="true"] [data-theme-accounting-subtabs] [role="tab"] > span:first-child {
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: normal !important;
+  text-align: center !important;
+  font-size: clamp(0.75rem, 2.7vw, 0.95rem) !important;
+  line-height: 1.15 !important;
+}
+
+/* Printed packing slips and PCB job-work vouchers are plain black ink on white paper. */
+html[data-theme-preset] body .thermal-packing-slip,
+html[data-theme-preset] body .thermal-packing-slip * {
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  background-image: none !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border-color: #000000 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+}
+html[data-theme-preset] body .thermal-packing-slip :is(svg, svg *) {
+  color: #000000 !important;
+  fill: #000000 !important;
+  stroke: #000000 !important;
+}
+@media print {
+  html[data-theme-preset] body #thermal-print-portal[data-thermal-print-active="true"] .thermal-packing-slip,
+  html[data-theme-preset] body #thermal-print-portal[data-thermal-print-active="true"] .thermal-packing-slip * {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    background-image: none !important;
+    color: #000000 !important;
+    -webkit-text-fill-color: #000000 !important;
+    border-color: #000000 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    filter: none !important;
+  }
+}
