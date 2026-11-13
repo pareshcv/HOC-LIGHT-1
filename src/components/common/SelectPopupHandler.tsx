@@ -20,20 +20,25 @@ export function SelectPopupHandler() {
       select: HTMLSelectElement;
       startX: number;
       startY: number;
-      moved: boolean;
     } | null = null;
     let lastGesture: {
       select: HTMLSelectElement;
-      moved: boolean;
       time: number;
     } | null = null;
 
-    function findSelect(target: EventTarget | null, x: number, y: number): HTMLSelectElement | null {
-      let element = target instanceof Element ? target : null;
-      if (element instanceof HTMLSelectElement) return element;
+    function findSelectAtPoint(x: number, y: number): HTMLSelectElement | null {
+      const hit = document.elementFromPoint(x, y);
+      if (!(hit instanceof Element)) return null;
 
-      // Active selects ignore pointer hits, so walk the actual event path and
-      // find a select that is a direct child of one of its wrapper elements.
+      // Never interpret taps inside the themed picker as taps on a select
+      // behind its fixed overlay.
+      if (hit.closest('[aria-label="Select option picker"]')) return null;
+
+      if (hit instanceof HTMLSelectElement) return hit;
+
+      // The native select is pointer-transparent so the page can still scroll.
+      // Resolve its visible wrapper from the actual topmost hit-test result.
+      let element: Element | null = hit;
       while (element && element !== document.documentElement) {
         for (const child of Array.from(element.children)) {
           if (!(child instanceof HTMLSelectElement)) continue;
@@ -46,7 +51,7 @@ export function SelectPopupHandler() {
     }
 
     function openSelect(select: HTMLSelectElement) {
-      if (select.disabled) return;
+      if (select.disabled || !select.isConnected) return;
 
       const extracted: SelectOption[] = [];
       Array.from(select.children).forEach(child => {
@@ -82,36 +87,42 @@ export function SelectPopupHandler() {
     }
 
     function handlePointerDown(e: PointerEvent) {
-      const select = findSelect(e.target, e.clientX, e.clientY);
+      if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      const select = findSelectAtPoint(e.clientX, e.clientY);
       if (!select || select.disabled) return;
 
       activePointer = {
         id: e.pointerId,
         select,
         startX: e.clientX,
-        startY: e.clientY,
-        moved: false
+        startY: e.clientY
       };
-      // Suppress native select activation at the source. Vertical drags remain
-      // available because the wrapper explicitly allows pan-y touch gestures.
-      e.preventDefault();
-      e.stopPropagation();
+
+      // Do not cancel or capture pointerdown: touch-action: pan-y must let the
+      // browser start native page scrolling. The select itself is pointer-
+      // transparent, so this cannot invoke Android's native picker.
     }
 
     function handlePointerMove(e: PointerEvent) {
       if (!activePointer || activePointer.id !== e.pointerId) return;
-      if (Math.hypot(e.clientX - activePointer.startX, e.clientY - activePointer.startY) > 10) {
-        activePointer.moved = true;
-      }
+      // Keep tracking only; the final pointerup coordinates are also checked
+      // because some mobile browsers coalesce or omit intermediate move events.
     }
 
     function handlePointerUp(e: PointerEvent) {
       if (!activePointer || activePointer.id !== e.pointerId) return;
       const gesture = activePointer;
       activePointer = null;
-      lastGesture = { select: gesture.select, moved: gesture.moved, time: Date.now() };
 
-      if (gesture.moved) return;
+      const dx = e.clientX - gesture.startX;
+      const dy = e.clientY - gesture.startY;
+      const moved = Math.hypot(dx, dy) > 12;
+      const releasedOnSameSelect = findSelectAtPoint(e.clientX, e.clientY) === gesture.select;
+      lastGesture = { select: gesture.select, time: Date.now() };
+
+      // Only a short, stationary tap that ends on the same control opens the
+      // custom picker. Scrolls, drags, and taps that leave the control do not.
+      if (moved || !releasedOnSameSelect) return;
 
       e.preventDefault();
       e.stopPropagation();
@@ -119,16 +130,18 @@ export function SelectPopupHandler() {
     }
 
     function handlePointerCancel(e: PointerEvent) {
-      if (!activePointer || activePointer.id !== e.pointerId) return;
-      lastGesture = { select: activePointer.select, moved: true, time: Date.now() };
-      activePointer = null;
+      if (activePointer && activePointer.id === e.pointerId) {
+        lastGesture = { select: activePointer.select, time: Date.now() };
+        activePointer = null;
+      }
     }
 
     function handleClick(e: MouseEvent) {
-      const select = findSelect(e.target, e.clientX, e.clientY);
+      const select = findSelectAtPoint(e.clientX, e.clientY);
       if (!select || select.disabled) return;
 
-      if (lastGesture && lastGesture.select === select && Date.now() - lastGesture.time < 1000) {
+      // Suppress label/native activation following our pointer gesture.
+      if (lastGesture && lastGesture.select === select && Date.now() - lastGesture.time < 700) {
         e.preventDefault();
         e.stopPropagation();
         lastGesture = null;
