@@ -96,8 +96,6 @@ export const MonthlyOrderReport: React.FC<{ salesRepId?: string; onOpenOrder?: (
     setError('');
   };
 
-  if (!months.length) return null;
-
   return (
     <>
       <label data-month-select-shell="true" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-bold text-slate-700 shadow-3xs" aria-label="Select completed order month">
@@ -112,10 +110,10 @@ export const MonthlyOrderReport: React.FC<{ salesRepId?: string; onOpenOrder?: (
               void loadMonth(month);
             }
           }}
-          disabled={loading}
+          disabled={loading || months.length === 0}
           className="max-w-32 cursor-pointer bg-transparent text-xs font-black text-slate-900 outline-none disabled:opacity-60"
         >
-          <option value="" disabled>{loading ? 'Loading…' : 'Month'}</option>
+          <option value="" disabled>{loading ? 'Loading…' : months.length === 0 ? 'No months' : 'Month'}</option>
           {months.filter(item => Number(item.completedCount || 0) > 0).map(item => (
             <option key={item.month} value={item.month}>
               {monthLabel(item.month)} · {Number(item.completedCount || 0).toLocaleString('en-IN')}
