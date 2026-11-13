@@ -17,14 +17,14 @@ export const DualBrandLogo: React.FC<DualBrandLogoProps> = ({
 }) => {
   if (layout === 'header') {
     return (
-      <div className={`flex items-center gap-2.5 sm:gap-3.5 select-none ${className}`} id="dual-brand-header">
+      <div data-brand-logo-panel className={`flex items-center gap-2.5 sm:gap-3.5 select-none rounded-xl bg-white px-3 py-2 shadow-sm ${className}`} id="dual-brand-header">
         {/* HOC Light Logo */}
         <div 
           onClick={onClickHoc}
           className="flex items-center gap-1.5 cursor-pointer group"
           title="HOC light - Finished Architectural & Commercial Lights"
         >
-          <span className="rounded-lg bg-white px-1.5 py-1"><HocLightLogo className="h-10 sm:h-12 w-auto object-contain transition-transform group-hover:scale-105" /></span>
+          <span><HocLightLogo className="h-12 sm:h-14 w-auto object-contain transition-transform group-hover:scale-105" /></span>
           <div className="hidden lg:flex flex-col text-left">
             <span className="text-[10px] uppercase font-bold tracking-wider text-blue-700 leading-none">Finished</span>
             <span className="text-[11px] font-extrabold text-slate-800 leading-tight">Light Brand</span>
@@ -32,7 +32,7 @@ export const DualBrandLogo: React.FC<DualBrandLogoProps> = ({
         </div>
 
         {/* Elegant Vertical Divider */}
-        <div className="h-8 sm:h-10 w-px bg-black mx-0.5 sm:mx-1" />
+        <div className="h-9 sm:h-11 w-px bg-black mx-0.5 sm:mx-1" />
 
         {/* Lacto Enterprise Logo */}
         <div 
@@ -40,7 +40,7 @@ export const DualBrandLogo: React.FC<DualBrandLogoProps> = ({
           className="flex items-center gap-1.5 cursor-pointer group"
           title="Lacto Enterprise - Complete SKD and Housing Solution (Est. 2016)"
         >
-          <span className="rounded-lg bg-white px-1.5 py-1"><LactoLogo className="h-9 sm:h-11 w-auto object-contain transition-transform group-hover:scale-105" showSubtitle={false} /></span>
+          <span><LactoLogo className="h-11 sm:h-13 w-auto object-contain transition-transform group-hover:scale-105" showSubtitle={false} /></span>
           <div className="hidden lg:flex flex-col text-left">
             <span className="text-[10px] uppercase font-bold tracking-wider text-amber-600 leading-none">SKD & Housing</span>
             <span className="text-[11px] font-extrabold text-slate-800 leading-tight">Raw Materials</span>
