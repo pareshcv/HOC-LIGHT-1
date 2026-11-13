@@ -397,7 +397,7 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
     return () => window.clearTimeout(timer);
   }, [pageReady]);
 
-  const minimumPreviewElapsed = isRefreshLoad ? pageReady && previewDisplayMinimumElapsed : minimumElapsed && previewDisplayMinimumElapsed;
+  const minimumPreviewElapsed = isRefreshLoad ? pageReady : minimumElapsed && previewDisplayMinimumElapsed;
   const visible = previewReady && !(pageReady && minimumPreviewElapsed);
   const shouldRenderPreview = !pageReady || !minimumPreviewElapsed || !previewReady;
   if (!shouldRenderPreview) return <>{children}</>;
