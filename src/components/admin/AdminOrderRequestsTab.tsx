@@ -262,7 +262,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
 
       {/* Filter and Search Bar */}
       <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
+        <div data-theme-approval-stage-tabs="true" className="flex items-center gap-1.5 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
           <button
             onClick={() => setStatusFilter('PENDING')}
             aria-pressed={statusFilter === 'PENDING'}
