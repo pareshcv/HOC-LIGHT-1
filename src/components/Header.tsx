@@ -103,32 +103,17 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
             id="brand-logo-button"
             title={`${settings.companyName} - ${settings.tagline}`}
           >
-            {/* 1. HOC Light Logo */}
-            {settings.headerShowHocLogo !== false && (
-              <div className="flex items-center shrink-0">
-                <DynamicBrandLogo 
-                  type="hoc"
-                  variant="compact"
-                  className="h-8 xs:h-9 sm:h-9 w-auto object-contain transition-transform group-hover:scale-102"
-                />
-              </div>
-            )}
-
-            {/* Separator */}
-            {settings.headerShowHocLogo !== false && settings.headerShowLactoLogo !== false && (
-              <div className="h-4 sm:h-6 w-[1.5px] bg-slate-200 rounded-full mx-0.5 shrink-0" />
-            )}
-
-            {/* 2. Lacto Enterprise SKD Logo */}
-            {settings.headerShowLactoLogo !== false && (
-              <div className="flex items-center shrink-0">
-                <DynamicBrandLogo 
-                  type="lacto"
-                  variant="compact"
-                  className="h-8 xs:h-9 sm:h-9 w-auto object-contain transition-transform group-hover:scale-102" 
-                />
-              </div>
-            )}
+            <div data-brand-logo-panel className="flex min-w-0 items-center justify-center gap-2 rounded-xl bg-white px-2 py-1.5 shadow-sm">
+              {settings.headerShowHocLogo !== false && (
+                <DynamicBrandLogo type="hoc" variant="compact" className="h-9 xs:h-10 sm:h-11 w-auto max-w-[112px] object-contain transition-transform group-hover:scale-102" />
+              )}
+              {settings.headerShowHocLogo !== false && settings.headerShowLactoLogo !== false && (
+                <span aria-hidden="true" className="h-7 w-px shrink-0 bg-black" />
+              )}
+              {settings.headerShowLactoLogo !== false && (
+                <DynamicBrandLogo type="lacto" variant="compact" className="h-9 xs:h-10 sm:h-11 w-auto max-w-[112px] object-contain transition-transform group-hover:scale-102" />
+              )}
+            </div>
           </div>
 
           {/* Center: Search Bar on Tablet & Desktop */}
