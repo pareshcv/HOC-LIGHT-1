@@ -5563,3 +5563,307 @@ html[data-theme-preset]:not([data-theme-preset^="vista-"]) #root [data-accountin
     animation: none !important;
   }
 }
+
+
+/* Shared UI corrections: apply with the active theme tokens across every dashboard theme. */
+html[data-theme-preset] #root :is([data-theme-universal-order-list], [data-theme-crm-order-list="mobile"]) {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] #root [data-theme-order-card="true"]:not([data-order-edit-actor]) {
+  background: var(--theme-order-normal-bg, var(--theme-surface-2, var(--theme-input, #ffffff))) !important;
+  background-color: var(--theme-order-normal-bg, var(--theme-surface-2, var(--theme-input, #ffffff))) !important;
+  background-image: none !important;
+  color: var(--theme-order-normal-text, var(--theme-surface-text-2, var(--theme-page-text, #172033))) !important;
+  border-color: var(--theme-order-normal-border, var(--theme-surface-border-2, var(--theme-input-border, #aab7c4))) !important;
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--theme-navigation, #17344b) 18%, transparent), 0 2px 5px rgb(15 23 42 / 10%), inset 0 1px 0 rgb(255 255 255 / 80%) !important;
+}
+
+/* Keep CRM search visible before filters; swipe the filter row without overlap in every theme. */
+html[data-theme-preset] #root [data-theme-crm-order-filters="true"] {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  overscroll-behavior-x: contain !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-x pan-y !important;
+  scrollbar-width: thin !important;
+  scroll-behavior: auto !important;
+  padding: 5px 4px 8px !important;
+  margin: -3px 0 0 !important;
+}
+html[data-theme-preset] #root [data-theme-crm-order-search="true"] {
+  display: block !important;
+  box-sizing: border-box !important;
+  flex: 0 0 clamp(190px, 58vw, 280px) !important;
+  width: clamp(190px, 58vw, 280px) !important;
+  min-width: 190px !important;
+  max-width: 78vw !important;
+  position: relative !important;
+}
+html[data-theme-preset] #root [data-theme-crm-order-filters="true"] > :not([data-theme-crm-order-search="true"]) {
+  flex: 0 0 auto !important;
+  width: max-content !important;
+  min-width: max-content !important;
+  max-width: none !important;
+}
+html[data-theme-preset] #root [data-theme-crm-order-search="true"] > input {
+  box-sizing: border-box !important;
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+}
+@media (min-width: 640px) {
+  html[data-theme-preset] #root [data-theme-crm-order-search="true"] {
+    flex-basis: 240px !important;
+    width: 240px !important;
+    min-width: 220px !important;
+    max-width: 280px !important;
+  }
+}
+
+/* Selected CRM tiles and order tabs use theme colors with a clear active contrast. */
+html[data-theme-preset] #root [data-theme-crm-stats] [data-theme-crm-stat],
+html[data-theme-preset] #root [data-theme-crm-order-tabs] > button {
+  background: var(--theme-surface-3, var(--theme-surface-2, #f5faff)) !important;
+  color: var(--theme-surface-text-3, var(--theme-page-text, #193247)) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-3, var(--theme-page-text, #193247)) !important;
+  border: 1px solid var(--theme-surface-border-3, var(--theme-input-border, #b8c7d4)) !important;
+  box-shadow: var(--theme-surface-shadow-3, 0 3px 8px rgb(24 54 76 / 12%)), inset 0 1px 0 rgb(255 255 255 / 55%) !important;
+}
+html[data-theme-preset] #root [data-theme-crm-stats] [data-theme-crm-stat][aria-pressed="true"],
+html[data-theme-preset] #root [data-theme-crm-order-tabs] > button[aria-pressed="true"] {
+  background: var(--theme-button-menu, #246fa5) !important;
+  color: var(--theme-button-menu-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, #ffffff) !important;
+  border: 2px solid color-mix(in srgb, var(--theme-button-menu, #246fa5) 72%, var(--theme-navigation-text, #ffffff) 28%) !important;
+  box-shadow: 0 5px 13px color-mix(in srgb, var(--theme-navigation, #17344b) 28%, transparent), inset 0 1px 0 rgb(255 255 255 / 25%) !important;
+}
+html[data-theme-preset] #root [data-theme-crm-stats] [data-theme-crm-stat][aria-pressed="true"] [data-theme-crm-stat-count],
+html[data-theme-preset] #root [data-theme-crm-order-tabs] > button[aria-pressed="true"] [data-theme-tab-count] {
+  background: var(--theme-surface-5, #ffffff) !important;
+  color: var(--theme-surface-text-5, #14283a) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-5, #14283a) !important;
+  border-color: var(--theme-surface-border-5, #ffffff) !important;
+}
+
+/* Accounting stages have no colored track behind their separate theme surfaces. */
+html[data-theme-preset] #root [data-accounting-pipeline="true"] [data-accounting-stage-style],
+html[data-theme-preset] #root [data-accounting-pipeline="true"] [data-theme-accounting-subtabs] {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  padding-inline: 0 !important;
+}
+html[data-theme-preset] #root [data-accounting-pipeline="true"] [data-accounting-stage-style] > :last-child > :first-child {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+}
+html[data-theme-preset] #root [data-accounting-pipeline="true"] [data-pipeline-stage-card] {
+  background: var(--theme-surface-3, var(--theme-surface-2, #f5faff)) !important;
+  color: var(--theme-surface-text-3, var(--theme-page-text, #172033)) !important;
+  border-color: var(--theme-surface-border-3, var(--theme-input-border, #aab7c4)) !important;
+  box-shadow: var(--theme-surface-shadow-3, 0 5px 12px rgb(22 54 78 / 15%)), inset 0 1px 0 rgb(255 255 255 / 60%) !important;
+}
+html[data-theme-preset] #root [data-accounting-pipeline="true"] [data-pipeline-stage-card][aria-pressed="true"] {
+  background: var(--theme-button-menu, #246fa5) !important;
+  color: var(--theme-button-menu-text, #ffffff) !important;
+  border-color: color-mix(in srgb, var(--theme-button-menu, #246fa5) 72%, var(--theme-navigation-text, #ffffff) 28%) !important;
+  box-shadow: 0 6px 14px color-mix(in srgb, var(--theme-navigation, #17344b) 28%, transparent), inset 0 1px 0 rgb(255 255 255 / 25%) !important;
+}
+html[data-theme-preset] #root [data-accounting-pipeline="true"] [data-pipeline-stage-card][aria-pressed="true"] .pipeline-stage-label {
+  color: var(--theme-button-menu-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, #ffffff) !important;
+}
+html[data-theme-preset] #root [data-accounting-pipeline="true"] [data-pipeline-stage-card][aria-pressed="true"] [data-theme-pipeline-count] {
+  color: var(--theme-surface-text-5, #14283a) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-5, #14283a) !important;
+}
+html[data-theme-preset] #root [data-accounting-pipeline="true"] [data-theme-accounting-subtabs] [data-theme-accounting-tab] {
+  background: var(--theme-surface-3, var(--theme-surface-2, #f5faff)) !important;
+  color: var(--theme-surface-text-3, var(--theme-page-text, #172033)) !important;
+  border-color: var(--theme-surface-border-3, var(--theme-input-border, #aab7c4)) !important;
+  box-shadow: var(--theme-surface-shadow-3, 0 4px 10px rgb(22 54 78 / 14%)), inset 0 1px 0 rgb(255 255 255 / 55%) !important;
+}
+html[data-theme-preset] #root [data-accounting-pipeline="true"] [data-theme-accounting-subtabs] [data-theme-accounting-tab][aria-selected="true"] {
+  background: var(--theme-button-menu, #246fa5) !important;
+  color: var(--theme-button-menu-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, #ffffff) !important;
+  border-color: color-mix(in srgb, var(--theme-button-menu, #246fa5) 72%, var(--theme-navigation-text, #ffffff) 28%) !important;
+}
+
+/* Approval-stage filters remain an outlined internal swipe row on every theme. */
+html[data-theme-preset] #root [data-theme-approval-stage-tabs="true"] {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  overscroll-behavior-x: contain !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-x pan-y !important;
+  padding: 8px !important;
+  border: 1px solid var(--theme-input-border, var(--theme-surface-border-2, #94a3b8)) !important;
+  border-radius: var(--theme-surface-radius-2, 18px) !important;
+  background: var(--theme-surface-2, var(--theme-input, #f5faff)) !important;
+  box-shadow: inset 0 1px 3px color-mix(in srgb, var(--theme-navigation, #17344b) 14%, transparent) !important;
+  scrollbar-width: thin !important;
+}
+@media (min-width: 640px) {
+  html[data-theme-preset] #root [data-theme-approval-stage-tabs="true"] {
+    width: auto !important;
+    flex: 0 1 auto !important;
+  }
+}
+
+/* Match the Admin title rail to the menu; keep Quick Controls on theme surfaces. */
+html[data-theme-preset] #root [data-theme-navigation]:has(> [data-vista-quick-controls]),
+html[data-theme-preset] #root [data-vista-quick-controls] {
+  background: var(--theme-navigation, #17344b) !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  border-color: color-mix(in srgb, var(--theme-navigation-text, #f8fafc) 28%, transparent) !important;
+}
+html[data-theme-preset] #root [data-vista-quick-controls] [data-theme-foreground="navigation"] {
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #f8fafc) !important;
+}
+html[data-theme-preset] #root [data-vista-quick-controls] [data-vista-quick-surface] {
+  background: var(--theme-surface-2, var(--theme-navigation, #17344b)) !important;
+  color: var(--theme-surface-text-2, var(--theme-navigation-text, #f8fafc)) !important;
+  border-color: var(--theme-surface-border-2, var(--theme-input-border, #5f7184)) !important;
+}
+
+/* Fixed semantic action colors remain red, green, and blue under every preset. */
+html[data-theme-preset] #root [data-vista-quick-controls] [data-vista-quick-action="inactivate"],
+html[data-theme-preset] #root [data-theme-action="cancel"],
+html[data-theme-preset] #root [data-theme-action="close"],
+html[data-theme-preset] #root [data-order-detail-action="close"],
+html[data-theme-preset] #root [data-order-detail-action="cancel"],
+html[data-theme-preset] #root button[aria-label*="close" i],
+html[data-theme-preset] #root button[title*="close" i],
+html[data-theme-preset] #root button[class*="bg-rose-"],
+html[data-theme-preset] #root button[class*="bg-red-"] {
+  background: #dc2626 !important;
+  background-color: #dc2626 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border-color: #b91c1c !important;
+}
+html[data-theme-preset] #root [data-vista-quick-controls] [data-vista-quick-action="activate"],
+html[data-theme-preset] #root [data-vista-quick-controls] [data-connection-state="live"] {
+  background: #15803d !important;
+  background-color: #15803d !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border-color: #166534 !important;
+}
+html[data-theme-preset] #root button[aria-label*="sync" i],
+html[data-theme-preset] #root button[title*="sync" i],
+html[data-theme-preset] #root button:has(svg.lucide-refresh-cw),
+html[data-theme-preset] #root [data-vista-quick-controls] [data-vista-quick-action="sync"] {
+  background: #1684c4 !important;
+  background-color: #1684c4 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border-color: #0b6da9 !important;
+}
+
+/* Theme-based menu counters and consistently red sign-out/menu close controls. */
+html[data-theme-preset] #admin-layout [data-theme-navigation] .operational-nav-badge {
+  background: color-mix(in srgb, var(--theme-button-menu, #246fa5) 74%, var(--theme-surface-2, #9dc9e2) 26%) !important;
+  color: var(--theme-button-menu-text, #14283a) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, #14283a) !important;
+  border-color: color-mix(in srgb, var(--theme-button-menu, #246fa5) 58%, var(--theme-navigation-text, #ffffff) 42%) !important;
+}
+#root #admin-layout [data-shared-header-menu="true"][aria-expanded="true"],
+#root #main-header [data-shared-header-menu="true"][aria-expanded="true"] {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border-color: #b91c1c !important;
+}
+#root #admin-layout [data-shared-header-menu="true"][aria-expanded="true"] :is(svg, span),
+#root #main-header [data-shared-header-menu="true"][aria-expanded="true"] :is(svg, span),
+#admin-layout [data-theme-navigation] :is(button, a):has(svg.lucide-log-out) :is(svg, span) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+#admin-layout [data-theme-navigation] :is(button, a):has(svg.lucide-log-out) {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border-color: #b91c1c !important;
+}
+
+/* Use the active theme's navigation color to separate Accounting sort from its track. */
+html[data-theme-preset] #root [data-accounting-pipeline="true"] [data-accounting-sort-control],
+html[data-theme-preset] #root [data-accounting-pipeline="true"] [data-accounting-sort-control] select {
+  background: color-mix(in srgb, var(--theme-navigation, #26394d) 84%, var(--theme-button-menu, #246fa5) 16%) !important;
+  background-color: color-mix(in srgb, var(--theme-navigation, #26394d) 84%, var(--theme-button-menu, #246fa5) 16%) !important;
+  background-image: none !important;
+  color: var(--theme-navigation-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #ffffff) !important;
+  border-color: color-mix(in srgb, var(--theme-button-menu, #246fa5) 58%, var(--theme-navigation-text, #ffffff) 42%) !important;
+}
+
+/* Continuous, subtle notification-bell animation for every theme and screen size. */
+@keyframes shared-notification-bell-sway {
+  0%, 100% { transform: rotate(0deg); }
+  12% { transform: rotate(8deg); }
+  24% { transform: rotate(-7deg); }
+  36% { transform: rotate(4deg); }
+  48%, 60% { transform: rotate(-2deg); }
+}
+@keyframes shared-notification-ring {
+  0%, 100% { opacity: .38; transform: scale(.96); }
+  50% { opacity: .78; transform: scale(1.08); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .theme-notification-bell-core {
+    position: relative !important;
+    z-index: 1 !important;
+  }
+  .theme-notification-bell-icon {
+    transform-origin: 50% 12% !important;
+    animation: shared-notification-bell-sway 2.8s ease-in-out infinite !important;
+  }
+  .theme-notification-bell-shell::before,
+  .theme-notification-bell-shell::after {
+    content: "" !important;
+    position: absolute !important;
+    z-index: 0 !important;
+    border-radius: 9999px !important;
+    pointer-events: none !important;
+    animation: shared-notification-ring 2.8s ease-in-out infinite !important;
+  }
+  .theme-notification-bell-shell::before {
+    inset: -5px !important;
+    border: 2px solid color-mix(in srgb, var(--theme-button-menu, #62afd1) 58%, var(--theme-navigation-text, #ffffff) 42%) !important;
+    box-shadow: 0 0 14px color-mix(in srgb, var(--theme-button-menu, #62afd1) 48%, transparent) !important;
+  }
+  .theme-notification-bell-shell::after {
+    inset: -9px !important;
+    border: 1px solid color-mix(in srgb, var(--theme-button-menu, #62afd1) 35%, var(--theme-navigation-text, #ffffff) 65%) !important;
+    animation-delay: .35s !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-notification-bell-icon,
+  .theme-notification-bell-shell::before,
+  .theme-notification-bell-shell::after {
+    animation: none !important;
+  }
+}
