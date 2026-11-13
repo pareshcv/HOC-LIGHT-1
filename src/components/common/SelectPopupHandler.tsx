@@ -86,7 +86,16 @@ export function SelectPopupHandler() {
 
       const gutter = 8;
       const gap = 4;
-      const width = Math.max(120, Math.min(rect.width, viewportWidth - gutter * 2));
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d');
+      const selectStyle = window.getComputedStyle(select);
+      if (context) context.font = `${selectStyle.fontWeight} 14px ${selectStyle.fontFamily}`;
+      const longestOption = Array.from(select.options).reduce((width, option) => {
+        const labelWidth = context?.measureText(option.textContent || option.value).width || (option.textContent || option.value).length * 8;
+        return Math.max(width, labelWidth);
+      }, 0);
+      const preferredWidth = Math.max(rect.width, Math.ceil(longestOption + 48));
+      const width = Math.max(120, Math.min(preferredWidth, viewportWidth - gutter * 2));
       const left = Math.max(gutter, Math.min(rect.left, viewportWidth - width - gutter));
       const below = Math.max(0, viewportHeight - rect.bottom - gap - gutter);
       const above = Math.max(0, rect.top - gap - gutter);
@@ -315,7 +324,7 @@ export function SelectPopupHandler() {
           className={`select-picker-option block w-full rounded-md px-3 py-2 text-left text-sm transition-colors ${opt.value === selectedValue ? 'is-selected' : ''} ${opt.disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
         >
           {opt.group && <span className="mb-0.5 block text-[10px] font-extrabold uppercase tracking-wider opacity-70">{opt.group}</span>}
-          <span>{opt.label}</span>
+          <span className="select-picker-option-label">{opt.label}</span>
         </button>
       ))}
     </div>,
