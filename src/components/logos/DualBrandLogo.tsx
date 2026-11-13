@@ -40,7 +40,7 @@ export const DualBrandLogo: React.FC<DualBrandLogoProps> = ({
           className="flex items-center gap-1.5 cursor-pointer group"
           title="Lacto Enterprise - Complete SKD and Housing Solution (Est. 2016)"
         >
-          <span><LactoLogo className="h-11 sm:h-13 w-auto object-contain transition-transform group-hover:scale-105" showSubtitle={false} /></span>
+          <span><LactoLogo className="h-11 sm:h-12 w-auto object-contain transition-transform group-hover:scale-105" showSubtitle={false} /></span>
           <div className="hidden lg:flex flex-col text-left">
             <span className="text-[10px] uppercase font-bold tracking-wider text-amber-600 leading-none">SKD & Housing</span>
             <span className="text-[11px] font-extrabold text-slate-800 leading-tight">Raw Materials</span>
