@@ -20,6 +20,7 @@ import { useGlobalModalScrollLock } from './hooks/useGlobalModalScrollLock';
 import { PullToRefresh } from './components/PullToRefresh';
 import { StartupExperience } from './components/StartupExperience';
 import { registerBackgroundRefresh } from './utils/appDataRefresh';
+import { SelectPopupHandler } from './components/common/SelectPopupHandler';
 
 // Public & Catalogue Pages
 import { HomePage } from './pages/HomePage';
@@ -1197,6 +1198,7 @@ function AlertsOverlayWrapper({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       )}
+      <SelectPopupHandler />
     </>
   );
 }

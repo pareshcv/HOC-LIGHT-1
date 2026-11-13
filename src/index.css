@@ -27,6 +27,32 @@
   color: var(--theme-input-text, #172033) !important;
 }
 
+/* Universal Modal & Dialog Backdrop Blur and Darkness (50-60% black with backdrop blur) */
+#root :is([role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog):not(input):not(select):not(textarea):not(button) {
+  background-color: rgba(5, 9, 15, 0.65) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(180%) !important;
+  backdrop-filter: blur(14px) saturate(180%) !important;
+}
+
+/* Modal Inner Content Containers */
+#root :is([role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog) > :is(div, form, section) {
+  background-color: var(--theme-surface-2, #ffffff) !important;
+  color: var(--theme-surface-text-2, #0f172a) !important;
+  border: 1.5px solid var(--theme-surface-border-2, rgba(255, 255, 255, 0.35)) !important;
+  box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.5), 0 0 30px rgba(0, 0, 0, 0.25) !important;
+}
+
+/* Dropdown menus, listboxes and selects */
+#root select, #root [role="menu"], #root [role="listbox"], #root .dropdown-menu {
+  background-color: var(--theme-input, #ffffff) !important;
+  color: var(--theme-input-text, #111827) !important;
+  border-color: var(--theme-input-border, #cbd5e1) !important;
+}
+#root select option:hover, #root select option:checked {
+  background-color: var(--theme-button-menu, #2563eb) !important;
+  color: var(--theme-button-menu-text, #ffffff) !important;
+}
+
 /* Keep cancelled order IDs unmistakable in every dashboard and history view. */
 .cancelled-order-id {
   display: inline-flex;
@@ -646,6 +672,7 @@ header [data-vista-live-site-link="true"] {
   border-color:var(--theme-card-border-color,#cbd5e1) !important;
 }
 
+.pipeline-stage-count,
 .pipeline-stage-count-badge {
   display:inline-flex;
   align-items:center;
