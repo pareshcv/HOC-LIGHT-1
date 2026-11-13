@@ -279,7 +279,13 @@ function applyExplicitThemeScopes(root: HTMLElement, theme: ThemeConfig, dashboa
 export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { settings, settingsLoaded, settingsRemoteLoaded } = useCatalogue();
   const [preview, setPreview] = useState<ThemeConfig | null>(null);
-  const [dashboardPresets,setDashboardPresets]=useState<Partial<Record<ThemeScopeId,string>>>(()=>{try{const saved=JSON.parse(localStorage.getItem('hoc-dashboard-theme-presets')||'{}');if(!saved||typeof saved!=='object'||Array.isArray(saved))return {};const {admin:_legacyAdminPreset,...presets}=saved;return presets;}catch{return {}}});
+  const [dashboardPresets,setDashboardPresets]=useState<Partial<Record<ThemeScopeId,string>>>(()=>{try{
+    const saved=JSON.parse(localStorage.getItem('hoc-dashboard-theme-presets')||'{}');
+    if(!saved||typeof saved!=='object'||Array.isArray(saved))return {};
+    const {admin:_legacyAdminPreset,...presets}=saved;
+    const allowedPresetIds=new Set(THEME_PRESETS.map(preset=>preset.presetId));
+    return Object.fromEntries(Object.entries(presets).filter(([,presetId])=>typeof presetId==='string'&&allowedPresetIds.has(presetId)));
+  }catch{return {}}});
   useEffect(()=>{try{localStorage.setItem('hoc-dashboard-theme-presets',JSON.stringify(dashboardPresets))}catch{}},[dashboardPresets]);
   const activeTheme = useMemo(() => settingsRemoteLoaded ? normalizeThemeConfig(settings.themeConfig || DEFAULT_THEME_CONFIG) : DEFAULT_THEME_CONFIG, [settings.themeConfig, settingsRemoteLoaded]);
   const resolvedTheme = preview || activeTheme;
