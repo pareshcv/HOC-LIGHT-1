@@ -193,7 +193,7 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 md:p-4 space-y-3.5 md:space-y-4">
           {/* Logo Brand Header */}
           <div className="hidden md:block pb-3 border-b border-slate-800/80">
-            <div data-brand-logo-panel data-theme-surface-level="3" className="bg-white p-3 rounded-xl flex items-center justify-between gap-2 shadow-xs min-h-[58px]">
+            <div data-brand-logo-panel style={{ background: "#fff", backgroundColor: "#fff", backgroundImage: "none", color: "#0f172a", opacity: 1, filter: "none", mixBlendMode: "normal" }} className="bg-white p-3 rounded-xl flex items-center justify-between gap-2 shadow-xs min-h-[58px]">
               <div className="flex-1 flex items-center justify-center">
                 <DynamicBrandLogo type="hoc" className="h-10 w-auto max-w-[110px] object-contain" />
               </div>
