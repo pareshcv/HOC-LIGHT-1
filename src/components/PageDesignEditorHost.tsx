@@ -127,7 +127,8 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
       try { element = document.querySelector<HTMLElement>(patch.selector); } catch { continue; }
       if (!element || !root.contains(element) || element.closest('[data-page-design-editor="true"]')) continue;
       for (const key of STYLE_KEYS) {
-        const value = patch.styles?.[key];
+        if (!Object.prototype.hasOwnProperty.call(patch.styles || {}, key)) continue;
+        const value = patch.styles[key];
         if (typeof value === 'string' && value) element.style.setProperty(key, value, 'important');
         else element.style.removeProperty(key);
       }
@@ -284,6 +285,13 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
     setSaving(true);
     setStatus('');
     try {
+      const saveResponse = await fetch(`/api/admin/page-designs?scopeType=${encodeURIComponent(scopeType)}&scopeKey=${encodeURIComponent(scopeKey)}`, {
+        method: 'PUT',
+        headers: editorHeaders(token),
+        body: JSON.stringify({ design: draft })
+      });
+      const saved = await saveResponse.json().catch(() => ({}));
+      if (!saveResponse.ok) throw new Error(saved.message || 'Draft could not be saved before publishing.');
       const response = await fetch(`/api/admin/page-designs/publish?scopeType=${encodeURIComponent(scopeType)}&scopeKey=${encodeURIComponent(scopeKey)}`, {
         method: 'POST',
         headers: editorHeaders(token),
@@ -291,7 +299,11 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || 'Design could not be published.');
-      setDesigns(mergeDesigns([{ design: data.design }]));
+      const query = new URLSearchParams({ page: pageKey, theme: themeKey, category: categoryKey });
+      const published = await fetch(`/api/page-designs?${query.toString()}`, { cache: 'no-store' });
+      const publishedData = await published.json().catch(() => ({}));
+      setDesigns(mergeDesigns(publishedData?.designs || [{ design: data.design }]));
+      setDraft(EMPTY);
       setStatus(`Published · version ${data.revision}`);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Design could not be published.');
