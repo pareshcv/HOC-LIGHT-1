@@ -41,6 +41,24 @@ function cssColorToHex(value: string) {
   return /^#[0-9a-f]{6}$/i.test(value) ? value : '#334155';
 }
 
+function relativeLuminance(value: string) {
+  const hex = value.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)?.[1];
+  let channels: number[] = [];
+  if (hex) {
+    const full = hex.length === 3 ? hex.split('').map(char => char + char).join('') : hex;
+    channels = [0, 2, 4].map(index => parseInt(full.slice(index, index + 2), 16));
+  } else {
+    const rgb = value.match(/rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)/i);
+    if (rgb) channels = rgb.slice(1, 4).map(Number);
+  }
+  if (channels.length !== 3) return 0.5;
+  const linear = channels.map(channel => {
+    const normalized = channel / 255;
+    return normalized <= 0.04045 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+}
+
 function mergeDesigns(items: Array<{ design?: DesignDocument }>): DesignDocument {
   const merged = new Map<string, DesignPatch>();
   for (const item of items) {
@@ -60,16 +78,11 @@ function editorHeaders(token: string): HeadersInit {
   return { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'x-auth-token': token };
 }
 
-function triggerDesignEditor() {
-  window.dispatchEvent(new CustomEvent('hoc:open-page-design-editor'));
-}
-
 export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAdminAuthenticated, adminUser } = useCatalogue();
   const { activeTheme } = useThemeController();
   const [isOpen, setIsOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
-  const [hasHeaderTrigger, setHasHeaderTrigger] = useState(false);
   const [pageKey, setPageKey] = useState('home');
   const [scopeType, setScopeType] = useState<ScopeType>('page');
   const [designs, setDesigns] = useState<DesignDocument>(EMPTY);
@@ -88,6 +101,7 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
   const isMainAdmin = Boolean(isAdminAuthenticated && ['SUPER_ADMIN', 'MAIN_ADMIN', 'ADMIN'].includes(String(adminUser?.role || '').toUpperCase()));
   const themeKey = activeTheme.presetId;
   const categoryKey = categoryForTheme(activeTheme.presetId, activeTheme.basePresetId);
+  const editorIsDark = relativeLuminance(String(activeTheme.colors?.body || '#0f172a')) < 0.45;
   const scopeKey = scopeType === 'page' ? pageKey : scopeType === 'theme' ? `${pageKey}::${themeKey}` : `${pageKey}::${categoryKey}`;
   const token = isMainAdmin ? (localStorage.getItem('hoc_admin_token') || '') : '';
 
@@ -96,12 +110,6 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
     syncPage();
     const observer = new MutationObserver(syncPage);
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-page-design-key'] });
-    const root = document.getElementById('root');
-    const headerObserver = root ? new MutationObserver(() => setHasHeaderTrigger(Boolean(root.querySelector('[data-page-design-trigger="true"]')))) : null;
-    if (root) {
-      setHasHeaderTrigger(Boolean(root.querySelector('[data-page-design-trigger="true"]')));
-      headerObserver?.observe(root, { childList: true, subtree: true });
-    }
     const onToggle = () => setIsOpen(value => !value);
     const onEdit = () => { setSelected(null); setIsOpen(true); setIsEditing(true); setStatus('Edit mode is on. Tap an element on the visible page to edit it.'); };
     const onReturn = () => { setIsOpen(false); setIsEditing(false); };
@@ -114,7 +122,6 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
     window.addEventListener('hoc:design-return-studio', onReturnToStudio);
     return () => {
       observer.disconnect();
-      headerObserver?.disconnect();
       window.removeEventListener('hoc:toggle-page-design-editor', onToggle);
       window.removeEventListener('hoc:open-page-design-editor', onEdit);
       window.removeEventListener('hoc:close-page-design-editor', onReturn);
@@ -472,10 +479,9 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
 
   return <>
     {children}
-    {!hasHeaderTrigger && <button type="button" data-page-design-editor="true" onClick={triggerDesignEditor} className="fixed right-3 top-3 z-[120] inline-flex min-h-10 items-center gap-2 rounded-xl border border-blue-300 bg-blue-700 px-3 py-2 text-xs font-bold text-white shadow-xl" aria-label="Edit this page design"><Paintbrush className="h-4 w-4" />Edit Page</button>}
     {isOpen && <>
       <div data-page-design-editor="true" className="pointer-events-none fixed z-[130]" style={floatPosition ? { left: floatPosition.left, top: floatPosition.top } : { right: 12, bottom: 12, paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        <section ref={floatingPanel} aria-label="Page design controls" className={`pointer-events-auto flex ${isCollapsed ? 'w-auto' : 'w-[min(350px,calc(100vw-16px))]'} max-h-[min(48dvh,480px)] flex-col overflow-hidden rounded-2xl border shadow-2xl`} style={{ background: 'var(--theme-surface-1, #ffffff)', color: 'var(--theme-body, #0f172a)', borderColor: 'var(--theme-border, #cbd5e1)' }}>
+        <section ref={floatingPanel} aria-label="Page design controls" className={`pointer-events-auto flex ${isCollapsed ? 'w-auto' : 'w-[min(350px,calc(100vw-16px))]'} max-h-[min(48dvh,480px)] flex-col overflow-hidden rounded-2xl border shadow-2xl`} style={{ background: editorIsDark ? '#111827' : '#f1f5f9', color: editorIsDark ? '#f8fafc' : '#0f172a', borderColor: editorIsDark ? '#475569' : '#94a3b8' }}>
           <header className="flex shrink-0 touch-none select-none items-center gap-1.5 border-b border-slate-300 px-2 py-1.5" onPointerDown={startDragging} onPointerMove={dragPanel} onPointerUp={stopDragging} onPointerCancel={stopDragging} onLostPointerCapture={stopDragging} title="Drag to move">
             <span className="cursor-move px-1 text-slate-500" aria-hidden="true">⠿</span>
             <div className="min-w-0 flex-1"><p className="truncate text-xs font-bold">Page Design</p>{!isCollapsed && <p className="truncate text-[10px] opacity-75">{pageKey} · {themeKey} · {currentLabel}</p>}</div>
