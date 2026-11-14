@@ -535,7 +535,7 @@ function CatalogueAppContent() {
     };
     window.addEventListener('hoc:design-return-studio', returnToStudio);
     return () => window.removeEventListener('hoc:design-return-studio', returnToStudio);
-  }, [isMainAdmin]);
+  }, [isMainAdmin, navigateTo]);
 
   // Dynamic Document Title
   useEffect(() => {
