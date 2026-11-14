@@ -157,7 +157,7 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
       {/* Mobile Top Header */}
       <div data-theme-navigation className="md:hidden p-3 flex items-center justify-between border-b sticky top-0 z-30">
         <div className="flex min-w-0 items-center gap-2">
-          <div data-dashboard-brand-logo-panel="true" className="shrink-0 rounded-xl bg-white px-2 py-1.5 shadow-sm flex items-center gap-2">
+          <div data-dashboard-brand-logo-panel="true" style={{ backgroundColor: "#fff", backgroundImage: "none", color: "#0f172a", opacity: 1 }} className="shrink-0 rounded-xl bg-white px-2 py-1.5 shadow-sm flex items-center gap-2">
             <DynamicBrandLogo type="hoc" className="h-6 w-auto max-w-[78px]" showSubtitle={false} />
             <span className="h-7 w-px bg-black" />
             <DynamicBrandLogo type="lacto" className="h-4 w-auto max-w-[46px]" showSubtitle={false} />
