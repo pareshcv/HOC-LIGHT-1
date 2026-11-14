@@ -81,7 +81,7 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
   const [saving, setSaving] = useState(false);
   const selectedOutline = useRef<HTMLElement | null>(null);
   const mutationTimer = useRef<number | undefined>(undefined);
-  const isMainAdmin = Boolean(isAdminAuthenticated && adminUser?.role === 'super_admin');
+  const isMainAdmin = Boolean(isAdminAuthenticated && ['SUPER_ADMIN', 'MAIN_ADMIN', 'ADMIN'].includes(String(adminUser?.role || '').toUpperCase()));
   const themeKey = activeTheme.presetId;
   const categoryKey = categoryForTheme(activeTheme.presetId, activeTheme.basePresetId);
   const scopeKey = scopeType === 'page' ? pageKey : scopeType === 'theme' ? `${pageKey}::${themeKey}` : `${pageKey}::${categoryKey}`;
