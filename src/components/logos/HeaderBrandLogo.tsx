@@ -18,6 +18,7 @@ export const HeaderBrandLogo: React.FC<HeaderBrandLogoProps> = ({
   return (
     <div
       data-brand-logo-panel
+      style={{ backgroundColor: "#fff", backgroundImage: "none", color: "#0f172a", opacity: 1 }}
       className={`brand-header-logo-panel flex shrink-0 items-center justify-center rounded-xl bg-white shadow-sm ${className}`}
     >
       {showHoc && (
