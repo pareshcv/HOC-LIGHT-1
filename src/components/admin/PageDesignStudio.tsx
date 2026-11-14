@@ -19,7 +19,7 @@ const fixedDashboards = [
 ];
 function asRows(value: any): DashboardIdentity[] {
   if (Array.isArray(value)) return value;
-  for (const key of ['items', 'customers', 'members', 'data']) if (Array.isArray(value?.[key])) return value[key];
+  for (const key of ['items', 'records', 'customers', 'members', 'data']) if (Array.isArray(value?.[key])) return value[key];
   return [];
 }
 function displayName(user: DashboardIdentity) {
@@ -36,13 +36,29 @@ export const PageDesignStudio: React.FC<{ setCurrentView: (view: string) => void
     let cancelled = false;
     const token = localStorage.getItem('hoc_admin_token') || '';
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    const loadAllCustomers = async () => {
+      const rows: DashboardIdentity[] = [];
+      let cursor = '';
+      for (let page = 0; page < 200; page += 1) {
+        const params = new URLSearchParams({ limit: '50' });
+        if (cursor) params.set('cursor', cursor);
+        const response = await fetch(`/api/customers?${params.toString()}`, { headers, cache: 'no-store' });
+        if (!response.ok) throw new Error('Customer list request failed.');
+        const data = await response.json();
+        rows.push(...asRows(data));
+        const nextCursor = typeof data?.nextCursor === 'string' ? data.nextCursor : '';
+        if (!data?.hasMore || !nextCursor || nextCursor === cursor) break;
+        cursor = nextCursor;
+      }
+      return rows;
+    };
     Promise.all([
       fetch('/api/members', { headers, cache: 'no-store' }).then(response => response.ok ? response.json() : []),
-      fetch('/api/customers?limit=1000', { headers, cache: 'no-store' }).then(response => response.ok ? response.json() : [])
-    ]).then(([memberData, customerData]) => {
+      loadAllCustomers()
+    ]).then(([memberData, customerRows]) => {
       if (cancelled) return;
       setMembers(asRows(memberData));
-      setCustomers(asRows(customerData));
+      setCustomers(customerRows);
     }).catch(() => {
       if (!cancelled) setLoadError('Could not load account lists. Check the Main Admin session and reopen this page.');
     }).finally(() => { if (!cancelled) setLoading(false); });
