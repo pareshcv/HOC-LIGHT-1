@@ -79,7 +79,7 @@ const definitions: ThemeDefinition[] = [
   {id:'white-grey-master',name:'Steel Grey Master',canvas:['#8E9DAE','#7A8B9E'],page:'#090E17',surfaces:[['#B0BECE','#090E17'],['#9FB0C2','#090E17'],['#C8D3DF','#090E17'],['#B8C5D4','#090E17'],['#FFFFFF','#090E17']],accent:'#1E293B',accentText:'#FFFFFF',hover:'#0F172A',nav:'#16202E',navText:'#F8FAFC',active:'#334155',activeText:'#FFFFFF',btnSec:'#334155',btnSecText:'#FFFFFF',input:'#FFFFFF',inputText:'#090E17',muted:'#2D3A4B',border:'#64748B',ambience:'#334155',ambienceOpacity:.08,radius:12,shadow:'#090E17',shadowOpacity:.22},
   {id:'white-blue-master',name:'White & Royal Blue Master',canvas:['#D4E3F4','#C1D6EE'],page:'#06152D',surfaces:[['#A6C4F0','#06152D'],['#91B5EA','#06152D'],['#C3D8F7','#06152D'],['#B1CBF3','#06152D'],['#FFFFFF','#06152D']],accent:'#1D4ED8',accentText:'#FFFFFF',hover:'#1E40AF',nav:'#10264A',navText:'#F8FAFC',active:'#2563EB',activeText:'#FFFFFF',btnSec:'#1E40AF',btnSecText:'#FFFFFF',input:'#FFFFFF',inputText:'#06152D',muted:'#1B355C',border:'#3B6EC2',ambience:'#2563EB',ambienceOpacity:.10,radius:12,shadow:'#0E2244',shadowOpacity:.22},
   {id:'black-gold-master',name:'Black Gold Master',canvas:['#171614','#10100F'],page:'#F4F1E8',surfaces:[['#252320','#F4F1E8'],['#1F1E1B','#F4F1E8'],['#2C2A26','#F8F5EC'],['#191816','#F0EDE4'],['#3A362F','#F8F5EC']],accent:'#C6A45A',accentText:'#17140C',hover:'#A98943',nav:'#0C0C0B',navText:'#F4F1E8',active:'#C6A45A',activeText:'#17140C',input:'#1F1E1B',inputText:'#F4F1E8',muted:'#B9B5AA',border:'#4A463B',ambience:'#C6A45A',ambienceOpacity:.045,radius:12,shadow:'#000000',shadowOpacity:.27},
-  {id:'vista-black-gold',name:'Black Sapphire Liquid Glass',canvas:['#14202B','#090F16'],page:'#F3F7FB',surfaces:[['#202E3B','#F3F7FB'],['#182633','#EEF4F9'],['#293B4B','#F6F9FC'],['#111D28','#EDF3F8'],['#364C5F','#F8FAFC']],accent:'#246FA5',accentText:'#FFFFFF',hover:'#1B567F',nav:'#0B1520',navText:'#F3F7FB',active:'#246FA5',activeText:'#FFFFFF',input:'#182633',inputText:'#F3F7FB',muted:'#AFC0CE',border:'#42596C',ambience:'#4A9BD0',ambienceOpacity:.07,radius:12,shadow:'#000000',shadowOpacity:.32},
+  {id:'vista-black-gold',name:'Black Sapphire Liquid Glass',canvas:['#14202B','#090F16'],page:'#F3F7FB',surfaces:[['#202E3B','#F3F7FB'],['#182633','#EEF4F9'],['#293B4B','#F6F9FC'],['#111D28','#EDF3F8'],['#364C5F','#F8FAFC']],accent:'#C6A45A',accentText:'#17140C',hover:'#A98943',nav:'#0B1520',navText:'#F3F7FB',active:'#C6A45A',activeText:'#17140C',btnSec:'#2F3945',btnSecText:'#F8FAFC',input:'#182633',inputText:'#F3F7FB',muted:'#AFC0CE',border:'#9AA6B2',ambience:'#4A9BD0',ambienceOpacity:.07,radius:12,shadow:'#000000',shadowOpacity:.32},
   {id:'vista-black-purple',name:'Amethyst Liquid Glass',canvas:['#1A1622','#0D0B12'],page:'#F7F3FC',surfaces:[['#2A2435','#F7F3FC'],['#211B2C','#F3EFF8'],['#332B40','#FBF9FD'],['#17131E','#F0ECF5'],['#403650','#FCFAFE']],accent:'#7353A5',accentText:'#FFFFFF',hover:'#583D83',nav:'#110E17',navText:'#F7F3FC',active:'#7353A5',activeText:'#FFFFFF',input:'#211B2C',inputText:'#F7F3FC',muted:'#BDB2CC',border:'#51465F',ambience:'#9A78C2',ambienceOpacity:.065,radius:12,shadow:'#000000',shadowOpacity:.32},
   {id:'vista-black-green',name:'Emerald Liquid Glass',canvas:['#142019','#090F0B'],page:'#F2F8F4',surfaces:[['#202D24','#F2F8F4'],['#18251C','#EFF6F0'],['#29392D','#F7FBF8'],['#111B14','#ECF3EE'],['#364B3C','#FAFCFA']],accent:'#267C5B',accentText:'#FFFFFF',hover:'#1D6247',nav:'#0B150E',navText:'#F2F8F4',active:'#267C5B',activeText:'#FFFFFF',input:'#18251C',inputText:'#F2F8F4',muted:'#AEC1B3',border:'#42594A',ambience:'#4F9B72',ambienceOpacity:.065,radius:12,shadow:'#000000',shadowOpacity:.32},
   {id:'vista-white-grey-glass',name:'Silver Crystal Glass',canvas:['#9AA8B8','#8494A6'],page:'#090E17',surfaces:[['#B8C4D2','#090E17'],['#A8B6C6','#090E17'],['#CFD8E3','#090E17'],['#C0CCD9','#090E17'],['#FFFFFF','#090E17']],accent:'#1E293B',accentText:'#FFFFFF',hover:'#0F172A',nav:'#16202E',navText:'#F8FAFC',active:'#334155',activeText:'#FFFFFF',btnSec:'#334155',btnSecText:'#FFFFFF',input:'#FFFFFF',inputText:'#090E17',muted:'#2C3A4B',border:'#64748B',ambience:'#475569',ambienceOpacity:.14,radius:14,shadow:'#0F172A',shadowOpacity:.20},
@@ -300,10 +300,20 @@ function upgradeLegacy(value:any):ThemeConfig {
   return {...base,...value,version:3,canvas,surfaces,colors,scopeOverrides:{}};
 }
 export function normalizeThemeConfig(value:unknown):ThemeConfig {
-  const upgraded=upgradeLegacy(value as any);
+  const source=value as any;
+  const approvedIds=['white-blue-master','vista-black-gold'];
+  if(source?.version===3&&approvedIds.includes(source.presetId)){
+    const approvedPreset=THEME_PRESETS.find(preset=>preset.presetId===source.presetId)!;
+    return {
+      ...approvedPreset,
+      presetLibrary:source.presetLibrary&&typeof source.presetLibrary==='object'?source.presetLibrary:{},
+      scopeOverrides:source.scopeOverrides&&typeof source.scopeOverrides==='object'?source.scopeOverrides:{}
+    };
+  }
+  const upgraded=upgradeLegacy(source);
   const normalized=isValidThemeConfig(upgraded)?upgraded:DEFAULT_THEME_CONFIG;
-  if(normalized.presetId==='white-blue-master'){
-    const approvedPreset=THEME_PRESETS.find(preset=>preset.presetId==='white-blue-master')!;
+  if(approvedIds.includes(normalized.presetId)){
+    const approvedPreset=THEME_PRESETS.find(preset=>preset.presetId===normalized.presetId)!;
     return {
       ...approvedPreset,
       presetLibrary:normalized.presetLibrary||{},

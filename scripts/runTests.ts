@@ -1823,6 +1823,10 @@ assert.ok(THEME_PRESETS.slice(3).every(theme => /glass/i.test(theme.name)), 'gla
     assert.equal(DEFAULT_THEME_CONFIG.presetId, 'white-grey-master');
     assert.equal(normalizeThemeConfig({ version: 999 }).presetId, 'white-grey-master');
     assert.equal(normalizeThemeConfig({ version: 3, presetId: 'hoc-graphite-classic', name: 'Legacy' }).presetId, 'white-grey-master');
+    const staleSapphire = normalizeThemeConfig({ version: 3, presetId: 'vista-black-gold', name: 'Black Sapphire (Vista)' });
+    assert.equal(staleSapphire.colors.button, '#C6A45A', 'saved Black Sapphire configs migrate to the approved gold palette');
+    const staleRoyalBlue = normalizeThemeConfig({ version: 3, presetId: 'white-blue-master', name: 'Royal Blue Master' });
+    assert.equal(staleRoyalBlue.canvas.color, '#D4E3F4', 'saved White & Royal Blue configs migrate to the approved light palette');
     const invalidTheme = { ...DEFAULT_THEME_CONFIG, canvas: { ...DEFAULT_THEME_CONFIG.canvas, color: 'not-a-color' } };
     assert.equal(isValidThemeConfig(invalidTheme), false, 'invalid colors are rejected before persistence');
     const migratedV2 = normalizeThemeConfig({ version: 2, presetId: 'legacy', name: 'Legacy', canvas: { mode: 'solid', color: '#ffffff', gradientTo: '#eeeeee', angle: 145, ambience: 'none' }, surfaces: DEFAULT_THEME_CONFIG.surfaces, colors: DEFAULT_THEME_CONFIG.colors });
