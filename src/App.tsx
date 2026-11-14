@@ -150,6 +150,7 @@ function CatalogueAppContent() {
     settingsLoaded,
     startupDataReady,
     isAdminAuthenticated, 
+    adminUser,
     setActiveCategoryFilter,
     activeGalleryProduct,
     activeGalleryIndex,
@@ -176,7 +177,8 @@ function CatalogueAppContent() {
   const [currentView, setCurrentView] = useState<string>(getInitialViewFromHash);
   const [activeProductSlug, setActiveProductSlug] = useState<string>('');
   const [activeOrderId, setActiveOrderId] = useState<string>('');
-  const [adminActiveTab, setAdminActiveTab] = useState<string>(() => getAppNavigationSnapshotValue('hocAdminTab', 'dashboard', ['dashboard', 'members', 'order_requests', 'accounting_hub', 'factory_production_pipeline', 'production_manager_pipeline', 'store_keeper_pipeline', 'crm', 'order_search', 'history_cleaner', 'products', 'categories', 'enquiries', 'settings', 'lighting_simulator', 'profile_settings'] as const));
+  const [adminActiveTab, setAdminActiveTab] = useState<string>(() => getAppNavigationSnapshotValue('hocAdminTab', 'dashboard', ['dashboard', 'members', 'order_requests', 'accounting_hub', 'factory_production_pipeline', 'production_manager_pipeline', 'store_keeper_pipeline', 'crm', 'order_search', 'history_cleaner', 'products', 'categories', 'enquiries', 'settings', 'lighting_simulator', 'profile_settings', 'design_studio'] as const));
+  const isMainAdmin = Boolean(isAdminAuthenticated && adminUser?.role === 'super_admin');
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
   const navigationDepthRef = useRef(0);
   const isPopstateRef = useRef(false);
@@ -525,6 +527,16 @@ function CatalogueAppContent() {
     navigateTo('product-detail', slugOrId);
   };
 
+  useEffect(() => {
+    const returnToStudio = () => {
+      if (!isMainAdmin) return;
+      setAdminActiveTab('design_studio');
+      navigateTo('admin-panel');
+    };
+    window.addEventListener('hoc:design-return-studio', returnToStudio);
+    return () => window.removeEventListener('hoc:design-return-studio', returnToStudio);
+  }, [isMainAdmin]);
+
   // Dynamic Document Title
   useEffect(() => {
     if (currentView === 'product-detail' && activeProductSlug) {
@@ -621,6 +633,7 @@ function CatalogueAppContent() {
         activeTab={adminActiveTab}
         setActiveTab={handleAdminTabChange}
         onExitAdmin={() => navigateTo('home')}
+        onOpenPage={navigateTo}
       >
         {adminActiveTab === 'dashboard' && (
           <AdminDashboardPage
@@ -686,7 +699,7 @@ function CatalogueAppContent() {
 
   // 3. Customer Dashboard View
   if (currentView === 'customer-dashboard') {
-    if (!isCustomerAuthenticated || !currentUser) {
+    if ((!isCustomerAuthenticated || !currentUser) && !isMainAdmin) {
       return (
         <AuthPortal
           initialTab="login"
@@ -700,7 +713,7 @@ function CatalogueAppContent() {
 
   // Sales Head Team Dashboard (role-gated; Sales Rep route remains unchanged)
   if (currentView === 'sales-head-dashboard') {
-    if (!isMemberAuthenticated || memberRole !== 'SALES_HEAD') {
+    if ((!isMemberAuthenticated || memberRole !== 'SALES_HEAD') && !isMainAdmin) {
       return <AuthPortal initialTab="member_login" onClose={() => navigateTo('home')} onAuthSuccess={() => navigateTo('sales-head-dashboard')} />;
     }
     return <SalesRepDashboardPage setCurrentView={navigateTo} isSalesHead />;
@@ -708,6 +721,7 @@ function CatalogueAppContent() {
 
   // 4. Sales Representative CRM Dashboard View
   if (currentView === 'rep-dashboard') {
+    if (isMainAdmin) return <SalesRepDashboardPage setCurrentView={navigateTo} />;
     if (memberRole === 'SALES_HEAD' && isMemberAuthenticated) {
       return <SalesRepDashboardPage setCurrentView={navigateTo} isSalesHead />;
     }
@@ -740,7 +754,7 @@ function CatalogueAppContent() {
 
   // PCB job-work party dashboard (isolated from all staff and accounting dashboards).
   if (currentView === 'mounting-pcb-party-dashboard') {
-    if (!isMemberAuthenticated || memberRole !== 'PCB_JOB_WORK_PARTY') {
+    if ((!isMemberAuthenticated || memberRole !== 'PCB_JOB_WORK_PARTY') && !isMainAdmin) {
       return <AuthPortal initialTab="member_login" onClose={() => navigateTo('home')} onAuthSuccess={() => navigateTo('mounting-pcb-party-dashboard')} />;
     }
     return <MountingPcbPartyDashboardPage setCurrentView={navigateTo} />;
