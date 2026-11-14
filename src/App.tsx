@@ -961,11 +961,6 @@ function CatalogueAppContent() {
         currentView={currentView}
         setCurrentView={navigateTo}
         onOpenProduct={handleOpenProduct}
-        activeAdminTab={adminActiveTab}
-        onOpenAdminTab={(tab) => {
-          handleAdminTabChange(tab);
-          navigateTo('admin-panel');
-        }}
       />
 
       {/* Main Public Content */}
