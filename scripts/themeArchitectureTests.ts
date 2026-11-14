@@ -44,6 +44,12 @@ assert.deepEqual(THEME_PRESETS.map(theme => theme.name), expectedPresetNames, 't
 assert.ok(THEME_PRESETS.slice(0, 3).every(theme => !/glass/i.test(theme.name)), 'executive master themes must not use Glass names');
 assert.ok(THEME_PRESETS.slice(3).every(theme => /glass/i.test(theme.name)), 'glass presets must use Glass names');
 assert.ok(THEME_PRESETS.every(theme => !/vista/i.test(theme.name)), 'Vista must not appear in retained theme names');
+const royalBlue = THEME_PRESETS.find(theme => theme.presetId === 'white-blue-master')!;
+assert.deepEqual([royalBlue.canvas.color, royalBlue.canvas.gradientTo, royalBlue.colors.button, royalBlue.canvas.ambienceColor],
+  ['#D4E3F4', '#C1D6EE', '#1D4ED8', '#2563EB'], 'White & Royal Blue must match the approved screenshot palette');
+const blackSapphire = THEME_PRESETS.find(theme => theme.presetId === 'vista-black-gold')!;
+assert.deepEqual([blackSapphire.canvas.color, blackSapphire.canvas.gradientTo, blackSapphire.colors.button, blackSapphire.colors.buttonText, blackSapphire.canvas.ambienceColor],
+  ['#14202B', '#090F16', '#C6A45A', '#17140C', '#4A9BD0'], 'Black Sapphire must keep its dark glass canvas and gold accent from the approved screenshot');
 
 const themeCss = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
 const providerSource = readFileSync(new URL('../src/theme/ThemeProvider.tsx', import.meta.url), 'utf8');
