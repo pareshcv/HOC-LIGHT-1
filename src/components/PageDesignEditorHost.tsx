@@ -82,7 +82,7 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
   const selectedOutline = useRef<HTMLElement | null>(null);
   const mutationTimer = useRef<number | undefined>(undefined);
   const isMainAdmin = Boolean(isAdminAuthenticated && adminUser?.role === 'super_admin');
-  const themeKey = activeTheme.basePresetId || activeTheme.presetId;
+  const themeKey = activeTheme.presetId;
   const categoryKey = categoryForTheme(activeTheme.presetId, activeTheme.basePresetId);
   const scopeKey = scopeType === 'page' ? pageKey : scopeType === 'theme' ? `${pageKey}::${themeKey}` : `${pageKey}::${categoryKey}`;
   const token = isMainAdmin ? (localStorage.getItem('hoc_admin_token') || '') : '';
@@ -217,6 +217,9 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
   useEffect(() => {
     if (!isMainAdmin || !token) return;
     let cancelled = false;
+    setDraft(EMPTY);
+    setRevisions([]);
+    setSelectedRevision('');
     const params = new URLSearchParams({ scopeType, scopeKey });
     fetch(`/api/admin/page-designs?${params.toString()}`, { headers: editorHeaders(token), cache: 'no-store' })
       .then(response => response.ok ? response.json() : null)
@@ -317,7 +320,10 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || 'Draft could not be saved.');
       setStatus(`Draft saved · version ${data.revision}`);
-      setRevisions(data.revisions || revisions);
+      const params = new URLSearchParams({ scopeType, scopeKey });
+      const latest = await fetch(`/api/admin/page-designs?${params.toString()}`, { headers: editorHeaders(token), cache: 'no-store' });
+      const latestData = await latest.json().catch(() => ({}));
+      setRevisions(latestData.revisions || revisions);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Draft could not be saved.');
     } finally {
