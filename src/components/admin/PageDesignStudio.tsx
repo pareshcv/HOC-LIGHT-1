@@ -4,7 +4,6 @@ import { ArrowUpRight, Boxes, Factory, FileText, Globe2, Layers, Package, Users,
 const publicPages = [
   { view: 'home', label: 'Public Home Page', icon: Globe2 },
   { view: 'products', label: 'Product Catalogue', icon: Package },
-  { view: 'product-detail', label: 'Product Detail Page', icon: Package },
   { view: 'categories', label: 'Categories', icon: Layers },
   { view: 'about', label: 'About Us', icon: FileText },
   { view: 'contact', label: 'Contact & Factory', icon: FileText },
