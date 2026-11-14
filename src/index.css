@@ -6008,3 +6008,98 @@ html:is(
   -webkit-text-fill-color: #000000 !important;
   border: 1px solid #1FA855 !important;
 }
+
+
+/* Keep the public Admin portal action identical to the Dark Jewel Admin header's
+   glass Live Site action. */
+html:is(
+  [data-theme-preset="vista-black-gold"],
+  [data-theme-preset="vista-black-purple"],
+  [data-theme-preset="vista-black-green"]
+) #main-header #header-admin-portal-btn {
+  background-color: var(--theme-button-secondary, #263847) !important;
+  background-image:
+    linear-gradient(180deg, rgb(255 255 255 / 52%) 0%, rgb(255 255 255 / 23%) 14%, transparent 54%),
+    linear-gradient(180deg, var(--theme-button-secondary, #263847), var(--theme-button-secondary-hover, #1e2e3b)) !important;
+  color: var(--theme-button-secondary-text, #f7fbff) !important;
+  -webkit-text-fill-color: var(--theme-button-secondary-text, #f7fbff) !important;
+  border: 1px solid color-mix(in srgb, var(--theme-button-secondary, #263847) 55%, #ffffff 45%) !important;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 90%),
+    inset 0 4px 8px rgb(255 255 255 / 19%),
+    inset 0 -2px 1px rgb(0 0 0 / 16%),
+    0 3px 7px rgb(0 0 0 / 20%) !important;
+}
+
+html:is(
+  [data-theme-preset="vista-black-gold"],
+  [data-theme-preset="vista-black-purple"],
+  [data-theme-preset="vista-black-green"]
+) #main-header #header-admin-portal-btn :is(span, svg) {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+
+/* Make Admin menu counts stand out from the dark menu surface and keep their
+   numbers readable against each theme's accent fill. */
+html:is(
+  [data-theme-preset="vista-black-gold"],
+  [data-theme-preset="vista-black-purple"],
+  [data-theme-preset="vista-black-green"]
+) #admin-layout [data-theme-navigation] .operational-nav-badge {
+  background-color: var(--theme-button-menu, #c6a45a) !important;
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 28%), transparent 68%) !important;
+  color: var(--theme-button-menu-text, #17140c) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, #17140c) !important;
+  border: 1px solid color-mix(in srgb, var(--theme-button-menu, #c6a45a) 72%, var(--theme-navigation-text, #f3f7fb) 28%) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 42%), 0 1px 3px rgb(0 0 0 / 25%) !important;
+}
+
+html:is(
+  [data-theme-preset="vista-black-gold"],
+  [data-theme-preset="vista-black-purple"],
+  [data-theme-preset="vista-black-green"]
+) #admin-layout [data-theme-navigation] .operational-nav-badge * {
+  color: var(--theme-button-menu-text, #17140c) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, #17140c) !important;
+}
+
+/* Keep the Admin identity card's name and account details on light foregrounds
+   over its dark glass surface in all Dark Jewel presets. */
+html:is(
+  [data-theme-preset="vista-black-gold"],
+  [data-theme-preset="vista-black-purple"],
+  [data-theme-preset="vista-black-green"]
+) #admin-layout [data-vista-profile-card="true"] {
+  background-color: var(--theme-surface-2, var(--theme-navigation, #111827)) !important;
+  border-color: var(--theme-surface-border-2, var(--theme-navigation-text, #f8fafc)) !important;
+  color: var(--theme-surface-text-2, var(--theme-navigation-text, #f8fafc)) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-2, var(--theme-navigation-text, #f8fafc)) !important;
+}
+
+html:is(
+  [data-theme-preset="vista-black-gold"],
+  [data-theme-preset="vista-black-purple"],
+  [data-theme-preset="vista-black-green"]
+) #admin-layout [data-vista-profile-card="true"] > span > span:last-child {
+  color: var(--theme-surface-body-2, var(--theme-surface-text-2, #f8fafc)) !important;
+  -webkit-text-fill-color: var(--theme-surface-body-2, var(--theme-surface-text-2, #f8fafc)) !important;
+}
+
+html:is(
+  [data-theme-preset="vista-black-gold"],
+  [data-theme-preset="vista-black-purple"],
+  [data-theme-preset="vista-black-green"]
+) #admin-layout [data-vista-profile-card="true"] > span > span:last-child span:first-child {
+  color: var(--theme-surface-heading-2, var(--theme-surface-text-2, #f8fafc)) !important;
+  -webkit-text-fill-color: var(--theme-surface-heading-2, var(--theme-surface-text-2, #f8fafc)) !important;
+}
+
+html:is(
+  [data-theme-preset="vista-black-gold"],
+  [data-theme-preset="vista-black-purple"],
+  [data-theme-preset="vista-black-green"]
+) #admin-layout [data-vista-profile-card="true"] > span > span:last-child span:nth-child(n+2) {
+  color: var(--theme-surface-body-2, var(--theme-surface-text-2, #f8fafc)) !important;
+  -webkit-text-fill-color: var(--theme-surface-body-2, var(--theme-surface-text-2, #f8fafc)) !important;
+}
