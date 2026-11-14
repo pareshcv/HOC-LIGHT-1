@@ -443,7 +443,7 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
                 <Share2 className="w-4 h-4" />
                 <span>Share PDF Brochure on WhatsApp</span>
               </div>
-              <span data-theme-button="secondary" className="text-[10px] font-bold px-2 py-0.5 rounded">
+              <span data-theme-button="secondary" data-theme-whatsapp-pill="true" className="text-[10px] font-bold px-2 py-0.5 rounded">
                 WhatsApp
               </span>
             </button>
