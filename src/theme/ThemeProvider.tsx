@@ -272,6 +272,7 @@ function applyExplicitThemeScopes(root: HTMLElement, theme: ThemeConfig, dashboa
     if (!scope) return;
     // Admin uses the centrally selected site theme; discard legacy per-device Admin presets.
     const scopedTheme = scope === 'admin' ? theme : resolveThemeScope(theme, scope, dashboardPresets[scope]);
+    element.dataset.themePreset = scopedTheme.basePresetId || scopedTheme.presetId;
     applyValues(element, cssThemeValues(scopedTheme));
   });
 }

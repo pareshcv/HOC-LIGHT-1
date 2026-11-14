@@ -157,7 +157,7 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
       {/* Mobile Top Header */}
       <div data-theme-navigation className="md:hidden p-3 flex items-center justify-between border-b sticky top-0 z-30">
         <div className="flex min-w-0 items-center gap-2">
-          <div className="shrink-0 rounded-xl bg-white px-2 py-1.5 shadow-sm flex items-center gap-2">
+          <div data-dashboard-brand-logo-panel="true" className="shrink-0 rounded-xl bg-white px-2 py-1.5 shadow-sm flex items-center gap-2">
             <DynamicBrandLogo type="hoc" className="h-6 w-auto max-w-[78px]" showSubtitle={false} />
             <span className="h-7 w-px bg-black" />
             <DynamicBrandLogo type="lacto" className="h-4 w-auto max-w-[46px]" showSubtitle={false} />
@@ -221,6 +221,7 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
             } : undefined}
             disabled={!profileCardClickable}
             aria-label={profileCardClickable ? `Open profile and password settings for ${userName}` : undefined}
+            data-vista-profile-card="true"
             className={`w-full text-left bg-slate-900/90 p-3 rounded-xl border border-slate-800 ${profileCardClickable ? 'hover:border-amber-500/70 hover:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400' : 'cursor-default'} flex items-center gap-3 transition-colors`}
           >
             <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 font-black text-sm shrink-0">
