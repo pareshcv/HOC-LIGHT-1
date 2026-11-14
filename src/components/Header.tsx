@@ -49,6 +49,11 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const mobileSearchRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    const pageKey = currentView === 'product-detail' ? 'product-detail' : currentView;
+    window.dispatchEvent(new CustomEvent('hoc:page-design-key', { detail: pageKey }));
+  }, [currentView]);
+
   // Filter search suggestions
   const searchResults = searchQuery.trim().length > 1 
     ? products
