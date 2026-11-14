@@ -63,7 +63,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   useNotificationCategoryRead('MAIN_ADMIN', getNotificationCategoryForTab('MAIN_ADMIN', activeTab));
   useEffect(() => {
-    const pageKey = `admin-${activeTab}`;
+    const pageKey = `admin-${activeTab}`.toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 100);
     document.documentElement.dataset.pageDesignKey = pageKey;
     window.dispatchEvent(new CustomEvent('hoc:page-design-key', { detail: pageKey }));
   }, [activeTab]);
