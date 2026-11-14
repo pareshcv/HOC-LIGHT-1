@@ -312,7 +312,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
               </button>
             )}
 
-            {isAdminAuthenticated && adminUser?.role === 'super_admin' && (
+            {isAdminAuthenticated && ['SUPER_ADMIN', 'MAIN_ADMIN', 'ADMIN'].includes(String(adminUser?.role || '').toUpperCase()) && (
               <button type="button" data-page-design-trigger="true" data-page-design-editor="true" onClick={() => window.dispatchEvent(new CustomEvent('hoc:open-page-design-editor'))} className="inline-flex min-h-9 items-center gap-1 rounded-xl border px-2 text-[11px] font-bold" aria-label="Edit this page design" title="Edit this page design"><Paintbrush className="h-4 w-4" /><span className="hidden sm:inline">Edit Page</span></button>
             )}
 
