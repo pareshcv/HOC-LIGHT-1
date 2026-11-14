@@ -7037,7 +7037,7 @@ html:is(
 }
 
 #root #sidebar-navigation-drawer [data-theme-menu-item="true"] {
-  background-color: color-mix(in srgb, var(--theme-navigation, #0b1220) 94%, var(--theme-navigation-text, #f8fafc) 6%) !important;
+  background-color: var(--theme-navigation, #0b1220) !important;
   background-image: linear-gradient(
     180deg,
     color-mix(in srgb, var(--theme-navigation-text, #f8fafc) 12%, transparent),
