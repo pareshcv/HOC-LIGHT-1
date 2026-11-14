@@ -180,6 +180,12 @@ function CatalogueAppContent() {
   const [activeOrderId, setActiveOrderId] = useState<string>('');
   const [adminActiveTab, setAdminActiveTab] = useState<string>(() => getAppNavigationSnapshotValue('hocAdminTab', 'dashboard', ['dashboard', 'members', 'order_requests', 'accounting_hub', 'factory_production_pipeline', 'production_manager_pipeline', 'store_keeper_pipeline', 'crm', 'order_search', 'history_cleaner', 'products', 'categories', 'enquiries', 'settings', 'lighting_simulator', 'profile_settings', 'design_studio'] as const));
   const isMainAdmin = Boolean(isAdminAuthenticated && adminUser?.role === 'super_admin');
+  useEffect(() => {
+    const rawKey = currentView === 'admin-panel' ? `admin-${adminActiveTab}` : currentView;
+    const pageKey = rawKey.toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 100);
+    document.documentElement.dataset.pageDesignKey = pageKey || 'home';
+    window.dispatchEvent(new CustomEvent('hoc:page-design-key', { detail: pageKey || 'home' }));
+  }, [currentView, adminActiveTab]);
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
   const navigationDepthRef = useRef(0);
   const isPopstateRef = useRef(false);
