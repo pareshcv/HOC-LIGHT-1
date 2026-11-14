@@ -158,7 +158,7 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
         onClick={(e) => e.stopPropagation()}
         id="sidebar-navigation-drawer"
         data-executive-admin-mode={isExecutiveAdminMenu ? 'true' : undefined}
-        className={`w-full ${isExecutiveAdminMenu ? 'max-w-none' : 'max-w-sm'} h-full shadow-2xl flex flex-col border-l animate-in slide-in-from-right duration-300`}
+        className="w-full max-w-sm h-full shadow-2xl flex flex-col border-l animate-in slide-in-from-right duration-300"
       >
         {/* Drawer Header */}
         <div data-theme-surface-level="3" className="px-3 py-2.5 sm:px-4 flex items-center justify-between border-b shrink-0">
