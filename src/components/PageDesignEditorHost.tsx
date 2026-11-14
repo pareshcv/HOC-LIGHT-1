@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Eye, EyeOff, Paintbrush, RotateCcw, Save, Undo2, X } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Paintbrush, RotateCcw, Save, X } from 'lucide-react';
 import { useCatalogue } from '../context/CatalogueContext';
 import { useThemeController } from '../theme/ThemeProvider';
 
@@ -118,6 +118,12 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
       window.removeEventListener('hoc:design-return-studio', onReturnToStudio);
     };
   }, []);
+
+  useEffect(() => {
+    if (isOpen) document.documentElement.dataset.hocPageDesignOpen = 'true';
+    else delete document.documentElement.dataset.hocPageDesignOpen;
+    return () => { delete document.documentElement.dataset.hocPageDesignOpen; };
+  }, [isOpen]);
 
   const originalStyles = useRef(new WeakMap<HTMLElement, Map<string, { value: string; priority: string }>>());
   const originalTexts = useRef(new WeakMap<HTMLElement, string>());
