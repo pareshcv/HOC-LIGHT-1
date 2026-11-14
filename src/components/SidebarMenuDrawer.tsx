@@ -27,6 +27,7 @@ import {
   Smartphone,
   Share2
 } from 'lucide-react';
+import './executive-public-menu.css';
 
 interface SidebarMenuDrawerProps {
   isOpen: boolean;
@@ -357,7 +358,7 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
           </div>
 
           {/* 2. Single Install App Button (Exclusive location inside menu as requested) */}
-          <div data-theme-surface-level="2" className="rounded-2xl p-4 space-y-2.5 shadow-md">
+          <div data-theme-surface-level="2" data-executive-public-menu-surface="mobile-app" className="rounded-2xl p-4 space-y-2.5 shadow-md">
             <div className="flex items-center gap-2 text-[var(--theme-heading)] font-bold text-sm">
               <Smartphone className="w-4 h-4" />
               <span>Mobile Application</span>
@@ -401,7 +402,7 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
 
           {/* 4. Navigation Links - Larger readable font text-sm/text-base with spacious touch targets */}
           <div className="space-y-1.5">
-            <span className="text-xs font-extrabold text-slate-400 uppercase tracking-wider px-2 block mb-1">
+            <span data-executive-public-menu-section-label="true" className="text-xs font-extrabold text-slate-400 uppercase tracking-wider px-2 block mb-1">
               Main Menu
             </span>
             {navItems.map((item) => {
