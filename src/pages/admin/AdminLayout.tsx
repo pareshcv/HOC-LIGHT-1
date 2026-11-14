@@ -105,7 +105,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   return (
     <div className="h-dvh min-h-0 overflow-hidden flex flex-col md:flex-row w-full max-w-full overflow-x-hidden" id="admin-layout" data-theme-scope="admin" style={adminThemeStyle}>
       <NotificationCenter />
-      {isMainAdmin && <button type="button" data-page-design-trigger="true" data-page-design-editor="true" onClick={() => window.dispatchEvent(new CustomEvent('hoc:open-page-design-editor'))} aria-label="Edit this page design" title="Edit this page design" className="fixed right-5 top-3 z-[120] hidden min-h-10 items-center gap-2 rounded-xl border px-3 text-xs font-bold shadow-lg md:inline-flex"><Paintbrush className="h-4 w-4" />Edit Page</button>}
+
       {/* Mobile Top Header */}
       <div data-theme-navigation data-brand-header-row className="md:hidden p-3 flex items-center justify-between border-b sticky top-0 z-30">
         <div className="flex items-center gap-2">
@@ -121,7 +121,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           >
             Live Site
           </button>
-          {isMainAdmin && <button type="button" data-page-design-trigger="true" data-page-design-editor="true" onClick={() => window.dispatchEvent(new CustomEvent('hoc:open-page-design-editor'))} aria-label="Edit this page design" title="Edit this page design" className="inline-flex min-h-9 items-center gap-1 rounded-xl border px-2 text-[11px] font-bold"><Paintbrush className="h-4 w-4" /><span className="hidden sm:inline">Edit Page</span></button>}
+
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             aria-label="Toggle Navigation Menu"
