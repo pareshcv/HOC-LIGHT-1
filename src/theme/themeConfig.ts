@@ -301,6 +301,7 @@ function ensureCategoryTextContrast(theme:ThemeConfig):ThemeConfig {
   return {...theme,colors:c,surfaces};
 }
 export function applyThemeCategoryColorAdjustment(theme:ThemeConfig,adjustments=theme.categoryAdjustments):ThemeConfig {
+  if(theme.presetId.startsWith('custom-'))return theme;
   const id=getThemeCategoryId(theme),adjustment=id?adjustments?.[id]:undefined;if(!adjustment)return theme;
   let result=theme;
   colorEntries(theme).forEach(([path,color])=>{const shift=adjustment[path];if(shift){const [h,s,l]=hsl(color);result=setThemeColorPath(result,path,fromHsl(h+shift.hue,s+shift.saturation,l+shift.lightness));}});
