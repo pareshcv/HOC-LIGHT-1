@@ -79,6 +79,10 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
   const [selected, setSelected] = useState<{ selector: string; tag: string; textEditable: boolean } | null>(null);
   const [status, setStatus] = useState('');
   const [saving, setSaving] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [floatPosition, setFloatPosition] = useState<{ left: number; top: number } | null>(null);
+  const dragOffset = useRef<{ x: number; y: number } | null>(null);
+  const floatingPanel = useRef<HTMLElement | null>(null);
   const selectedOutline = useRef<HTMLElement | null>(null);
   const mutationTimer = useRef<number | undefined>(undefined);
   const isMainAdmin = Boolean(isAdminAuthenticated && ['SUPER_ADMIN', 'MAIN_ADMIN', 'ADMIN'].includes(String(adminUser?.role || '').toUpperCase()));
@@ -118,12 +122,6 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
       window.removeEventListener('hoc:design-return-studio', onReturnToStudio);
     };
   }, []);
-
-  useEffect(() => {
-    if (isOpen) document.documentElement.dataset.hocPageDesignOpen = 'true';
-    else delete document.documentElement.dataset.hocPageDesignOpen;
-    return () => { delete document.documentElement.dataset.hocPageDesignOpen; };
-  }, [isOpen]);
 
   const originalStyles = useRef(new WeakMap<HTMLElement, Map<string, { value: string; priority: string }>>());
   const originalTexts = useRef(new WeakMap<HTMLElement, string>());
@@ -167,7 +165,7 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
           restoreStyle(element, key);
         }
       }
-      if (!editing && patch.hidden) {
+      if (patch.hidden) {
         rememberStyle(element, 'display');
         element.style.setProperty('display', 'none', 'important');
         active.add('display');
@@ -437,6 +435,23 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
     </label>;
   };
 
+  const startDragging = (event: React.PointerEvent<HTMLElement>) => {
+    if ((event.target as HTMLElement).closest('button, input, select, summary, label')) return;
+    const rect = floatingPanel.current?.getBoundingClientRect();
+    if (!rect) return;
+    dragOffset.current = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const dragPanel = (event: React.PointerEvent<HTMLElement>) => {
+    if (!dragOffset.current || !floatingPanel.current) return;
+    const rect = floatingPanel.current.getBoundingClientRect();
+    setFloatPosition({
+      left: Math.max(8, Math.min(window.innerWidth - rect.width - 8, event.clientX - dragOffset.current.x)),
+      top: Math.max(8, Math.min(window.innerHeight - rect.height - 8, event.clientY - dragOffset.current.y))
+    });
+  };
+  const stopDragging = () => { dragOffset.current = null; };
+
   const currentLabel = selected
     ? `Selected ${selected.tag}${selected.textEditable ? ` · ${(selectedElement?.textContent || '').trim().slice(0, 40)}` : ''}`
     : 'No element selected';
@@ -459,110 +474,47 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
     {children}
     {!hasHeaderTrigger && <button type="button" data-page-design-editor="true" onClick={triggerDesignEditor} className="fixed right-3 top-3 z-[120] inline-flex min-h-10 items-center gap-2 rounded-xl border border-blue-300 bg-blue-700 px-3 py-2 text-xs font-bold text-white shadow-xl" aria-label="Edit this page design"><Paintbrush className="h-4 w-4" />Edit Page</button>}
     {isOpen && <>
-      <style>{`
-        html[data-hoc-page-design-open="true"] #root { padding-bottom: min(62dvh, 620px) !important; }
-        html[data-hoc-page-design-open="true"] #admin-layout > main,
-        html[data-hoc-page-design-open="true"] #operational-dashboard-layout > main { padding-bottom: min(62dvh, 620px) !important; }
-        @media (min-width: 768px) {
-          html[data-hoc-page-design-open="true"] #root,
-          html[data-hoc-page-design-open="true"] #admin-layout > main,
-          html[data-hoc-page-design-open="true"] #operational-dashboard-layout > main { padding-bottom: min(48dvh, 480px) !important; }
-        }
-      `}</style>
-      <div data-page-design-editor="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-[130] flex justify-center px-2 sm:px-4">
-        <section aria-label="Page design controls" className="pointer-events-auto flex max-h-[62dvh] min-h-[188px] w-full max-w-4xl flex-col overflow-hidden rounded-t-2xl border border-slate-300 shadow-2xl md:max-h-[48dvh]" style={{ background: 'var(--theme-surface-1, #ffffff)', color: 'var(--theme-body, #0f172a)', borderColor: 'var(--theme-border, #cbd5e1)' }}>
-          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-300 px-3 py-2.5 sm:px-4">
-            <div className="min-w-0">
-              <p className="truncate text-sm font-bold">Page Design Mode</p>
-              <p className="truncate text-[11px] opacity-75">{pageKey} · {themeKey} · {currentLabel}</p>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <button type="button" onClick={returnToStudio} className="hidden min-h-9 items-center gap-1 rounded-lg border border-slate-300 px-2 text-xs font-semibold sm:inline-flex" title="Return to all pages"><ArrowLeft className="h-4 w-4" />Pages</button>
-              <button type="button" onClick={() => { setIsEditing(value => !value); setStatus(isEditing ? 'Page actions are enabled. Select more when ready.' : 'Edit mode is on. Tap an element on the visible page.'); }} className={`inline-flex min-h-9 items-center gap-1 rounded-lg px-2.5 text-xs font-bold ${isEditing ? 'bg-amber-400 text-slate-950' : 'bg-blue-700 text-white'}`}>
-                <Paintbrush className="h-4 w-4" />{isEditing ? 'Pause select' : 'Select'}
-              </button>
-              <button type="button" onClick={() => { setIsEditing(false); setIsOpen(false); setSelected(null); }} aria-label="Close page design mode" className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-red-600 text-white shadow-sm"><X className="h-5 w-5" /></button>
-            </div>
+      <div data-page-design-editor="true" className="pointer-events-none fixed z-[130]" style={floatPosition ? { left: floatPosition.left, top: floatPosition.top } : { right: 12, bottom: 12, paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <section ref={floatingPanel} aria-label="Page design controls" className={`pointer-events-auto flex ${isCollapsed ? 'w-auto' : 'w-[min(350px,calc(100vw-16px))]'} max-h-[min(48dvh,480px)] flex-col overflow-hidden rounded-2xl border shadow-2xl`} style={{ background: 'var(--theme-surface-1, #ffffff)', color: 'var(--theme-body, #0f172a)', borderColor: 'var(--theme-border, #cbd5e1)' }}>
+          <header className="flex shrink-0 touch-none select-none items-center gap-1.5 border-b border-slate-300 px-2 py-1.5" onPointerDown={startDragging} onPointerMove={dragPanel} onPointerUp={stopDragging} onPointerCancel={stopDragging} onLostPointerCapture={stopDragging} title="Drag to move">
+            <span className="cursor-move px-1 text-slate-500" aria-hidden="true">⠿</span>
+            <div className="min-w-0 flex-1"><p className="truncate text-xs font-bold">Page Design</p>{!isCollapsed && <p className="truncate text-[10px] opacity-75">{pageKey} · {themeKey} · {currentLabel}</p>}</div>
+            <button type="button" onClick={() => setIsCollapsed(v => !v)} aria-label={isCollapsed ? 'Expand editor' : 'Collapse editor'} className="min-h-8 rounded-lg border border-slate-300 px-2 text-[10px] font-semibold">{isCollapsed ? 'Expand' : 'Minimize'}</button>
+            {!isCollapsed && <button type="button" onClick={() => { setIsEditing(v => !v); setStatus(isEditing ? 'Page actions enabled.' : 'Tap an element on the page.'); }} className={`inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-[10px] font-bold ${isEditing ? 'bg-amber-400 text-slate-950' : 'bg-blue-700 text-white'}`}><Paintbrush className="h-3.5 w-3.5" />{isEditing ? 'Pause' : 'Select'}</button>}
+            <button type="button" onClick={() => { setIsEditing(false); setIsOpen(false); setSelected(null); }} aria-label="Close page design mode" className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-600 text-white"><X className="h-4 w-4" /></button>
           </header>
-
-          <div className="flex shrink-0 items-end gap-2 border-b border-slate-200 px-3 py-2 sm:px-4">
-            <label className="min-w-0 flex-1 text-xs font-semibold">Apply changes to
-              <select value={scopeType} onChange={event => setScopeType(event.target.value as ScopeType)} className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900">
-                <option value="page">This page · all themes</option>
-                <option value="theme">This page · current theme</option>
-                <option value="category">This page · {categoryKey} category</option>
-              </select>
-            </label>
-            <p className="hidden max-w-[45%] pb-2 text-[11px] leading-snug opacity-70 sm:block">{isEditing ? 'Tap an element above to inspect and edit it.' : 'Selection paused; page controls work normally.'}</p>
-          </div>
-
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 py-3 sm:px-4">
-            {selected ? <>
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0 text-sm font-bold">{currentLabel}</div>
-                <button type="button" onClick={selectParent} className="shrink-0 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold">Select parent</button>
-              </div>
-
-              {selected.textEditable && <label className="block text-xs font-semibold">Text / caption
-                <input value={activePatch?.text ?? selectedElement?.textContent ?? ''} onChange={event => updateSelected(patch => ({ ...patch, text: event.target.value.slice(0, 300) }))} className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900" />
-              </label>}
-
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {colorInput('Text color', 'color')}
-                {colorInput('Background color', 'background-color')}
-                <label className="min-w-0 text-xs font-semibold">Font size
-                  <input value={activePatch?.styles?.['font-size'] || ''} onChange={event => updateStyle('font-size', event.target.value)} placeholder={selectedElement ? getComputedStyle(selectedElement).fontSize : '16px'} className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900" />
-                </label>
-                <label className="min-w-0 text-xs font-semibold">Width
-                  <input value={activePatch?.styles?.width || ''} onChange={event => updateStyle('width', event.target.value)} placeholder={selectedElement ? getComputedStyle(selectedElement).width : 'auto'} className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900" />
-                </label>
-              </div>
-
-              <details className="rounded-xl border border-slate-200 px-3 py-2">
-                <summary className="cursor-pointer text-xs font-bold">More style controls</summary>
-                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  <label className="min-w-0 text-xs font-semibold">Font family
-                    <select value={activePatch?.styles?.['font-family'] || ''} onChange={event => updateStyle('font-family', event.target.value)} className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900">
-                      <option value="">Theme default</option><option value="system-ui, sans-serif">System</option><option value="Arial, sans-serif">Arial</option><option value="Georgia, serif">Georgia</option><option value="serif">Serif</option>
-                    </select>
-                  </label>
-                  <label className="min-w-0 text-xs font-semibold">Font weight
-                    <select value={activePatch?.styles?.['font-weight'] || ''} onChange={event => updateStyle('font-weight', event.target.value)} className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900">
-                      <option value="">Theme default</option><option value="400">Regular</option><option value="500">Medium</option><option value="600">Semibold</option><option value="700">Bold</option>
-                    </select>
-                  </label>
-                  <label className="min-w-0 text-xs font-semibold">Height<input value={activePatch?.styles?.height || ''} onChange={event => updateStyle('height', event.target.value)} placeholder="auto" className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900" /></label>
-                  <label className="min-w-0 text-xs font-semibold">Corner radius<input value={activePatch?.styles?.['border-radius'] || ''} onChange={event => updateStyle('border-radius', event.target.value)} placeholder="12px" className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900" /></label>
-                  <label className="min-w-0 text-xs font-semibold">Padding<input value={activePatch?.styles?.padding || ''} onChange={event => updateStyle('padding', event.target.value)} placeholder="12px" className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900" /></label>
-                  <label className="min-w-0 text-xs font-semibold">Margin<input value={activePatch?.styles?.margin || ''} onChange={event => updateStyle('margin', event.target.value)} placeholder="0px" className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900" /></label>
-                  <label className="min-w-0 text-xs font-semibold">Text alignment<select value={activePatch?.styles?.['text-align'] || ''} onChange={event => updateStyle('text-align', event.target.value)} className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900"><option value="">Theme default</option><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
+          {!isCollapsed && <>
+            <div className="shrink-0 border-b border-slate-200 px-2 py-1.5"><label className="block text-[10px] font-semibold">Apply changes to
+              <select value={scopeType} onChange={event => setScopeType(event.target.value as ScopeType)} className="mt-1 min-h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900"><option value="page">This page · all themes</option><option value="theme">This page · current theme</option><option value="category">This page · {categoryKey} category</option></select>
+            </label></div>
+            <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-2">
+              {selected ? <>
+                <div className="flex items-center justify-between gap-2"><div className="truncate text-xs font-bold">{currentLabel}</div><button type="button" onClick={selectParent} className="rounded-lg border border-slate-300 px-2 py-1 text-[10px] font-semibold">Parent</button></div>
+                {selected.textEditable && <label className="block text-[10px] font-semibold">Text / caption<input value={activePatch?.text ?? selectedElement?.textContent ?? ''} onChange={event => updateSelected(patch => ({ ...patch, text: event.target.value.slice(0, 300) }))} className="mt-1 min-h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900" /></label>}
+                <div className="grid grid-cols-2 gap-1.5">{colorInput('Text color','color')}{colorInput('Background','background-color')}
+                  <label className="text-[10px] font-semibold">Font size<input value={activePatch?.styles?.['font-size'] || ''} onChange={event => updateStyle('font-size',event.target.value)} placeholder={selectedElement ? getComputedStyle(selectedElement).fontSize : '16px'} className="mt-1 min-h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900" /></label>
+                  <label className="text-[10px] font-semibold">Width<input value={activePatch?.styles?.width || ''} onChange={event => updateStyle('width',event.target.value)} placeholder="auto" className="mt-1 min-h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900" /></label>
                 </div>
-              </details>
-
-              <button type="button" onClick={() => updateSelected(patch => ({ ...patch, hidden: !patch.hidden }))} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-rose-300 px-3 text-xs font-bold text-rose-700">{activePatch?.hidden ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}{activePatch?.hidden ? 'Restore element' : 'Delete element (can restore)'}</button>
-            </> : <div className="rounded-xl border border-dashed border-slate-300 p-3 text-sm">
-              <p className="font-semibold">The page remains visible while you edit.</p>
-              <p className="mt-1 text-xs opacity-75">{isEditing ? 'Tap a card, button, image, label or page background to select it. Selection mode blocks page actions.' : 'Tap Select above, then choose an element on the page.'}</p>
-            </div>}
-
-            <details className="rounded-xl border border-slate-200 px-3 py-2">
-              <summary className="cursor-pointer text-xs font-bold">Version history · {revisions.length}</summary>
-              <div className="mt-3 space-y-2">
-                <select value={selectedRevision} onChange={event => setSelectedRevision(event.target.value)} className="min-h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900">
-                  <option value="">Choose a saved version</option>
-                  {revisions.map(item => <option key={item.id} value={item.id}>{item.name || `v${item.revision} · ${item.action}`} · {new Date(item.createdAt).toLocaleString()}</option>)}
-                </select>
-                <button type="button" disabled={!selectedRevision || saving} onClick={handleRestore} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-300 px-3 text-xs font-semibold disabled:opacity-50"><RotateCcw className="h-4 w-4" />Restore as draft</button>
-              </div>
-            </details>
-            {status && <p role="status" className="rounded-lg bg-slate-100 p-2 text-xs text-slate-700">{status}</p>}
-          </div>
-
-          <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-slate-200 px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:px-4">
-            <button type="button" disabled={saving} onClick={handleSave} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-xs font-bold disabled:opacity-50"><Save className="h-4 w-4" />Save</button>
-            <button type="button" disabled={saving} onClick={handleSaveAs} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-xs font-bold disabled:opacity-50"><Save className="h-4 w-4" />Save As</button>
-            <button type="button" disabled={saving} onClick={handlePublish} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-blue-700 px-3 text-xs font-bold text-white disabled:opacity-50"><Eye className="h-4 w-4" />Publish</button>
-          </footer>
+                <details className="rounded-lg border border-slate-200 px-2 py-1"><summary className="cursor-pointer text-[10px] font-bold">More style controls</summary><div className="mt-2 grid grid-cols-2 gap-1.5">
+                  <label className="text-[10px] font-semibold">Font family<select value={activePatch?.styles?.['font-family'] || ''} onChange={event => updateStyle('font-family',event.target.value)} className="mt-1 min-h-8 w-full rounded-lg border bg-white px-1 text-[10px] text-slate-900"><option value="">Theme default</option><option value="system-ui, sans-serif">System</option><option value="Arial, sans-serif">Arial</option><option value="Georgia, serif">Georgia</option><option value="serif">Serif</option></select></label>
+                  <label className="text-[10px] font-semibold">Weight<select value={activePatch?.styles?.['font-weight'] || ''} onChange={event => updateStyle('font-weight',event.target.value)} className="mt-1 min-h-8 w-full rounded-lg border bg-white px-1 text-[10px] text-slate-900"><option value="">Theme default</option><option value="400">Regular</option><option value="600">Semibold</option><option value="700">Bold</option></select></label>
+                  <label className="text-[10px] font-semibold">Height<input value={activePatch?.styles?.height || ''} onChange={event => updateStyle('height',event.target.value)} className="mt-1 min-h-8 w-full rounded-lg border bg-white px-2 text-xs text-slate-900" /></label>
+                  <label className="text-[10px] font-semibold">Radius<input value={activePatch?.styles?.['border-radius'] || ''} onChange={event => updateStyle('border-radius',event.target.value)} className="mt-1 min-h-8 w-full rounded-lg border bg-white px-2 text-xs text-slate-900" /></label>
+                  <label className="text-[10px] font-semibold">Padding<input value={activePatch?.styles?.padding || ''} onChange={event => updateStyle('padding',event.target.value)} className="mt-1 min-h-8 w-full rounded-lg border bg-white px-2 text-xs text-slate-900" /></label>
+                  <label className="text-[10px] font-semibold">Margin<input value={activePatch?.styles?.margin || ''} onChange={event => updateStyle('margin',event.target.value)} className="mt-1 min-h-8 w-full rounded-lg border bg-white px-2 text-xs text-slate-900" /></label>
+                  <label className="text-[10px] font-semibold">Alignment<select value={activePatch?.styles?.['text-align'] || ''} onChange={event => updateStyle('text-align',event.target.value)} className="mt-1 min-h-8 w-full rounded-lg border bg-white px-1 text-[10px] text-slate-900"><option value="">Default</option><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
+                </div></details>
+                <button type="button" onClick={() => updateSelected(patch => ({...patch, hidden: !patch.hidden}))} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-rose-300 px-2 text-[10px] font-bold text-rose-700">{activePatch?.hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}{activePatch?.hidden ? 'Restore element' : 'Delete element (restorable)'}</button>
+              </> : <div className="rounded-lg border border-dashed border-slate-300 p-2 text-xs"><p className="font-semibold">Page stays scrollable.</p><p className="mt-1 text-[10px] opacity-75">{isEditing ? 'Tap any page element to select it.' : 'Tap Select, then choose an element.'}</p></div>}
+              <details className="rounded-lg border border-slate-200 px-2 py-1"><summary className="cursor-pointer text-[10px] font-bold">History · {revisions.length}</summary><div className="mt-2 space-y-1.5"><select value={selectedRevision} onChange={event => setSelectedRevision(event.target.value)} className="min-h-8 w-full rounded-lg border bg-white px-2 text-[10px] text-slate-900"><option value="">Choose saved version</option>{revisions.map(item => <option key={item.id} value={item.id}>{item.name || `v${item.revision} · ${item.action}`} · {new Date(item.createdAt).toLocaleString()}</option>)}</select><button type="button" disabled={!selectedRevision || saving} onClick={handleRestore} className="min-h-8 rounded-lg border px-2 text-[10px] disabled:opacity-50"><RotateCcw className="mr-1 inline h-3 w-3" />Restore as draft</button></div></details>
+              {status && <p role="status" className="rounded bg-slate-100 p-1.5 text-[10px] text-slate-700">{status}</p>}
+            </div>
+            <footer className="flex shrink-0 justify-end gap-1 border-t border-slate-200 p-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
+              <button type="button" disabled={saving} onClick={handleSave} className="min-h-8 rounded-lg border px-2 text-[10px] font-bold disabled:opacity-50"><Save className="mr-1 inline h-3 w-3" />Save</button>
+              <button type="button" disabled={saving} onClick={handleSaveAs} className="min-h-8 rounded-lg border px-2 text-[10px] font-bold disabled:opacity-50"><Save className="mr-1 inline h-3 w-3" />Save As</button>
+              <button type="button" disabled={saving} onClick={handlePublish} className="min-h-8 rounded-lg bg-blue-700 px-2 text-[10px] font-bold text-white disabled:opacity-50"><Eye className="mr-1 inline h-3 w-3" />Publish</button>
+            </footer>
+          </>}
         </section>
       </div>
     </>}
