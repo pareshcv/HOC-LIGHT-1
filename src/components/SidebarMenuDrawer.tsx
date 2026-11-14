@@ -78,7 +78,6 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
   const [isBrochureModalOpen, setIsBrochureModalOpen] = useState(false);
   const basePresetId = activeTheme.basePresetId || activeTheme.presetId;
   const isExecutiveTheme = ['white-grey-master', 'white-blue-master', 'black-gold-master'].includes(basePresetId);
-  const isExecutiveAdminMenu = isExecutiveTheme && isAuthedAdmin;
   const pendingEnquiries = enquiries.filter(enquiry => enquiry.status === 'pending').length;
   const adminNavItems = [
     { id: 'order_search', label: 'Universal Order Search', icon: Search },
@@ -108,6 +107,7 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
     adminUser || 
     (typeof window !== 'undefined' && localStorage.getItem('hoc_admin_token'))
   );
+  const isExecutiveAdminMenu = isExecutiveTheme && isAuthedAdmin;
 
   const isRepOrAdmin = Boolean(
     salesRepUser || 
