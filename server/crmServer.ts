@@ -9723,20 +9723,12 @@ const oldName = order.responsibleMemberName || 'unassigned';
     (((db.mountingPcbParties || []) as any[]).some(party => party.id !== excludePartyId && party.active !== false && normalizeMobileDigits(party.phone || party.mobile) === mobile));
 
   // The signed-in party can read only its own PCB job-work ledger.
-  router.get('/mounting-pcb/party-dashboard', requireRoles('PCB_JOB_WORK_PARTY'), (req: Request, res: Response) => {
-    const db = ensureCrmDataInitialized(getDatabase());
-    const session = (req as any).user;
-    if (String(session?.role || '').toUpperCase() !== 'PCB_JOB_WORK_PARTY') {
-      return res.status(403).json({ error: 'This portal is available to PCB job-work parties only.' });
-    }
-    const partyId = String(session?.userId || '');
-    const party = ((db as any).mountingPcbParties || []).find((record: any) => record.id === partyId || normalizeMobileDigits(record.phone || record.memberId) === normalizeMobileDigits(session?.identifier));
-    if (!party || party.active === false) return res.status(404).json({ error: 'Job-work party account is unavailable.' });
+  const buildMountingPcbPartyDashboard = (db: any, party: any) => {
     const transactions = (((db as any).mountingPcbJobWorkTransactions || []) as any[])
       .filter(tx => tx.partyId === party.id && !tx.deletedAt)
       .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
     const involvedItemIds = new Set(transactions.map(tx => tx.bareItemId).filter(Boolean));
-    const items = (db.mountingPcbItems || []).filter(item => involvedItemIds.has(item.id));
+    const items = (db.mountingPcbItems || []).filter((item: any) => involvedItemIds.has(item.id));
     const partyInfo = mountingPcbPartyPublic(party);
     const pendingByModel = summarizeMountingPcbJobWork(items, [partyInfo], transactions).filter(row => row.pending > 0);
     const returnSubmissions = (((db as any).mountingPcbReturnSubmissions || []) as any[])
@@ -9753,7 +9745,31 @@ const oldName = order.responsibleMemberName || 'unassigned';
       .sort((a, b) => Date.parse(String(b.createdAt || '')) - Date.parse(String(a.createdAt || '')))
       .map(record => ({ id: record.id, title: record.title, message: record.message, createdAt: record.createdAt, read: Array.isArray(record.readBy) ? record.readBy.includes(String(party.id)) : Boolean(record.read) }));
     const smdItems = (((db as any).mountingPcbSmdItems || []) as any[]).filter(record => record.active !== false);
-    return res.json({ party: partyInfo, items, smdItems, transactions, pendingByModel, returnSubmissions, notifications });
+    return { party: partyInfo, items, smdItems, transactions, pendingByModel, returnSubmissions, notifications };
+  };
+
+  router.get('/mounting-pcb/party-dashboard', requireRoles('PCB_JOB_WORK_PARTY'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const session = (req as any).user;
+    if (String(session?.role || '').toUpperCase() !== 'PCB_JOB_WORK_PARTY') {
+      return res.status(403).json({ error: 'This portal is available to PCB job-work parties only.' });
+    }
+    const partyId = String(session?.userId || '');
+    const party = ((db as any).mountingPcbParties || []).find((record: any) => record.id === partyId || normalizeMobileDigits(record.phone || record.memberId) === normalizeMobileDigits(session?.identifier));
+    if (!party || party.active === false) return res.status(404).json({ error: 'Job-work party account is unavailable.' });
+    return res.json(buildMountingPcbPartyDashboard(db, party));
+  });
+
+  router.get('/mounting-pcb/admin-preview/:partyId', (req: Request, res: Response) => {
+    const session = (req as any).user;
+    if (!['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(String(session?.role || '').toUpperCase())) {
+      return res.status(403).json({ error: 'Main Admin access is required to preview a PCB party dashboard.' });
+    }
+    const db = ensureCrmDataInitialized(getDatabase());
+    const partyId = String(req.params.partyId || '');
+    const party = ((db as any).mountingPcbParties || []).find((record: any) => String(record.id) === partyId || String(record.memberId) === partyId);
+    if (!party) return res.status(404).json({ error: 'PCB job-work party account was not found.' });
+    return res.json(buildMountingPcbPartyDashboard(db, party));
   });
 
   // A party's declared return stays outside the ledger until Accounting verifies it.
