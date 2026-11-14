@@ -63,7 +63,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   useNotificationCategoryRead('MAIN_ADMIN', getNotificationCategoryForTab('MAIN_ADMIN', activeTab));
   useEffect(() => {
-    window.dispatchEvent(new CustomEvent('hoc:page-design-key', { detail: `admin-${activeTab}` }));
+    const pageKey = `admin-${activeTab}`;
+    document.documentElement.dataset.pageDesignKey = pageKey;
+    window.dispatchEvent(new CustomEvent('hoc:page-design-key', { detail: pageKey }));
   }, [activeTab]);
   useNotificationTargetListener(['admin'], target => {
     const category = getNotificationCategory({ ...target, role: 'MAIN_ADMIN' });
