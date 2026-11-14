@@ -22,11 +22,9 @@ interface HeaderProps {
   currentView: string;
   setCurrentView: (view: string) => void;
   onOpenProduct: (slugOrId: string) => void;
-  activeAdminTab?: string;
-  onOpenAdminTab?: (tab: string) => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onOpenProduct, activeAdminTab, onOpenAdminTab }) => {
+export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onOpenProduct }) => {
   const { settings, products, searchQuery, setSearchQuery, isAdminAuthenticated, adminUser } = useCatalogue();
   const { currentUser, salesRepUser, memberUser, memberRole, role, openAuthModal } = useCustomerAuth();
   const { wishlistCount, openWishlist } = useWishlist();
@@ -406,8 +404,6 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
         onClose={() => setIsMenuDrawerOpen(false)}
         currentView={currentView}
         setCurrentView={setCurrentView}
-        activeAdminTab={activeAdminTab}
-        onOpenAdminTab={onOpenAdminTab}
       />
     </>
   );
