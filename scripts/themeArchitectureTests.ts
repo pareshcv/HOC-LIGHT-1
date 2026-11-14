@@ -23,7 +23,7 @@ const expectedPresetIds = [
 ];
 const expectedPresetNames = [
   'Steel Grey Master',
-  'Royal Blue Master',
+  'White & Royal Blue Master',
   'Black Gold Master',
   'Sapphire Liquid Glass',
   'Amethyst Liquid Glass',
