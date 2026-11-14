@@ -7146,9 +7146,18 @@ html:is(
   [data-theme-preset="white-blue-master"],
   [data-theme-preset="black-gold-master"]
 ) #root #sidebar-navigation-drawer[data-executive-admin-mode="true"] {
-  max-width: none !important;
   background-color: var(--theme-navigation, #182433) !important;
   color: var(--theme-navigation-text, #f8fafc) !important;
+}
+
+@media (max-width: 639px) {
+  html:is(
+    [data-theme-preset="white-grey-master"],
+    [data-theme-preset="white-blue-master"],
+    [data-theme-preset="black-gold-master"]
+  ) #root #sidebar-navigation-drawer[data-executive-admin-mode="true"] {
+    max-width: none !important;
+  }
 }
 
 html:is(
