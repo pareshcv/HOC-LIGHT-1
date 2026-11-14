@@ -6644,3 +6644,77 @@ html[data-theme-preset="vista-white-grey-glass"] #root #sidebar-navigation-drawe
   color: inherit !important;
   -webkit-text-fill-color: inherit !important;
 }
+
+/* Silver & Slate Glass: keep brand marks on an opaque white tile in every layout. */
+#root #main-header [data-brand-logo-panel],
+#root #admin-layout [data-brand-logo-panel],
+#root #operational-dashboard-layout [data-brand-logo-panel],
+#root [data-dashboard-brand-logo-panel="true"] {
+  background: #fff !important;
+  background-color: #fff !important;
+  background-image: none !important;
+  color: #0f172a !important;
+  opacity: 1 !important;
+  filter: none !important;
+  mix-blend-mode: normal !important;
+}
+
+/* Give the selected Silver & Slate navigation item a clear, palette-tinted state. */
+html:is([data-theme-preset="vista-white-grey-glass"], [data-theme-preset="vista-light-grey-glass"]) #root :is(#admin-layout, #operational-dashboard-layout) aside[data-theme-navigation] .operational-nav-item-active,
+html:is([data-theme-preset="vista-dark-grey-glass"], [data-theme-preset="vista-slate-grey-glass"]) #root :is(#admin-layout, #operational-dashboard-layout) aside[data-theme-navigation] .operational-nav-item-active,
+html:is([data-theme-preset="vista-white-grey-glass"], [data-theme-preset="vista-light-grey-glass"]) #root #sidebar-navigation-drawer [data-theme-menu-item="true"][data-theme-menu-active="true"],
+html:is([data-theme-preset="vista-dark-grey-glass"], [data-theme-preset="vista-slate-grey-glass"]) #root #sidebar-navigation-drawer [data-theme-menu-item="true"][data-theme-menu-active="true"] {
+  background-image: none !important;
+  font-weight: 800 !important;
+  border: 1px solid color-mix(in srgb, var(--theme-accent) 66%, var(--theme-navigation-text) 34%) !important;
+  box-shadow: inset 4px 0 0 var(--theme-accent), 0 0 0 2px color-mix(in srgb, var(--theme-accent) 26%, transparent) !important;
+}
+html:is([data-theme-preset="vista-white-grey-glass"], [data-theme-preset="vista-light-grey-glass"]) #root :is(#admin-layout, #operational-dashboard-layout) aside[data-theme-navigation] .operational-nav-item-active,
+html:is([data-theme-preset="vista-white-grey-glass"], [data-theme-preset="vista-light-grey-glass"]) #root #sidebar-navigation-drawer [data-theme-menu-item="true"][data-theme-menu-active="true"] {
+  background-color: color-mix(in srgb, var(--theme-accent) 20%, var(--theme-surface-3) 80%) !important;
+  color: #101827 !important;
+  -webkit-text-fill-color: #101827 !important;
+}
+html:is([data-theme-preset="vista-dark-grey-glass"], [data-theme-preset="vista-slate-grey-glass"]) #root :is(#admin-layout, #operational-dashboard-layout) aside[data-theme-navigation] .operational-nav-item-active,
+html:is([data-theme-preset="vista-dark-grey-glass"], [data-theme-preset="vista-slate-grey-glass"]) #root #sidebar-navigation-drawer [data-theme-menu-item="true"][data-theme-menu-active="true"] {
+  background-color: color-mix(in srgb, var(--theme-accent) 40%, var(--theme-navigation) 60%) !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+}
+html:is([data-theme-preset="vista-white-grey-glass"], [data-theme-preset="vista-light-grey-glass"], [data-theme-preset="vista-dark-grey-glass"], [data-theme-preset="vista-slate-grey-glass"]) #root :is(#admin-layout, #operational-dashboard-layout) aside[data-theme-navigation] .operational-nav-item-active :is(span, svg, div),
+html:is([data-theme-preset="vista-white-grey-glass"], [data-theme-preset="vista-light-grey-glass"], [data-theme-preset="vista-dark-grey-glass"], [data-theme-preset="vista-slate-grey-glass"]) #root #sidebar-navigation-drawer [data-theme-menu-item="true"][data-theme-menu-active="true"] :is(span, svg, div) {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+html:is([data-theme-preset="vista-white-grey-glass"], [data-theme-preset="vista-light-grey-glass"], [data-theme-preset="vista-dark-grey-glass"], [data-theme-preset="vista-slate-grey-glass"]) #root :is(#admin-layout, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #sales-head-dashboard, #mounting-pcb-party-dashboard) :is([role="tab"][aria-selected="true"], [aria-pressed="true"], [data-selected="true"], [aria-current="page"]) {
+  border-color: var(--theme-accent) !important;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--theme-accent) 76%, transparent) !important;
+}
+html:is([data-theme-preset="vista-white-grey-glass"], [data-theme-preset="vista-light-grey-glass"]) #root :is(#admin-layout, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #sales-head-dashboard, #mounting-pcb-party-dashboard) :is([role="tab"][aria-selected="true"], [aria-pressed="true"], [data-selected="true"], [aria-current="page"]) {
+  background-color: color-mix(in srgb, var(--theme-accent) 20%, var(--theme-surface-3) 80%) !important;
+  color: #101827 !important;
+  -webkit-text-fill-color: #101827 !important;
+}
+html:is([data-theme-preset="vista-dark-grey-glass"], [data-theme-preset="vista-slate-grey-glass"]) #root :is(#admin-layout, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #sales-head-dashboard, #mounting-pcb-party-dashboard) :is([role="tab"][aria-selected="true"], [aria-pressed="true"], [data-selected="true"], [aria-current="page"]) {
+  background-color: color-mix(in srgb, var(--theme-accent) 40%, var(--theme-navigation) 60%) !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+}
+
+/* Silver Crystal and Silver Mist profile banners need a stable, readable foreground. */
+html:is([data-theme-preset="vista-white-grey-glass"], [data-theme-preset="vista-light-grey-glass"]) #root [data-profile-settings-hero],
+html:is([data-theme-preset="vista-white-grey-glass"], [data-theme-preset="vista-light-grey-glass"]) #root [data-profile-settings-hero] :is(h2, p) {
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+}
+html:is([data-theme-preset="vista-white-grey-glass"], [data-theme-preset="vista-light-grey-glass"]) #root [data-profile-settings-hero] {
+  background: linear-gradient(110deg, #172536 0%, #233a56 58%, #20284b 100%) !important;
+  border-color: color-mix(in srgb, var(--theme-accent) 56%, #fff 44%) !important;
+  box-shadow: 0 8px 22px rgb(15 23 42 / 28%), inset 0 1px 0 rgb(255 255 255 / 28%) !important;
+}
+html:is([data-theme-preset="vista-white-grey-glass"], [data-theme-preset="vista-light-grey-glass"]) #root [data-profile-settings-hero] > div > div > div > div > span {
+  background: #e7eef7 !important;
+  color: #172536 !important;
+  -webkit-text-fill-color: #172536 !important;
+}
+
