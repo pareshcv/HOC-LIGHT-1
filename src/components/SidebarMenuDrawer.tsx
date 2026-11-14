@@ -105,7 +105,7 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
       ];
 
   return (
-    <div data-theme-scope="admin" data-theme-navigation data-theme-overlay="true" className="fixed inset-0 z-50 flex justify-end backdrop-blur-xs animate-in fade-in duration-200">
+    <div data-theme-scope="admin" data-theme-overlay="true" className="fixed inset-0 z-50 flex justify-end backdrop-blur-xs animate-in fade-in duration-200">
       <div 
         data-theme-surface-level="1" className="w-full max-w-sm h-full shadow-2xl flex flex-col border-l animate-in slide-in-from-right duration-300"
         onClick={(e) => e.stopPropagation()}
@@ -423,7 +423,7 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <Icon className={`w-5 h-5`} />
+                    <Icon className="w-5 h-5" />
                     <span>{item.label}</span>
                   </div>
                   <ChevronRight className="w-5 h-5" />
