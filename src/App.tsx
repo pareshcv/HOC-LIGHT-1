@@ -178,6 +178,7 @@ function CatalogueAppContent() {
   const [currentView, setCurrentView] = useState<string>(getInitialViewFromHash);
   const [activeProductSlug, setActiveProductSlug] = useState<string>('');
   const [activeOrderId, setActiveOrderId] = useState<string>('');
+  const [adminDashboardPreview, setAdminDashboardPreview] = useState<{ view: string; identity: any; identityKind: 'member' | 'customer' | null } | null>(null);
   const [adminActiveTab, setAdminActiveTab] = useState<string>(() => getAppNavigationSnapshotValue('hocAdminTab', 'dashboard', ['dashboard', 'members', 'order_requests', 'accounting_hub', 'factory_production_pipeline', 'production_manager_pipeline', 'store_keeper_pipeline', 'crm', 'order_search', 'history_cleaner', 'products', 'categories', 'enquiries', 'settings', 'lighting_simulator', 'profile_settings', 'design_studio'] as const));
   const isMainAdmin = Boolean(isAdminAuthenticated && ['SUPER_ADMIN', 'MAIN_ADMIN', 'ADMIN'].includes(String(adminUser?.role || '').toUpperCase()));
   useEffect(() => {
@@ -535,13 +536,23 @@ function CatalogueAppContent() {
   };
 
   useEffect(() => {
+    const onAdminDashboardPreview = (event: Event) => {
+      if (!isMainAdmin) return;
+      const detail = (event as CustomEvent).detail || {};
+      setAdminDashboardPreview({ view: String(detail.view || ''), identity: detail.identity || null, identityKind: detail.identityKind || null });
+    };
     const returnToStudio = () => {
       if (!isMainAdmin) return;
+      setAdminDashboardPreview(null);
       setAdminActiveTab('design_studio');
       navigateTo('admin-panel');
     };
     window.addEventListener('hoc:design-return-studio', returnToStudio);
-    return () => window.removeEventListener('hoc:design-return-studio', returnToStudio);
+    window.addEventListener('hoc:admin-dashboard-preview', onAdminDashboardPreview);
+    return () => {
+      window.removeEventListener('hoc:design-return-studio', returnToStudio);
+      window.removeEventListener('hoc:admin-dashboard-preview', onAdminDashboardPreview);
+    };
   }, [isMainAdmin, navigateTo]);
 
   // Dynamic Document Title
@@ -715,7 +726,7 @@ function CatalogueAppContent() {
         />
       );
     }
-    return <CustomerDashboardPage setCurrentView={navigateTo} />;
+    return <CustomerDashboardPage key={adminDashboardPreview?.view === currentView ? adminDashboardPreview.identity?.id || 'admin-preview' : 'customer-self'} setCurrentView={navigateTo} overrideCustomer={adminDashboardPreview?.view === currentView && adminDashboardPreview.identityKind === 'customer' ? adminDashboardPreview.identity : undefined} />;
   }
 
   // Sales Head Team Dashboard (role-gated; Sales Rep route remains unchanged)
@@ -723,12 +734,12 @@ function CatalogueAppContent() {
     if ((!isMemberAuthenticated || memberRole !== 'SALES_HEAD') && !isMainAdmin) {
       return <AuthPortal initialTab="member_login" onClose={() => navigateTo('home')} onAuthSuccess={() => navigateTo('sales-head-dashboard')} />;
     }
-    return <SalesRepDashboardPage setCurrentView={navigateTo} isSalesHead />;
+    return <SalesRepDashboardPage key={adminDashboardPreview?.view === currentView ? adminDashboardPreview.identity?.id || 'admin-preview-head' : 'sales-head-self'} setCurrentView={navigateTo} overrideSalesRep={adminDashboardPreview?.view === currentView && adminDashboardPreview.identityKind === 'member' ? adminDashboardPreview.identity : undefined} isSalesHead />;
   }
 
   // 4. Sales Representative CRM Dashboard View
   if (currentView === 'rep-dashboard') {
-    if (isMainAdmin) return <SalesRepDashboardPage setCurrentView={navigateTo} />;
+    if (isMainAdmin) return <SalesRepDashboardPage key={adminDashboardPreview?.view === currentView ? adminDashboardPreview.identity?.id || 'admin-preview-rep' : 'admin-rep'} setCurrentView={navigateTo} overrideSalesRep={adminDashboardPreview?.view === currentView && adminDashboardPreview.identityKind === 'member' ? adminDashboardPreview.identity : undefined} />;
     if (memberRole === 'SALES_HEAD' && isMemberAuthenticated) {
       return <SalesRepDashboardPage setCurrentView={navigateTo} isSalesHead />;
     }
@@ -764,7 +775,7 @@ function CatalogueAppContent() {
     if ((!isMemberAuthenticated || memberRole !== 'PCB_JOB_WORK_PARTY') && !isMainAdmin) {
       return <AuthPortal initialTab="member_login" onClose={() => navigateTo('home')} onAuthSuccess={() => navigateTo('mounting-pcb-party-dashboard')} />;
     }
-    return <MountingPcbPartyDashboardPage setCurrentView={navigateTo} />;
+    return <MountingPcbPartyDashboardPage key={adminDashboardPreview?.view === currentView ? adminDashboardPreview.identity?.id || 'admin-preview-pcb' : 'pcb-self'} setCurrentView={navigateTo} adminPreviewPartyId={adminDashboardPreview?.view === currentView && adminDashboardPreview.identityKind === 'member' ? String(adminDashboardPreview.identity?.id || '') : undefined} />;
   }
 
   // 6. Factory Manager Operational Dashboard View (Strictly Gated)
