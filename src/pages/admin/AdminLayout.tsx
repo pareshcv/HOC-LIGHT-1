@@ -5,6 +5,7 @@ import { UserAvatar } from '../../components/common/UserAvatar';
 import { NotificationCenter } from '../../components/dashboard/NotificationCenter';
 import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../../utils/notificationNavigation';
 import { AdminQuickControls } from './AdminQuickControls';
+import { PageDesignStudio } from '../../components/admin/PageDesignStudio';
 import { useCustomerAuth } from '../../context/CustomerAuthContext';
 import { cssThemeValues, useThemeController } from '../../theme/ThemeProvider';
 import { 
@@ -30,7 +31,8 @@ import {
   User,
   Key,
   Search,
-  Trash2
+  Trash2,
+  Paintbrush
 } from 'lucide-react';
 
 interface AdminLayoutProps {
@@ -38,15 +40,18 @@ interface AdminLayoutProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
   onExitAdmin: () => void;
+  onOpenPage: (view: string) => void;
 }
 
 export const AdminLayout: React.FC<AdminLayoutProps> = ({
   children,
   activeTab,
   setActiveTab,
-  onExitAdmin
+  onExitAdmin,
+  onOpenPage
 }) => {
-  const { logoutAdmin, enquiries, products } = useCatalogue();
+  const { logoutAdmin, enquiries, products, isAdminAuthenticated, adminUser } = useCatalogue();
+  const isMainAdmin = Boolean(isAdminAuthenticated && adminUser?.role === 'super_admin');
   const { activeTheme } = useThemeController();
   const adminThemeStyle = {
     ...cssThemeValues(activeTheme),
@@ -57,6 +62,11 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   const { silentLogout, memberUser } = useCustomerAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   useNotificationCategoryRead('MAIN_ADMIN', getNotificationCategoryForTab('MAIN_ADMIN', activeTab));
+  useEffect(() => {
+    const pageKey = `admin-${activeTab}`.toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 100);
+    document.documentElement.dataset.pageDesignKey = pageKey;
+    window.dispatchEvent(new CustomEvent('hoc:page-design-key', { detail: pageKey }));
+  }, [activeTab]);
   useNotificationTargetListener(['admin'], target => {
     const category = getNotificationCategory({ ...target, role: 'MAIN_ADMIN' });
     setActiveTab(category === 'inquiries' ? 'enquiries' : 'dashboard');
@@ -83,7 +93,8 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     { id: 'categories', label: 'Categories', icon: Layers },
     { id: 'enquiries', label: 'WhatsApp Enquiries', icon: MessageSquare, badge: pendingEnquiries > 0 ? pendingEnquiries : undefined },
     { id: 'lighting_simulator', label: 'HOC Lighting Simulator', icon: Lightbulb },
-    { id: 'settings', label: 'Website Settings', icon: Settings }
+    { id: 'settings', label: 'Website Settings', icon: Settings },
+    ...(isMainAdmin ? [{ id: 'design_studio', label: 'Show All Pages & Dashboards', icon: Paintbrush }] : [])
   ];
 
   const handleNavClick = (tabId: string) => {
@@ -94,6 +105,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   return (
     <div className="h-dvh min-h-0 overflow-hidden flex flex-col md:flex-row w-full max-w-full overflow-x-hidden" id="admin-layout" data-theme-scope="admin" style={adminThemeStyle}>
       <NotificationCenter />
+      {isMainAdmin && <button type="button" data-page-design-trigger="true" data-page-design-editor="true" onClick={() => window.dispatchEvent(new CustomEvent('hoc:open-page-design-editor'))} aria-label="Edit this page design" title="Edit this page design" className="fixed right-5 top-3 z-[120] hidden min-h-10 items-center gap-2 rounded-xl border px-3 text-xs font-bold shadow-lg md:inline-flex"><Paintbrush className="h-4 w-4" />Edit Page</button>}
       {/* Mobile Top Header */}
       <div data-theme-navigation data-brand-header-row className="md:hidden p-3 flex items-center justify-between border-b sticky top-0 z-30">
         <div className="flex items-center gap-2">
@@ -109,6 +121,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           >
             Live Site
           </button>
+          {isMainAdmin && <button type="button" data-page-design-trigger="true" data-page-design-editor="true" onClick={() => window.dispatchEvent(new CustomEvent('hoc:open-page-design-editor'))} aria-label="Edit this page design" title="Edit this page design" className="inline-flex min-h-9 items-center gap-1 rounded-xl border px-2 text-[11px] font-bold"><Paintbrush className="h-4 w-4" /><span className="hidden sm:inline">Edit Page</span></button>}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             aria-label="Toggle Navigation Menu"
@@ -232,7 +245,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       {/* Main Admin Content Container */}
       <main data-theme-surface-level="1" className="flex-1 min-h-0 min-w-0 w-full max-w-full overflow-y-auto overflow-x-hidden p-0 overscroll-contain">
         <AdminQuickControls activeTab={activeTab} setActiveTab={setActiveTab} />
-        <div className={activeTab === 'dashboard' ? 'px-1.5 py-1 sm:p-4' : 'px-1.5 py-1 sm:px-4 sm:py-4'}>{children}</div>
+        <div className={activeTab === 'dashboard' ? 'px-1.5 py-1 sm:p-4' : 'px-1.5 py-1 sm:px-4 sm:py-4'}>{activeTab === 'design_studio' && isMainAdmin ? <PageDesignStudio setCurrentView={onOpenPage} /> : children}</div>
       </main>
     </div>
   );

@@ -14,7 +14,8 @@ import {
   LogIn, 
   ChevronRight,
   ShieldCheck,
-  Package
+  Package,
+  Paintbrush
 } from 'lucide-react';
 import { UserAvatar } from './common/UserAvatar';
 
@@ -47,6 +48,12 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const mobileSearchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const pageKey = currentView === 'product-detail' ? 'product-detail' : currentView;
+    document.documentElement.dataset.pageDesignKey = pageKey;
+    window.dispatchEvent(new CustomEvent('hoc:page-design-key', { detail: pageKey }));
+  }, [currentView]);
 
   // Filter search suggestions
   const searchResults = searchQuery.trim().length > 1 
@@ -303,6 +310,10 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
                   </span>
                 )}
               </button>
+            )}
+
+            {isAdminAuthenticated && adminUser?.role === 'super_admin' && (
+              <button type="button" data-page-design-trigger="true" data-page-design-editor="true" onClick={() => window.dispatchEvent(new CustomEvent('hoc:open-page-design-editor'))} className="inline-flex min-h-9 items-center gap-1 rounded-xl border px-2 text-[11px] font-bold" aria-label="Edit this page design" title="Edit this page design"><Paintbrush className="h-4 w-4" /><span className="hidden sm:inline">Edit Page</span></button>
             )}
 
             {/* Primary Menu Button */}

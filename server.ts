@@ -44,6 +44,7 @@ import {
   testMySQLConnection,
   runMySQLReconciliationDiagnostic
 } from './server/mysqlAdapter';
+import { registerPageDesignRoutes } from './server/pageDesignRoutes';
 import {
   loadPersistentMySQLConfig,
   savePersistentMySQLConfig
@@ -268,6 +269,8 @@ function requireMainAdminAuth(req: Request, res: Response, next: NextFunction) {
     return next();
   });
 }
+
+registerPageDesignRoutes(app, requireMainAdminAuth);
 
 // HOC Lighting Simulator APIs. Simulator configuration is stored only in the
 // dedicated MySQL tables; no deployment-local JSON or default scene data is read.
