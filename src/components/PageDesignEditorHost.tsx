@@ -48,7 +48,7 @@ function relativeLuminance(value: string) {
     const full = hex.length === 3 ? hex.split('').map(char => char + char).join('') : hex;
     channels = [0, 2, 4].map(index => parseInt(full.slice(index, index + 2), 16));
   } else {
-    const rgb = value.match(/rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)/i);
+    const rgb = value.match(/(\\d+)\\D+(\\d+)\\D+(\\d+)/);
     if (rgb) channels = rgb.slice(1, 4).map(Number);
   }
   if (channels.length !== 3) return 0.5;
