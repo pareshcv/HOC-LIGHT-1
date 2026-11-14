@@ -6267,3 +6267,29 @@ html:is(
   color: var(--theme-surface-body-3, var(--theme-surface-text-3, #172033)) !important;
   -webkit-text-fill-color: var(--theme-surface-body-3, var(--theme-surface-text-3, #172033)) !important;
 }
+
+
+/* Executive preset title rail: one continuous theme navigation color with a white title.
+   Custom themes retain their source preset ID through basePresetId, so this also follows
+   copied Executive themes while their navigation colors are customized. */
+html:is(
+  [data-theme-preset="white-grey-master"],
+  [data-theme-preset="white-blue-master"]
+) #root [data-vista-quick-controls] > div[class~="lg:hidden"] > div:has(> h1[data-theme-foreground="fixed"]) {
+  box-sizing: border-box !important;
+  width: calc(100% + 16px) !important;
+  margin-inline: -8px !important;
+  padding-inline: 16px !important;
+  background-color: var(--theme-navigation, #10264a) !important;
+  background-image: none !important;
+  border-radius: 0 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+html:is(
+  [data-theme-preset="white-grey-master"],
+  [data-theme-preset="white-blue-master"]
+) #root [data-vista-quick-controls] > div[class~="lg:hidden"] > div:has(> h1[data-theme-foreground="fixed"]) > h1 {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
