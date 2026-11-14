@@ -5921,3 +5921,90 @@ html[data-theme-preset^="vista-liquid-"] #admin-layout > main > [data-theme-navi
 html[data-theme-preset^="vista-liquid-"] #admin-layout > main > [data-theme-navigation] [data-vista-quick-controls] {
   background-color: var(--theme-canvas-color, #e8f2f8) !important;
 }
+
+
+/* Dark Jewel Liquid Glass keeps Admin's brand bar and navigation in the same
+   dark palette as the public header for all three jewel presets. */
+html:is(
+  [data-theme-preset="vista-black-gold"],
+  [data-theme-preset="vista-black-purple"],
+  [data-theme-preset="vista-black-green"]
+) #admin-layout [data-theme-navigation] {
+  background-color: var(--theme-navigation, #0b1520) !important;
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--theme-navigation-text, #f3f7fb) 10%, transparent),
+    transparent 42%
+  ) !important;
+  color: var(--theme-navigation-text, #f3f7fb) !important;
+  border-color: color-mix(in srgb, var(--theme-navigation-text, #f3f7fb) 26%, transparent) !important;
+}
+
+html:is(
+  [data-theme-preset="vista-black-gold"],
+  [data-theme-preset="vista-black-purple"],
+  [data-theme-preset="vista-black-green"]
+) #admin-layout .operational-nav-item-inactive {
+  background-color: var(--theme-navigation, #0b1520) !important;
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--theme-navigation-text, #f3f7fb) 12%, transparent),
+    transparent 58%
+  ) !important;
+  color: var(--theme-navigation-text, #f3f7fb) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #f3f7fb) !important;
+  border-color: color-mix(in srgb, var(--theme-navigation-text, #f3f7fb) 30%, transparent) !important;
+}
+
+html:is(
+  [data-theme-preset="vista-black-gold"],
+  [data-theme-preset="vista-black-purple"],
+  [data-theme-preset="vista-black-green"]
+) #admin-layout .operational-nav-item-inactive :is(span, svg) {
+  color: var(--theme-navigation-text, #f3f7fb) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #f3f7fb) !important;
+}
+
+html:is(
+  [data-theme-preset="vista-black-gold"],
+  [data-theme-preset="vista-black-purple"],
+  [data-theme-preset="vista-black-green"]
+) #admin-layout .operational-nav-item-inactive:hover {
+  background-color: color-mix(in srgb, var(--theme-navigation, #0b1520) 84%, var(--theme-navigation-text, #f3f7fb) 16%) !important;
+  background-image: none !important;
+  color: var(--theme-navigation-text, #f3f7fb) !important;
+}
+
+html:is(
+  [data-theme-preset="vista-black-gold"],
+  [data-theme-preset="vista-black-purple"],
+  [data-theme-preset="vista-black-green"]
+) #admin-layout .operational-nav-item-active {
+  background-color: var(--theme-button-menu, var(--theme-navigation-active, #c6a45a)) !important;
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--theme-button-menu-text, #17140c) 8%, #ffffff) 0%,
+    transparent 62%
+  ) !important;
+  color: var(--theme-button-menu-text, var(--theme-navigation-active-text, #17140c)) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, var(--theme-navigation-active-text, #17140c)) !important;
+  border-color: color-mix(in srgb, var(--theme-button-menu, #c6a45a) 72%, var(--theme-navigation-text, #f3f7fb) 28%) !important;
+}
+
+html:is(
+  [data-theme-preset="vista-black-gold"],
+  [data-theme-preset="vista-black-purple"],
+  [data-theme-preset="vista-black-green"]
+) #admin-layout .operational-nav-item-active :is(span, svg) {
+  color: var(--theme-button-menu-text, var(--theme-navigation-active-text, #17140c)) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, var(--theme-navigation-active-text, #17140c)) !important;
+}
+
+/* Preserve WhatsApp's green brand cue inside the brochure action in every theme. */
+#menu-share-brochure-btn [data-theme-whatsapp-pill="true"] {
+  background-color: #25D366 !important;
+  background-image: none !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border: 1px solid #1FA855 !important;
+}
