@@ -6226,3 +6226,44 @@ html:is(
   color: var(--theme-surface-text-3, var(--theme-surface-text-2, #172033)) !important;
   -webkit-text-fill-color: var(--theme-surface-text-3, var(--theme-surface-text-2, #172033)) !important;
 }
+
+
+/* Executive-only Quick Controls contrast repair.
+   Keep Black Gold Master and every non-Executive preset untouched. */
+html:is(
+  [data-theme-preset="white-grey-master"],
+  [data-theme-preset="white-blue-master"]
+) #root [data-vista-quick-controls] div:has(> h1[data-theme-foreground="fixed"]) {
+  background-color: var(--theme-surface-2, #e2e8f0) !important;
+  background-image: none !important;
+  color: var(--theme-surface-text-2, #172033) !important;
+  border-color: var(--theme-surface-border-2, #64748b) !important;
+}
+html:is(
+  [data-theme-preset="white-grey-master"],
+  [data-theme-preset="white-blue-master"]
+) #root [data-vista-quick-controls] :is(h1, [data-theme-foreground="navigation"], [data-theme-foreground="fixed"]) {
+  color: var(--theme-surface-heading-2, var(--theme-surface-text-2, #172033)) !important;
+  -webkit-text-fill-color: var(--theme-surface-heading-2, var(--theme-surface-text-2, #172033)) !important;
+}
+html:is(
+  [data-theme-preset="white-grey-master"],
+  [data-theme-preset="white-blue-master"]
+) #root [data-vista-quick-controls] :is(label, p, small):not(button):not(button *) {
+  color: var(--theme-surface-body-2, var(--theme-surface-text-2, #172033)) !important;
+  -webkit-text-fill-color: var(--theme-surface-body-2, var(--theme-surface-text-2, #172033)) !important;
+}
+html:is(
+  [data-theme-preset="white-grey-master"],
+  [data-theme-preset="white-blue-master"]
+) #root [data-vista-quick-controls] [data-vista-quick-surface] :is(label, span, small) {
+  color: var(--theme-surface-body-3, var(--theme-surface-text-3, #172033)) !important;
+  -webkit-text-fill-color: var(--theme-surface-body-3, var(--theme-surface-text-3, #172033)) !important;
+}
+html:is(
+  [data-theme-preset="white-grey-master"],
+  [data-theme-preset="white-blue-master"]
+) #root [data-vista-quick-controls] div:has(> label > input[aria-label="Customer PI and Accounting Data toggle"]) :is(label, span) {
+  color: var(--theme-surface-body-3, var(--theme-surface-text-3, #172033)) !important;
+  -webkit-text-fill-color: var(--theme-surface-body-3, var(--theme-surface-text-3, #172033)) !important;
+}
