@@ -1,4 +1,4 @@
-import type { Express, NextFunction, Request, RequestHandler, Response } from 'express';
+import type { Express, Request, RequestHandler, Response } from 'express';
 import { randomUUID } from 'crypto';
 import { initMySQLPool } from './mysqlAdapter';
 
