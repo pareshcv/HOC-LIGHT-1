@@ -418,15 +418,15 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
                   }}
                   className={`w-full min-h-[46px] px-3.5 py-2.5 rounded-xl flex items-center justify-between text-sm sm:text-base font-bold transition-all cursor-pointer ${
                     isActive
-                      ? 'bg-amber-50 text-amber-950 border border-amber-300 shadow-2xs font-extrabold'
-                      : 'text-slate-800 hover:bg-slate-100 hover:text-slate-950 active:bg-slate-200'
+                      ? 'font-extrabold'
+                      : ''
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <Icon className={`w-5 h-5 ${isActive ? 'text-amber-600' : 'text-slate-500'}`} />
+                    <Icon className="w-5 h-5" />
                     <span>{item.label}</span>
                   </div>
-                  <ChevronRight className="w-5 h-5 text-slate-400" />
+                  <ChevronRight className="w-5 h-5" />
                 </button>
               );
             })}
