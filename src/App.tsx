@@ -7,6 +7,7 @@ import { CustomerAuthProvider, useCustomerAuth } from './context/CustomerAuthCon
 import { WishlistProvider } from './context/WishlistContext';
 import { DocumentViewerProvider } from './context/DocumentViewerContext';
 import { Header } from './components/Header';
+import { PageDesignEditorHost } from './components/PageDesignEditorHost';
 import { Footer } from './components/Footer';
 import { WhatsAppFloatingButton } from './components/WhatsAppFloatingButton';
 import { CustomOrderFloatingModal } from './components/CustomOrderFloatingModal';
@@ -1227,7 +1228,9 @@ export default function App() {
           <DocumentViewerProvider>
             <AlertsOverlayWrapper>
               <PullToRefresh>
-                <CatalogueAppContent />
+                <PageDesignEditorHost>
+                  <CatalogueAppContent />
+                </PageDesignEditorHost>
               </PullToRefresh>
             </AlertsOverlayWrapper>
           </DocumentViewerProvider>
