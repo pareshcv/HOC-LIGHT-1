@@ -51,7 +51,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   onOpenPage
 }) => {
   const { logoutAdmin, enquiries, products, isAdminAuthenticated, adminUser } = useCatalogue();
-  const isMainAdmin = Boolean(isAdminAuthenticated && adminUser?.role === 'super_admin');
+  const isMainAdmin = Boolean(isAdminAuthenticated && ['SUPER_ADMIN', 'MAIN_ADMIN', 'ADMIN'].includes(String(adminUser?.role || '').toUpperCase()));
   const { activeTheme } = useThemeController();
   const adminThemeStyle = {
     ...cssThemeValues(activeTheme),
