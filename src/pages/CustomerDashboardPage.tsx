@@ -54,10 +54,12 @@ import { getNotificationCategory, getNotificationCategoryForTab, highlightNotifi
 
 export interface CustomerDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
+  overrideCustomer?: any;
 }
 
-export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ setCurrentView }) => {
-  const { currentUser, assignedRep, updateCustomerProfile, logout, isOrderingBlockedDueToRep } = useCustomerAuth();
+export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ setCurrentView, overrideCustomer }) => {
+  const { currentUser: authenticatedCustomer, assignedRep, updateCustomerProfile, logout, isOrderingBlockedDueToRep } = useCustomerAuth();
+  const currentUser = overrideCustomer || authenticatedCustomer;
   const { products, openEnquiryModal } = useCatalogue();
   const { openDocumentViewer } = useDocumentViewer();
 
