@@ -6717,17 +6717,16 @@ html:is([data-theme-preset="vista-white-grey-glass"], [data-theme-preset="vista-
   color: #172536 !important;
   -webkit-text-fill-color: #172536 !important;
 }
-
-/* Silver Crystal and Silver Mist: lift the mobile Customer PI panel off the dark control bar. */
-html:is([data-theme-preset="vista-white-grey-glass"], [data-theme-preset="vista-light-grey-glass"]) #root #admin-layout [data-vista-quick-controls] [data-silver-slate-quick-surface="pi"] {
-  background: var(--theme-surface-3, #c9d6e4) !important;
+/* Keep the mobile Customer PI panel distinct from its header in every active theme. */
+html[data-theme-preset] #root #admin-layout [data-vista-quick-controls] [data-mobile-quick-pi="true"] {
+  background: var(--theme-surface-3, var(--theme-surface-2, #e2e8f0)) !important;
   background-image: none !important;
-  color: var(--theme-surface-text-3, #0f172a) !important;
-  border-color: color-mix(in srgb, var(--theme-accent, #1e3a5f) 58%, #ffffff 42%) !important;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 88%), 0 2px 6px rgb(15 23 42 / 18%) !important;
+  color: var(--theme-surface-text-3, var(--theme-surface-text-2, #172033)) !important;
+  border-color: color-mix(in srgb, var(--theme-accent, #2563eb) 62%, var(--theme-surface-border-3, #64748b) 38%) !important;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--theme-surface-text-3, #172033) 10%, transparent), 0 2px 7px color-mix(in srgb, var(--theme-accent, #2563eb) 16%, transparent) !important;
 }
-html:is([data-theme-preset="vista-white-grey-glass"], [data-theme-preset="vista-light-grey-glass"]) #root #admin-layout [data-vista-quick-controls] [data-silver-slate-quick-surface="pi"] > label > span {
-  color: var(--theme-surface-text-3, #0f172a) !important;
-  -webkit-text-fill-color: var(--theme-surface-text-3, #0f172a) !important;
+html[data-theme-preset] #root #admin-layout [data-vista-quick-controls] [data-mobile-quick-pi="true"] > label > span {
+  color: var(--theme-surface-text-3, var(--theme-surface-text-2, #172033)) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-3, var(--theme-surface-text-2, #172033)) !important;
 }
 
