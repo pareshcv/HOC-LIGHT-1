@@ -85,12 +85,17 @@ async function ensureSchema() {
         scope_key VARCHAR(240) NOT NULL,
         revision INT UNSIGNED NOT NULL,
         action VARCHAR(20) NOT NULL,
+        version_name VARCHAR(120) NULL,
         snapshot_json LONGTEXT NOT NULL,
         changed_by VARCHAR(190) NULL,
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         INDEX idx_page_design_history (scope_type, scope_key, revision)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
+    const [versionNameColumn]: any = await pool.query(`SHOW COLUMNS FROM hoc_page_design_revisions LIKE 'version_name'`);
+    if (!Array.isArray(versionNameColumn) || versionNameColumn.length === 0) {
+      await pool.query('ALTER TABLE hoc_page_design_revisions ADD COLUMN version_name VARCHAR(120) NULL AFTER action');
+    }
   })().catch(error => {
     schemaPromise = null;
     throw error;
@@ -161,7 +166,7 @@ export function registerPageDesignRoutes(app: Express, requireMainAdminAuth: Req
         [scope.scopeType, scope.scopeKey]
       );
       const [history]: any = await pool.execute(
-        'SELECT id, revision, action, changed_by, created_at FROM hoc_page_design_revisions WHERE scope_type = ? AND scope_key = ? ORDER BY revision DESC LIMIT 50',
+        'SELECT id, revision, action, version_name, changed_by, created_at FROM hoc_page_design_revisions WHERE scope_type = ? AND scope_key = ? ORDER BY revision DESC LIMIT 50',
         [scope.scopeType, scope.scopeKey]
       );
       const row = rows?.[0];
@@ -171,7 +176,7 @@ export function registerPageDesignRoutes(app: Express, requireMainAdminAuth: Req
         published: row?.published_json ? parseJson(row.published_json) : null,
         revision: Number(row?.current_revision || 0),
         revisions: (Array.isArray(history) ? history : []).map((item: any) => ({
-          id: item.id, revision: Number(item.revision), action: item.action, changedBy: item.changed_by || '',
+          id: item.id, revision: Number(item.revision), action: item.action, name: item.version_name || '', changedBy: item.changed_by || '',
           createdAt: item.created_at instanceof Date ? item.created_at.toISOString() : String(item.created_at)
         }))
       });
@@ -183,7 +188,9 @@ export function registerPageDesignRoutes(app: Express, requireMainAdminAuth: Req
   app.put('/api/admin/page-designs', requireMainAdminAuth, async (req: Request, res: Response) => {
     const scope = normalizeScope(req.query.scopeType, req.query.scopeKey);
     const design = validateDesign(req.body?.design);
-    if (!scope || !design || Buffer.byteLength(JSON.stringify(design), 'utf8') > 250_000) {
+    const versionName = typeof req.body?.versionName === 'string' ? req.body.versionName.trim() : '';
+    if ((req.body?.versionName !== undefined && (!versionName || versionName.length > 120 || /[<>\u0000-\u001f]/.test(versionName))) ||
+        !scope || !design || Buffer.byteLength(JSON.stringify(design), 'utf8') > 250_000) {
       return res.status(400).json({ success: false, error: 'INVALID_DESIGN', message: 'The design or scope is invalid or too large.' });
     }
     const pool = await getPoolOrFail(res);
@@ -199,8 +206,8 @@ export function registerPageDesignRoutes(app: Express, requireMainAdminAuth: Req
         [scope.scopeType, scope.scopeKey, json, revision, changedBy(req)]
       );
       await connection.execute(
-        'INSERT INTO hoc_page_design_revisions (id, scope_type, scope_key, revision, action, snapshot_json, changed_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [randomUUID(), scope.scopeType, scope.scopeKey, revision, 'draft', json, changedBy(req)]
+        'INSERT INTO hoc_page_design_revisions (id, scope_type, scope_key, revision, action, version_name, snapshot_json, changed_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [randomUUID(), scope.scopeType, scope.scopeKey, revision, versionName ? 'save_as' : 'draft', versionName || null, json, changedBy(req)]
       );
       await connection.commit();
       return res.json({ success: true, revision });
@@ -274,12 +281,12 @@ export function registerPageDesignRoutes(app: Express, requireMainAdminAuth: Req
       );
       await connection.commit();
       const [historyRows]: any = await pool.execute(
-        'SELECT id, revision, action, changed_by, created_at FROM hoc_page_design_revisions WHERE scope_type = ? AND scope_key = ? ORDER BY revision DESC LIMIT 50',
+        'SELECT id, revision, action, version_name, changed_by, created_at FROM hoc_page_design_revisions WHERE scope_type = ? AND scope_key = ? ORDER BY revision DESC LIMIT 50',
         [scope.scopeType, scope.scopeKey]
       );
       return res.json({
         success: true, draft: design, revisions: historyRows.map((item: any) => ({
-          id: item.id, revision: Number(item.revision), action: item.action, changedBy: item.changed_by || '',
+          id: item.id, revision: Number(item.revision), action: item.action, name: item.version_name || '', changedBy: item.changed_by || '',
           createdAt: item.created_at instanceof Date ? item.created_at.toISOString() : String(item.created_at)
         }))
       });
