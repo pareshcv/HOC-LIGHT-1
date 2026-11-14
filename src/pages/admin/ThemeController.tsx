@@ -348,8 +348,7 @@ export const ThemeController: React.FC = () => {
           </div>
           
         </div>
-        <div className="flex min-w-max flex-nowrap items-center gap-2">
-          <button type="button" className="theme-button inline-flex min-h-10 shrink-0 items-center rounded-lg px-2.5 py-2 text-xs font-bold whitespace-nowrap" style={{background:draft.colors.button,color:draft.colors.buttonText}}>Primary button preview</button>
+        <div className="flex w-full flex-nowrap items-center justify-center gap-2">
           <button type="button" disabled={saving||!customName.trim()} onClick={saveCustom} className="theme-button inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-bold whitespace-nowrap disabled:opacity-50"><Save className="h-4 w-4"/>Save As &amp; Apply</button>
           <button type="button" disabled={saving} onClick={cancelCustomize} className="min-h-10 shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold whitespace-nowrap">Cancel</button>
         </div></div>

@@ -410,6 +410,8 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
               return (
                 <button
                   key={item.id}
+                  data-theme-menu-item="true"
+                  data-theme-menu-active={isActive ? 'true' : 'false'}
                   onClick={() => {
                     setCurrentView(item.id);
                     onClose();
