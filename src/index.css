@@ -5867,3 +5867,57 @@ html[data-theme-preset] #root [data-accounting-pipeline="true"] [data-accounting
     animation: none !important;
   }
 }
+
+
+/* Keep the public header and administrator navigation on the same theme colors
+   for the Dark Jewel, Silver & Slate, and Soft Crystal glass preset families. */
+html[data-theme-preset^="vista-"] #main-header,
+html[data-theme-preset^="vista-"] #admin-layout > main > [data-theme-navigation]:has(> [data-vista-quick-controls]),
+html[data-theme-preset^="vista-"] #admin-layout > main > [data-theme-navigation] [data-vista-quick-controls] {
+  background-color: var(--theme-navigation, #13293d) !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+}
+
+html[data-theme-preset^="vista-"] #sidebar-navigation-drawer {
+  background-color: var(--theme-navigation, #13293d) !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  border-color: color-mix(in srgb, var(--theme-navigation, #13293d) 72%, var(--theme-navigation-text, #f8fafc)) !important;
+}
+
+html[data-theme-preset^="vista-"] #sidebar-navigation-drawer > [data-theme-surface-level="3"] {
+  background-color: var(--theme-navigation, #13293d) !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  border-color: color-mix(in srgb, var(--theme-navigation, #13293d) 72%, var(--theme-navigation-text, #f8fafc)) !important;
+}
+
+html[data-theme-preset^="vista-"] #sidebar-navigation-drawer [data-theme-menu-item="true"] {
+  border: 1px solid transparent !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+}
+
+html[data-theme-preset^="vista-"] #sidebar-navigation-drawer [data-theme-menu-item="true"][data-theme-menu-active="true"] {
+  background-color: var(--theme-button-menu, var(--theme-navigation-active, #2563eb)) !important;
+  color: var(--theme-button-menu-text, var(--theme-navigation-active-text, #ffffff)) !important;
+  border-color: var(--theme-button-menu, var(--theme-navigation-active, #2563eb)) !important;
+}
+
+html[data-theme-preset^="vista-"] #sidebar-navigation-drawer [data-theme-menu-item="true"][data-theme-menu-active="false"] {
+  background-color: transparent !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+}
+
+html[data-theme-preset^="vista-"] #sidebar-navigation-drawer [data-theme-menu-item="true"][data-theme-menu-active="false"]:hover {
+  background-color: color-mix(in srgb, var(--theme-navigation-text, #f8fafc) 12%, transparent) !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+}
+
+html[data-theme-preset^="vista-"] #sidebar-navigation-drawer [data-theme-menu-item="true"] :is(span, svg) {
+  color: inherit !important;
+}
+
+/* The five Soft Crystal Liquid Glass presets use their own canvas color
+   behind the administrator quick controls, leaving their controls unchanged. */
+html[data-theme-preset^="vista-liquid-"] #admin-layout > main > [data-theme-navigation]:has(> [data-vista-quick-controls]),
+html[data-theme-preset^="vista-liquid-"] #admin-layout > main > [data-theme-navigation] [data-vista-quick-controls] {
+  background-color: var(--theme-canvas-color, #e8f2f8) !important;
+}
