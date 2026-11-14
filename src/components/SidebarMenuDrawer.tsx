@@ -25,23 +25,44 @@ import {
   Zap,
   Info,
   Smartphone,
-  Share2
+  Share2,
+  Search,
+  LayoutDashboard,
+  Users,
+  FileText,
+  Factory,
+  Wrench,
+  Boxes,
+  Trash2,
+  Package,
+  MessageSquare,
+  Lightbulb,
+  Settings,
+  Bell,
+  Globe
 } from 'lucide-react';
+import { UserAvatar } from './common/UserAvatar';
+import { useThemeController } from '../theme/ThemeProvider';
 
 interface SidebarMenuDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   currentView: string;
   setCurrentView: (view: string) => void;
+  activeAdminTab?: string;
+  onOpenAdminTab?: (tab: string) => void;
 }
 
 export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
   isOpen,
   onClose,
   currentView,
-  setCurrentView
+  setCurrentView,
+  activeAdminTab = 'dashboard',
+  onOpenAdminTab
 }) => {
-  const { settings, isAdminAuthenticated, adminUser, logoutAdmin } = useCatalogue();
+  const { settings, isAdminAuthenticated, adminUser, logoutAdmin, products, enquiries } = useCatalogue();
+  const { activeTheme } = useThemeController();
   const { 
     currentUser, 
     salesRepUser, 
@@ -55,6 +76,32 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
   const { wishlistCount, openWishlist } = useWishlist();
 
   const [isBrochureModalOpen, setIsBrochureModalOpen] = useState(false);
+  const basePresetId = activeTheme.basePresetId || activeTheme.presetId;
+  const isExecutiveTheme = ['white-grey-master', 'white-blue-master', 'black-gold-master'].includes(basePresetId);
+  const isExecutiveAdminMenu = isExecutiveTheme && isAuthedAdmin;
+  const pendingEnquiries = enquiries.filter(enquiry => enquiry.status === 'pending').length;
+  const adminNavItems = [
+    { id: 'order_search', label: 'Universal Order Search', icon: Search },
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'members', label: 'Member Management', icon: Users },
+    { id: 'order_requests', label: 'Order Approvals & Requests', icon: ShieldCheck },
+    { id: 'crm', label: 'CRM & Sales Reps', icon: Briefcase },
+    { id: 'accounting_hub', label: 'Accounting & PI Hub', icon: FileText },
+    { id: 'factory_production_pipeline', label: 'Factory Operations Pipeline', icon: Factory },
+    { id: 'production_manager_pipeline', label: 'Production Line Pipeline', icon: Wrench },
+    { id: 'store_keeper_pipeline', label: 'Store Keeper Pipeline', icon: Boxes },
+    { id: 'history_cleaner', label: 'History Cleaner', icon: Trash2 },
+    { id: 'products', label: 'All Products', icon: Package, badge: products.length },
+    { id: 'categories', label: 'Categories', icon: Layers },
+    { id: 'enquiries', label: 'WhatsApp Enquiries', icon: MessageSquare, badge: pendingEnquiries > 0 ? pendingEnquiries : undefined },
+    { id: 'lighting_simulator', label: 'HOC Lighting Simulator', icon: Lightbulb },
+    { id: 'settings', label: 'Website Settings', icon: Settings }
+  ];
+  const openAdminTab = (tab: string) => {
+    onClose();
+    if (onOpenAdminTab) onOpenAdminTab(tab);
+    else setCurrentView('admin-panel');
+  };
 
   const isAuthedAdmin = Boolean(
     isAdminAuthenticated || 
@@ -107,9 +154,11 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
   return (
     <div data-theme-scope="admin" data-theme-overlay="true" className="fixed inset-0 z-50 flex justify-end backdrop-blur-xs animate-in fade-in duration-200">
       <div 
-        data-theme-surface-level="1" className="w-full max-w-sm h-full shadow-2xl flex flex-col border-l animate-in slide-in-from-right duration-300"
+        data-theme-surface-level="1"
         onClick={(e) => e.stopPropagation()}
         id="sidebar-navigation-drawer"
+        data-executive-admin-mode={isExecutiveAdminMenu ? 'true' : undefined}
+        className={`w-full ${isExecutiveAdminMenu ? 'max-w-none' : 'max-w-sm'} h-full shadow-2xl flex flex-col border-l animate-in slide-in-from-right duration-300`}
       >
         {/* Drawer Header */}
         <div data-theme-surface-level="3" className="px-3 py-2.5 sm:px-4 flex items-center justify-between border-b shrink-0">
@@ -134,6 +183,100 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
           </button>
         </div>
 
+        {isExecutiveAdminMenu ? (
+        <div className="flex-1 overflow-y-auto flex flex-col" data-executive-admin-menu="true">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+            <button
+              type="button"
+              onClick={() => openAdminTab('profile_settings')}
+              aria-label="Open admin profile and password settings"
+              data-vista-profile-card="true"
+              className="m-3 w-[calc(100%-1.5rem)] rounded-xl border p-3 text-left transition-colors cursor-pointer"
+            >
+              <span className="flex items-center gap-3">
+                <UserAvatar
+                  src={memberUser?.photoUrl || memberUser?.avatarUrl}
+                  name={memberUser?.name || 'Admin'}
+                  size="md"
+                  shape="square"
+                  className="admin-profile-avatar"
+                  enableEnlarge={false}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-xs font-bold">{memberUser?.name || adminUser?.name || 'Administrator'}</span>
+                  <span className="block truncate font-mono text-[10px]">{memberUser?.memberId || 'Admin account'}</span>
+                  <span className="block truncate text-[10px]">{memberUser?.mobile ? `Ref: +91 ${memberUser.mobile}` : (adminUser?.email || 'Profile & password settings')}</span>
+                </span>
+              </span>
+            </button>
+
+            <nav className="operational-nav-menu p-3">
+              {adminNavItems.map(item => {
+                const Icon = item.icon;
+                const isActive = activeAdminTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => openAdminTab(item.id)}
+                    className={`operational-nav-item ${isActive ? 'operational-nav-item-active' : 'operational-nav-item-inactive'}`}
+                    id={`public-admin-nav-${item.id}`}
+                    data-public-admin-nav-item="true"
+                    data-theme-menu-active={isActive ? 'true' : 'false'}
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      <Icon className="operational-nav-icon" />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {item.badge !== undefined && (
+                      <span className={`operational-nav-badge ${isActive ? 'bg-slate-950 text-white' : 'bg-slate-800 text-amber-400'}`}>
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => {
+                  window.dispatchEvent(new Event('hoc-open-notification-shade'));
+                  onClose();
+                }}
+                className="operational-nav-item operational-nav-item-inactive"
+                data-public-admin-nav-item="true"
+              >
+                <span className="flex min-w-0 items-center gap-3">
+                  <Bell className="operational-nav-icon" />
+                  <span>Notifications</span>
+                </span>
+              </button>
+            </nav>
+          </div>
+
+          <div data-theme-navigation className="p-3 border-t space-y-2 pb-8 shrink-0">
+            <button
+              onClick={onClose}
+              data-vista-live-site-link="true"
+              className="w-full flex min-h-[46px] items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors cursor-pointer"
+            >
+              <Globe className="w-5 h-5 shrink-0" />
+              <span>View Live Website</span>
+            </button>
+            <button
+              onClick={() => {
+                logoutAdmin();
+                logout();
+                onClose();
+              }}
+              className="w-full flex min-h-[46px] items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+            >
+              <LogOut className="w-5 h-5 shrink-0" />
+              <span>Sign Out</span>
+            </button>
+            <div className="pt-1 text-[11px] text-slate-500 px-2">HOC Admin CMS v2.0 • Secured</div>
+          </div>
+        </div>
+        ) : (
+        <>
         {/* Drawer Content */}
         <div className="flex-1 overflow-y-auto p-4 space-y-5">
           {/* 1. Account & Login Section */}
@@ -484,6 +627,8 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
             </div>
           </div>
         </div>
+        </>
+        )}
       </div>
 
       {/* Share Brochure WhatsApp Modal */}
