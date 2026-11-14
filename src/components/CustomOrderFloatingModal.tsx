@@ -790,7 +790,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
               setSelectedCustomerId('');
               setIsOpen(true);
             }}
-            data-theme-button="warning" className="flex w-[8rem] min-h-[3rem] flex-col justify-center gap-0.5 px-2 py-1 text-[11px] font-black text-center rounded-2xl shadow-lg hover:scale-[1.02] active:scale-98 transition-all duration-150 cursor-pointer border sm:w-auto sm:min-h-0 sm:flex-row sm:gap-2.5 sm:px-4 sm:py-2.5 sm:text-sm"
+            data-theme-button="primary" data-theme-floating-order="true" className="flex w-[8rem] min-h-[3rem] flex-col justify-center gap-0.5 px-2 py-1 text-[11px] font-black text-center rounded-2xl shadow-lg hover:scale-[1.02] active:scale-98 transition-all duration-150 cursor-pointer border sm:w-auto sm:min-h-0 sm:flex-row sm:gap-2.5 sm:px-4 sm:py-2.5 sm:text-sm"
             aria-label="Custom Factory Order"
             id="btn-place-custom-order"
           >

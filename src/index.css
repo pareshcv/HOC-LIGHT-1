@@ -6974,3 +6974,48 @@ html:is(
   color: inherit !important;
   -webkit-text-fill-color: inherit !important;
 }
+
+
+/* One floating custom/factory order CTA follows the current theme in public and sales views.
+   Tokens inherit through the active theme scope, including every preset and copied theme. */
+#root button[data-theme-floating-order="true"] {
+  background: var(--theme-button, var(--theme-accent, #245b86)) !important;
+  background-image: linear-gradient(
+    155deg,
+    color-mix(in srgb, #ffffff 30%, transparent) 0%,
+    color-mix(in srgb, #ffffff 9%, transparent) 44%,
+    color-mix(in srgb, #000000 9%, transparent) 100%
+  ) !important;
+  color: var(--theme-button-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--theme-button-text, #ffffff) !important;
+  border-color: color-mix(in srgb, var(--theme-button-text, #ffffff) 24%, var(--theme-button, #245b86) 76%) !important;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 42%, transparent),
+    0 5px 14px color-mix(in srgb, var(--theme-accent, #245b86) 25%, transparent) !important;
+}
+
+#root button[data-theme-floating-order="true"]:hover {
+  background: var(--theme-button-hover, var(--theme-button, #1b4567)) !important;
+  background-image: linear-gradient(
+    155deg,
+    color-mix(in srgb, #ffffff 32%, transparent) 0%,
+    color-mix(in srgb, #ffffff 8%, transparent) 44%,
+    color-mix(in srgb, #000000 10%, transparent) 100%
+  ) !important;
+  color: var(--theme-button-hover-text, var(--theme-button-text, #ffffff)) !important;
+  -webkit-text-fill-color: var(--theme-button-hover-text, var(--theme-button-text, #ffffff)) !important;
+  border-color: color-mix(in srgb, var(--theme-button-hover-text, #ffffff) 26%, var(--theme-button-hover, #1b4567) 74%) !important;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 48%, transparent),
+    0 7px 18px color-mix(in srgb, var(--theme-accent, #245b86) 32%, transparent) !important;
+}
+
+#root button[data-theme-floating-order="true"] :is(span, svg) {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+
+#root button[data-theme-floating-order="true"]:focus-visible {
+  outline: 2px solid var(--theme-accent, #245b86) !important;
+  outline-offset: 2px !important;
+}
