@@ -19,9 +19,11 @@ type PartyReturnLine = { id: string; returnType?: 'BARE_RETURN' | 'FINISHED_RETU
 type PartyReturnSubmission = { id: string; voucherNo: string; date: string; notes?: string; amount?: number; voucherPhotoUrl?: string; voucherPhotoName?: string; status: string; lines: PartyReturnLine[]; accountingNotes?: string; acceptedVoucherNo?: string; createdAt: string; reviewedAt?: string };
 type ReturnDraftLine = { returnType: 'BARE_RETURN' | 'FINISHED_RETURN' | 'SMD_RETURN'; itemId: string; quantity: string };
 
-async function loadPartyDashboard(): Promise<PartyDashboardData> {
-  const token = localStorage.getItem('hoc_member_token') || '';
-  const response = await fetch('/api/mounting-pcb/party-dashboard', {
+async function loadPartyDashboard(adminPreviewPartyId?: string): Promise<PartyDashboardData> {
+  const isAdminPreview = Boolean(adminPreviewPartyId);
+  const token = isAdminPreview ? localStorage.getItem('hoc_admin_token') || '' : localStorage.getItem('hoc_member_token') || '';
+  const endpoint = isAdminPreview ? `/api/mounting-pcb/admin-preview/${encodeURIComponent(adminPreviewPartyId!)}` : '/api/mounting-pcb/party-dashboard';
+  const response = await fetch(endpoint, {
     headers: token ? { Authorization: `Bearer ${token}` } : {}
   });
   const data = await response.json().catch(() => ({}));
@@ -35,7 +37,7 @@ const formatDate = (value: string) => {
 };
 const currentDateInput = () => { const date = new Date(); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; };
 
-export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: string) => void }> = ({ setCurrentView }) => {
+export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: string) => void; adminPreviewPartyId?: string }> = ({ setCurrentView, adminPreviewPartyId }) => {
   const { memberUser, logout } = useCustomerAuth();
   const [data, setData] = useState<PartyDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -64,10 +66,10 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
 
   const load = useCallback(async () => {
     setError('');
-    try { setData(await loadPartyDashboard()); }
+    try { setData(await loadPartyDashboard(adminPreviewPartyId)); }
     catch (err: any) { setError(err?.message || 'Could not load your PCB job-work records.'); }
     finally { setLoading(false); }
-  }, []);
+  }, [adminPreviewPartyId]);
 
   useEffect(() => { void load(); }, [load]);
 
