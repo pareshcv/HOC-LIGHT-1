@@ -7019,3 +7019,66 @@ html:is(
   outline: 2px solid var(--theme-accent, #245b86) !important;
   outline-offset: 2px !important;
 }
+
+
+/* Public drawer navigation mirrors the role dashboard menu. Keep this scoped to
+   the public drawer so the established dashboard styling remains the source of truth.
+   Every value resolves from the active preset or a copied theme's inherited tokens. */
+#root #sidebar-navigation-drawer {
+  background-color: var(--theme-navigation, #0b1220) !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  border-color: color-mix(in srgb, var(--theme-navigation, #0b1220) 72%, var(--theme-navigation-text, #f8fafc)) !important;
+}
+
+#root #sidebar-navigation-drawer > [data-theme-surface-level="3"] {
+  background-color: var(--theme-navigation, #0b1220) !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  border-color: color-mix(in srgb, var(--theme-navigation, #0b1220) 72%, var(--theme-navigation-text, #f8fafc)) !important;
+}
+
+#root #sidebar-navigation-drawer [data-theme-menu-item="true"] {
+  background-color: color-mix(in srgb, var(--theme-navigation, #0b1220) 94%, var(--theme-navigation-text, #f8fafc) 6%) !important;
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--theme-navigation-text, #f8fafc) 12%, transparent),
+    transparent 58%
+  ) !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #f8fafc) !important;
+  border-color: color-mix(in srgb, var(--theme-navigation-text, #f8fafc) 30%, transparent) !important;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 12%) !important;
+}
+
+#root #sidebar-navigation-drawer [data-theme-menu-item="true"][data-theme-menu-active="true"] {
+  background-color: var(--theme-button-menu, var(--theme-navigation-active, #2563eb)) !important;
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--theme-button-menu-text, var(--theme-navigation-active-text, #ffffff)) 8%, #ffffff),
+    transparent 62%
+  ) !important;
+  color: var(--theme-button-menu-text, var(--theme-navigation-active-text, #ffffff)) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, var(--theme-navigation-active-text, #ffffff)) !important;
+  border-color: color-mix(in srgb, var(--theme-button-menu, #2563eb) 72%, var(--theme-navigation-text, #f8fafc) 28%) !important;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 20%) !important;
+}
+
+#root #sidebar-navigation-drawer [data-theme-menu-item="true"][data-theme-menu-active="false"]:hover {
+  background-color: color-mix(in srgb, var(--theme-navigation, #0b1220) 84%, var(--theme-navigation-text, #f8fafc) 16%) !important;
+  background-image: none !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #f8fafc) !important;
+}
+
+#root #sidebar-navigation-drawer [data-theme-menu-item="true"][data-theme-menu-active="true"]:hover {
+  background-color: var(--theme-button-menu-hover, var(--theme-navigation-active, #1d4ed8)) !important;
+}
+
+#root #sidebar-navigation-drawer [data-theme-menu-item="true"] :is(span, svg) {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+
+#root #sidebar-navigation-drawer [data-theme-menu-item="true"]:focus-visible {
+  outline: 2px solid var(--theme-accent, #2563eb) !important;
+  outline-offset: 2px !important;
+}
