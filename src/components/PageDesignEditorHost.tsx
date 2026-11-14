@@ -128,7 +128,7 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
   const appliedProperties = useRef(new Map<HTMLElement, Set<string>>());
   const appliedText = useRef(new Set<HTMLElement>());
 
-  const applyDesign = useCallback((doc: DesignDocument, editing: boolean) => {
+  const applyDesign = useCallback((doc: DesignDocument) => {
     const root = document.getElementById('root');
     if (!root) return;
     const nextApplied = new Map<HTMLElement, Set<string>>();
@@ -210,7 +210,7 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
         if (cancelled) return;
         const merged = mergeDesigns(data?.designs || []);
         setDesigns(merged);
-        applyDesign(merged, isEditing);
+        applyDesign(merged);
       })
       .catch(() => {
         if (!cancelled) setDesigns(EMPTY);
@@ -242,14 +242,14 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
 
   useEffect(() => {
     const activeDesign = isOpen ? mergeDesigns([{ design: designs }, { design: draft }]) : designs;
-    applyDesign(activeDesign, isEditing);
+    applyDesign(activeDesign);
     if (!isMainAdmin) return;
     const root = document.getElementById('root');
     if (!root) return;
     const observer = new MutationObserver(() => {
       window.clearTimeout(mutationTimer.current);
       mutationTimer.current = window.setTimeout(() => {
-        applyDesign(isOpen ? mergeDesigns([{ design: designs }, { design: draft }]) : designs, isEditing);
+        applyDesign(isOpen ? mergeDesigns([{ design: designs }, { design: draft }]) : designs);
       }, 40);
     });
     observer.observe(root, { childList: true, subtree: true });
