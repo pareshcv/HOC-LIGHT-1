@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ReactDOM from 'react-dom';
-import { Bell, Check, Clock3, X, Volume2, Monitor, ChevronDown, ChevronRight, AlertCircle, ShieldCheck } from 'lucide-react';
+import { Bell, Check, Clock3, X, Volume2, Monitor, ChevronDown, ChevronRight, AlertCircle, ShieldCheck, Paintbrush } from 'lucide-react';
 import { useCustomerAuth } from '../../context/CustomerAuthContext';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { buildNotificationUrl, getNotificationCategory, openNotificationTarget } from '../../utils/notificationNavigation';
@@ -32,7 +32,8 @@ interface BlockingAlert extends DashboardNotification {
 
 export const NotificationCenter: React.FC = () => {
   const { currentUser, currentRep, memberUser, memberRole, role } = useCustomerAuth();
-  const { isAdminAuthenticated } = useCatalogue();
+  const { isAdminAuthenticated, adminUser } = useCatalogue();
+  const canEditCurrentPage = Boolean(isAdminAuthenticated && ['SUPER_ADMIN', 'MAIN_ADMIN', 'ADMIN'].includes(String(adminUser?.role || '').toUpperCase()));
   const [notifications, setNotifications] = useState<DashboardNotification[]>([]);
   const [blockingAlerts, setBlockingAlerts] = useState<BlockingAlert[]>([]);
   const [alertStateReady, setAlertStateReady] = useState(false);
@@ -664,6 +665,19 @@ export const NotificationCenter: React.FC = () => {
             <span className="hidden sm:inline">{systemNotifsEnabled ? 'Push Active' : 'Enable Push'}</span>
           </button>
 
+          {canEditCurrentPage && <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              window.dispatchEvent(new CustomEvent('hoc:open-page-design-editor'));
+            }}
+            title="Edit the current page"
+            aria-label="Open Theme Editor for the current page"
+            className="px-2.5 py-1 border border-indigo-300 rounded-xl bg-indigo-50 text-indigo-900 hover:bg-indigo-100 text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer"
+          >
+            <Paintbrush className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Theme Editor</span>
+          </button>}
           <button
             type="button"
             onClick={() => setOpen(false)}
