@@ -132,10 +132,19 @@ const ColorControl:React.FC<{label:string;value:string;onChange:(value:string)=>
   const saturationStart=hsvToHex({h:hsv.h,s:0,v:hsv.v});
   const saturationEnd=hsvToHex({h:hsv.h,s:100,v:hsv.v});
   const valueEnd=hsvToHex({h:hsv.h,s:hsv.s,v:100});
+  const hueGradient='linear-gradient(to right, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000)';
+  const rangeStyle=(gradient:string)=>({'--hsv-gradient':gradient} as React.CSSProperties);
   return <>
-    <div className="grid min-w-0 grid-cols-[minmax(9rem,1fr)_2.25rem_minmax(7rem,8rem)_auto] items-center gap-2 border-b border-slate-200/80 py-2 text-xs last:border-b-0">
+    <style>{`
+      .theme-hsv-range{appearance:none;-webkit-appearance:none;display:block;box-sizing:border-box;width:100%;height:58px;margin-top:8px;padding:5px 8px;border:1px solid #9aabba;border-radius:10px;background:#f3f7fb;touch-action:pan-x}
+      .theme-hsv-range::-webkit-slider-runnable-track{height:44px;border:1px solid #34495e;border-radius:7px;background:var(--hsv-gradient);box-shadow:inset 0 1px 2px #0005}
+      .theme-hsv-range::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:34px;height:50px;margin-top:-4px;border:3px solid #173c53;border-radius:999px;background:#fff;box-shadow:0 1px 5px #0007}
+      .theme-hsv-range::-moz-range-track{height:44px;border:1px solid #34495e;border-radius:7px;background:var(--hsv-gradient);box-shadow:inset 0 1px 2px #0005}
+      .theme-hsv-range::-moz-range-thumb{width:28px;height:44px;border:3px solid #173c53;border-radius:999px;background:#fff;box-shadow:0 1px 5px #0007}
+    `}</style>
+    <div className="grid min-w-0 grid-cols-[minmax(5.5rem,1fr)_1.75rem_minmax(5rem,6rem)_auto] items-center gap-1.5 border-b border-slate-200/80 py-2 text-xs last:border-b-0">
       <span className="min-w-0 break-words font-semibold text-slate-700">{label}</span>
-      <button type="button" aria-label={'Open '+label+' HSV color picker'} disabled={disabled} onClick={openPicker} className="h-9 w-9 cursor-pointer rounded border border-slate-300 bg-white p-0.5 disabled:cursor-not-allowed" style={{backgroundColor:value}}/>
+      <button type="button" aria-label={'Open '+label+' HSV color picker'} disabled={disabled} onClick={openPicker} className="h-7 w-7 cursor-pointer overflow-hidden rounded border border-slate-300 bg-white p-0.5 disabled:cursor-not-allowed"><span className="block h-full w-full rounded-sm" style={{backgroundColor:value}}/></button>
       <input aria-label={label+' hex color'} value={value.toUpperCase()} disabled={disabled} maxLength={7} onChange={event=>{const next=event.target.value.trim();if(/^#[0-9a-fA-F]{6}$/.test(next))onChange(next.toUpperCase());}} className="h-9 min-w-0 rounded border border-slate-300 bg-white px-2 font-mono text-xs text-slate-900 disabled:bg-slate-100"/>
       <div className="flex items-center gap-1">
         <button type="button" aria-label={'Lighten '+label} title="Lighten" disabled={disabled} onClick={()=>adjust('#FFFFFF')} className="rounded border border-slate-300 bg-white p-1 disabled:opacity-40"><Plus className="h-3.5 w-3.5"/></button>
@@ -144,17 +153,17 @@ const ColorControl:React.FC<{label:string;value:string;onChange:(value:string)=>
       </div>
     </div>
     {pickerOpen&&<div className="fixed inset-0 z-[10050] flex items-center justify-center bg-black/60 p-4" onMouseDown={event=>{if(event.target===event.currentTarget)cancelPicker();}}>
-      <div role="dialog" aria-modal="true" aria-label={label+' color picker'} className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-600 bg-[#25282d] p-5 text-white shadow-2xl sm:p-6">
+      <div role="dialog" aria-modal="true" aria-label={label+' color picker'} className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-400 bg-white p-4 text-slate-900 shadow-2xl sm:p-5">
         <h4 className="text-2xl font-semibold">Select colour</h4>
-        <div className="mt-4 space-y-3">
-          <label className="block text-lg font-medium">Hue <span className="text-sm text-slate-300">{Math.round(hsv.h)}°</span>
-            <input aria-label={label+' hue'} type="range" min="0" max="360" step="1" value={hsv.h} onChange={event=>updateHsv({...hsv,h:Number(event.target.value)})} className="mt-2 block h-12 w-full cursor-pointer accent-sky-400" style={{background:'linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)'}}/>
+        <div className="mt-3 space-y-2.5">
+          <label className="block rounded-lg border border-slate-300 bg-slate-50 p-2 text-lg font-medium">Hue <span className="text-sm text-slate-300">{Math.round(hsv.h)}°</span>
+            <input aria-label={label+' hue'} type="range" min="0" max="360" step="1" value={hsv.h} onChange={event=>updateHsv({...hsv,h:Number(event.target.value)})} className="theme-hsv-range cursor-pointer" style={rangeStyle(hueGradient)}/>
           </label>
-          <label className="block text-lg font-medium">Saturation <span className="text-sm text-slate-300">{Math.round(hsv.s)}%</span>
-            <input aria-label={label+' saturation'} type="range" min="0" max="100" step="1" value={hsv.s} onChange={event=>updateHsv({...hsv,s:Number(event.target.value)})} className="mt-2 block h-12 w-full cursor-pointer accent-sky-400" style={{background:`linear-gradient(to right, ${saturationStart}, ${saturationEnd})`}}/>
+          <label className="block rounded-lg border border-slate-300 bg-slate-50 p-2 text-lg font-medium">Saturation <span className="text-sm text-slate-300">{Math.round(hsv.s)}%</span>
+            <input aria-label={label+' saturation'} type="range" min="0" max="100" step="1" value={hsv.s} onChange={event=>updateHsv({...hsv,s:Number(event.target.value)})} className="theme-hsv-range cursor-pointer" style={rangeStyle('linear-gradient(to right, '+saturationStart+', '+saturationEnd+')')}/>
           </label>
-          <label className="block text-lg font-medium">Value <span className="text-sm text-slate-300">{Math.round(hsv.v)}%</span>
-            <input aria-label={label+' value'} type="range" min="0" max="100" step="1" value={hsv.v} onChange={event=>updateHsv({...hsv,v:Number(event.target.value)})} className="mt-2 block h-12 w-full cursor-pointer accent-sky-400" style={{background:`linear-gradient(to right, #000000, ${valueEnd})`}}/>
+          <label className="block rounded-lg border border-slate-300 bg-slate-50 p-2 text-lg font-medium">Value <span className="text-sm text-slate-300">{Math.round(hsv.v)}%</span>
+            <input aria-label={label+' value'} type="range" min="0" max="100" step="1" value={hsv.v} onChange={event=>updateHsv({...hsv,v:Number(event.target.value)})} className="theme-hsv-range cursor-pointer" style={rangeStyle('linear-gradient(to right, #000000, '+valueEnd+')')}/>
           </label>
         </div>
         <label className="mt-4 flex items-center gap-2 text-sm font-semibold">
@@ -167,7 +176,7 @@ const ColorControl:React.FC<{label:string;value:string;onChange:(value:string)=>
           <span className="h-10 w-10 rounded border border-slate-500" style={{backgroundColor:previewHex}}/>
           <span className="font-mono">{previewHex}</span>
         </div>
-        <div className="mt-5 flex justify-end gap-5">
+        <div className="mt-4 flex justify-end gap-4">
           <button type="button" onClick={cancelPicker} className="min-h-10 px-3 text-base font-semibold text-sky-300">Cancel</button>
           <button type="button" onClick={applyPicker} className="min-h-10 px-3 text-base font-semibold text-sky-300">Set</button>
         </div>
@@ -301,7 +310,7 @@ export const ThemeController: React.FC = () => {
       </div>
 
       {customizing&&<div data-theme-surface-level="3" className="space-y-3 rounded-xl border border-slate-300 bg-slate-50 p-3 sm:p-4 overflow-x-auto overscroll-x-contain">
-        <div className="min-w-[620px] space-y-3 sm:min-w-0"><div><h3 className="text-sm font-black">Customize {selectedBase.name}</h3><p className="mt-1 text-xs text-slate-600">This makes a copy of the selected preset. Presets stay fixed; name the copy and use Save As. Text colors calculate automatically for contrast.</p></div>
+        <div className="min-w-0 space-y-3"><div><h3 className="text-sm font-black">Customize {selectedBase.name}</h3><p className="mt-1 text-xs text-slate-600">This makes a copy of the selected preset. Presets stay fixed; name the copy and use Save As. Text colors calculate automatically for contrast.</p></div>
         <label className="block text-xs font-bold text-slate-700">Custom theme name
           <input value={customName} onChange={event=>setCustomName(event.target.value.slice(0,80))} maxLength={80} placeholder="For example: Ocean Blue Glass" className="mt-1 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"/>
         </label>
@@ -337,11 +346,12 @@ export const ThemeController: React.FC = () => {
           <div className="mt-2 grid gap-2 sm:grid-cols-3">
             {[0,1,2].map(index=><div key={index} className="rounded-lg border p-3 text-xs" style={{background:draft.surfaces[index].background,color:draft.surfaces[index].textColor,borderColor:draft.surfaces[index].borderColor}}><strong>Card surface {index+1}</strong><div className="mt-1">Automatic readable text</div></div>)}
           </div>
-          <button type="button" className="theme-button mt-3 rounded-lg px-4 py-2 text-sm font-bold" style={{background:draft.colors.button,color:draft.colors.buttonText}}>Primary button preview</button>
+          
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={saving||!customName.trim()} onClick={saveCustom} className="theme-button inline-flex min-h-10 items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold disabled:opacity-50"><Save className="h-4 w-4"/>Save As &amp; Apply</button>
-          <button type="button" disabled={saving} onClick={cancelCustomize} className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold">Cancel</button>
+        <div className="flex min-w-max flex-nowrap items-center gap-2">
+          <button type="button" className="theme-button inline-flex min-h-10 shrink-0 items-center rounded-lg px-2.5 py-2 text-xs font-bold whitespace-nowrap" style={{background:draft.colors.button,color:draft.colors.buttonText}}>Primary button preview</button>
+          <button type="button" disabled={saving||!customName.trim()} onClick={saveCustom} className="theme-button inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-bold whitespace-nowrap disabled:opacity-50"><Save className="h-4 w-4"/>Save As &amp; Apply</button>
+          <button type="button" disabled={saving} onClick={cancelCustomize} className="min-h-10 shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold whitespace-nowrap">Cancel</button>
         </div></div>
       </div>}
 
