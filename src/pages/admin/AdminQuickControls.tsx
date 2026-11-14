@@ -314,7 +314,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
                 </div>
 
                 {/* Right Card: Customer PI & Accounting Data */}
-                <div data-silver-slate-quick-surface="pi" className="rounded-xl border border-blue-400/30 bg-slate-900/90 py-1.5 px-2 flex items-center justify-between gap-1 h-full">
+                <div data-vista-quick-surface="pi" data-mobile-quick-pi="true" className="rounded-xl border border-blue-400/30 bg-slate-900/90 py-1.5 px-2 flex items-center justify-between gap-1 h-full">
                   <label className="flex items-center gap-1 cursor-pointer min-w-0 flex-1">
                     <input 
                       type="checkbox" 
