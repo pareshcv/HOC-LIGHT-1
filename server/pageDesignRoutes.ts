@@ -281,12 +281,12 @@ export function registerPageDesignRoutes(app: Express, requireMainAdminAuth: Req
       );
       await connection.commit();
       const [historyRows]: any = await pool.execute(
-        'SELECT id, revision, action, changed_by, created_at FROM hoc_page_design_revisions WHERE scope_type = ? AND scope_key = ? ORDER BY revision DESC LIMIT 50',
+        'SELECT id, revision, action, version_name, changed_by, created_at FROM hoc_page_design_revisions WHERE scope_type = ? AND scope_key = ? ORDER BY revision DESC LIMIT 50',
         [scope.scopeType, scope.scopeKey]
       );
       return res.json({
         success: true, draft: design, revisions: historyRows.map((item: any) => ({
-          id: item.id, revision: Number(item.revision), action: item.action, changedBy: item.changed_by || '',
+          id: item.id, revision: Number(item.revision), action: item.action, name: item.version_name || '', changedBy: item.changed_by || '',
           createdAt: item.created_at instanceof Date ? item.created_at.toISOString() : String(item.created_at)
         }))
       });
