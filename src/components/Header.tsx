@@ -311,9 +311,6 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
               </button>
             )}
 
-            {isAdminAuthenticated && ['SUPER_ADMIN', 'MAIN_ADMIN', 'ADMIN'].includes(String(adminUser?.role || '').toUpperCase()) && (
-            )}
-
             {/* Primary Menu Button */}
             <button
               type="button"
