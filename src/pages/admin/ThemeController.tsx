@@ -231,7 +231,7 @@ export const ThemeController: React.FC = () => {
         </label>
         <div className="text-xs font-bold text-slate-700"><label htmlFor="theme-preset-select">Theme</label>
           <div className="mt-1 flex gap-2">
-            <select id="theme-preset-select" aria-label="Theme preset" value={selectedId} onChange={event=>chooseTheme(event.target.value)} className="block min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900">
+            <select aria-label="Theme preset" id="theme-preset-select" value={selectedId} onChange={event=>chooseTheme(event.target.value)} className="block min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900">
               {options.map(item=><option key={item.presetId} value={item.presetId}>{item.name} · Preset</option>)}
               {customThemes.map(item=><option key={item.id} value={item.id}>{item.theme.name} · Custom</option>)}
               <option value={CUSTOMIZE}>Customize Theme</option>
