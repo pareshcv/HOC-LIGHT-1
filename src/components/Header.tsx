@@ -51,6 +51,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
 
   useEffect(() => {
     const pageKey = currentView === 'product-detail' ? 'product-detail' : currentView;
+    document.documentElement.dataset.pageDesignKey = pageKey;
     window.dispatchEvent(new CustomEvent('hoc:page-design-key', { detail: pageKey }));
   }, [currentView]);
 
