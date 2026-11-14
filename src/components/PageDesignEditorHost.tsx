@@ -146,7 +146,6 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
       setIsOpen(false);
       setIsEditing(false);
       setSelected(null);
-      return;
     }
     const params = new URLSearchParams({
       page: pageKey,
