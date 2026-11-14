@@ -156,13 +156,13 @@ const ColorControl:React.FC<{label:string;value:string;onChange:(value:string)=>
       <div role="dialog" aria-modal="true" aria-label={label+' color picker'} className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-400 bg-white p-4 text-slate-900 shadow-2xl sm:p-5">
         <h4 className="text-2xl font-semibold">Select colour</h4>
         <div className="mt-3 space-y-2.5">
-          <label className="block rounded-lg border border-slate-300 bg-slate-50 p-2 text-lg font-medium">Hue <span className="text-sm text-slate-300">{Math.round(hsv.h)}°</span>
+          <label className="block rounded-lg border border-slate-300 bg-slate-50 p-2 text-lg font-medium">Hue <span className="text-sm text-slate-600">{Math.round(hsv.h)}°</span>
             <input aria-label={label+' hue'} type="range" min="0" max="360" step="1" value={hsv.h} onChange={event=>updateHsv({...hsv,h:Number(event.target.value)})} className="theme-hsv-range cursor-pointer" style={rangeStyle(hueGradient)}/>
           </label>
-          <label className="block rounded-lg border border-slate-300 bg-slate-50 p-2 text-lg font-medium">Saturation <span className="text-sm text-slate-300">{Math.round(hsv.s)}%</span>
+          <label className="block rounded-lg border border-slate-300 bg-slate-50 p-2 text-lg font-medium">Saturation <span className="text-sm text-slate-600">{Math.round(hsv.s)}%</span>
             <input aria-label={label+' saturation'} type="range" min="0" max="100" step="1" value={hsv.s} onChange={event=>updateHsv({...hsv,s:Number(event.target.value)})} className="theme-hsv-range cursor-pointer" style={rangeStyle('linear-gradient(to right, '+saturationStart+', '+saturationEnd+')')}/>
           </label>
-          <label className="block rounded-lg border border-slate-300 bg-slate-50 p-2 text-lg font-medium">Value <span className="text-sm text-slate-300">{Math.round(hsv.v)}%</span>
+          <label className="block rounded-lg border border-slate-300 bg-slate-50 p-2 text-lg font-medium">Value <span className="text-sm text-slate-600">{Math.round(hsv.v)}%</span>
             <input aria-label={label+' value'} type="range" min="0" max="100" step="1" value={hsv.v} onChange={event=>updateHsv({...hsv,v:Number(event.target.value)})} className="theme-hsv-range cursor-pointer" style={rangeStyle('linear-gradient(to right, #000000, '+valueEnd+')')}/>
           </label>
         </div>
@@ -172,7 +172,7 @@ const ColorControl:React.FC<{label:string;value:string;onChange:(value:string)=>
           <button type="button" aria-label={'Copy '+label+' selected HEX'} onClick={copy} className="h-11 rounded border border-slate-500 px-3"><Copy className="h-4 w-4"/></button>
         </label>
         <div className="mt-3 flex items-center gap-3 text-sm">
-          <span className="text-slate-300">Chosen colour</span>
+          <span className="text-slate-600">Chosen colour</span>
           <span className="h-10 w-10 rounded border border-slate-500" style={{backgroundColor:previewHex}}/>
           <span className="font-mono">{previewHex}</span>
         </div>
