@@ -101,25 +101,79 @@ const COLOR_TOKEN_GROUPS:Array<{title:string;items:Array<[keyof ThemeConfig['col
 function blendColor(hex:string,target:string,amount:number):string {
   return '#'+[1,3,5].map(i=>Math.round(parseInt(hex.slice(i,i+2),16)*(1-amount)+parseInt(target.slice(i,i+2),16)*amount).toString(16).padStart(2,'0')).join('');
 }
+type HSV={h:number;s:number;v:number};
+function hexToHsv(hex:string):HSV {
+  const red=parseInt(hex.slice(1,3),16)/255,green=parseInt(hex.slice(3,5),16)/255,blue=parseInt(hex.slice(5,7),16)/255;
+  const max=Math.max(red,green,blue),min=Math.min(red,green,blue),delta=max-min;
+  let h=0;
+  if(delta){if(max===red)h=60*(((green-blue)/delta)%6);else if(max===green)h=60*((blue-red)/delta+2);else h=60*((red-green)/delta+4);}
+  if(h<0)h+=360;
+  return {h,s:max===0?0:(delta/max)*100,v:max*100};
+}
+function hsvToHex({h,s,v}:HSV):string {
+  const saturation=Math.max(0,Math.min(100,s))/100,value=Math.max(0,Math.min(100,v))/100;
+  const chroma=value*saturation,x=chroma*(1-Math.abs((h/60)%2-1)),match=value-chroma;
+  const parts=h<60?[chroma,x,0]:h<120?[x,chroma,0]:h<180?[0,chroma,x]:h<240?[0,x,chroma]:h<300?[x,0,chroma]:[chroma,0,x];
+  return '#'+parts.map(channel=>Math.round((channel+match)*255).toString(16).padStart(2,'0')).join('').toUpperCase();
+}
 const ColorControl:React.FC<{label:string;value:string;onChange:(value:string)=>void;disabled?:boolean}> = ({label,value,onChange,disabled=false}) => {
-  const copy=async()=>{try{await navigator.clipboard.writeText(value.toUpperCase());}catch{const input=document.createElement('textarea');input.value=value.toUpperCase();document.body.appendChild(input);input.select();document.execCommand('copy');input.remove();}};
+  const [pickerOpen,setPickerOpen]=useState(false);
+  const [hsv,setHsv]=useState<HSV>(()=>hexToHsv(value));
+  const [hexDraft,setHexDraft]=useState(value.toUpperCase());
+  useEffect(()=>{setHexDraft(value.toUpperCase());if(!pickerOpen)setHsv(hexToHsv(value));},[value,pickerOpen]);
+  const copy=async()=>{const code=/^#[0-9a-fA-F]{6}$/.test(hexDraft)?hexDraft.toUpperCase():hsvToHex(hsv);try{await navigator.clipboard.writeText(code);}catch{const input=document.createElement('textarea');input.value=code;document.body.appendChild(input);input.select();document.execCommand('copy');input.remove();}};
   const adjust=(target:string)=>onChange(blendColor(value,target,.08));
-  return <div className="min-w-0 border-b border-slate-200/80 py-2 text-xs last:border-b-0">
-    <div className="flex min-w-0 items-center gap-2">
-      <span className="w-28 shrink-0 break-words font-semibold text-slate-700">{label}</span>
-      <div className="min-w-0 flex-1 overflow-x-auto overscroll-x-contain">
-        <div className="flex w-max min-w-full items-center gap-2">
-          <input aria-label={label+' color picker'} type="color" value={value} disabled={disabled} onChange={event=>onChange(event.target.value.toUpperCase())} className="h-9 w-9 shrink-0 cursor-pointer rounded border border-slate-300 bg-white p-0.5 disabled:cursor-not-allowed"/>
-          <input aria-label={label+' hex color'} value={value.toUpperCase()} disabled={disabled} maxLength={7} onChange={event=>{const next=event.target.value.trim();if(/^#[0-9a-fA-F]{6}$/.test(next))onChange(next.toUpperCase());}} className="h-9 w-28 min-w-28 shrink-0 rounded border border-slate-300 bg-white px-2 font-mono text-xs text-slate-900 disabled:bg-slate-100"/>
-          <div className="flex shrink-0 items-center gap-1">
-            <button type="button" aria-label={'Lighten '+label} title="Lighten" disabled={disabled} onClick={()=>adjust('#FFFFFF')} className="rounded border border-slate-300 bg-white p-1 disabled:opacity-40"><Plus className="h-3.5 w-3.5"/></button>
-            <button type="button" aria-label={'Darken '+label} title="Darken" disabled={disabled} onClick={()=>adjust('#000000')} className="rounded border border-slate-300 bg-white p-1 disabled:opacity-40"><Minus className="h-3.5 w-3.5"/></button>
-            <button type="button" aria-label={'Copy '+label+' hex code'} title="Copy color code" onClick={copy} className="rounded border border-slate-300 bg-white p-1"><Copy className="h-3.5 w-3.5"/></button>
-          </div>
-        </div>
+  const openPicker=()=>{setHexDraft(value.toUpperCase());setHsv(hexToHsv(value));setPickerOpen(true);};
+  const setHex=(next:string)=>{setHexDraft(next);if(/^#[0-9a-fA-F]{6}$/.test(next))setHsv(hexToHsv(next));};
+  const updateHsv=(next:HSV)=>{setHsv(next);setHexDraft(hsvToHex(next));};
+  const cancelPicker=()=>{setHexDraft(value.toUpperCase());setHsv(hexToHsv(value));setPickerOpen(false);};
+  const applyPicker=()=>{const code=/^#[0-9a-fA-F]{6}$/.test(hexDraft)?hexDraft.toUpperCase():hsvToHex(hsv);onChange(code);setHexDraft(code);setPickerOpen(false);};
+  const previewHex=/^#[0-9a-fA-F]{6}$/.test(hexDraft)?hexDraft.toUpperCase():hsvToHex(hsv);
+  const saturationStart=hsvToHex({h:hsv.h,s:0,v:hsv.v});
+  const saturationEnd=hsvToHex({h:hsv.h,s:100,v:hsv.v});
+  const valueEnd=hsvToHex({h:hsv.h,s:hsv.s,v:100});
+  return <>
+    <div className="grid min-w-0 grid-cols-[minmax(9rem,1fr)_2.25rem_minmax(7rem,8rem)_auto] items-center gap-2 border-b border-slate-200/80 py-2 text-xs last:border-b-0">
+      <span className="min-w-0 break-words font-semibold text-slate-700">{label}</span>
+      <button type="button" aria-label={'Open '+label+' HSV color picker'} disabled={disabled} onClick={openPicker} className="h-9 w-9 cursor-pointer rounded border border-slate-300 bg-white p-0.5 disabled:cursor-not-allowed" style={{backgroundColor:value}}/>
+      <input aria-label={label+' hex color'} value={value.toUpperCase()} disabled={disabled} maxLength={7} onChange={event=>{const next=event.target.value.trim();if(/^#[0-9a-fA-F]{6}$/.test(next))onChange(next.toUpperCase());}} className="h-9 min-w-0 rounded border border-slate-300 bg-white px-2 font-mono text-xs text-slate-900 disabled:bg-slate-100"/>
+      <div className="flex items-center gap-1">
+        <button type="button" aria-label={'Lighten '+label} title="Lighten" disabled={disabled} onClick={()=>adjust('#FFFFFF')} className="rounded border border-slate-300 bg-white p-1 disabled:opacity-40"><Plus className="h-3.5 w-3.5"/></button>
+        <button type="button" aria-label={'Darken '+label} title="Darken" disabled={disabled} onClick={()=>adjust('#000000')} className="rounded border border-slate-300 bg-white p-1 disabled:opacity-40"><Minus className="h-3.5 w-3.5"/></button>
+        <button type="button" aria-label={'Copy '+label+' hex code'} title="Copy color code" onClick={copy} className="rounded border border-slate-300 bg-white p-1"><Copy className="h-3.5 w-3.5"/></button>
       </div>
     </div>
-  </div>;
+    {pickerOpen&&<div className="fixed inset-0 z-[10050] flex items-center justify-center bg-black/60 p-4" onMouseDown={event=>{if(event.target===event.currentTarget)cancelPicker();}}>
+      <div role="dialog" aria-modal="true" aria-label={label+' color picker'} className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-600 bg-[#25282d] p-5 text-white shadow-2xl sm:p-6">
+        <h4 className="text-2xl font-semibold">Select colour</h4>
+        <div className="mt-4 space-y-3">
+          <label className="block text-lg font-medium">Hue <span className="text-sm text-slate-300">{Math.round(hsv.h)}°</span>
+            <input aria-label={label+' hue'} type="range" min="0" max="360" step="1" value={hsv.h} onChange={event=>updateHsv({...hsv,h:Number(event.target.value)})} className="mt-2 block h-12 w-full cursor-pointer accent-sky-400" style={{background:'linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)'}}/>
+          </label>
+          <label className="block text-lg font-medium">Saturation <span className="text-sm text-slate-300">{Math.round(hsv.s)}%</span>
+            <input aria-label={label+' saturation'} type="range" min="0" max="100" step="1" value={hsv.s} onChange={event=>updateHsv({...hsv,s:Number(event.target.value)})} className="mt-2 block h-12 w-full cursor-pointer accent-sky-400" style={{background:`linear-gradient(to right, ${saturationStart}, ${saturationEnd})`}}/>
+          </label>
+          <label className="block text-lg font-medium">Value <span className="text-sm text-slate-300">{Math.round(hsv.v)}%</span>
+            <input aria-label={label+' value'} type="range" min="0" max="100" step="1" value={hsv.v} onChange={event=>updateHsv({...hsv,v:Number(event.target.value)})} className="mt-2 block h-12 w-full cursor-pointer accent-sky-400" style={{background:`linear-gradient(to right, #000000, ${valueEnd})`}}/>
+          </label>
+        </div>
+        <label className="mt-4 flex items-center gap-2 text-sm font-semibold">
+          <span>HEX</span>
+          <input aria-label={label+' selected HEX code'} value={hexDraft} maxLength={7} spellCheck={false} onChange={event=>setHex(event.target.value.trim())} onBlur={()=>{if(!/^#[0-9a-fA-F]{6}$/.test(hexDraft))setHexDraft(hsvToHex(hsv));}} className="h-11 min-w-0 flex-1 rounded border border-slate-500 bg-[#17191d] px-3 font-mono text-sm text-white"/>
+          <button type="button" aria-label={'Copy '+label+' selected HEX'} onClick={copy} className="h-11 rounded border border-slate-500 px-3"><Copy className="h-4 w-4"/></button>
+        </label>
+        <div className="mt-3 flex items-center gap-3 text-sm">
+          <span className="text-slate-300">Chosen colour</span>
+          <span className="h-10 w-10 rounded border border-slate-500" style={{backgroundColor:previewHex}}/>
+          <span className="font-mono">{previewHex}</span>
+        </div>
+        <div className="mt-5 flex justify-end gap-5">
+          <button type="button" onClick={cancelPicker} className="min-h-10 px-3 text-base font-semibold text-sky-300">Cancel</button>
+          <button type="button" onClick={applyPicker} className="min-h-10 px-3 text-base font-semibold text-sky-300">Set</button>
+        </div>
+      </div>
+    </div>}
+  </>;
 };
 function snapshot(theme:ThemeConfig):ThemePresetSnapshot {
   return {presetId:theme.presetId,name:theme.name,basePresetId:theme.basePresetId,canvas:theme.canvas,surfaces:theme.surfaces,colors:theme.colors,semanticTokens:theme.semanticTokens};
@@ -246,8 +300,8 @@ export const ThemeController: React.FC = () => {
         </div>
       </div>
 
-      {customizing&&<div data-theme-surface-level="3" className="space-y-3 rounded-xl border border-slate-300 bg-slate-50 p-3 sm:p-4">
-        <div><h3 className="text-sm font-black">Customize {selectedBase.name}</h3><p className="mt-1 text-xs text-slate-600">This makes a copy of the selected preset. Presets stay fixed; name the copy and use Save As. Text colors calculate automatically for contrast.</p></div>
+      {customizing&&<div data-theme-surface-level="3" className="space-y-3 rounded-xl border border-slate-300 bg-slate-50 p-3 sm:p-4 overflow-x-auto overscroll-x-contain">
+        <div className="min-w-[620px] space-y-3 sm:min-w-0"><div><h3 className="text-sm font-black">Customize {selectedBase.name}</h3><p className="mt-1 text-xs text-slate-600">This makes a copy of the selected preset. Presets stay fixed; name the copy and use Save As. Text colors calculate automatically for contrast.</p></div>
         <label className="block text-xs font-bold text-slate-700">Custom theme name
           <input value={customName} onChange={event=>setCustomName(event.target.value.slice(0,80))} maxLength={80} placeholder="For example: Ocean Blue Glass" className="mt-1 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"/>
         </label>
@@ -288,7 +342,7 @@ export const ThemeController: React.FC = () => {
         <div className="flex flex-wrap gap-2">
           <button type="button" disabled={saving||!customName.trim()} onClick={saveCustom} className="theme-button inline-flex min-h-10 items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold disabled:opacity-50"><Save className="h-4 w-4"/>Save As &amp; Apply</button>
           <button type="button" disabled={saving} onClick={cancelCustomize} className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold">Cancel</button>
-        </div>
+        </div></div>
       </div>}
 
       <div className="flex flex-wrap items-center gap-2">
