@@ -290,7 +290,7 @@ export const ThemeController: React.FC = () => {
         </div>
       </div>
 
-      {customizing&&<div data-theme-surface-level="3" className="min-w-0 max-h-[70dvh] overflow-y-auto overscroll-contain space-y-3 rounded-xl border border-slate-300 bg-slate-50 p-3 sm:max-h-none sm:overflow-visible sm:p-4">
+      {customizing&&<div data-theme-surface-level="3" className="space-y-3 rounded-xl border border-slate-300 bg-slate-50 p-3 sm:p-4 min-w-0 max-h-[70dvh] overflow-y-auto overscroll-contain sm:max-h-none sm:overflow-visible">
         <div><h3 className="text-sm font-black">Customize {selectedBase.name}</h3><p className="mt-1 text-xs text-slate-600">This makes a copy of the selected preset. Presets stay fixed; name the copy and use Save As. Text colors calculate automatically for contrast.</p></div>
         <label className="block text-xs font-bold text-slate-700">Custom theme name
           <input value={customName} onChange={event=>setCustomName(event.target.value.slice(0,80))} maxLength={80} placeholder="For example: Ocean Blue Glass" className="mt-1 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"/>
