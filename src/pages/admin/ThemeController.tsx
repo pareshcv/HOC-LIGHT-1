@@ -2,25 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Copy, Minus, Pencil, Plus, Save, Trash2 } from 'lucide-react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { useThemeController } from '../../theme/ThemeProvider';
-import { DEFAULT_THEME_CONFIG, ensureTextContrast, isValidThemeConfig, normalizeThemeConfig, readableTextColor, THEME_PRESETS, THEME_SCOPES, ThemeConfig, ThemePresetSnapshot, ThemeScopeId } from '../../theme/themeConfig';
+import { DEFAULT_THEME_CONFIG, applyThemeCategoryColorAdjustment, deriveThemeCategoryColorAdjustment, ensureTextContrast, getThemeCategoryId, isValidThemeConfig, mergeThemeCategoryColorAdjustment, normalizeThemeConfig, readableTextColor, THEME_CATEGORIES, THEME_PRESETS, THEME_SCOPES, ThemeCategoryId, ThemeConfig, ThemePresetSnapshot, ThemeScopeId } from '../../theme/themeConfig';
 
-type CategoryId = 'executive' | 'jewel' | 'silver-slate' | 'soft-crystal';
+type CategoryId = ThemeCategoryId;
 const CUSTOMIZE = '__customize_theme__';
-const CATEGORIES: Array<{id:CategoryId;name:string;presetIds:string[]}> = [
-  {id:'executive',name:'Executive Themes',presetIds:['white-grey-master','white-blue-master','black-gold-master']},
-  {id:'jewel',name:'Dark Jewel Liquid Glass',presetIds:['vista-black-gold','vista-black-purple','vista-black-green']},
-  {id:'silver-slate',name:'Silver & Slate Glass',presetIds:['vista-white-grey-glass','vista-light-grey-glass','vista-dark-grey-glass','vista-slate-grey-glass']},
-  {id:'soft-crystal',name:'Soft Crystal Liquid Glass',presetIds:['vista-liquid-champagne-glass','vista-liquid-slate-glass','vista-liquid-pearl-glass','vista-liquid-silver-glass','vista-liquid-crystal-glass']}
-];
+const CATEGORIES = THEME_CATEGORIES;
 const cloneTheme = (theme:ThemeConfig):ThemeConfig => JSON.parse(JSON.stringify(theme));
 const presetById = (id:string) => THEME_PRESETS.find(theme=>theme.presetId===id);
-const categoryFor = (theme:ThemeConfig):CategoryId => {
-  const base=theme.basePresetId||theme.presetId;
-  const fixed=CATEGORIES.find(category=>category.presetIds.includes(base));
-  if(fixed)return fixed.id;
-  const custom=theme.presetId.match(/^custom-(executive|jewel|silver-slate|soft-crystal)-/);
-  return custom ? custom[1] as CategoryId : 'executive';
-};
+const categoryFor = (theme:ThemeConfig):CategoryId => getThemeCategoryId(theme)||'executive';
 const darken = (hex:string,amount=.12) => '#'+[1,3,5].map(i=>Math.round(parseInt(hex.slice(i,i+2),16)*(1-amount)).toString(16).padStart(2,'0')).join('');
 const readable = (background:string) => ensureTextContrast(readableTextColor(background),background);
 
@@ -196,6 +185,8 @@ export const ThemeController: React.FC = () => {
   const [selectedId,setSelectedId]=useState(activeTheme.presetId);
   const [draft,setDraft]=useState<ThemeConfig>(()=>cloneTheme(activeTheme));
   const [customizing,setCustomizing]=useState(false);
+  const [categoryEditing,setCategoryEditing]=useState(false);
+  const [categorySourceId,setCategorySourceId]=useState('');
   const [customName,setCustomName]=useState('');
   const [saving,setSaving]=useState(false);
   const [message,setMessage]=useState('');
@@ -213,7 +204,7 @@ export const ThemeController: React.FC = () => {
 
   const themeFromId=(id:string):ThemeConfig|null=>{
     const fixedPreset=presetById(id);
-    if(fixedPreset)return {...cloneTheme(fixedPreset),presetLibrary:activeTheme.presetLibrary||{},scopeOverrides:activeTheme.scopeOverrides};
+    if(fixedPreset)return applyThemeCategoryColorAdjustment({...cloneTheme(fixedPreset),categoryAdjustments:activeTheme.categoryAdjustments||{},presetLibrary:activeTheme.presetLibrary||{},scopeOverrides:activeTheme.scopeOverrides});
     const saved=activeTheme.presetLibrary?.[id];
     if(saved)return {...cloneTheme(DEFAULT_THEME_CONFIG),...JSON.parse(JSON.stringify(saved)),presetId:id,basePresetId:saved.basePresetId||category.presetIds[0],scopeOverrides:activeTheme.scopeOverrides,presetLibrary:activeTheme.presetLibrary||{}};
     return null;
@@ -224,24 +215,33 @@ export const ThemeController: React.FC = () => {
     setCategoryId(next.id);setSelectedId(first);setCustomizing(false);setDirty(false);setError('');
     const theme=themeFromId(first)||DEFAULT_THEME_CONFIG;setDraft(cloneTheme(theme));
   };
+  const beginCategoryEdit=(sourceId=selectedId)=>{
+    const candidate=presetById(sourceId)||presetById(draft.basePresetId||'')||presetById(category.masterPresetId)||DEFAULT_THEME_CONFIG;
+    const seed=themeFromId(candidate.presetId)||candidate;
+    setScope('global');setCategorySourceId(candidate.presetId);setDraft(withAutomaticText(cloneTheme(seed)));
+    setSelectedId(candidate.presetId);setCustomizing(true);setCategoryEditing(true);setDirty(true);setError('');
+    setMessage('Edit this category palette once. The same role-based changes will flow to every color variant in '+category.name+'.');
+  };
   const beginCustomize=(sourceId=selectedId)=>{
     const seed=themeFromId(sourceId)||themeFromId(category.presetIds[0])||DEFAULT_THEME_CONFIG;
     setDraft(withAutomaticText({...cloneTheme(seed),presetLibrary:activeTheme.presetLibrary||{},scopeOverrides:activeTheme.scopeOverrides}));
-    setSelectedId(sourceId);setCustomizing(true);setCustomName('');setDirty(true);
+    setSelectedId(sourceId);setCustomizing(true);setCategoryEditing(false);setCustomName('');setDirty(true);
     setMessage('Copied from '+seed.name+'. Customize the colors, name the copy, and Save As. The preset remains unchanged.');setError('');
   };
   const chooseTheme=(id:string)=>{
     if(id===CUSTOMIZE){beginCustomize(category.presetIds[0]);return;}
     const theme=themeFromId(id);if(!theme)return;
-    setSelectedId(id);setDraft(cloneTheme(theme));setCustomizing(false);setDirty(false);setError('');setMessage('Preset loaded. Select Apply to use it.');
+    setSelectedId(id);setDraft(cloneTheme(theme));setCustomizing(false);setCategoryEditing(false);setDirty(false);setError('');setMessage('Preset loaded. Select Apply to use it.');
   };
   const persist=async(theme:ThemeConfig,customId?:string)=>{
     if(!isValidThemeConfig(theme)){setError('Some colors do not meet the required readable contrast. Adjust the background or card colors and try again.');return false;}
     setSaving(true);setError('');setMessage('');
     try{
       const library=theme.presetLibrary||activeTheme.presetLibrary||{};
+      const preset=presetById(theme.presetId);
+      const selected=preset?{...cloneTheme(preset),categoryAdjustments:theme.categoryAdjustments||activeTheme.categoryAdjustments||{}}:theme;
       const payload:ThemeConfig=scope==='global'
-        ? {...theme,presetLibrary:library,scopeOverrides:{}}
+        ? {...selected,presetLibrary:library,scopeOverrides:{}}
         : {...activeTheme,presetLibrary:library,scopeOverrides:{...activeTheme.scopeOverrides,[scope]:{inherit:false,presetId:theme.presetId}}};
       if(scope==='global')clearDashboardPresets();
       const result=await updateSettings({themeConfig:payload});
@@ -254,10 +254,33 @@ export const ThemeController: React.FC = () => {
     }catch(reason){setError(reason instanceof Error?reason.message:'Theme could not be saved.');return false;}
     finally{setSaving(false);}
   };
+  const saveCategory=async()=>{
+    const source=presetById(categorySourceId);
+    if(!source){setError('The category source theme could not be found.');return;}
+    const previous=activeTheme.categoryAdjustments?.[categoryId];
+    const adjustedSource=applyThemeCategoryColorAdjustment({...cloneTheme(source),categoryAdjustments:activeTheme.categoryAdjustments||{}});
+    const delta=deriveThemeCategoryColorAdjustment(adjustedSource,draft);
+    if(!Object.keys(delta).length){setMessage('No category color changes to apply.');return;}
+    const categoryAdjustments={...(activeTheme.categoryAdjustments||{}),[categoryId]:mergeThemeCategoryColorAdjustment(previous,delta)};
+    const payload:ThemeConfig={
+      ...activeTheme,...cloneTheme(source),categoryAdjustments,
+      presetLibrary:activeTheme.presetLibrary||{},scopeOverrides:activeTheme.scopeOverrides
+    };
+    setSaving(true);setError('');setMessage('');
+    try{
+      const result=await updateSettings({themeConfig:payload});
+      const saved=normalizeThemeConfig(result.themeConfig||payload);
+      setDraft(cloneTheme(saved));setSelectedId(saved.presetId);setCategoryId(categoryFor(saved));
+      setCustomizing(false);setCategoryEditing(false);setDirty(false);clearPreview();
+      setMessage('Category palette applied to every theme in '+category.name+'. Each variant keeps its own colors and readable contrast.');
+    }catch(reason){setError(reason instanceof Error?reason.message:'Category palette could not be saved.');}
+    finally{setSaving(false);}
+  };
   const saveCustom=async()=>{
     const name=customName.trim();
     if(!name){setError('Enter a name for this custom theme.');return;}
     if(customThemes.some(item=>item.theme.name.trim().toLowerCase()===name.toLowerCase())){setError('A custom theme with this name already exists in this category.');return;}
+    setCategoryEditing(false);
     const id='custom-'+categoryId+'-'+Date.now().toString(36);
     const theme=withAutomaticText({...cloneTheme(draft),presetId:id,basePresetId:selectedBase.presetId,name});
     const library={...(activeTheme.presetLibrary||{}),[id]:snapshot(theme)};
@@ -285,7 +308,7 @@ export const ThemeController: React.FC = () => {
   const cancelCustomize=()=>{
     const fallback=themeFromId(selectedId)||options[0]||DEFAULT_THEME_CONFIG;
     setDraft(cloneTheme(fallback));setSelectedId(fallback.presetId);
-    setCustomizing(false);setCustomName('');setDirty(false);setError('');setMessage('Customization canceled.');
+    setCustomizing(false);setCategoryEditing(false);setCategorySourceId('');setCustomName('');setDirty(false);setError('');setMessage('Customization canceled.');
   };
 
   return <section id="theme-controller" data-theme-surface-level="2" className="theme-controller rounded-xl border border-slate-300 bg-white p-3 text-slate-900 shadow-sm sm:p-4" aria-labelledby="theme-controller-title">
@@ -298,22 +321,23 @@ export const ThemeController: React.FC = () => {
           </select>
         </label>
         <div className="text-xs font-bold text-slate-700"><label htmlFor="theme-preset-select">Theme</label>
-          <div className="mt-1 flex gap-2">
+          <div className="mt-1 flex flex-wrap gap-2">
             <select aria-label="Theme preset" id="theme-preset-select" value={selectedId} onChange={event=>chooseTheme(event.target.value)} className="block min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900">
               {options.map(item=><option key={item.presetId} value={item.presetId}>{item.name} · Preset</option>)}
               {customThemes.map(item=><option key={item.id} value={item.id}>{item.theme.name} · Custom</option>)}
               <option value={CUSTOMIZE}>Customize Theme</option>
             </select>
-            {!customizing&&<button type="button" disabled={saving} onClick={()=>beginCustomize(selectedId===CUSTOMIZE?category.presetIds[0]:selectedId)} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 disabled:opacity-50" aria-label="Copy and edit selected preset"><Pencil className="h-4 w-4"/>Copy / Edit</button>}
+            {!customizing&&<button type="button" disabled={saving} onClick={()=>beginCustomize(selectedId===CUSTOMIZE?category.masterPresetId:selectedId)} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 disabled:opacity-50" aria-label="Copy and edit selected preset"><Pencil className="h-4 w-4"/>Copy / Edit</button>}
+            {!customizing&&<button type="button" disabled={saving} onClick={()=>beginCategoryEdit(selectedId===CUSTOMIZE?category.masterPresetId:selectedId)} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 disabled:opacity-50">Edit Category Colors</button>}
           </div>
         </div>
       </div>
 
       {customizing&&<div data-theme-surface-level="3" className="space-y-3 rounded-xl border border-slate-300 bg-slate-50 p-3 sm:p-4 overflow-x-auto overscroll-x-contain">
-        <div className="min-w-0 space-y-3"><div><h3 className="text-sm font-black">Customize {selectedBase.name}</h3><p className="mt-1 text-xs text-slate-600">This makes a copy of the selected preset. Presets stay fixed; name the copy and use Save As. Text colors calculate automatically for contrast.</p></div>
-        <label className="block text-xs font-bold text-slate-700">Custom theme name
+        <div className="min-w-0 space-y-3"><div><h3 className="text-sm font-black">{categoryEditing?'Edit '+category.name+' category':'Customize '+selectedBase.name}</h3><p className="mt-1 text-xs text-slate-600">{categoryEditing?'Color changes are mapped by role to all variants in this category, while preserving their individual color palettes.':'This makes a copy of the selected preset. Presets stay fixed; name the copy and use Save As. Text colors calculate automatically for contrast.'}</p></div>
+        {!categoryEditing&&<label className="block text-xs font-bold text-slate-700">Custom theme name
           <input value={customName} onChange={event=>setCustomName(event.target.value.slice(0,80))} maxLength={80} placeholder="For example: Ocean Blue Glass" className="mt-1 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"/>
-        </label>
+        </label>}
         <div className="min-w-0 space-y-3">
           <div className="min-w-0 space-y-2 border-b border-slate-200 py-2">
             <h4 className="text-xs font-black text-slate-800">Canvas background</h4>
@@ -349,7 +373,9 @@ export const ThemeController: React.FC = () => {
           
         </div>
         <div className="flex w-full flex-nowrap items-center justify-center gap-2">
-          <button type="button" disabled={saving||!customName.trim()} onClick={saveCustom} className="theme-button inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-bold whitespace-nowrap disabled:opacity-50"><Save className="h-4 w-4"/>Save As &amp; Apply</button>
+          {categoryEditing
+            ? <button type="button" disabled={saving} onClick={saveCategory} className="theme-button inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-bold whitespace-nowrap disabled:opacity-50"><Save className="h-4 w-4"/>Apply to Category</button>
+            : <button type="button" disabled={saving||!customName.trim()} onClick={saveCustom} className="theme-button inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-bold whitespace-nowrap disabled:opacity-50"><Save className="h-4 w-4"/>Save As &amp; Apply</button>}
           <button type="button" disabled={saving} onClick={cancelCustomize} className="min-h-10 shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold whitespace-nowrap">Cancel</button>
         </div></div>
       </div>}
@@ -357,9 +383,9 @@ export const ThemeController: React.FC = () => {
       <div className="flex flex-wrap items-center gap-2">
         {!customizing&&<button type="button" disabled={saving} onClick={()=>persist(draft)} className="theme-button inline-flex min-h-10 items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold disabled:opacity-50"><Check className="h-4 w-4"/>Apply Theme</button>}
         {isCustomSelected&&!customizing&&<button type="button" disabled={saving} onClick={deleteCustom} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-bold text-red-700 disabled:opacity-50"><Trash2 className="h-4 w-4"/>Delete Custom Theme</button>}
-        <label className="ml-auto text-xs font-semibold text-slate-600">Apply scope
+        {!categoryEditing&&<label className="ml-auto text-xs font-semibold text-slate-600">Apply scope
           <select value={scope} onChange={event=>setScope(event.target.value as 'global'|ThemeScopeId)} className="ml-2 min-h-10 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900"><option value="global">Global</option>{THEME_SCOPES.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select>
-        </label>
+        </label>}
       </div>
       <p aria-live="polite" className={error?'text-xs font-semibold text-red-700':'text-xs text-slate-600'}>{error||message||'Choose a category and preset, or create a custom theme. Built-in presets cannot be edited or deleted.'}</p>
     </div>
