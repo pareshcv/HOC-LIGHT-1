@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Save, Trash2 } from 'lucide-react';
+import { Check, Copy, Minus, Pencil, Plus, Save, Trash2 } from 'lucide-react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { useThemeController } from '../../theme/ThemeProvider';
 import { DEFAULT_THEME_CONFIG, ensureTextContrast, isValidThemeConfig, normalizeThemeConfig, readableTextColor, THEME_PRESETS, THEME_SCOPES, ThemeConfig, ThemePresetSnapshot, ThemeScopeId } from '../../theme/themeConfig';
@@ -38,10 +38,10 @@ function withAutomaticText(theme:ThemeConfig):ThemeConfig {
     ['buttonDanger','buttonDangerText','buttonDangerHover'],['buttonInfo','buttonInfoText','buttonInfoHover']
   ];
   for(const [background,text,hover] of buttonPairs){colors[text]=readable(colors[background]);if(hover)colors[hover]=colors[hover];}
-  colors.input=theme.surfaces[1].background;colors.inputText=readable(colors.input);colors.inputPlaceholder=readable(colors.input);
-  colors.table=theme.surfaces[0].background;colors.tableAlt=theme.surfaces[1].background;colors.tableText=readable(colors.table);
-  colors.navigation=theme.surfaces[3].background;colors.navigationText=readable(colors.navigation);
-  colors.navigationActive=colors.button;colors.navigationActiveText=readable(colors.navigationActive);
+  colors.inputText=readable(colors.input);colors.inputPlaceholder=readable(colors.input);
+  colors.tableText=readable(colors.table);
+  colors.navigationText=readable(colors.navigation);
+  colors.navigationActiveText=readable(colors.navigationActive);
   colors.overlayText=readable(colors.overlay);
   const surfaces=theme.surfaces.map(surface=>({...surface,textColor:readable(surface.background),textMode:'auto' as const})) as ThemeConfig['surfaces'];
   return {...theme,surfaces,colors};
@@ -49,15 +49,18 @@ function withAutomaticText(theme:ThemeConfig):ThemeConfig {
 
 function setColor(theme:ThemeConfig,role:string,value:string):ThemeConfig {
   let next=cloneTheme(theme);
-  if(role==='canvas'){
-    next.canvas={...next.canvas,mode:'solid',color:value,gradientTo:value};
+  if(role==='canvas-start'){
+    next.canvas={...next.canvas,color:value,gradientTo:next.canvas.mode==='solid'?value:next.canvas.gradientTo};
+  } else if(role==='canvas-end'){
+    next.canvas={...next.canvas,mode:'gradient',gradientTo:value};
+  } else if(role==='canvas-mode'){
+    next.canvas={...next.canvas,mode:value as ThemeConfig['canvas']['mode'],gradientTo:value==='solid'?next.canvas.color:next.canvas.gradientTo};
   } else if(role==='ambient'){
     next.canvas={...next.canvas,ambience:'soft',ambienceColor:value};
     next.surfaces=next.surfaces.map(surface=>({...surface,ambience:'soft',ambienceColor:value})) as ThemeConfig['surfaces'];
-  } else if(role==='button'){
-    next.colors={...next.colors,accent:value,button:value,buttonSignIn:value,buttonMenu:value,buttonHover:darken(value),buttonSignInHover:darken(value),buttonMenuHover:darken(value),navigationActive:value};
-  } else if(role==='button-secondary'){
-    next.colors={...next.colors,buttonSecondary:value,buttonSecondaryHover:darken(value),buttonSecondaryBorder:value};
+  } else if(role.startsWith('token-')){
+    const key=role.slice(6) as keyof ThemeConfig['colors'];
+    next.colors={...next.colors,[key]:value};
   } else if(role.startsWith('surface-')){
     const index=Number(role.slice(8));
     const surfaces=[...next.surfaces] as ThemeConfig['surfaces'];
@@ -66,6 +69,52 @@ function setColor(theme:ThemeConfig,role:string,value:string):ThemeConfig {
   }
   return withAutomaticText(next);
 }
+
+const AUTO_TEXT_KEYS = new Set<keyof ThemeConfig['colors']>([
+  'heading','body','pageText','muted','buttonText','buttonSecondaryText','buttonMenuText','buttonSignInText',
+  'buttonLogoutText','buttonDeleteText','buttonSuccessText','buttonWarningText','buttonDangerText','buttonInfoText',
+  'inputText','inputPlaceholder','tableText','navigationText','navigationActiveText','overlayText'
+]);
+const COLOR_TOKEN_GROUPS:Array<{title:string;items:Array<[keyof ThemeConfig['colors'],string]>}> = [
+  {title:'Buttons and actions',items:[
+    ['accent','Accent'],['button','Primary button'],['buttonHover','Primary button hover'],
+    ['buttonSecondary','Secondary button'],['buttonSecondaryBorder','Secondary button border'],['buttonSecondaryHover','Secondary button hover'],
+    ['buttonMenu','Menu button'],['buttonMenuHover','Menu button hover'],['buttonSignIn','Sign-in button'],['buttonSignInHover','Sign-in button hover'],
+    ['buttonLogout','Logout button'],['buttonLogoutHover','Logout button hover'],['buttonDelete','Delete button'],['buttonDeleteHover','Delete button hover'],
+    ['buttonSuccess','Success button'],['buttonSuccessHover','Success button hover'],['buttonWarning','Warning button'],['buttonWarningHover','Warning button hover'],
+    ['buttonDanger','Danger button'],['buttonDangerHover','Danger button hover'],['buttonInfo','Info button'],['buttonInfoHover','Info button hover']
+  ]},
+  {title:'Forms, tables and navigation',items:[
+    ['input','Input and dropdown background'],['inputBorder','Input border'],['inputFocus','Input focus ring'],
+    ['table','Table background'],['tableAlt','Alternate table background'],['navigation','Side navigation background'],['navigationActive','Selected navigation background'],
+    ['overlay','Dialog and overlay background'],['link','Link color']
+  ]},
+  {title:'Text colors (automatic contrast)',items:[
+    ['heading','Headings'],['body','Body text'],['pageText','Page text'],['muted','Muted text'],['buttonText','Primary button text'],
+    ['buttonSecondaryText','Secondary button text'],['buttonMenuText','Menu button text'],['buttonSignInText','Sign-in button text'],
+    ['buttonLogoutText','Logout button text'],['buttonDeleteText','Delete button text'],['buttonSuccessText','Success button text'],
+    ['buttonWarningText','Warning button text'],['buttonDangerText','Danger button text'],['buttonInfoText','Info button text'],
+    ['inputText','Input text'],['inputPlaceholder','Input placeholder'],['tableText','Table text'],['navigationText','Navigation text'],
+    ['navigationActiveText','Selected navigation text'],['overlayText','Dialog text']
+  ]}
+];
+function blendColor(hex:string,target:string,amount:number):string {
+  return '#'+[1,3,5].map(i=>Math.round(parseInt(hex.slice(i,i+2),16)*(1-amount)+parseInt(target.slice(i,i+2),16)*amount).toString(16).padStart(2,'0')).join('');
+}
+const ColorControl:React.FC<{label:string;value:string;onChange:(value:string)=>void;disabled?:boolean}> = ({label,value,onChange,disabled=false}) => {
+  const copy=async()=>{try{await navigator.clipboard.writeText(value.toUpperCase());}catch{const input=document.createElement('textarea');input.value=value.toUpperCase();document.body.appendChild(input);input.select();document.execCommand('copy');input.remove();}};
+  const adjust=(target:string)=>onChange(blendColor(value,target,.08));
+  return <div className="grid grid-cols-[minmax(7rem,1fr)_2.25rem_minmax(5.5rem,7rem)_auto] items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs">
+    <span className="font-semibold text-slate-700">{label}</span>
+    <input aria-label={label+' color picker'} type="color" value={value} disabled={disabled} onChange={event=>onChange(event.target.value.toUpperCase())} className="h-9 w-9 cursor-pointer rounded border border-slate-300 bg-white p-0.5 disabled:cursor-not-allowed"/>
+    <input aria-label={label+' hex color'} value={value.toUpperCase()} disabled={disabled} maxLength={7} onChange={event=>{const next=event.target.value.trim();if(/^#[0-9a-fA-F]{6}$/.test(next))onChange(next.toUpperCase());}} className="h-9 min-w-0 rounded border border-slate-300 bg-white px-2 font-mono text-xs text-slate-900 disabled:bg-slate-100"/>
+    <div className="flex items-center gap-1">
+      <button type="button" aria-label={'Lighten '+label} title="Lighten" disabled={disabled} onClick={()=>adjust('#FFFFFF')} className="rounded border p-1 disabled:opacity-40"><Plus className="h-3.5 w-3.5"/></button>
+      <button type="button" aria-label={'Darken '+label} title="Darken" disabled={disabled} onClick={()=>adjust('#000000')} className="rounded border p-1 disabled:opacity-40"><Minus className="h-3.5 w-3.5"/></button>
+      <button type="button" aria-label={'Copy '+label+' hex code'} title="Copy color code" onClick={copy} className="rounded border p-1"><Copy className="h-3.5 w-3.5"/></button>
+    </div>
+  </div>;
+};
 
 function snapshot(theme:ThemeConfig):ThemePresetSnapshot {
   return {presetId:theme.presetId,name:theme.name,basePresetId:theme.basePresetId,canvas:theme.canvas,surfaces:theme.surfaces,colors:theme.colors,semanticTokens:theme.semanticTokens};
@@ -107,13 +156,14 @@ export const ThemeController: React.FC = () => {
     setCategoryId(next.id);setSelectedId(first);setCustomizing(false);setDirty(false);setError('');
     const theme=themeFromId(first)||DEFAULT_THEME_CONFIG;setDraft(cloneTheme(theme));
   };
+  const beginCustomize=(sourceId=selectedId)=>{
+    const seed=themeFromId(sourceId)||themeFromId(category.presetIds[0])||DEFAULT_THEME_CONFIG;
+    setDraft(withAutomaticText({...cloneTheme(seed),presetLibrary:activeTheme.presetLibrary||{},scopeOverrides:activeTheme.scopeOverrides}));
+    setSelectedId(sourceId);setCustomizing(true);setCustomName('');setDirty(true);
+    setMessage('Copied from '+seed.name+'. Customize the colors, name the copy, and Save As. The preset remains unchanged.');setError('');
+  };
   const chooseTheme=(id:string)=>{
-    if(id===CUSTOMIZE){
-      const seed=themeFromId(category.presetIds[0])||DEFAULT_THEME_CONFIG;
-      setDraft(withAutomaticText({...cloneTheme(seed),presetLibrary:activeTheme.presetLibrary||{},scopeOverrides:activeTheme.scopeOverrides}));
-      setSelectedId(CUSTOMIZE);setCustomizing(true);setCustomName('');setDirty(true);setMessage('Customize the first preset in this category, then name and save it.');setError('');
-      return;
-    }
+    if(id===CUSTOMIZE){beginCustomize(category.presetIds[0]);return;}
     const theme=themeFromId(id);if(!theme)return;
     setSelectedId(id);setDraft(cloneTheme(theme));setCustomizing(false);setDirty(false);setError('');setMessage('Preset loaded. Select Apply to use it.');
   };
@@ -141,7 +191,7 @@ export const ThemeController: React.FC = () => {
     if(!name){setError('Enter a name for this custom theme.');return;}
     if(customThemes.some(item=>item.theme.name.trim().toLowerCase()===name.toLowerCase())){setError('A custom theme with this name already exists in this category.');return;}
     const id='custom-'+categoryId+'-'+Date.now().toString(36);
-    const theme=withAutomaticText({...cloneTheme(draft),presetId:id,basePresetId:category.presetIds[0],name});
+    const theme=withAutomaticText({...cloneTheme(draft),presetId:id,basePresetId:selectedBase.presetId,name});
     const library={...(activeTheme.presetLibrary||{}),[id]:snapshot(theme)};
     const custom={...theme,presetLibrary:library,scopeOverrides:activeTheme.scopeOverrides};
     await persist(custom,id);
@@ -165,9 +215,8 @@ export const ThemeController: React.FC = () => {
     finally{setSaving(false);}
   };
   const cancelCustomize=()=>{
-    const fallback=options[0]||DEFAULT_THEME_CONFIG;
-    setDraft(cloneTheme(themeFromId(selectedId.startsWith('custom-')?selectedId: fallback.presetId)||fallback));
-    setSelectedId(selectedId.startsWith('custom-')?selectedId:fallback.presetId);
+    const fallback=themeFromId(selectedId)||options[0]||DEFAULT_THEME_CONFIG;
+    setDraft(cloneTheme(fallback));setSelectedId(fallback.presetId);
     setCustomizing(false);setCustomName('');setDirty(false);setError('');setMessage('Customization canceled.');
   };
 
@@ -180,28 +229,49 @@ export const ThemeController: React.FC = () => {
             {CATEGORIES.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         </label>
-        <label className="text-xs font-bold text-slate-700">Theme
-          <select aria-label="Theme preset" value={selectedId} onChange={event=>chooseTheme(event.target.value)} className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900">
-            {options.map(item=><option key={item.presetId} value={item.presetId}>{item.name} · Preset</option>)}
-            {customThemes.map(item=><option key={item.id} value={item.id}>{item.theme.name} · Custom</option>)}
-            <option value={CUSTOMIZE}>Customize Theme</option>
-          </select>
-        </label>
+        <div className="text-xs font-bold text-slate-700"><label htmlFor="theme-preset-select">Theme</label>
+          <div className="mt-1 flex gap-2">
+            <select aria-label="Theme preset" id="theme-preset-select" value={selectedId} onChange={event=>chooseTheme(event.target.value)} className="block min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900">
+              {options.map(item=><option key={item.presetId} value={item.presetId}>{item.name} · Preset</option>)}
+              {customThemes.map(item=><option key={item.id} value={item.id}>{item.theme.name} · Custom</option>)}
+              <option value={CUSTOMIZE}>Customize Theme</option>
+            </select>
+            {!customizing&&<button type="button" disabled={saving} onClick={()=>beginCustomize(selectedId===CUSTOMIZE?category.presetIds[0]:selectedId)} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 disabled:opacity-50" aria-label="Copy and edit selected preset"><Pencil className="h-4 w-4"/>Copy / Edit</button>}
+          </div>
+        </div>
       </div>
 
       {customizing&&<div data-theme-surface-level="3" className="space-y-3 rounded-xl border border-slate-300 bg-slate-50 p-3 sm:p-4">
-        <div><h3 className="text-sm font-black">Customize {selectedBase.name}</h3><p className="mt-1 text-xs text-slate-600">Font colors are automatic and keep readable contrast on each selected surface and button.</p></div>
+        <div><h3 className="text-sm font-black">Customize {selectedBase.name}</h3><p className="mt-1 text-xs text-slate-600">This makes a copy of the selected preset. Presets stay fixed; name the copy and use Save As. Text colors calculate automatically for contrast.</p></div>
         <label className="block text-xs font-bold text-slate-700">Custom theme name
           <input value={customName} onChange={event=>setCustomName(event.target.value.slice(0,80))} maxLength={80} placeholder="For example: Ocean Blue Glass" className="mt-1 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"/>
         </label>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {[
-            ['canvas','Page background',draft.canvas.color],
-            ['ambient','Ambient color',draft.canvas.ambienceColor],
-            ['button','Primary button color',draft.colors.button],
-            ['button-secondary','Secondary button color',draft.colors.buttonSecondary],
-            ...draft.surfaces.map((surface,index)=>['surface-'+index,'Card surface '+(index+1),surface.background])
-          ].map(([role,label,value])=><label key={role} className="flex min-h-12 items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700">{label}<input aria-label={label} type="color" value={value as string} onChange={event=>{setDraft(current=>setColor(current,role as string,event.target.value));setDirty(true);setError('');}} className="h-8 w-12 cursor-pointer rounded border border-slate-300 bg-white p-0.5"/></label>)}
+        <div className="space-y-3">
+          <div className="rounded-lg border border-slate-200 bg-white p-3">
+            <h4 className="mb-2 text-xs font-black text-slate-800">Canvas background</h4>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="text-xs font-semibold text-slate-700">Background type
+                <select value={draft.canvas.mode} onChange={event=>{setDraft(current=>setColor(current,'canvas-mode',event.target.value));setDirty(true);}} className="mt-1 block min-h-10 w-full rounded border border-slate-300 bg-white px-2 text-sm text-slate-900"><option value="solid">Solid color</option><option value="gradient">Gradient</option></select>
+              </label>
+              {draft.canvas.mode==='gradient'&&<label className="text-xs font-semibold text-slate-700">Gradient angle
+                <input type="number" min={0} max={360} value={draft.canvas.angle} onChange={event=>{const angle=Math.max(0,Math.min(360,Number(event.target.value)||0));setDraft(current=>({...current,canvas:{...current.canvas,angle}}));setDirty(true);}} className="mt-1 block min-h-10 w-full rounded border border-slate-300 bg-white px-2 text-sm text-slate-900"/>
+              </label>}
+            </div>
+            <div className="mt-2 grid gap-2">{draft.canvas.mode==='gradient'?<>
+              <ColorControl label="Gradient start color" value={draft.canvas.color} onChange={value=>{setDraft(current=>setColor(current,'canvas-start',value));setDirty(true);setError('');}}/>
+              <ColorControl label="Gradient end color" value={draft.canvas.gradientTo} onChange={value=>{setDraft(current=>setColor(current,'canvas-end',value));setDirty(true);setError('');}}/>
+            </>:<ColorControl label="Canvas background" value={draft.canvas.color} onChange={value=>{setDraft(current=>setColor(current,'canvas-start',value));setDirty(true);setError('');}}/>}
+              <ColorControl label="Ambient glow" value={draft.canvas.ambienceColor} onChange={value=>{setDraft(current=>setColor(current,'ambient',value));setDirty(true);setError('');}}/>
+            </div>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3">
+            <h4 className="mb-2 text-xs font-black text-slate-800">Five card and panel surfaces</h4>
+            <div className="grid gap-2">{draft.surfaces.map((surface,index)=><ColorControl key={index} label={'Surface '+(index+1)+' background'} value={surface.background} onChange={value=>{setDraft(current=>setColor(current,'surface-'+index,value));setDirty(true);setError('');}}/>)}</div>
+          </div>
+          {COLOR_TOKEN_GROUPS.map(group=><details key={group.title} open={group.title!=='Text colors (automatic contrast)'} className="rounded-lg border border-slate-200 bg-white p-3">
+            <summary className="cursor-pointer text-xs font-black text-slate-800">{group.title}</summary>
+            <div className="mt-2 grid gap-2">{group.items.map(([key,label])=><ColorControl key={key} label={label} value={draft.colors[key]} disabled={AUTO_TEXT_KEYS.has(key)} onChange={value=>{setDraft(current=>setColor(current,'token-'+key,value));setDirty(true);setError('');}}/>)}</div>
+          </details>)}
         </div>
         <div className="rounded-lg border border-slate-200 bg-white p-3">
           <div className="text-xs font-bold text-slate-700">Live preview</div>
@@ -211,7 +281,7 @@ export const ThemeController: React.FC = () => {
           <button type="button" className="theme-button mt-3 rounded-lg px-4 py-2 text-sm font-bold" style={{background:draft.colors.button,color:draft.colors.buttonText}}>Primary button preview</button>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={saving||!customName.trim()} onClick={saveCustom} className="theme-button inline-flex min-h-10 items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold disabled:opacity-50"><Save className="h-4 w-4"/>Save &amp; Apply</button>
+          <button type="button" disabled={saving||!customName.trim()} onClick={saveCustom} className="theme-button inline-flex min-h-10 items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold disabled:opacity-50"><Save className="h-4 w-4"/>Save As &amp; Apply</button>
           <button type="button" disabled={saving} onClick={cancelCustomize} className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold">Cancel</button>
         </div>
       </div>}
