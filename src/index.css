@@ -6732,15 +6732,48 @@ html[data-theme-preset] #root #admin-layout [data-vista-quick-controls] [data-mo
 
 
 
-/* Soft Crystal Liquid Glass: use the same theme surface and controls on CMS and live site.
-   The explicit base preset list also covers custom copies that inherit one of these presets. */
+/* Soft Crystal Liquid Glass: keep the CMS, live header, mobile navigation and menus on the
+   five theme tokens. Scope by inherited base preset so copied presets receive the same treatment. */
 html:is(
   [data-theme-preset="vista-liquid-champagne-glass"],
   [data-theme-preset="vista-liquid-slate-glass"],
   [data-theme-preset="vista-liquid-pearl-glass"],
   [data-theme-preset="vista-liquid-silver-glass"],
   [data-theme-preset="vista-liquid-crystal-glass"]
-) #root #main-header {
+) #root #admin-layout > main > [data-theme-navigation]:has(> [data-vista-quick-controls]),
+html:is(
+  [data-theme-preset="vista-liquid-champagne-glass"],
+  [data-theme-preset="vista-liquid-slate-glass"],
+  [data-theme-preset="vista-liquid-pearl-glass"],
+  [data-theme-preset="vista-liquid-silver-glass"],
+  [data-theme-preset="vista-liquid-crystal-glass"]
+) #root #admin-layout > main > [data-theme-navigation] [data-vista-quick-controls] {
+  background: var(--theme-surface-2, #e8f2f8) !important;
+  background-image: none !important;
+  color: var(--theme-surface-text-2, #172033) !important;
+  border-color: var(--theme-surface-border-2, #94a3b8) !important;
+  box-shadow: none !important;
+}
+
+html:is(
+  [data-theme-preset="vista-liquid-champagne-glass"],
+  [data-theme-preset="vista-liquid-slate-glass"],
+  [data-theme-preset="vista-liquid-pearl-glass"],
+  [data-theme-preset="vista-liquid-silver-glass"],
+  [data-theme-preset="vista-liquid-crystal-glass"]
+) #root #admin-layout [data-vista-quick-controls] :is(h1, label, span, p, small):not([data-theme-foreground="fixed"]) {
+  color: var(--theme-surface-text-2, #172033) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-2, #172033) !important;
+}
+
+/* Public and CMS mobile brand rails use the same preset surface. */
+html:is(
+  [data-theme-preset="vista-liquid-champagne-glass"],
+  [data-theme-preset="vista-liquid-slate-glass"],
+  [data-theme-preset="vista-liquid-pearl-glass"],
+  [data-theme-preset="vista-liquid-silver-glass"],
+  [data-theme-preset="vista-liquid-crystal-glass"]
+) #root :is(#main-header, #admin-layout > [data-brand-header-row]) {
   background: var(--theme-surface-2, #e8f2f8) !important;
   background-image: none !important;
   color: var(--theme-surface-text-2, #172033) !important;
@@ -6754,13 +6787,24 @@ html:is(
   [data-theme-preset="vista-liquid-silver-glass"],
   [data-theme-preset="vista-liquid-crystal-glass"]
 ) #root :is(#main-header, #admin-layout) [data-vista-live-site-link="true"] {
-  background: var(--theme-button, #2563eb) !important;
-  color: var(--theme-button-text, #fff) !important;
-  -webkit-text-fill-color: var(--theme-button-text, #fff) !important;
-  border-color: var(--theme-button, #2563eb) !important;
+  background: var(--theme-button-menu, var(--theme-button, #2563eb)) !important;
+  color: var(--theme-button-menu-text, var(--theme-button-text, #fff)) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, var(--theme-button-text, #fff)) !important;
+  border-color: var(--theme-button-menu, var(--theme-button, #2563eb)) !important;
   box-shadow: var(--theme-surface-shadow-2, none) !important;
 }
+html:is(
+  [data-theme-preset="vista-liquid-champagne-glass"],
+  [data-theme-preset="vista-liquid-slate-glass"],
+  [data-theme-preset="vista-liquid-pearl-glass"],
+  [data-theme-preset="vista-liquid-silver-glass"],
+  [data-theme-preset="vista-liquid-crystal-glass"]
+) #root :is(#main-header, #admin-layout) [data-vista-live-site-link="true"] :is(span, svg) {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
 
+/* The menu button is the same outlined surface in both headers. */
 html:is(
   [data-theme-preset="vista-liquid-champagne-glass"],
   [data-theme-preset="vista-liquid-slate-glass"],
@@ -6772,54 +6816,161 @@ html:is(
   color: var(--theme-surface-text-3, #172033) !important;
   -webkit-text-fill-color: var(--theme-surface-text-3, #172033) !important;
   border-color: var(--theme-surface-border-3, #94a3b8) !important;
+  box-shadow: var(--theme-surface-shadow-3, none) !important;
 }
-
 html:is(
   [data-theme-preset="vista-liquid-champagne-glass"],
   [data-theme-preset="vista-liquid-slate-glass"],
   [data-theme-preset="vista-liquid-pearl-glass"],
   [data-theme-preset="vista-liquid-silver-glass"],
   [data-theme-preset="vista-liquid-crystal-glass"]
-) #root #sidebar-navigation-drawer {
+) #root #admin-layout [data-shared-header-menu="true"][aria-expanded="true"] {
+  background: #dc2626 !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  border-color: #b91c1c !important;
+  box-shadow: 0 2px 8px rgb(127 29 29 / 28%) !important;
+}
+html:is(
+  [data-theme-preset="vista-liquid-champagne-glass"],
+  [data-theme-preset="vista-liquid-slate-glass"],
+  [data-theme-preset="vista-liquid-pearl-glass"],
+  [data-theme-preset="vista-liquid-silver-glass"],
+  [data-theme-preset="vista-liquid-crystal-glass"]
+) #root #admin-layout [data-shared-header-menu="true"][aria-expanded="true"] svg {
+  color: #fff !important;
+}
+
+/* Match the live drawer and CMS drawer surfaces; their links remain role-specific. */
+html:is(
+  [data-theme-preset="vista-liquid-champagne-glass"],
+  [data-theme-preset="vista-liquid-slate-glass"],
+  [data-theme-preset="vista-liquid-pearl-glass"],
+  [data-theme-preset="vista-liquid-silver-glass"],
+  [data-theme-preset="vista-liquid-crystal-glass"]
+) #root :is(#sidebar-navigation-drawer, #admin-layout > aside[data-theme-navigation]) {
   background: var(--theme-surface-1, #f8fafc) !important;
+  background-image: none !important;
   color: var(--theme-surface-text-1, #172033) !important;
   border-color: var(--theme-surface-border-1, #94a3b8) !important;
 }
-
 html:is(
   [data-theme-preset="vista-liquid-champagne-glass"],
   [data-theme-preset="vista-liquid-slate-glass"],
   [data-theme-preset="vista-liquid-pearl-glass"],
   [data-theme-preset="vista-liquid-silver-glass"],
   [data-theme-preset="vista-liquid-crystal-glass"]
-) #root #sidebar-navigation-drawer [data-theme-menu-item="true"] {
+) #root #sidebar-navigation-drawer > [data-theme-surface-level="3"] {
+  background: var(--theme-surface-2, #eef2f6) !important;
+  color: var(--theme-surface-text-2, #172033) !important;
+  border-color: var(--theme-surface-border-2, #94a3b8) !important;
+}
+html:is(
+  [data-theme-preset="vista-liquid-champagne-glass"],
+  [data-theme-preset="vista-liquid-slate-glass"],
+  [data-theme-preset="vista-liquid-pearl-glass"],
+  [data-theme-preset="vista-liquid-silver-glass"],
+  [data-theme-preset="vista-liquid-crystal-glass"]
+) #root :is(#sidebar-navigation-drawer [data-theme-menu-item="true"], #admin-layout aside .operational-nav-item) {
+  box-sizing: border-box !important;
+  min-height: 46px !important;
+  border: 1px solid var(--theme-surface-border-3, #94a3b8) !important;
+  border-radius: 0.75rem !important;
   background: var(--theme-surface-3, #fff) !important;
   color: var(--theme-surface-text-3, #172033) !important;
   -webkit-text-fill-color: var(--theme-surface-text-3, #172033) !important;
-  border-color: var(--theme-surface-border-3, #94a3b8) !important;
+  box-shadow: var(--theme-surface-shadow-3, none) !important;
 }
-
 html:is(
   [data-theme-preset="vista-liquid-champagne-glass"],
   [data-theme-preset="vista-liquid-slate-glass"],
   [data-theme-preset="vista-liquid-pearl-glass"],
   [data-theme-preset="vista-liquid-silver-glass"],
   [data-theme-preset="vista-liquid-crystal-glass"]
-) #root #sidebar-navigation-drawer [data-theme-menu-item="true"][data-theme-menu-active="true"] {
+) #root :is(#sidebar-navigation-drawer [data-theme-menu-item="true"][data-theme-menu-active="true"], #admin-layout aside .operational-nav-item-active) {
   background: var(--theme-button-menu, var(--theme-accent, #2563eb)) !important;
   color: var(--theme-button-menu-text, var(--theme-accent-text, #fff)) !important;
   -webkit-text-fill-color: var(--theme-button-menu-text, var(--theme-accent-text, #fff)) !important;
   border-color: var(--theme-button-menu, var(--theme-accent, #2563eb)) !important;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-button-menu, #2563eb) 22%, transparent) !important;
 }
-
 html:is(
   [data-theme-preset="vista-liquid-champagne-glass"],
   [data-theme-preset="vista-liquid-slate-glass"],
   [data-theme-preset="vista-liquid-pearl-glass"],
   [data-theme-preset="vista-liquid-silver-glass"],
   [data-theme-preset="vista-liquid-crystal-glass"]
-) #root #sidebar-navigation-drawer [data-theme-menu-item="true"] :is(span, svg) {
+) #root :is(#sidebar-navigation-drawer [data-theme-menu-item="true"] :is(span, svg), #admin-layout aside .operational-nav-item :is(span, svg)) {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+
+/* Red close control remains visible when the mobile CMS menu is open. */
+html:is(
+  [data-theme-preset="vista-liquid-champagne-glass"],
+  [data-theme-preset="vista-liquid-slate-glass"],
+  [data-theme-preset="vista-liquid-pearl-glass"],
+  [data-theme-preset="vista-liquid-silver-glass"],
+  [data-theme-preset="vista-liquid-crystal-glass"]
+) #root #sidebar-navigation-drawer button[title="Close Menu"],
+html:is(
+  [data-theme-preset="vista-liquid-champagne-glass"],
+  [data-theme-preset="vista-liquid-slate-glass"],
+  [data-theme-preset="vista-liquid-pearl-glass"],
+  [data-theme-preset="vista-liquid-silver-glass"],
+  [data-theme-preset="vista-liquid-crystal-glass"]
+) #root #admin-layout [data-shared-header-menu="true"][aria-expanded="true"] {
+  background: #dc2626 !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  border-color: #b91c1c !important;
+  box-shadow: 0 2px 8px rgb(127 29 29 / 28%) !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+/* Theme-tinted mobile bottom navigation with an unmistakable selected item. */
+html:is(
+  [data-theme-preset="vista-liquid-champagne-glass"],
+  [data-theme-preset="vista-liquid-slate-glass"],
+  [data-theme-preset="vista-liquid-pearl-glass"],
+  [data-theme-preset="vista-liquid-silver-glass"],
+  [data-theme-preset="vista-liquid-crystal-glass"]
+) #root #mobile-bottom-nav {
+  background: color-mix(in srgb, var(--theme-accent, #2563eb) 16%, var(--theme-surface-2, #e8f2f8) 84%) !important;
+  color: var(--theme-surface-text-2, #172033) !important;
+  border-color: var(--theme-surface-border-2, #94a3b8) !important;
+}
+html:is(
+  [data-theme-preset="vista-liquid-champagne-glass"],
+  [data-theme-preset="vista-liquid-slate-glass"],
+  [data-theme-preset="vista-liquid-pearl-glass"],
+  [data-theme-preset="vista-liquid-silver-glass"],
+  [data-theme-preset="vista-liquid-crystal-glass"]
+) #root #mobile-bottom-nav > :is(button, a) {
+  background: transparent !important;
+  color: var(--theme-surface-text-2, #172033) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-2, #172033) !important;
+}
+html:is(
+  [data-theme-preset="vista-liquid-champagne-glass"],
+  [data-theme-preset="vista-liquid-slate-glass"],
+  [data-theme-preset="vista-liquid-pearl-glass"],
+  [data-theme-preset="vista-liquid-silver-glass"],
+  [data-theme-preset="vista-liquid-crystal-glass"]
+) #root #mobile-bottom-nav > :is(button, a)[aria-current="page"] {
+  background: var(--theme-button-menu, var(--theme-accent, #2563eb)) !important;
+  color: var(--theme-button-menu-text, var(--theme-accent-text, #fff)) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, var(--theme-accent-text, #fff)) !important;
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--theme-accent, #2563eb) 28%, transparent) !important;
+}
+html:is(
+  [data-theme-preset="vista-liquid-champagne-glass"],
+  [data-theme-preset="vista-liquid-slate-glass"],
+  [data-theme-preset="vista-liquid-pearl-glass"],
+  [data-theme-preset="vista-liquid-silver-glass"],
+  [data-theme-preset="vista-liquid-crystal-glass"]
+) #root #mobile-bottom-nav > :is(button, a) :is(svg, span) {
   color: inherit !important;
   -webkit-text-fill-color: inherit !important;
 }
