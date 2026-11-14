@@ -7138,3 +7138,137 @@ html:is(
   text-shadow: none !important;
   color: var(--theme-surface-text-2, var(--theme-body, #f3f7fb)) !important;
 }
+
+/* Executive Themes: make the public Admin menu use the same navigation items,
+   selection states, and header controls as the CMS mobile sidebar. */
+html:is(
+  [data-theme-preset="white-grey-master"],
+  [data-theme-preset="white-blue-master"],
+  [data-theme-preset="black-gold-master"]
+) #root #sidebar-navigation-drawer[data-executive-admin-mode="true"] {
+  background-color: var(--theme-navigation, #182433) !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+}
+
+@media (max-width: 639px) {
+  html:is(
+    [data-theme-preset="white-grey-master"],
+    [data-theme-preset="white-blue-master"],
+    [data-theme-preset="black-gold-master"]
+  ) #root #sidebar-navigation-drawer[data-executive-admin-mode="true"] {
+    max-width: none !important;
+  }
+}
+
+html:is(
+  [data-theme-preset="white-grey-master"],
+  [data-theme-preset="white-blue-master"],
+  [data-theme-preset="black-gold-master"]
+) #root #sidebar-navigation-drawer > [data-theme-surface-level="3"] :is(h3, p) {
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #f8fafc) !important;
+  text-shadow: none !important;
+}
+
+html:is(
+  [data-theme-preset="white-grey-master"],
+  [data-theme-preset="white-blue-master"],
+  [data-theme-preset="black-gold-master"]
+) #root #sidebar-navigation-drawer[data-executive-admin-mode="true"] [data-vista-profile-card="true"] {
+  background-color: color-mix(in srgb, var(--theme-navigation-text, #f8fafc) 8%, transparent) !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  border-color: color-mix(in srgb, var(--theme-navigation-text, #f8fafc) 30%, transparent) !important;
+}
+
+html:is(
+  [data-theme-preset="white-grey-master"],
+  [data-theme-preset="white-blue-master"],
+  [data-theme-preset="black-gold-master"]
+) #root #sidebar-navigation-drawer[data-executive-admin-mode="true"] [data-vista-profile-card="true"] :is(span, svg) {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+
+html:is(
+  [data-theme-preset="white-grey-master"],
+  [data-theme-preset="white-blue-master"],
+  [data-theme-preset="black-gold-master"]
+) #root #sidebar-navigation-drawer[data-executive-admin-mode="true"] .operational-nav-item-inactive {
+  background-color: transparent !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #f8fafc) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+html:is(
+  [data-theme-preset="white-grey-master"],
+  [data-theme-preset="white-blue-master"],
+  [data-theme-preset="black-gold-master"]
+) #root #sidebar-navigation-drawer[data-executive-admin-mode="true"] .operational-nav-item-inactive:hover {
+  background-color: color-mix(in srgb, var(--theme-navigation-text, #f8fafc) 12%, transparent) !important;
+}
+
+html:is(
+  [data-theme-preset="white-grey-master"],
+  [data-theme-preset="white-blue-master"],
+  [data-theme-preset="black-gold-master"]
+) #root #sidebar-navigation-drawer[data-executive-admin-mode="true"] .operational-nav-item-active {
+  background-color: var(--theme-button-menu, var(--theme-navigation-active, #2563eb)) !important;
+  background-image: none !important;
+  color: var(--theme-button-menu-text, var(--theme-navigation-active-text, #ffffff)) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, var(--theme-navigation-active-text, #ffffff)) !important;
+  border-color: color-mix(in srgb, var(--theme-button-menu, #2563eb) 72%, var(--theme-navigation-text, #f8fafc) 28%) !important;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 20%) !important;
+}
+
+html:is(
+  [data-theme-preset="white-grey-master"],
+  [data-theme-preset="white-blue-master"],
+  [data-theme-preset="black-gold-master"]
+) #root #sidebar-navigation-drawer[data-executive-admin-mode="true"] .operational-nav-item-active :is(span, svg) {
+  color: var(--theme-button-menu-text, var(--theme-navigation-active-text, #ffffff)) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, var(--theme-navigation-active-text, #ffffff)) !important;
+}
+
+html:is(
+  [data-theme-preset="white-grey-master"],
+  [data-theme-preset="white-blue-master"],
+  [data-theme-preset="black-gold-master"]
+) #root #sidebar-navigation-drawer[data-executive-admin-mode="true"] .operational-nav-badge {
+  background-color: var(--theme-button-menu, var(--theme-navigation-active, #2563eb)) !important;
+  color: var(--theme-button-menu-text, var(--theme-navigation-active-text, #ffffff)) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, var(--theme-navigation-active-text, #ffffff)) !important;
+}
+
+html:is(
+  [data-theme-preset="white-grey-master"],
+  [data-theme-preset="white-blue-master"],
+  [data-theme-preset="black-gold-master"]
+) #root #main-header #header-admin-portal-btn {
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #f8fafc) !important;
+  background-color: color-mix(in srgb, var(--theme-navigation-text, #f8fafc) 8%, transparent) !important;
+  border-color: color-mix(in srgb, var(--theme-navigation-text, #f8fafc) 22%, transparent) !important;
+  box-shadow: none !important;
+}
+
+html:is(
+  [data-theme-preset="white-grey-master"],
+  [data-theme-preset="white-blue-master"],
+  [data-theme-preset="black-gold-master"]
+) #root #main-header #header-admin-portal-btn :is(span, svg) {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+
+html:is(
+  [data-theme-preset="white-grey-master"],
+  [data-theme-preset="white-blue-master"],
+  [data-theme-preset="black-gold-master"]
+) #root #main-header [data-shared-header-menu="true"] {
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #f8fafc) !important;
+  background-color: color-mix(in srgb, var(--theme-navigation-text, #f8fafc) 8%, transparent) !important;
+  border-color: color-mix(in srgb, var(--theme-navigation-text, #f8fafc) 22%, transparent) !important;
+}
