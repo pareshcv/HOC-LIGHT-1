@@ -31,6 +31,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ currentView, s
         className={`flex flex-col items-center justify-center py-1 px-3 rounded-lg text-[10px] font-semibold transition-colors ${
           currentView === 'home' ? 'text-amber-600' : 'text-slate-600'
         }`}
+        aria-current={currentView === 'home' ? 'page' : undefined}
         id="mobile-nav-home"
       >
         <Home className="w-5 h-5 mb-0.5" />
@@ -47,6 +48,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ currentView, s
         className={`flex flex-col items-center justify-center py-1 px-3 rounded-lg text-[10px] font-semibold transition-colors ${
           currentView === 'products' ? 'text-amber-600' : 'text-slate-600'
         }`}
+        aria-current={currentView === 'products' ? 'page' : undefined}
         id="mobile-nav-products"
       >
         <Layers className="w-5 h-5 mb-0.5" />
@@ -62,6 +64,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ currentView, s
         className={`flex flex-col items-center justify-center py-1 px-3 rounded-lg text-[10px] font-semibold transition-colors ${
           currentView === 'categories' ? 'text-amber-600' : 'text-slate-600'
         }`}
+        aria-current={currentView === 'categories' ? 'page' : undefined}
         id="mobile-nav-categories"
       >
         <Search className="w-5 h-5 mb-0.5" />
@@ -76,6 +79,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ currentView, s
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           className="flex flex-col items-center justify-center py-1 px-3 rounded-lg text-[10px] font-bold text-amber-600 transition-colors"
+          aria-current={currentView === 'admin-panel' ? 'page' : undefined}
           id="mobile-nav-admin"
         >
           <ShieldCheck className="w-5 h-5 mb-0.5 text-amber-600" />
@@ -96,6 +100,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ currentView, s
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           className="flex flex-col items-center justify-center py-1 px-3 rounded-lg text-[10px] font-bold text-amber-600 transition-colors"
+          aria-current={['store-keeper','production-manager','accounting-dashboard','factory-manager'].includes(currentView) ? 'page' : undefined}
           id="mobile-nav-member"
         >
           <ShieldCheck className="w-5 h-5 mb-0.5 text-amber-600" />
