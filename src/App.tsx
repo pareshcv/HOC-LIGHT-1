@@ -179,7 +179,7 @@ function CatalogueAppContent() {
   const [activeProductSlug, setActiveProductSlug] = useState<string>('');
   const [activeOrderId, setActiveOrderId] = useState<string>('');
   const [adminActiveTab, setAdminActiveTab] = useState<string>(() => getAppNavigationSnapshotValue('hocAdminTab', 'dashboard', ['dashboard', 'members', 'order_requests', 'accounting_hub', 'factory_production_pipeline', 'production_manager_pipeline', 'store_keeper_pipeline', 'crm', 'order_search', 'history_cleaner', 'products', 'categories', 'enquiries', 'settings', 'lighting_simulator', 'profile_settings', 'design_studio'] as const));
-  const isMainAdmin = Boolean(isAdminAuthenticated && adminUser?.role === 'super_admin');
+  const isMainAdmin = Boolean(isAdminAuthenticated && ['SUPER_ADMIN', 'MAIN_ADMIN', 'ADMIN'].includes(String(adminUser?.role || '').toUpperCase()));
   useEffect(() => {
     const rawKey = currentView === 'admin-panel' ? `admin-${adminActiveTab}` : currentView;
     const pageKey = rawKey.toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 100);
