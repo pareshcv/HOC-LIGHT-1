@@ -7082,3 +7082,59 @@ html:is(
   outline: 2px solid var(--theme-accent, #2563eb) !important;
   outline-offset: 2px !important;
 }
+
+/* Dark Jewel Liquid Glass footer refinements. The markers keep these contact
+   cards and legal links scoped to the public footer in this theme family. */
+#main-footer:is(
+  [data-theme-preset="vista-black-gold"],
+  [data-theme-preset="vista-black-purple"],
+  [data-theme-preset="vista-black-green"]
+) [data-dark-jewel-contact-actions] > [data-dark-jewel-contact-action] {
+  background-color: color-mix(in srgb, var(--theme-surface-2, #182633) 88%, var(--theme-accent, #c6a45a) 12%) !important;
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--theme-surface-text-2, #f3f7fb) 12%, transparent),
+    transparent 62%
+  ) !important;
+  border: 1px solid color-mix(in srgb, var(--theme-surface-border-2, #91a0aa) 72%, var(--theme-accent, #c6a45a) 28%) !important;
+  box-shadow: var(--theme-surface-shadow-2, 0 4px 12px rgb(0 0 0 / 18%)) !important;
+}
+
+#main-footer:is(
+  [data-theme-preset="vista-black-gold"],
+  [data-theme-preset="vista-black-purple"],
+  [data-theme-preset="vista-black-green"]
+) #footer-copyright-bar [data-dark-jewel-footer-link="true"] {
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  color: var(--theme-link, #c6a45a) !important;
+  text-decoration: none;
+}
+
+#main-footer:is(
+  [data-theme-preset="vista-black-gold"],
+  [data-theme-preset="vista-black-purple"],
+  [data-theme-preset="vista-black-green"]
+) #footer-copyright-bar [data-dark-jewel-footer-link="true"]:hover {
+  text-decoration: underline;
+}
+
+/* Keep the Theme label visually consistent with the plain Theme category label. */
+html:is(
+  [data-theme-preset="vista-black-gold"],
+  [data-theme-preset="vista-black-purple"],
+  [data-theme-preset="vista-black-green"]
+) #theme-controller label[for="theme-preset-select"],
+#theme-controller:is(
+  [data-theme-preset="vista-black-gold"],
+  [data-theme-preset="vista-black-purple"],
+  [data-theme-preset="vista-black-green"]
+) label[for="theme-preset-select"] {
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  color: var(--theme-surface-text-2, var(--theme-body, #f3f7fb)) !important;
+}
