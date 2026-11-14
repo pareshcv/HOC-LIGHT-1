@@ -45,8 +45,14 @@ export interface ThemeScopeOverride {
   colors?: Partial<ThemeColorConfig>;
 }
 
+export type ThemeCategoryId = 'executive' | 'jewel' | 'silver-slate' | 'soft-crystal';
+export interface ThemeCategoryColorShift { hue: number; saturation: number; lightness: number; }
+export type ThemeCategoryColorAdjustment = Record<string, ThemeCategoryColorShift>;
+export type ThemeCategoryAdjustments = Partial<Record<ThemeCategoryId, ThemeCategoryColorAdjustment>>;
+
 export interface ThemeConfig {
   version: 3; presetId: string; basePresetId?: string; name: string;
+  categoryAdjustments?: ThemeCategoryAdjustments;
   canvas: ThemeCanvasConfig;
   surfaces: [ThemeSurfaceConfig, ThemeSurfaceConfig, ThemeSurfaceConfig, ThemeSurfaceConfig, ThemeSurfaceConfig];
   colors: ThemeColorConfig;
@@ -91,6 +97,13 @@ const definitions: ThemeDefinition[] = [
   {id:'vista-liquid-pearl-glass',name:'Pearl Liquid Glass',canvas:['#F0F3F6','#E1E7ED'],page:'#1A2026',surfaces:[['#F8FAFC','#1A2026'],['#F1F5F8','#1A2026'],['#FFFFFF','#1A2026'],['#E7EDF3','#1A2026'],['#FFFFFF','#1A2026']],accent:'#0F766E',accentText:'#FFFFFF',hover:'#0F5E56',nav:'#222A33',navText:'#F8FAFC',active:'#0F766E',activeText:'#FFFFFF',btnSec:'#115E59',btnSecText:'#FFFFFF',input:'#FFFFFF',inputText:'#1A2026',muted:'#4A5568',border:'#94A3B8',ambience:'#57BEB1',ambienceOpacity:.16,radius:14,shadow:'#11171E',shadowOpacity:.18},
   {id:'vista-liquid-silver-glass',name:'Silver Liquid Glass',canvas:['#E9EBF6','#D9DDF0'],page:'#141724',surfaces:[['#F4F5FB','#141724'],['#E8EAF6','#141724'],['#FAFAFD','#141724'],['#DFE2F3','#141724'],['#FFFFFF','#141724']],accent:'#6259D6',accentText:'#FFFFFF',hover:'#5148C5',nav:'#1E2033',navText:'#F8FAFC',active:'#6259D6',activeText:'#FFFFFF',btnSec:'#5148B4',btnSecText:'#FFFFFF',input:'#FFFFFF',inputText:'#141724',muted:'#3F4359',border:'#8FA0D0',ambience:'#8B83E8',ambienceOpacity:.16,radius:14,shadow:'#151726',shadowOpacity:.18},
   {id:'vista-liquid-crystal-glass',name:'Crystal Liquid Glass',canvas:['#E8F2F8','#DAEAF5'],page:'#101D2B',surfaces:[['#F4F9FD','#101D2B'],['#E9F3FA','#101D2B'],['#FAFCFE','#101D2B'],['#D7E8F5','#101D2B'],['#FFFFFF','#101D2B']],accent:'#0284C7',accentText:'#FFFFFF',hover:'#0369A1',nav:'#13293D',navText:'#F8FAFC',active:'#0284C7',activeText:'#FFFFFF',btnSec:'#0284C7',btnSecText:'#FFFFFF',input:'#FFFFFF',inputText:'#101D2B',muted:'#334E68',border:'#7AAAD4',ambience:'#67C5EA',ambienceOpacity:.16,radius:14,shadow:'#0F2942',shadowOpacity:.18},
+];
+
+export const THEME_CATEGORIES: Array<{id:ThemeCategoryId;name:string;masterPresetId:string;presetIds:string[]}> = [
+  {id:'executive',name:'Executive Themes',masterPresetId:'white-grey-master',presetIds:['white-grey-master','white-blue-master','black-gold-master']},
+  {id:'jewel',name:'Dark Jewel Liquid Glass',masterPresetId:'vista-black-gold',presetIds:['vista-black-gold','vista-black-purple','vista-black-green']},
+  {id:'silver-slate',name:'Silver & Slate Glass',masterPresetId:'vista-white-grey-glass',presetIds:['vista-white-grey-glass','vista-light-grey-glass','vista-dark-grey-glass','vista-slate-grey-glass']},
+  {id:'soft-crystal',name:'Soft Crystal Liquid Glass',masterPresetId:'vista-liquid-champagne-glass',presetIds:['vista-liquid-champagne-glass','vista-liquid-slate-glass','vista-liquid-pearl-glass','vista-liquid-silver-glass','vista-liquid-crystal-glass']}
 ];
 
 const REFINED_PRESET_IDS = new Set([
@@ -208,6 +221,92 @@ function makePreset(d: ThemeDefinition): ThemeConfig {
 
 export const THEME_PRESETS: ThemeConfig[] = definitions.map(makePreset);
 export const DEFAULT_THEME_CONFIG = THEME_PRESETS[0];
+const THEME_CATEGORY_BY_PRESET = new Map<string,ThemeCategoryId>(
+  THEME_CATEGORIES.flatMap(category=>category.presetIds.map(presetId=>[presetId,category.id] as [string,ThemeCategoryId]))
+);
+export function getThemeCategoryId(theme:Pick<ThemeConfig,'presetId'|'basePresetId'>):ThemeCategoryId|undefined {
+  return THEME_CATEGORY_BY_PRESET.get(theme.basePresetId||theme.presetId);
+}
+type ThemeColorPath = string;
+function colorEntries(theme:ThemeConfig):Array<[ThemeColorPath,string]> {
+  const entries:Array<[ThemeColorPath,string]>=[
+    ['canvas.color',theme.canvas.color],['canvas.gradientTo',theme.canvas.gradientTo],['canvas.ambienceColor',theme.canvas.ambienceColor],
+    ...Object.entries(theme.colors).map(([key,value])=>['colors.'+key,value] as [string,string])
+  ];
+  theme.surfaces.forEach((surface,index)=>{
+    entries.push(['surfaces.'+index+'.background',surface.background],['surfaces.'+index+'.textColor',surface.textColor],
+      ['surfaces.'+index+'.ambienceColor',surface.ambienceColor],['surfaces.'+index+'.borderColor',surface.borderColor],['surfaces.'+index+'.shadowColor',surface.shadowColor]);
+  });
+  return entries;
+}
+function hsl(hex:string):[number,number,number] {
+  const r=parseInt(hex.slice(1,3),16)/255,g=parseInt(hex.slice(3,5),16)/255,b=parseInt(hex.slice(5,7),16)/255;
+  const max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min;let hue=0,saturation=0;const lightness=(max+min)/2;
+  if(d){saturation=d/(1-Math.abs(2*lightness-1));if(max===r)hue=60*(((g-b)/d)%6);else if(max===g)hue=60*((b-r)/d+2);else hue=60*((r-g)/d+4);if(hue<0)hue+=360;}
+  return [hue,saturation*100,lightness*100];
+}
+function fromHsl(hue:number,saturation:number,lightness:number):string {
+  const h=((hue%360)+360)%360/60,s=Math.max(0,Math.min(100,saturation))/100,l=Math.max(0,Math.min(100,lightness))/100;
+  const chroma=(1-Math.abs(2*l-1))*s,x=chroma*(1-Math.abs(h%2-1)),m=l-chroma/2;
+  const rgb=h<1?[chroma,x,0]:h<2?[x,chroma,0]:h<3?[0,chroma,x]:h<4?[0,x,chroma]:h<5?[x,0,chroma]:[chroma,0,x];
+  return '#'+rgb.map(value=>Math.round((value+m)*255).toString(16).padStart(2,'0')).join('').toUpperCase();
+}
+function shiftBetween(before:string,after:string):ThemeCategoryColorShift {
+  const [bh,bs,bl]=hsl(before),[ah,as,al]=hsl(after);let hue=ah-bh;if(hue>180)hue-=360;if(hue< -180)hue+=360;
+  return {hue:bs<1||as<1?0:hue,saturation:as-bs,lightness:al-bl};
+}
+export function deriveThemeCategoryColorAdjustment(before:ThemeConfig,after:ThemeConfig):ThemeCategoryColorAdjustment {
+  const oldColors=new Map(colorEntries(before)),next=new Map(colorEntries(after)),result:ThemeCategoryColorAdjustment={};
+  next.forEach((color,path)=>{const previous=oldColors.get(path);if(previous&&previous.toUpperCase()!==color.toUpperCase())result[path]=shiftBetween(previous,color);});
+  return result;
+}
+export function mergeThemeCategoryColorAdjustment(current:ThemeCategoryColorAdjustment|undefined,next:ThemeCategoryColorAdjustment):ThemeCategoryColorAdjustment {
+  const merged={...(current||{})};
+  Object.entries(next).forEach(([path,shift])=>{
+    const previous=merged[path]||{hue:0,saturation:0,lightness:0};let hue=previous.hue+shift.hue;
+    if(hue>180)hue-=360;if(hue< -180)hue+=360;
+    merged[path]={hue,saturation:Math.max(-100,Math.min(100,previous.saturation+shift.saturation)),lightness:Math.max(-100,Math.min(100,previous.lightness+shift.lightness))};
+  });
+  return merged;
+}
+function setThemeColorPath(theme:ThemeConfig,path:string,color:string):ThemeConfig {
+  if(path.startsWith('canvas.')){
+    const key=path.slice(7) as 'color'|'gradientTo'|'ambienceColor';return {...theme,canvas:{...theme.canvas,[key]:color}};
+  }
+  if(path.startsWith('colors.')){
+    const key=path.slice(7) as keyof ThemeConfig['colors'];return {...theme,colors:{...theme.colors,[key]:color}};
+  }
+  const match=path.match(/^surfaces\.(\d+)\.(background|textColor|ambienceColor|borderColor|shadowColor)$/);
+  if(match){const index=Number(match[1]),key=match[2] as keyof ThemeConfig['surfaces'][number];const surfaces=[...theme.surfaces] as ThemeConfig['surfaces'];surfaces[index]={...surfaces[index],[key]:color};return {...theme,surfaces};}
+  return theme;
+}
+function ensureCategoryTextContrast(theme:ThemeConfig):ThemeConfig {
+  const c={...theme.colors};
+  const choose=(color:string,backgrounds:string[])=>{
+    if(backgrounds.every(bg=>contrastRatio(color,bg)>=4.5))return color;
+    const black=Math.min(...backgrounds.map(bg=>contrastRatio('#000000',bg))),white=Math.min(...backgrounds.map(bg=>contrastRatio('#FFFFFF',bg)));
+    return black>=white?'#000000':'#FFFFFF';
+  };
+  const pageBg=theme.canvas.mode==='gradient'?[theme.canvas.color,theme.canvas.gradientTo]:[theme.canvas.color];
+  c.heading=choose(c.heading,pageBg);c.body=choose(c.body,pageBg);c.pageText=choose(c.pageText,pageBg);c.muted=choose(c.muted,pageBg);c.link=choose(c.link,pageBg);
+  const pairs:Array<[keyof typeof c,keyof typeof c,keyof typeof c]>=[
+    ['buttonText','button','buttonHover'],['buttonSecondaryText','buttonSecondary','buttonSecondaryHover'],['buttonMenuText','buttonMenu','buttonMenuHover'],
+    ['buttonSignInText','buttonSignIn','buttonSignInHover'],['buttonLogoutText','buttonLogout','buttonLogoutHover'],['buttonDeleteText','buttonDelete','buttonDeleteHover'],
+    ['buttonSuccessText','buttonSuccess','buttonSuccessHover'],['buttonWarningText','buttonWarning','buttonWarningHover'],['buttonDangerText','buttonDanger','buttonDangerHover'],['buttonInfoText','buttonInfo','buttonInfoHover']
+  ];
+  pairs.forEach(([text,bg,hover])=>{c[text]=choose(c[text],[c[bg],c[hover]]);});
+  c.inputText=choose(c.inputText,[c.input]);c.inputPlaceholder=choose(c.inputPlaceholder,[c.input]);c.tableText=choose(c.tableText,[c.table,c.tableAlt]);
+  c.navigationText=choose(c.navigationText,[c.navigation]);c.navigationActiveText=choose(c.navigationActiveText,[c.navigationActive]);c.overlayText=choose(c.overlayText,[c.overlay]);
+  const surfaces=theme.surfaces.map(surface=>({...surface,textColor:choose(surface.textColor,[surface.background])})) as ThemeConfig['surfaces'];
+  return {...theme,colors:c,surfaces};
+}
+export function applyThemeCategoryColorAdjustment(theme:ThemeConfig,adjustments=theme.categoryAdjustments):ThemeConfig {
+  const id=getThemeCategoryId(theme),adjustment=id?adjustments?.[id]:undefined;if(!adjustment)return theme;
+  let result=theme;
+  colorEntries(theme).forEach(([path,color])=>{const shift=adjustment[path];if(shift){const [h,s,l]=hsl(color);result=setThemeColorPath(result,path,fromHsl(h+shift.hue,s+shift.saturation,l+shift.lightness));}});
+  return ensureCategoryTextContrast(result);
+}
+
 export const THEME_SCOPES: Array<{id:ThemeScopeId;label:string}> = [
   {id:'public',label:'Public Website'},{id:'admin',label:'Admin'},{id:'accounting',label:'Accounting'},
   {id:'salesRep',label:'Sales Rep'},{id:'salesHead',label:'Sales Head'},{id:'customer',label:'Customer'},
@@ -307,7 +406,8 @@ export function normalizeThemeConfig(value:unknown):ThemeConfig {
     return {
       ...approvedPreset,
       presetLibrary:source.presetLibrary&&typeof source.presetLibrary==='object'?source.presetLibrary:{},
-      scopeOverrides:source.scopeOverrides&&typeof source.scopeOverrides==='object'?source.scopeOverrides:{}
+      scopeOverrides:source.scopeOverrides&&typeof source.scopeOverrides==='object'?source.scopeOverrides:{},
+      categoryAdjustments:source.categoryAdjustments&&typeof source.categoryAdjustments==='object'?source.categoryAdjustments:{}
     };
   }
   const upgraded=upgradeLegacy(source);
@@ -317,7 +417,8 @@ export function normalizeThemeConfig(value:unknown):ThemeConfig {
     return {
       ...approvedPreset,
       presetLibrary:normalized.presetLibrary||{},
-      scopeOverrides:normalized.scopeOverrides||{}
+      scopeOverrides:normalized.scopeOverrides||{},
+      categoryAdjustments:normalized.categoryAdjustments||{}
     };
   }
   return normalized;

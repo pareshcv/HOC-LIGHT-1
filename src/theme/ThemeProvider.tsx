@@ -1,6 +1,6 @@
 import React, { createContext, ReactNode, useContext, useLayoutEffect, useMemo, useState, useEffect } from 'react';
 import { useCatalogue } from '../context/CatalogueContext';
-import { DEFAULT_THEME_CONFIG, ensureTextContrast, getThemeSemanticTokens, normalizeThemeConfig, resolveThemeScope, surfaceTextColor, themeLinkColor, normalizeThemeSurfaces, ThemeConfig, ThemeScopeId, ThemeSemanticColor, THEME_PRESETS } from './themeConfig';
+import { DEFAULT_THEME_CONFIG, applyThemeCategoryColorAdjustment, ensureTextContrast, getThemeSemanticTokens, normalizeThemeConfig, resolveThemeScope, surfaceTextColor, themeLinkColor, normalizeThemeSurfaces, ThemeConfig, ThemeScopeId, ThemeSemanticColor, THEME_PRESETS } from './themeConfig';
 
 interface ThemeContextValue {
   activeTheme: ThemeConfig;
@@ -130,6 +130,7 @@ function lightenLiquidGlassTheme(theme: ThemeConfig): ThemeConfig {
 }
 
 export function cssThemeValues(theme: ThemeConfig): Record<string, string> {
+  theme = applyThemeCategoryColorAdjustment(theme);
   theme = lightenLiquidGlassTheme(theme);
   const canvas = theme.canvas.mode === 'gradient'
     ? `linear-gradient(${theme.canvas.angle}deg, ${theme.canvas.color}, ${theme.canvas.gradientTo})`
