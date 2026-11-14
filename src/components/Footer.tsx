@@ -159,11 +159,11 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
         </div>
 
         {/* 3 Quick Mobile Contact Action Tiles (3 Column Grid) */}
-        <div className="grid grid-cols-3 gap-1.5 sm:gap-2 text-left">
+        <div data-dark-jewel-contact-actions="true" className="grid grid-cols-3 gap-1.5 sm:gap-2 text-left">
           {/* Call Button */}
           <a
             href={`tel:${settings.phone.replace(/[^0-9+]/g, '')}`}
-            data-theme-surface-level="2" className="p-2 rounded-xl flex items-center gap-1.5 transition-all"
+            data-theme-surface-level="2" data-dark-jewel-contact-action="true" className="p-2 rounded-xl flex items-center gap-1.5 transition-all"
           >
             <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg border flex items-center justify-center shrink-0 text-[var(--theme-accent)]">
               <Phone className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
@@ -181,7 +181,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
             href={`https://wa.me/${settings.whatsappNumber.replace(/[^0-9]/g, '')}`}
             target="_blank"
             rel="noopener noreferrer"
-            data-theme-surface-level="2" className="p-2 rounded-xl flex items-center gap-1.5 transition-all"
+            data-theme-surface-level="2" data-dark-jewel-contact-action="true" className="p-2 rounded-xl flex items-center gap-1.5 transition-all"
           >
             <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg border flex items-center justify-center shrink-0 text-[var(--theme-accent)]">
               <MessageSquare className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
@@ -197,7 +197,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
           {/* Email Inquiry */}
           <a
             href={`mailto:${settings.email}`}
-            data-theme-surface-level="2" className="p-2 rounded-xl flex flex-col items-start gap-1 transition-all"
+            data-theme-surface-level="2" data-dark-jewel-contact-action="true" className="p-2 rounded-xl flex flex-col items-start gap-1 transition-all"
           >
             <div className="flex items-center gap-1.5 min-w-0">
               <div className="w-6 h-6 rounded-lg border flex items-center justify-center shrink-0 text-[var(--theme-accent)]">
@@ -350,7 +350,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
                 window.location.hash = 'privacy';
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="text-[var(--theme-link)] hover:underline transition-colors cursor-pointer font-medium"
+              data-dark-jewel-footer-link="true" className="text-[var(--theme-link)] hover:underline transition-colors cursor-pointer font-medium"
             >
               Privacy Policy
             </button>
@@ -361,7 +361,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
                 window.location.hash = 'terms';
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="text-[var(--theme-link)] hover:underline transition-colors cursor-pointer font-medium"
+              data-dark-jewel-footer-link="true" className="text-[var(--theme-link)] hover:underline transition-colors cursor-pointer font-medium"
             >
               Terms & Conditions
             </button>
