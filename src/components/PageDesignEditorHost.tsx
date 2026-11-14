@@ -119,27 +119,73 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
     };
   }, []);
 
+  const originalStyles = useRef(new WeakMap<HTMLElement, Map<string, { value: string; priority: string }>>());
+  const originalTexts = useRef(new WeakMap<HTMLElement, string>());
+  const appliedProperties = useRef(new Map<HTMLElement, Set<string>>());
+  const appliedText = useRef(new Set<HTMLElement>());
+
   const applyDesign = useCallback((doc: DesignDocument, editing: boolean) => {
     const root = document.getElementById('root');
     if (!root) return;
+    const nextApplied = new Map<HTMLElement, Set<string>>();
+    const nextText = new Set<HTMLElement>();
+    const rememberStyle = (element: HTMLElement, key: string) => {
+      let originals = originalStyles.current.get(element);
+      if (!originals) {
+        originals = new Map();
+        originalStyles.current.set(element, originals);
+      }
+      if (!originals.has(key)) originals.set(key, { value: element.style.getPropertyValue(key), priority: element.style.getPropertyPriority(key) });
+      return originals;
+    };
+    const restoreStyle = (element: HTMLElement, key: string) => {
+      const originals = originalStyles.current.get(element);
+      const original = originals?.get(key);
+      if (original?.value) element.style.setProperty(key, original.value, original.priority);
+      else element.style.removeProperty(key);
+      originals?.delete(key);
+    };
+
     for (const patch of doc.patches) {
       let element: HTMLElement | null = null;
       try { element = document.querySelector<HTMLElement>(patch.selector); } catch { continue; }
       if (!element || !root.contains(element) || element.closest('[data-page-design-editor="true"]')) continue;
-      for (const key of STYLE_KEYS) {
-        if (!Object.prototype.hasOwnProperty.call(patch.styles || {}, key)) continue;
-        const value = patch.styles[key];
-        if (typeof value === 'string' && value) element.style.setProperty(key, value, 'important');
-        else element.style.removeProperty(key);
+      const active = new Set<string>();
+      for (const [key, value] of Object.entries(patch.styles || {})) {
+        if (!STYLE_KEYS.includes(key as StyleKey)) continue;
+        if (typeof value === 'string' && value) {
+          rememberStyle(element, key);
+          element.style.setProperty(key, value, 'important');
+          active.add(key);
+        } else {
+          restoreStyle(element, key);
+        }
       }
-      if (typeof patch.text === 'string' && element.children.length === 0 && element.textContent !== patch.text) {
-        element.textContent = patch.text;
+      if (!editing && patch.hidden) {
+        rememberStyle(element, 'display');
+        element.style.setProperty('display', 'none', 'important');
+        active.add('display');
       }
-      if (!editing && patch.hidden) element.style.setProperty('display', 'none', 'important');
-      else if (element.style.getPropertyValue('display') === 'none' && element.style.getPropertyPriority('display') === 'important') {
-        element.style.removeProperty('display');
+      if (active.size) nextApplied.set(element, active);
+      if (typeof patch.text === 'string' && element.children.length === 0) {
+        if (!originalTexts.current.has(element)) originalTexts.current.set(element, element.textContent || '');
+        if (element.textContent !== patch.text) element.textContent = patch.text;
+        nextText.add(element);
       }
     }
+
+    for (const [element, keys] of appliedProperties.current) {
+      const next = nextApplied.get(element);
+      for (const key of keys) if (!next?.has(key)) restoreStyle(element, key);
+    }
+    for (const element of appliedText.current) {
+      if (nextText.has(element)) continue;
+      const original = originalTexts.current.get(element);
+      if (original !== undefined && element.children.length === 0) element.textContent = original;
+      originalTexts.current.delete(element);
+    }
+    appliedProperties.current = nextApplied;
+    appliedText.current = nextText;
   }, []);
 
   useEffect(() => {
