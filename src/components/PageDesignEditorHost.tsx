@@ -100,16 +100,22 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
     }
     const onToggle = () => setIsOpen(value => !value);
     const onEdit = () => { setIsOpen(true); setIsEditing(true); };
-    const onReturn = () => { setIsOpen(false); setIsEditing(false); };\n    const onPageKey = (event: Event) => { const key = (event as CustomEvent<string>).detail; if (typeof key === 'string' && /^[a-z0-9-]{1,100}$/.test(key)) setPageKey(key); };\n    const onReturnToStudio = () => { setIsOpen(false); setIsEditing(false); setSelected(null); };
+    const onReturn = () => { setIsOpen(false); setIsEditing(false); };
+    const onPageKey = (event: Event) => { const key = (event as CustomEvent<string>).detail; if (typeof key === 'string' && /^[a-z0-9-]{1,100}$/.test(key)) setPageKey(key); };
+    const onReturnToStudio = () => { setIsOpen(false); setIsEditing(false); setSelected(null); };
     window.addEventListener('hoc:toggle-page-design-editor', onToggle);
     window.addEventListener('hoc:open-page-design-editor', onEdit);
-    window.addEventListener('hoc:close-page-design-editor', onReturn);\n    window.addEventListener('hoc:page-design-key', onPageKey);\n    window.addEventListener('hoc:design-return-studio', onReturnToStudio);
+    window.addEventListener('hoc:close-page-design-editor', onReturn);
+    window.addEventListener('hoc:page-design-key', onPageKey);
+    window.addEventListener('hoc:design-return-studio', onReturnToStudio);
     return () => {
       observer.disconnect();
       headerObserver?.disconnect();
       window.removeEventListener('hoc:toggle-page-design-editor', onToggle);
       window.removeEventListener('hoc:open-page-design-editor', onEdit);
-      window.removeEventListener('hoc:close-page-design-editor', onReturn);\n      window.removeEventListener('hoc:page-design-key', onPageKey);\n      window.removeEventListener('hoc:design-return-studio', onReturnToStudio);
+      window.removeEventListener('hoc:close-page-design-editor', onReturn);
+      window.removeEventListener('hoc:page-design-key', onPageKey);
+      window.removeEventListener('hoc:design-return-studio', onReturnToStudio);
     };
   }, []);
 
