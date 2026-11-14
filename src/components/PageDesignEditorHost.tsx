@@ -61,7 +61,7 @@ function editorHeaders(token: string): HeadersInit {
 }
 
 function triggerDesignEditor() {
-  window.dispatchEvent(new CustomEvent('hoc:toggle-page-design-editor'));
+  window.dispatchEvent(new CustomEvent('hoc:open-page-design-editor'));
 }
 
 export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -100,16 +100,16 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
     }
     const onToggle = () => setIsOpen(value => !value);
     const onEdit = () => { setIsOpen(true); setIsEditing(true); };
-    const onReturn = () => { setIsOpen(false); setIsEditing(false); };
+    const onReturn = () => { setIsOpen(false); setIsEditing(false); };\n    const onPageKey = (event: Event) => { const key = (event as CustomEvent<string>).detail; if (typeof key === 'string' && /^[a-z0-9-]{1,100}$/.test(key)) setPageKey(key); };\n    const onReturnToStudio = () => { setIsOpen(false); setIsEditing(false); setSelected(null); };
     window.addEventListener('hoc:toggle-page-design-editor', onToggle);
     window.addEventListener('hoc:open-page-design-editor', onEdit);
-    window.addEventListener('hoc:close-page-design-editor', onReturn);
+    window.addEventListener('hoc:close-page-design-editor', onReturn);\n    window.addEventListener('hoc:page-design-key', onPageKey);\n    window.addEventListener('hoc:design-return-studio', onReturnToStudio);
     return () => {
       observer.disconnect();
       headerObserver?.disconnect();
       window.removeEventListener('hoc:toggle-page-design-editor', onToggle);
       window.removeEventListener('hoc:open-page-design-editor', onEdit);
-      window.removeEventListener('hoc:close-page-design-editor', onReturn);
+      window.removeEventListener('hoc:close-page-design-editor', onReturn);\n      window.removeEventListener('hoc:page-design-key', onPageKey);\n      window.removeEventListener('hoc:design-return-studio', onReturnToStudio);
     };
   }, []);
 
@@ -188,14 +188,14 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
     if (!root) return;
     const observer = new MutationObserver(() => {
       window.clearTimeout(mutationTimer.current);
-      mutationTimer.current = window.setTimeout(() => applyDesign(designs, isEditing), 40);
+      mutationTimer.current = window.setTimeout(() => applyDesign(isOpen ? draft : designs, isEditing), 40);
     });
     observer.observe(root, { childList: true, subtree: true });
     return () => {
       observer.disconnect();
       window.clearTimeout(mutationTimer.current);
     };
-  }, [designs, isEditing, isMainAdmin, applyDesign, pageKey]);
+  }, [designs, draft, isOpen, isEditing, isMainAdmin, applyDesign, pageKey]);
 
   useEffect(() => {
     if (!isMainAdmin || !isEditing) {
