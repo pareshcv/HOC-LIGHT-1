@@ -493,7 +493,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                 href={repWhatsAppUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs rounded-xl shadow-lg shadow-emerald-500/30 flex items-center gap-2 transition-all hover:scale-105 active:scale-95"
+                data-theme-button="whatsapp" className="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs rounded-xl shadow-lg shadow-emerald-500/30 flex items-center gap-2 transition-all hover:scale-105 active:scale-95"
               >
                 <MessageSquare className="w-4 h-4 fill-white" />
                 <span>Chat on WhatsApp</span>
@@ -502,7 +502,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
 
               <a
                 href={`tel:+91${currentUser.referenceId}`}
-                className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs rounded-xl border border-slate-600 flex items-center gap-2 transition-colors"
+                data-theme-button="call" className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs rounded-xl border border-slate-600 flex items-center gap-2 transition-colors"
               >
                 <Phone className="w-4 h-4 text-amber-400" />
                 <span>Call Representative</span>
