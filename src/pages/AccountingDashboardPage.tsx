@@ -1301,7 +1301,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               </div>
             </div>
 
-            <div className="px-2 sm:px-3 pt-1">
+            <div data-accounting-stage-cards="true" className="px-2 sm:px-3 pt-1">
               <PipelineDistributionCards
                 accountingStageStyle
                 title="Accounting Pipeline Stages"
