@@ -268,10 +268,9 @@ function applyExplicitThemeScopes(root: HTMLElement, theme: ThemeConfig) {
   root.querySelectorAll<HTMLElement>('[data-theme-scope]').forEach(element => {
     const scope = element.dataset.themeScope;
     if (!scope) return;
-    // Admin uses the centrally selected site theme; discard legacy per-device Admin presets.
-    const scopedTheme = theme;
-    element.dataset.themePreset = scopedTheme.basePresetId || scopedTheme.presetId;
-    applyValues(element, cssThemeValues(scopedTheme));
+    // Every role uses the same centrally selected theme; scope controls which dashboard is styled, not its palette.
+    element.dataset.themePreset = theme.basePresetId || theme.presetId;
+    applyValues(element, cssThemeValues(theme));
   });
 }
 
