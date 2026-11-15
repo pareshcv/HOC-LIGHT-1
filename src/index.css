@@ -8823,7 +8823,10 @@ html[data-theme-preset] body #root [data-theme-dropdown-shell="true"] > select {
   appearance: none !important;
   -webkit-appearance: none !important;
   background-color: transparent !important;
-  background-image: none !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2364758b' stroke-width='2'%3E%3Cpath d='m5 7 5 5 5-5'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 0.2rem center !important;
+  background-size: 0.8rem 0.8rem !important;
   border: 0 !important;
   border-radius: 0 !important;
   box-shadow: none !important;
