@@ -12859,9 +12859,14 @@ const oldName = order.responsibleMemberName || 'unassigned';
           order.masterOrderId,
           order.orderNumber,
           order.shopName,
+          order.customerShopName,
           order.customerName,
+          order.clientName,
           ...(order.items || []).flatMap((item: any) => [
             item.modelNumber,
+            item.modelName,
+            item.model,
+            item.sku,
             item.productName,
             item.description,
             item.itemType
@@ -12875,11 +12880,16 @@ const oldName = order.responsibleMemberName || 'unassigned';
         const logText = [
           log.user, log.userName, log.role, log.action, log.details,
           log.ip, log.ipAddress, log.orderId, log.orderNumber,
-          log.masterOrderId, log.itemModel, log.modelNumber
+          log.masterOrderId, log.itemModel, log.modelNumber,
+          log.entity, log.entityId, log.target, log.targetId
         ].map((value: any) => String(value || '')).join(' ').toLowerCase();
         if (logText.includes(query)) return true;
-        const detailText = String(log.details || '');
-        return Array.from(matchingOrderIds).some(orderId => detailText.includes(orderId));
+        const detailText = String(log.details || '').toLowerCase();
+        const linkedOrderId = String(log.entityId || log.targetId || log.orderId || log.masterOrderId || '').toLowerCase();
+        return Array.from(matchingOrderIds).some(orderId => {
+          const normalizedOrderId = orderId.toLowerCase();
+          return detailText.includes(normalizedOrderId) || linkedOrderId === normalizedOrderId;
+        });
       });
     }
     const limit = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
