@@ -333,13 +333,29 @@ export const CrmManagementTab: React.FC = () => {
     const containers = Array.from(document.querySelectorAll<HTMLElement>(
       '[data-theme-crm-order-tabs], [data-theme-crm-order-filters], [data-audit-log-filters]'
     ));
-    const gestures = new WeakMap<HTMLElement, { x: number; y: number; scrollLeft: number; dragging: boolean }>();
+    type HorizontalGesture = { x: number; y: number; scrollLeft: number; dragging: boolean; lastX: number; lastAt: number; velocityX: number };
+    const gestures = new WeakMap<HTMLElement, HorizontalGesture>();
     let suppressClickUntil = 0;
+
+    const glide = (container: HTMLElement, velocityX: number) => {
+      if (Math.abs(velocityX) < 0.04) return;
+      let previous = performance.now();
+      const tick = (now: number) => {
+        const elapsed = Math.min(now - previous, 32);
+        previous = now;
+        container.scrollLeft += velocityX * elapsed;
+        velocityX *= Math.pow(0.92, elapsed / 16);
+        if (Math.abs(velocityX) > 0.015 && container.scrollLeft > 0 && container.scrollLeft < container.scrollWidth - container.clientWidth) {
+          requestAnimationFrame(tick);
+        }
+      };
+      requestAnimationFrame(tick);
+    };
 
     const onTouchStart = (container: HTMLElement) => (event: TouchEvent) => {
       if (event.touches.length !== 1) return;
       const touch = event.touches[0];
-      gestures.set(container, { x: touch.clientX, y: touch.clientY, scrollLeft: container.scrollLeft, dragging: false });
+      gestures.set(container, { x: touch.clientX, y: touch.clientY, scrollLeft: container.scrollLeft, dragging: false, lastX: touch.clientX, lastAt: performance.now(), velocityX: 0 });
     };
     const onTouchMove = (container: HTMLElement) => (event: TouchEvent) => {
       const gesture = gestures.get(container);
@@ -350,15 +366,24 @@ export const CrmManagementTab: React.FC = () => {
       if (!gesture.dragging && (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(dy))) return;
       gesture.dragging = true;
       if (event.cancelable) event.preventDefault();
-      container.scrollLeft = gesture.scrollLeft - dx;
+      const now = performance.now();
+      const elapsed = Math.max(1, now - gesture.lastAt);
+      gesture.velocityX = (gesture.lastX - touch.clientX) / elapsed * 1.3;
+      gesture.lastX = touch.clientX;
+      gesture.lastAt = now;
+      container.scrollLeft = gesture.scrollLeft - dx * 1.3;
     };
     const onTouchEnd = (container: HTMLElement) => () => {
-      if (gestures.get(container)?.dragging) suppressClickUntil = Date.now() + 450;
+      const gesture = gestures.get(container);
+      if (gesture?.dragging) {
+        suppressClickUntil = Date.now() + 450;
+        glide(container, gesture.velocityX);
+      }
       gestures.delete(container);
     };
     const onPointerDown = (container: HTMLElement) => (event: PointerEvent) => {
       if (event.pointerType !== 'mouse' || event.button !== 0) return;
-      gestures.set(container, { x: event.clientX, y: event.clientY, scrollLeft: container.scrollLeft, dragging: false });
+      gestures.set(container, { x: event.clientX, y: event.clientY, scrollLeft: container.scrollLeft, dragging: false, lastX: event.clientX, lastAt: performance.now(), velocityX: 0 });
     };
     const onPointerMove = (container: HTMLElement) => (event: PointerEvent) => {
       const gesture = gestures.get(container);
@@ -368,10 +393,19 @@ export const CrmManagementTab: React.FC = () => {
       if (!gesture.dragging && (Math.abs(dx) < 6 || Math.abs(dx) <= Math.abs(dy))) return;
       gesture.dragging = true;
       event.preventDefault();
-      container.scrollLeft = gesture.scrollLeft - dx;
+      const now = performance.now();
+      const elapsed = Math.max(1, now - gesture.lastAt);
+      gesture.velocityX = (gesture.lastX - event.clientX) / elapsed * 1.3;
+      gesture.lastX = event.clientX;
+      gesture.lastAt = now;
+      container.scrollLeft = gesture.scrollLeft - dx * 1.3;
     };
     const onPointerEnd = (container: HTMLElement) => () => {
-      if (gestures.get(container)?.dragging) suppressClickUntil = Date.now() + 350;
+      const gesture = gestures.get(container);
+      if (gesture?.dragging) {
+        suppressClickUntil = Date.now() + 350;
+        glide(container, gesture.velocityX);
+      }
       gestures.delete(container);
     };
     const onClickCapture = (event: MouseEvent) => {

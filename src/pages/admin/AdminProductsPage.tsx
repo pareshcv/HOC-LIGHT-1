@@ -786,7 +786,9 @@ roup relative block"
 
                       <button
                         onClick={() => handleDelete(product.id, product.modelNumber)}
-                        className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-900 transition-colors"
+                        data-theme-danger-action="true"
+                        aria-label={`Delete product ${product.modelNumber}`}
+                        className="p-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white transition-colors"
                         title="Delete Product"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
