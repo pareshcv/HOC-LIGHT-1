@@ -266,7 +266,7 @@ function applyValues(element: HTMLElement, values: Record<string, string>) {
 
 function applyExplicitThemeScopes(root: HTMLElement, theme: ThemeConfig) {
   root.querySelectorAll<HTMLElement>('[data-theme-scope]').forEach(element => {
-    const scope = element.dataset.themeScope as ThemeScopeId | undefined;
+    const scope = element.dataset.themeScope;
     if (!scope) return;
     // Admin uses the centrally selected site theme; discard legacy per-device Admin presets.
     const scopedTheme = theme;
