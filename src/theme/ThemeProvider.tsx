@@ -1,6 +1,6 @@
-import React, { createContext, ReactNode, useContext, useLayoutEffect, useMemo, useState } from 'react';
+import React, { createContext, ReactNode, useContext, useLayoutEffect, useMemo, useState, useEffect } from 'react';
 import { useCatalogue } from '../context/CatalogueContext';
-import { DEFAULT_THEME_CONFIG, applyThemeCategoryColorAdjustment, ensureTextContrast, getThemeSemanticTokens, normalizeThemeConfig, surfaceTextColor, themeLinkColor, normalizeThemeSurfaces, ThemeConfig, ThemeSemanticColor } from './themeConfig';
+import { DEFAULT_THEME_CONFIG, applyThemeCategoryColorAdjustment, ensureTextContrast, getThemeSemanticTokens, normalizeThemeConfig, resolveThemeScope, surfaceTextColor, themeLinkColor, normalizeThemeSurfaces, ThemeConfig, ThemeScopeId, ThemeSemanticColor } from './themeConfig';
 
 interface ThemeContextValue {
   activeTheme: ThemeConfig;
@@ -265,20 +265,26 @@ function applyValues(element: HTMLElement, values: Record<string, string>) {
   Object.entries(values).forEach(([key, value]) => element.style.setProperty(key, value));
 }
 
-function applyExplicitThemeScopes(root: HTMLElement, theme: ThemeConfig) {
+function applyExplicitThemeScopes(root: HTMLElement, theme: ThemeConfig, dashboardPresets: Partial<Record<ThemeScopeId,string>>) {
   root.querySelectorAll<HTMLElement>('[data-theme-scope]').forEach(element => {
     const scope = element.dataset.themeScope;
     if (!scope) return;
-    // Every role uses the same centrally selected theme; scope controls which dashboard is styled, not its palette.
-    element.dataset.themePreset = theme.basePresetId || theme.presetId;
-    applyValues(element, cssThemeValues(theme));
+    // Local role presets are retired; this resolver now receives no per-role override.
+    const scopedTheme = scope === 'admin' ? theme : resolveThemeScope(theme, scope, dashboardPresets[scope]);
+    element.dataset.themePreset = scopedTheme.basePresetId || scopedTheme.presetId;
+    applyValues(element, cssThemeValues(scopedTheme));
   });
 }
 
 export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { settings, settingsLoaded, settingsRemoteLoaded } = useCatalogue();
   const [preview, setPreview] = useState<ThemeConfig | null>(null);
-  const activeTheme = useMemo(() => settingsRemoteLoaded ? normalizeThemeConfig(settings.themeConfig || DEFAULT_THEME_CONFIG) : DEFAULT_THEME_CONFIG, [settings.themeConfig, settingsRemoteLoaded]);
+  const [dashboardPresets, setDashboardPresets] = useState<Partial<Record<ThemeScopeId,string>>>({});
+  useEffect(() => { try { localStorage.removeItem('hoc-dashboard-theme-presets'); } catch {} }, []);
+  const activeTheme = useMemo(() => {
+    const normalized = settingsRemoteLoaded ? normalizeThemeConfig(settings.themeConfig || DEFAULT_THEME_CONFIG) : DEFAULT_THEME_CONFIG;
+    return { ...normalized, scopeOverrides: {} };
+  }, [settings.themeConfig, settingsRemoteLoaded]);
   const resolvedTheme = preview || activeTheme;
 
   useLayoutEffect(() => {
@@ -291,7 +297,7 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     html.dataset.themePreset = resolvedTheme.basePresetId || resolvedTheme.presetId;
     html.dataset.themeVersion = String(resolvedTheme.version);
     const appRoot = document.getElementById('root');
-    if (appRoot instanceof HTMLElement) applyExplicitThemeScopes(appRoot, resolvedTheme);
+    if (appRoot instanceof HTMLElement) applyExplicitThemeScopes(appRoot, resolvedTheme, dashboardPresets);
     html.dataset.themeReady = 'true';
     let scheduled = false;
     const observer = appRoot && typeof MutationObserver !== 'undefined' ? new MutationObserver(() => {
@@ -299,18 +305,18 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       scheduled = true;
       requestAnimationFrame(() => {
         scheduled = false;
-        if (appRoot.isConnected) applyExplicitThemeScopes(appRoot, resolvedTheme);
+        if (appRoot.isConnected) applyExplicitThemeScopes(appRoot, resolvedTheme, dashboardPresets);
       });
     }) : null;
     if (appRoot) observer?.observe(appRoot, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-theme-scope'] });
     return () => observer?.disconnect();
-  }, [resolvedTheme, settingsLoaded, settingsRemoteLoaded]);
+  }, [resolvedTheme, settingsLoaded, settingsRemoteLoaded, dashboardPresets]);
 
   const value = useMemo<ThemeContextValue>(() => ({
     activeTheme,
     previewTheme: theme => setPreview(theme ? normalizeThemeConfig(theme) : null),
     clearPreview: () => setPreview(null),
-    clearDashboardPresets: () => { try { localStorage.removeItem('hoc-dashboard-theme-presets'); } catch {} },
+    clearDashboardPresets:()=>setDashboardPresets({}),
   }), [activeTheme]);
 
   if (!settingsLoaded || !settingsRemoteLoaded) return null;
