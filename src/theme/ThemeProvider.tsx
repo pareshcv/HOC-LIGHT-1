@@ -6,6 +6,7 @@ interface ThemeContextValue {
   activeTheme: ThemeConfig;
   previewTheme: (theme: ThemeConfig | null) => void;
   clearPreview: () => void;
+  clearDashboardPresets: () => void;
 }
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
@@ -309,6 +310,7 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     activeTheme,
     previewTheme: theme => setPreview(theme ? normalizeThemeConfig(theme) : null),
     clearPreview: () => setPreview(null),
+    clearDashboardPresets: () => { try { localStorage.removeItem('hoc-dashboard-theme-presets'); } catch {} },
   }), [activeTheme]);
 
   if (!settingsLoaded || !settingsRemoteLoaded) return null;
