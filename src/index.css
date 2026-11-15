@@ -7399,6 +7399,25 @@ html[data-theme-preset] #root :is( #operational-dashboard-layout) aside[data-the
   color: inherit !important;
   -webkit-text-fill-color: inherit !important;
 }
+
+#root :is(#operational-dashboard-layout, #sales-rep-dashboard-main) aside[data-theme-navigation] .operational-nav-badge {
+  background: color-mix(in srgb, var(--theme-navigation-text, #f8fafc) 18%, var(--theme-navigation, #182433)) !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #f8fafc) !important;
+}
+#root :is(#operational-dashboard-layout, #sales-rep-dashboard-main) aside[data-theme-navigation] .operational-nav-item-active .operational-nav-badge {
+  background: color-mix(in srgb, var(--theme-button-menu, #2563eb) 72%, #000 28%) !important;
+  color: var(--theme-button-menu-text, #fff) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, #fff) !important;
+}
+#root :is(#operational-dashboard-layout, #sales-rep-dashboard-main) aside[data-theme-navigation] [data-vista-profile-card="true"] [class*="text-amber-"] {
+  color: var(--theme-accent, #c6a45a) !important;
+  -webkit-text-fill-color: var(--theme-accent, #c6a45a) !important;
+}
+#root :is(#operational-dashboard-layout, #sales-rep-dashboard-main) aside[data-theme-navigation] [data-vista-profile-card="true"] [class*="bg-amber-"] {
+  background: color-mix(in srgb, var(--theme-accent, #c6a45a) 22%, transparent) !important;
+  border-color: color-mix(in srgb, var(--theme-accent, #c6a45a) 42%, transparent) !important;
+}
 #root :is(#operational-dashboard-layout, #sales-rep-dashboard-main) aside[data-theme-navigation] [data-vista-profile-card="true"] {
   background: color-mix(in srgb, var(--theme-navigation, #182433) 84%, var(--theme-navigation-text, #f8fafc) 16%) !important;
   color: var(--theme-navigation-text, #f8fafc) !important;
