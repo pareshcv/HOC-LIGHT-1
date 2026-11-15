@@ -224,20 +224,24 @@ export const EnquiryModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-200">
+    <div id="enquiry-modal-backdrop" data-theme-modal-backdrop="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-200">
       <div 
         className="bg-white rounded-2xl shadow-2xl max-w-lg w-full my-auto sm:my-0 overflow-hidden border border-slate-200 animate-in zoom-in-95 duration-200 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
         id="enquiry-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="enquiry-modal-title"
+        data-theme-modal="enquiry"
       >
         {/* Modal Header */}
-        <div className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
+        <div data-theme-dialog-title="true" className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
               <MessageSquare className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-bold text-sm sm:text-base text-white">
+              <h3 id="enquiry-modal-title" className="font-bold text-sm sm:text-base text-white">
                 {currentProduct ? `Enquire for Model ${currentProduct.modelNumber}` : 'B2B Lighting & SKD Enquiry'}
               </h3>
               <p className="text-[11px] text-slate-400">
@@ -256,7 +260,7 @@ export const EnquiryModal: React.FC = () => {
         </div>
 
         {/* Modal Body */}
-        <div className="p-4 sm:p-6 overflow-y-auto space-y-4">
+        <div data-theme-dialog-body="true" className="p-4 sm:p-6 overflow-y-auto space-y-4">
           {submitted ? (
             <div className="text-center py-8 space-y-3">
               <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
