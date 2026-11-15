@@ -263,7 +263,8 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
             <h1 data-theme-foreground="fixed" className="text-lg font-black tracking-tight text-white">Administrator Dashboard</h1>
             <button 
               type="button" 
-              className="p-1 text-slate-300 hover:text-white rounded-lg bg-slate-900 border border-slate-800"
+              data-theme-button="menu"
+              className="p-1 rounded-lg border transition-colors"
               aria-label={expanded ? 'Collapse controls' : 'Expand controls'}
             >
               {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
