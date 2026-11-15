@@ -8564,7 +8564,7 @@ html[data-theme-preset] body #root .crm-scroll-row {
   overflow-y: hidden !important;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
-  touch-action: pan-x;
+  touch-action: pan-x pan-y;
   scrollbar-width: auto;
   scrollbar-color: var(--theme-input-border, #94a3b8) transparent;
 }
