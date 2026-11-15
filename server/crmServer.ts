@@ -12839,8 +12839,6 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const query = String(req.query.q || '').trim().toLowerCase();
     const actionType = String(req.query.actionType || 'ALL').toUpperCase();
     const repId = String(req.query.salesRepId || '').trim().toLowerCase();
-    const orderQuery = String(req.query.order || '').trim().toLowerCase();
-    const itemQuery = String(req.query.item || '').trim().toLowerCase();
     if (actionType !== 'ALL') {
       logs = logs.filter((log: any) => {
         const action = String(log.action || '').toUpperCase();
@@ -12854,16 +12852,36 @@ const oldName = order.responsibleMemberName || 'unassigned';
       const repTokens = rep ? [rep.id, rep.employeeId, rep.mobile, rep.name].map((value: any) => String(value || '').toLowerCase()).filter(Boolean) : [repId];
       logs = logs.filter((log: any) => repTokens.some(token => String(log.actorId || log.salesRepId || '').toLowerCase() === token || String(log.userName || log.user || '').toLowerCase().includes(token)));
     }
-    const searchableOrders = logs;
-    if (orderQuery || itemQuery) {
-      const orderIds = new Set((db.orders || []).filter((order: any) => {
-        const matchesOrder = !orderQuery || [order.id, order.masterOrderId].some((value: any) => String(value || '').toLowerCase().includes(orderQuery));
-        const matchesItem = !itemQuery || (order.items || []).some((item: any) => [item.modelNumber, item.productName, item.description, item.itemType].some((value: any) => String(value || '').toLowerCase().includes(itemQuery)));
-        return matchesOrder && matchesItem;
-      }).flatMap((order: any) => [String(order.id || ''), String(order.masterOrderId || '')]).filter(Boolean));
-      logs = searchableOrders.filter((log: any) => orderIds.size === 0 ? false : Array.from(orderIds).some(id => String(log.details || '').includes(id)));
+    if (query) {
+      const matchingOrderIds = new Set((db.orders || []).filter((order: any) => {
+        const orderText = [
+          order.id,
+          order.masterOrderId,
+          order.orderNumber,
+          order.shopName,
+          order.customerName,
+          ...(order.items || []).flatMap((item: any) => [
+            item.modelNumber,
+            item.productName,
+            item.description,
+            item.itemType
+          ])
+        ].map((value: any) => String(value || '').toLowerCase()).join(' ');
+        return orderText.includes(query);
+      }).flatMap((order: any) => [order.id, order.masterOrderId, order.orderNumber]
+        .map((value: any) => String(value || '').trim())
+        .filter(Boolean)));
+      logs = logs.filter((log: any) => {
+        const logText = [
+          log.user, log.userName, log.role, log.action, log.details,
+          log.ip, log.ipAddress, log.orderId, log.orderNumber,
+          log.masterOrderId, log.itemModel, log.modelNumber
+        ].map((value: any) => String(value || '')).join(' ').toLowerCase();
+        if (logText.includes(query)) return true;
+        const detailText = String(log.details || '');
+        return Array.from(matchingOrderIds).some(orderId => detailText.includes(orderId));
+      });
     }
-    if (query) logs = logs.filter((log: any) => [log.user, log.userName, log.role, log.action, log.details, log.ip, log.ipAddress].join(' ').toLowerCase().includes(query));
     const limit = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
     const rawCursor = Number(req.query.cursor || 0);
     const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
