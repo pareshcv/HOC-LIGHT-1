@@ -8171,17 +8171,7 @@ html[data-theme-ready="true"] #root :is(
 }
 
 
-/* Shared action colors remain identical across themes and dashboards. */
-html[data-theme-ready="true"] #root {
-  --hoc-action-danger: #b42318;
-  --hoc-action-danger-hover: #8f1d16;
-  --hoc-action-danger-text: #ffffff;
-  --hoc-action-success: #16794b;
-  --hoc-action-success-hover: #0e633b;
-  --hoc-action-success-text: #ffffff;
-}
-
-/* Role menu footers inherit the same theme surface as Admin's menu. */
+/* Role menu footer surfaces follow the themed menu rather than a gray slab. */
 html[data-theme-ready="true"] #root :is(
   #operational-dashboard-layout,
   #customer-dashboard-layout,
@@ -8218,91 +8208,11 @@ html[data-theme-ready="true"] #root :is(
   color: inherit !important;
 }
 
-/* Fixed semantic actions: close/cancel/delete/logout are red; WhatsApp/success are green. */
-html[data-theme-ready="true"] #root :is(
-  button[data-theme-button="danger"],
-  button[data-theme-button="close"],
-  button[data-theme-button="cancel"],
-  button[data-theme-button="delete"],
-  button[data-theme-button="logout"],
-  button[data-order-detail-action="cancel"]
-) {
-  background: var(--hoc-action-danger) !important;
-  background-color: var(--hoc-action-danger) !important;
-  color: var(--hoc-action-danger-text) !important;
-  -webkit-text-fill-color: var(--hoc-action-danger-text) !important;
-  border-color: var(--hoc-action-danger-hover) !important;
-}
-html[data-theme-ready="true"] #root :is(
-  button[data-theme-button="danger"],
-  button[data-theme-button="close"],
-  button[data-theme-button="cancel"],
-  button[data-theme-button="delete"],
-  button[data-theme-button="logout"],
-  button[data-order-detail-action="cancel"]
-):is(:hover, :focus-visible) {
-  background: var(--hoc-action-danger-hover) !important;
-  background-color: var(--hoc-action-danger-hover) !important;
-}
-html[data-theme-ready="true"] #root :is(
-  button[data-theme-button="danger"],
-  button[data-theme-button="close"],
-  button[data-theme-button="cancel"],
-  button[data-theme-button="delete"],
-  button[data-theme-button="logout"],
-  button[data-order-detail-action="cancel"]
-) :is(span, svg) {
-  color: var(--hoc-action-danger-text) !important;
-  -webkit-text-fill-color: var(--hoc-action-danger-text) !important;
-}
-html[data-theme-ready="true"] #root :is(button[data-theme-button="whatsapp"], button[data-theme-button="success"]) {
-  background: var(--hoc-action-success) !important;
-  background-color: var(--hoc-action-success) !important;
-  color: var(--hoc-action-success-text) !important;
-  -webkit-text-fill-color: var(--hoc-action-success-text) !important;
-  border-color: var(--hoc-action-success-hover) !important;
-}
-html[data-theme-ready="true"] #root :is(button[data-theme-button="whatsapp"], button[data-theme-button="success"]):is(:hover, :focus-visible) {
-  background: var(--hoc-action-success-hover) !important;
-  background-color: var(--hoc-action-success-hover) !important;
-}
-html[data-theme-ready="true"] #root :is(button[data-theme-button="whatsapp"], button[data-theme-button="success"]) :is(span, svg) {
-  color: var(--hoc-action-success-text) !important;
-  -webkit-text-fill-color: var(--hoc-action-success-text) !important;
-}
-
-/* The expanded close control uses the same fixed red as every other close action. */
-html[data-theme-ready="true"] #root :is(
-  #operational-dashboard-layout,
-  #customer-dashboard-layout,
-  #rep-layout,
-  #sales-rep-dashboard-main,
-  #mounting-pcb-party-dashboard,
-  #sales-head-dashboard
-):not([data-theme-scope="admin"]) [data-shared-header-menu="true"][aria-expanded="true"] {
-  background: var(--hoc-action-danger) !important;
-  background-color: var(--hoc-action-danger) !important;
-  color: var(--hoc-action-danger-text) !important;
-  -webkit-text-fill-color: var(--hoc-action-danger-text) !important;
-  border-color: var(--hoc-action-danger-hover) !important;
-}
-html[data-theme-ready="true"] #root :is(
-  #operational-dashboard-layout,
-  #customer-dashboard-layout,
-  #rep-layout,
-  #sales-rep-dashboard-main,
-  #mounting-pcb-party-dashboard,
-  #sales-head-dashboard
-):not([data-theme-scope="admin"]) [data-shared-header-menu="true"][aria-expanded="true"] svg {
-  color: var(--hoc-action-danger-text) !important;
-}
-
-/* Keep Universal Order Search directly under its sticky role header while scrolling. */
+/* Keep Universal Order Search below the dashboard header while scrolling. */
 html[data-theme-ready="true"] #root [data-universal-search-toolbar] {
   position: sticky !important;
   z-index: 35 !important;
 }
-
 
 /* Universal semantic action palette: Admin and every role/dashboard use these same colors. */
 html[data-theme-ready="true"] #root {
