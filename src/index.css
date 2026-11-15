@@ -7905,3 +7905,189 @@ html[data-theme-ready="true"] #root :is(
   -webkit-text-fill-color: var(--theme-surface-text-3) !important;
   border: 1px solid var(--theme-surface-border-3) !important;
 }
+
+
+/* end universal dashboard chrome parity */
+
+/* Dashboard chrome parity: role dashboards use the same active theme navigation tokens as Admin. */
+html[data-theme-ready="true"] #root :is(
+  #operational-dashboard-layout,
+  #customer-dashboard-layout,
+  #rep-layout,
+  #sales-rep-dashboard-main,
+  #mounting-pcb-party-dashboard,
+  #sales-head-dashboard
+):not([data-theme-scope="admin"]) :is([data-theme-role-header="true"], aside[data-theme-navigation], aside[data-theme-navigation] > div:last-child, aside[data-theme-navigation] [data-theme-navigation]) {
+  background-color: var(--theme-navigation) !important;
+  background-image: var(--theme-navigation-image, none) !important;
+  color: var(--theme-navigation-text) !important;
+  border-color: color-mix(in srgb, var(--theme-navigation-text) 20%, transparent) !important;
+}
+html[data-theme-ready="true"] #root :is(
+  #operational-dashboard-layout,
+  #customer-dashboard-layout,
+  #rep-layout,
+  #sales-rep-dashboard-main,
+  #mounting-pcb-party-dashboard,
+  #sales-head-dashboard
+):not([data-theme-scope="admin"]) aside[data-theme-navigation] .operational-nav-item-inactive {
+  background: transparent !important;
+  background-image: none !important;
+  color: var(--theme-navigation-text) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+html[data-theme-ready="true"] #root :is(
+  #operational-dashboard-layout,
+  #customer-dashboard-layout,
+  #rep-layout,
+  #sales-rep-dashboard-main,
+  #mounting-pcb-party-dashboard,
+  #sales-head-dashboard
+):not([data-theme-scope="admin"]) aside[data-theme-navigation] .operational-nav-item-inactive:hover {
+  background: color-mix(in srgb, var(--theme-navigation-text) 10%, transparent) !important;
+}
+html[data-theme-ready="true"] #root :is(
+  #operational-dashboard-layout,
+  #customer-dashboard-layout,
+  #rep-layout,
+  #sales-rep-dashboard-main,
+  #mounting-pcb-party-dashboard,
+  #sales-head-dashboard
+):not([data-theme-scope="admin"]) [data-theme-role-header="true"] :is(span, h1, h2, h3, p) {
+  color: var(--theme-navigation-text) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text) !important;
+}
+html[data-theme-ready="true"] #root :is(
+  #operational-dashboard-layout,
+  #customer-dashboard-layout,
+  #rep-layout,
+  #sales-rep-dashboard-main,
+  #mounting-pcb-party-dashboard,
+  #sales-head-dashboard
+):not([data-theme-scope="admin"]) [data-shared-header-menu="true"] {
+  width: 40px !important;
+  min-width: 40px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+  border: 1px solid color-mix(in srgb, var(--theme-navigation-text) 22%, transparent) !important;
+  border-radius: 0.75rem !important;
+  background: color-mix(in srgb, var(--theme-navigation-text) 10%, transparent) !important;
+  color: var(--theme-navigation-text) !important;
+  box-shadow: var(--theme-surface-shadow-2) !important;
+}
+html[data-theme-ready="true"] #root :is(
+  #operational-dashboard-layout,
+  #customer-dashboard-layout,
+  #rep-layout,
+  #sales-rep-dashboard-main,
+  #mounting-pcb-party-dashboard,
+  #sales-head-dashboard
+):not([data-theme-scope="admin"]) [data-shared-header-menu="true"][aria-expanded="true"] {
+  background: #dc2626 !important;
+  border-color: #b91c1c !important;
+  color: #fff !important;
+}
+html[data-theme-ready="true"] #root :is(
+  #operational-dashboard-layout,
+  #customer-dashboard-layout,
+  #rep-layout,
+  #sales-rep-dashboard-main,
+  #mounting-pcb-party-dashboard,
+  #sales-head-dashboard
+):not([data-theme-scope="admin"]) [data-vista-live-site-link="true"] {
+  background: color-mix(in srgb, var(--theme-navigation-text) 12%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--theme-navigation-text) 24%, transparent) !important;
+  color: var(--theme-navigation-text) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text) !important;
+}
+html[data-theme-ready="true"] #root :is(
+  #operational-dashboard-layout,
+  #customer-dashboard-layout,
+  #rep-layout,
+  #sales-rep-dashboard-main,
+  #mounting-pcb-party-dashboard,
+  #sales-head-dashboard
+):not([data-theme-scope="admin"]) [data-vista-live-site-link="true"] :is(span, svg) {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+
+/* Fixed status and communication semantics remain green/red across every preset. */
+html[data-theme-ready="true"] #root [data-theme-foreground="fixed"][title^="Status: active"] {
+  background-color: #16834a !important;
+  border-color: #fff !important;
+}
+html[data-theme-ready="true"] #root [data-theme-foreground="fixed"][title^="Status: inactive"] {
+  background-color: #c62828 !important;
+  border-color: #fff !important;
+}
+html[data-theme-preset] #root #enquiry-modal [data-theme-dialog-title="true"] {
+  background: var(--theme-navigation) !important;
+  background-image: none !important;
+  color: var(--theme-navigation-text) !important;
+  border-color: color-mix(in srgb, var(--theme-navigation-text) 20%, transparent) !important;
+}
+html[data-theme-preset] #root #enquiry-modal [data-theme-dialog-title="true"] :is(h1, h2, h3, p, span, svg) {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+html[data-theme-preset] #root #enquiry-modal #close-enquiry-modal[data-theme-button="danger"] {
+  background: #dc2626 !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  border: 1px solid #b91c1c !important;
+  box-shadow: 0 2px 8px rgb(127 29 29 / 28%) !important;
+}
+html[data-theme-preset] #root #enquiry-modal #close-enquiry-modal svg {
+  color: #fff !important;
+}
+html[data-theme-preset] #root #enquiry-modal button[data-theme-button="whatsapp"] {
+  background: #16834a !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  border-color: #0e6939 !important;
+}
+html[data-theme-preset] #root #admin-layout [data-theme-button="menu"] {
+  background: var(--theme-button-menu) !important;
+  color: var(--theme-button-menu-text) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text) !important;
+  border-color: var(--theme-surface-border-2) !important;
+}
+
+/* The public site's fixed mobile rail is a theme navigation surface, not a gray fallback. */
+html[data-theme-preset] #root #mobile-bottom-nav[data-public-bottom-navigation="true"] {
+  background: var(--theme-navigation) !important;
+  background-image: none !important;
+  color: var(--theme-navigation-text) !important;
+  border-color: color-mix(in srgb, var(--theme-navigation-text) 24%, transparent) !important;
+}
+html[data-theme-preset] #root #mobile-bottom-nav[data-public-bottom-navigation="true"] :is(button, a) {
+  color: var(--theme-navigation-text) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text) !important;
+}
+html[data-theme-preset] #root #mobile-bottom-nav[data-public-bottom-navigation="true"] :is(button, a)[aria-current="page"],
+html[data-theme-preset] #root #mobile-bottom-nav[data-public-bottom-navigation="true"] :is(button, a).active {
+  background: var(--theme-button-menu) !important;
+  color: var(--theme-button-menu-text) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text) !important;
+}
+
+/* Accounting keeps the individually themed stage and substage tiles without a mismatched parent panel. */
+html[data-theme-preset] #root [data-accounting-pipeline="true"] {
+  background: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] #root [data-accounting-pipeline="true"] > div > :is(div[data-accounting-stage-style], [data-theme-accounting-subtabs]) {
+  background: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}

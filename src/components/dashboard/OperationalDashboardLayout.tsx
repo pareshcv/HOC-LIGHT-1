@@ -9,6 +9,7 @@ import {
   Bell
 } from 'lucide-react';
 import { DynamicBrandLogo } from '../logos/DynamicBrandLogo';
+import { HeaderBrandLogo } from '../logos/HeaderBrandLogo';
 import { NotificationCenter } from './NotificationCenter';
 import { isAppNavigationState, pushAppNavigationSnapshot, replaceAppNavigationSnapshot } from '../../utils/appNavigationHistory';
 
@@ -157,11 +158,7 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
       {/* Mobile Top Header */}
       <div data-theme-navigation data-theme-role-header="true" className="md:hidden p-3 flex items-center justify-between border-b sticky top-0 z-30">
         <div className="flex min-w-0 items-center gap-2">
-          <div data-dashboard-brand-logo-panel="true" style={{ backgroundColor: "#fff", backgroundImage: "none", color: "#0f172a", opacity: 1 }} className="shrink-0 rounded-xl bg-white px-2 py-1.5 shadow-sm flex items-center gap-2">
-            <DynamicBrandLogo type="hoc" className="h-6 w-auto max-w-[78px]" showSubtitle={false} />
-            <span className="h-7 w-px bg-black" />
-            <DynamicBrandLogo type="lacto" className="h-4 w-auto max-w-[46px]" showSubtitle={false} />
-          </div>
+          <HeaderBrandLogo />
           <span className="min-w-0 truncate font-bold text-xs text-[var(--theme-accent)]">{departmentTitle}</span>
         </div>
 
@@ -177,8 +174,10 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
           )}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-1.5 rounded-lg text-slate-300 hover:text-white cursor-pointer"
+            className="shrink-0 rounded-full transition-colors cursor-pointer"
             aria-label="Toggle Navigation Menu"
+            aria-expanded={mobileMenuOpen}
+            data-shared-header-menu="true"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5 text-amber-400" />}
           </button>
