@@ -7588,6 +7588,25 @@ html[data-theme-preset] #root :is( #operational-dashboard-layout) aside[data-the
   -webkit-text-fill-color: inherit !important;
 }
 
+/* Dark utility cards and title panels use the selected surface palette as well. */
+#root [data-theme-scope]:not([data-theme-scope="admin"])
+:is(div, section, article):is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"])
+:not([data-theme-navigation]):not([data-vista-profile-card="true"]):not([data-theme-surface-level]):not(.dashboard-card-outline):not(.accounting-card-neutral):not([id^="order-card-"]):not([data-order-id])
+:is([class~="bg-black"], [class~="bg-slate-950"], [class~="bg-slate-900"], [class~="bg-slate-800"], [class~="bg-gray-950"], [class~="bg-gray-900"], [class~="bg-gray-800"]) {
+  background: var(--theme-surface-2, #e2e8f0) !important;
+  --theme-surface-current-text: var(--theme-surface-text-2, #0f172a);
+  color: var(--theme-surface-text-2, #0f172a) !important;
+  border-color: var(--theme-surface-border-2, #cbd5e1) !important;
+  border-radius: var(--theme-surface-radius-2, 1rem) !important;
+}
+#root [data-theme-scope]:not([data-theme-scope="admin"])
+:is(div, section, article):is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"])
+:not([data-theme-navigation]):not([data-vista-profile-card="true"]):not([data-theme-surface-level]):not(.dashboard-card-outline):not(.accounting-card-neutral):not([id^="order-card-"]):not([data-order-id])
+:is([class~="bg-black"], [class~="bg-slate-950"], [class~="bg-slate-900"], [class~="bg-slate-800"], [class~="bg-gray-950"], [class~="bg-gray-900"], [class~="bg-gray-800"]) :is(h1, h2, h3, h4, p, span, label, strong, small):not([data-theme-foreground="fixed"]) {
+  color: var(--theme-surface-current-text, var(--theme-surface-text-2, #0f172a)) !important;
+  -webkit-text-fill-color: var(--theme-surface-current-text, var(--theme-surface-text-2, #0f172a)) !important;
+}
+
 /* Theme every non-Admin modal heading strip; this also replaces hardcoded Vista black bars. */
 #root [data-theme-scope]:not([data-theme-scope="admin"])
 :is([role="dialog"], [role="alertdialog"], dialog) > :first-child:has(h1, h2, h3, [role="heading"]) {
