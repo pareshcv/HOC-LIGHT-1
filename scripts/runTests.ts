@@ -1797,7 +1797,7 @@ tests.push({
     assert.match(accountingSource, /text-\[11px\] font-bold transition-colors/);
     assert.match(pipelineCardsSource, /text-xl sm:text-3xl/);
     assert.match(themeProviderSource, /hoc-dashboard-theme-presets/);
-    assert.match(themeProviderSource, /THEME_PRESETS\.map/);
+    assert.match(themeProviderSource, /scopeOverrides: \{\}/);
     assert.match(controllerSource, /presetLibrary/);
     assert.doesNotMatch(controllerSource, /Save as Custom/);
   }
