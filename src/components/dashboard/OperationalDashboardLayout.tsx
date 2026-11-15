@@ -146,14 +146,14 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
   // If embedded in Admin Panel: render clean content without duplicate top bar
   if (embeddedInAdmin) {
     return (
-      <div id="operational-dashboard-layout" data-accounting-dashboard={departmentCode === 'HOC-ACC-101' ? 'true' : undefined} className="w-full font-sans">
+      <div id="operational-dashboard-layout" data-theme-scope={departmentCode === 'HOC-ACC-101' ? 'accounting' : departmentCode === 'HOC-FM-101' ? 'factory' : departmentCode === 'HOC-PM-101' ? 'production' : departmentCode === 'HOC-SK-101' ? 'storeKeeper' : undefined} data-accounting-dashboard={departmentCode === 'HOC-ACC-101' ? 'true' : undefined} className="w-full font-sans">
         {dashboardContent}
       </div>
     );
   }
 
   return (
-    <div id="operational-dashboard-layout" data-accounting-dashboard={departmentCode === 'HOC-ACC-101' ? 'true' : undefined} className="min-h-screen md:h-dvh md:overflow-hidden flex flex-col md:flex-row font-sans">
+    <div id="operational-dashboard-layout" data-theme-scope={departmentCode === 'HOC-ACC-101' ? 'accounting' : departmentCode === 'HOC-FM-101' ? 'factory' : departmentCode === 'HOC-PM-101' ? 'production' : departmentCode === 'HOC-SK-101' ? 'storeKeeper' : undefined} data-accounting-dashboard={departmentCode === 'HOC-ACC-101' ? 'true' : undefined} className="min-h-screen md:h-dvh md:overflow-hidden flex flex-col md:flex-row font-sans">
       {/* Mobile Top Header */}
       <div data-theme-navigation className="md:hidden p-3 flex items-center justify-between border-b sticky top-0 z-30">
         <div className="flex min-w-0 items-center gap-2">
