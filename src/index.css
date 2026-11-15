@@ -7458,17 +7458,17 @@ html[data-theme-preset] #root :is( #operational-dashboard-layout) aside[data-the
 
 /* Keep the PCB ledger title strip on the selected palette in every theme,
    including Vista presets whose generic dialog selector used to paint it black. */
-#root [data-pcb-ledger-modal-header="true"] {
+#root #mounting-pcb-party-dashboard [data-pcb-ledger-modal-header="true"] {
   background: var(--theme-navigation, #182433) !important;
   color: var(--theme-navigation-text, #f8fafc) !important;
   border: 1px solid color-mix(in srgb, var(--theme-navigation, #182433) 72%, var(--theme-navigation-text, #f8fafc)) !important;
   border-radius: var(--theme-surface-radius-2, 0.75rem) !important;
 }
-#root [data-pcb-ledger-modal-header="true"] :is(h2, p) {
+#root #mounting-pcb-party-dashboard [data-pcb-ledger-modal-header="true"] :is(h2, p) {
   color: var(--theme-navigation-text, #f8fafc) !important;
   -webkit-text-fill-color: var(--theme-navigation-text, #f8fafc) !important;
 }
-#root [data-pcb-ledger-modal-header="true"] button {
+#root #mounting-pcb-party-dashboard [data-pcb-ledger-modal-header="true"] button {
   border-radius: var(--theme-button-radius, 0.625rem) !important;
 }
 
