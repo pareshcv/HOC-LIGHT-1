@@ -8095,3 +8095,77 @@ html[data-theme-ready="true"] #root [data-accounting-pipeline="true"] {
   border-color: var(--theme-surface-border-2) !important;
   box-shadow: var(--theme-surface-shadow-2) !important;
 }
+
+/* Reuse Admin's compact header controls on every role dashboard. */
+html[data-theme-ready="true"] #root :is(
+  #operational-dashboard-layout,
+  #customer-dashboard-layout,
+  #rep-layout,
+  #sales-rep-dashboard-main,
+  #mounting-pcb-party-dashboard,
+  #sales-head-dashboard
+):not([data-theme-scope="admin"]) [data-shared-header-menu="true"] {
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  width: 40px !important;
+  min-width: 40px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+  border: 1px solid var(--theme-surface-border-3) !important;
+  border-radius: var(--theme-surface-radius-3, 0.75rem) !important;
+  background: var(--theme-surface-3) !important;
+  color: var(--theme-surface-text-3) !important;
+  box-shadow: var(--theme-surface-shadow-3) !important;
+}
+html[data-theme-ready="true"] #root :is(
+  #operational-dashboard-layout,
+  #customer-dashboard-layout,
+  #rep-layout,
+  #sales-rep-dashboard-main,
+  #mounting-pcb-party-dashboard,
+  #sales-head-dashboard
+):not([data-theme-scope="admin"]) [data-shared-header-menu="true"] svg {
+  color: inherit !important;
+}
+html[data-theme-ready="true"] #root :is(
+  #operational-dashboard-layout,
+  #customer-dashboard-layout,
+  #rep-layout,
+  #sales-rep-dashboard-main,
+  #mounting-pcb-party-dashboard,
+  #sales-head-dashboard
+):not([data-theme-scope="admin"]) [data-shared-header-menu="true"][aria-expanded="true"] {
+  background: var(--theme-button-danger) !important;
+  color: var(--theme-button-danger-text) !important;
+  -webkit-text-fill-color: var(--theme-button-danger-text) !important;
+  border-color: var(--theme-button-danger-hover) !important;
+}
+html[data-theme-ready="true"] #root :is(
+  #operational-dashboard-layout,
+  #customer-dashboard-layout,
+  #rep-layout,
+  #sales-rep-dashboard-main,
+  #mounting-pcb-party-dashboard,
+  #sales-head-dashboard
+):not([data-theme-scope="admin"]) [data-vista-live-site-link="true"] {
+  min-height: 40px !important;
+  background: var(--theme-surface-3) !important;
+  color: var(--theme-surface-text-3) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-3) !important;
+  border: 1px solid var(--theme-surface-border-3) !important;
+  box-shadow: var(--theme-surface-shadow-3) !important;
+}
+html[data-theme-ready="true"] #root :is(
+  #operational-dashboard-layout,
+  #customer-dashboard-layout,
+  #rep-layout,
+  #sales-rep-dashboard-main,
+  #mounting-pcb-party-dashboard,
+  #sales-head-dashboard
+):not([data-theme-scope="admin"]) [data-vista-live-site-link="true"] :is(span, svg) {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
