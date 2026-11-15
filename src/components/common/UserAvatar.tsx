@@ -101,8 +101,9 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
       {status && (
         <span
           className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white ${
-            status === 'active' ? 'bg-emerald-500' : 'bg-rose-500'
+            status === 'active' ? 'bg-emerald-600' : 'bg-red-600'
           }`}
+          data-theme-foreground="fixed"
           title={`Status: ${status}`}
         />
       )}
