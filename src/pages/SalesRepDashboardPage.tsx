@@ -1732,7 +1732,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       )}
 
       {/* Mobile Top Header */}
-      <div data-theme-navigation className="md:hidden bg-slate-950 text-white p-3 flex items-center justify-between border-b border-slate-800 sticky top-0 z-40">
+      <div data-theme-navigation data-theme-role-header="true" className="md:hidden bg-slate-950 text-white p-3 flex items-center justify-between border-b border-slate-800 sticky top-0 z-40">
         <div className="flex min-w-0 items-center gap-2">
           <div className="shrink-0 rounded-lg bg-white px-1.5 py-1 shadow-2xs flex items-center gap-1">
             <DynamicBrandLogo type="hoc" className="h-4 w-auto max-w-[46px]" showSubtitle={false} />
