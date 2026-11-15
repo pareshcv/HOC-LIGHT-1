@@ -8554,3 +8554,79 @@ html[data-theme-ready="true"] #root [data-timeline-stage="cancelled"][data-timel
 html[data-theme-ready="true"] #root [data-order-detail-action="cancel"] {
   opacity: 1 !important;
 }
+
+
+/* Keep CRM controls swipeable on touch screens and visibly scrollable with a mouse. */
+html[data-theme-preset] body #root .crm-scroll-row {
+  box-sizing: border-box !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  scrollbar-width: auto;
+  scrollbar-color: var(--theme-input-border, #94a3b8) transparent;
+}
+html[data-theme-preset] body #root .crm-scroll-row::-webkit-scrollbar {
+  display: block;
+  height: 8px;
+}
+html[data-theme-preset] body #root .crm-scroll-row::-webkit-scrollbar-track {
+  background: transparent;
+}
+html[data-theme-preset] body #root .crm-scroll-row::-webkit-scrollbar-thumb {
+  background: var(--theme-input-border, #94a3b8);
+  border-radius: 999px;
+}
+html[data-theme-preset] body #root [data-theme-crm-order-filters] > [data-theme-crm-order-search] {
+  flex: 0 0 220px !important;
+}
+html[data-theme-preset] body #root [data-theme-crm-order-filters] > :not([data-theme-crm-order-search]) {
+  flex-shrink: 0 !important;
+}
+
+/* A clear theme-derived focus fill separates the open CRM section and order tab
+   from their neighboring controls across every preset and category variant. */
+html[data-theme-preset] body #root [data-theme-crm-stats] > [data-theme-crm-stat][aria-pressed="true"],
+html[data-theme-preset] body #root [data-theme-crm-order-tabs] > button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--theme-button-menu, #2563eb) 78%, var(--theme-navigation, #14243a) 22%) !important;
+  color: var(--theme-button-menu-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, #ffffff) !important;
+  border: 2px solid var(--theme-accent, var(--theme-button-menu, #2563eb)) !important;
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--theme-accent, #2563eb) 40%, transparent),
+    var(--theme-surface-shadow-3, 0 4px 12px rgb(15 23 42 / 18%)) !important;
+  position: relative;
+  z-index: 1;
+}
+html[data-theme-preset] body #root [data-theme-crm-stats] > [data-theme-crm-stat][aria-pressed="true"] [data-theme-crm-stat-count],
+html[data-theme-preset] body #root [data-theme-crm-order-tabs] > button[aria-pressed="true"] [data-theme-tab-count] {
+  background: var(--theme-surface-5, #ffffff) !important;
+  color: var(--theme-surface-text-5, #111827) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-5, #111827) !important;
+  border: 1px solid var(--theme-surface-border-5, #cbd5e1) !important;
+}
+
+/* Keep wrapped selects to one visible surface; leave standalone selects as the
+   single themed control surface across public and dashboard screens. */
+html[data-theme-preset] body #root :is(div, label, fieldset):has(> select.bg-transparent),
+html[data-theme-preset] body #root [data-operational-order-filter-row] > div:has(> select.bg-transparent),
+html[data-theme-preset] body #root [data-order-sort-control]:has(> select.bg-transparent),
+html[data-theme-preset] body #root [data-accounting-sort-control]:has(> select.bg-transparent),
+html[data-theme-preset] body #root [data-month-select-shell="true"]:has(> select.bg-transparent) {
+  background: var(--theme-input, #ffffff) !important;
+  background-image: none !important;
+  border-color: var(--theme-input-border, #cbd5e1) !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] body #root :is(div, label, fieldset):has(> select.bg-transparent) > select,
+html[data-theme-preset] body #root [data-operational-order-filter-row] > div:has(> select.bg-transparent) > select,
+html[data-theme-preset] body #root [data-order-sort-control]:has(> select.bg-transparent) > select,
+html[data-theme-preset] body #root [data-accounting-sort-control]:has(> select.bg-transparent) > select,
+html[data-theme-preset] body #root [data-month-select-shell="true"]:has(> select.bg-transparent) > select {
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
