@@ -7782,7 +7782,7 @@ html[data-theme-preset] #root #enquiry-modal [data-theme-dialog-footer="true"] *
 /* Final role chrome mapping: force mobile title rails and drawer surfaces to use
    the active preset tokens after legacy utility and preset-specific rules. Admin
    is deliberately excluded from these role-dashboard selectors. */
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   #operational-dashboard-layout,
   #customer-dashboard-layout,
   #rep-layout,
@@ -7796,7 +7796,7 @@ html[data-theme-ready="true"] #root :is(
   border-color: var(--theme-surface-border-2) !important;
   box-shadow: var(--theme-surface-shadow-2) !important;
 }
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   #operational-dashboard-layout,
   #customer-dashboard-layout,
   #rep-layout,
@@ -7808,7 +7808,7 @@ html[data-theme-ready="true"] #root :is(
   -webkit-text-fill-color: var(--theme-surface-text-2) !important;
   text-shadow: none !important;
 }
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   #operational-dashboard-layout,
   #customer-dashboard-layout,
   #rep-layout,
@@ -7821,7 +7821,7 @@ html[data-theme-ready="true"] #root :is(
   color: var(--theme-navigation-text) !important;
   border-color: var(--theme-surface-border-2) !important;
 }
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   #operational-dashboard-layout,
   #customer-dashboard-layout,
   #rep-layout,
@@ -7835,7 +7835,7 @@ html[data-theme-ready="true"] #root :is(
   border-color: var(--theme-surface-border-2) !important;
   box-shadow: var(--theme-surface-shadow-2) !important;
 }
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   #operational-dashboard-layout,
   #customer-dashboard-layout,
   #rep-layout,
@@ -7846,7 +7846,7 @@ html[data-theme-ready="true"] #root :is(
   color: var(--theme-surface-text-2) !important;
   -webkit-text-fill-color: var(--theme-surface-text-2) !important;
 }
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   #operational-dashboard-layout,
   #customer-dashboard-layout,
   #rep-layout,
@@ -7861,7 +7861,7 @@ html[data-theme-ready="true"] #root :is(
   border-color: var(--theme-surface-border-2) !important;
   box-shadow: var(--theme-surface-shadow-2) !important;
 }
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   #operational-dashboard-layout,
   #customer-dashboard-layout,
   #rep-layout,
@@ -7876,7 +7876,7 @@ html[data-theme-ready="true"] #root :is(
   border-color: var(--theme-button-menu) !important;
   box-shadow: var(--theme-surface-shadow-2) !important;
 }
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   #operational-dashboard-layout,
   #customer-dashboard-layout,
   #rep-layout,
@@ -7887,7 +7887,7 @@ html[data-theme-ready="true"] #root :is(
   color: inherit !important;
   -webkit-text-fill-color: inherit !important;
 }
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   #operational-dashboard-layout,
   #customer-dashboard-layout,
   #rep-layout,
@@ -7905,7 +7905,7 @@ html[data-theme-ready="true"] #root :is(
 /* end universal dashboard chrome parity */
 
 /* Follow-up: role menus share Admin's themed surfaces; avoid canvas-gray fills. */
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   #operational-dashboard-layout,
   #customer-dashboard-layout,
   #rep-layout,
@@ -7919,7 +7919,7 @@ html[data-theme-ready="true"] #root :is(
   border-color: var(--theme-surface-border-1) !important;
   box-shadow: var(--theme-surface-shadow-1) !important;
 }
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   #operational-dashboard-layout,
   #customer-dashboard-layout,
   #rep-layout,
@@ -7933,7 +7933,7 @@ html[data-theme-ready="true"] #root :is(
   border-color: var(--theme-surface-border-2) !important;
   box-shadow: var(--theme-surface-shadow-2) !important;
 }
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   #operational-dashboard-layout,
   #customer-dashboard-layout,
   #rep-layout,
@@ -7948,7 +7948,7 @@ html[data-theme-ready="true"] #root :is(
   border-color: var(--theme-surface-border-3) !important;
   box-shadow: var(--theme-surface-shadow-3) !important;
 }
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   #operational-dashboard-layout,
   #customer-dashboard-layout,
   #rep-layout,
@@ -7959,7 +7959,7 @@ html[data-theme-ready="true"] #root :is(
   color: inherit !important;
   -webkit-text-fill-color: inherit !important;
 }
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   #operational-dashboard-layout,
   #customer-dashboard-layout,
   #rep-layout,
@@ -7974,7 +7974,7 @@ html[data-theme-ready="true"] #root :is(
   border-color: var(--theme-button-menu) !important;
   box-shadow: var(--theme-surface-shadow-3) !important;
 }
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   #operational-dashboard-layout,
   #customer-dashboard-layout,
   #rep-layout,
@@ -7985,7 +7985,7 @@ html[data-theme-ready="true"] #root :is(
   color: inherit !important;
   -webkit-text-fill-color: inherit !important;
 }
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   #operational-dashboard-layout,
   #customer-dashboard-layout,
   #rep-layout,
@@ -7999,7 +7999,7 @@ html[data-theme-ready="true"] #root :is(
   border: 1px solid var(--theme-surface-border-3) !important;
   box-shadow: var(--theme-surface-shadow-3) !important;
 }
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   #operational-dashboard-layout,
   #customer-dashboard-layout,
   #rep-layout,
@@ -8012,20 +8012,20 @@ html[data-theme-ready="true"] #root :is(
 }
 
 /* Public bottom navigation uses a theme surface; selection uses the shared menu accent. */
-html[data-theme-ready="true"] #root #mobile-bottom-nav[data-public-bottom-navigation="true"] {
+html[data-theme-preset] #root #mobile-bottom-nav[data-public-bottom-navigation="true"] {
   background: var(--theme-surface-2) !important;
   background-image: var(--theme-surface-ambience-2, none) !important;
   color: var(--theme-surface-text-2) !important;
   border-color: var(--theme-surface-border-2) !important;
   box-shadow: var(--theme-surface-shadow-2) !important;
 }
-html[data-theme-ready="true"] #root #mobile-bottom-nav[data-public-bottom-navigation="true"] :is(button, a) {
+html[data-theme-preset] #root #mobile-bottom-nav[data-public-bottom-navigation="true"] :is(button, a) {
   background: transparent !important;
   color: var(--theme-surface-text-2) !important;
   -webkit-text-fill-color: var(--theme-surface-text-2) !important;
   border-color: transparent !important;
 }
-html[data-theme-ready="true"] #root #mobile-bottom-nav[data-public-bottom-navigation="true"] :is(button, a)[aria-current="page"] {
+html[data-theme-preset] #root #mobile-bottom-nav[data-public-bottom-navigation="true"] :is(button, a)[aria-current="page"] {
   background: var(--theme-button-menu) !important;
   color: var(--theme-button-menu-text) !important;
   -webkit-text-fill-color: var(--theme-button-menu-text) !important;
@@ -8033,43 +8033,43 @@ html[data-theme-ready="true"] #root #mobile-bottom-nav[data-public-bottom-naviga
 }
 
 /* Close and WhatsApp actions use the shared semantic color tokens everywhere. */
-html[data-theme-ready="true"] #root button[data-theme-button="danger"],
-html[data-theme-ready="true"] #root button[data-theme-button="close"],
-html[data-theme-ready="true"] #root button[data-theme-button="cancel"] {
+html[data-theme-preset] #root button[data-theme-button="danger"],
+html[data-theme-preset] #root button[data-theme-button="close"],
+html[data-theme-preset] #root button[data-theme-button="cancel"] {
   background: var(--theme-button-danger) !important;
   color: var(--theme-button-danger-text) !important;
   -webkit-text-fill-color: var(--theme-button-danger-text) !important;
   border-color: var(--theme-button-danger-hover) !important;
 }
-html[data-theme-ready="true"] #root button[data-theme-button="danger"] :is(span, svg),
-html[data-theme-ready="true"] #root button[data-theme-button="close"] :is(span, svg),
-html[data-theme-ready="true"] #root button[data-theme-button="cancel"] :is(span, svg) {
+html[data-theme-preset] #root button[data-theme-button="danger"] :is(span, svg),
+html[data-theme-preset] #root button[data-theme-button="close"] :is(span, svg),
+html[data-theme-preset] #root button[data-theme-button="cancel"] :is(span, svg) {
   color: var(--theme-button-danger-text) !important;
 }
-html[data-theme-ready="true"] #root button[data-theme-button="whatsapp"],
-html[data-theme-ready="true"] #root button[data-theme-button="success"] {
+html[data-theme-preset] #root button[data-theme-button="whatsapp"],
+html[data-theme-preset] #root button[data-theme-button="success"] {
   background: var(--theme-button-success) !important;
   color: var(--theme-button-success-text) !important;
   -webkit-text-fill-color: var(--theme-button-success-text) !important;
   border-color: var(--theme-button-success) !important;
 }
-html[data-theme-ready="true"] #root button[data-theme-button="whatsapp"] :is(span, svg),
-html[data-theme-ready="true"] #root button[data-theme-button="success"] :is(span, svg) {
+html[data-theme-preset] #root button[data-theme-button="whatsapp"] :is(span, svg),
+html[data-theme-preset] #root button[data-theme-button="success"] :is(span, svg) {
   color: var(--theme-button-success-text) !important;
 }
 
 /* The enquiry header is an accent title rail, not a gray navigation/canvas surface. */
-html[data-theme-ready="true"] #root #enquiry-modal [data-theme-dialog-title="true"] {
+html[data-theme-preset] #root #enquiry-modal [data-theme-dialog-title="true"] {
   background: var(--theme-button-menu) !important;
   background-image: none !important;
   color: var(--theme-button-menu-text) !important;
   border-color: color-mix(in srgb, var(--theme-button-menu) 74%, #000 26%) !important;
 }
-html[data-theme-ready="true"] #root #enquiry-modal [data-theme-dialog-title="true"] :is(h1, h2, h3, p, span, svg) {
+html[data-theme-preset] #root #enquiry-modal [data-theme-dialog-title="true"] :is(h1, h2, h3, p, span, svg) {
   color: inherit !important;
   -webkit-text-fill-color: inherit !important;
 }
-html[data-theme-ready="true"] #root #enquiry-modal #close-enquiry-modal[data-theme-button="danger"] {
+html[data-theme-preset] #root #enquiry-modal #close-enquiry-modal[data-theme-button="danger"] {
   background: var(--theme-button-danger) !important;
   color: var(--theme-button-danger-text) !important;
   -webkit-text-fill-color: var(--theme-button-danger-text) !important;
@@ -8077,14 +8077,14 @@ html[data-theme-ready="true"] #root #enquiry-modal #close-enquiry-modal[data-the
 }
 
 /* Preserve the large Accounting panel. Only the two staging-row wrappers are transparent. */
-html[data-theme-ready="true"] #root [data-accounting-stage-row],
-html[data-theme-ready="true"] #root [data-theme-accounting-subtabs] {
+html[data-theme-preset] #root [data-accounting-stage-row],
+html[data-theme-preset] #root [data-theme-accounting-subtabs] {
   background: transparent !important;
   background-image: none !important;
   border-color: transparent !important;
   box-shadow: none !important;
 }
-html[data-theme-ready="true"] #root [data-accounting-pipeline="true"] {
+html[data-theme-preset] #root [data-accounting-pipeline="true"] {
   background: var(--theme-surface-2) !important;
   color: var(--theme-surface-text-2) !important;
   border-color: var(--theme-surface-border-2) !important;
@@ -8092,7 +8092,7 @@ html[data-theme-ready="true"] #root [data-accounting-pipeline="true"] {
 }
 
 /* Reuse Admin's compact header controls on every role dashboard. */
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   #operational-dashboard-layout,
   #customer-dashboard-layout,
   #rep-layout,
@@ -8115,7 +8115,7 @@ html[data-theme-ready="true"] #root :is(
   color: var(--theme-surface-text-3) !important;
   box-shadow: var(--theme-surface-shadow-3) !important;
 }
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   #operational-dashboard-layout,
   #customer-dashboard-layout,
   #rep-layout,
@@ -8125,7 +8125,7 @@ html[data-theme-ready="true"] #root :is(
 ):not([data-theme-scope="admin"]) [data-shared-header-menu="true"] svg {
   color: inherit !important;
 }
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   #operational-dashboard-layout,
   #customer-dashboard-layout,
   #rep-layout,
@@ -8138,7 +8138,7 @@ html[data-theme-ready="true"] #root :is(
   -webkit-text-fill-color: var(--theme-button-danger-text) !important;
   border-color: var(--theme-button-danger-hover) !important;
 }
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   #operational-dashboard-layout,
   #customer-dashboard-layout,
   #rep-layout,
@@ -8153,7 +8153,7 @@ html[data-theme-ready="true"] #root :is(
   border: 1px solid var(--theme-surface-border-3) !important;
   box-shadow: var(--theme-surface-shadow-3) !important;
 }
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   #operational-dashboard-layout,
   #customer-dashboard-layout,
   #rep-layout,
@@ -8167,7 +8167,7 @@ html[data-theme-ready="true"] #root :is(
 
 
 /* Role menu footer surfaces follow the themed menu rather than a gray slab. */
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   #operational-dashboard-layout,
   #customer-dashboard-layout,
   #rep-layout,
@@ -8180,7 +8180,7 @@ html[data-theme-ready="true"] #root :is(
   border-color: var(--theme-surface-border-1) !important;
   box-shadow: none !important;
 }
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   #operational-dashboard-layout,
   #customer-dashboard-layout,
   #rep-layout,
@@ -8192,7 +8192,7 @@ html[data-theme-ready="true"] #root :is(
   color: var(--theme-button-text) !important;
   border-color: var(--theme-button) !important;
 }
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   #operational-dashboard-layout,
   #customer-dashboard-layout,
   #rep-layout,
@@ -8204,13 +8204,13 @@ html[data-theme-ready="true"] #root :is(
 }
 
 /* Keep Universal Order Search below the dashboard header while scrolling. */
-html[data-theme-ready="true"] #root [data-universal-search-toolbar] {
+html[data-theme-preset] #root [data-universal-search-toolbar] {
   position: sticky !important;
   z-index: 35 !important;
 }
 
 /* Universal semantic action palette: Admin and every role/dashboard use these same colors. */
-html[data-theme-ready="true"] #root {
+html[data-theme-preset] #root {
   --hoc-action-danger: #b42318;
   --hoc-action-danger-hover: #8f1d16;
   --hoc-action-danger-text: #ffffff;
@@ -8232,7 +8232,7 @@ html[data-theme-ready="true"] #root {
 }
 
 /* Catch semantic controls both by their shared marker and by their accessible action labels. */
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   button[data-theme-button="danger"],
   button[data-theme-button="close"],
   button[data-theme-button="cancel"],
@@ -8260,7 +8260,7 @@ html[data-theme-ready="true"] #root :is(
   -webkit-text-fill-color: var(--hoc-action-danger-text) !important;
   border-color: var(--hoc-action-danger-hover) !important;
 }
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   button[data-theme-button="danger"],
   button[data-theme-button="close"],
   button[data-theme-button="cancel"],
@@ -8285,7 +8285,7 @@ html[data-theme-ready="true"] #root :is(
   background: var(--hoc-action-danger-hover) !important;
   background-color: var(--hoc-action-danger-hover) !important;
 }
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   button[data-theme-button="danger"],
   button[data-theme-button="close"],
   button[data-theme-button="cancel"],
@@ -8311,7 +8311,7 @@ html[data-theme-ready="true"] #root :is(
   -webkit-text-fill-color: var(--hoc-action-danger-text) !important;
 }
 
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   button[data-theme-button="whatsapp"],
   button[data-theme-button="success"],
   button[aria-label*="whatsapp" i],
@@ -8326,7 +8326,7 @@ html[data-theme-ready="true"] #root :is(
   -webkit-text-fill-color: var(--hoc-action-success-text) !important;
   border-color: var(--hoc-action-success-hover) !important;
 }
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   button[data-theme-button="whatsapp"],
   button[data-theme-button="success"],
   button[aria-label*="whatsapp" i],
@@ -8338,7 +8338,7 @@ html[data-theme-ready="true"] #root :is(
   background: var(--hoc-action-success-hover) !important;
   background-color: var(--hoc-action-success-hover) !important;
 }
-html[data-theme-ready="true"] #root :is(
+html[data-theme-preset] #root :is(
   button[data-theme-button="whatsapp"],
   button[data-theme-button="success"],
   button[aria-label*="whatsapp" i],
@@ -8352,58 +8352,58 @@ html[data-theme-ready="true"] #root :is(
 }
 
 /* Every dashboard's open-menu close button follows the shared red, including Admin. */
-html[data-theme-ready="true"] #root [data-shared-header-menu="true"][aria-expanded="true"] {
+html[data-theme-preset] #root [data-shared-header-menu="true"][aria-expanded="true"] {
   background: var(--hoc-action-danger) !important;
   background-color: var(--hoc-action-danger) !important;
   color: var(--hoc-action-danger-text) !important;
   -webkit-text-fill-color: var(--hoc-action-danger-text) !important;
   border-color: var(--hoc-action-danger-hover) !important;
 }
-html[data-theme-ready="true"] #root [data-shared-header-menu="true"][aria-expanded="true"] svg {
+html[data-theme-preset] #root [data-shared-header-menu="true"][aria-expanded="true"] svg {
   color: var(--hoc-action-danger-text) !important;
 }
 
 /* Completed timeline progression stages use the same success green everywhere. */
-html[data-theme-ready="true"] #root [data-timeline-stage="completed"][data-timeline-part="circle"] {
+html[data-theme-preset] #root [data-timeline-stage="completed"][data-timeline-part="circle"] {
   background: var(--hoc-action-success) !important;
   background-color: var(--hoc-action-success) !important;
   color: var(--hoc-action-success-text) !important;
 }
-html[data-theme-ready="true"] #root [data-timeline-stage="completed"][data-timeline-part="label"] {
+html[data-theme-preset] #root [data-timeline-stage="completed"][data-timeline-part="label"] {
   color: var(--hoc-action-success) !important;
   -webkit-text-fill-color: var(--hoc-action-success) !important;
 }
-html[data-theme-ready="true"] #root [data-timeline-stage="completed"][data-timeline-part="line"] {
+html[data-theme-preset] #root [data-timeline-stage="completed"][data-timeline-part="line"] {
   background: var(--hoc-action-success) !important;
   background-color: var(--hoc-action-success) !important;
 }
 
 /* Cancelled timeline stages use the same shared red. */
-html[data-theme-ready="true"] #root [data-timeline-stage="cancelled"][data-timeline-part="circle"] {
+html[data-theme-preset] #root [data-timeline-stage="cancelled"][data-timeline-part="circle"] {
   background: var(--hoc-action-danger) !important;
   background-color: var(--hoc-action-danger) !important;
   color: var(--hoc-action-danger-text) !important;
 }
-html[data-theme-ready="true"] #root [data-timeline-stage="cancelled"][data-timeline-part="label"] {
+html[data-theme-preset] #root [data-timeline-stage="cancelled"][data-timeline-part="label"] {
   color: var(--hoc-action-danger) !important;
   -webkit-text-fill-color: var(--hoc-action-danger) !important;
 }
-html[data-theme-ready="true"] #root [data-timeline-stage="cancelled"][data-timeline-part="line"] {
+html[data-theme-preset] #root [data-timeline-stage="cancelled"][data-timeline-part="line"] {
   background: var(--hoc-action-danger) !important;
   background-color: var(--hoc-action-danger) !important;
 }
 
 
 /* Universal action and role-dashboard corrections shared by every themed page. */
-html[data-theme-ready="true"] :is(button, a)[data-theme-button="danger"],
-html[data-theme-ready="true"] :is(button, a)[data-theme-button="close"],
-html[data-theme-ready="true"] :is(button, a)[data-theme-button="cancel"],
-html[data-theme-ready="true"] :is(button, a)[data-theme-button="delete"],
-html[data-theme-ready="true"] :is(button, a)[data-theme-button="logout"],
-html[data-theme-ready="true"] :is(button, a)[data-order-detail-action="cancel"],
-html[data-theme-ready="true"] :is(button, a)[id^="close-" i],
-html[data-theme-ready="true"] :is(button, a)[aria-label*="close" i],
-html[data-theme-ready="true"] :is(button, a)[aria-label*="cancel" i] {
+html[data-theme-preset] :is(button, a)[data-theme-button="danger"],
+html[data-theme-preset] :is(button, a)[data-theme-button="close"],
+html[data-theme-preset] :is(button, a)[data-theme-button="cancel"],
+html[data-theme-preset] :is(button, a)[data-theme-button="delete"],
+html[data-theme-preset] :is(button, a)[data-theme-button="logout"],
+html[data-theme-preset] :is(button, a)[data-order-detail-action="cancel"],
+html[data-theme-preset] :is(button, a)[id^="close-" i],
+html[data-theme-preset] :is(button, a)[aria-label*="close" i],
+html[data-theme-preset] :is(button, a)[aria-label*="cancel" i] {
   background: var(--hoc-action-danger, #b42318) !important;
   background-color: var(--hoc-action-danger, #b42318) !important;
   color: var(--hoc-action-danger-text, #fff) !important;
@@ -8411,29 +8411,29 @@ html[data-theme-ready="true"] :is(button, a)[aria-label*="cancel" i] {
   border-color: var(--hoc-action-danger-hover, #8f1d16) !important;
   opacity: 1 !important;
 }
-html[data-theme-ready="true"] :is(button, a)[data-theme-button="danger"] :is(svg, span),
-html[data-theme-ready="true"] :is(button, a)[data-theme-button="close"] :is(svg, span),
-html[data-theme-ready="true"] :is(button, a)[data-theme-button="cancel"] :is(svg, span),
-html[data-theme-ready="true"] :is(button, a)[data-theme-button="delete"] :is(svg, span),
-html[data-theme-ready="true"] :is(button, a)[data-theme-button="logout"] :is(svg, span),
-html[data-theme-ready="true"] :is(button, a)[data-order-detail-action="cancel"] :is(svg, span),
-html[data-theme-ready="true"] :is(button, a)[id^="close-" i] :is(svg, span) {
+html[data-theme-preset] :is(button, a)[data-theme-button="danger"] :is(svg, span),
+html[data-theme-preset] :is(button, a)[data-theme-button="close"] :is(svg, span),
+html[data-theme-preset] :is(button, a)[data-theme-button="cancel"] :is(svg, span),
+html[data-theme-preset] :is(button, a)[data-theme-button="delete"] :is(svg, span),
+html[data-theme-preset] :is(button, a)[data-theme-button="logout"] :is(svg, span),
+html[data-theme-preset] :is(button, a)[data-order-detail-action="cancel"] :is(svg, span),
+html[data-theme-preset] :is(button, a)[id^="close-" i] :is(svg, span) {
   color: inherit !important;
   -webkit-text-fill-color: inherit !important;
 }
-html[data-theme-ready="true"] :is(button, a)[data-theme-button="danger"]:is(:hover, :focus-visible),
-html[data-theme-ready="true"] :is(button, a)[data-theme-button="close"]:is(:hover, :focus-visible),
-html[data-theme-ready="true"] :is(button, a)[data-theme-button="cancel"]:is(:hover, :focus-visible),
-html[data-theme-ready="true"] :is(button, a)[data-theme-button="delete"]:is(:hover, :focus-visible),
-html[data-theme-ready="true"] :is(button, a)[data-theme-button="logout"]:is(:hover, :focus-visible) {
+html[data-theme-preset] :is(button, a)[data-theme-button="danger"]:is(:hover, :focus-visible),
+html[data-theme-preset] :is(button, a)[data-theme-button="close"]:is(:hover, :focus-visible),
+html[data-theme-preset] :is(button, a)[data-theme-button="cancel"]:is(:hover, :focus-visible),
+html[data-theme-preset] :is(button, a)[data-theme-button="delete"]:is(:hover, :focus-visible),
+html[data-theme-preset] :is(button, a)[data-theme-button="logout"]:is(:hover, :focus-visible) {
   background: var(--hoc-action-danger-hover, #8f1d16) !important;
   background-color: var(--hoc-action-danger-hover, #8f1d16) !important;
 }
-html[data-theme-ready="true"] :is(button, a)[data-theme-button="whatsapp"],
-html[data-theme-ready="true"] :is(button, a)[data-theme-button="success"],
-html[data-theme-ready="true"] :is(button, a)[data-theme-button="call"],
-html[data-theme-ready="true"] :is(button, a)[aria-label*="whatsapp" i],
-html[data-theme-ready="true"] :is(button, a)[title*="whatsapp" i] {
+html[data-theme-preset] :is(button, a)[data-theme-button="whatsapp"],
+html[data-theme-preset] :is(button, a)[data-theme-button="success"],
+html[data-theme-preset] :is(button, a)[data-theme-button="call"],
+html[data-theme-preset] :is(button, a)[aria-label*="whatsapp" i],
+html[data-theme-preset] :is(button, a)[title*="whatsapp" i] {
   background: var(--hoc-action-success, #16794b) !important;
   background-color: var(--hoc-action-success, #16794b) !important;
   color: var(--hoc-action-success-text, #fff) !important;
@@ -8441,66 +8441,66 @@ html[data-theme-ready="true"] :is(button, a)[title*="whatsapp" i] {
   border-color: var(--hoc-action-success-hover, #0e633b) !important;
   opacity: 1 !important;
 }
-html[data-theme-ready="true"] :is(button, a)[data-theme-button="whatsapp"] :is(svg, span),
-html[data-theme-ready="true"] :is(button, a)[data-theme-button="success"] :is(svg, span),
-html[data-theme-ready="true"] :is(button, a)[data-theme-button="call"] :is(svg, span),
-html[data-theme-ready="true"] :is(button, a)[aria-label*="whatsapp" i] :is(svg, span),
-html[data-theme-ready="true"] :is(button, a)[title*="whatsapp" i] :is(svg, span) {
+html[data-theme-preset] :is(button, a)[data-theme-button="whatsapp"] :is(svg, span),
+html[data-theme-preset] :is(button, a)[data-theme-button="success"] :is(svg, span),
+html[data-theme-preset] :is(button, a)[data-theme-button="call"] :is(svg, span),
+html[data-theme-preset] :is(button, a)[aria-label*="whatsapp" i] :is(svg, span),
+html[data-theme-preset] :is(button, a)[title*="whatsapp" i] :is(svg, span) {
   color: inherit !important;
   -webkit-text-fill-color: inherit !important;
 }
-html[data-theme-ready="true"] :is(button, a)[data-theme-button="whatsapp"]:is(:hover, :focus-visible),
-html[data-theme-ready="true"] :is(button, a)[data-theme-button="success"]:is(:hover, :focus-visible),
-html[data-theme-ready="true"] :is(button, a)[data-theme-button="call"]:is(:hover, :focus-visible) {
+html[data-theme-preset] :is(button, a)[data-theme-button="whatsapp"]:is(:hover, :focus-visible),
+html[data-theme-preset] :is(button, a)[data-theme-button="success"]:is(:hover, :focus-visible),
+html[data-theme-preset] :is(button, a)[data-theme-button="call"]:is(:hover, :focus-visible) {
   background: var(--hoc-action-success-hover, #0e633b) !important;
   background-color: var(--hoc-action-success-hover, #0e633b) !important;
 }
-html[data-theme-ready="true"] #root [data-theme-button="success-soft"] {
+html[data-theme-preset] #root [data-theme-button="success-soft"] {
   background: color-mix(in srgb, var(--hoc-action-success, #16794b) 15%, white) !important;
   color: var(--hoc-action-success, #16794b) !important;
   -webkit-text-fill-color: var(--hoc-action-success, #16794b) !important;
   border-color: color-mix(in srgb, var(--hoc-action-success, #16794b) 30%, white) !important;
 }
-html[data-theme-ready="true"] #root [data-theme-button="success-soft"] :is(svg, span) {
+html[data-theme-preset] #root [data-theme-button="success-soft"] :is(svg, span) {
   color: inherit !important;
 }
 
 /* Audit filters stay together as one touch-scrollable toolbar. */
-html[data-theme-ready="true"] #root [data-audit-log-filters] {
+html[data-theme-preset] #root [data-audit-log-filters] {
   display: flex !important;
   flex-wrap: nowrap !important;
   overflow-x: auto !important;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
 }
-html[data-theme-ready="true"] #root [data-audit-log-filters] > * {
+html[data-theme-preset] #root [data-audit-log-filters] > * {
   flex: 1 0 auto;
 }
 
 /* Match the non-admin Universal Search title bar to the active theme surfaces. */
-html[data-theme-ready="true"] #root [data-universal-search-toolbar][data-universal-search-role="staff"] {
+html[data-theme-preset] #root [data-universal-search-toolbar][data-universal-search-role="staff"] {
   background: var(--theme-surface-2, #fff) !important;
   background-color: var(--theme-surface-2, #fff) !important;
   color: var(--theme-surface-text-2, var(--theme-page-text, #172033)) !important;
   border-color: var(--theme-surface-border-2, var(--theme-input-border, #aab7c4)) !important;
 }
-html[data-theme-ready="true"] #root [data-universal-search-toolbar][data-universal-search-role="staff"] [data-theme-foreground="navigation"] {
+html[data-theme-preset] #root [data-universal-search-toolbar][data-universal-search-role="staff"] [data-theme-foreground="navigation"] {
   color: var(--theme-surface-text-2, var(--theme-page-text, #172033)) !important;
   -webkit-text-fill-color: var(--theme-surface-text-2, var(--theme-page-text, #172033)) !important;
 }
-html[data-theme-ready="true"] #root [data-universal-search-toolbar][data-universal-search-role="staff"] > div > div button {
+html[data-theme-preset] #root [data-universal-search-toolbar][data-universal-search-role="staff"] > div > div button {
   background: var(--theme-button, #93b4f2) !important;
   color: var(--theme-button-text, #172033) !important;
   border-color: var(--theme-surface-border-2, #aab7c4) !important;
 }
 
 /* The Accounting dashboard keeps its main panel and individual cards; staging wrappers stay clear. */
-html[data-theme-ready="true"] #root [data-accounting-stage-row],
-html[data-theme-ready="true"] #root [data-accounting-stage-cards],
-html[data-theme-ready="true"] #root [data-theme-accounting-subtabs],
-html[data-theme-ready="true"] #root [data-accounting-pipeline="true"] [data-accounting-stage-style],
-html[data-theme-ready="true"] #root [data-accounting-pipeline="true"] [data-accounting-stage-style] > :last-child,
-html[data-theme-ready="true"] #root [data-accounting-pipeline="true"] [data-accounting-stage-style] > :last-child > :first-child {
+html[data-theme-preset] #root [data-accounting-stage-row],
+html[data-theme-preset] #root [data-accounting-stage-cards],
+html[data-theme-preset] #root [data-theme-accounting-subtabs],
+html[data-theme-preset] #root [data-accounting-pipeline="true"] [data-accounting-stage-style],
+html[data-theme-preset] #root [data-accounting-pipeline="true"] [data-accounting-stage-style] > :last-child,
+html[data-theme-preset] #root [data-accounting-pipeline="true"] [data-accounting-stage-style] > :last-child > :first-child {
   background: transparent !important;
   background-color: transparent !important;
   background-image: none !important;
@@ -8510,23 +8510,23 @@ html[data-theme-ready="true"] #root [data-accounting-pipeline="true"] [data-acco
 }
 
 /* PCB party controls use clear semantic colors independent of preset theme. */
-html[data-theme-ready="true"] #root #mounting-pcb-party-dashboard [data-theme-button="primary"] {
+html[data-theme-preset] #root #mounting-pcb-party-dashboard [data-theme-button="primary"] {
   background: var(--theme-button, #93b4f2) !important;
   color: var(--theme-button-text, #172033) !important;
   border-color: var(--theme-surface-border-2, #9badbf) !important;
 }
-html[data-theme-ready="true"] #root #mounting-pcb-party-dashboard [data-theme-button="secondary"] {
+html[data-theme-preset] #root #mounting-pcb-party-dashboard [data-theme-button="secondary"] {
   background: var(--theme-surface-3, #e7eef5) !important;
   color: var(--theme-surface-text-3, #172033) !important;
   border-color: var(--theme-surface-border-3, #9badbf) !important;
 }
-html[data-theme-ready="true"] #root #mounting-pcb-party-dashboard [data-theme-button="hold"] {
+html[data-theme-preset] #root #mounting-pcb-party-dashboard [data-theme-button="hold"] {
   background: #17243a !important;
   color: #fff !important;
 }
 
 /* Order-history action and milestone colors are fixed semantics across all theme palettes. */
-html[data-theme-ready="true"] #root [data-order-detail-action="hold"] {
+html[data-theme-preset] #root [data-order-detail-action="hold"] {
   background: #17243a !important;
   background-color: #17243a !important;
   color: #fff !important;
@@ -8534,24 +8534,24 @@ html[data-theme-ready="true"] #root [data-order-detail-action="hold"] {
   border-color: #0c1524 !important;
   opacity: 1 !important;
 }
-html[data-theme-ready="true"] #root [data-order-detail-action="hold"] :is(svg, span) {
+html[data-theme-preset] #root [data-order-detail-action="hold"] :is(svg, span) {
   color: inherit !important;
   -webkit-text-fill-color: inherit !important;
 }
-html[data-theme-ready="true"] #root [data-timeline-stage="pending"][data-timeline-part="circle"] {
+html[data-theme-preset] #root [data-timeline-stage="pending"][data-timeline-part="circle"] {
   background: #f97316 !important;
   color: #fff !important;
 }
-html[data-theme-ready="true"] #root [data-timeline-stage="pending"][data-timeline-part="label"] {
+html[data-theme-preset] #root [data-timeline-stage="pending"][data-timeline-part="label"] {
   color: #c2410c !important;
   -webkit-text-fill-color: #c2410c !important;
 }
-html[data-theme-ready="true"] #root [data-timeline-stage="pending"][data-timeline-part="line"] {
+html[data-theme-preset] #root [data-timeline-stage="pending"][data-timeline-part="line"] {
   background: #f97316 !important;
 }
-html[data-theme-ready="true"] #root [data-timeline-stage="cancelled"][data-timeline-part="circle"],
-html[data-theme-ready="true"] #root [data-timeline-stage="cancelled"][data-timeline-part="line"],
-html[data-theme-ready="true"] #root [data-order-detail-action="cancel"] {
+html[data-theme-preset] #root [data-timeline-stage="cancelled"][data-timeline-part="circle"],
+html[data-theme-preset] #root [data-timeline-stage="cancelled"][data-timeline-part="line"],
+html[data-theme-preset] #root [data-order-detail-action="cancel"] {
   opacity: 1 !important;
 }
 
@@ -8696,4 +8696,106 @@ html[data-theme-preset] body #root [data-theme-dropdown-shell="true"] > select {
   box-shadow: none !important;
   color: var(--theme-input-text, #172033) !important;
   -webkit-text-fill-color: var(--theme-input-text, #172033) !important;
+}
+
+
+/* Site-wide interaction polish: selected controls use a darker theme accent so
+   their active state remains obvious against every preset's base button color. */
+html[data-theme-preset] body #root [data-theme-crm-stats] > button[aria-pressed="true"],
+html[data-theme-preset] body #root [data-theme-crm-order-tabs] > button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--theme-button-menu, var(--theme-accent, #3b82f6)) 42%, #111827 58%) !important;
+  background-image: none !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  border: 2px solid var(--theme-accent, #60a5fa) !important;
+  outline: 2px solid color-mix(in srgb, var(--theme-accent, #60a5fa) 75%, transparent) !important;
+  outline-offset: 1px !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-accent, #60a5fa) 35%, transparent), 0 5px 14px rgb(15 23 42 / 24%) !important;
+  position: relative;
+  z-index: 2;
+}
+html[data-theme-preset] body #root [data-theme-crm-stats] > button[aria-pressed="true"] :is(svg, span:not([data-theme-crm-stat-count])),
+html[data-theme-preset] body #root [data-theme-crm-order-tabs] > button[aria-pressed="true"] > span:first-child {
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+}
+html[data-theme-preset] body #root [data-theme-crm-stats] > button[aria-pressed="true"] [data-theme-crm-stat-count],
+html[data-theme-preset] body #root [data-theme-crm-order-tabs] > button[aria-pressed="true"] [data-theme-tab-count] {
+  background: #fff !important;
+  color: #111827 !important;
+  -webkit-text-fill-color: #111827 !important;
+  border: 1px solid color-mix(in srgb, var(--theme-accent, #60a5fa) 45%, #fff) !important;
+}
+
+/* Any control that directly wraps a select becomes the one visible dropdown
+   surface; the native select itself stays transparent and borderless. */
+html[data-theme-preset] body #root :is(div, label, fieldset):has(> select) {
+  background: var(--theme-input, #fff) !important;
+  background-image: none !important;
+  color: var(--theme-input-text, #172033) !important;
+  border-color: var(--theme-input-border, #94a3b8) !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] body #root :is(div, label, fieldset) > select {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  background: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  color: var(--theme-input-text, #172033) !important;
+  -webkit-text-fill-color: var(--theme-input-text, #172033) !important;
+}
+
+/* Destructive actions share a consistent red treatment across dashboards. */
+html[data-theme-preset] body #root button[data-theme-danger-action="true"],
+html[data-theme-preset] body #root button[aria-label*="delete" i],
+html[data-theme-preset] body #root button[title*="delete" i],
+html[data-theme-preset] body #root button[aria-label*="remove" i],
+html[data-theme-preset] body #root button[title*="remove" i],
+html[data-theme-preset] body #root button[aria-label*="cancel" i],
+html[data-theme-preset] body #root button[title*="cancel" i],
+html[data-theme-preset] body #root button[data-action*="delete" i],
+html[data-theme-preset] body #root button[data-action*="remove" i],
+html[data-theme-preset] body #root button[data-variant="destructive"],
+html[data-theme-preset] body #root button:has(svg[class*="lucide-trash"]),
+html[data-theme-preset] body #root button:has(svg[class*="lucide-x-circle"]),
+html[data-theme-preset] body #root button:has(svg[class*="lucide-circle-x"]) {
+  background: #dc2626 !important;
+  background-image: none !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  border-color: #b91c1c !important;
+}
+html[data-theme-preset] body #root button[data-theme-danger-action="true"]:is(:hover, :focus-visible),
+html[data-theme-preset] body #root button[aria-label*="delete" i]:is(:hover, :focus-visible),
+html[data-theme-preset] body #root button[title*="delete" i]:is(:hover, :focus-visible),
+html[data-theme-preset] body #root button[aria-label*="remove" i]:is(:hover, :focus-visible),
+html[data-theme-preset] body #root button[title*="remove" i]:is(:hover, :focus-visible),
+html[data-theme-preset] body #root button[aria-label*="cancel" i]:is(:hover, :focus-visible),
+html[data-theme-preset] body #root button[title*="cancel" i]:is(:hover, :focus-visible),
+html[data-theme-preset] body #root button[data-action*="delete" i]:is(:hover, :focus-visible),
+html[data-theme-preset] body #root button[data-action*="remove" i]:is(:hover, :focus-visible),
+html[data-theme-preset] body #root button[data-variant="destructive"]:is(:hover, :focus-visible),
+html[data-theme-preset] body #root button:has(svg[class*="lucide-trash"]):is(:hover, :focus-visible),
+html[data-theme-preset] body #root button:has(svg[class*="lucide-x-circle"]):is(:hover, :focus-visible),
+html[data-theme-preset] body #root button:has(svg[class*="lucide-circle-x"]):is(:hover, :focus-visible) {
+  background: #b91c1c !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  border-color: #991b1b !important;
+}
+
+/* Keep touch scrolling native and inertial, and make programmatic scrolling
+   smooth for horizontal filter rows and vertical dashboard regions. */
+html { scroll-behavior: smooth; }
+html[data-theme-preset] body #root :is([class*="overflow-x-auto"], [class*="overflow-x-scroll"], [class*="overflow-y-auto"], [class*="overflow-y-scroll"], [data-scroll-container]) {
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+  overscroll-behavior: contain;
+}
+html[data-theme-preset] body #root .crm-scroll-row {
+  scroll-behavior: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-x pan-y !important;
 }
