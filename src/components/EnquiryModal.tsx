@@ -586,6 +586,7 @@ export const EnquiryModal: React.FC = () => {
                   type="button"
                   onClick={(e) => sendWhatsapp ? handleWhatsAppSubmit(e) : handleOnlineSubmit(e)}
                   disabled={submitting}
+                  data-theme-button={sendWhatsapp ? "whatsapp" : "primary"}
                   className={`w-full py-3 px-4 ${sendWhatsapp ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-slate-900 hover:bg-slate-800'} text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all cursor-pointer`}
                   id="submit-whatsapp-enquiry-btn"
                 >
@@ -598,7 +599,7 @@ export const EnquiryModal: React.FC = () => {
         </div>
 
         {/* Modal Footer */}
-        <div className="bg-slate-50 p-3 px-6 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between shrink-0">
+        <div data-theme-dialog-footer="true" className="bg-slate-50 p-3 px-6 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between shrink-0">
           <span>HOC Lighting Solution • B2B Desk</span>
           <span>Response time: under 1 hour</span>
         </div>
