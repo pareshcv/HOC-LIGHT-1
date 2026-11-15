@@ -21,7 +21,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ currentView, s
   const isRep = Boolean(salesRepUser || role === 'sales_rep');
 
   return (
-    <div data-theme-navigation className="md:hidden fixed bottom-0 left-0 right-0 z-40 backdrop-blur-md border-t pt-1.5 pb-0 px-0 shadow-2xl flex items-center justify-between" id="mobile-bottom-nav">
+    <div data-theme-navigation data-public-bottom-navigation="true" className="md:hidden fixed bottom-0 left-0 right-0 z-40 backdrop-blur-md border-t pt-1.5 pb-0 px-0 shadow-2xl flex items-center justify-between" id="mobile-bottom-nav">
       {/* Home */}
       <button
         onClick={() => {
