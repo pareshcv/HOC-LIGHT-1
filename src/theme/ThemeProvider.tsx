@@ -334,7 +334,7 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         }
       });
     }) : null;
-    if (appRoot) observer?.observe(appRoot, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-theme-scope'] });
+    if (appRoot) observer?.observe(appRoot, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-theme-scope', 'aria-label', 'title', 'data-action'] });
     return () => observer?.disconnect();
   }, [resolvedTheme, settingsLoaded, settingsRemoteLoaded, dashboardPresets]);
 
