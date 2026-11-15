@@ -466,7 +466,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
         </div>
 
         {/* Assigned Sales Representative Card (Mandatory Routing Highlight) */}
-        <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-amber-950 text-white rounded-2xl p-6 shadow-md border border-slate-700">
+        <div data-customer-representative-card="true" className="bg-gradient-to-r from-slate-900 via-slate-800 to-amber-950 text-white rounded-2xl p-6 shadow-md border border-slate-700">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-2">
               <div className="flex items-center gap-2">
