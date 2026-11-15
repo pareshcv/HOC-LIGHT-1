@@ -224,20 +224,24 @@ export const EnquiryModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-200">
+    <div id="enquiry-modal-backdrop" data-theme-modal-backdrop="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-200">
       <div 
         className="bg-white rounded-2xl shadow-2xl max-w-lg w-full my-auto sm:my-0 overflow-hidden border border-slate-200 animate-in zoom-in-95 duration-200 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
         id="enquiry-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="enquiry-modal-title"
+        data-theme-modal="enquiry"
       >
         {/* Modal Header */}
-        <div className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
+        <div data-theme-dialog-title="true" className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
               <MessageSquare className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-bold text-sm sm:text-base text-white">
+              <h3 id="enquiry-modal-title" className="font-bold text-sm sm:text-base text-white">
                 {currentProduct ? `Enquire for Model ${currentProduct.modelNumber}` : 'B2B Lighting & SKD Enquiry'}
               </h3>
               <p className="text-[11px] text-slate-400">
@@ -256,7 +260,7 @@ export const EnquiryModal: React.FC = () => {
         </div>
 
         {/* Modal Body */}
-        <div className="p-4 sm:p-6 overflow-y-auto space-y-4">
+        <div data-theme-dialog-body="true" className="p-4 sm:p-6 overflow-y-auto space-y-4">
           {submitted ? (
             <div className="text-center py-8 space-y-3">
               <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
@@ -582,6 +586,7 @@ export const EnquiryModal: React.FC = () => {
                   type="button"
                   onClick={(e) => sendWhatsapp ? handleWhatsAppSubmit(e) : handleOnlineSubmit(e)}
                   disabled={submitting}
+                  data-theme-button={sendWhatsapp ? "whatsapp" : "primary"}
                   className={`w-full py-3 px-4 ${sendWhatsapp ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-slate-900 hover:bg-slate-800'} text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all cursor-pointer`}
                   id="submit-whatsapp-enquiry-btn"
                 >
@@ -594,7 +599,7 @@ export const EnquiryModal: React.FC = () => {
         </div>
 
         {/* Modal Footer */}
-        <div className="bg-slate-50 p-3 px-6 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between shrink-0">
+        <div data-theme-dialog-footer="true" className="bg-slate-50 p-3 px-6 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between shrink-0">
           <span>HOC Lighting Solution • B2B Desk</span>
           <span>Response time: under 1 hour</span>
         </div>
