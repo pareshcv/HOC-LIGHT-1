@@ -8630,3 +8630,70 @@ html[data-theme-preset] body #root [data-month-select-shell="true"]:has(> select
   border-color: transparent !important;
   box-shadow: none !important;
 }
+
+
+/* The CRM order and audit controls need gesture handling as well as native
+   overflow so a swipe beginning on a select still moves the entire filter row. */
+html[data-theme-preset] body #root .crm-scroll-row {
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  touch-action: pan-y !important;
+  overscroll-behavior-x: contain !important;
+  -webkit-overflow-scrolling: touch !important;
+  scrollbar-width: auto !important;
+  cursor: grab;
+}
+html[data-theme-preset] body #root .crm-scroll-row:active {
+  cursor: grabbing;
+}
+
+/* Give the active CRM card and order tab a theme-specific navigation fill and
+   accent outline. This remains distinct even when a theme's button color equals
+   its inactive card surface. */
+html[data-theme-preset] body #root [data-theme-crm-stats] > [data-theme-crm-stat][aria-pressed="true"],
+html[data-theme-preset] body #root [data-theme-crm-order-tabs] > button[aria-pressed="true"] {
+  background: var(--theme-navigation, #172033) !important;
+  color: var(--theme-navigation-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #ffffff) !important;
+  border-color: var(--theme-accent, #2563eb) !important;
+  outline: 2px solid var(--theme-accent, #2563eb) !important;
+  outline-offset: -2px !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-accent, #2563eb) 38%, transparent),
+    var(--theme-surface-shadow-3, 0 4px 12px rgb(15 23 42 / 18%)) !important;
+}
+html[data-theme-preset] body #root [data-theme-crm-stats] > [data-theme-crm-stat][aria-pressed="true"] svg,
+html[data-theme-preset] body #root [data-theme-crm-stats] > [data-theme-crm-stat][aria-pressed="true"] > span:not([data-theme-crm-stat-count]),
+html[data-theme-preset] body #root [data-theme-crm-order-tabs] > button[aria-pressed="true"] > span:first-child {
+  color: var(--theme-navigation-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #ffffff) !important;
+}
+html[data-theme-preset] body #root [data-theme-crm-stats] > [data-theme-crm-stat][aria-pressed="true"] [data-theme-crm-stat-count],
+html[data-theme-preset] body #root [data-theme-crm-order-tabs] > button[aria-pressed="true"] [data-theme-tab-count] {
+  background: var(--theme-surface-5, #ffffff) !important;
+  color: var(--theme-surface-text-5, #111827) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-5, #111827) !important;
+  border-color: var(--theme-surface-border-5, #cbd5e1) !important;
+}
+
+/* Mark framed CRM selects explicitly so the shell is the only visible surface. */
+html[data-theme-preset] body #root [data-theme-dropdown-shell="true"] {
+  background: var(--theme-input, #ffffff) !important;
+  background-image: none !important;
+  color: var(--theme-input-text, #172033) !important;
+  border-color: var(--theme-input-border, #cbd5e1) !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] body #root [data-theme-dropdown-shell="true"] > select {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  background-color: transparent !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2364758b' stroke-width='2'%3E%3Cpath d='m5 7 5 5 5-5'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 0.2rem center !important;
+  background-size: 0.8rem 0.8rem !important;
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+  color: var(--theme-input-text, #172033) !important;
+  -webkit-text-fill-color: var(--theme-input-text, #172033) !important;
+}
