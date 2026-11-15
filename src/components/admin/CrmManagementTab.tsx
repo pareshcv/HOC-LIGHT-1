@@ -2033,13 +2033,13 @@ nt-black ${
             ref={factoryOrderTabsRef}
             data-theme-crm-order-tabs
             onScroll={rememberFactoryOrderTabScroll}
-            className="flex items-center gap-1.5 p-1 bg-slate-200/70 rounded-2xl border border-slate-300/80 overflow-x-auto scrollbar-thin"
+            className="crm-scroll-row flex items-center gap-1.5 p-1 bg-slate-200/70 rounded-2xl border border-slate-300/80 overflow-x-auto overscroll-x-contain touch-pan-x scrollbar-thin"
           >
             <button
               type="button"
               onClick={() => preserveFactoryOrderTabScroll(() => { setFactoryOrderTab('running'); setOrderStatusFilter('ALL'); void loadCrmOrders('running', false); })}
               aria-pressed={factoryOrderTab === 'running'}
-              className={`theme-filter-tab px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
+              className={`theme-filter-tab px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
                 factoryOrderTab === 'running'
                   ? 'bg-slate-900 text-amber-400 font-black shadow-sm'
                   : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80'
@@ -2057,7 +2057,7 @@ nt-black ${
               type="button"
               onClick={() => preserveFactoryOrderTabScroll(() => { setFactoryOrderTab('completed'); setOrderStatusFilter('ALL'); void loadCrmOrders('completed', false); })}
               aria-pressed={factoryOrderTab === 'completed'}
-              className={`theme-filter-tab px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
+              className={`theme-filter-tab px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
                 factoryOrderTab === 'completed'
                   ? 'bg-slate-900 text-emerald-400 font-black shadow-sm'
                   : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80'
@@ -2075,7 +2075,7 @@ nt-black ${
               type="button"
               onClick={() => preserveFactoryOrderTabScroll(() => { setFactoryOrderTab('cancelled_rejected'); setOrderStatusFilter('ALL'); void loadCrmOrders('cancelled_rejected', false); })}
               aria-pressed={factoryOrderTab === 'cancelled_rejected'}
-              className={`theme-filter-tab px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
+              className={`theme-filter-tab px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
                 factoryOrderTab === 'cancelled_rejected'
                   ? 'bg-slate-900 text-rose-400 font-black shadow-sm'
                   : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80'
@@ -2208,7 +2208,7 @@ nt-black ${
 
           {/* Single-Row Search, Filter & Sort Control Bar */}
           <div className="bg-white p-2.5 sm:p-3 rounded-2xl border border-slate-200 shadow-2xs space-y-2">
-            <div data-theme-crm-order-filters="true" className="flex items-center gap-2 overflow-x-auto scrollbar-thin pb-1 sm:pb-0 w-full">
+            <div data-theme-crm-order-filters="true" className="crm-scroll-row flex items-center gap-2 overflow-x-auto overscroll-x-contain touch-pan-x scrollbar-thin pb-1 sm:pb-0 w-full">
               {/* 1. Search Box (Order ID, Customer Name, Rep Name) */}
               <div data-theme-crm-order-search="true" className="relative flex min-w-0 basis-0 flex-1 sm:min-w-[220px] sm:basis-[220px] sm:flex-none">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -2643,7 +2643,7 @@ order-detail/${ord.id}`;
             Activity history keeps the latest 1,000 events. Showing {auditLogs.length} of {auditTotal} matching activities.
           </p>
 
-          <div data-audit-log-filters className="flex w-full min-w-0 gap-2 overflow-x-auto whitespace-nowrap pb-1 scrollbar-thin">
+          <div data-audit-log-filters className="crm-scroll-row flex w-full min-w-0 gap-2 overflow-x-auto overscroll-x-contain touch-pan-x whitespace-nowrap pb-1 scrollbar-thin">
             <input value={auditSearch} onChange={event => setAuditSearch(event.target.value)} placeholder="Search user, action, details, IP, order, item / model" aria-label="Search all audit log fields" className="min-w-[270px] flex-[1.5] rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             <select value={auditActionType} onChange={event => setAuditActionType(event.target.value)} aria-label="Filter audit activity type" className="min-w-[165px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
               <option value="ALL">All activities</option><option value="NEW_ORDER">New order</option><option value="EDIT_ORDER">Edited order</option>
