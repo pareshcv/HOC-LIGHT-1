@@ -7361,3 +7361,20 @@ html[data-theme-preset] #root :is(#admin-layout, #operational-dashboard-layout) 
   color: inherit !important;
   -webkit-text-fill-color: inherit !important;
 }
+
+
+/* Keep the role-specific profile card content, but give every dashboard menu
+   the same theme-driven profile surface and readable text treatment. */
+html[data-theme-preset] #root :is(#admin-layout, #operational-dashboard-layout) aside[data-theme-navigation] [data-vista-profile-card="true"] {
+  background: color-mix(in srgb, var(--theme-navigation, #182433) 84%, var(--theme-navigation-text, #f8fafc) 16%) !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  border-color: color-mix(in srgb, var(--theme-navigation-text, #f8fafc) 28%, transparent) !important;
+}
+html[data-theme-preset] #root :is(#admin-layout, #operational-dashboard-layout) aside[data-theme-navigation] [data-vista-profile-card="true"] :is(h4, p, span) {
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #f8fafc) !important;
+}
+html[data-theme-preset] #root :is(#admin-layout, #operational-dashboard-layout) aside[data-theme-navigation] [data-vista-profile-card="true"] [class*="text-amber-"] {
+  color: var(--theme-accent, #c6a45a) !important;
+  -webkit-text-fill-color: var(--theme-accent, #c6a45a) !important;
+}
