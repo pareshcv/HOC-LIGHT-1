@@ -7492,3 +7492,114 @@ html[data-theme-preset] #root :is( #operational-dashboard-layout) aside[data-the
   -webkit-text-fill-color: var(--theme-button-info-text, #fff) !important;
   border-color: color-mix(in srgb, var(--theme-button-info, #2563eb) 72%, var(--theme-button-info-text, #fff) 28%) !important;
 }
+
+
+/* Global theme parity for every non-Admin theme scope. ThemeProvider supplies
+   these tokens from the selected preset, so all 15 variants share this mapping. */
+#root [data-theme-scope]:not([data-theme-scope="admin"]) {
+  background: var(--theme-canvas, #68717a) !important;
+  background-image: var(--theme-canvas-image, none) !important;
+  color: var(--theme-body, #f8fafc) !important;
+}
+
+#root [data-theme-scope]:not([data-theme-scope="admin"]) :is([data-theme-navigation], #sidebar-navigation-drawer) {
+  background-color: var(--theme-navigation, #182433) !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  border-color: color-mix(in srgb, var(--theme-navigation, #182433) 72%, var(--theme-navigation-text, #f8fafc)) !important;
+}
+#root [data-theme-scope]:not([data-theme-scope="admin"]) :is([data-theme-menu-item="true"], .operational-nav-item) {
+  background: transparent !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #f8fafc) !important;
+  border-color: transparent !important;
+}
+#root [data-theme-scope]:not([data-theme-scope="admin"]) :is([data-theme-menu-item="true"][data-theme-menu-active="true"], .operational-nav-item-active) {
+  background: var(--theme-button-menu, var(--theme-navigation-active, #2563eb)) !important;
+  color: var(--theme-button-menu-text, var(--theme-navigation-active-text, #fff)) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, var(--theme-navigation-active-text, #fff)) !important;
+  border-color: color-mix(in srgb, var(--theme-button-menu, #2563eb) 72%, var(--theme-button-menu-text, #fff) 28%) !important;
+}
+#root [data-theme-scope]:not([data-theme-scope="admin"]) :is([data-theme-menu-item="true"], .operational-nav-item) :is(span, svg) {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+#root [data-theme-scope]:not([data-theme-scope="admin"]) .operational-nav-badge {
+  background: color-mix(in srgb, var(--theme-navigation-text, #f8fafc) 18%, var(--theme-navigation, #182433)) !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #f8fafc) !important;
+}
+#root [data-theme-scope]:not([data-theme-scope="admin"]) .operational-nav-item-active .operational-nav-badge {
+  background: color-mix(in srgb, var(--theme-button-menu, #2563eb) 72%, #000 28%) !important;
+  color: var(--theme-button-menu-text, #fff) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, #fff) !important;
+}
+#root [data-theme-scope]:not([data-theme-scope="admin"]) [data-vista-profile-card="true"] {
+  background: color-mix(in srgb, var(--theme-navigation, #182433) 84%, var(--theme-navigation-text, #f8fafc) 16%) !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  border-color: color-mix(in srgb, var(--theme-navigation-text, #f8fafc) 28%, transparent) !important;
+}
+#root [data-theme-scope]:not([data-theme-scope="admin"]) [data-vista-profile-card="true"] :is(h4, p, span) {
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #f8fafc) !important;
+}
+#root [data-theme-scope]:not([data-theme-scope="admin"]) [data-vista-profile-card="true"] [class*="text-amber-"] {
+  color: var(--theme-accent, #c6a45a) !important;
+  -webkit-text-fill-color: var(--theme-accent, #c6a45a) !important;
+}
+
+/* Apply the same palette-driven neutral card surfaces to all scoped pages. */
+#root [data-theme-scope]:not([data-theme-scope="admin"])
+:is(div, section, article, li):is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"])
+:not([data-theme-surface-level]):not([data-vista-profile-card="true"]):not(.dashboard-card-outline):not(.accounting-card-neutral):not([id^="order-card-"]):not([data-order-id])
+:is([class~="bg-white"], [class~="bg-white/80"], [class~="bg-white/90"], [class~="bg-white/95"]) {
+  background: var(--theme-surface-2, #e2e8f0) !important;
+  color: var(--theme-surface-text-2, #0f172a) !important;
+  border-color: var(--theme-surface-border-2, #cbd5e1) !important;
+  border-radius: var(--theme-surface-radius-2, 1rem) !important;
+}
+#root [data-theme-scope]:not([data-theme-scope="admin"])
+:is(div, section, article, li):is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"])
+:not([data-theme-surface-level]):not([data-vista-profile-card="true"]):not(.dashboard-card-outline):not(.accounting-card-neutral):not([id^="order-card-"]):not([data-order-id])
+:is([class~="bg-slate-50"], [class~="bg-slate-50/80"], [class~="bg-slate-50/90"], [class~="bg-slate-100"], [class~="bg-slate-100/80"], [class~="bg-slate-100/90"], [class~="bg-slate-200"], [class~="bg-gray-50"], [class~="bg-gray-100"], [class~="bg-gray-200"]) {
+  background: var(--theme-surface-3, #f1f5f9) !important;
+  color: var(--theme-surface-text-3, #0f172a) !important;
+  border-color: var(--theme-surface-border-3, #cbd5e1) !important;
+  border-radius: var(--theme-surface-radius-3, 0.875rem) !important;
+}
+#root [data-theme-scope]:not([data-theme-scope="admin"])
+:is(div, section, article, li):is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"])
+:not([data-theme-surface-level]):not([data-vista-profile-card="true"]):not(.dashboard-card-outline):not(.accounting-card-neutral):not([id^="order-card-"]):not([data-order-id])
+:is([class~="bg-white"], [class~="bg-white/80"], [class~="bg-white/90"], [class~="bg-white/95"], [class~="bg-slate-50"], [class~="bg-slate-50/80"], [class~="bg-slate-50/90"], [class~="bg-slate-100"], [class~="bg-slate-100/80"], [class~="bg-slate-100/90"], [class~="bg-slate-200"], [class~="bg-gray-50"], [class~="bg-gray-100"], [class~="bg-gray-200"]) :is(h1, h2, h3, h4, p, span, label, strong, small):not([data-theme-foreground="fixed"]) {
+  color: var(--theme-surface-current-text, var(--theme-surface-text-2, #0f172a)) !important;
+  -webkit-text-fill-color: var(--theme-surface-current-text, var(--theme-surface-text-2, #0f172a)) !important;
+}
+
+/* Neutral slate/gray buttons inherit each theme's secondary button treatment. */
+#root [data-theme-scope]:not([data-theme-scope="admin"]) button:is([class~="bg-slate-50"], [class~="bg-slate-100"], [class~="bg-slate-200"], [class~="bg-slate-700"], [class~="bg-slate-800"], [class~="bg-slate-900"], [class~="bg-gray-50"], [class~="bg-gray-100"], [class~="bg-gray-200"], [class~="bg-gray-700"], [class~="bg-gray-800"], [class~="bg-gray-900"]) {
+  background: var(--theme-button-secondary, #334155) !important;
+  color: var(--theme-button-secondary-text, #fff) !important;
+  -webkit-text-fill-color: var(--theme-button-secondary-text, #fff) !important;
+  border-color: var(--theme-button-secondary-border, #475569) !important;
+}
+#root [data-theme-scope]:not([data-theme-scope="admin"]) button:is([class~="bg-slate-50"], [class~="bg-slate-100"], [class~="bg-slate-200"], [class~="bg-slate-700"], [class~="bg-slate-800"], [class~="bg-slate-900"], [class~="bg-gray-50"], [class~="bg-gray-100"], [class~="bg-gray-200"], [class~="bg-gray-700"], [class~="bg-gray-800"], [class~="bg-gray-900"]) :is(span, svg) {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+
+/* Theme every non-Admin modal heading strip; this also replaces hardcoded Vista black bars. */
+#root [data-theme-scope]:not([data-theme-scope="admin"])
+:is([role="dialog"], [role="alertdialog"], dialog) > :first-child:has(h1, h2, h3, [role="heading"]) {
+  background: var(--theme-navigation, #182433) !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  border-color: color-mix(in srgb, var(--theme-navigation, #182433) 72%, var(--theme-navigation-text, #f8fafc)) !important;
+  border-radius: var(--theme-surface-radius-2, 1rem) !important;
+}
+#root [data-theme-scope]:not([data-theme-scope="admin"])
+:is([role="dialog"], [role="alertdialog"], dialog) > :first-child:has(h1, h2, h3, [role="heading"]) :is(h1, h2, h3, p, [role="heading"]) {
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #f8fafc) !important;
+}
+#root [data-theme-scope]:not([data-theme-scope="admin"])
+:is([role="dialog"], [role="alertdialog"], dialog) > :first-child:has(h1, h2, h3, [role="heading"]) :is(button, a) {
+  border-radius: var(--theme-surface-radius-2, 0.75rem) !important;
+}
