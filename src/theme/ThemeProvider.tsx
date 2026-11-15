@@ -1,6 +1,6 @@
-import React, { createContext, ReactNode, useContext, useLayoutEffect, useMemo, useState, useEffect } from 'react';
+import React, { createContext, ReactNode, useContext, useLayoutEffect, useMemo, useState } from 'react';
 import { useCatalogue } from '../context/CatalogueContext';
-import { DEFAULT_THEME_CONFIG, applyThemeCategoryColorAdjustment, ensureTextContrast, getThemeSemanticTokens, normalizeThemeConfig, surfaceTextColor, themeLinkColor, normalizeThemeSurfaces, ThemeConfig, ThemeSemanticColor, THEME_PRESETS } from './themeConfig';
+import { DEFAULT_THEME_CONFIG, applyThemeCategoryColorAdjustment, ensureTextContrast, getThemeSemanticTokens, normalizeThemeConfig, surfaceTextColor, themeLinkColor, normalizeThemeSurfaces, ThemeConfig, ThemeSemanticColor } from './themeConfig';
 
 interface ThemeContextValue {
   activeTheme: ThemeConfig;
@@ -279,7 +279,6 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const { settings, settingsLoaded, settingsRemoteLoaded } = useCatalogue();
   const [preview, setPreview] = useState<ThemeConfig | null>(null);
   const activeTheme = useMemo(() => settingsRemoteLoaded ? normalizeThemeConfig(settings.themeConfig || DEFAULT_THEME_CONFIG) : DEFAULT_THEME_CONFIG, [settings.themeConfig, settingsRemoteLoaded]);
-  useEffect(()=>{if(!settingsRemoteLoaded)return;const fixed=new Set(THEME_PRESETS.map(preset=>preset.presetId));setDashboardPresets(current=>Object.fromEntries(Object.entries(current).filter(([,id])=>typeof id==='string'&&(fixed.has(id)||!!activeTheme.presetLibrary?.[id]))));},[activeTheme.presetLibrary,settingsRemoteLoaded]);
   const resolvedTheme = preview || activeTheme;
 
   useLayoutEffect(() => {
