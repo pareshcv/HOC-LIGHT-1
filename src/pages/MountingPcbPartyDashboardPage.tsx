@@ -164,7 +164,7 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
     setCurrentView('home');
   };
 
-  return <main id="mounting-pcb-party-dashboard" className="min-h-screen bg-slate-100 px-1.5 py-5 text-slate-900 sm:px-6">
+  return <main id="mounting-pcb-party-dashboard" data-theme-scope="pcbMountingParty" className="min-h-screen bg-slate-100 px-1.5 py-5 text-slate-900 sm:px-6">
     <div className="mx-auto max-w-5xl space-y-5">
       <header data-theme-navigation className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-950 px-5 py-4 text-white shadow">
         <div className="flex min-w-0 items-center gap-3"><div className="flex h-12 w-28 shrink-0 items-center justify-center gap-1 rounded-lg bg-white px-1"><DynamicBrandLogo type="hoc" className="h-7 w-12 object-contain" variant="compact" showSubtitle={false} /><span className="h-7 w-px bg-slate-200" /><DynamicBrandLogo type="lacto" className="h-7 w-12 object-contain" showSubtitle={false} /></div><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wider text-emerald-300">HOC Light · PCB job-work</p><h1 className="text-xl font-black">{data?.party.name || memberUser?.name || 'Party dashboard'}</h1><p className="text-sm text-slate-300">Login ID: {data?.party.memberId || memberUser?.memberId || memberUser?.mobile || '—'}</p></div></div>
