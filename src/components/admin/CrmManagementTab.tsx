@@ -191,8 +191,6 @@ export const CrmManagementTab: React.FC = () => {
   const [auditSearch, setAuditSearch] = useState('');
   const [auditActionType, setAuditActionType] = useState('ALL');
   const [auditSalesRepId, setAuditSalesRepId] = useState('');
-  const [auditOrderSearch, setAuditOrderSearch] = useState('');
-  const [auditItemSearch, setAuditItemSearch] = useState('');
   const [auditCursor, setAuditCursor] = useState<string | null>(null);
   const [auditHasMore, setAuditHasMore] = useState(false);
   const [auditTotal, setAuditTotal] = useState(0);
@@ -248,8 +246,6 @@ export const CrmManagementTab: React.FC = () => {
       if (auditSearch.trim()) params.set('q', auditSearch.trim());
       if (auditActionType !== 'ALL') params.set('actionType', auditActionType);
       if (auditSalesRepId) params.set('salesRepId', auditSalesRepId);
-      if (auditOrderSearch.trim()) params.set('order', auditOrderSearch.trim());
-      if (auditItemSearch.trim()) params.set('item', auditItemSearch.trim());
       const res = await fetch(`/api/crm/audit-logs?${params.toString()}`, { cache: 'no-store' });
       if (!res.ok) return;
       const data = await res.json();
@@ -268,7 +264,7 @@ export const CrmManagementTab: React.FC = () => {
   useEffect(() => {
     const timer = window.setTimeout(() => { void refreshAuditLogs(false); }, 250);
     return () => window.clearTimeout(timer);
-  }, [auditSearch, auditActionType, auditSalesRepId, auditOrderSearch, auditItemSearch]);
+  }, [auditSearch, auditActionType, auditSalesRepId]);
 
   // Password Reveal state (server-authorized, masked by default)
   const [revealedPasswords, setRevealedPasswords] = useState<Record<string, string>>({});
@@ -2647,16 +2643,14 @@ order-detail/${ord.id}`;
             Activity history keeps the latest 1,000 events. Showing {auditLogs.length} of {auditTotal} matching activities.
           </p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
-            <input value={auditSearch} onChange={event => setAuditSearch(event.target.value)} placeholder="Search user, action, details, IP" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-            <select value={auditActionType} onChange={event => setAuditActionType(event.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+          <div data-audit-log-filters className="flex w-full min-w-0 gap-2 overflow-x-auto whitespace-nowrap pb-1 scrollbar-thin">
+            <input value={auditSearch} onChange={event => setAuditSearch(event.target.value)} placeholder="Search user, action, details, IP, order, item / model" aria-label="Search all audit log fields" className="min-w-[270px] flex-[1.5] rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            <select value={auditActionType} onChange={event => setAuditActionType(event.target.value)} aria-label="Filter audit activity type" className="min-w-[165px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
               <option value="ALL">All activities</option><option value="NEW_ORDER">New order</option><option value="EDIT_ORDER">Edited order</option>
             </select>
-            <select value={auditSalesRepId} onChange={event => setAuditSalesRepId(event.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+            <select value={auditSalesRepId} onChange={event => setAuditSalesRepId(event.target.value)} aria-label="Filter audit sales representative" className="min-w-[205px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
               <option value="">All sales representatives</option>{salesReps.map(rep => <option key={rep.id} value={rep.id}>{rep.name}</option>)}
             </select>
-            <input value={auditOrderSearch} onChange={event => setAuditOrderSearch(event.target.value)} placeholder="Order number" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-            <input value={auditItemSearch} onChange={event => setAuditItemSearch(event.target.value)} placeholder="Order item / model" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
           </div>
 
           <div className="overflow-x-auto scrollbar-thin bg-white rounded-xl border border-slate-200 shadow-sm">
