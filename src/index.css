@@ -8799,3 +8799,43 @@ html[data-theme-preset] body #root .crm-scroll-row {
   -webkit-overflow-scrolling: touch !important;
   touch-action: pan-x pan-y !important;
 }
+
+
+/* Final correction for the currently affected blue preset: active CRM sections
+   use the same unmistakably dark palette-derived fill in both tab levels. */
+html[data-theme-preset] body #root [data-theme-crm-stats] > button[aria-pressed="true"],
+html[data-theme-preset] body #root [data-theme-crm-order-tabs] > button[aria-pressed="true"] {
+  background-color: color-mix(in srgb, var(--theme-accent, #3b82f6) 24%, #0b1324 76%) !important;
+  background-image: none !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  border-color: var(--theme-accent, #60a5fa) !important;
+  outline: 2px solid color-mix(in srgb, var(--theme-accent, #60a5fa) 78%, transparent) !important;
+  outline-offset: 1px !important;
+}
+html[data-theme-preset] body #root [data-theme-dropdown-shell="true"] {
+  background: var(--theme-input, #fff) !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  border-color: var(--theme-input-border, #94a3b8) !important;
+}
+html[data-theme-preset] body #root [data-theme-dropdown-shell="true"] > select {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  outline: 0 !important;
+}
+
+/* Match the 54px CMS/public brand strip on role-dashboard mobile headers. */
+#root [data-brand-header-row],
+#root [data-theme-role-header="true"][class~="md:hidden"] {
+  box-sizing: border-box !important;
+  height: 54px !important;
+  min-height: 54px !important;
+  flex: 0 0 54px !important;
+  padding-block: 4px !important;
+}
