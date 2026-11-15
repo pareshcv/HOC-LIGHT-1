@@ -379,12 +379,12 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
       active: order.factoryStage === 'dispatch'
     }
   ];
+  const firstIncompleteMilestoneIndex = milestones.findIndex((milestone, index) => index > 0 && !milestone.done);
+  const cancelledStageIndex = isCancelled
+    ? (firstIncompleteMilestoneIndex >= 0 ? firstIncompleteMilestoneIndex : milestones.length - 1)
+    : -1;
   if (isCancelled) {
-    milestones.forEach(milestone => {
-      milestone.done = false;
-      milestone.active = false;
-    });
-    milestones[milestones.length - 1].label = '10. CANCELLED';
+    milestones[cancelledStageIndex].label = milestones[cancelledStageIndex].label.replace(/^(\d+\.)\s*/, '$1 CANCELLED · ');
   }
 
   return (
@@ -538,6 +538,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsResumeModalOpen(true)}
+                  data-order-detail-action="hold"
                   disabled={!canHoldOrCancel || isPackingOrDispatchStage || isCancelled}
                   className={`w-full px-1.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold rounded-lg flex items-center justify-center gap-1 shadow-2xs transition-all whitespace-nowrap ${
                     !canHoldOrCancel || isPackingOrDispatchStage || isCancelled
@@ -559,6 +560,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsHoldModalOpen(true)}
+                  data-order-detail-action="hold"
                   disabled={!canHoldOrCancel || isPackingOrDispatchStage || isCancelled}
                   className={`w-full px-1.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold rounded-lg flex items-center justify-center gap-1 shadow-2xs transition-all whitespace-nowrap ${
                     !canHoldOrCancel || isPackingOrDispatchStage || isCancelled
@@ -1252,7 +1254,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
           <div className="overflow-x-auto pb-2 scrollbar-thin">
             <div className="flex items-center min-w-[700px] justify-between">
               {milestones.map((m, idx) => {
-                const stageState = isCancelled ? 'cancelled' : m.done ? 'completed' : 'pending';
+                const stageState = isCancelled && idx >= cancelledStageIndex ? 'cancelled' : m.done ? 'completed' : 'pending';
                 return (
                   <div key={m.key} className="flex items-center flex-1 last:flex-none">
                     <div className="flex flex-col items-center">
@@ -1260,22 +1262,20 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                         data-timeline-stage={stageState}
                         data-timeline-part="circle"
                         className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
-                          isCancelled
+                          stageState === 'cancelled'
                             ? 'bg-rose-600 text-white shadow-md'
-                            : m.done
+                            : stageState === 'completed'
                             ? 'bg-emerald-600 text-white shadow-md'
-                            : m.active
-                            ? 'bg-amber-500 text-white shadow-md animate-pulse'
                             : 'bg-orange-500 text-white border border-orange-600 shadow-xs'
                         }`}
                       >
-                        {isCancelled ? <X className="w-4 h-4 stroke-[3]" /> : m.done ? <Check className="w-4 h-4 stroke-[3]" /> : idx + 1}
+                        {stageState === 'completed' ? <Check className="w-4 h-4 stroke-[3]" /> : <X className="w-4 h-4 stroke-[3]" />}
                       </div>
                       <span
                         data-timeline-stage={stageState}
                         data-timeline-part="label"
                         className={`text-[11px] font-bold mt-1 text-center whitespace-nowrap ${
-                          isCancelled ? 'text-rose-700' : m.done ? 'text-emerald-700' : 'text-amber-700'
+                          stageState === 'cancelled' ? 'text-rose-700' : stageState === 'completed' ? 'text-emerald-700' : 'text-orange-700'
                         }`}
                       >
                         {m.label}
@@ -1286,7 +1286,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                         data-timeline-stage={stageState}
                         data-timeline-part="line"
                         className={`flex-1 h-0.5 mx-2 ${
-                          isCancelled ? 'bg-rose-500' : m.done ? 'bg-emerald-500' : 'bg-amber-400'
+                          stageState === 'cancelled' ? 'bg-rose-500' : stageState === 'completed' ? 'bg-emerald-500' : 'bg-orange-500'
                         }`}
                       />
                     )}
