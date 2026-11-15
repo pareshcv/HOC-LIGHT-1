@@ -7761,13 +7761,24 @@ html[data-theme-preset] #root #enquiry-modal [data-theme-dialog-body="true"] :is
   color: var(--theme-surface-text-3) !important;
   -webkit-text-fill-color: var(--theme-surface-text-3) !important;
 }
-html[data-theme-preset] #root #enquiry-modal button[type="submit"] {
+html[data-theme-preset] #root #enquiry-modal button[data-theme-button="primary"] {
   background: var(--theme-button-menu) !important;
   color: var(--theme-button-menu-text) !important;
   -webkit-text-fill-color: var(--theme-button-menu-text) !important;
   border-color: var(--theme-button-menu) !important;
 }
-html[data-theme-preset] #root #enquiry-modal button[type="submit"][data-theme-button="whatsapp"] {
+html[data-theme-preset] #root #enquiry-modal button[data-theme-button="whatsapp"] {
   background: var(--theme-button-success) !important;
   color: var(--theme-button-success-text) !important;
+  -webkit-text-fill-color: var(--theme-button-success-text) !important;
+  border-color: color-mix(in srgb, var(--theme-button-success) 76%, #000 24%) !important;
+}
+html[data-theme-preset] #root #enquiry-modal [data-theme-dialog-footer="true"] {
+  background: var(--theme-surface-3) !important;
+  color: var(--theme-surface-text-3) !important;
+  border-color: var(--theme-surface-border-3) !important;
+}
+html[data-theme-preset] #root #enquiry-modal [data-theme-dialog-footer="true"] * {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
 }
