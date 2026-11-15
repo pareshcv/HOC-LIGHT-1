@@ -267,7 +267,7 @@ function applyValues(element: HTMLElement, values: Record<string, string>) {
 
 function applyExplicitThemeScopes(root: HTMLElement, theme: ThemeConfig, dashboardPresets: Partial<Record<ThemeScopeId,string>>) {
   root.querySelectorAll<HTMLElement>('[data-theme-scope]').forEach(element => {
-    const scope = element.dataset.themeScope;
+    const scope = element.dataset.themeScope as ThemeScopeId | undefined;
     if (!scope) return;
     // Local role presets are retired; this resolver now receives no per-role override.
     const scopedTheme = scope === 'admin' ? theme : resolveThemeScope(theme, scope, dashboardPresets[scope]);
