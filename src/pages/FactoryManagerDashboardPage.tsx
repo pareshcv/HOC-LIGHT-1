@@ -485,14 +485,14 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   ];
 
   const navItems: NavItem[] = [
+    { id: 'order_search', label: 'Universal Order Search', icon: Search },
     { id: 'new_orders', label: '1. New Incoming Orders', icon: Clock, badge: (dashboardStageCounts.factory_new ?? newOrders.length) > 0 ? (dashboardStageCounts.factory_new ?? newOrders.length) : undefined },
     { id: 'running_orders', label: '2. Running Orders', icon: RefreshCw, badge: (dashboardStageCounts.factory_running ?? runningOrders.length) > 0 ? (dashboardStageCounts.factory_running ?? runningOrders.length) : undefined },
     { id: 'production_line', label: '3. Production Line', icon: Factory, badge: dashboardStageCounts.factory_production_total ?? productionLineOrders.length },
     { id: 'skd_line', label: '4. SKD Pipeline', icon: Boxes, badge: dashboardStageCounts.factory_skd_total ?? skdLineOrders.length },
     { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: dashboardStageCounts.factory_completed ?? completedOrders.length },
     { id: 'all_orders', label: '6. All Factory Orders', icon: Layers, badge: totalOrderCount },
-    { id: 'mounting_pcb', label: 'Mounting PCB Records', icon: Layers },
-    { id: 'order_search', label: 'Universal Order Search', icon: Search }
+    { id: 'mounting_pcb', label: 'Mounting PCB Records', icon: Layers }
   ];
 
   // Execute Division Routing
