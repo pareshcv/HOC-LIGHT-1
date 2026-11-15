@@ -325,6 +325,101 @@ export const CrmManagementTab: React.FC = () => {
     } catch {}
   }, [subTab]);
 
+  // Native select controls can consume a horizontal swipe before the overflow
+  // row sees it. Handle deliberate horizontal drags on the CRM rows, including
+  // gestures that start over a select; ordinary taps still open the select.
+  useEffect(() => {
+    if (subTab !== 'orders' && subTab !== 'audit') return;
+    const containers = Array.from(document.querySelectorAll<HTMLElement>(
+      '[data-theme-crm-order-tabs], [data-theme-crm-order-filters], [data-audit-log-filters]'
+    ));
+    const gestures = new WeakMap<HTMLElement, { x: number; y: number; scrollLeft: number; dragging: boolean }>();
+    let suppressClickUntil = 0;
+
+    const onTouchStart = (container: HTMLElement) => (event: TouchEvent) => {
+      if (event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      gestures.set(container, { x: touch.clientX, y: touch.clientY, scrollLeft: container.scrollLeft, dragging: false });
+    };
+    const onTouchMove = (container: HTMLElement) => (event: TouchEvent) => {
+      const gesture = gestures.get(container);
+      if (!gesture || event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      const dx = touch.clientX - gesture.x;
+      const dy = touch.clientY - gesture.y;
+      if (!gesture.dragging && (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(dy))) return;
+      gesture.dragging = true;
+      if (event.cancelable) event.preventDefault();
+      container.scrollLeft = gesture.scrollLeft - dx;
+    };
+    const onTouchEnd = (container: HTMLElement) => () => {
+      if (gestures.get(container)?.dragging) suppressClickUntil = Date.now() + 450;
+      gestures.delete(container);
+    };
+    const onPointerDown = (container: HTMLElement) => (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse' || event.button !== 0) return;
+      gestures.set(container, { x: event.clientX, y: event.clientY, scrollLeft: container.scrollLeft, dragging: false });
+    };
+    const onPointerMove = (container: HTMLElement) => (event: PointerEvent) => {
+      const gesture = gestures.get(container);
+      if (!gesture || event.pointerType !== 'mouse') return;
+      const dx = event.clientX - gesture.x;
+      const dy = event.clientY - gesture.y;
+      if (!gesture.dragging && (Math.abs(dx) < 6 || Math.abs(dx) <= Math.abs(dy))) return;
+      gesture.dragging = true;
+      event.preventDefault();
+      container.scrollLeft = gesture.scrollLeft - dx;
+    };
+    const onPointerEnd = (container: HTMLElement) => () => {
+      if (gestures.get(container)?.dragging) suppressClickUntil = Date.now() + 350;
+      gestures.delete(container);
+    };
+    const onClickCapture = (event: MouseEvent) => {
+      if (Date.now() >= suppressClickUntil) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    const onWheel = (container: HTMLElement) => (event: WheelEvent) => {
+      if (!event.shiftKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+      container.scrollLeft += event.deltaY;
+      event.preventDefault();
+    };
+
+    const cleanups: Array<() => void> = [];
+    containers.forEach(container => {
+      const touchStart = onTouchStart(container);
+      const touchMove = onTouchMove(container);
+      const touchEnd = onTouchEnd(container);
+      const pointerDown = onPointerDown(container);
+      const pointerMove = onPointerMove(container);
+      const pointerEnd = onPointerEnd(container);
+      const wheel = onWheel(container);
+      container.addEventListener('touchstart', touchStart, { passive: true });
+      container.addEventListener('touchmove', touchMove, { passive: false });
+      container.addEventListener('touchend', touchEnd, { passive: true });
+      container.addEventListener('touchcancel', touchEnd, { passive: true });
+      container.addEventListener('pointerdown', pointerDown);
+      container.addEventListener('pointermove', pointerMove, { passive: false });
+      container.addEventListener('pointerup', pointerEnd);
+      container.addEventListener('pointercancel', pointerEnd);
+      container.addEventListener('click', onClickCapture, true);
+      container.addEventListener('wheel', wheel, { passive: false });
+      cleanups.push(() => {
+        container.removeEventListener('touchstart', touchStart);
+        container.removeEventListener('touchmove', touchMove);
+        container.removeEventListener('touchend', touchEnd);
+        container.removeEventListener('touchcancel', touchEnd);
+        container.removeEventListener('pointerdown', pointerDown);
+        container.removeEventListener('pointermove', pointerMove);
+        container.removeEventListener('pointerup', pointerEnd);
+        container.removeEventListener('pointercancel', pointerEnd);
+        container.removeEventListener('click', onClickCapture, true);
+        container.removeEventListener('wheel', wheel);
+      });
+    });
+    return () => cleanups.forEach(cleanup => cleanup());
+  }, [subTab]);
+
   // Follow-up Alarm & Reminder Modal State
   const [reminderInquiry, setReminderInquiry] = useState<EnquiryRecord | null>(null);
   const [isReminderModalOpen, setIsReminderModalOpen] = useState(false);
@@ -2231,7 +2326,7 @@ nt-black ${
               </div>
 
               {/* 2. Sales Representative Filter */}
-              <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 text-[11px] font-semibold shrink-0">
+              <div data-theme-dropdown-shell="true" className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 text-[11px] font-semibold shrink-0">
                 <Briefcase className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                 <span className="text-slate-500 hidden xl:inline">Rep:</span>
                 <select
@@ -2249,7 +2344,7 @@ nt-black ${
               </div>
 
               {/* 3. Customer / Party Name Filter */}
-              <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 text-[11px] font-semibold shrink-0">
+              <div data-theme-dropdown-shell="true" className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 text-[11px] font-semibold shrink-0">
                 <Users className="w-3.5 h-3.5 text-blue-500 shrink-0" />
                 <span className="text-slate-500 hidden xl:inline">Party:</span>
                 <select
@@ -2267,7 +2362,7 @@ nt-black ${
               </div>
 
               {/* 4. Status / Stage Filter */}
-              <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 text-[11px] font-semibold shrink-0">
+              <div data-theme-dropdown-shell="true" className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 text-[11px] font-semibold shrink-0">
                 <Filter className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                 <span className="text-slate-500 hidden xl:inline">Status:</span>
                 <select
@@ -2295,7 +2390,7 @@ nt-black ${
               </div>
 
               {/* 5. Sort By Dropdown */}
-              <div className="flex items-center gap-1 bg-amber-500/10 border border-amber-500/30 rounded-xl px-2 py-1.5 text-[11px] font-semibold shrink-0">
+              <div data-theme-dropdown-shell="true" className="flex items-center gap-1 bg-amber-500/10 border border-amber-500/30 rounded-xl px-2 py-1.5 text-[11px] font-semibold shrink-0">
                 <span className="text-amber-900 font-bold hidden xl:inline">Sort:</span>
                 <select
                   value={orderSortBy}
