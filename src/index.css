@@ -345,7 +345,7 @@ html, body, #root {
   max-width: 100vw;
   overflow-x: clip;
   min-height: 100vh;
-  background: var(--theme-canvas, #68717a);
+  background: var(--theme-canvas);
   background-image: var(--theme-canvas-image, none);
   color: var(--theme-body, #f8fafc);
 }
@@ -7328,7 +7328,7 @@ html[data-theme-preset] body #root [data-month-select-shell="true"] > select {
   #universal-order-search-page,
   #order-detail-history-page
 ) {
-  background: var(--theme-canvas, #68717a) !important;
+  background: var(--theme-canvas) !important;
   background-image: var(--theme-canvas-image, none) !important;
   color: var(--theme-body, #f8fafc) !important;
 }
@@ -7497,7 +7497,7 @@ html[data-theme-preset] #root :is( #operational-dashboard-layout) aside[data-the
 /* Global theme parity for every non-Admin theme scope. ThemeProvider supplies
    these tokens from the selected preset, so all 15 variants share this mapping. */
 #root [data-theme-scope]:not([data-theme-scope="admin"]) {
-  background: var(--theme-canvas, #68717a) !important;
+  background: var(--theme-canvas) !important;
   background-image: var(--theme-canvas-image, none) !important;
   color: var(--theme-body, #f8fafc) !important;
 }
@@ -7649,4 +7649,125 @@ html[data-theme-preset^="vista-"] #root [data-theme-scope="pcbMountingParty"] [r
 #root [data-theme-scope="pcbMountingParty"] [role="dialog"] > [data-pcb-ledger-modal-header="true"] :is(h2, p) {
   color: var(--theme-navigation-text) !important;
   -webkit-text-fill-color: var(--theme-navigation-text) !important;
+}
+
+
+/* Shared theme parity corrections from mobile dashboard review.
+   These selectors intentionally exclude the Admin dashboard. */
+#root [data-theme-scope]:not([data-theme-scope="admin"]) {
+  background: var(--theme-canvas) !important;
+  background-image: var(--theme-canvas-image, none) !important;
+  color: var(--theme-body) !important;
+}
+
+/* The public mobile rail inherits the same palette as the dashboard navigation.
+   Current-page emphasis follows the theme accent; inactive labels use nav text. */
+html[data-theme-preset] #root #mobile-bottom-nav {
+  background: var(--theme-navigation) !important;
+  background-image: none !important;
+  color: var(--theme-navigation-text) !important;
+  border-color: var(--theme-surface-border-2) !important;
+}
+html[data-theme-preset] #root #mobile-bottom-nav :is(button, a) {
+  background: transparent !important;
+  color: var(--theme-navigation-text) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text) !important;
+  border-color: transparent !important;
+}
+html[data-theme-preset] #root #mobile-bottom-nav :is(button, a)[aria-current="page"] {
+  background: var(--theme-button-menu) !important;
+  color: var(--theme-button-menu-text) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text) !important;
+}
+html[data-theme-preset] #root #mobile-bottom-nav :is(button, a) :is(span, svg) {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+
+/* Customer contact actions are fixed semantic success controls in every preset. */
+html[data-theme-preset] #root #customer-dashboard-layout [data-theme-button="whatsapp"],
+html[data-theme-preset] #root #customer-dashboard-layout [data-theme-button="call"] {
+  background: var(--theme-button-success) !important;
+  color: var(--theme-button-success-text) !important;
+  -webkit-text-fill-color: var(--theme-button-success-text) !important;
+  border-color: color-mix(in srgb, var(--theme-button-success) 76%, #000 24%) !important;
+  box-shadow: var(--theme-surface-shadow-2, 0 2px 8px rgb(22 121 75 / 24%)) !important;
+}
+html[data-theme-preset] #root #customer-dashboard-layout [data-theme-button="whatsapp"]:hover,
+html[data-theme-preset] #root #customer-dashboard-layout [data-theme-button="call"]:hover {
+  background: var(--theme-button-success-hover) !important;
+  color: var(--theme-button-success-text) !important;
+}
+html[data-theme-preset] #root #customer-dashboard-layout [data-theme-button="whatsapp"] :is(span, svg),
+html[data-theme-preset] #root #customer-dashboard-layout [data-theme-button="call"] :is(span, svg) {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+
+/* Give the public/customer enquiry dialog a complete, opaque theme surface. */
+html[data-theme-preset] #root #enquiry-modal-backdrop {
+  background-color: color-mix(in srgb, var(--theme-navigation) 68%, transparent) !important;
+}
+html[data-theme-preset] #root #enquiry-modal[role="dialog"] {
+  background: var(--theme-surface-2) !important;
+  color: var(--theme-surface-text-2) !important;
+  border: 1.5px solid var(--theme-surface-border-2) !important;
+  border-radius: var(--theme-surface-radius-2, 1rem) !important;
+  box-shadow: var(--theme-surface-shadow-2, 0 24px 48px rgb(0 0 0 / 28%)) !important;
+}
+html[data-theme-preset] #root #enquiry-modal [data-theme-dialog-title="true"] {
+  background: var(--theme-navigation) !important;
+  background-image: none !important;
+  color: var(--theme-navigation-text) !important;
+  border-color: var(--theme-surface-border-2) !important;
+}
+html[data-theme-preset] #root #enquiry-modal [data-theme-dialog-title="true"] :is(h1, h2, h3, p, span) {
+  color: var(--theme-navigation-text) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text) !important;
+}
+html[data-theme-preset] #root #enquiry-modal [data-theme-dialog-title="true"] > div:first-child > div:first-child {
+  background: color-mix(in srgb, var(--theme-button-success) 16%, var(--theme-navigation)) !important;
+  color: var(--theme-navigation-text) !important;
+}
+html[data-theme-preset] #root #enquiry-modal [data-theme-dialog-title="true"] button,
+html[data-theme-preset] #root #enquiry-modal [data-theme-dialog-title="true"] button:hover {
+  background: var(--theme-button-danger) !important;
+  color: var(--theme-button-danger-text) !important;
+  -webkit-text-fill-color: var(--theme-button-danger-text) !important;
+  border: 1px solid var(--theme-button-danger-hover) !important;
+}
+html[data-theme-preset] #root #enquiry-modal [data-theme-dialog-body="true"] {
+  background: var(--theme-surface-2) !important;
+  color: var(--theme-surface-text-2) !important;
+}
+html[data-theme-preset] #root #enquiry-modal [data-theme-dialog-body="true"] :is(label, h4, p, span, strong, small, th, td) {
+  color: var(--theme-surface-text-2) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-2) !important;
+}
+html[data-theme-preset] #root #enquiry-modal [data-theme-dialog-body="true"] :is(input:not([type="checkbox"]), select, textarea) {
+  background: var(--theme-input) !important;
+  color: var(--theme-input-text) !important;
+  border-color: var(--theme-input-border) !important;
+}
+html[data-theme-preset] #root #enquiry-modal [data-theme-dialog-body="true"] :is(input:not([type="checkbox"]), select, textarea)::placeholder {
+  color: var(--theme-input-placeholder) !important;
+}
+html[data-theme-preset] #root #enquiry-modal [data-theme-dialog-body="true"] :is(div, section, article):is([class*="bg-white"], [class*="bg-slate-"], [class*="bg-gray-"]) {
+  background-color: var(--theme-surface-3) !important;
+  color: var(--theme-surface-text-3) !important;
+  border-color: var(--theme-surface-border-3) !important;
+}
+html[data-theme-preset] #root #enquiry-modal [data-theme-dialog-body="true"] :is(div, section, article):is([class*="bg-white"], [class*="bg-slate-"], [class*="bg-gray-"]) :is(h1, h2, h3, h4, p, span, label, strong, small, th, td) {
+  color: var(--theme-surface-text-3) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-3) !important;
+}
+html[data-theme-preset] #root #enquiry-modal button[type="submit"] {
+  background: var(--theme-button-menu) !important;
+  color: var(--theme-button-menu-text) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text) !important;
+  border-color: var(--theme-button-menu) !important;
+}
+html[data-theme-preset] #root #enquiry-modal button[type="submit"][data-theme-button="whatsapp"] {
+  background: var(--theme-button-success) !important;
+  color: var(--theme-button-success-text) !important;
 }
