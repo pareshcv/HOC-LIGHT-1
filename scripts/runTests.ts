@@ -1724,7 +1724,8 @@ tests.push({
     assert.doesNotMatch(controllerSource, /<details id="theme-controller"/);
     assert(controllerSource.includes("if(scope==='global')clearDashboardPresets();"), 'global theme changes clear device-local dashboard presets');
     assert(controllerSource.includes("scopeOverrides:{}"), 'global theme application clears per-dashboard scope overrides');
-    assert(themeProviderSource.includes("scope === 'admin' ? theme : resolveThemeScope(theme, scope, dashboardPresets[scope])"), 'Admin ignores stale device-local theme presets');
+    assert(themeProviderSource.includes("return { ...normalized, scopeOverrides: {} };"), 'all dashboards use the centrally selected theme without per-dashboard scope overrides');
+    assert(themeProviderSource.includes("localStorage.removeItem('hoc-dashboard-theme-presets')"), 'legacy device-local dashboard presets are removed');
     assert(themeProviderSource.includes('clearDashboardPresets:()=>setDashboardPresets({})'), 'global theme changes clear device-local dashboard presets');
     assert(adminLayoutSource.includes('...cssThemeValues(activeTheme)'), 'Admin layout renders the selected theme directly');
     assert.match(controllerSource, /data-theme-surface-level="3" className="space-y-3 rounded-xl border/);
@@ -1796,7 +1797,7 @@ tests.push({
     assert.match(accountingSource, /text-\[11px\] font-bold transition-colors/);
     assert.match(pipelineCardsSource, /text-xl sm:text-3xl/);
     assert.match(themeProviderSource, /hoc-dashboard-theme-presets/);
-    assert.match(themeProviderSource, /THEME_PRESETS\.map/);
+    assert.match(themeProviderSource, /scopeOverrides: \{\}/);
     assert.match(controllerSource, /presetLibrary/);
     assert.doesNotMatch(controllerSource, /Save as Custom/);
   }

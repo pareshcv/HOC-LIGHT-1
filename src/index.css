@@ -7313,3 +7313,68 @@ html[data-theme-preset] body #root [data-month-select-shell="true"] > select {
     padding-inline: 0.375rem !important;
   }
 }
+
+
+/* Theme parity across dashboards: use the centrally selected Admin theme tokens
+   on every role dashboard. This changes only presentation and leaves each role's
+   own navigation items and permissions untouched. */
+#root :is(
+  #admin-layout,
+  #operational-dashboard-layout,
+  #customer-dashboard-layout,
+  #rep-layout,
+  #sales-rep-dashboard-main,
+  #mounting-pcb-party-dashboard,
+  #sales-head-dashboard,
+  #universal-order-search-page,
+  #order-detail-history-page
+) {
+  background: var(--theme-canvas, #68717a) !important;
+  background-image: var(--theme-canvas-image, none) !important;
+  color: var(--theme-body, #f8fafc) !important;
+}
+
+/* Admin and operational sidebars share the same palette-driven menu treatment.
+   Role-specific item lists remain supplied by their existing dashboard layouts. */
+html[data-theme-preset] #root :is(#admin-layout, #operational-dashboard-layout) aside[data-theme-navigation] {
+  background-color: var(--theme-navigation, #182433) !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  border-color: color-mix(in srgb, var(--theme-navigation, #182433) 72%, var(--theme-navigation-text, #f8fafc)) !important;
+}
+html[data-theme-preset] #root :is(#admin-layout, #operational-dashboard-layout) aside[data-theme-navigation] .operational-nav-item {
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #f8fafc) !important;
+  border-color: transparent !important;
+}
+html[data-theme-preset] #root :is(#admin-layout, #operational-dashboard-layout) aside[data-theme-navigation] .operational-nav-item-active {
+  background: var(--theme-button-menu, var(--theme-navigation-active, #2563eb)) !important;
+  color: var(--theme-button-menu-text, var(--theme-navigation-active-text, #fff)) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, var(--theme-navigation-active-text, #fff)) !important;
+  border-color: color-mix(in srgb, var(--theme-button-menu, #2563eb) 72%, var(--theme-navigation-text, #f8fafc) 28%) !important;
+}
+html[data-theme-preset] #root :is(#admin-layout, #operational-dashboard-layout) aside[data-theme-navigation] .operational-nav-item-inactive:hover {
+  background: color-mix(in srgb, var(--theme-navigation, #182433) 84%, var(--theme-navigation-text, #f8fafc) 16%) !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #f8fafc) !important;
+}
+html[data-theme-preset] #root :is(#admin-layout, #operational-dashboard-layout) aside[data-theme-navigation] .operational-nav-item :is(span, svg) {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+
+
+/* Keep the role-specific profile card content, but give every dashboard menu
+   the same theme-driven profile surface and readable text treatment. */
+html[data-theme-preset] #root :is(#admin-layout, #operational-dashboard-layout) aside[data-theme-navigation] [data-vista-profile-card="true"] {
+  background: color-mix(in srgb, var(--theme-navigation, #182433) 84%, var(--theme-navigation-text, #f8fafc) 16%) !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  border-color: color-mix(in srgb, var(--theme-navigation-text, #f8fafc) 28%, transparent) !important;
+}
+html[data-theme-preset] #root :is(#admin-layout, #operational-dashboard-layout) aside[data-theme-navigation] [data-vista-profile-card="true"] :is(h4, p, span) {
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #f8fafc) !important;
+}
+html[data-theme-preset] #root :is(#admin-layout, #operational-dashboard-layout) aside[data-theme-navigation] [data-vista-profile-card="true"] [class*="text-amber-"] {
+  color: var(--theme-accent, #c6a45a) !important;
+  -webkit-text-fill-color: var(--theme-accent, #c6a45a) !important;
+}

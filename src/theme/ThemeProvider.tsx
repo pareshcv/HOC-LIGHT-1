@@ -1,13 +1,11 @@
 import React, { createContext, ReactNode, useContext, useLayoutEffect, useMemo, useState, useEffect } from 'react';
 import { useCatalogue } from '../context/CatalogueContext';
-import { DEFAULT_THEME_CONFIG, applyThemeCategoryColorAdjustment, ensureTextContrast, getThemeSemanticTokens, normalizeThemeConfig, resolveThemeScope, surfaceTextColor, themeLinkColor, normalizeThemeSurfaces, ThemeConfig, ThemeScopeId, ThemeSemanticColor, THEME_PRESETS } from './themeConfig';
+import { DEFAULT_THEME_CONFIG, applyThemeCategoryColorAdjustment, ensureTextContrast, getThemeSemanticTokens, normalizeThemeConfig, resolveThemeScope, surfaceTextColor, themeLinkColor, normalizeThemeSurfaces, ThemeConfig, ThemeScopeId, ThemeSemanticColor } from './themeConfig';
 
 interface ThemeContextValue {
   activeTheme: ThemeConfig;
   previewTheme: (theme: ThemeConfig | null) => void;
   clearPreview: () => void;
-  dashboardPresets: Partial<Record<ThemeScopeId,string>>;
-  selectDashboardPreset: (scope:ThemeScopeId,presetId:string)=>void;
   clearDashboardPresets: () => void;
 }
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -271,7 +269,7 @@ function applyExplicitThemeScopes(root: HTMLElement, theme: ThemeConfig, dashboa
   root.querySelectorAll<HTMLElement>('[data-theme-scope]').forEach(element => {
     const scope = element.dataset.themeScope as ThemeScopeId | undefined;
     if (!scope) return;
-    // Admin uses the centrally selected site theme; discard legacy per-device Admin presets.
+    // Local role presets are retired; this resolver now receives no per-role override.
     const scopedTheme = scope === 'admin' ? theme : resolveThemeScope(theme, scope, dashboardPresets[scope]);
     element.dataset.themePreset = scopedTheme.basePresetId || scopedTheme.presetId;
     applyValues(element, cssThemeValues(scopedTheme));
@@ -281,16 +279,12 @@ function applyExplicitThemeScopes(root: HTMLElement, theme: ThemeConfig, dashboa
 export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { settings, settingsLoaded, settingsRemoteLoaded } = useCatalogue();
   const [preview, setPreview] = useState<ThemeConfig | null>(null);
-  const [dashboardPresets,setDashboardPresets]=useState<Partial<Record<ThemeScopeId,string>>>(()=>{try{
-    const saved=JSON.parse(localStorage.getItem('hoc-dashboard-theme-presets')||'{}');
-    if(!saved||typeof saved!=='object'||Array.isArray(saved))return {};
-    const {admin:_legacyAdminPreset,...presets}=saved;
-    const allowedPresetIds=new Set(THEME_PRESETS.map(preset=>preset.presetId));
-    return Object.fromEntries(Object.entries(presets).filter(([,presetId])=>typeof presetId==='string'&&(allowedPresetIds.has(presetId)||presetId.startsWith('custom-'))));
-  }catch{return {}}});
-  useEffect(()=>{try{localStorage.setItem('hoc-dashboard-theme-presets',JSON.stringify(dashboardPresets))}catch{}},[dashboardPresets]);
-  const activeTheme = useMemo(() => settingsRemoteLoaded ? normalizeThemeConfig(settings.themeConfig || DEFAULT_THEME_CONFIG) : DEFAULT_THEME_CONFIG, [settings.themeConfig, settingsRemoteLoaded]);
-  useEffect(()=>{if(!settingsRemoteLoaded)return;const fixed=new Set(THEME_PRESETS.map(preset=>preset.presetId));setDashboardPresets(current=>Object.fromEntries(Object.entries(current).filter(([,id])=>typeof id==='string'&&(fixed.has(id)||!!activeTheme.presetLibrary?.[id]))));},[activeTheme.presetLibrary,settingsRemoteLoaded]);
+  const [dashboardPresets, setDashboardPresets] = useState<Partial<Record<ThemeScopeId,string>>>({});
+  useEffect(() => { try { localStorage.removeItem('hoc-dashboard-theme-presets'); } catch {} }, []);
+  const activeTheme = useMemo(() => {
+    const normalized = settingsRemoteLoaded ? normalizeThemeConfig(settings.themeConfig || DEFAULT_THEME_CONFIG) : DEFAULT_THEME_CONFIG;
+    return { ...normalized, scopeOverrides: {} };
+  }, [settings.themeConfig, settingsRemoteLoaded]);
   const resolvedTheme = preview || activeTheme;
 
   useLayoutEffect(() => {
@@ -322,25 +316,13 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     activeTheme,
     previewTheme: theme => setPreview(theme ? normalizeThemeConfig(theme) : null),
     clearPreview: () => setPreview(null),
-    dashboardPresets,
-    selectDashboardPreset:(scope,presetId)=>setDashboardPresets(current=>({...current,[scope]:presetId||undefined})),
     clearDashboardPresets:()=>setDashboardPresets({}),
-  }), [activeTheme,dashboardPresets]);
+  }), [activeTheme]);
 
   if (!settingsLoaded || !settingsRemoteLoaded) return null;
-  return <ThemeContext.Provider value={value}>{children}<DashboardThemePicker /></ThemeContext.Provider>;
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 };
 
-
-const SCOPE_LABELS:Record<ThemeScopeId,string>={public:'Website',admin:'Admin',accounting:'Accounting',salesRep:'Sales Representative',salesHead:'Sales Head',customer:'Customer',factory:'Factory Head',production:'Production',storeKeeper:'Store Keeper',pcbMountingParty:'PCB Mounting'};
-const DashboardThemePicker:React.FC=()=>{
-  const {activeTheme,dashboardPresets,selectDashboardPreset}=useThemeController();
-  const [scope,setScope]=useState<ThemeScopeId|null>(null);
-  useEffect(()=>{const read=()=>{const node=document.querySelector<HTMLElement>('[data-theme-scope]');const next=node?.dataset.themeScope as ThemeScopeId|undefined;setScope(next&&next!=='public'?next:null)};read();const observer=new MutationObserver(read);observer.observe(document.getElementById('root')||document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-theme-scope']});return()=>observer.disconnect()},[]);
-  // Admin themes are managed centrally in Website Settings; avoid a floating picker covering Sign Out.
-  if(!scope||scope==='admin')return null;
-  return <label className="theme-picker fixed bottom-3 left-3 z-[110] flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-bold shadow-lg"><span>{SCOPE_LABELS[scope]} theme</span><select aria-label={SCOPE_LABELS[scope]+' theme'} className="theme-select-frame max-w-36 rounded border px-2 py-1 text-xs" value={dashboardPresets[scope]||activeTheme.presetId} onChange={event=>selectDashboardPreset(scope,event.target.value)}>{THEME_PRESETS.map(preset=><option key={preset.presetId} value={preset.presetId}>{preset.name}</option>)}{Object.entries(activeTheme.presetLibrary||{}).filter(([id,snapshot])=>id.startsWith('custom-')&&!!snapshot.basePresetId).map(([id,snapshot])=><option key={id} value={id}>{snapshot.name}</option>)}</select></label>;
-};
 
 export function useThemeController(): ThemeContextValue {
   const context = useContext(ThemeContext);
