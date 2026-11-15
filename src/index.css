@@ -8171,17 +8171,7 @@ html[data-theme-ready="true"] #root :is(
 }
 
 
-/* Shared action colors remain identical across themes and dashboards. */
-html[data-theme-ready="true"] #root {
-  --hoc-action-danger: #b42318;
-  --hoc-action-danger-hover: #8f1d16;
-  --hoc-action-danger-text: #ffffff;
-  --hoc-action-success: #16794b;
-  --hoc-action-success-hover: #0e633b;
-  --hoc-action-success-text: #ffffff;
-}
-
-/* Role menu footers inherit the same theme surface as Admin's menu. */
+/* Role menu footer surfaces follow the themed menu rather than a gray slab. */
 html[data-theme-ready="true"] #root :is(
   #operational-dashboard-layout,
   #customer-dashboard-layout,
@@ -8218,14 +8208,56 @@ html[data-theme-ready="true"] #root :is(
   color: inherit !important;
 }
 
-/* Fixed semantic actions: close/cancel/delete/logout are red; WhatsApp/success are green. */
+/* Keep Universal Order Search below the dashboard header while scrolling. */
+html[data-theme-ready="true"] #root [data-universal-search-toolbar] {
+  position: sticky !important;
+  z-index: 35 !important;
+}
+
+/* Universal semantic action palette: Admin and every role/dashboard use these same colors. */
+html[data-theme-ready="true"] #root {
+  --hoc-action-danger: #b42318;
+  --hoc-action-danger-hover: #8f1d16;
+  --hoc-action-danger-text: #ffffff;
+  --hoc-action-success: #16794b;
+  --hoc-action-success-hover: #0e633b;
+  --hoc-action-success-text: #ffffff;
+  --theme-button-danger: var(--hoc-action-danger);
+  --theme-button-danger-hover: var(--hoc-action-danger-hover);
+  --theme-button-danger-text: var(--hoc-action-danger-text);
+  --theme-button-logout: var(--hoc-action-danger);
+  --theme-button-logout-hover: var(--hoc-action-danger-hover);
+  --theme-button-logout-text: var(--hoc-action-danger-text);
+  --theme-button-delete: var(--hoc-action-danger);
+  --theme-button-delete-hover: var(--hoc-action-danger-hover);
+  --theme-button-delete-text: var(--hoc-action-danger-text);
+  --theme-button-success: var(--hoc-action-success);
+  --theme-button-success-hover: var(--hoc-action-success-hover);
+  --theme-button-success-text: var(--hoc-action-success-text);
+}
+
+/* Catch semantic controls both by their shared marker and by their accessible action labels. */
 html[data-theme-ready="true"] #root :is(
   button[data-theme-button="danger"],
   button[data-theme-button="close"],
   button[data-theme-button="cancel"],
   button[data-theme-button="delete"],
   button[data-theme-button="logout"],
-  button[data-order-detail-action="cancel"]
+  button[data-order-detail-action="cancel"],
+  button[aria-label*="close" i],
+  button[title*="close" i],
+  button[id^="close-" i],
+  button[aria-label*="cancel" i],
+  button[title*="cancel" i],
+  button[id*="cancel" i],
+  button[aria-label*="delete" i],
+  button[title*="delete" i],
+  button[id*="delete" i],
+  button[aria-label*="sign out" i],
+  button[title*="sign out" i],
+  button:has(svg.lucide-x),
+  button[class*="bg-red-"],
+  button[class*="bg-rose-"]
 ) {
   background: var(--hoc-action-danger) !important;
   background-color: var(--hoc-action-danger) !important;
@@ -8239,7 +8271,21 @@ html[data-theme-ready="true"] #root :is(
   button[data-theme-button="cancel"],
   button[data-theme-button="delete"],
   button[data-theme-button="logout"],
-  button[data-order-detail-action="cancel"]
+  button[data-order-detail-action="cancel"],
+  button[aria-label*="close" i],
+  button[title*="close" i],
+  button[id^="close-" i],
+  button[aria-label*="cancel" i],
+  button[title*="cancel" i],
+  button[id*="cancel" i],
+  button[aria-label*="delete" i],
+  button[title*="delete" i],
+  button[id*="delete" i],
+  button[aria-label*="sign out" i],
+  button[title*="sign out" i],
+  button:has(svg.lucide-x),
+  button[class*="bg-red-"],
+  button[class*="bg-rose-"]
 ):is(:hover, :focus-visible) {
   background: var(--hoc-action-danger-hover) !important;
   background-color: var(--hoc-action-danger-hover) !important;
@@ -8250,55 +8296,104 @@ html[data-theme-ready="true"] #root :is(
   button[data-theme-button="cancel"],
   button[data-theme-button="delete"],
   button[data-theme-button="logout"],
-  button[data-order-detail-action="cancel"]
+  button[data-order-detail-action="cancel"],
+  button[aria-label*="close" i],
+  button[title*="close" i],
+  button[id^="close-" i],
+  button[aria-label*="cancel" i],
+  button[title*="cancel" i],
+  button[id*="cancel" i],
+  button[aria-label*="delete" i],
+  button[title*="delete" i],
+  button[id*="delete" i],
+  button[aria-label*="sign out" i],
+  button[title*="sign out" i],
+  button:has(svg.lucide-x),
+  button[class*="bg-red-"],
+  button[class*="bg-rose-"]
 ) :is(span, svg) {
   color: var(--hoc-action-danger-text) !important;
   -webkit-text-fill-color: var(--hoc-action-danger-text) !important;
 }
-html[data-theme-ready="true"] #root :is(button[data-theme-button="whatsapp"], button[data-theme-button="success"]) {
+
+html[data-theme-ready="true"] #root :is(
+  button[data-theme-button="whatsapp"],
+  button[data-theme-button="success"],
+  button[aria-label*="whatsapp" i],
+  button[title*="whatsapp" i],
+  button[class*="bg-green-"],
+  button[class*="bg-emerald-"],
+  button[class*="bg-teal-"]
+) {
   background: var(--hoc-action-success) !important;
   background-color: var(--hoc-action-success) !important;
   color: var(--hoc-action-success-text) !important;
   -webkit-text-fill-color: var(--hoc-action-success-text) !important;
   border-color: var(--hoc-action-success-hover) !important;
 }
-html[data-theme-ready="true"] #root :is(button[data-theme-button="whatsapp"], button[data-theme-button="success"]):is(:hover, :focus-visible) {
+html[data-theme-ready="true"] #root :is(
+  button[data-theme-button="whatsapp"],
+  button[data-theme-button="success"],
+  button[aria-label*="whatsapp" i],
+  button[title*="whatsapp" i],
+  button[class*="bg-green-"],
+  button[class*="bg-emerald-"],
+  button[class*="bg-teal-"]
+):is(:hover, :focus-visible) {
   background: var(--hoc-action-success-hover) !important;
   background-color: var(--hoc-action-success-hover) !important;
 }
-html[data-theme-ready="true"] #root :is(button[data-theme-button="whatsapp"], button[data-theme-button="success"]) :is(span, svg) {
+html[data-theme-ready="true"] #root :is(
+  button[data-theme-button="whatsapp"],
+  button[data-theme-button="success"],
+  button[aria-label*="whatsapp" i],
+  button[title*="whatsapp" i],
+  button[class*="bg-green-"],
+  button[class*="bg-emerald-"],
+  button[class*="bg-teal-"]
+) :is(span, svg) {
   color: var(--hoc-action-success-text) !important;
   -webkit-text-fill-color: var(--hoc-action-success-text) !important;
 }
 
-/* The expanded close control uses the same fixed red as every other close action. */
-html[data-theme-ready="true"] #root :is(
-  #operational-dashboard-layout,
-  #customer-dashboard-layout,
-  #rep-layout,
-  #sales-rep-dashboard-main,
-  #mounting-pcb-party-dashboard,
-  #sales-head-dashboard
-):not([data-theme-scope="admin"]) [data-shared-header-menu="true"][aria-expanded="true"] {
+/* Every dashboard's open-menu close button follows the shared red, including Admin. */
+html[data-theme-ready="true"] #root [data-shared-header-menu="true"][aria-expanded="true"] {
   background: var(--hoc-action-danger) !important;
   background-color: var(--hoc-action-danger) !important;
   color: var(--hoc-action-danger-text) !important;
   -webkit-text-fill-color: var(--hoc-action-danger-text) !important;
   border-color: var(--hoc-action-danger-hover) !important;
 }
-html[data-theme-ready="true"] #root :is(
-  #operational-dashboard-layout,
-  #customer-dashboard-layout,
-  #rep-layout,
-  #sales-rep-dashboard-main,
-  #mounting-pcb-party-dashboard,
-  #sales-head-dashboard
-):not([data-theme-scope="admin"]) [data-shared-header-menu="true"][aria-expanded="true"] svg {
+html[data-theme-ready="true"] #root [data-shared-header-menu="true"][aria-expanded="true"] svg {
   color: var(--hoc-action-danger-text) !important;
 }
 
-/* Keep Universal Order Search directly under its sticky role header while scrolling. */
-html[data-theme-ready="true"] #root [data-universal-search-toolbar] {
-  position: sticky !important;
-  z-index: 35 !important;
+/* Completed timeline progression stages use the same success green everywhere. */
+html[data-theme-ready="true"] #root [data-timeline-stage="completed"][data-timeline-part="circle"] {
+  background: var(--hoc-action-success) !important;
+  background-color: var(--hoc-action-success) !important;
+  color: var(--hoc-action-success-text) !important;
+}
+html[data-theme-ready="true"] #root [data-timeline-stage="completed"][data-timeline-part="label"] {
+  color: var(--hoc-action-success) !important;
+  -webkit-text-fill-color: var(--hoc-action-success) !important;
+}
+html[data-theme-ready="true"] #root [data-timeline-stage="completed"][data-timeline-part="line"] {
+  background: var(--hoc-action-success) !important;
+  background-color: var(--hoc-action-success) !important;
+}
+
+/* Cancelled timeline stages use the same shared red. */
+html[data-theme-ready="true"] #root [data-timeline-stage="cancelled"][data-timeline-part="circle"] {
+  background: var(--hoc-action-danger) !important;
+  background-color: var(--hoc-action-danger) !important;
+  color: var(--hoc-action-danger-text) !important;
+}
+html[data-theme-ready="true"] #root [data-timeline-stage="cancelled"][data-timeline-part="label"] {
+  color: var(--hoc-action-danger) !important;
+  -webkit-text-fill-color: var(--hoc-action-danger) !important;
+}
+html[data-theme-ready="true"] #root [data-timeline-stage="cancelled"][data-timeline-part="line"] {
+  background: var(--hoc-action-danger) !important;
+  background-color: var(--hoc-action-danger) !important;
 }
