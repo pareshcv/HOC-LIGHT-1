@@ -7214,14 +7214,44 @@ html:is([data-theme-preset="white-grey-master"], [data-theme-preset="white-blue-
   box-shadow: none !important;
 }
 
-/* Universal dropdown surface: the native select owns the visible frame.
-   Wrapper shells stay transparent so nested filters never render as double surfaces. */
+/* Universal dropdown surfaces: a wrapped control uses its shell as the only visible layer.
+   Standalone selects keep their own themed frame. */
+html[data-theme-preset] body #root :is(div, label):has(> select.bg-transparent),
+html[data-theme-preset] body #root [data-operational-order-filter-row] > div:has(> select.bg-transparent),
+html[data-theme-preset] body #root [data-order-sort-control]:has(> select.bg-transparent),
+html[data-theme-preset] body #root [data-accounting-sort-control]:has(> select.bg-transparent),
+html[data-theme-preset] body #root [data-month-select-shell="true"]:has(> select.bg-transparent),
+html[data-theme-preset] body #root label[data-month-select-shell="true"] {
+  background-color: var(--theme-input, #ffffff) !important;
+  background-image: none !important;
+  color: var(--theme-input-text, #172033) !important;
+  border-color: var(--theme-input-border, #cbd5e1) !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] body #root :is(div, label):has(> select.bg-transparent) > select,
+html[data-theme-preset] body #root [data-operational-order-filter-row] > div:has(> select.bg-transparent) > select,
+html[data-theme-preset] body #root [data-order-sort-control]:has(> select.bg-transparent) > select,
+html[data-theme-preset] body #root [data-accounting-sort-control]:has(> select.bg-transparent) > select,
+html[data-theme-preset] body #root [data-month-select-shell="true"]:has(> select.bg-transparent) > select,
+html[data-theme-preset] body #root label[data-month-select-shell="true"] > select {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  background-color: transparent !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpath d='m5 7 5 5 5-5'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 0.45rem center !important;
+  background-size: 1rem 1rem !important;
+  color: var(--theme-input-text, #172033) !important;
+  -webkit-text-fill-color: var(--theme-input-text, #172033) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
 html[data-theme-preset] body #root :is(div, label):has(> select:not(.bg-transparent)),
 html[data-theme-preset] body #root :is(div, label):has(select:not(.bg-transparent)),
-html[data-theme-preset] body #root [data-operational-order-filter-row] > div,
-html[data-theme-preset] body #root [data-order-sort-control],
-html[data-theme-preset] body #root [data-accounting-sort-control],
-html[data-theme-preset] body #root [data-month-select-shell="true"] {
+html[data-theme-preset] body #root [data-operational-order-filter-row] > div:not(:has(> select.bg-transparent)),
+html[data-theme-preset] body #root [data-order-sort-control]:not(:has(> select.bg-transparent)),
+html[data-theme-preset] body #root [data-accounting-sort-control]:not(:has(> select.bg-transparent)),
+html[data-theme-preset] body #root [data-month-select-shell="true"]:not(:has(> select.bg-transparent)) {
   background-color: transparent !important;
   background-image: none !important;
   border-color: transparent !important;
@@ -7236,44 +7266,25 @@ html[data-theme-preset] body #root select:not(.bg-transparent) {
   border: 1px solid var(--theme-input-border, #cbd5e1) !important;
   box-shadow: none !important;
 }
-html[data-theme-preset] body #root :is(div, label):has(> select.bg-transparent) {
+html[data-theme-preset] body #root select option,
+html[data-theme-preset] body #root select optgroup {
   background-color: var(--theme-input, #ffffff) !important;
-  background-image: none !important;
   color: var(--theme-input-text, #172033) !important;
-  border: 1px solid var(--theme-input-border, #cbd5e1) !important;
-  box-shadow: none !important;
-}
-html[data-theme-preset] body #root select.bg-transparent {
-  background-color: transparent !important;
-  background-image: none !important;
-  color: var(--theme-input-text, #172033) !important;
-  -webkit-text-fill-color: var(--theme-input-text, #172033) !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
 }
 html[data-theme-preset] body #root :is([role="listbox"], [role="menu"], .dropdown-menu, .select-picker-menu) {
   background-color: var(--theme-input, #ffffff) !important;
   background-image: none !important;
   color: var(--theme-input-text, #172033) !important;
   border-color: var(--theme-input-border, #cbd5e1) !important;
-  box-shadow: none !important;
 }
-
-/* Keep legacy named filter shells on the same one-surface rule. */
-html[data-theme-preset] body #root [data-accounting-pipeline="true"] [data-accounting-sort-control],
-html[data-theme-preset] body #root label[data-month-select-shell="true"] {
-  background-color: transparent !important;
-  background-image: none !important;
-  border-color: transparent !important;
-  outline: none !important;
+html[data-theme-preset] body #root .select-picker-option {
+  background: transparent !important;
+  border: 0 !important;
   box-shadow: none !important;
-}
-html[data-theme-preset] body #root [data-accounting-pipeline="true"] [data-accounting-sort-control] select,
-html[data-theme-preset] body #root label[data-month-select-shell="true"] > select {
-  background-color: var(--theme-input, #ffffff) !important;
-  background-image: none !important;
   color: var(--theme-input-text, #172033) !important;
-  -webkit-text-fill-color: var(--theme-input-text, #172033) !important;
-  border: 1px solid var(--theme-input-border, #cbd5e1) !important;
-  box-shadow: none !important;
+}
+html[data-theme-preset] body #root .select-picker-option[aria-selected="true"] {
+  background: var(--theme-button-menu, #2563eb) !important;
+  color: var(--theme-button-menu-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, #ffffff) !important;
 }
