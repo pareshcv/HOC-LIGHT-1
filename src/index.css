@@ -7333,14 +7333,13 @@ html[data-theme-preset] body #root [data-month-select-shell="true"] > select {
   color: var(--theme-body, #f8fafc) !important;
 }
 
-/* Admin and operational sidebars share the same palette-driven menu treatment.
-   Role-specific item lists remain supplied by their existing dashboard layouts. */
+/* Role dashboard sidebars use palette-driven menu surfaces while keeping their own item lists. */
 html[data-theme-preset] #root #operational-dashboard-layout aside[data-theme-navigation] {
   background-color: var(--theme-navigation, #182433) !important;
   color: var(--theme-navigation-text, #f8fafc) !important;
   border-color: color-mix(in srgb, var(--theme-navigation, #182433) 72%, var(--theme-navigation-text, #f8fafc)) !important;
 }
-html[data-theme-preset] #root :is( #operational-dashboard-layout) aside[data-theme-navigation] .operational-nav-item {
+html[data-theme-preset] #root #operational-dashboard-layout aside[data-theme-navigation] .operational-nav-item {
   color: var(--theme-navigation-text, #f8fafc) !important;
   -webkit-text-fill-color: var(--theme-navigation-text, #f8fafc) !important;
   border-color: transparent !important;
