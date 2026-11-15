@@ -7213,3 +7213,67 @@ html:is([data-theme-preset="white-grey-master"], [data-theme-preset="white-blue-
   -webkit-text-fill-color: var(--theme-navigation-text, #f8fafc) !important;
   box-shadow: none !important;
 }
+
+/* Universal dropdown surface: the native select owns the visible frame.
+   Wrapper shells stay transparent so nested filters never render as double surfaces. */
+html[data-theme-preset] body #root :is(div, label):has(> select:not(.bg-transparent)),
+html[data-theme-preset] body #root :is(div, label):has(select:not(.bg-transparent)),
+html[data-theme-preset] body #root [data-operational-order-filter-row] > div,
+html[data-theme-preset] body #root [data-order-sort-control],
+html[data-theme-preset] body #root [data-accounting-sort-control],
+html[data-theme-preset] body #root [data-month-select-shell="true"] {
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] body #root select:not(.bg-transparent) {
+  background-color: var(--theme-input, #ffffff) !important;
+  background-image: none !important;
+  color: var(--theme-input-text, #172033) !important;
+  -webkit-text-fill-color: var(--theme-input-text, #172033) !important;
+  border: 1px solid var(--theme-input-border, #cbd5e1) !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] body #root :is(div, label):has(> select.bg-transparent) {
+  background-color: var(--theme-input, #ffffff) !important;
+  background-image: none !important;
+  color: var(--theme-input-text, #172033) !important;
+  border: 1px solid var(--theme-input-border, #cbd5e1) !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] body #root select.bg-transparent {
+  background-color: transparent !important;
+  background-image: none !important;
+  color: var(--theme-input-text, #172033) !important;
+  -webkit-text-fill-color: var(--theme-input-text, #172033) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] body #root :is([role="listbox"], [role="menu"], .dropdown-menu, .select-picker-menu) {
+  background-color: var(--theme-input, #ffffff) !important;
+  background-image: none !important;
+  color: var(--theme-input-text, #172033) !important;
+  border-color: var(--theme-input-border, #cbd5e1) !important;
+  box-shadow: none !important;
+}
+
+/* Keep legacy named filter shells on the same one-surface rule. */
+html[data-theme-preset] body #root [data-accounting-pipeline="true"] [data-accounting-sort-control],
+html[data-theme-preset] body #root label[data-month-select-shell="true"] {
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] body #root [data-accounting-pipeline="true"] [data-accounting-sort-control] select,
+html[data-theme-preset] body #root label[data-month-select-shell="true"] > select {
+  background-color: var(--theme-input, #ffffff) !important;
+  background-image: none !important;
+  color: var(--theme-input-text, #172033) !important;
+  -webkit-text-fill-color: var(--theme-input-text, #172033) !important;
+  border: 1px solid var(--theme-input-border, #cbd5e1) !important;
+  box-shadow: none !important;
+}
