@@ -307,7 +307,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
   return (
     <div id="universal-order-search-page" className={`bg-slate-100 flex flex-col font-sans overflow-x-clip ${staffRole ? "min-h-0 pb-0" : "min-h-screen pb-16"}`}>
       {/* Top Header Navigation Bar */}
-      <header data-theme-navigation data-universal-search-toolbar className="bg-slate-950 text-white border-b border-slate-800 sticky z-30 px-1.5 sm:px-6 py-1.5" style={{ top: stickyHeaderOffset }}>
+      <header data-theme-navigation data-universal-search-toolbar data-universal-search-role={staffRole ? "staff" : "admin"} className="bg-slate-950 text-white border-b border-slate-800 sticky z-30 px-1.5 sm:px-6 py-1.5" style={{ top: stickyHeaderOffset }}>
         <div className="w-full flex items-center justify-between gap-3">
           
           {/* Left: Back Button & Title */}

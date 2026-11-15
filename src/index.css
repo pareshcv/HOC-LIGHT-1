@@ -5665,11 +5665,6 @@ html[data-theme-preset] #root [data-accounting-pipeline="true"] [data-theme-acco
   box-shadow: none !important;
   padding-inline: 0 !important;
 }
-html[data-theme-preset] #root [data-accounting-pipeline="true"] [data-accounting-stage-style] > :last-child > :first-child {
-  background: transparent !important;
-  background-color: transparent !important;
-  background-image: none !important;
-}
 html[data-theme-preset] #root [data-accounting-pipeline="true"] [data-pipeline-stage-card] {
   background: var(--theme-surface-3, var(--theme-surface-2, #f5faff)) !important;
   color: var(--theme-surface-text-3, var(--theme-page-text, #172033)) !important;
@@ -8396,4 +8391,166 @@ html[data-theme-ready="true"] #root [data-timeline-stage="cancelled"][data-timel
 html[data-theme-ready="true"] #root [data-timeline-stage="cancelled"][data-timeline-part="line"] {
   background: var(--hoc-action-danger) !important;
   background-color: var(--hoc-action-danger) !important;
+}
+
+
+/* Universal action and role-dashboard corrections shared by every themed page. */
+html[data-theme-ready="true"] :is(button, a)[data-theme-button="danger"],
+html[data-theme-ready="true"] :is(button, a)[data-theme-button="close"],
+html[data-theme-ready="true"] :is(button, a)[data-theme-button="cancel"],
+html[data-theme-ready="true"] :is(button, a)[data-theme-button="delete"],
+html[data-theme-ready="true"] :is(button, a)[data-theme-button="logout"],
+html[data-theme-ready="true"] :is(button, a)[data-order-detail-action="cancel"],
+html[data-theme-ready="true"] :is(button, a)[id^="close-" i],
+html[data-theme-ready="true"] :is(button, a)[aria-label*="close" i],
+html[data-theme-ready="true"] :is(button, a)[aria-label*="cancel" i] {
+  background: var(--hoc-action-danger, #b42318) !important;
+  background-color: var(--hoc-action-danger, #b42318) !important;
+  color: var(--hoc-action-danger-text, #fff) !important;
+  -webkit-text-fill-color: var(--hoc-action-danger-text, #fff) !important;
+  border-color: var(--hoc-action-danger-hover, #8f1d16) !important;
+  opacity: 1 !important;
+}
+html[data-theme-ready="true"] :is(button, a)[data-theme-button="danger"] :is(svg, span),
+html[data-theme-ready="true"] :is(button, a)[data-theme-button="close"] :is(svg, span),
+html[data-theme-ready="true"] :is(button, a)[data-theme-button="cancel"] :is(svg, span),
+html[data-theme-ready="true"] :is(button, a)[data-theme-button="delete"] :is(svg, span),
+html[data-theme-ready="true"] :is(button, a)[data-theme-button="logout"] :is(svg, span),
+html[data-theme-ready="true"] :is(button, a)[data-order-detail-action="cancel"] :is(svg, span),
+html[data-theme-ready="true"] :is(button, a)[id^="close-" i] :is(svg, span) {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+html[data-theme-ready="true"] :is(button, a)[data-theme-button="danger"]:is(:hover, :focus-visible),
+html[data-theme-ready="true"] :is(button, a)[data-theme-button="close"]:is(:hover, :focus-visible),
+html[data-theme-ready="true"] :is(button, a)[data-theme-button="cancel"]:is(:hover, :focus-visible),
+html[data-theme-ready="true"] :is(button, a)[data-theme-button="delete"]:is(:hover, :focus-visible),
+html[data-theme-ready="true"] :is(button, a)[data-theme-button="logout"]:is(:hover, :focus-visible) {
+  background: var(--hoc-action-danger-hover, #8f1d16) !important;
+  background-color: var(--hoc-action-danger-hover, #8f1d16) !important;
+}
+html[data-theme-ready="true"] :is(button, a)[data-theme-button="whatsapp"],
+html[data-theme-ready="true"] :is(button, a)[data-theme-button="success"],
+html[data-theme-ready="true"] :is(button, a)[data-theme-button="call"],
+html[data-theme-ready="true"] :is(button, a)[aria-label*="whatsapp" i],
+html[data-theme-ready="true"] :is(button, a)[title*="whatsapp" i] {
+  background: var(--hoc-action-success, #16794b) !important;
+  background-color: var(--hoc-action-success, #16794b) !important;
+  color: var(--hoc-action-success-text, #fff) !important;
+  -webkit-text-fill-color: var(--hoc-action-success-text, #fff) !important;
+  border-color: var(--hoc-action-success-hover, #0e633b) !important;
+  opacity: 1 !important;
+}
+html[data-theme-ready="true"] :is(button, a)[data-theme-button="whatsapp"] :is(svg, span),
+html[data-theme-ready="true"] :is(button, a)[data-theme-button="success"] :is(svg, span),
+html[data-theme-ready="true"] :is(button, a)[data-theme-button="call"] :is(svg, span),
+html[data-theme-ready="true"] :is(button, a)[aria-label*="whatsapp" i] :is(svg, span),
+html[data-theme-ready="true"] :is(button, a)[title*="whatsapp" i] :is(svg, span) {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+html[data-theme-ready="true"] :is(button, a)[data-theme-button="whatsapp"]:is(:hover, :focus-visible),
+html[data-theme-ready="true"] :is(button, a)[data-theme-button="success"]:is(:hover, :focus-visible),
+html[data-theme-ready="true"] :is(button, a)[data-theme-button="call"]:is(:hover, :focus-visible) {
+  background: var(--hoc-action-success-hover, #0e633b) !important;
+  background-color: var(--hoc-action-success-hover, #0e633b) !important;
+}
+html[data-theme-ready="true"] #root [data-theme-button="success-soft"] {
+  background: color-mix(in srgb, var(--hoc-action-success, #16794b) 15%, white) !important;
+  color: var(--hoc-action-success, #16794b) !important;
+  -webkit-text-fill-color: var(--hoc-action-success, #16794b) !important;
+  border-color: color-mix(in srgb, var(--hoc-action-success, #16794b) 30%, white) !important;
+}
+html[data-theme-ready="true"] #root [data-theme-button="success-soft"] :is(svg, span) {
+  color: inherit !important;
+}
+
+/* Audit filters stay together as one touch-scrollable toolbar. */
+html[data-theme-ready="true"] #root [data-audit-log-filters] {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+html[data-theme-ready="true"] #root [data-audit-log-filters] > * {
+  flex: 1 0 auto;
+}
+
+/* Match the non-admin Universal Search title bar to the active theme surfaces. */
+html[data-theme-ready="true"] #root [data-universal-search-toolbar][data-universal-search-role="staff"] {
+  background: var(--theme-surface-2, #fff) !important;
+  background-color: var(--theme-surface-2, #fff) !important;
+  color: var(--theme-surface-text-2, var(--theme-page-text, #172033)) !important;
+  border-color: var(--theme-surface-border-2, var(--theme-input-border, #aab7c4)) !important;
+}
+html[data-theme-ready="true"] #root [data-universal-search-toolbar][data-universal-search-role="staff"] [data-theme-foreground="navigation"] {
+  color: var(--theme-surface-text-2, var(--theme-page-text, #172033)) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-2, var(--theme-page-text, #172033)) !important;
+}
+html[data-theme-ready="true"] #root [data-universal-search-toolbar][data-universal-search-role="staff"] > div > div button {
+  background: var(--theme-button, #93b4f2) !important;
+  color: var(--theme-button-text, #172033) !important;
+  border-color: var(--theme-surface-border-2, #aab7c4) !important;
+}
+
+/* The Accounting dashboard keeps its main panel and individual cards; staging wrappers stay clear. */
+html[data-theme-ready="true"] #root [data-accounting-stage-row],
+html[data-theme-ready="true"] #root [data-accounting-stage-cards],
+html[data-theme-ready="true"] #root [data-theme-accounting-subtabs],
+html[data-theme-ready="true"] #root [data-accounting-pipeline="true"] [data-accounting-stage-style],
+html[data-theme-ready="true"] #root [data-accounting-pipeline="true"] [data-accounting-stage-style] > :last-child,
+html[data-theme-ready="true"] #root [data-accounting-pipeline="true"] [data-accounting-stage-style] > :last-child > :first-child {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+/* PCB party controls use clear semantic colors independent of preset theme. */
+html[data-theme-ready="true"] #root #mounting-pcb-party-dashboard [data-theme-button="primary"] {
+  background: var(--theme-button, #93b4f2) !important;
+  color: var(--theme-button-text, #172033) !important;
+  border-color: var(--theme-surface-border-2, #9badbf) !important;
+}
+html[data-theme-ready="true"] #root #mounting-pcb-party-dashboard [data-theme-button="secondary"] {
+  background: var(--theme-surface-3, #e7eef5) !important;
+  color: var(--theme-surface-text-3, #172033) !important;
+  border-color: var(--theme-surface-border-3, #9badbf) !important;
+}
+html[data-theme-ready="true"] #root #mounting-pcb-party-dashboard [data-theme-button="hold"] {
+  background: #17243a !important;
+  color: #fff !important;
+}
+
+/* Order-history action and milestone colors are fixed semantics across all theme palettes. */
+html[data-theme-ready="true"] #root [data-order-detail-action="hold"] {
+  background: #17243a !important;
+  background-color: #17243a !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  border-color: #0c1524 !important;
+  opacity: 1 !important;
+}
+html[data-theme-ready="true"] #root [data-order-detail-action="hold"] :is(svg, span) {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+html[data-theme-ready="true"] #root [data-timeline-stage="pending"][data-timeline-part="circle"] {
+  background: #f97316 !important;
+  color: #fff !important;
+}
+html[data-theme-ready="true"] #root [data-timeline-stage="pending"][data-timeline-part="label"] {
+  color: #c2410c !important;
+  -webkit-text-fill-color: #c2410c !important;
+}
+html[data-theme-ready="true"] #root [data-timeline-stage="pending"][data-timeline-part="line"] {
+  background: #f97316 !important;
+}
+html[data-theme-ready="true"] #root [data-timeline-stage="cancelled"][data-timeline-part="circle"],
+html[data-theme-ready="true"] #root [data-timeline-stage="cancelled"][data-timeline-part="line"],
+html[data-theme-ready="true"] #root [data-order-detail-action="cancel"] {
+  opacity: 1 !important;
 }

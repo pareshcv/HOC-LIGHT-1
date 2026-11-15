@@ -458,6 +458,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
             </button>
             <button
               onClick={logout}
+              data-theme-button="logout"
               className="px-3.5 py-2 border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-xs rounded-xl transition-colors"
             >
               Sign Out
@@ -502,7 +503,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
 
               <a
                 href={`tel:+91${currentUser.referenceId}`}
-                data-theme-button="call" className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs rounded-xl border border-slate-600 flex items-center gap-2 transition-colors"
+                data-theme-button="success" className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs rounded-xl border border-slate-600 flex items-center gap-2 transition-colors"
               >
                 <Phone className="w-4 h-4 text-amber-400" />
                 <span>Call Representative</span>
