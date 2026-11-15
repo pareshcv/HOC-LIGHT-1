@@ -7335,7 +7335,7 @@ html[data-theme-preset] body #root [data-month-select-shell="true"] > select {
 
 /* Admin and operational sidebars share the same palette-driven menu treatment.
    Role-specific item lists remain supplied by their existing dashboard layouts. */
-html[data-theme-preset] #root :is( #operational-dashboard-layout) aside[data-theme-navigation] {
+html[data-theme-preset] #root #operational-dashboard-layout aside[data-theme-navigation] {
   background-color: var(--theme-navigation, #182433) !important;
   color: var(--theme-navigation-text, #f8fafc) !important;
   border-color: color-mix(in srgb, var(--theme-navigation, #182433) 72%, var(--theme-navigation-text, #f8fafc)) !important;
@@ -7461,10 +7461,16 @@ html[data-theme-preset] #root :is( #operational-dashboard-layout) aside[data-the
   border-color: var(--theme-surface-border-2, #cbd5e1) !important;
   border-radius: var(--theme-surface-radius-2, 1rem) !important;
 }
-#root #customer-dashboard-layout [data-customer-representative-card="true"] :is(h2, p, span, strong) {
+#root #customer-dashboard-layout [data-customer-representative-card="true"] > div > div:first-child :is(h2, p, span, strong) {
   color: var(--theme-surface-text-2, #172033) !important;
   -webkit-text-fill-color: var(--theme-surface-text-2, #172033) !important;
 }
-#root #customer-dashboard-layout [data-customer-representative-card="true"] :is(svg, a) {
+#root #customer-dashboard-layout [data-customer-representative-card="true"] > div > div:first-child svg {
   color: var(--theme-button-info, #2563eb) !important;
+}
+#root #customer-dashboard-layout [data-customer-representative-card="true"] a {
+  background: var(--theme-button-info, #2563eb) !important;
+  color: var(--theme-button-info-text, #fff) !important;
+  -webkit-text-fill-color: var(--theme-button-info-text, #fff) !important;
+  border-color: color-mix(in srgb, var(--theme-button-info, #2563eb) 72%, var(--theme-button-info-text, #fff) 28%) !important;
 }
