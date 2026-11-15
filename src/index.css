@@ -7782,3 +7782,126 @@ html[data-theme-preset] #root #enquiry-modal [data-theme-dialog-footer="true"] *
   color: inherit !important;
   -webkit-text-fill-color: inherit !important;
 }
+
+
+/* Final role chrome mapping: force mobile title rails and drawer surfaces to use
+   the active preset tokens after legacy utility and preset-specific rules. Admin
+   is deliberately excluded from these role-dashboard selectors. */
+html[data-theme-ready="true"] #root :is(
+  #operational-dashboard-layout,
+  #customer-dashboard-layout,
+  #rep-layout,
+  #sales-rep-dashboard-main,
+  #mounting-pcb-party-dashboard,
+  #sales-head-dashboard
+):not([data-theme-scope="admin"]) [data-theme-role-header="true"] {
+  background-color: var(--theme-surface-2) !important;
+  background-image: none !important;
+  color: var(--theme-surface-text-2) !important;
+  border-color: var(--theme-surface-border-2) !important;
+  box-shadow: var(--theme-surface-shadow-2) !important;
+}
+html[data-theme-ready="true"] #root :is(
+  #operational-dashboard-layout,
+  #customer-dashboard-layout,
+  #rep-layout,
+  #sales-rep-dashboard-main,
+  #mounting-pcb-party-dashboard,
+  #sales-head-dashboard
+):not([data-theme-scope="admin"]) [data-theme-role-header="true"] :is(h1, h2, h3, p, span) {
+  color: var(--theme-surface-text-2) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-2) !important;
+  text-shadow: none !important;
+}
+html[data-theme-ready="true"] #root :is(
+  #operational-dashboard-layout,
+  #customer-dashboard-layout,
+  #rep-layout,
+  #sales-rep-dashboard-main,
+  #mounting-pcb-party-dashboard,
+  #sales-head-dashboard
+):not([data-theme-scope="admin"]) aside[data-theme-navigation] {
+  background-color: var(--theme-navigation) !important;
+  background-image: none !important;
+  color: var(--theme-navigation-text) !important;
+  border-color: var(--theme-surface-border-2) !important;
+}
+html[data-theme-ready="true"] #root :is(
+  #operational-dashboard-layout,
+  #customer-dashboard-layout,
+  #rep-layout,
+  #sales-rep-dashboard-main,
+  #mounting-pcb-party-dashboard,
+  #sales-head-dashboard
+):not([data-theme-scope="admin"]) aside[data-theme-navigation] [data-vista-profile-card="true"] {
+  background-color: var(--theme-surface-2) !important;
+  background-image: none !important;
+  color: var(--theme-surface-text-2) !important;
+  border-color: var(--theme-surface-border-2) !important;
+  box-shadow: var(--theme-surface-shadow-2) !important;
+}
+html[data-theme-ready="true"] #root :is(
+  #operational-dashboard-layout,
+  #customer-dashboard-layout,
+  #rep-layout,
+  #sales-rep-dashboard-main,
+  #mounting-pcb-party-dashboard,
+  #sales-head-dashboard
+):not([data-theme-scope="admin"]) aside[data-theme-navigation] [data-vista-profile-card="true"] :is(h4, p, span) {
+  color: var(--theme-surface-text-2) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-2) !important;
+}
+html[data-theme-ready="true"] #root :is(
+  #operational-dashboard-layout,
+  #customer-dashboard-layout,
+  #rep-layout,
+  #sales-rep-dashboard-main,
+  #mounting-pcb-party-dashboard,
+  #sales-head-dashboard
+):not([data-theme-scope="admin"]) aside[data-theme-navigation] .operational-nav-item-inactive {
+  background: var(--theme-surface-2) !important;
+  background-image: none !important;
+  color: var(--theme-surface-text-2) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-2) !important;
+  border-color: var(--theme-surface-border-2) !important;
+  box-shadow: var(--theme-surface-shadow-2) !important;
+}
+html[data-theme-ready="true"] #root :is(
+  #operational-dashboard-layout,
+  #customer-dashboard-layout,
+  #rep-layout,
+  #sales-rep-dashboard-main,
+  #mounting-pcb-party-dashboard,
+  #sales-head-dashboard
+):not([data-theme-scope="admin"]) aside[data-theme-navigation] .operational-nav-item-active {
+  background: var(--theme-button-menu) !important;
+  background-image: none !important;
+  color: var(--theme-button-menu-text) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text) !important;
+  border-color: var(--theme-button-menu) !important;
+  box-shadow: var(--theme-surface-shadow-2) !important;
+}
+html[data-theme-ready="true"] #root :is(
+  #operational-dashboard-layout,
+  #customer-dashboard-layout,
+  #rep-layout,
+  #sales-rep-dashboard-main,
+  #mounting-pcb-party-dashboard,
+  #sales-head-dashboard
+):not([data-theme-scope="admin"]) aside[data-theme-navigation] .operational-nav-item :is(span, svg) {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+html[data-theme-ready="true"] #root :is(
+  #operational-dashboard-layout,
+  #customer-dashboard-layout,
+  #rep-layout,
+  #sales-rep-dashboard-main,
+  #mounting-pcb-party-dashboard,
+  #sales-head-dashboard
+):not([data-theme-scope="admin"]) aside[data-theme-navigation] .operational-nav-badge {
+  background: var(--theme-surface-3) !important;
+  color: var(--theme-surface-text-3) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-3) !important;
+  border: 1px solid var(--theme-surface-border-3) !important;
+}
