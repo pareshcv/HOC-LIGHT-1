@@ -235,7 +235,7 @@ export const EnquiryModal: React.FC = () => {
         data-theme-modal="enquiry"
       >
         {/* Modal Header */}
-        <div data-theme-dialog-title="true" className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
+        <div data-theme-dialog-title="true" className="p-4 sm:p-5 flex items-center justify-between border-b shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
               <MessageSquare className="w-4 h-4" />
@@ -252,7 +252,9 @@ export const EnquiryModal: React.FC = () => {
 
           <button
             onClick={closeEnquiryModal}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            data-theme-button="danger"
+            aria-label="Close enquiry form"
+            className="p-1.5 rounded-lg transition-colors"
             id="close-enquiry-modal"
           >
             <X className="w-5 h-5" />
