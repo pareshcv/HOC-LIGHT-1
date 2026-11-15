@@ -81,6 +81,7 @@ import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfil
 import { AddCustomerModal } from '../components/admin/AddCustomerModal';
 import { CustomerEditModal } from '../components/dashboard/CustomerEditModal';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
+import { HeaderBrandLogo } from '../components/logos/HeaderBrandLogo';
 import { ConvertInquiryModal } from '../components/ConvertInquiryModal';
 import { ProformaInvoiceMatrixView } from '../components/dashboard/ProformaInvoiceMatrixView';
 import { EnquiryReminderModal } from '../components/EnquiryReminderModal';
@@ -1734,11 +1735,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       {/* Mobile Top Header */}
       <div data-theme-navigation data-theme-role-header="true" className="md:hidden bg-slate-950 text-white p-3 flex items-center justify-between border-b border-slate-800 sticky top-0 z-40">
         <div className="flex min-w-0 items-center gap-2">
-          <div className="shrink-0 rounded-lg bg-white px-1.5 py-1 shadow-2xs flex items-center gap-1">
-            <DynamicBrandLogo type="hoc" className="h-4 w-auto max-w-[46px]" showSubtitle={false} />
-            <span className="h-5 w-px bg-slate-200" />
-            <DynamicBrandLogo type="lacto" className="h-4 w-auto max-w-[46px]" showSubtitle={false} />
-          </div>
+          <HeaderBrandLogo />
           <span className="min-w-0 truncate font-bold text-xs text-[var(--theme-accent)]">{isSalesHead ? 'Sales Head CRM' : 'Sales CRM'}</span>
         </div>
 
@@ -1748,15 +1745,18 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               window.location.hash = '';
               if (setCurrentView) setCurrentView('home');
             }}
-            className="px-2.5 py-1 text-xs bg-slate-800 text-amber-300 rounded-lg hover:text-white flex items-center gap-1 font-semibold"
+            data-vista-live-site-link="true"
+            className="px-2.5 py-1 text-xs rounded-lg font-semibold transition-colors cursor-pointer flex items-center gap-1"
           >
             <Globe className="w-3 h-3" />
             <span>Live Site</span>
           </button>
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-1.5 rounded-lg text-slate-300 hover:text-white cursor-pointer"
+            className="shrink-0 rounded-full transition-colors cursor-pointer"
             aria-label="Toggle Navigation Menu"
+            aria-expanded={mobileMenuOpen}
+            data-shared-header-menu="true"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5 text-amber-400" />}
           </button>
@@ -1771,7 +1771,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 md:p-4 space-y-3.5 md:space-y-4">
           {/* Logo Brand Header */}
           <div className="hidden md:block pb-3 border-b border-slate-800/80">
-            <div className="bg-white p-3 rounded-xl flex items-center justify-between gap-2 shadow-xs min-h-[58px]">
+            <div data-brand-logo-panel style={{ background: "#fff", backgroundColor: "#fff", backgroundImage: "none", color: "#0f172a", opacity: 1, filter: "none", mixBlendMode: "normal" }} className="bg-white p-3 rounded-xl flex items-center justify-between gap-2 shadow-xs min-h-[58px]">
               <div className="flex-1 flex items-center justify-center">
                 <DynamicBrandLogo type="hoc" className="h-8.5 sm:h-9 w-auto max-w-[95px] object-contain" />
               </div>
@@ -1938,10 +1938,10 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <h2 className="text-lg sm:text-xl font-black text-[var(--theme-heading)]">{salesRepUser.name}</h2>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono">
+                      {salesRepUser.employeeId?.trim() && <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono">
                         {salesRepUser.employeeId}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-500/20 text-emerald-400">
+                      </span>}
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${salesRepUser.status === 'active' ? 'bg-emerald-600 text-white border-emerald-700' : 'bg-red-600 text-white border-red-700'}`} data-theme-foreground="fixed">
                         {salesRepUser.status}
                       </span>
                     </div>
