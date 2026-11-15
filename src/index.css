@@ -7319,7 +7319,6 @@ html[data-theme-preset] body #root [data-month-select-shell="true"] > select {
    on every role dashboard. This changes only presentation and leaves each role's
    own navigation items and permissions untouched. */
 #root :is(
-  #admin-layout,
   #operational-dashboard-layout,
   #customer-dashboard-layout,
   #rep-layout,
@@ -7336,28 +7335,28 @@ html[data-theme-preset] body #root [data-month-select-shell="true"] > select {
 
 /* Admin and operational sidebars share the same palette-driven menu treatment.
    Role-specific item lists remain supplied by their existing dashboard layouts. */
-html[data-theme-preset] #root :is(#admin-layout, #operational-dashboard-layout) aside[data-theme-navigation] {
+html[data-theme-preset] #root :is( #operational-dashboard-layout) aside[data-theme-navigation] {
   background-color: var(--theme-navigation, #182433) !important;
   color: var(--theme-navigation-text, #f8fafc) !important;
   border-color: color-mix(in srgb, var(--theme-navigation, #182433) 72%, var(--theme-navigation-text, #f8fafc)) !important;
 }
-html[data-theme-preset] #root :is(#admin-layout, #operational-dashboard-layout) aside[data-theme-navigation] .operational-nav-item {
+html[data-theme-preset] #root :is( #operational-dashboard-layout) aside[data-theme-navigation] .operational-nav-item {
   color: var(--theme-navigation-text, #f8fafc) !important;
   -webkit-text-fill-color: var(--theme-navigation-text, #f8fafc) !important;
   border-color: transparent !important;
 }
-html[data-theme-preset] #root :is(#admin-layout, #operational-dashboard-layout) aside[data-theme-navigation] .operational-nav-item-active {
+html[data-theme-preset] #root :is( #operational-dashboard-layout) aside[data-theme-navigation] .operational-nav-item-active {
   background: var(--theme-button-menu, var(--theme-navigation-active, #2563eb)) !important;
   color: var(--theme-button-menu-text, var(--theme-navigation-active-text, #fff)) !important;
   -webkit-text-fill-color: var(--theme-button-menu-text, var(--theme-navigation-active-text, #fff)) !important;
   border-color: color-mix(in srgb, var(--theme-button-menu, #2563eb) 72%, var(--theme-navigation-text, #f8fafc) 28%) !important;
 }
-html[data-theme-preset] #root :is(#admin-layout, #operational-dashboard-layout) aside[data-theme-navigation] .operational-nav-item-inactive:hover {
+html[data-theme-preset] #root :is( #operational-dashboard-layout) aside[data-theme-navigation] .operational-nav-item-inactive:hover {
   background: color-mix(in srgb, var(--theme-navigation, #182433) 84%, var(--theme-navigation-text, #f8fafc) 16%) !important;
   color: var(--theme-navigation-text, #f8fafc) !important;
   -webkit-text-fill-color: var(--theme-navigation-text, #f8fafc) !important;
 }
-html[data-theme-preset] #root :is(#admin-layout, #operational-dashboard-layout) aside[data-theme-navigation] .operational-nav-item :is(span, svg) {
+html[data-theme-preset] #root :is( #operational-dashboard-layout) aside[data-theme-navigation] .operational-nav-item :is(span, svg) {
   color: inherit !important;
   -webkit-text-fill-color: inherit !important;
 }
@@ -7365,16 +7364,107 @@ html[data-theme-preset] #root :is(#admin-layout, #operational-dashboard-layout) 
 
 /* Keep the role-specific profile card content, but give every dashboard menu
    the same theme-driven profile surface and readable text treatment. */
-html[data-theme-preset] #root :is(#admin-layout, #operational-dashboard-layout) aside[data-theme-navigation] [data-vista-profile-card="true"] {
+html[data-theme-preset] #root :is( #operational-dashboard-layout) aside[data-theme-navigation] [data-vista-profile-card="true"] {
   background: color-mix(in srgb, var(--theme-navigation, #182433) 84%, var(--theme-navigation-text, #f8fafc) 16%) !important;
   color: var(--theme-navigation-text, #f8fafc) !important;
   border-color: color-mix(in srgb, var(--theme-navigation-text, #f8fafc) 28%, transparent) !important;
 }
-html[data-theme-preset] #root :is(#admin-layout, #operational-dashboard-layout) aside[data-theme-navigation] [data-vista-profile-card="true"] :is(h4, p, span) {
+html[data-theme-preset] #root :is( #operational-dashboard-layout) aside[data-theme-navigation] [data-vista-profile-card="true"] :is(h4, p, span) {
   color: var(--theme-navigation-text, #f8fafc) !important;
   -webkit-text-fill-color: var(--theme-navigation-text, #f8fafc) !important;
 }
-html[data-theme-preset] #root :is(#admin-layout, #operational-dashboard-layout) aside[data-theme-navigation] [data-vista-profile-card="true"] [class*="text-amber-"] {
+html[data-theme-preset] #root :is( #operational-dashboard-layout) aside[data-theme-navigation] [data-vista-profile-card="true"] [class*="text-amber-"] {
   color: var(--theme-accent, #c6a45a) !important;
   -webkit-text-fill-color: var(--theme-accent, #c6a45a) !important;
+}
+
+
+/* Theme corrections for role dashboards. Admin remains outside these selectors. */
+#root :is(#operational-dashboard-layout, #sales-rep-dashboard-main) aside[data-theme-navigation] {
+  background: var(--theme-navigation, #182433) !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  border-color: color-mix(in srgb, var(--theme-navigation, #182433) 72%, var(--theme-navigation-text, #f8fafc)) !important;
+}
+#root :is(#operational-dashboard-layout, #sales-rep-dashboard-main) aside[data-theme-navigation] .operational-nav-item-inactive {
+  background: transparent !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #f8fafc) !important;
+  border-color: transparent !important;
+}
+#root :is(#operational-dashboard-layout, #sales-rep-dashboard-main) aside[data-theme-navigation] .operational-nav-item-active {
+  background: var(--theme-button-menu, var(--theme-navigation-active, #2563eb)) !important;
+  color: var(--theme-button-menu-text, var(--theme-navigation-active-text, #fff)) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, var(--theme-navigation-active-text, #fff)) !important;
+}
+#root :is(#operational-dashboard-layout, #sales-rep-dashboard-main) aside[data-theme-navigation] .operational-nav-item :is(span, svg) {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+#root :is(#operational-dashboard-layout, #sales-rep-dashboard-main) aside[data-theme-navigation] [data-vista-profile-card="true"] {
+  background: color-mix(in srgb, var(--theme-navigation, #182433) 84%, var(--theme-navigation-text, #f8fafc) 16%) !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  border-color: color-mix(in srgb, var(--theme-navigation-text, #f8fafc) 28%, transparent) !important;
+}
+#root :is(#operational-dashboard-layout, #sales-rep-dashboard-main) aside[data-theme-navigation] [data-vista-profile-card="true"] :is(h4, p, span) {
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #f8fafc) !important;
+}
+
+/* PCB party dashboard: remove slate utility fills from its header and action controls. */
+#root #mounting-pcb-party-dashboard > div > header[data-theme-navigation] {
+  background: var(--theme-navigation, #182433) !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  border: 1px solid var(--theme-surface-border-2, #cbd5e1) !important;
+}
+#root #mounting-pcb-party-dashboard > div > header[data-theme-navigation] :is(h1, p, span) {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+#root #mounting-pcb-party-dashboard > div > header[data-theme-navigation] button {
+  background: var(--theme-button-menu, var(--theme-navigation-active, #2563eb)) !important;
+  color: var(--theme-button-menu-text, #fff) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, #fff) !important;
+  border: 1px solid color-mix(in srgb, var(--theme-button-menu, #2563eb) 72%, var(--theme-button-menu-text, #fff) 28%) !important;
+  border-radius: var(--theme-surface-radius-2, 0.75rem) !important;
+}
+#root #mounting-pcb-party-dashboard [data-pcb-summary-card="true"] {
+  background: color-mix(in srgb, var(--theme-button-info, #2563eb) 18%, var(--theme-surface-2, #fff)) !important;
+  color: var(--theme-surface-text-2, #172033) !important;
+  border-color: var(--theme-surface-border-2, #cbd5e1) !important;
+  border-radius: var(--theme-surface-radius-2, 0.75rem) !important;
+}
+#root #mounting-pcb-party-dashboard [data-pcb-summary-card="true"] :is(span, strong) {
+  color: var(--theme-surface-text-2, #172033) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-2, #172033) !important;
+}
+
+/* Keep the PCB ledger title strip on the selected palette in every theme,
+   including Vista presets whose generic dialog selector used to paint it black. */
+#root [data-pcb-ledger-modal-header="true"] {
+  background: var(--theme-navigation, #182433) !important;
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  border: 1px solid color-mix(in srgb, var(--theme-navigation, #182433) 72%, var(--theme-navigation-text, #f8fafc)) !important;
+  border-radius: var(--theme-surface-radius-2, 0.75rem) !important;
+}
+#root [data-pcb-ledger-modal-header="true"] :is(h2, p) {
+  color: var(--theme-navigation-text, #f8fafc) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #f8fafc) !important;
+}
+#root [data-pcb-ledger-modal-header="true"] button {
+  border-radius: var(--theme-button-radius, 0.625rem) !important;
+}
+
+/* Customer's assigned representative card follows the same selected theme surface. */
+#root #customer-dashboard-layout [data-customer-representative-card="true"] {
+  background: var(--theme-surface-2, #fff) !important;
+  color: var(--theme-surface-text-2, #172033) !important;
+  border-color: var(--theme-surface-border-2, #cbd5e1) !important;
+  border-radius: var(--theme-surface-radius-2, 1rem) !important;
+}
+#root #customer-dashboard-layout [data-customer-representative-card="true"] :is(h2, p, span, strong) {
+  color: var(--theme-surface-text-2, #172033) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-2, #172033) !important;
+}
+#root #customer-dashboard-layout [data-customer-representative-card="true"] :is(svg, a) {
+  color: var(--theme-button-info, #2563eb) !important;
 }
