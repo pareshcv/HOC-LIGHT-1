@@ -1669,7 +1669,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   ];
 
   return (
-    <div className="min-h-screen md:h-dvh md:overflow-hidden overflow-x-clip bg-slate-100 flex flex-col text-slate-900" id="rep-layout">
+    <div className="min-h-screen md:h-dvh md:overflow-hidden overflow-x-clip bg-slate-100 flex flex-col text-slate-900" id="rep-layout" data-theme-scope={isSalesHead ? 'salesHead' : 'salesRep'}>
       {onBackToAdmin && (
         <div className="bg-slate-900 border-b border-amber-500/40 px-4 py-2.5 sm:px-6 flex items-center justify-between text-white sticky top-0 z-50 shadow-md">
           <div className="flex items-center gap-2 sm:gap-3">
