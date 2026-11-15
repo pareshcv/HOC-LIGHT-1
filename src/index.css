@@ -5665,11 +5665,6 @@ html[data-theme-preset] #root [data-accounting-pipeline="true"] [data-theme-acco
   box-shadow: none !important;
   padding-inline: 0 !important;
 }
-html[data-theme-preset] #root [data-accounting-pipeline="true"] [data-accounting-stage-style] > :last-child > :first-child {
-  background: transparent !important;
-  background-color: transparent !important;
-  background-image: none !important;
-}
 html[data-theme-preset] #root [data-accounting-pipeline="true"] [data-pipeline-stage-card] {
   background: var(--theme-surface-3, var(--theme-surface-2, #f5faff)) !important;
   color: var(--theme-surface-text-3, var(--theme-page-text, #172033)) !important;
