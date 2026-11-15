@@ -7241,6 +7241,7 @@ html[data-theme-preset] body #root label[data-month-select-shell="true"] > selec
   background-repeat: no-repeat !important;
   background-position: right 0.45rem center !important;
   background-size: 1rem 1rem !important;
+  padding-right: 1.75rem !important;
   color: var(--theme-input-text, #172033) !important;
   -webkit-text-fill-color: var(--theme-input-text, #172033) !important;
   border-color: transparent !important;
@@ -7287,4 +7288,20 @@ html[data-theme-preset] body #root .select-picker-option[aria-selected="true"] {
   background: var(--theme-button-menu, #2563eb) !important;
   color: var(--theme-button-menu-text, #ffffff) !important;
   -webkit-text-fill-color: var(--theme-button-menu-text, #ffffff) !important;
+}
+
+
+/* Give month filters enough room for the month/count caption and the custom caret. */
+html[data-theme-preset] body #root [data-month-select-shell="true"] > select {
+  box-sizing: border-box !important;
+  flex: 0 0 auto !important;
+  width: clamp(6.5rem, 30vw, 7.25rem) !important;
+  min-width: clamp(6.5rem, 30vw, 7.25rem) !important;
+  max-width: none !important;
+  padding-left: 0.375rem !important;
+  padding-right: 1.75rem !important;
+  font-size: 0.6875rem !important;
+  line-height: 1.25rem !important;
+  white-space: nowrap !important;
+  text-overflow: clip !important;
 }
