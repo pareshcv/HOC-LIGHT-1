@@ -293,7 +293,7 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
         </div>
 
         {/* Sidebar Footer Actions */}
-        <div data-theme-navigation className="p-3.5 md:p-4 border-t space-y-2 pb-8 md:pb-4 shrink-0">
+        <div data-theme-navigation data-theme-navigation-footer="true" className="p-3.5 md:p-4 border-t space-y-2 pb-8 md:pb-4 shrink-0">
           {onSyncData && (
             <button
               onClick={() => {
@@ -301,7 +301,7 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
                 setMobileMenuOpen(false);
               }}
               disabled={syncing}
-              className="w-full flex min-h-[46px] md:min-h-8 items-center gap-3 md:gap-2 px-3.5 py-2.5 md:px-3 md:py-2 text-sm md:text-xs font-semibold text-slate-300 hover:bg-slate-900 hover:text-white rounded-xl transition-colors cursor-pointer"
+              data-theme-button="primary" className="w-full flex min-h-[46px] md:min-h-8 items-center gap-3 md:gap-2 px-3.5 py-2.5 md:px-3 md:py-2 text-sm md:text-xs font-semibold text-slate-300 hover:bg-slate-900 hover:text-white rounded-xl transition-colors cursor-pointer"
             >
               <RefreshCw className={`w-5 h-5 md:w-4 md:h-4 text-slate-400 ${syncing ? 'animate-spin text-amber-400' : ''}`} />
               <span>{syncing ? 'Syncing...' : 'Sync CRM Data'}</span>
@@ -314,7 +314,7 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
                 onLogout();
                 setMobileMenuOpen(false);
               }}
-              className="w-full flex min-h-[46px] md:min-h-8 items-center gap-3 md:gap-2 px-3.5 py-2.5 md:px-3 md:py-2 text-sm md:text-xs font-semibold text-rose-400 hover:bg-rose-950/30 rounded-xl transition-colors cursor-pointer"
+              data-theme-button="logout" className="w-full flex min-h-[46px] md:min-h-8 items-center gap-3 md:gap-2 px-3.5 py-2.5 md:px-3 md:py-2 text-sm md:text-xs font-semibold text-rose-400 hover:bg-rose-950/30 rounded-xl transition-colors cursor-pointer"
             >
               <LogOut className="w-5 h-5 md:w-4 md:h-4 text-rose-400" />
               <span>Sign Out</span>

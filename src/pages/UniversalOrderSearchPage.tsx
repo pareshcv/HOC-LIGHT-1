@@ -64,20 +64,23 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
   const [stickyHeaderOffset, setStickyHeaderOffset] = useState(() => {
     if (typeof document === 'undefined') return 0;
     const adminControls = document.querySelector('[aria-label="Administrator Dashboard Quick Controls"]')?.closest('[data-theme-navigation]');
-    return adminControls?.getBoundingClientRect().height || 0;
+    const dashboardHeader = document.querySelector('[data-theme-role-header="true"]');
+    return adminControls?.getBoundingClientRect().height || dashboardHeader?.getBoundingClientRect().height || 0;
   });
 
   useLayoutEffect(() => {
     const adminControls = document.querySelector('[aria-label="Administrator Dashboard Quick Controls"]')?.closest('[data-theme-navigation]');
-    if (!adminControls) {
+    const dashboardHeader = document.querySelector('[data-theme-role-header="true"]');
+    const stickyHeader = adminControls || dashboardHeader;
+    if (!stickyHeader) {
       setStickyHeaderOffset(0);
       return;
     }
 
-    const syncOffset = () => setStickyHeaderOffset(adminControls.getBoundingClientRect().height);
+    const syncOffset = () => setStickyHeaderOffset(stickyHeader.getBoundingClientRect().height);
     syncOffset();
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncOffset) : null;
-    observer?.observe(adminControls);
+    observer?.observe(stickyHeader);
     window.addEventListener('resize', syncOffset);
     return () => {
       observer?.disconnect();

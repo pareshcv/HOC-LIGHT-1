@@ -1848,7 +1848,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         </div>
 
         {/* Sidebar Footer Controls */}
-        <div className="p-3.5 md:p-4 border-t border-slate-800/80 space-y-2 pb-8 md:pb-4 shrink-0 bg-slate-950">
+        <div data-theme-navigation-footer="true" className="p-3.5 md:p-4 border-t border-slate-800/80 space-y-2 pb-8 md:pb-4 shrink-0 bg-slate-950">
           <button
             onClick={() => {
               window.location.hash = '';
@@ -1866,7 +1866,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               loadRepData(true);
               setMobileMenuOpen(false);
             }}
-            className="w-full flex min-h-[46px] md:min-h-8 items-center justify-between px-3.5 py-2.5 md:px-3 md:py-2 text-sm md:text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-900 rounded-xl transition-colors cursor-pointer"
+            data-theme-button="primary" className="w-full flex min-h-[46px] md:min-h-8 items-center justify-between px-3.5 py-2.5 md:px-3 md:py-2 text-sm md:text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-900 rounded-xl transition-colors cursor-pointer"
           >
             <div className="flex items-center gap-3 md:gap-2">
               <RefreshCw className={`w-5 h-5 md:w-4 md:h-4 text-slate-400 ${loading ? 'animate-spin' : ''}`} />
@@ -1880,7 +1880,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               logout();
               setMobileMenuOpen(false);
             }}
-            className="w-full flex min-h-[46px] md:min-h-8 items-center gap-3 md:gap-2 px-3.5 py-2.5 md:px-3 md:py-2 text-sm md:text-xs font-bold text-rose-400 hover:text-rose-300 hover:bg-rose-950/30 rounded-xl transition-colors cursor-pointer"
+            data-theme-button="logout" className="w-full flex min-h-[46px] md:min-h-8 items-center gap-3 md:gap-2 px-3.5 py-2.5 md:px-3 md:py-2 text-sm md:text-xs font-bold text-rose-400 hover:text-rose-300 hover:bg-rose-950/30 rounded-xl transition-colors cursor-pointer"
           >
             <LogOut className="w-5 h-5 md:w-4 md:h-4 text-rose-400" />
             <span>Sign Out</span>
