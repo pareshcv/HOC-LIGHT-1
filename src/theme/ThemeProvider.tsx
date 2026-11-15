@@ -276,6 +276,26 @@ function applyExplicitThemeScopes(root: HTMLElement, theme: ThemeConfig, dashboa
   });
 }
 
+function markDestructiveActionButtons(root: ParentNode) {
+  root.querySelectorAll<HTMLButtonElement>('button').forEach(button => {
+    const label = [
+      button.getAttribute('aria-label'),
+      button.getAttribute('title'),
+      button.getAttribute('data-action'),
+      button.innerText,
+      button.textContent,
+    ].filter(Boolean).join(' ');
+    const destructive = /\b(delete|deleted|deleting|remove|removed|cancel|cancelled|canceled|clear|cleared|discard|erase|purge|revoke|void)\b/i.test(label);
+    if (destructive) {
+      button.dataset.themeDangerAction = 'true';
+      button.dataset.themeDangerAuto = 'true';
+    } else if (button.dataset.themeDangerAuto === 'true') {
+      delete button.dataset.themeDangerAction;
+      delete button.dataset.themeDangerAuto;
+    }
+  });
+}
+
 export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { settings, settingsLoaded, settingsRemoteLoaded } = useCatalogue();
   const [preview, setPreview] = useState<ThemeConfig | null>(null);
@@ -297,7 +317,10 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     html.dataset.themePreset = resolvedTheme.basePresetId || resolvedTheme.presetId;
     html.dataset.themeVersion = String(resolvedTheme.version);
     const appRoot = document.getElementById('root');
-    if (appRoot instanceof HTMLElement) applyExplicitThemeScopes(appRoot, resolvedTheme, dashboardPresets);
+    if (appRoot instanceof HTMLElement) {
+      applyExplicitThemeScopes(appRoot, resolvedTheme, dashboardPresets);
+      markDestructiveActionButtons(appRoot);
+    }
     html.dataset.themeReady = 'true';
     let scheduled = false;
     const observer = appRoot && typeof MutationObserver !== 'undefined' ? new MutationObserver(() => {
@@ -305,10 +328,13 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       scheduled = true;
       requestAnimationFrame(() => {
         scheduled = false;
-        if (appRoot.isConnected) applyExplicitThemeScopes(appRoot, resolvedTheme, dashboardPresets);
+        if (appRoot.isConnected) {
+          applyExplicitThemeScopes(appRoot, resolvedTheme, dashboardPresets);
+          markDestructiveActionButtons(appRoot);
+        }
       });
     }) : null;
-    if (appRoot) observer?.observe(appRoot, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-theme-scope'] });
+    if (appRoot) observer?.observe(appRoot, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-theme-scope', 'aria-label', 'title', 'data-action'] });
     return () => observer?.disconnect();
   }, [resolvedTheme, settingsLoaded, settingsRemoteLoaded, dashboardPresets]);
 
