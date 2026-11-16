@@ -2648,7 +2648,7 @@ order-detail/${ord.id}`;
                     const statusPresentation = getOrderStatusPresentation(ord);
 
                     return (
-                      <tr key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.id} data-master-order-id={ord.masterOrderId || undefined} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))} hover:bg-slate-100 transition-colors`}>
+                      <tr key={ord.id} id={`order-card-${ord.id}`} data-theme-order-card="true" data-order-id={ord.id} data-master-order-id={ord.masterOrderId || undefined} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))} hover:bg-slate-100 transition-colors`}>
                         <td className="lg:min-w-0 lg:overflow-hidden lg:text-ellipsis lg:whitespace-nowrap p-3.5 lg:px-2 lg:py-2 font-mono font-bold text-slate-900 whitespace-nowrap lg:text-[13px]">
                           <a
                             href={`#order-detail/${ord.id}`}

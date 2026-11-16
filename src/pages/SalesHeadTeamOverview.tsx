@@ -438,7 +438,7 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
               {drillDownTab === 'running_orders' && (
                 <div className="space-y-3">
                   {repRunningOrders.map(order => (
-                    <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2 text-xs">
+                    <div key={order.id} id={`order-card-${order.id}`} data-theme-order-card="true" data-order-id={order.masterOrderId || order.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2 text-xs">
                       <div className="flex items-center justify-between flex-wrap gap-2">
                         <div className="flex items-center gap-2">
                           <span className="font-mono font-bold text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200">
@@ -490,7 +490,7 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
               {drillDownTab === 'completed_orders' && (
                 <div className="space-y-3">
                   {repCompletedOrders.map(order => (
-                    <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2 text-xs">
+                    <div key={order.id} id={`order-card-${order.id}`} data-theme-order-card="true" data-order-id={order.masterOrderId || order.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2 text-xs">
                       <div className="flex items-center justify-between flex-wrap gap-2">
                         <div className="flex items-center gap-2">
                           <span className="font-mono font-bold text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200">

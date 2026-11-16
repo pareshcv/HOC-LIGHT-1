@@ -3483,7 +3483,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     const isPiApproved = ord.piRequired && ord.piStatus === 'PI_APPROVED';
 
                     return (
-                      <div key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.masterOrderId || ord.id} className={`space-y-1.5 rounded-xl border border-slate-200 p-2.5 shadow-sm relative overflow-hidden xl:rounded-2xl xl:p-4 xl:space-y-3 ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}>
+                      <div key={ord.id} id={`order-card-${ord.id}`} data-theme-order-card="true" data-order-id={ord.masterOrderId || ord.id} className={`space-y-1.5 rounded-xl border border-slate-200 p-2.5 shadow-sm relative overflow-hidden xl:rounded-2xl xl:p-4 xl:space-y-3 ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}>
                         <div className="flex flex-col gap-1.5 border-b border-slate-100 pb-1.5">
                           <div className="flex min-w-0 items-start justify-between gap-2">
                             <div className="min-w-0 flex-1">

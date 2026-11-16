@@ -341,3 +341,56 @@ html[data-theme-preset] body #root :is([role="combobox"], button[aria-haspopup="
   color: var(--theme-surface-heading-3, var(--theme-surface-text-3, #172033)) !important;
   -webkit-text-fill-color: var(--theme-surface-heading-3, var(--theme-surface-text-3, #172033)) !important;
 }
+
+
+/* Three-level surface system: unmarked card-like wrappers inside an explicitly
+   surfaced panel are layout wrappers, not additional cards. Explicit Surface 2/3
+   components and controls remain intact. */
+html[data-theme-preset] body #root
+:is([data-theme-surface-level], [class*="rounded-"][class*="bg-"])
+:is(div, section, article, li)[class*="rounded-"][class*="bg-"]
+:not([data-theme-surface-level]):not([data-surface-exempt="true"]):not([data-theme-surface-role]):not([data-theme-order-card]):not([data-theme-order-item-matrix]):not([data-theme-order-item-matrix-body]):not(.featured-product-card):not([data-theme-crm-stat]):not([data-pipeline-stage-card]):not([data-theme-dropdown-shell="true"]):not(:has(> select, > input, > textarea)) {
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* All ordinary order cards share the same Surface 2 role across dashboards.
+   Edited/cancelled cards retain their existing semantic backgrounds. */
+html[data-theme-preset] body #root [data-theme-order-card]:not([data-order-edit-actor]):not([class*="bg-rose-"]):not([class*="bg-red-"]) {
+  --theme-surface-current: var(--theme-surface-2, #fff);
+  --theme-surface-current-text: var(--theme-surface-text-2, #172033);
+  --theme-surface-current-border: var(--theme-surface-border-2, #cbd5e1);
+  --theme-surface-current-shadow: var(--theme-surface-shadow-2, none);
+  background-color: var(--theme-surface-2, #fff) !important;
+  background-image: var(--theme-surface-ambience-2, none) !important;
+  border-color: var(--theme-surface-border-2, #cbd5e1) !important;
+  box-shadow: var(--theme-surface-shadow-2, none) !important;
+}
+html[data-theme-preset] body #root [data-theme-order-card]:not([data-order-edit-actor]):not([class*="bg-rose-"]):not([class*="bg-red-"])
+:is([class~="text-slate-400"], [class~="text-slate-500"], [class~="text-slate-600"], [class~="text-slate-700"], [class~="text-slate-800"], [class~="text-slate-900"]):not([class*="bg-"]):not(button):not(a) {
+  color: var(--theme-surface-text-2, #172033) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-2, #172033) !important;
+}
+
+/* Accounting stage and sub-stage controls sit directly on the page surface;
+   the controls themselves remain the only visible cards in each row. */
+html[data-theme-preset] body #root [data-accounting-pipeline] {
+  background: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+html[data-theme-preset] body #root [data-theme-accounting-subtabs] {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] body #root [data-accounting-stage-cards] {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}

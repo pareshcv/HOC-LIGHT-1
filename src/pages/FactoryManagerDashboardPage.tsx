@@ -892,7 +892,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
               return (
                 <div
                   key={order.id}
-                  id={`order-card-${order.id}`}
+                  id={`order-card-${order.id}`} data-theme-order-card="true"
                   data-order-id={order.masterOrderId || order.id} data-order-edit-actor={order.isModifiedBySalesRep ? 'sales' : order.isModifiedByAdmin ? 'admin' : undefined}
                   className={`${isOrderCancelled(order) ? getAlternatingOrderCardClass(orderIndex, true) : order.isModifiedBySalesRep ? 'bg-green-100' : order.isModifiedByAdmin ? 'bg-sky-100' : getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-3 hover:border-amber-400 hover:shadow-xs transition-all space-y-2 relative overflow-hidden`}
                 >
