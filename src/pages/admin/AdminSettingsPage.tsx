@@ -2418,7 +2418,7 @@ export const AdminSettingsPage: React.FC = () => {
         </div>
 
         {/* Section 5: Homepage Hero & Dual Brand Section Content */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-2xs space-y-6" id="homepage-text-settings">
+        <div data-theme-surface-level="2" className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-2xs space-y-6" id="homepage-text-settings">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
               <Layout className="w-4 h-4 text-amber-600" />
@@ -2430,7 +2430,7 @@ export const AdminSettingsPage: React.FC = () => {
           </div>
 
           {/* Hero Section Texts */}
-          <div className="space-y-4 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+          <div data-theme-surface-level="3" className="space-y-4 p-4 rounded-2xl bg-slate-50 border border-slate-200">
             <h3 className="font-bold text-xs text-slate-900 uppercase tracking-wider flex items-center gap-1.5 text-amber-700">
               <Sparkles className="w-3.5 h-3.5" />
               <span>1. Hero Section Headline & Subtitle</span>
@@ -3249,7 +3249,7 @@ export const AdminSettingsPage: React.FC = () => {
       />
 
       {/* Section 5: Admin Password Change & Security Reset Form */}
-      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-2xs space-y-6" id="admin-security-settings">
+      <div data-theme-surface-level="2" className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-2xs space-y-6" id="admin-security-settings">
         <div className="flex items-center justify-between pb-2 border-b border-slate-100">
           <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
             <Key className="w-4 h-4 text-amber-600" />
@@ -3261,7 +3261,7 @@ export const AdminSettingsPage: React.FC = () => {
         </div>
 
         {/* Security Info & Mobile Number Configuration */}
-        <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
+        <div data-theme-surface-level="3" className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
           <div className="flex items-center gap-2 font-bold text-xs text-slate-800">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
             <span>Registered Mobile for WhatsApp / SMS OTP Password Reset</span>
