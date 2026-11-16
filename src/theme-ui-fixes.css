@@ -236,7 +236,7 @@ html[data-theme-preset] body #root [data-theme-crm-order-tabs] [data-theme-tab-c
 
 /* Desktop title belt keeps a white title and gains exactly 4px without changing its height. */
 @media (min-width: 768px) {
-  #root [data-admin-dashboard-title="true"] {
+  #root [data-vista-quick-controls] h1[data-theme-foreground="fixed"] {
     color: #fff !important;
     -webkit-text-fill-color: #fff !important;
     font-size: calc(1.125rem + 4px) !important;

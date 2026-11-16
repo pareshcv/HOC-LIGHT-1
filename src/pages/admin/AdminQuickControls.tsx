@@ -260,7 +260,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
             onClick={() => setExpanded(v => !v)}
             className="flex items-center justify-between cursor-pointer py-1.5 select-none"
           >
-            <h1 data-theme-foreground="fixed" data-admin-dashboard-title="true" className="text-lg font-black tracking-tight text-white">Administrator Dashboard</h1>
+            <h1 data-theme-foreground="fixed" className="text-lg font-black tracking-tight text-white">Administrator Dashboard</h1>
             <button 
               type="button" 
               data-theme-button="menu"
