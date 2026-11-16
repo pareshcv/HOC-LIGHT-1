@@ -290,8 +290,7 @@ function applyExplicitThemeScopes(root: HTMLElement, theme: ThemeConfig, dashboa
   root.querySelectorAll<HTMLElement>('[data-theme-scope]').forEach(element => {
     const scope = element.dataset.themeScope as ThemeScopeId | undefined;
     if (!scope) return;
-    // Local role presets are retired; this resolver now receives no per-role override.
-    const scopedTheme = scope === 'admin' ? theme : resolveThemeScope(theme, scope, dashboardPresets[scope]);
+    const scopedTheme = resolveThemeScope(theme, scope, dashboardPresets[scope]);
     element.dataset.themePreset = scopedTheme.basePresetId || scopedTheme.presetId;
     applyValues(element, cssThemeValues(scopedTheme));
     applySurfaceDepths(element, scopedTheme.surfaceVisibility);
@@ -358,7 +357,7 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         }
       });
     }) : null;
-    if (appRoot) observer?.observe(appRoot, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-theme-scope', 'aria-label', 'title', 'data-action'] });
+    if (appRoot) observer?.observe(appRoot, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-theme-scope', 'data-theme-surface-level', 'aria-label', 'title', 'data-action'] });
     return () => observer?.disconnect();
   }, [resolvedTheme, settingsLoaded, settingsRemoteLoaded, dashboardPresets]);
 
