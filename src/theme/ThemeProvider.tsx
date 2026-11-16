@@ -135,7 +135,9 @@ export function cssThemeValues(theme: ThemeConfig): Record<string, string> {
     : theme.canvas.color;
   const canvasTextBackground = theme.canvas.color;
   const semantic = getThemeSemanticTokens(theme);
-  const surfaces = normalizeThemeSurfaces(theme);
+  const normalizedSurfaces = normalizeThemeSurfaces(theme);
+  const visibleSurfaces = normalizedSurfaces.filter((_,index)=>theme.surfaceVisibility?.[index]!==false);
+  const surfaces = Array.from({length:5},(_,index)=>visibleSurfaces[Math.min(index,Math.max(0,visibleSurfaces.length-1))]||normalizedSurfaces[4]) as ThemeConfig['surfaces'];
   const values: Record<string, string> = {
     '--theme-canvas': canvas,
     '--theme-canvas-color': theme.canvas.color,
@@ -265,14 +267,33 @@ function applyValues(element: HTMLElement, values: Record<string, string>) {
   Object.entries(values).forEach(([key, value]) => element.style.setProperty(key, value));
 }
 
+function applySurfaceDepths(root: HTMLElement, visibility: ThemeConfig['surfaceVisibility']) {
+  const targets: HTMLElement[] = [];
+  if (root.matches('[data-theme-surface-level]')) targets.push(root);
+  targets.push(...root.querySelectorAll<HTMLElement>('[data-theme-surface-level]'));
+  targets.forEach(element => {
+    const declared = element.dataset.themeSurfaceSourceLevel || element.dataset.themeSurfaceLevel;
+    const sourceLevel = Number(declared);
+    if (!Number.isInteger(sourceLevel) || sourceLevel < 1 || sourceLevel > 5) return;
+    if (!element.dataset.themeSurfaceSourceLevel) element.dataset.themeSurfaceSourceLevel = String(sourceLevel);
+    const hiddenBelow = visibility.slice(0, sourceLevel - 1).filter(visible => !visible).length;
+    const isHidden = visibility[sourceLevel - 1] === false;
+    const effectiveLevel = Math.max(0, sourceLevel - hiddenBelow - (isHidden ? 1 : 0));
+    const nextLevel = String(effectiveLevel);
+    if (element.dataset.themeSurfaceLevel !== nextLevel) element.dataset.themeSurfaceLevel = nextLevel;
+    if (isHidden) element.dataset.themeSurfaceFlattened = 'true';
+    else delete element.dataset.themeSurfaceFlattened;
+  });
+}
+
 function applyExplicitThemeScopes(root: HTMLElement, theme: ThemeConfig, dashboardPresets: Partial<Record<ThemeScopeId,string>>) {
   root.querySelectorAll<HTMLElement>('[data-theme-scope]').forEach(element => {
     const scope = element.dataset.themeScope as ThemeScopeId | undefined;
     if (!scope) return;
-    // Local role presets are retired; this resolver now receives no per-role override.
-    const scopedTheme = scope === 'admin' ? theme : resolveThemeScope(theme, scope, dashboardPresets[scope]);
+    const scopedTheme = resolveThemeScope(theme, scope, dashboardPresets[scope]);
     element.dataset.themePreset = scopedTheme.basePresetId || scopedTheme.presetId;
     applyValues(element, cssThemeValues(scopedTheme));
+    applySurfaceDepths(element, scopedTheme.surfaceVisibility);
   });
 }
 
@@ -303,7 +324,7 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   useEffect(() => { try { localStorage.removeItem('hoc-dashboard-theme-presets'); } catch {} }, []);
   const activeTheme = useMemo(() => {
     const normalized = settingsRemoteLoaded ? normalizeThemeConfig(settings.themeConfig || DEFAULT_THEME_CONFIG) : DEFAULT_THEME_CONFIG;
-    return { ...normalized, scopeOverrides: {} };
+    return normalized;
   }, [settings.themeConfig, settingsRemoteLoaded]);
   const resolvedTheme = preview || activeTheme;
 
@@ -318,6 +339,7 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     html.dataset.themeVersion = String(resolvedTheme.version);
     const appRoot = document.getElementById('root');
     if (appRoot instanceof HTMLElement) {
+      applySurfaceDepths(appRoot, resolvedTheme.surfaceVisibility);
       applyExplicitThemeScopes(appRoot, resolvedTheme, dashboardPresets);
       markDestructiveActionButtons(appRoot);
     }
@@ -329,12 +351,13 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       requestAnimationFrame(() => {
         scheduled = false;
         if (appRoot.isConnected) {
+          applySurfaceDepths(appRoot, resolvedTheme.surfaceVisibility);
           applyExplicitThemeScopes(appRoot, resolvedTheme, dashboardPresets);
           markDestructiveActionButtons(appRoot);
         }
       });
     }) : null;
-    if (appRoot) observer?.observe(appRoot, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-theme-scope', 'aria-label', 'title', 'data-action'] });
+    if (appRoot) observer?.observe(appRoot, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-theme-scope', 'data-theme-surface-level', 'aria-label', 'title', 'data-action'] });
     return () => observer?.disconnect();
   }, [resolvedTheme, settingsLoaded, settingsRemoteLoaded, dashboardPresets]);
 

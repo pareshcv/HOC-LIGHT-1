@@ -16,8 +16,7 @@ const readable = (background:string) => ensureTextContrast(readableTextColor(bac
 function withAutomaticText(theme:ThemeConfig):ThemeConfig {
   const canvas=theme.canvas.color;
   const colors={...theme.colors};
-  const pageText=readable(canvas);
-  colors.heading=pageText;colors.body=pageText;colors.pageText=pageText;colors.muted=pageText;
+  colors.heading=ensureTextContrast(colors.heading,canvas);colors.body=ensureTextContrast(colors.body,canvas);colors.pageText=ensureTextContrast(colors.pageText,canvas);colors.muted=ensureTextContrast(colors.muted,canvas);
   colors.link=ensureTextContrast(colors.link,canvas);colors.accent=ensureTextContrast(colors.accent,canvas);
   const buttonPairs:Array<[keyof typeof colors,keyof typeof colors,keyof typeof colors]>=[
     ['button','buttonText','buttonHover'],['buttonSecondary','buttonSecondaryText','buttonSecondaryHover'],
@@ -26,13 +25,13 @@ function withAutomaticText(theme:ThemeConfig):ThemeConfig {
     ['buttonSuccess','buttonSuccessText','buttonSuccessHover'],['buttonWarning','buttonWarningText','buttonWarningHover'],
     ['buttonDanger','buttonDangerText','buttonDangerHover'],['buttonInfo','buttonInfoText','buttonInfoHover']
   ];
-  for(const [background,text,hover] of buttonPairs){colors[text]=readable(colors[background]);if(hover)colors[hover]=colors[hover];}
-  colors.inputText=readable(colors.input);colors.inputPlaceholder=readable(colors.input);
-  colors.tableText=readable(colors.table);
-  colors.navigationText=readable(colors.navigation);
-  colors.navigationActiveText=readable(colors.navigationActive);
-  colors.overlayText=readable(colors.overlay);
-  const surfaces=theme.surfaces.map(surface=>({...surface,textColor:readable(surface.background),textMode:'auto' as const})) as ThemeConfig['surfaces'];
+  for(const [background,text,hover] of buttonPairs){colors[text]=ensureTextContrast(colors[text],colors[background]);if(hover)colors[text]=ensureTextContrast(colors[text],colors[hover]);}
+  colors.inputText=ensureTextContrast(colors.inputText,colors.input);colors.inputPlaceholder=ensureTextContrast(colors.inputPlaceholder,colors.input);
+  colors.tableText=ensureTextContrast(colors.tableText,colors.table);
+  colors.navigationText=ensureTextContrast(colors.navigationText,colors.navigation);
+  colors.navigationActiveText=ensureTextContrast(colors.navigationActiveText,colors.navigationActive);
+  colors.overlayText=ensureTextContrast(colors.overlayText,colors.overlay);
+  const surfaces=theme.surfaces.map(surface=>({...surface,textColor:ensureTextContrast(surface.textColor,surface.background)})) as ThemeConfig['surfaces'];
   return {...theme,surfaces,colors};
 }
 
@@ -53,17 +52,13 @@ function setColor(theme:ThemeConfig,role:string,value:string):ThemeConfig {
   } else if(role.startsWith('surface-')){
     const index=Number(role.slice(8));
     const surfaces=[...next.surfaces] as ThemeConfig['surfaces'];
-    surfaces[index]={...surfaces[index],background:value,textColor:readable(value),textMode:'auto'};
+    surfaces[index]={...surfaces[index],background:value,textColor:ensureTextContrast(surfaces[index].textColor,value)};
     next.surfaces=surfaces;
   }
   return withAutomaticText(next);
 }
 
-const AUTO_TEXT_KEYS = new Set<keyof ThemeConfig['colors']>([
-  'heading','body','pageText','muted','buttonText','buttonSecondaryText','buttonMenuText','buttonSignInText',
-  'buttonLogoutText','buttonDeleteText','buttonSuccessText','buttonWarningText','buttonDangerText','buttonInfoText',
-  'inputText','inputPlaceholder','tableText','navigationText','navigationActiveText','overlayText'
-]);
+const AUTO_TEXT_KEYS = new Set<keyof ThemeConfig['colors']>();
 const COLOR_TOKEN_GROUPS:Array<{title:string;items:Array<[keyof ThemeConfig['colors'],string]>}> = [
   {title:'Buttons and actions',items:[
     ['accent','Accent'],['button','Primary button'],['buttonHover','Primary button hover'],
@@ -174,10 +169,64 @@ const ColorControl:React.FC<{label:string;value:string;onChange:(value:string)=>
   </>;
 };
 function snapshot(theme:ThemeConfig):ThemePresetSnapshot {
-  return {presetId:theme.presetId,name:theme.name,basePresetId:theme.basePresetId,canvas:theme.canvas,surfaces:theme.surfaces,colors:theme.colors,semanticTokens:theme.semanticTokens};
+  return {presetId:theme.presetId,name:theme.name,basePresetId:theme.basePresetId,canvas:theme.canvas,surfaces:theme.surfaces,surfaceVisibility:theme.surfaceVisibility,colors:theme.colors,semanticTokens:theme.semanticTokens};
 }
 
-export const ThemeController: React.FC = () => {
+
+type ThemeSurfaceReference = {
+  pageName: string; pageId: string; pagePath: string; scope: string;
+  componentName: string; componentId: string; surfaceName: string; surfaceId: string;
+  surfaceLevel: string; selector: string; referenceText: string;
+};
+
+function elementSelector(element: HTMLElement, boundary: HTMLElement): string {
+  const parts: string[] = [];
+  let current: HTMLElement | null = element;
+  while (current && current !== boundary && parts.length < 6) {
+    if (current.id) { parts.unshift('#' + CSS.escape(current.id)); break; }
+    const tag = current.tagName.toLowerCase();
+    const siblings = current.parentElement ? Array.from(current.parentElement.children).filter(child => child.tagName === current!.tagName) : [];
+    parts.unshift(siblings.length > 1 ? tag + ':nth-of-type(' + (siblings.indexOf(current) + 1) + ')' : tag);
+    current = current.parentElement;
+  }
+  return parts.join(' > ') || element.tagName.toLowerCase();
+}
+
+function describeThemeSurface(target: HTMLElement): ThemeSurfaceReference {
+  const pageRoot = target.closest<HTMLElement>('[data-page-id], [data-theme-scope], main, [role="main"]') || document.body;
+  const component = target.closest<HTMLElement>('[data-theme-component-id], [data-theme-component-name], button, a, input, select, textarea, [role], h1, h2, h3') || target;
+  const surface = target.closest<HTMLElement>('[data-theme-surface-level], [data-theme-surface-id]') || component;
+  const pagePath = window.location.pathname + window.location.search;
+  const pageId = pageRoot.dataset.pageId || pageRoot.id || pageRoot.dataset.themeScope || pagePath;
+  const scope = pageRoot.dataset.themeScope || 'unscoped';
+  const pageHeading = pageRoot.querySelector<HTMLElement>('h1, h2')?.innerText?.trim();
+  const pageName = pageRoot.dataset.pageName || document.title || pageHeading || pagePath;
+  const nameOf = (element: HTMLElement, role: 'component' | 'surface') => {
+    const explicit = role === 'surface' ? element.dataset.themeSurfaceName : element.dataset.themeComponentName;
+    const label = explicit || element.getAttribute('aria-label') || element.getAttribute('title') || element.querySelector('h1,h2,h3,h4')?.textContent?.trim() || element.innerText?.trim() || element.tagName.toLowerCase();
+    return label.replace(/\s+/g, ' ').slice(0, 100);
+  };
+  const selector = elementSelector(surface, pageRoot);
+  const componentSelector = elementSelector(component, pageRoot);
+  const componentId = component.dataset.themeComponentId || component.id || componentSelector;
+  const surfaceId = surface.dataset.themeSurfaceId || surface.id || scope + ':' + (surface.dataset.themeSurfaceSourceLevel || surface.dataset.themeSurfaceLevel || 'unmarked') + ':' + selector;
+  const surfaceLevel = surface.dataset.themeSurfaceSourceLevel || surface.dataset.themeSurfaceLevel || 'not explicitly marked';
+  const referenceText = [
+    'Page: ' + pageName,
+    'Page ID: ' + pageId,
+    'Page path: ' + pagePath,
+    'Theme scope: ' + scope,
+    'Component: ' + nameOf(component, 'component'),
+    'Component ID: ' + componentId,
+    'Component selector: ' + componentSelector,
+    'Surface: ' + nameOf(surface, 'surface'),
+    'Surface ID: ' + surfaceId,
+    'Surface level: ' + surfaceLevel,
+    'Surface selector: ' + selector
+  ].join('\n');
+  return {pageName,pageId,pagePath,scope,componentName:nameOf(component,'component'),componentId,surfaceName:nameOf(surface,'surface'),surfaceId,surfaceLevel,selector,referenceText};
+}
+\nexport const ThemeController: React.FC = () => {
   const {updateSettings}=useCatalogue();
   const {activeTheme,previewTheme,clearPreview,clearDashboardPresets}=useThemeController();
   const [scope,setScope]=useState<'global'|ThemeScopeId>('global');
@@ -191,10 +240,43 @@ export const ThemeController: React.FC = () => {
   const [saving,setSaving]=useState(false);
   const [message,setMessage]=useState('');
   const [error,setError]=useState('');
-  const [dirty,setDirty]=useState(false);
+  const [dirty,setDirty]=useState(false);\n  const [inspectorEnabled,setInspectorEnabled]=useState(false);\n  const [surfaceReference,setSurfaceReference]=useState<ThemeSurfaceReference|null>(null);
 
   useEffect(()=>{if(!dirty&&!customizing){setDraft(cloneTheme(activeTheme));}},[activeTheme,dirty,customizing]);
   useEffect(()=>{previewTheme(draft);return()=>clearPreview();},[draft,previewTheme,clearPreview]);
+  useEffect(()=>{
+    if(!inspectorEnabled)return;
+    const onPointerOver=(event:Event)=>{
+      const target=event.target instanceof Element?event.target.closest<HTMLElement>('*'):null;
+      if(!target||target.closest('#theme-controller'))return;
+      target.dataset.themeEditorInspectHover='true';
+    };
+    const onPointerOut=(event:Event)=>{
+      const target=event.target instanceof Element?event.target.closest<HTMLElement>('*'):null;
+      if(target)delete target.dataset.themeEditorInspectHover;
+    };
+    const onClick=(event:Event)=>{
+      const mouseEvent=event as MouseEvent;
+      const target=event.target instanceof Element?event.target.closest<HTMLElement>('*'):null;
+      if(!target||target.closest('#theme-controller'))return;
+      mouseEvent.preventDefault();mouseEvent.stopPropagation();mouseEvent.stopImmediatePropagation();
+      document.querySelectorAll<HTMLElement>('[data-theme-editor-inspected]').forEach(item=>delete item.dataset.themeEditorInspected);
+      const surface=target.closest<HTMLElement>('[data-theme-surface-level], [data-theme-surface-id]')||target;
+      surface.dataset.themeEditorInspected='true';
+      setSurfaceReference(describeThemeSurface(target));
+    };
+    document.addEventListener('pointerover',onPointerOver,true);
+    document.addEventListener('pointerout',onPointerOut,true);
+    document.addEventListener('click',onClick,true);
+    return()=>{
+      document.removeEventListener('pointerover',onPointerOver,true);
+      document.removeEventListener('pointerout',onPointerOut,true);
+      document.removeEventListener('click',onClick,true);
+      document.querySelectorAll<HTMLElement>('[data-theme-editor-inspect-hover]').forEach(item=>delete item.dataset.themeEditorInspectHover);
+      document.querySelectorAll<HTMLElement>('[data-theme-editor-inspected]').forEach(item=>delete item.dataset.themeEditorInspected);
+    };
+  },[inspectorEnabled]);
+
   const category=CATEGORIES.find(item=>item.id===categoryId)||CATEGORIES[0];
   const customThemes=useMemo(()=>Object.entries(activeTheme.presetLibrary||{}).filter(([id,item])=>id.startsWith('custom-'+categoryId+'-')&&!!item.basePresetId).map(([id,item])=>({id,theme:item})),[activeTheme.presetLibrary,categoryId]);
   const options=useMemo(()=>category.presetIds.map(id=>presetById(id)).filter((item):item is ThemeConfig=>!!item),[category]);
@@ -233,20 +315,30 @@ export const ThemeController: React.FC = () => {
     const theme=themeFromId(id);if(!theme)return;
     setSelectedId(id);setDraft(cloneTheme(theme));setCustomizing(false);setCategoryEditing(false);setDirty(false);setError('');setMessage('Preset loaded. Select Apply to use it.');
   };
+  const changeScope=(nextScope:'global'|ThemeScopeId)=>{
+    setScope(nextScope);
+    if(customizing)return;
+    const selectedTheme=themeFromId(selectedId)||activeTheme;
+    const nextTheme=nextScope==='global'?selectedTheme:resolveThemeScope(selectedTheme,nextScope);
+    setDraft(cloneTheme(nextTheme));setDirty(false);setError('');setMessage(nextScope==='global'?'Editing the global theme preview.':'Loaded the saved theme for this dashboard scope.');
+  };
   const persist=async(theme:ThemeConfig,customId?:string)=>{
     if(!isValidThemeConfig(theme)){setError('Some colors do not meet the required readable contrast. Adjust the background or card colors and try again.');return false;}
     setSaving(true);setError('');setMessage('');
     try{
       const library=theme.presetLibrary||activeTheme.presetLibrary||{};
       const preset=presetById(theme.presetId);
-      const selected=preset?{...cloneTheme(preset),categoryAdjustments:theme.categoryAdjustments||activeTheme.categoryAdjustments||{}}:theme;
+      const selected=preset?{...cloneTheme(preset),categoryAdjustments:theme.categoryAdjustments||activeTheme.categoryAdjustments||{},surfaceVisibility:theme.surfaceVisibility,presetLibrary:library}:theme;
+      const scopeOverrides={...activeTheme.scopeOverrides};
+      if(scope==='global')Object.keys(scopeOverrides).forEach(key=>delete scopeOverrides[key as ThemeScopeId]);
+      else scopeOverrides[scope]={inherit:false,presetId:theme.presetId,canvas:theme.canvas,surfaces:theme.surfaces,surfaceVisibility:theme.surfaceVisibility,colors:theme.colors};
       const payload:ThemeConfig=scope==='global'
-        ? {...selected,presetLibrary:library,scopeOverrides:{}}
-        : {...activeTheme,presetLibrary:library,scopeOverrides:{...activeTheme.scopeOverrides,[scope]:{inherit:false,presetId:theme.presetId}}};
+        ? {...selected,presetLibrary:library,surfaceVisibility:theme.surfaceVisibility,scopeOverrides:{}}
+        : {...activeTheme,presetLibrary:library,scopeOverrides,surfaceVisibility:activeTheme.surfaceVisibility};
       if(scope==='global')clearDashboardPresets();
       const result=await updateSettings({themeConfig:payload});
       const saved=normalizeThemeConfig(result.themeConfig||payload);
-      setDraft(cloneTheme(scope==='global'?saved:(theme.presetLibrary?.[theme.presetId]?theme:saved)));
+      setDraft(cloneTheme(scope==='global'?saved:resolveThemeScope(saved,scope)));
       setDirty(false);clearPreview();
       if(customId){setSelectedId(customId);setCustomizing(false);setMessage('Custom theme saved and applied.');}
       else setMessage(scope==='global'?'Theme applied across the website and dashboards.':'Theme applied to the selected dashboard scope.');
@@ -263,8 +355,10 @@ export const ThemeController: React.FC = () => {
     if(!Object.keys(delta).length){setMessage('No category color changes to apply.');return;}
     const categoryAdjustments={...(activeTheme.categoryAdjustments||{}),[categoryId]:mergeThemeCategoryColorAdjustment(previous,delta)};
     const payload:ThemeConfig={
-      ...activeTheme,...cloneTheme(source),categoryAdjustments,
-      presetLibrary:activeTheme.presetLibrary||{},scopeOverrides:activeTheme.scopeOverrides
+      ...activeTheme,
+      categoryAdjustments,
+      presetLibrary:activeTheme.presetLibrary||{},
+      scopeOverrides:activeTheme.scopeOverrides
     };
     setSaving(true);setError('');setMessage('');
     try{
@@ -358,7 +452,11 @@ export const ThemeController: React.FC = () => {
           </div>
           <div className="min-w-0 space-y-2 border-b border-slate-200 py-2">
             <h4 className="text-xs font-black text-slate-800">Five card and panel surfaces</h4>
-            <div className="grid gap-2">{draft.surfaces.map((surface,index)=><ColorControl key={index} label={'Surface '+(index+1)+' background'} value={surface.background} onChange={value=>{setDraft(current=>setColor(current,'surface-'+index,value));setDirty(true);setError('');}}/>)}</div>
+            <p className="text-xs text-slate-600">Hide a surface to remove only that layer. Its content stays in place and deeper cards move up one level.</p>
+            <div className="grid gap-2">{draft.surfaces.map((surface,index)=><div key={index} className="grid min-w-0 gap-2 rounded-lg border border-slate-200 bg-white p-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+              <ColorControl label={'Surface '+(index+1)+' background'} value={surface.background} onChange={value=>{setDraft(current=>setColor(current,'surface-'+index,value));setDirty(true);setError('');}}/>
+              <label className="inline-flex min-h-10 items-center gap-2 rounded-md border border-slate-200 px-3 text-xs font-semibold text-slate-700"><input type="checkbox" checked={draft.surfaceVisibility[index]} onChange={event=>{setDraft(current=>({...current,surfaceVisibility:current.surfaceVisibility.map((visible,level)=>level===index?event.target.checked:visible) as ThemeConfig['surfaceVisibility']}));setDirty(true);setError('');}}/>Keep surface {index+1}</label>
+            </div>)}</div>
           </div>
           {COLOR_TOKEN_GROUPS.map(group=><details key={group.title} open={group.title!=='Text colors (automatic contrast)'} className="border-b border-slate-200 py-2">
             <summary className="cursor-pointer text-xs font-black text-slate-800">{group.title}</summary>
@@ -384,8 +482,18 @@ export const ThemeController: React.FC = () => {
         {!customizing&&<button type="button" disabled={saving} onClick={()=>persist(draft)} className="theme-button inline-flex min-h-10 items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold disabled:opacity-50"><Check className="h-4 w-4"/>Apply Theme</button>}
         {isCustomSelected&&!customizing&&<button type="button" disabled={saving} onClick={deleteCustom} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-bold text-red-700 disabled:opacity-50"><Trash2 className="h-4 w-4"/>Delete Custom Theme</button>}
         {!categoryEditing&&<label className="ml-auto text-xs font-semibold text-slate-600">Apply scope
-          <select value={scope} onChange={event=>setScope(event.target.value as 'global'|ThemeScopeId)} className="ml-2 min-h-10 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900"><option value="global">Global</option>{THEME_SCOPES.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select>
+          <select value={scope} onChange={event=>changeScope(event.target.value as 'global'|ThemeScopeId)} className="ml-2 min-h-10 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900"><option value="global">Global</option>{THEME_SCOPES.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select>
         </label>}
+      </div>
+      <div className="space-y-2">
+        <button type="button" aria-pressed={inspectorEnabled} onClick={()=>{setInspectorEnabled(value=>!value);if(inspectorEnabled)setSurfaceReference(null);}} className={inspectorEnabled?'theme-button inline-flex min-h-10 items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold':'inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-800'}>
+          {inspectorEnabled?'Stop selecting a page component':'Select page component / surface'}
+        </button>
+        {inspectorEnabled&&<p className="text-xs text-slate-600">Click a visible component or card surface to capture its page, name, ID and selector. Navigation and form actions are paused while selection mode is active.</p>}
+        {surfaceReference&&<div data-theme-surface-level="3" className="space-y-2 rounded-lg border border-slate-300 bg-slate-50 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs">Selected location reference</strong><button type="button" onClick={()=>{void navigator.clipboard?.writeText(surfaceReference.referenceText);}} className="inline-flex min-h-9 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-xs font-bold"><Copy className="h-4 w-4"/>Copy reference</button></div>
+          <textarea readOnly aria-label="Page, component and surface IDs for copying" value={surfaceReference.referenceText} rows={8} className="block w-full resize-y rounded-md border border-slate-300 bg-white p-2 font-mono text-xs text-slate-900"/>
+        </div>}
       </div>
       <p aria-live="polite" className={error?'text-xs font-semibold text-red-700':'text-xs text-slate-600'}>{error||message||'Choose a category and preset, or create a custom theme. Built-in presets cannot be edited or deleted.'}</p>
     </div>

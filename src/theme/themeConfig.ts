@@ -42,6 +42,7 @@ export interface ThemeScopeOverride {
   presetId?: string;
   canvas?: Partial<ThemeCanvasConfig>;
   surfaces?: Partial<ThemeSurfaceConfig>[];
+  surfaceVisibility?: boolean[];
   colors?: Partial<ThemeColorConfig>;
 }
 
@@ -55,13 +56,14 @@ export interface ThemeConfig {
   categoryAdjustments?: ThemeCategoryAdjustments;
   canvas: ThemeCanvasConfig;
   surfaces: [ThemeSurfaceConfig, ThemeSurfaceConfig, ThemeSurfaceConfig, ThemeSurfaceConfig, ThemeSurfaceConfig];
+  surfaceVisibility: [boolean, boolean, boolean, boolean, boolean];
   colors: ThemeColorConfig;
   scopeOverrides: Partial<Record<ThemeScopeId, ThemeScopeOverride>>;
   semanticTokens?: ThemeSemanticTokens;
   presetLibrary?: Record<string, ThemePresetSnapshot>;
 }
 
-export type ThemePresetSnapshot = Pick<ThemeConfig, 'presetId' | 'name' | 'canvas' | 'surfaces' | 'colors' | 'semanticTokens'> & Pick<ThemeConfig, 'basePresetId'>;
+export type ThemePresetSnapshot = Pick<ThemeConfig, 'presetId' | 'name' | 'canvas' | 'surfaces' | 'surfaceVisibility' | 'colors' | 'semanticTokens'> & Pick<ThemeConfig, 'basePresetId'>;
 
 type ThemeDefinition = {
   id: string; name: string; canvas: [string, string]; page: string;
@@ -207,7 +209,7 @@ function makePreset(d: ThemeDefinition): ThemeConfig {
   const secHover=darken(secBg,.08);
   const secText=ensureTextContrast(d.btnSecText||surfaces[1].textColor,secBg);
   const pageText=ensureTextContrast(ensureTextContrast(d.page,canvas.color),canvas.gradientTo);
-  return { version:3, presetId:d.id, name:d.name, semanticTokens:createThemeSemanticTokens(darkSurfaces, d.id === 'black-gold-master'), canvas, surfaces,
+  return { version:3, presetId:d.id, name:d.name, semanticTokens:createThemeSemanticTokens(darkSurfaces, d.id === 'black-gold-master'), canvas, surfaces, surfaceVisibility:[true,true,true,true,true],
     colors:{heading:pageText,body:pageText,pageText,muted:d.muted,link:d.accent,accent:d.accent,
       button:d.accent,buttonText:ensureTextContrast(d.accentText,d.accent),buttonHover:d.hover,
       buttonSecondary:secBg,buttonSecondaryText:secText,buttonSecondaryBorder:d.border,buttonSecondaryHover:secHover,
@@ -360,10 +362,10 @@ function validSemanticTokens(value:any):boolean {
 function validTheme(value:any, checkScopes=true):value is ThemeConfig {
   if(!value||typeof value!=='object'||value.version!==3||typeof value.presetId!=='string'||value.presetId.length>80||typeof value.name!=='string'||!value.name.trim()||value.name.length>80)return false;
   if(!value.canvas||!['solid','gradient'].includes(value.canvas.mode)||!isHexColor(value.canvas.color)||!isHexColor(value.canvas.gradientTo)||!Number.isInteger(value.canvas.angle)||value.canvas.angle<0||value.canvas.angle>360||!AMBIENCES.includes(value.canvas.ambience)||!isHexColor(value.canvas.ambienceColor)||!Number.isFinite(value.canvas.ambienceOpacity)||value.canvas.ambienceOpacity<0||value.canvas.ambienceOpacity>.3)return false;
-  if(!Array.isArray(value.surfaces)||value.surfaces.length!==5||!value.surfaces.every(validSurface)||!value.colors||!COLOR_KEYS.every(k=>isHexColor(value.colors[k])))return false;
+  if(!Array.isArray(value.surfaces)||value.surfaces.length!==5||!value.surfaces.every(validSurface)||!Array.isArray(value.surfaceVisibility)||value.surfaceVisibility.length!==5||!value.surfaceVisibility.every((visible:boolean)=>typeof visible==='boolean')||!value.colors||!COLOR_KEYS.every(k=>isHexColor(value.colors[k])))return false;
   if(!value.scopeOverrides||typeof value.scopeOverrides!=='object'||!hasThemeAaContrast(value))return false;
   if(value.semanticTokens&&!validSemanticTokens(value.semanticTokens))return false;
-  if(checkScopes)for(const override of Object.values(value.scopeOverrides) as ThemeScopeOverride[]){if(!override||typeof override.inherit!=='boolean')return false;if(override.inherit)continue;const resolved=applyThemeOverride(value,override);if(!hasThemeAaContrast(resolved))return false;}
+  if(checkScopes)for(const override of Object.values(value.scopeOverrides) as ThemeScopeOverride[]){if(!override||typeof override.inherit!=='boolean')return false;if(override.surfaceVisibility&&(!Array.isArray(override.surfaceVisibility)||override.surfaceVisibility.length!==5||!override.surfaceVisibility.every((visible:boolean)=>typeof visible==='boolean')))return false;if(override.inherit)continue;const resolved=applyThemeOverride(value,override);if(!hasThemeAaContrast(resolved))return false;}
   return true;
 }
 export function isValidThemeConfig(value:unknown):value is ThemeConfig{return validTheme(value);}
@@ -373,7 +375,7 @@ export function applyThemeOverride(base:ThemeConfig,override?:ThemeScopeOverride
   const preset=override.presetId ? (THEME_PRESETS.find(item=>item.presetId===override.presetId) || base.presetLibrary?.[override.presetId]) : undefined;
   const source=preset ? {...base,...preset} : base;
   const surfaces=source.surfaces.map((surface,index)=>({...surface,...(override.surfaces?.[index]||{})})) as ThemeConfig['surfaces'];
-  return {...source,canvas:{...source.canvas,...override.canvas},surfaces,colors:{...source.colors,...override.colors},scopeOverrides:base.scopeOverrides,presetLibrary:base.presetLibrary};
+  return {...source,canvas:{...source.canvas,...override.canvas},surfaces,surfaceVisibility:override.surfaceVisibility||source.surfaceVisibility,colors:{...source.colors,...override.colors},scopeOverrides:base.scopeOverrides,presetLibrary:base.presetLibrary};
 }
 export function resolveThemeScope(theme:ThemeConfig,scope?:ThemeScopeId,presetId?:string):ThemeConfig {
   if(!scope)return theme;
@@ -384,7 +386,7 @@ export function resolveThemeScope(theme:ThemeConfig,scope?:ThemeScopeId,presetId
 function upgradeLegacy(value:any):ThemeConfig {
   const base=DEFAULT_THEME_CONFIG;
   if(value?.presetId&&!ALLOWED_PRESET_IDS.has(value.presetId))return base;
-  if(value?.version===3)return value;
+  if(value?.version===3)return {...value,surfaceVisibility:Array.isArray(value.surfaceVisibility)&&value.surfaceVisibility.length===5&&value.surfaceVisibility.every((visible:boolean)=>typeof visible==='boolean')?value.surfaceVisibility:[true,true,true,true,true]};
   if(!value||typeof value!=='object'||![1,2].includes(value.version))return base;
   const colors={...base.colors,...value.colors};
   colors.pageText=colors.body||colors.heading||base.colors.pageText;
@@ -408,7 +410,8 @@ export function normalizeThemeConfig(value:unknown):ThemeConfig {
       ...approvedPreset,
       presetLibrary:source.presetLibrary&&typeof source.presetLibrary==='object'?source.presetLibrary:{},
       scopeOverrides:source.scopeOverrides&&typeof source.scopeOverrides==='object'?source.scopeOverrides:{},
-      categoryAdjustments:source.categoryAdjustments&&typeof source.categoryAdjustments==='object'?source.categoryAdjustments:{}
+      categoryAdjustments:source.categoryAdjustments&&typeof source.categoryAdjustments==='object'?source.categoryAdjustments:{},
+      surfaceVisibility:Array.isArray(source.surfaceVisibility)&&source.surfaceVisibility.length===5?source.surfaceVisibility:[true,true,true,true,true]
     };
   }
   const upgraded=upgradeLegacy(source);
@@ -419,7 +422,8 @@ export function normalizeThemeConfig(value:unknown):ThemeConfig {
       ...approvedPreset,
       presetLibrary:normalized.presetLibrary||{},
       scopeOverrides:normalized.scopeOverrides||{},
-      categoryAdjustments:normalized.categoryAdjustments||{}
+      categoryAdjustments:normalized.categoryAdjustments||{},
+      surfaceVisibility:normalized.surfaceVisibility||[true,true,true,true,true]
     };
   }
   return normalized;
