@@ -517,3 +517,12 @@ html[data-theme-preset] body #root .fixed.inset-0.z-50:has(> div[class*="rounded
 html[data-theme-preset] body #root .fixed.inset-0.z-50:has(> div[class*="rounded-"]) > div :is(header,[class*="bg-white"],[class*="bg-slate-50"],[class*="bg-slate-100"]) { background:var(--theme-navigation,#102344)!important; }
 html[data-theme-preset] body #root .fixed.inset-0.z-50:has(> div[class*="rounded-"]) > div :is(h1,h2,h3,h4,p,label,strong,small,legend,.text-slate-950,.text-slate-900,.text-slate-800,.text-slate-700,.text-slate-600,.text-slate-500,.text-slate-400) { color:var(--theme-navigation-text,#fff)!important; -webkit-text-fill-color:var(--theme-navigation-text,#fff)!important; }
 html[data-theme-preset] body #root .fixed.inset-0.z-50:has(> div[class*="rounded-"]) > div :is(input,textarea,select) { background:var(--theme-surface-2,#fff)!important; color:var(--theme-surface-text-2,#172033)!important; -webkit-text-fill-color:var(--theme-surface-text-2,#172033)!important; border-color:var(--theme-surface-border-2,#a5b5c5)!important; }
+
+/* The Lighting Simulator admin editor uses its child cards as surfaces; remove the outer parent panel. */
+html[data-theme-preset] body #root [data-theme-interactive-lighting-admin] {
+  background: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+}
