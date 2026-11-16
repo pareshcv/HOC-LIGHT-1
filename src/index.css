@@ -6609,13 +6609,43 @@ html[data-theme-preset="vista-slate-grey-glass"] #root #operational-dashboard-la
   color: inherit !important;
   -webkit-text-fill-color: inherit !important;
 }
-html[data-theme-preset="vista-white-grey-glass"] #root #admin-layout aside[data-theme-navigation] .operational-nav-item-active,\n#root #admin-layout[data-theme-preset="vista-white-grey-glass"] aside[data-theme-navigation] .operational-nav-item-active,\nhtml[data-theme-preset="vista-white-grey-glass"] #root #operational-dashboard-layout aside[data-theme-navigation] .operational-nav-item-active,\n#root #operational-dashboard-layout[data-theme-preset="vista-white-grey-glass"] aside[data-theme-navigation] .operational-nav-item-active,\nhtml[data-theme-preset="vista-light-grey-glass"] #root #admin-layout aside[data-theme-navigation] .operational-nav-item-active,\n#root #admin-layout[data-theme-preset="vista-light-grey-glass"] aside[data-theme-navigation] .operational-nav-item-active,\nhtml[data-theme-preset="vista-light-grey-glass"] #root #operational-dashboard-layout aside[data-theme-navigation] .operational-nav-item-active,\n#root #operational-dashboard-layout[data-theme-preset="vista-light-grey-glass"] aside[data-theme-navigation] .operational-nav-item-active,\nhtml[data-theme-preset="vista-dark-grey-glass"] #root #admin-layout aside[data-theme-navigation] .operational-nav-item-active,\n#root #admin-layout[data-theme-preset="vista-dark-grey-glass"] aside[data-theme-navigation] .operational-nav-item-active,\nhtml[data-theme-preset="vista-dark-grey-glass"] #root #operational-dashboard-layout aside[data-theme-navigation] .operational-nav-item-active,\n#root #operational-dashboard-layout[data-theme-preset="vista-dark-grey-glass"] aside[data-theme-navigation] .operational-nav-item-active,\nhtml[data-theme-preset="vista-slate-grey-glass"] #root #admin-layout aside[data-theme-navigation] .operational-nav-item-active,\n#root #admin-layout[data-theme-preset="vista-slate-grey-glass"] aside[data-theme-navigation] .operational-nav-item-active,\nhtml[data-theme-preset="vista-slate-grey-glass"] #root #operational-dashboard-layout aside[data-theme-navigation] .operational-nav-item-active,\n#root #operational-dashboard-layout[data-theme-preset="vista-slate-grey-glass"] aside[data-theme-navigation] .operational-nav-item-active {
+html[data-theme-preset="vista-white-grey-glass"] #root #admin-layout aside[data-theme-navigation] .operational-nav-item-active,
+#root #admin-layout[data-theme-preset="vista-white-grey-glass"] aside[data-theme-navigation] .operational-nav-item-active,
+html[data-theme-preset="vista-white-grey-glass"] #root #operational-dashboard-layout aside[data-theme-navigation] .operational-nav-item-active,
+#root #operational-dashboard-layout[data-theme-preset="vista-white-grey-glass"] aside[data-theme-navigation] .operational-nav-item-active,
+html[data-theme-preset="vista-light-grey-glass"] #root #admin-layout aside[data-theme-navigation] .operational-nav-item-active,
+#root #admin-layout[data-theme-preset="vista-light-grey-glass"] aside[data-theme-navigation] .operational-nav-item-active,
+html[data-theme-preset="vista-light-grey-glass"] #root #operational-dashboard-layout aside[data-theme-navigation] .operational-nav-item-active,
+#root #operational-dashboard-layout[data-theme-preset="vista-light-grey-glass"] aside[data-theme-navigation] .operational-nav-item-active,
+html[data-theme-preset="vista-dark-grey-glass"] #root #admin-layout aside[data-theme-navigation] .operational-nav-item-active,
+#root #admin-layout[data-theme-preset="vista-dark-grey-glass"] aside[data-theme-navigation] .operational-nav-item-active,
+html[data-theme-preset="vista-dark-grey-glass"] #root #operational-dashboard-layout aside[data-theme-navigation] .operational-nav-item-active,
+#root #operational-dashboard-layout[data-theme-preset="vista-dark-grey-glass"] aside[data-theme-navigation] .operational-nav-item-active,
+html[data-theme-preset="vista-slate-grey-glass"] #root #admin-layout aside[data-theme-navigation] .operational-nav-item-active,
+#root #admin-layout[data-theme-preset="vista-slate-grey-glass"] aside[data-theme-navigation] .operational-nav-item-active,
+html[data-theme-preset="vista-slate-grey-glass"] #root #operational-dashboard-layout aside[data-theme-navigation] .operational-nav-item-active,
+#root #operational-dashboard-layout[data-theme-preset="vista-slate-grey-glass"] aside[data-theme-navigation] .operational-nav-item-active {
   background: var(--theme-button-menu) !important;
   color: var(--theme-button-menu-text) !important;
   -webkit-text-fill-color: var(--theme-button-menu-text) !important;
   border-color: color-mix(in srgb, var(--theme-button-menu) 48%, var(--theme-navigation-text) 52%) !important;
 }
-html[data-theme-preset="vista-white-grey-glass"] #root #admin-layout aside[data-theme-navigation] .operational-nav-badge,\n#root #admin-layout[data-theme-preset="vista-white-grey-glass"] aside[data-theme-navigation] .operational-nav-badge,\nhtml[data-theme-preset="vista-white-grey-glass"] #root #operational-dashboard-layout aside[data-theme-navigation] .operational-nav-badge,\n#root #operational-dashboard-layout[data-theme-preset="vista-white-grey-glass"] aside[data-theme-navigation] .operational-nav-badge,\nhtml[data-theme-preset="vista-light-grey-glass"] #root #admin-layout aside[data-theme-navigation] .operational-nav-badge,\n#root #admin-layout[data-theme-preset="vista-light-grey-glass"] aside[data-theme-navigation] .operational-nav-badge,\nhtml[data-theme-preset="vista-light-grey-glass"] #root #operational-dashboard-layout aside[data-theme-navigation] .operational-nav-badge,\n#root #operational-dashboard-layout[data-theme-preset="vista-light-grey-glass"] aside[data-theme-navigation] .operational-nav-badge,\nhtml[data-theme-preset="vista-dark-grey-glass"] #root #admin-layout aside[data-theme-navigation] .operational-nav-badge,\n#root #admin-layout[data-theme-preset="vista-dark-grey-glass"] aside[data-theme-navigation] .operational-nav-badge,\nhtml[data-theme-preset="vista-dark-grey-glass"] #root #operational-dashboard-layout aside[data-theme-navigation] .operational-nav-badge,\n#root #operational-dashboard-layout[data-theme-preset="vista-dark-grey-glass"] aside[data-theme-navigation] .operational-nav-badge,\nhtml[data-theme-preset="vista-slate-grey-glass"] #root #admin-layout aside[data-theme-navigation] .operational-nav-badge,\n#root #admin-layout[data-theme-preset="vista-slate-grey-glass"] aside[data-theme-navigation] .operational-nav-badge,\nhtml[data-theme-preset="vista-slate-grey-glass"] #root #operational-dashboard-layout aside[data-theme-navigation] .operational-nav-badge,\n#root #operational-dashboard-layout[data-theme-preset="vista-slate-grey-glass"] aside[data-theme-navigation] .operational-nav-badge {
+html[data-theme-preset="vista-white-grey-glass"] #root #admin-layout aside[data-theme-navigation] .operational-nav-badge,
+#root #admin-layout[data-theme-preset="vista-white-grey-glass"] aside[data-theme-navigation] .operational-nav-badge,
+html[data-theme-preset="vista-white-grey-glass"] #root #operational-dashboard-layout aside[data-theme-navigation] .operational-nav-badge,
+#root #operational-dashboard-layout[data-theme-preset="vista-white-grey-glass"] aside[data-theme-navigation] .operational-nav-badge,
+html[data-theme-preset="vista-light-grey-glass"] #root #admin-layout aside[data-theme-navigation] .operational-nav-badge,
+#root #admin-layout[data-theme-preset="vista-light-grey-glass"] aside[data-theme-navigation] .operational-nav-badge,
+html[data-theme-preset="vista-light-grey-glass"] #root #operational-dashboard-layout aside[data-theme-navigation] .operational-nav-badge,
+#root #operational-dashboard-layout[data-theme-preset="vista-light-grey-glass"] aside[data-theme-navigation] .operational-nav-badge,
+html[data-theme-preset="vista-dark-grey-glass"] #root #admin-layout aside[data-theme-navigation] .operational-nav-badge,
+#root #admin-layout[data-theme-preset="vista-dark-grey-glass"] aside[data-theme-navigation] .operational-nav-badge,
+html[data-theme-preset="vista-dark-grey-glass"] #root #operational-dashboard-layout aside[data-theme-navigation] .operational-nav-badge,
+#root #operational-dashboard-layout[data-theme-preset="vista-dark-grey-glass"] aside[data-theme-navigation] .operational-nav-badge,
+html[data-theme-preset="vista-slate-grey-glass"] #root #admin-layout aside[data-theme-navigation] .operational-nav-badge,
+#root #admin-layout[data-theme-preset="vista-slate-grey-glass"] aside[data-theme-navigation] .operational-nav-badge,
+html[data-theme-preset="vista-slate-grey-glass"] #root #operational-dashboard-layout aside[data-theme-navigation] .operational-nav-badge,
+#root #operational-dashboard-layout[data-theme-preset="vista-slate-grey-glass"] aside[data-theme-navigation] .operational-nav-badge {
   background: color-mix(in srgb, var(--theme-button-menu) 30%, #f8fafc 70%) !important;
   color: #172033 !important;
   -webkit-text-fill-color: #172033 !important;
@@ -6635,7 +6665,14 @@ html[data-theme-preset="vista-slate-grey-glass"] #root #sidebar-navigation-drawe
   -webkit-text-fill-color: var(--theme-navigation-text) !important;
   border-color: color-mix(in srgb, var(--theme-navigation-text) 38%, var(--theme-navigation) 62%) !important;
 }
-html[data-theme-preset="vista-white-grey-glass"] #root #sidebar-navigation-drawer [data-theme-menu-item="true"] :is(span, svg),\n#root #sidebar-navigation-drawer[data-theme-preset="vista-white-grey-glass"] [data-theme-menu-item="true"] :is(span, svg),\nhtml[data-theme-preset="vista-light-grey-glass"] #root #sidebar-navigation-drawer [data-theme-menu-item="true"] :is(span, svg),\n#root #sidebar-navigation-drawer[data-theme-preset="vista-light-grey-glass"] [data-theme-menu-item="true"] :is(span, svg),\nhtml[data-theme-preset="vista-dark-grey-glass"] #root #sidebar-navigation-drawer [data-theme-menu-item="true"] :is(span, svg),\n#root #sidebar-navigation-drawer[data-theme-preset="vista-dark-grey-glass"] [data-theme-menu-item="true"] :is(span, svg),\nhtml[data-theme-preset="vista-slate-grey-glass"] #root #sidebar-navigation-drawer [data-theme-menu-item="true"] :is(span, svg),\n#root #sidebar-navigation-drawer[data-theme-preset="vista-slate-grey-glass"] [data-theme-menu-item="true"] :is(span, svg) {
+html[data-theme-preset="vista-white-grey-glass"] #root #sidebar-navigation-drawer [data-theme-menu-item="true"] :is(span, svg),
+#root #sidebar-navigation-drawer[data-theme-preset="vista-white-grey-glass"] [data-theme-menu-item="true"] :is(span, svg),
+html[data-theme-preset="vista-light-grey-glass"] #root #sidebar-navigation-drawer [data-theme-menu-item="true"] :is(span, svg),
+#root #sidebar-navigation-drawer[data-theme-preset="vista-light-grey-glass"] [data-theme-menu-item="true"] :is(span, svg),
+html[data-theme-preset="vista-dark-grey-glass"] #root #sidebar-navigation-drawer [data-theme-menu-item="true"] :is(span, svg),
+#root #sidebar-navigation-drawer[data-theme-preset="vista-dark-grey-glass"] [data-theme-menu-item="true"] :is(span, svg),
+html[data-theme-preset="vista-slate-grey-glass"] #root #sidebar-navigation-drawer [data-theme-menu-item="true"] :is(span, svg),
+#root #sidebar-navigation-drawer[data-theme-preset="vista-slate-grey-glass"] [data-theme-menu-item="true"] :is(span, svg) {
   color: inherit !important;
   -webkit-text-fill-color: inherit !important;
 }
