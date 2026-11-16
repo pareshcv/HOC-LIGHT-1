@@ -226,7 +226,8 @@ function describeThemeSurface(target: HTMLElement): ThemeSurfaceReference {
   ].join('\n');
   return {pageName,pageId,pagePath,scope,componentName:nameOf(component,'component'),componentId,surfaceName:nameOf(surface,'surface'),surfaceId,surfaceLevel,selector,referenceText};
 }
-\nexport const ThemeController: React.FC = () => {
+
+export const ThemeController: React.FC = () => {
   const {updateSettings}=useCatalogue();
   const {activeTheme,previewTheme,clearPreview,clearDashboardPresets}=useThemeController();
   const [scope,setScope]=useState<'global'|ThemeScopeId>('global');
@@ -240,7 +241,9 @@ function describeThemeSurface(target: HTMLElement): ThemeSurfaceReference {
   const [saving,setSaving]=useState(false);
   const [message,setMessage]=useState('');
   const [error,setError]=useState('');
-  const [dirty,setDirty]=useState(false);\n  const [inspectorEnabled,setInspectorEnabled]=useState(false);\n  const [surfaceReference,setSurfaceReference]=useState<ThemeSurfaceReference|null>(null);
+  const [dirty,setDirty]=useState(false);
+  const [inspectorEnabled,setInspectorEnabled]=useState(false);
+  const [surfaceReference,setSurfaceReference]=useState<ThemeSurfaceReference|null>(null);
 
   useEffect(()=>{if(!dirty&&!customizing){setDraft(cloneTheme(activeTheme));}},[activeTheme,dirty,customizing]);
   useEffect(()=>{previewTheme(draft);return()=>clearPreview();},[draft,previewTheme,clearPreview]);
