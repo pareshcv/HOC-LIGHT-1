@@ -1279,17 +1279,17 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           <p className="mt-2 text-xs text-slate-500 line-clamp-2">Manage customer cancellations, factory modifications, and automated PI cascades.</p>
           <div className="absolute right-3 top-3 text-[10px] font-bold text-amber-600 flex items-center gap-1"><span>Approval Center</span><ArrowUpRight className="w-3.5 h-3.5" /></div>
         </div>
-        <div onClick={() => setActiveTab('crm')} className="relative bg-white p-4 pr-32 rounded-2xl border border-slate-200 shadow-2xs hover:border-blue-500 hover:shadow-md transition-all cursor-pointer group">
+        <div onClick={() => setActiveTab('crm')} data-theme-surface-level="2" className="relative bg-white p-4 pr-32 rounded-2xl border border-slate-200 shadow-2xs hover:border-blue-500 hover:shadow-md transition-all cursor-pointer group">
           <div className="flex items-center gap-2.5"><div className="w-9 h-9 shrink-0 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center group-hover:scale-105 transition-transform"><Briefcase className="w-5 h-5" /></div><h3 className="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors">CRM & Sales Reps</h3></div>
           <p className="mt-2 text-xs text-slate-500 line-clamp-2">Manage sales representatives, assigned customer portfolios, and pipeline targets.</p>
           <div className="absolute right-3 top-3 text-[10px] font-bold text-blue-600 flex items-center gap-1"><span>Manage CRM</span><ArrowUpRight className="w-3.5 h-3.5" /></div>
         </div>
-        <div onClick={() => setActiveTab('accounting_hub')} className="relative bg-white p-4 pr-32 rounded-2xl border border-slate-200 shadow-2xs hover:border-emerald-500 hover:shadow-md transition-all cursor-pointer group">
+        <div onClick={() => setActiveTab('accounting_hub')} data-theme-surface-level="2" className="relative bg-white p-4 pr-32 rounded-2xl border border-slate-200 shadow-2xs hover:border-emerald-500 hover:shadow-md transition-all cursor-pointer group">
           <div className="flex items-center gap-2.5"><div className="w-9 h-9 shrink-0 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center group-hover:scale-105 transition-transform"><FileText className="w-5 h-5" /></div><h3 className="font-bold text-sm text-slate-900 group-hover:text-emerald-600 transition-colors">Accounting & PI Hub</h3></div>
           <p className="mt-2 text-xs text-slate-500 line-clamp-2">Issue immutable PI revisions, payment notices, and execute split billing with invoices.</p>
           <div className="absolute right-3 top-3 text-[10px] font-bold text-emerald-600 flex items-center gap-1"><span>Accounting</span><ArrowUpRight className="w-3.5 h-3.5" /></div>
         </div>
-        <div onClick={() => setActiveTab('factory_production_pipeline')} className="relative bg-white p-4 pr-32 rounded-2xl border border-slate-200 shadow-2xs hover:border-indigo-500 hover:shadow-md transition-all cursor-pointer group">
+        <div onClick={() => setActiveTab('factory_production_pipeline')} data-theme-surface-level="2" className="relative bg-white p-4 pr-32 rounded-2xl border border-slate-200 shadow-2xs hover:border-indigo-500 hover:shadow-md transition-all cursor-pointer group">
           <div className="flex items-center gap-2.5"><div className="w-9 h-9 shrink-0 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center group-hover:scale-105 transition-transform"><Factory className="w-5 h-5" /></div><h3 className="font-bold text-sm text-slate-900 group-hover:text-indigo-600 transition-colors">Factory Operations</h3></div>
           <p className="mt-2 text-xs text-slate-500 line-clamp-2">Production stage progression with mandatory camera photo uploads and bilty dispatch.</p>
           <div className="absolute right-3 top-3 text-[10px] font-bold text-indigo-600 flex items-center gap-1"><span>Factory Floor</span><ArrowUpRight className="w-3.5 h-3.5" /></div>
@@ -1297,7 +1297,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       </div>
 
       {/* Recent Customer Orders */}
-      <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-3">
+      <div data-theme-surface-level="2" className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-3">
         <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2 min-w-0"><Truck className="w-5 h-5 text-amber-600 shrink-0" /><h2 className="font-bold text-base sm:text-lg text-slate-900 tracking-tight">Recent Customer Orders</h2></div>
           <button onClick={() => setActiveTab('crm')} data-theme-inline-link="true" className="text-xs font-bold text-amber-700 hover:text-amber-800 shrink-0">View All ({orderSnapshot.total}) →</button>
@@ -1310,7 +1310,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
               const totalUnits = ord.totalOrderedQty || (ord.items || []).reduce((acc, item) => acc + (Number(item.quantity) || 1), 0);
               const status = getOrderStatusPresentation(ord);
               return (
-                <div key={ord.id} data-admin-recent-order-row="true" className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 py-3">
+                <div key={ord.id} data-admin-recent-order-row="true" data-theme-surface-level="3" className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 py-3">
                   <div className="min-w-0">
                     <div className="flex min-w-0 flex-nowrap items-center gap-1 whitespace-nowrap">
                       <button
