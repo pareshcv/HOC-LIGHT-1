@@ -806,7 +806,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
               ) : (
                 <div className="divide-y divide-slate-100">
                   {filteredModelCct.map((rule) => (
-                    <div key={rule.id} className="p-4 hover:bg-slate-50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                    <div key={rule.id} data-theme-surface-level="3" data-compatibility-rule-card="true" className="p-3 sm:p-4 mb-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                       <div className="space-y-1.5 flex-1">
                         <div className="flex items-center gap-2">
                           <span className="px-2.5 py-1 bg-amber-100 text-amber-900 border border-amber-300 rounded-lg text-xs font-black">
@@ -862,7 +862,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
               ) : (
                 <div className="divide-y divide-slate-100">
                   {filteredModelDriver.map((rule) => (
-                    <div key={rule.id} className="p-4 hover:bg-slate-50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                    <div key={rule.id} data-theme-surface-level="3" data-compatibility-rule-card="true" className="p-3 sm:p-4 mb-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                       <div className="space-y-1.5 flex-1">
                         <div className="flex items-center gap-2">
                           <span className="px-2.5 py-1 bg-amber-100 text-amber-900 border border-amber-300 rounded-lg text-xs font-black">
@@ -918,7 +918,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
               ) : (
                 <div className="divide-y divide-slate-100">
                   {filteredWattageCct.map((rule) => (
-                    <div key={rule.id} className="p-4 hover:bg-slate-50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                    <div key={rule.id} data-theme-surface-level="3" data-compatibility-rule-card="true" className="p-3 sm:p-4 mb-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                       <div className="space-y-1.5 flex-1">
                         <div className="flex items-center gap-2">
                           <span className="px-2.5 py-1 bg-emerald-100 text-emerald-900 border border-emerald-300 rounded-lg text-xs font-black">
@@ -974,7 +974,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
               ) : (
                 <div className="divide-y divide-slate-100">
                   {filteredCctDriver.map((rule) => (
-                    <div key={rule.id} className="p-4 hover:bg-slate-50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                    <div key={rule.id} data-theme-surface-level="3" data-compatibility-rule-card="true" className="p-3 sm:p-4 mb-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                       <div className="space-y-1.5 flex-1">
                         <div className="flex items-center gap-2">
                           <span className="px-2.5 py-1 bg-blue-100 text-blue-900 border border-blue-300 rounded-lg text-xs font-black">
