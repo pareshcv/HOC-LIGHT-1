@@ -209,7 +209,7 @@ function describeThemeSurface(target: HTMLElement): ThemeSurfaceReference {
   const selector = elementSelector(surface, pageRoot);
   const componentSelector = elementSelector(component, pageRoot);
   const componentId = component.dataset.themeComponentId || component.id || componentSelector;
-  const surfaceId = surface.dataset.themeSurfaceId || surface.id || scope + ':' + (surface.dataset.themeSurfaceLevel || 'unmarked') + ':' + selector;
+  const surfaceId = surface.dataset.themeSurfaceId || surface.id || scope + ':' + (surface.dataset.themeSurfaceSourceLevel || surface.dataset.themeSurfaceLevel || 'unmarked') + ':' + selector;
   const surfaceLevel = surface.dataset.themeSurfaceSourceLevel || surface.dataset.themeSurfaceLevel || 'not explicitly marked';
   const referenceText = [
     'Page: ' + pageName,
