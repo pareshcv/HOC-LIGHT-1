@@ -76,7 +76,7 @@ const COLOR_TOKEN_GROUPS:Array<{title:string;items:Array<[keyof ThemeConfig['col
   {title:'Forms, tables and navigation',items:[
     ['input','Input and dropdown background'],['inputBorder','Input border'],['inputFocus','Input focus ring'],
     ['table','Table background'],['tableAlt','Alternate table background'],['navigation','Side navigation background'],['navigationActive','Selected navigation background'],
-    ['overlay','Dialog and overlay background'],['link','Link color']
+    ['overlay','Popup dialog and dimmed backdrop tint'],['link','Link color']
   ]},
   {title:'Text colors (automatic contrast)',items:[
     ['heading','Headings'],['body','Body text'],['pageText','Page text'],['muted','Muted text'],['buttonText','Primary button text'],
@@ -358,7 +358,7 @@ export const ThemeController: React.FC = () => {
           </div>
           <div className="min-w-0 space-y-2 border-b border-slate-200 py-2">
             <h4 className="text-xs font-black text-slate-800">Five card and panel surfaces</h4>
-            <div className="grid gap-2">{draft.surfaces.map((surface,index)=><ColorControl key={index} label={'Surface '+(index+1)+' background'} value={surface.background} onChange={value=>{setDraft(current=>setColor(current,'surface-'+index,value));setDirty(true);setError('');}}/>)}</div>
+            <div className="grid gap-2">{draft.surfaces.map((surface,index)=><ColorControl key={index} label={index<2?'Surface '+(index+1)+' background':'Popup card level '+(index-1)+' background (Surface '+(index+1)+')'} value={surface.background} onChange={value=>{setDraft(current=>setColor(current,'surface-'+index,value));setDirty(true);setError('');}}/>)}</div>
           </div>
           {COLOR_TOKEN_GROUPS.map(group=><details key={group.title} open={group.title!=='Text colors (automatic contrast)'} className="border-b border-slate-200 py-2">
             <summary className="cursor-pointer text-xs font-black text-slate-800">{group.title}</summary>
@@ -366,9 +366,12 @@ export const ThemeController: React.FC = () => {
           </details>)}
         </div>
         <div className="min-w-0 space-y-2 border-t border-slate-200 py-3">
-          <div className="text-xs font-bold text-slate-700">Live preview</div>
-          <div className="mt-2 grid gap-2 sm:grid-cols-3">
-            {[0,1,2].map(index=><div key={index} className="rounded-lg border p-3 text-xs" style={{background:draft.surfaces[index].background,color:draft.surfaces[index].textColor,borderColor:draft.surfaces[index].borderColor}}><strong>Card surface {index+1}</strong><div className="mt-1">Automatic readable text</div></div>)}
+          <div className="text-xs font-bold text-slate-700">Popup and nested-card preview</div>
+          <div className="mt-2 rounded-xl border p-3" style={{background:draft.colors.overlay,color:readable(draft.colors.overlay),borderColor:draft.surfaces[1].borderColor}}>
+            <div className="mb-2 text-xs font-black">Popup form background</div>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {[2,3,4].map((surfaceIndex,index)=><div key={surfaceIndex} data-theme-popup-card-level={index+1} className="rounded-lg border p-3 text-xs" style={{background:draft.surfaces[surfaceIndex].background,color:draft.surfaces[surfaceIndex].textColor,borderColor:draft.surfaces[surfaceIndex].borderColor}}><strong>Popup card level {index+1}</strong><div className="mt-1">Automatic readable text</div></div>)}
+            </div>
           </div>
           
         </div>
