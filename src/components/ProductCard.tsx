@@ -164,49 +164,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpenProduct
               </div>
             )}
 
-            {/* HOVER-ACTIVATED DETAILED SPECS OVERLAY (Model, Wattage, Lumens, Specs) */}
-            <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-2xs opacity-0 group-hover/media:opacity-100 transition-all duration-200 flex flex-col justify-between p-4 text-white z-20 pointer-events-none">
-              {/* Specs Header */}
-              <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                <span className="text-amber-400 font-mono font-bold text-xs">
-                  Model: {product.modelNumber}
-                </span>
-                {product.wattage && (
-                  <span className="text-[11px] font-semibold text-white px-2 py-0.5 bg-slate-800 rounded">
-                    {product.wattage}
-                  </span>
-                )}
-              </div>
-
-              {/* Specs Middle Points */}
-              <div className="space-y-1.5 text-left text-[11px] text-slate-300 py-2">
-                {product.shape && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-400">Shape:</span>
-                    <span className="font-medium text-white">{product.shape}</span>
-                  </div>
-                )}
-                {product.brightness && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-400">Efficacy:</span>
-                    <span className="font-medium text-emerald-400">{product.brightness.replace('Lumens Per Watt', 'lm/W')}</span>
-                  </div>
-                )}
-                {product.beamAngle && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-400">Beam:</span>
-                    <span className="font-medium text-white">{product.beamAngle}</span>
-                  </div>
-                )}
-              </div>
-
-              {/* View Details CTA */}
-              <div className="pt-2 border-t border-slate-800 flex items-center justify-center gap-1 text-xs font-bold text-amber-400">
-                <Eye className="w-3.5 h-3.5" />
-                <span>Click to View Full Specs</span>
-              </div>
-            </div>
-          </div>
+                      </div>
 
           {/* Minimal Clean Card Body */}
           <div className="p-3.5 sm:p-4">

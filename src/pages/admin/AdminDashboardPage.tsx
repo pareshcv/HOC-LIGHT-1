@@ -478,9 +478,9 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       {/* Database Configuration & Disaster Recovery Modal */}
       {showConfigModal && (
         <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-800 text-white rounded-2xl max-w-2xl w-full max-h-[calc(100dvh-2rem)] shadow-2xl overflow-y-auto overscroll-contain my-auto sm:my-8 animate-in zoom-in-95 duration-150">
+          <div data-theme-db-config="true" className="bg-slate-900 border border-slate-800 text-white rounded-2xl max-w-2xl w-full max-h-[calc(100dvh-2rem)] shadow-2xl overflow-y-auto overscroll-contain my-auto sm:my-8 animate-in zoom-in-95 duration-150">
             {/* Modal Header */}
-            <div className="bg-slate-950 p-4 sm:p-5 border-b border-slate-800 flex items-center justify-between">
+            <div data-theme-db-config-title="true" className="bg-slate-950 p-4 sm:p-5 border-b border-slate-800 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
                   <Database className="w-5 h-5" />
@@ -493,14 +493,14 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
               <button
                 type="button"
                 onClick={() => setShowConfigModal(false)}
-                className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+                data-theme-db-config-close="true" className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Modal Body */}
-            <div className="p-4 sm:p-6 space-y-6 text-xs max-h-[75vh] overflow-y-auto">
+            <div data-theme-db-config-body="true" className="p-4 sm:p-6 space-y-6 text-xs max-h-[75vh] overflow-y-auto">
               {/* Credentials Form */}
               <form onSubmit={handleSaveConfig} className="space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-800 pb-2">
@@ -621,7 +621,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                     type="button"
                     onClick={handleTestConnection}
                     disabled={testLoading}
-                    className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs rounded-xl flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                    data-theme-db-action="secondary" className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs rounded-xl flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${testLoading ? 'animate-spin' : ''}`} />
                     <span>{testLoading ? 'Testing Ping...' : 'Test Connection'}</span>
@@ -630,7 +630,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                   <button
                     type="submit"
                     disabled={saveLoading}
-                    className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 shadow-xs"
+                    data-theme-db-action="primary" className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 shadow-xs"
                   >
                     <Server className="w-3.5 h-3.5" />
                     <span>{saveLoading ? 'Saving...' : 'Save & Reconnect'}</span>
@@ -650,7 +650,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {/* Pull From MySQL */}
-                  <div className="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800 space-y-2">
+                  <div data-theme-db-config-card="true" className="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800 space-y-2">
                     <div className="flex items-center gap-2">
                       <RotateCcw className="w-4 h-4 text-amber-400" />
                       <span className="font-bold text-white text-xs">Restore from Hostinger MySQL</span>
@@ -662,7 +662,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       type="button"
                       onClick={handlePullFromMySQL}
                       disabled={pullLoading}
-                      className="w-full py-2 bg-slate-800 hover:bg-slate-700 text-amber-400 font-bold text-xs rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                      data-theme-db-action="warning" className="w-full py-2 bg-slate-800 hover:bg-slate-700 text-amber-400 font-bold text-xs rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
                     >
                       <RotateCcw className={`w-3.5 h-3.5 ${pullLoading ? 'animate-spin' : ''}`} />
                       <span>{pullLoading ? 'Restoring...' : 'Restore from MySQL Now'}</span>
@@ -670,7 +670,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                   </div>
 
                   {/* JSON Backup Download & Import */}
-                  <div className="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800 space-y-2">
+                  <div data-theme-db-config-card="true" className="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800 space-y-2">
                     <div className="flex items-center gap-2">
                       <Download className="w-4 h-4 text-blue-400" />
                       <span className="font-bold text-white text-xs">Full JSON File Backup</span>
@@ -682,7 +682,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       <button
                         type="button"
                         onClick={handleDownloadBackup}
-                        className="flex-1 py-2 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                        data-theme-db-action="primary" className="flex-1 py-2 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                       >
                         <Download className="w-3.5 h-3.5" />
                         <span>Download Backup</span>
@@ -1310,7 +1310,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
               const totalUnits = ord.totalOrderedQty || (ord.items || []).reduce((acc, item) => acc + (Number(item.quantity) || 1), 0);
               const status = getOrderStatusPresentation(ord);
               return (
-                <div key={ord.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 py-3">
+                <div key={ord.id} data-admin-recent-order-row="true" className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 py-3">
                   <div className="min-w-0">
                     <div className="flex min-w-0 flex-nowrap items-center gap-1 whitespace-nowrap">
                       <button
