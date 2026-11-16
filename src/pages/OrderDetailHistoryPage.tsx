@@ -1470,7 +1470,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
         )}
 
         {/* COMPLETE INTERACTIVE TIMELINE & TIMESTAMP AUDIT TRAIL */}
-        <div className="bg-white border border-slate-200 p-2.5 sm:p-6 rounded-2xl space-y-3 sm:space-y-6 shadow-xs">
+        <div data-theme-surface-level="2" className="bg-white border border-slate-200 p-2.5 sm:p-6 rounded-2xl space-y-3 sm:space-y-6 shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-4">
             <div>
               <h3 className="text-sm sm:text-base font-black text-slate-900 flex items-center gap-2">
@@ -1491,14 +1491,14 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             const instructions = getOrderInstructionHistory(order);
             if (instructions.length === 0) return null;
             return (
-              <section className="mb-6 rounded-2xl border border-slate-300 bg-white p-4 shadow-sm">
+              <section data-theme-surface-level="3" className="mb-6 rounded-2xl border border-slate-300 bg-white p-4 shadow-sm">
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <h2 className="text-base font-black text-slate-900">All Order Instructions</h2>
                   <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">{instructions.length}</span>
                 </div>
                 <div className="max-h-[28rem] space-y-3 overflow-y-auto pr-1">
                   {instructions.map((entry) => (
-                    <article key={entry.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <article key={entry.id} data-theme-surface-level="4" className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                         <strong className="text-sm text-slate-900">{formatInstructionByline(entry)}</strong>
                         <time className="text-xs text-slate-500">{entry.createdAt ? new Date(entry.createdAt).toLocaleString() : 'Time not recorded'}</time>
@@ -1620,16 +1620,16 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                       {/* Circle Node */}
                       <div className={`absolute -left-[27px] sm:-left-[31px] top-1 w-4 h-4 rounded-full border-2 ${dotColor} shadow-xs`} />
 
-                      <div className="bg-slate-50 hover:bg-slate-100/80 p-2 sm:p-4 rounded-xl border border-slate-200 transition-all space-y-1.5 sm:space-y-2">
+                      <div data-theme-surface-level="3" className="bg-slate-50 hover:bg-slate-100/80 p-2 sm:p-4 rounded-xl border border-slate-200 transition-all space-y-1.5 sm:space-y-2">
                         
                         {/* Member Photo + Name + Designation Header at Top of Card */}
                         <div className="flex items-center gap-3 pb-2 border-b border-slate-200/80">
-                          <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-full overflow-hidden bg-amber-100 border border-amber-300 shrink-0 flex items-center justify-center font-extrabold text-amber-900 text-[10px] sm:text-xs shadow-2xs">
+                          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-md overflow-hidden bg-white border border-slate-400 p-0.5 shrink-0 flex items-center justify-center font-extrabold text-amber-900 text-[10px] sm:text-xs shadow-2xs">
                             {item.actorPhotoUrl ? (
                               <img
                                 src={item.actorPhotoUrl}
                                 alt={item.actorName || 'Operator'}
-                                className="w-full h-full object-cover"
+                                className="w-full h-full rounded-sm object-cover"
                               />
                             ) : (
                               <span>
