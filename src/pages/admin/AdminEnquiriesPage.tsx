@@ -221,6 +221,7 @@ export const AdminEnquiriesPage: React.FC = () => {
               key={enq.id}
               id={`enquiry-card-${enq.id}`}
               data-enquiry-id={enq.id}
+              data-theme-enquiry-card="true"
               aria-label={`WhatsApp enquiry ${enq.id}`}
               className="w-full min-w-0 max-w-full bg-white rounded-xl p-2.5 border border-slate-200 shadow-2xs hover:border-amber-400 transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-2"
             >

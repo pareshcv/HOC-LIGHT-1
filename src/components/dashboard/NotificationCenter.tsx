@@ -703,6 +703,8 @@ export const NotificationCenter: React.FC = () => {
           groupToday.map(item => (
             <article
               key={item.id}
+             data-theme-notification-record="true"
+                   data-theme-notification-record="true"
               onClick={() => openNotification(item)}
               className={`rounded-xl border p-3 cursor-pointer transition-colors ${
                 item.colorVariant === 'cancellation'
@@ -748,6 +750,8 @@ export const NotificationCenter: React.FC = () => {
               {groupYesterday.map(item => (
                 <article
                   key={item.id}
+                 data-theme-notification-record="true"
+                   data-theme-notification-record="true"
                   onClick={() => openNotification(item)}
                   className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 opacity-90 hover:opacity-100 transition-all cursor-pointer"
                 >
@@ -784,6 +788,7 @@ export const NotificationCenter: React.FC = () => {
               {groupPrevDay.map(item => (
                 <article
                   key={item.id}
+                  data-theme-notification-record="true"
                   onClick={() => openNotification(item)}
                   className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 opacity-80 hover:opacity-100 transition-all cursor-pointer"
                 >
