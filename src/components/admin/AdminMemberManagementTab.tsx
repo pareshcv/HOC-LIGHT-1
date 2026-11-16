@@ -1157,7 +1157,7 @@ export const AdminMemberManagementTab: React.FC = () => {
 
       {/* EDIT MEMBER MODAL */}
       {editingMember && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/75 backdrop-blur-xs p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto overscroll-contain">
+        <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/75 backdrop-blur-xs p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto overscroll-contain">
           <div className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full max-h-[calc(100dvh-4.5rem)] sm:max-h-[90vh] flex flex-col border border-slate-200 shadow-2xl overflow-hidden my-auto sm:my-0 min-w-0">
             {/* Modal Sticky Header */}
             <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-4 shrink-0 bg-white">
