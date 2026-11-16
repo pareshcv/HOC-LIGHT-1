@@ -172,7 +172,61 @@ function snapshot(theme:ThemeConfig):ThemePresetSnapshot {
   return {presetId:theme.presetId,name:theme.name,basePresetId:theme.basePresetId,canvas:theme.canvas,surfaces:theme.surfaces,surfaceVisibility:theme.surfaceVisibility,colors:theme.colors,semanticTokens:theme.semanticTokens};
 }
 
-export const ThemeController: React.FC = () => {
+
+type ThemeSurfaceReference = {
+  pageName: string; pageId: string; pagePath: string; scope: string;
+  componentName: string; componentId: string; surfaceName: string; surfaceId: string;
+  surfaceLevel: string; selector: string; referenceText: string;
+};
+
+function elementSelector(element: HTMLElement, boundary: HTMLElement): string {
+  const parts: string[] = [];
+  let current: HTMLElement | null = element;
+  while (current && current !== boundary && parts.length < 6) {
+    if (current.id) { parts.unshift('#' + CSS.escape(current.id)); break; }
+    const tag = current.tagName.toLowerCase();
+    const siblings = current.parentElement ? Array.from(current.parentElement.children).filter(child => child.tagName === current!.tagName) : [];
+    parts.unshift(siblings.length > 1 ? tag + ':nth-of-type(' + (siblings.indexOf(current) + 1) + ')' : tag);
+    current = current.parentElement;
+  }
+  return parts.join(' > ') || element.tagName.toLowerCase();
+}
+
+function describeThemeSurface(target: HTMLElement): ThemeSurfaceReference {
+  const pageRoot = target.closest<HTMLElement>('[data-page-id], [data-theme-scope], main, [role="main"]') || document.body;
+  const component = target.closest<HTMLElement>('[data-theme-component-id], [data-theme-component-name], button, a, input, select, textarea, [role], h1, h2, h3') || target;
+  const surface = target.closest<HTMLElement>('[data-theme-surface-level], [data-theme-surface-id]') || component;
+  const pagePath = window.location.pathname + window.location.search;
+  const pageId = pageRoot.dataset.pageId || pageRoot.id || pageRoot.dataset.themeScope || pagePath;
+  const scope = pageRoot.dataset.themeScope || 'unscoped';
+  const pageHeading = pageRoot.querySelector<HTMLElement>('h1, h2')?.innerText?.trim();
+  const pageName = pageRoot.dataset.pageName || document.title || pageHeading || pagePath;
+  const nameOf = (element: HTMLElement, role: 'component' | 'surface') => {
+    const explicit = role === 'surface' ? element.dataset.themeSurfaceName : element.dataset.themeComponentName;
+    const label = explicit || element.getAttribute('aria-label') || element.getAttribute('title') || element.querySelector('h1,h2,h3,h4')?.textContent?.trim() || element.innerText?.trim() || element.tagName.toLowerCase();
+    return label.replace(/\\s+/g, ' ').slice(0, 100);
+  };
+  const selector = elementSelector(surface, pageRoot);
+  const componentSelector = elementSelector(component, pageRoot);
+  const componentId = component.dataset.themeComponentId || component.id || componentSelector;
+  const surfaceId = surface.dataset.themeSurfaceId || surface.id || scope + ':' + (surface.dataset.themeSurfaceLevel || 'unmarked') + ':' + selector;
+  const surfaceLevel = surface.dataset.themeSurfaceLevel || 'not explicitly marked';
+  const referenceText = [
+    'Page: ' + pageName,
+    'Page ID: ' + pageId,
+    'Page path: ' + pagePath,
+    'Theme scope: ' + scope,
+    'Component: ' + nameOf(component, 'component'),
+    'Component ID: ' + componentId,
+    'Component selector: ' + componentSelector,
+    'Surface: ' + nameOf(surface, 'surface'),
+    'Surface ID: ' + surfaceId,
+    'Surface level: ' + surfaceLevel,
+    'Surface selector: ' + selector
+  ].join('\\n');
+  return {pageName,pageId,pagePath,scope,componentName:nameOf(component,'component'),componentId,surfaceName:nameOf(surface,'surface'),surfaceId,surfaceLevel,selector,referenceText};
+}
+\nexport const ThemeController: React.FC = () => {
   const {updateSettings}=useCatalogue();
   const {activeTheme,previewTheme,clearPreview,clearDashboardPresets}=useThemeController();
   const [scope,setScope]=useState<'global'|ThemeScopeId>('global');
@@ -186,10 +240,43 @@ export const ThemeController: React.FC = () => {
   const [saving,setSaving]=useState(false);
   const [message,setMessage]=useState('');
   const [error,setError]=useState('');
-  const [dirty,setDirty]=useState(false);
+  const [dirty,setDirty]=useState(false);\n  const [inspectorEnabled,setInspectorEnabled]=useState(false);\n  const [surfaceReference,setSurfaceReference]=useState<ThemeSurfaceReference|null>(null);
 
   useEffect(()=>{if(!dirty&&!customizing){setDraft(cloneTheme(activeTheme));}},[activeTheme,dirty,customizing]);
   useEffect(()=>{previewTheme(draft);return()=>clearPreview();},[draft,previewTheme,clearPreview]);
+  useEffect(()=>{
+    if(!inspectorEnabled)return;
+    const onPointerOver=(event:Event)=>{
+      const target=event.target instanceof Element?event.target.closest<HTMLElement>('*'):null;
+      if(!target||target.closest('#theme-controller'))return;
+      target.dataset.themeEditorInspectHover='true';
+    };
+    const onPointerOut=(event:Event)=>{
+      const target=event.target instanceof Element?event.target.closest<HTMLElement>('*'):null;
+      if(target)delete target.dataset.themeEditorInspectHover;
+    };
+    const onClick=(event:Event)=>{
+      const mouseEvent=event as MouseEvent;
+      const target=event.target instanceof Element?event.target.closest<HTMLElement>('*'):null;
+      if(!target||target.closest('#theme-controller'))return;
+      mouseEvent.preventDefault();mouseEvent.stopPropagation();mouseEvent.stopImmediatePropagation();
+      document.querySelectorAll<HTMLElement>('[data-theme-editor-inspected]').forEach(item=>delete item.dataset.themeEditorInspected);
+      const surface=target.closest<HTMLElement>('[data-theme-surface-level], [data-theme-surface-id]')||target;
+      surface.dataset.themeEditorInspected='true';
+      setSurfaceReference(describeThemeSurface(target));
+    };
+    document.addEventListener('pointerover',onPointerOver,true);
+    document.addEventListener('pointerout',onPointerOut,true);
+    document.addEventListener('click',onClick,true);
+    return()=>{
+      document.removeEventListener('pointerover',onPointerOver,true);
+      document.removeEventListener('pointerout',onPointerOut,true);
+      document.removeEventListener('click',onClick,true);
+      document.querySelectorAll<HTMLElement>('[data-theme-editor-inspect-hover]').forEach(item=>delete item.dataset.themeEditorInspectHover);
+      document.querySelectorAll<HTMLElement>('[data-theme-editor-inspected]').forEach(item=>delete item.dataset.themeEditorInspected);
+    };
+  },[inspectorEnabled]);
+
   const category=CATEGORIES.find(item=>item.id===categoryId)||CATEGORIES[0];
   const customThemes=useMemo(()=>Object.entries(activeTheme.presetLibrary||{}).filter(([id,item])=>id.startsWith('custom-'+categoryId+'-')&&!!item.basePresetId).map(([id,item])=>({id,theme:item})),[activeTheme.presetLibrary,categoryId]);
   const options=useMemo(()=>category.presetIds.map(id=>presetById(id)).filter((item):item is ThemeConfig=>!!item),[category]);
@@ -397,6 +484,16 @@ export const ThemeController: React.FC = () => {
         {!categoryEditing&&<label className="ml-auto text-xs font-semibold text-slate-600">Apply scope
           <select value={scope} onChange={event=>changeScope(event.target.value as 'global'|ThemeScopeId)} className="ml-2 min-h-10 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900"><option value="global">Global</option>{THEME_SCOPES.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select>
         </label>}
+      </div>
+      <div className="space-y-2">
+        <button type="button" aria-pressed={inspectorEnabled} onClick={()=>{setInspectorEnabled(value=>!value);if(inspectorEnabled)setSurfaceReference(null);}} className={inspectorEnabled?'theme-button inline-flex min-h-10 items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold':'inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-800'}>
+          {inspectorEnabled?'Stop selecting a page component':'Select page component / surface'}
+        </button>
+        {inspectorEnabled&&<p className="text-xs text-slate-600">Click a visible component or card surface to capture its page, name, ID and selector. Navigation and form actions are paused while selection mode is active.</p>}
+        {surfaceReference&&<div data-theme-surface-level="3" className="space-y-2 rounded-lg border border-slate-300 bg-slate-50 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs">Selected location reference</strong><button type="button" onClick={()=>{void navigator.clipboard?.writeText(surfaceReference.referenceText);}} className="inline-flex min-h-9 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-xs font-bold"><Copy className="h-4 w-4"/>Copy reference</button></div>
+          <textarea readOnly aria-label="Page, component and surface IDs for copying" value={surfaceReference.referenceText} rows={8} className="block w-full resize-y rounded-md border border-slate-300 bg-white p-2 font-mono text-xs text-slate-900"/>
+        </div>}
       </div>
       <p aria-live="polite" className={error?'text-xs font-semibold text-red-700':'text-xs text-slate-600'}>{error||message||'Choose a category and preset, or create a custom theme. Built-in presets cannot be edited or deleted.'}</p>
     </div>
