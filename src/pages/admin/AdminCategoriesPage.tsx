@@ -121,7 +121,7 @@ export const AdminCategoriesPage: React.FC = () => {
       </div>
 
       {/* Category List - Horizontally scrollable internally on mobile */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+      <div data-theme-surface-level="2" className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
 
         {/* Scrollable table container */}
         <div className="overflow-x-auto scrollbar-thin">
