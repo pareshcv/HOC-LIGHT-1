@@ -44,13 +44,13 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
   const firstInstruction = instructions.find((entry: any) => String(entry.instruction || '').trim());
 
   return (
-    <section className={`mt-1.5 min-w-0 border-t border-slate-200 ${compact ? 'pt-1' : 'pt-2'}`} aria-label="Itemized order matrix">
+    <section data-theme-order-item-matrix="true" className={`mt-1.5 min-w-0 border-t border-slate-200 ${compact ? 'pt-1' : 'pt-2'}`} aria-label="Itemized order matrix">
       <div className="mb-1 flex items-center justify-between gap-2">
         <h4 className="text-[12px] font-bold uppercase tracking-wide text-slate-500">Itemized Matrix</h4>
         <span className="shrink-0 text-[12px] font-semibold text-slate-500">{items.length} {items.length === 1 ? 'line' : 'lines'}{showTotalQuantity ? ` · ${totalQty} pcs` : ''}</span>
       </div>
       <div
-        className={`min-w-0 overflow-auto rounded-lg border border-slate-200 bg-white ${compact ? 'max-h-48' : 'max-h-72'}`}
+        data-theme-order-item-matrix-body="true" className={`min-w-0 overflow-auto rounded-lg border border-slate-200 bg-white ${compact ? 'max-h-48' : 'max-h-72'}`}
         style={{ touchAction: 'pan-x pan-y', overscrollBehavior: 'auto', WebkitOverflowScrolling: 'touch' }}
         aria-label="Scrollable item rows"
       >
