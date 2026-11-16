@@ -556,7 +556,7 @@ html[data-theme-preset] body #root :is(
   [data-theme-overlay="true"] > div,
   .fixed.inset-0:has(> div[class*="rounded-"]) > div[class*="rounded-"]
 ) :is([data-theme-navigation], header, [class*="bg-white"], [class*="bg-slate-50"], [class*="bg-slate-100"]) {
-  background: var(--theme-overlay, #102344) !important;
+  background: var(--theme-popup-background, var(--theme-overlay, #102344)) !important;
   color: var(--theme-popup-text, var(--theme-navigation-text, #fff)) !important;
   border-color: var(--theme-popup-border, var(--theme-surface-border-2, #b8c7d5)) !important;
 }
@@ -577,7 +577,7 @@ html[data-theme-preset] body #root :is(
   border-color: var(--theme-surface-border-2, #a5b5c5) !important;
 }
 
-/* Popup-only nested card roles reuse the active preset's surface tokens. */
+/* Popup-only nested card roles use independently editable popup surface tokens. */
 html[data-theme-preset] body #root [data-theme-popup-card-level="1"] {
   background: var(--theme-popup-surface-1, #f1f5f9) !important;
   color: var(--theme-popup-surface-text-1, #172033) !important;
