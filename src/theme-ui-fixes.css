@@ -343,13 +343,11 @@ html[data-theme-preset] body #root :is([role="combobox"], button[aria-haspopup="
 }
 
 
-/* Three-level surface system: unmarked card-like wrappers inside an explicitly
-   surfaced panel are layout wrappers, not additional cards. Explicit Surface 2/3
-   components and controls remain intact. */
+/* Three-level surface system: unmarked card-like wrappers inside a surfaced panel are
+   layout wrappers, not extra cards. Explicit Surface 2/3 components and controls remain intact. */
 html[data-theme-preset] body #root
 :is([data-theme-surface-level], [class*="rounded-"][class*="bg-"])
-:is(div, section, article, li)[class*="rounded-"][class*="bg-"]
-:not([data-theme-surface-level]):not([data-surface-exempt="true"]):not([data-theme-surface-role]):not([data-theme-order-card]):not([data-theme-order-item-matrix]):not([data-theme-order-item-matrix-body]):not(.featured-product-card):not([data-theme-crm-stat]):not([data-pipeline-stage-card]):not([data-theme-dropdown-shell="true"]):not(:has(> select, > input, > textarea)) {
+:is(div, section, article, li)[class*="rounded-"][class*="bg-"]:not([data-theme-surface-level]):not([data-surface-exempt="true"]):not([data-theme-surface-role]):not([data-theme-order-card]):not([data-theme-order-item-matrix]):not([data-theme-order-item-matrix-body]):not(.featured-product-card):not([data-theme-crm-stat]):not([data-pipeline-stage-card]):not([data-theme-dropdown-shell="true"]):not(:has(> select, > input, > textarea)) {
   background-color: transparent !important;
   background-image: none !important;
   border-color: transparent !important;
