@@ -76,6 +76,18 @@ function lightenLiquidGlassTheme(theme: ThemeConfig): ThemeConfig {
         shadowOpacity: surface.shadowOpacity * 0.55,
       };
     }) as ThemeConfig['surfaces'],
+    popupSurfaces: theme.popupSurfaces.map(surface => {
+      const background = lighten(surface.background);
+      return {
+        ...surface,
+        background,
+        textColor: ensureTextContrast(surface.textColor, background),
+        ambienceColor: lighten(surface.ambienceColor),
+        borderColor: lighten(surface.borderColor, 0.22),
+        shadowColor: lighten(surface.shadowColor),
+        shadowOpacity: surface.shadowOpacity * 0.55,
+      };
+    }) as ThemeConfig['popupSurfaces'],
     colors: {
       ...colors,
       accent: lighten(colors.accent),
@@ -253,6 +265,16 @@ export function cssThemeValues(theme: ThemeConfig): Record<string, string> {
     values[`--theme-surface-radius-${depth}`] = `${surface.radius}px`;
     values[`--theme-surface-shadow-${depth}`] = shadowFor(surface);
     values[`--theme-surface-ambience-${depth}`] = surface.ambience === 'none' ? 'none' : `radial-gradient(ellipse at top left, ${rgba(surface.ambienceColor, surface.ambienceOpacity)}, transparent 65%)`;
+  });
+  theme.popupSurfaces.forEach((surface, index) => {
+    const depth = index + 1;
+    const background = surface.ambience === 'glow'
+      ? `color-mix(in srgb, ${surface.background} ${100 - Math.round(surface.ambienceOpacity * 100)}%, ${surface.ambienceColor})`
+      : surface.background;
+    values[`--theme-popup-surface-${depth}`] = background;
+    values[`--theme-popup-surface-text-${depth}`] = surfaceTextColor(surface);
+    values[`--theme-popup-surface-border-${depth}`] = surface.borderEnabled ? surface.borderColor : 'transparent';
+    values[`--theme-popup-surface-shadow-${depth}`] = shadowFor(surface);
   });
   const cardBorderSurface = surfaces[1];
   values['--theme-card-border-color'] = cardBorderSurface.borderEnabled ? cardBorderSurface.borderColor : 'transparent';
