@@ -84,7 +84,7 @@ export const PipelineStageTabs: React.FC<PipelineStageTabsProps> = ({
           return (
             <button
               key={stage.id}
-              data-theme-surface-level={isActive ? "4" : "3"}
+              data-theme-surface-level={isActive ? "4" : "3"}\n              data-pipeline-stage-id={stage.id}
               role="tab"
               aria-selected={isActive}
               onClick={() => preserveStageTabScroll(() => onSelectStage(stage.id))}
