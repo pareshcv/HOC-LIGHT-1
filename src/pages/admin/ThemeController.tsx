@@ -204,13 +204,13 @@ function describeThemeSurface(target: HTMLElement): ThemeSurfaceReference {
   const nameOf = (element: HTMLElement, role: 'component' | 'surface') => {
     const explicit = role === 'surface' ? element.dataset.themeSurfaceName : element.dataset.themeComponentName;
     const label = explicit || element.getAttribute('aria-label') || element.getAttribute('title') || element.querySelector('h1,h2,h3,h4')?.textContent?.trim() || element.innerText?.trim() || element.tagName.toLowerCase();
-    return label.replace(/\\s+/g, ' ').slice(0, 100);
+    return label.replace(/\s+/g, ' ').slice(0, 100);
   };
   const selector = elementSelector(surface, pageRoot);
   const componentSelector = elementSelector(component, pageRoot);
   const componentId = component.dataset.themeComponentId || component.id || componentSelector;
   const surfaceId = surface.dataset.themeSurfaceId || surface.id || scope + ':' + (surface.dataset.themeSurfaceLevel || 'unmarked') + ':' + selector;
-  const surfaceLevel = surface.dataset.themeSurfaceLevel || 'not explicitly marked';
+  const surfaceLevel = surface.dataset.themeSurfaceSourceLevel || surface.dataset.themeSurfaceLevel || 'not explicitly marked';
   const referenceText = [
     'Page: ' + pageName,
     'Page ID: ' + pageId,
@@ -223,7 +223,7 @@ function describeThemeSurface(target: HTMLElement): ThemeSurfaceReference {
     'Surface ID: ' + surfaceId,
     'Surface level: ' + surfaceLevel,
     'Surface selector: ' + selector
-  ].join('\\n');
+  ].join('\n');
   return {pageName,pageId,pagePath,scope,componentName:nameOf(component,'component'),componentId,surfaceName:nameOf(surface,'surface'),surfaceId,surfaceLevel,selector,referenceText};
 }
 \nexport const ThemeController: React.FC = () => {
