@@ -526,3 +526,73 @@ html[data-theme-preset] body #root [data-theme-interactive-lighting-admin] {
   outline: 0 !important;
   box-shadow: none !important;
 }
+
+
+/* Unified popup glass treatment for every rounded dialog across the site.
+   The dim layer stays translucent so page content remains visible through blur. */
+html[data-theme-preset] body #root :is(
+  [data-theme-overlay="true"],
+  .fixed.inset-0:has(> div[class*="rounded-"])
+) {
+  background-color: color-mix(in srgb, var(--theme-navigation, #102344) 82%, transparent) !important;
+  -webkit-backdrop-filter: blur(9px) brightness(.62) saturate(.82) !important;
+  backdrop-filter: blur(9px) brightness(.62) saturate(.82) !important;
+}
+html[data-theme-preset] body #root :is(
+  [data-theme-overlay="true"] > div,
+  .fixed.inset-0:has(> div[class*="rounded-"]) > div[class*="rounded-"]
+) {
+  background-color: color-mix(in srgb, var(--theme-navigation, #102344) 84%, transparent) !important;
+  background-image: var(--theme-surface-ambience-2, none) !important;
+  -webkit-backdrop-filter: blur(14px) brightness(.78) saturate(1.08) !important;
+  backdrop-filter: blur(14px) brightness(.78) saturate(1.08) !important;
+  color: var(--theme-navigation-text, #fff) !important;
+  border: 2px solid var(--theme-surface-border-2, #b8c7d5) !important;
+  outline: 1px solid color-mix(in srgb, var(--theme-surface-border-2, #b8c7d5) 70%, transparent);
+  outline-offset: -5px;
+  box-shadow: 0 24px 72px rgb(0 0 0 / 52%) !important;
+}
+html[data-theme-preset] body #root :is(
+  [data-theme-overlay="true"] > div,
+  .fixed.inset-0:has(> div[class*="rounded-"]) > div[class*="rounded-"]
+) :is([data-theme-navigation], header, [class*="bg-white"], [class*="bg-slate-50"], [class*="bg-slate-100"]) {
+  background: var(--theme-navigation, #102344) !important;
+  color: var(--theme-navigation-text, #fff) !important;
+  border-color: var(--theme-surface-border-2, #b8c7d5) !important;
+}
+html[data-theme-preset] body #root :is(
+  [data-theme-overlay="true"] > div,
+  .fixed.inset-0:has(> div[class*="rounded-"]) > div[class*="rounded-"]
+) :is(h1, h2, h3, h4, p, label, strong, small, legend, .text-slate-950, .text-slate-900, .text-slate-800, .text-slate-700, .text-slate-600, .text-slate-500, .text-slate-400) {
+  color: var(--theme-navigation-text, #fff) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #fff) !important;
+}
+html[data-theme-preset] body #root :is(
+  [data-theme-overlay="true"] > div,
+  .fixed.inset-0:has(> div[class*="rounded-"]) > div[class*="rounded-"]
+) :is(input, textarea, select) {
+  background: var(--theme-surface-2, #fff) !important;
+  color: var(--theme-surface-text-2, #172033) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-2, #172033) !important;
+  border-color: var(--theme-surface-border-2, #a5b5c5) !important;
+}
+
+/* Popup-only nested card roles reuse the active preset's surface tokens. */
+html[data-theme-preset] body #root [data-theme-popup-card-level="1"] {
+  background: var(--theme-surface-3, #f1f5f9) !important;
+  color: var(--theme-surface-text-3, #172033) !important;
+  border: 1px solid var(--theme-surface-border-3, #cbd5e1) !important;
+  box-shadow: var(--theme-surface-shadow-3, 0 2px 8px rgb(15 23 42 / 12%)) !important;
+}
+html[data-theme-preset] body #root [data-theme-popup-card-level="2"] {
+  background: var(--theme-surface-4, var(--theme-surface-3, #e2e8f0)) !important;
+  color: var(--theme-surface-text-4, var(--theme-surface-text-3, #172033)) !important;
+  border: 1px solid var(--theme-surface-border-4, var(--theme-surface-border-3, #cbd5e1)) !important;
+  box-shadow: var(--theme-surface-shadow-4, 0 2px 8px rgb(15 23 42 / 10%)) !important;
+}
+html[data-theme-preset] body #root [data-theme-popup-card-level="3"] {
+  background: var(--theme-surface-5, var(--theme-surface-4, #fff)) !important;
+  color: var(--theme-surface-text-5, var(--theme-surface-text-4, #172033)) !important;
+  border: 1px solid var(--theme-surface-border-5, var(--theme-surface-border-4, #cbd5e1)) !important;
+  box-shadow: var(--theme-surface-shadow-5, 0 1px 4px rgb(15 23 42 / 8%)) !important;
+}
