@@ -824,7 +824,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       }
     }
     return (
-      <div data-theme-pcb-journal-usage data-theme-surface-level="3" className="theme-token-surface mt-2 max-h-[24rem] w-full space-y-2 overflow-auto overscroll-contain rounded-xl border p-2.5 text-sm">
+      <div data-theme-pcb-journal-usage data-theme-surface-level="3" className="theme-token-surface mt-2 max-h-[24rem] w-full space-y-2 overflow-auto overscroll-x-contain overscroll-y-auto rounded-xl border p-2.5 text-sm">
         {grouped.size > 0 && <table data-theme-pcb-journal-table className="w-full min-w-[620px] text-left text-xs">
           <thead><tr className="border-b text-[10px] font-bold uppercase"><th className="py-2 pr-3">Finish PCB returned</th><th className="py-2 pr-3">Bare PCB used</th><th className="py-2">SMD used</th></tr></thead>
           <tbody>{Array.from(grouped.values()).map((row, index) => <tr key={row.finishedItemId + row.bareItemId + index} className="border-b last:border-0 align-top">
