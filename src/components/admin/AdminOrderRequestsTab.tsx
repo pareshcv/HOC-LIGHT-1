@@ -334,7 +334,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
           <p className="text-xs text-slate-400 mt-1">All modification and approval gate tickets have been handled.</p>
         </div>
       ) : (
-        <div data-theme-surface-level="2" className="space-y-6 rounded-2xl p-3 sm:p-4">
+        <div className="space-y-6 min-w-0">
           {/* 1. Division Approval Gates Section */}
           {filteredApprovals.length > 0 && (
             <div className="space-y-3">
@@ -353,6 +353,8 @@ export const AdminOrderRequestsTab: React.FC = () => {
                   return (
                     <div
                       key={app.id}
+                      data-theme-surface-level="2"
+                      data-theme-order-card="true"
                       data-order-id={app.masterOrderId || app.orderId}
                       className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4 hover:border-slate-300 transition-all"
                     >
@@ -490,6 +492,8 @@ export const AdminOrderRequestsTab: React.FC = () => {
                   return (
                     <div 
                       key={req.id}
+                      data-theme-surface-level="2"
+                      data-theme-order-card="true"
                       data-order-id={req.masterOrderId}
                       className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4 hover:border-slate-300 transition-all"
                     >
