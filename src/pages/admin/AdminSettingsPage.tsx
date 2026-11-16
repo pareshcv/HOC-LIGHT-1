@@ -997,7 +997,7 @@ export const AdminSettingsPage: React.FC = () => {
 
       <form onSubmit={handleSaveSettings} className="space-y-8">
         {/* Section 1: Brand Logos (HOC Light & Lacto Enterprise) */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-2xs space-y-6" id="brand-logos-settings">
+        <div data-theme-surface-level="2" className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-2xs space-y-6" id="brand-logos-settings">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
               <ImageIcon className="w-4 h-4 text-amber-600" />
@@ -1155,7 +1155,7 @@ export const AdminSettingsPage: React.FC = () => {
         </div>
 
         {/* Address print symbol assets shared by both A4 layouts */}
-        <section className="space-y-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-2xs sm:p-8" id="address-label-symbol-settings">
+        <section data-theme-surface-level="2" className="space-y-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-2xs sm:p-8" id="address-label-symbol-settings">
           <div className="border-b border-slate-100 pb-4">
             <h3 className="flex items-center gap-2 text-base font-extrabold text-slate-900"><ImageIcon className="h-5 w-5 text-amber-600" />Address Print Symbols</h3>
             <p className="mt-2 text-xs leading-relaxed text-slate-600">Upload Handle with care, Keep dry, and Fragile artwork here. Both print layouts use square 1:1 symbol slots. Images with width-to-height ratios from 0.90:1 to 1.10:1 are accepted. Recommended canvas: 458 × 458 px (600 DPI) or 229 × 229 px (300 DPI); images are scaled without cropping.</p>
@@ -2717,7 +2717,7 @@ export const AdminSettingsPage: React.FC = () => {
         </div>
 
         {/* Section 6: Why Choose Us / Advantage & B2B Inquiry Banner */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-2xs space-y-6">
+        <div data-theme-surface-level="2" className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-2xs space-y-6">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
               <ShieldCheck className="w-4 h-4 text-amber-600" />
