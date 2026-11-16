@@ -83,6 +83,7 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
   const { activeTheme } = useThemeController();
   const [isOpen, setIsOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [locatorOnly, setLocatorOnly] = useState(true);
   const [pageKey, setPageKey] = useState('home');
   const [scopeType, setScopeType] = useState<ScopeType>('page');
   const [designs, setDesigns] = useState<DesignDocument>(EMPTY);
@@ -111,7 +112,7 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
     const observer = new MutationObserver(syncPage);
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-page-design-key'] });
     const onToggle = () => setIsOpen(value => !value);
-    const onEdit = () => { setSelected(null); setIsOpen(true); setIsEditing(true); setStatus('Edit mode is on. Tap an element on the visible page to edit it.'); };
+    const onEdit = () => { setSelected(null); setIsOpen(true); setLocatorOnly(true); setIsEditing(true); setStatus('Locator-only mode is on. Tap an element to copy its page and surface reference.'); };
     const onReturn = () => { setIsOpen(false); setIsEditing(false); };
     const onPageKey = (event: Event) => { const key = (event as CustomEvent<string>).detail; if (typeof key === 'string' && /^[a-z0-9-]{1,100}$/.test(key)) setPageKey(key); };
     const onReturnToStudio = () => { setIsOpen(false); setIsEditing(false); setSelected(null); };
@@ -319,6 +320,60 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
     if (!selected) return null;
     try { return document.querySelector<HTMLElement>(selected.selector); } catch { return null; }
   }, [selected, pageKey]);
+  const selectedReference = useMemo(() => {
+    const element = selectedElement;
+    const root = document.getElementById('root');
+    if (!element || !root) return '';
+    const pagePath = window.location.pathname + window.location.search;
+    const pageRoot = element.closest<HTMLElement>('[data-page-design-key], [data-page-id], [data-theme-scope], main, [role="main"]') || root;
+    const section = element.closest<HTMLElement>('[data-page-section], section, article');
+    const surface = element.closest<HTMLElement>('[data-theme-surface-level], [data-theme-surface-id]') || element;
+    const rect = element.getBoundingClientRect();
+    const label = element.dataset.themeComponentName || element.getAttribute('aria-label') || element.getAttribute('title') || element.innerText?.trim().replace(/\s+/g, ' ').slice(0, 120) || element.tagName.toLowerCase();
+    const sectionName = section?.dataset.pageSection || section?.querySelector<HTMLElement>('h1,h2,h3,h4')?.innerText?.trim() || section?.id || 'Not labelled';
+    const elementId = element.dataset.themeComponentId || element.id || element.dataset.testid || selected?.selector || 'Not assigned';
+    const sourceLevel = surface.dataset.themeSurfaceSourceLevel || surface.dataset.themeSurfaceLevel || 'not marked';
+    const surfaceSelector = cssPath(surface, root) || selected.selector;
+    const surfaceName = surface.dataset.themeSurfaceName || surface.querySelector<HTMLElement>('h1,h2,h3,h4')?.innerText?.trim() || surface.dataset.themeSurfaceLevel && ('Surface ' + sourceLevel) || surface.tagName.toLowerCase();
+    const surfaceId = surface.dataset.themeSurfaceId || surface.id || (pageKey + ':surface-' + sourceLevel + ':' + surfaceSelector);
+    const rectNumber = (value: number) => Math.round(value * 10) / 10;
+    const computed = getComputedStyle(element);
+    return [
+      'THEME EDIT TARGET',
+      'Page name: ' + (pageRoot.dataset.pageName || pageRoot.querySelector<HTMLElement>('h1,h2')?.innerText?.trim() || document.title || pageKey),
+      'Page key / ID: ' + (document.documentElement.dataset.pageDesignKey || pageRoot.dataset.pageId || pageRoot.id || pageKey),
+      'Route: ' + pagePath,
+      'Page section: ' + sectionName,
+      'Theme: ' + themeKey + ' · ' + categoryKey,
+      'Theme scope: ' + (pageRoot.dataset.themeScope || 'page'),
+      'Element name / caption: ' + label,
+      'Element tag: ' + element.tagName.toLowerCase(),
+      'Element ID: ' + elementId,
+      'Element selector: ' + selected.selector,
+      'Surface name: ' + surfaceName,
+      'Surface ID: ' + surfaceId,
+      'Surface level: ' + sourceLevel,
+      'Surface selector: ' + surfaceSelector,
+      'Screen position (left, top, width, height): ' + [rectNumber(rect.left), rectNumber(rect.top), rectNumber(rect.width), rectNumber(rect.height)].join(', '),
+      'Page position (left, top): ' + [rectNumber(rect.left + window.scrollX), rectNumber(rect.top + window.scrollY)].join(', '),
+      'Current text color: ' + computed.color,
+      'Current background color: ' + computed.backgroundColor,
+      'Class names: ' + String(element.className || '').slice(0, 300)
+    ].join('\n');
+  }, [selectedElement, selected, pageKey, themeKey, categoryKey]);
+
+  const copySelectedReference = async () => {
+    if (!selectedReference) return;
+    try {
+      await navigator.clipboard.writeText(selectedReference);
+      setStatus('Element reference copied. Paste it into your code-edit prompt.');
+    } catch {
+      const textarea = document.getElementById('page-design-target-reference') as HTMLTextAreaElement | null;
+      textarea?.focus();
+      textarea?.select();
+      setStatus('Clipboard was blocked. The reference is selected; copy it manually.');
+    }
+  };
   const updateSelected = (updater: (patch: DesignPatch) => DesignPatch) => {
     if (!selected) return;
     setDraft(current => {
@@ -499,18 +554,21 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
         <section ref={floatingPanel} aria-label="Page design controls" className={`pointer-events-auto flex ${isCollapsed ? 'w-auto' : 'w-[min(350px,calc(100vw-16px))]'} max-h-[min(48dvh,480px)] flex-col overflow-hidden rounded-2xl border shadow-2xl`} style={{ background: editorIsDark ? '#111827' : '#f1f5f9', color: editorIsDark ? '#f8fafc' : '#0f172a', borderColor: editorIsDark ? '#475569' : '#94a3b8' }}>
           <header className="flex shrink-0 touch-none select-none items-center gap-1.5 border-b border-slate-300 px-2 py-1.5" onPointerDown={startDragging} onPointerMove={dragPanel} onPointerUp={stopDragging} onPointerCancel={stopDragging} onLostPointerCapture={stopDragging} title="Drag to move">
             <span className="cursor-move px-1 text-slate-500" aria-hidden="true">⠿</span>
-            <div className="min-w-0 flex-1"><p className="truncate text-xs font-bold">Page Design</p>{!isCollapsed && <p className="truncate text-[10px] opacity-75">{pageKey} · {themeKey} · {currentLabel}</p>}</div>
+            <div className="min-w-0 flex-1"><p className="truncate text-xs font-bold">{locatorOnly ? 'Element Locator' : 'Page Design'}</p>{!isCollapsed && <p className="truncate text-[10px] opacity-75">{pageKey} · {themeKey} · {currentLabel}</p>}</div>
+            {!isCollapsed && <button type="button" onClick={() => { const next = !locatorOnly; setLocatorOnly(next); setIsEditing(next); setStatus(next ? 'Locator-only mode: select an element and copy its exact page/surface reference.' : 'Design mode: select an element to edit its styling.'); }} aria-pressed={locatorOnly} className={`min-h-8 rounded-lg border px-2 text-[10px] font-semibold ${locatorOnly ? 'border-blue-300 bg-blue-700 text-white' : 'border-slate-300'}`}>{locatorOnly ? 'Locator only' : 'Design mode'}</button>}
             <button type="button" onClick={() => setIsCollapsed(v => !v)} aria-label={isCollapsed ? 'Expand editor' : 'Collapse editor'} className="min-h-8 rounded-lg border border-slate-300 px-2 text-[10px] font-semibold">{isCollapsed ? 'Expand' : 'Minimize'}</button>
-            {!isCollapsed && <button type="button" onClick={() => { setIsEditing(v => !v); setStatus(isEditing ? 'Page actions enabled.' : 'Tap an element on the page.'); }} className={`inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-[10px] font-bold ${isEditing ? 'bg-amber-400 text-slate-950' : 'bg-blue-700 text-white'}`}><Paintbrush className="h-3.5 w-3.5" />{isEditing ? 'Pause' : 'Select'}</button>}
+            {!isCollapsed && <button type="button" onClick={() => { setIsEditing(v => !v); setStatus(isEditing ? 'Page actions enabled.' : locatorOnly ? 'Tap an element to capture its location.' : 'Tap an element on the page to edit it.'); }} className={`inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-[10px] font-bold ${isEditing ? 'bg-amber-400 text-slate-950' : 'bg-blue-700 text-white'}`}><Paintbrush className="h-3.5 w-3.5" />{isEditing ? 'Pause' : 'Select'}</button>}
             <button type="button" onClick={() => { setIsEditing(false); setIsOpen(false); setSelected(null); }} aria-label="Close page design mode" className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-600 text-white"><X className="h-4 w-4" /></button>
           </header>
           {!isCollapsed && <>
-            <div className="shrink-0 border-b border-slate-200 px-2 py-1.5"><label className="block text-[10px] font-semibold">Apply changes to
+            {!locatorOnly && <>            <div className="shrink-0 border-b border-slate-200 px-2 py-1.5"><label className="block text-[10px] font-semibold">Apply changes to
               <select value={scopeType} onChange={event => setScopeType(event.target.value as ScopeType)} className="mt-1 min-h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900"><option value="page">This page · all themes</option><option value="theme">This page · current theme</option><option value="category">This page · {categoryKey} category</option></select>
-            </label></div>
+            </label></div>            </>}
             <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-2">
               {selected ? <>
                 <div className="flex items-center justify-between gap-2"><div className="truncate text-xs font-bold">{currentLabel}</div><button type="button" onClick={selectParent} className="rounded-lg border border-slate-300 px-2 py-1 text-[10px] font-semibold">Parent</button></div>
+                {locatorOnly ? <div className="space-y-2 rounded-lg border border-blue-300 bg-slate-50 p-2 text-slate-900"><p className="text-[10px]">Copy this reference into ChatGPT to target this exact element in a code change.</p><textarea id="page-design-target-reference" readOnly value={selectedReference} rows={13} aria-label="Selected element location reference" className="block w-full resize-y rounded-lg border border-slate-300 bg-white p-2 font-mono text-[10px] text-slate-900"/><button type="button" onClick={() => void copySelectedReference()} className="min-h-8 w-full rounded-lg bg-blue-700 px-2 text-xs font-bold text-white">Copy target details</button></div> : null}
+                {!locatorOnly && <>
                 {selected.textEditable && <label className="block text-[10px] font-semibold">Text / caption<input value={activePatch?.text ?? selectedElement?.textContent ?? ''} onChange={event => updateSelected(patch => ({ ...patch, text: event.target.value.slice(0, 300) }))} className="mt-1 min-h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900" /></label>}
                 <div className="grid grid-cols-2 gap-1.5">{colorInput('Text color','color')}{colorInput('Background','background-color')}
                   <label className="text-[10px] font-semibold">Font size<input value={activePatch?.styles?.['font-size'] || ''} onChange={event => updateStyle('font-size',event.target.value)} placeholder={selectedElement ? getComputedStyle(selectedElement).fontSize : '16px'} className="mt-1 min-h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900" /></label>
@@ -529,15 +587,16 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
                   <button type="button" onClick={() => updateSelected(patch => ({...patch, hidden: !patch.hidden}))} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-rose-300 px-2 text-[10px] font-bold text-rose-700">{activePatch?.hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}{activePatch?.hidden ? 'Restore element' : 'Delete element (restorable)'}</button>
                   <button type="button" aria-pressed={Boolean(activePatch?.surfaceRemoved)} onClick={() => { updateSelected(patch => ({...patch, surfaceRemoved: !patch.surfaceRemoved})); setStatus(activePatch?.surfaceRemoved ? 'Surface restored. Its child elements remain in place.' : 'Parent surface removed. Its contents and child cards remain visible.'); }} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-blue-300 px-2 text-[10px] font-bold text-blue-800">{activePatch?.surfaceRemoved ? <Eye className="h-3.5 w-3.5" /> : <Paintbrush className="h-3.5 w-3.5" />}{activePatch?.surfaceRemoved ? 'Restore surface' : 'Remove surface only · keep contents'}</button>
                 </div>
-              </> : <div className="rounded-lg border border-dashed border-slate-300 p-2 text-xs"><p className="font-semibold">Page stays scrollable.</p><p className="mt-1 text-[10px] opacity-75">{isEditing ? 'Tap any page element to select it.' : 'Tap Select, then choose an element.'}</p></div>}
-              <details className="rounded-lg border border-slate-200 px-2 py-1"><summary className="cursor-pointer text-[10px] font-bold">History · {revisions.length}</summary><div className="mt-2 space-y-1.5"><select value={selectedRevision} onChange={event => setSelectedRevision(event.target.value)} className="min-h-8 w-full rounded-lg border bg-white px-2 text-[10px] text-slate-900"><option value="">Choose saved version</option>{revisions.map(item => <option key={item.id} value={item.id}>{item.name || `v${item.revision} · ${item.action}`} · {new Date(item.createdAt).toLocaleString()}</option>)}</select><button type="button" disabled={!selectedRevision || saving} onClick={handleRestore} className="min-h-8 rounded-lg border px-2 text-[10px] disabled:opacity-50"><RotateCcw className="mr-1 inline h-3 w-3" />Restore as draft</button></div></details>
+                </>}
+              </> : <div className="rounded-lg border border-dashed border-slate-300 p-2 text-xs"><p className="font-semibold">Page stays scrollable.</p><p className="mt-1 text-[10px] opacity-75">{locatorOnly ? 'Tap Select, then choose the element whose location you want to copy.' : isEditing ? 'Tap any page element to select it.' : 'Tap Select, then choose an element.'}</p></div>}
+              {!locatorOnly && <details className="rounded-lg border border-slate-200 px-2 py-1"><summary className="cursor-pointer text-[10px] font-bold">History · {revisions.length}</summary><div className="mt-2 space-y-1.5"><select value={selectedRevision} onChange={event => setSelectedRevision(event.target.value)} className="min-h-8 w-full rounded-lg border bg-white px-2 text-[10px] text-slate-900"><option value="">Choose saved version</option>{revisions.map(item => <option key={item.id} value={item.id}>{item.name || `v${item.revision} · ${item.action}`} · {new Date(item.createdAt).toLocaleString()}</option>)}</select><button type="button" disabled={!selectedRevision || saving} onClick={handleRestore} className="min-h-8 rounded-lg border px-2 text-[10px] disabled:opacity-50"><RotateCcw className="mr-1 inline h-3 w-3" />Restore as draft</button></div></details>}
               {status && <p role="status" className="rounded bg-slate-100 p-1.5 text-[10px] text-slate-700">{status}</p>}
             </div>
-            <footer className="flex shrink-0 justify-end gap-1 border-t border-slate-200 p-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
+            {!locatorOnly && <footer className="flex shrink-0 justify-end gap-1 border-t border-slate-200 p-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
               <button type="button" disabled={saving} onClick={handleSave} className="min-h-8 rounded-lg border px-2 text-[10px] font-bold disabled:opacity-50"><Save className="mr-1 inline h-3 w-3" />Save</button>
               <button type="button" disabled={saving} onClick={handleSaveAs} className="min-h-8 rounded-lg border px-2 text-[10px] font-bold disabled:opacity-50"><Save className="mr-1 inline h-3 w-3" />Save As</button>
               <button type="button" disabled={saving} onClick={handlePublish} className="min-h-8 rounded-lg bg-blue-700 px-2 text-[10px] font-bold text-white disabled:opacity-50"><Eye className="mr-1 inline h-3 w-3" />Publish</button>
-            </footer>
+            </footer>}
           </>}
         </section>
       </div>
