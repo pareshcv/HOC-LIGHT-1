@@ -606,7 +606,7 @@ export const SectionCustomizationManager: React.FC<SectionCustomizationManagerPr
           {showWhyChooseSection && (
             <>
               {/* Header texts */}
-              <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
+              <div data-theme-surface-level="3" className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
                 <h4 className="font-bold text-xs text-slate-800 uppercase tracking-wider">
                   Header Headings &amp; Text Content
                 </h4>
@@ -929,7 +929,7 @@ export const SectionCustomizationManager: React.FC<SectionCustomizationManagerPr
               </div>
 
               {/* Transport Callout Strip Management */}
-              <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
+              <div data-theme-surface-level="3" className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-200">
                   <div>
                     <h4 className="font-bold text-xs text-slate-900 uppercase tracking-wider">
@@ -1029,7 +1029,7 @@ export const SectionCustomizationManager: React.FC<SectionCustomizationManagerPr
           {homeShowAdvantage && (
             <>
               {/* Header texts */}
-              <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
+              <div data-theme-surface-level="3" className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
                 <h4 className="font-bold text-xs text-slate-800 uppercase tracking-wider">
                   Section Headings
                 </h4>
@@ -1260,7 +1260,7 @@ export const SectionCustomizationManager: React.FC<SectionCustomizationManagerPr
               </div>
 
               {/* B2B Project Inquiry Callout Banner */}
-              <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
+              <div data-theme-surface-level="3" className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-200">
                   <div>
                     <h4 className="font-bold text-xs text-slate-900 uppercase tracking-wider">
@@ -1374,9 +1374,9 @@ export const SectionCustomizationManager: React.FC<SectionCustomizationManagerPr
 
       {/* TAB 3: BOTTOM FOOTER & ALL LINKS MANAGEMENT */}
       {activeSubTab === 'footer' && (
-        <div className="space-y-6">
+        <div data-theme-surface-level="2" className="space-y-6 min-w-0">
           {/* 1. Value Highlights Strip (Above 4 Columns) */}
-          <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
+          <div data-theme-surface-level="3" className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-200">
               <div>
                 <h4 className="font-bold text-xs text-slate-900 uppercase tracking-wider">
@@ -1445,8 +1445,8 @@ export const SectionCustomizationManager: React.FC<SectionCustomizationManagerPr
           {/* 4 Main Footer Columns Control */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Col 1: Company Profile */}
-            <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+            <div data-theme-surface-level="3" className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
+              <div className="flex flex-col items-start gap-2 pb-2 border-b border-slate-200 sm:flex-row sm:items-center sm:justify-between">
                 <span className="font-bold text-xs text-slate-900 uppercase">
                   Column 1: Company Profile &amp; Dual Brand
                 </span>
@@ -1531,8 +1531,8 @@ export const SectionCustomizationManager: React.FC<SectionCustomizationManagerPr
             </div>
 
             {/* Col 2: Categories Column */}
-            <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+            <div data-theme-surface-level="3" className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
+              <div className="flex flex-col items-start gap-2 pb-2 border-b border-slate-200 sm:flex-row sm:items-center sm:justify-between">
                 <span className="font-bold text-xs text-slate-900 uppercase">
                   Column 2: Product Categories List
                 </span>
@@ -1577,7 +1577,7 @@ export const SectionCustomizationManager: React.FC<SectionCustomizationManagerPr
           </div>
 
           {/* Col 3: NAVIGATION LINKS CUSTOMIZATION */}
-          <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-4">
+          <div data-theme-surface-level="3" className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-200">
               <div>
                 <h4 className="font-bold text-xs text-slate-900 uppercase tracking-wider flex items-center gap-2">
@@ -1625,12 +1625,12 @@ export const SectionCustomizationManager: React.FC<SectionCustomizationManagerPr
                 </div>
 
                 {/* Built-in Navigation Checkbox Matrix */}
-                <div className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-2">
+                <div data-theme-surface-level="4" className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-2">
                   <span className="font-bold text-xs text-slate-800 block pb-1 border-b border-slate-100">
                     Standard Pages Links (Check/uncheck to show or hide):
                   </span>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs pt-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs pt-1">
                     <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-700">
                       <input
                         type="checkbox"
@@ -1802,8 +1802,8 @@ export const SectionCustomizationManager: React.FC<SectionCustomizationManagerPr
           </div>
 
           {/* Col 4: Surat Works & Office Contact */}
-          <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+          <div data-theme-surface-level="3" className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
+            <div className="flex flex-col items-start gap-2 pb-2 border-b border-slate-200 sm:flex-row sm:items-center sm:justify-between">
               <span className="font-bold text-xs text-slate-900 uppercase">
                 Column 4: Surat Works &amp; Office Contact Details
               </span>
@@ -1910,8 +1910,8 @@ export const SectionCustomizationManager: React.FC<SectionCustomizationManagerPr
           </div>
 
           {/* Bottom Copyright Bar */}
-          <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+          <div data-theme-surface-level="3" className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
+            <div className="flex flex-col items-start gap-2 pb-2 border-b border-slate-200 sm:flex-row sm:items-center sm:justify-between">
               <span className="font-bold text-xs text-slate-900 uppercase">
                 Bottom Copyright &amp; Admin Access Bar
               </span>
