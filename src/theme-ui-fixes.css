@@ -702,3 +702,28 @@ html[data-theme-preset] body #root #admin-settings-page [data-theme-surface-leve
   #root #admin-settings-page [data-theme-surface-level="3"],
   #root #admin-settings-page [data-theme-surface-level="4"] { max-width: 100%; }
 }
+
+
+/* Modal backdrop applies to both explicitly marked overlays and legacy fixed dialogs. */
+html[data-theme-preset] body #root :is([data-theme-overlay="true"], .fixed.inset-0:has(> :is(div, section, form, article, aside)[class*="rounded-"])) {
+  background-color: color-mix(in srgb, var(--theme-overlay, #071426) 48%, transparent) !important;
+  -webkit-backdrop-filter: blur(8px) brightness(.72) saturate(.86) !important;
+  backdrop-filter: blur(8px) brightness(.72) saturate(.86) !important;
+}
+body:has(#root :is([data-theme-overlay="true"], .fixed.inset-0:has(> :is(div, section, form, article, aside)[class*="rounded-"]))) #root [class~="z-[80]"] {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+html[data-theme-preset] body #root [data-order-history-stage-node="true"] {
+  display: block !important;
+  width: 1rem !important;
+  height: 1rem !important;
+  border-radius: 9999px !important;
+  border-width: 2px !important;
+  border-style: solid !important;
+  box-shadow: 0 0 0 2px var(--theme-surface-2, #fff), 0 1px 4px rgb(15 23 42 / 20%) !important;
+}
+html[data-theme-preset] body #root [data-order-history-stage-node="true"][data-stage-tone="complete"] { background: #16a34a !important; }
+html[data-theme-preset] body #root [data-order-history-stage-node="true"][data-stage-tone="pending"] { background: #f59e0b !important; }
+html[data-theme-preset] body #root [data-order-history-stage-node="true"][data-stage-tone="cancelled"] { background: #dc2626 !important; }
+html[data-theme-preset] body #root [data-order-history-stage-node="true"][data-stage-tone="normal"] { background: var(--theme-accent, #2563eb) !important; }
