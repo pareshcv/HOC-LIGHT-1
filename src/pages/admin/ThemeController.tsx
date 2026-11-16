@@ -62,7 +62,7 @@ function setColor(theme:ThemeConfig,role:string,value:string):ThemeConfig {
   } else if(role==='popup-border'){
     next.popupSurface={...next.popupSurface,borderColor:value,borderEnabled:true};
   } else if(role.startsWith('popup-surface-border-')){
-    const index=Number(role.slice(20));
+    const index=Number(role.slice(21));
     const popupSurfaces=[...next.popupSurfaces] as ThemeConfig['popupSurfaces'];
     popupSurfaces[index]={...popupSurfaces[index],borderColor:value,borderEnabled:true};
     next.popupSurfaces=popupSurfaces;
