@@ -503,7 +503,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div data-theme-product-actions="true" className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 p-2.5">
           <button
             type="button"
             onClick={async () => {
@@ -570,7 +570,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
       ) : (
         <>
           {/* Filter and Search Bar */}
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
+          <div data-theme-surface-level="2" className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
         <div className="relative flex-1">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
@@ -644,7 +644,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
       </div>
 
       {/* Products Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+      <div data-theme-surface-level="2" className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
         <div data-admin-product-catalogue-scroll className="overflow-x-auto">
           <table data-admin-product-catalogue-table className="w-max min-w-full text-left text-xs border-collapse">
             <thead>
@@ -806,7 +806,7 @@ roup relative block"
 
       {/* CREATE / EDIT PRODUCT MODAL */}
       {(editingProduct || isCreatingNew) && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
+        <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
           <div data-theme-product-edit data-theme-surface-level="2" className="theme-token-surface rounded-3xl shadow-2xl max-w-4xl w-full max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] my-auto sm:my-0 flex flex-col border overflow-hidden animate-in zoom-in-95 duration-150">
             {/* Modal Header */}
             <div data-theme-product-edit-header data-theme-surface-level="3" className="theme-token-surface p-4 sm:p-5 flex items-center justify-between shrink-0">
