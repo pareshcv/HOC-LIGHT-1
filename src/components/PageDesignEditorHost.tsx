@@ -340,7 +340,7 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
     const computed = getComputedStyle(element);
     return [
       'THEME EDIT TARGET',
-      'Page name: ' + (document.title || pageRoot.dataset.pageName || pageKey),
+      'Page name: ' + (pageRoot.dataset.pageName || pageRoot.querySelector<HTMLElement>('h1,h2')?.innerText?.trim() || document.title || pageKey),
       'Page key / ID: ' + (document.documentElement.dataset.pageDesignKey || pageRoot.dataset.pageId || pageRoot.id || pageKey),
       'Route: ' + pagePath,
       'Page section: ' + sectionName,
