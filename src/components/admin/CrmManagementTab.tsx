@@ -2782,7 +2782,7 @@ order-detail/${ord.id}`;
             </select>
           </div>
 
-          <div className="overflow-x-auto scrollbar-thin bg-white rounded-xl border border-slate-200 shadow-sm">
+          <div data-scroll-container className="overflow-x-auto scrollbar-thin bg-white rounded-xl border border-slate-200 shadow-sm">
             <table className="w-full text-left text-xs min-w-[1100px]">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                 <tr>
@@ -2909,7 +2909,7 @@ order-detail/${ord.id}`;
               </span>
             </div>
 
-            <div className="overflow-x-auto scrollbar-thin">
+            <div data-scroll-container className="overflow-x-auto scrollbar-thin">
               <table className="w-full text-left text-xs min-w-[800px]">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[10px]">
                   <tr>

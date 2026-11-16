@@ -8771,18 +8771,20 @@ html[data-theme-preset] body #root button:has(svg[class*="lucide-circle-x"]):is(
   border-color: #991b1b !important;
 }
 
-/* Keep touch scrolling native and inertial, and make programmatic scrolling
-   smooth for horizontal filter rows and vertical dashboard regions. */
+/* Keep native touch scrolling smooth while preserving vertical scroll chaining.
+   Horizontal regions own horizontal gestures; vertical gestures can continue to the
+   nearest page or parent scroller when the region has no vertical overflow. */
 html { scroll-behavior: smooth; }
-html[data-theme-preset] body #root :is([class*="overflow-x-auto"], [class*="overflow-x-scroll"], [class*="overflow-y-auto"], [class*="overflow-y-scroll"], [data-scroll-container]) {
+html[data-theme-preset] body #root :is([class*="overflow-auto"], [class*="overflow-scroll"], [class*="overflow-x-auto"], [class*="overflow-x-scroll"], [class*="overflow-y-auto"], [class*="overflow-y-scroll"], [data-scroll-container]) {
   -webkit-overflow-scrolling: touch;
-  scroll-behavior: smooth;
-  overscroll-behavior: contain;
+  scroll-behavior: smooth !important;
 }
-html[data-theme-preset] body #root .crm-scroll-row {
-  scroll-behavior: auto !important;
+html[data-theme-preset] body #root :is([class*="overflow-x-auto"], [class*="overflow-x-scroll"], [data-scroll-container], [data-theme-pcb-journal-usage]):not([role="listbox"]):not([role="menu"]):not([data-select-popup-menu]) {
   -webkit-overflow-scrolling: touch !important;
-  touch-action: pan-x pan-y !important;
+  scroll-behavior: smooth !important;
+  overscroll-behavior-x: contain !important;
+  overscroll-behavior-y: auto !important;
+  touch-action: pan-x pan-y pinch-zoom !important;
 }
 
 
