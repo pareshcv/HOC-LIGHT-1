@@ -36,7 +36,7 @@ export const UrgentStamp: React.FC<UrgentStampProps> = ({
       data-theme-foreground="fixed"
     >
       <div
-        data-urgency-stamp={tone}
+        data-urgency-stamp={tone}\n        data-urgency-kind={isEmergency ? "emergency" : isTodayUrgent || remainingDays <= 0 ? "today" : "tomorrow"}
         className="urgent-stamp-mark px-3 py-1.5 md:px-4 md:py-2 border-3 border-dashed bg-transparent font-sans font-black text-xs md:text-sm tracking-widest rounded-xl transform rotate-12 uppercase"
         style={{
           fontFamily: "'Courier New', Courier, monospace",
