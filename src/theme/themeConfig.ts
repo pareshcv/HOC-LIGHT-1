@@ -55,13 +55,14 @@ export interface ThemeConfig {
   categoryAdjustments?: ThemeCategoryAdjustments;
   canvas: ThemeCanvasConfig;
   surfaces: [ThemeSurfaceConfig, ThemeSurfaceConfig, ThemeSurfaceConfig, ThemeSurfaceConfig, ThemeSurfaceConfig];
+  popupSurfaces: [ThemeSurfaceConfig, ThemeSurfaceConfig, ThemeSurfaceConfig];
   colors: ThemeColorConfig;
   scopeOverrides: Partial<Record<ThemeScopeId, ThemeScopeOverride>>;
   semanticTokens?: ThemeSemanticTokens;
   presetLibrary?: Record<string, ThemePresetSnapshot>;
 }
 
-export type ThemePresetSnapshot = Pick<ThemeConfig, 'presetId' | 'name' | 'canvas' | 'surfaces' | 'colors' | 'semanticTokens'> & Pick<ThemeConfig, 'basePresetId'>;
+export type ThemePresetSnapshot = Pick<ThemeConfig, 'presetId' | 'name' | 'canvas' | 'surfaces' | 'popupSurfaces' | 'colors' | 'semanticTokens'> & Pick<ThemeConfig, 'basePresetId'>;
 
 type ThemeDefinition = {
   id: string; name: string; canvas: [string, string]; page: string;
@@ -207,7 +208,7 @@ function makePreset(d: ThemeDefinition): ThemeConfig {
   const secHover=darken(secBg,.08);
   const secText=ensureTextContrast(d.btnSecText||surfaces[1].textColor,secBg);
   const pageText=ensureTextContrast(ensureTextContrast(d.page,canvas.color),canvas.gradientTo);
-  return { version:3, presetId:d.id, name:d.name, semanticTokens:createThemeSemanticTokens(darkSurfaces, d.id === 'black-gold-master'), canvas, surfaces,
+  return { version:3, presetId:d.id, name:d.name, semanticTokens:createThemeSemanticTokens(darkSurfaces, d.id === 'black-gold-master'), canvas, surfaces, popupSurfaces:[{...surfaces[2]},{...surfaces[3]},{...surfaces[4]}],
     colors:{heading:pageText,body:pageText,pageText,muted:d.muted,link:d.accent,accent:d.accent,
       button:d.accent,buttonText:ensureTextContrast(d.accentText,d.accent),buttonHover:d.hover,
       buttonSecondary:secBg,buttonSecondaryText:secText,buttonSecondaryBorder:d.border,buttonSecondaryHover:secHover,
@@ -236,6 +237,10 @@ function colorEntries(theme:ThemeConfig):Array<[ThemeColorPath,string]> {
   theme.surfaces.forEach((surface,index)=>{
     entries.push(['surfaces.'+index+'.background',surface.background],['surfaces.'+index+'.textColor',surface.textColor],
       ['surfaces.'+index+'.ambienceColor',surface.ambienceColor],['surfaces.'+index+'.borderColor',surface.borderColor],['surfaces.'+index+'.shadowColor',surface.shadowColor]);
+  });
+  theme.popupSurfaces.forEach((surface,index)=>{
+    entries.push(['popupSurfaces.'+index+'.background',surface.background],['popupSurfaces.'+index+'.textColor',surface.textColor],
+      ['popupSurfaces.'+index+'.ambienceColor',surface.ambienceColor],['popupSurfaces.'+index+'.borderColor',surface.borderColor],['popupSurfaces.'+index+'.shadowColor',surface.shadowColor]);
   });
   return entries;
 }
@@ -278,6 +283,8 @@ function setThemeColorPath(theme:ThemeConfig,path:string,color:string):ThemeConf
   }
   const match=path.match(/^surfaces\.(\d+)\.(background|textColor|ambienceColor|borderColor|shadowColor)$/);
   if(match){const index=Number(match[1]),key=match[2] as keyof ThemeConfig['surfaces'][number];const surfaces=[...theme.surfaces] as ThemeConfig['surfaces'];surfaces[index]={...surfaces[index],[key]:color};return {...theme,surfaces};}
+  const popupMatch=path.match(/^popupSurfaces\.(\d+)\.(background|textColor|ambienceColor|borderColor|shadowColor)$/);
+  if(popupMatch){const index=Number(popupMatch[1]),key=popupMatch[2] as keyof ThemeSurfaceConfig;const popupSurfaces=[...theme.popupSurfaces] as ThemeConfig['popupSurfaces'];popupSurfaces[index]={...popupSurfaces[index],[key]:color};return {...theme,popupSurfaces};}
   return theme;
 }
 function ensureCategoryTextContrast(theme:ThemeConfig):ThemeConfig {
@@ -298,7 +305,8 @@ function ensureCategoryTextContrast(theme:ThemeConfig):ThemeConfig {
   c.inputText=choose(c.inputText,[c.input]);c.inputPlaceholder=choose(c.inputPlaceholder,[c.input]);c.tableText=choose(c.tableText,[c.table,c.tableAlt]);
   c.navigationText=choose(c.navigationText,[c.navigation]);c.navigationActiveText=choose(c.navigationActiveText,[c.navigationActive]);c.overlayText=choose(c.overlayText,[c.overlay]);
   const surfaces=theme.surfaces.map(surface=>({...surface,textColor:choose(surface.textColor,[surface.background])})) as ThemeConfig['surfaces'];
-  return {...theme,colors:c,surfaces};
+  const popupSurfaces=theme.popupSurfaces.map(surface=>({...surface,textColor:choose(surface.textColor,[surface.background])})) as ThemeConfig['popupSurfaces'];
+  return {...theme,colors:c,surfaces,popupSurfaces};
 }
 export function applyThemeCategoryColorAdjustment(theme:ThemeConfig,adjustments=theme.categoryAdjustments):ThemeConfig {
   if(theme.presetId.startsWith('custom-'))return theme;
@@ -360,7 +368,7 @@ function validSemanticTokens(value:any):boolean {
 function validTheme(value:any, checkScopes=true):value is ThemeConfig {
   if(!value||typeof value!=='object'||value.version!==3||typeof value.presetId!=='string'||value.presetId.length>80||typeof value.name!=='string'||!value.name.trim()||value.name.length>80)return false;
   if(!value.canvas||!['solid','gradient'].includes(value.canvas.mode)||!isHexColor(value.canvas.color)||!isHexColor(value.canvas.gradientTo)||!Number.isInteger(value.canvas.angle)||value.canvas.angle<0||value.canvas.angle>360||!AMBIENCES.includes(value.canvas.ambience)||!isHexColor(value.canvas.ambienceColor)||!Number.isFinite(value.canvas.ambienceOpacity)||value.canvas.ambienceOpacity<0||value.canvas.ambienceOpacity>.3)return false;
-  if(!Array.isArray(value.surfaces)||value.surfaces.length!==5||!value.surfaces.every(validSurface)||!value.colors||!COLOR_KEYS.every(k=>isHexColor(value.colors[k])))return false;
+  if(!Array.isArray(value.surfaces)||value.surfaces.length!==5||!value.surfaces.every(validSurface)||!Array.isArray(value.popupSurfaces)||value.popupSurfaces.length!==3||!value.popupSurfaces.every(validSurface)||!value.colors||!COLOR_KEYS.every(k=>isHexColor(value.colors[k])))return false;
   if(!value.scopeOverrides||typeof value.scopeOverrides!=='object'||!hasThemeAaContrast(value))return false;
   if(value.semanticTokens&&!validSemanticTokens(value.semanticTokens))return false;
   if(checkScopes)for(const override of Object.values(value.scopeOverrides) as ThemeScopeOverride[]){if(!override||typeof override.inherit!=='boolean')return false;if(override.inherit)continue;const resolved=applyThemeOverride(value,override);if(!hasThemeAaContrast(resolved))return false;}
@@ -384,7 +392,10 @@ export function resolveThemeScope(theme:ThemeConfig,scope?:ThemeScopeId,presetId
 function upgradeLegacy(value:any):ThemeConfig {
   const base=DEFAULT_THEME_CONFIG;
   if(value?.presetId&&!ALLOWED_PRESET_IDS.has(value.presetId))return base;
-  if(value?.version===3)return value;
+  if(value?.version===3){
+    const fallbackSurfaces=Array.isArray(value.surfaces)&&value.surfaces.length===5?value.surfaces:base.surfaces;
+    return {...value,popupSurfaces:Array.isArray(value.popupSurfaces)&&value.popupSurfaces.length===3?value.popupSurfaces:[fallbackSurfaces[2],fallbackSurfaces[3],fallbackSurfaces[4]]};
+  }
   if(!value||typeof value!=='object'||![1,2].includes(value.version))return base;
   const colors={...base.colors,...value.colors};
   colors.pageText=colors.body||colors.heading||base.colors.pageText;
@@ -397,7 +408,7 @@ function upgradeLegacy(value:any):ThemeConfig {
   colors.inputPlaceholder=colors.inputPlaceholder||colors.muted||base.colors.inputPlaceholder;colors.inputFocus=colors.inputFocus||colors.accent||base.colors.inputFocus;
   const canvas={...base.canvas,...value.canvas,ambienceColor:value.canvas?.ambienceColor||colors.accent,ambienceOpacity:value.canvas?.ambienceOpacity??.06};
   const surfaces=(Array.isArray(value.surfaces)?value.surfaces:base.surfaces).map((s:any,i:number)=>({...base.surfaces[i],...s,ambienceColor:s.ambienceColor||colors.accent,ambienceOpacity:s.ambienceOpacity??.04,shadowColor:s.shadowColor||'#0F172A',shadowOpacity:s.shadowOpacity??.10})) as ThemeConfig['surfaces'];
-  return {...base,...value,version:3,canvas,surfaces,colors,scopeOverrides:{}};
+  return {...base,...value,version:3,canvas,surfaces,popupSurfaces:(Array.isArray(value.popupSurfaces)?value.popupSurfaces:[surfaces[2],surfaces[3],surfaces[4]]).map((s:any,i:number)=>({...surfaces[i+2],...s,ambienceColor:s?.ambienceColor||colors.accent,ambienceOpacity:s?.ambienceOpacity??.04,shadowColor:s?.shadowColor||'#0F172A',shadowOpacity:s?.shadowOpacity??.10})) as ThemeConfig['popupSurfaces'],colors,scopeOverrides:{}};
 }
 export function normalizeThemeConfig(value:unknown):ThemeConfig {
   const source=value as any;
