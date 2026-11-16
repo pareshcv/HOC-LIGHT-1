@@ -59,6 +59,13 @@ function setColor(theme:ThemeConfig,role:string,value:string):ThemeConfig {
     next.surfaces=surfaces;
   } else if(role==='popup-background'){
     next.popupSurface={...next.popupSurface,background:value,textColor:readable(value),textMode:'auto'};
+  } else if(role==='popup-border'){
+    next.popupSurface={...next.popupSurface,borderColor:value,borderEnabled:true};
+  } else if(role.startsWith('popup-surface-border-')){
+    const index=Number(role.slice(20));
+    const popupSurfaces=[...next.popupSurfaces] as ThemeConfig['popupSurfaces'];
+    popupSurfaces[index]={...popupSurfaces[index],borderColor:value,borderEnabled:true};
+    next.popupSurfaces=popupSurfaces;
   } else if(role.startsWith('popup-surface-')){
     const index=Number(role.slice(14));
     const popupSurfaces=[...next.popupSurfaces] as ThemeConfig['popupSurfaces'];
@@ -372,11 +379,12 @@ export const ThemeController: React.FC = () => {
              <h4 className="text-xs font-black text-slate-800">Popup form surface</h4>
              <p className="text-[11px] text-slate-600">This translucent surface sits above the dimmed backdrop and has its own theme color.</p>
              <ColorControl label="Popup form background" value={draft.popupSurface.background} onChange={value=>{setDraft(current=>setColor(current,'popup-background',value));setDirty(true);setError('');}}/>
+             <ColorControl label="Popup outer border" value={draft.popupSurface.borderColor} onChange={value=>{setDraft(current=>setColor(current,'popup-border',value));setDirty(true);setError('');}}/>
            </div>
            <div className="mt-3 space-y-2 border-t border-slate-200 pt-3">
              <h4 className="text-xs font-black text-slate-800">Popup card surfaces</h4>
              <p className="text-[11px] text-slate-600">These three popup-only levels can be adjusted separately from the regular card surfaces.</p>
-             <div className="grid gap-2">{draft.popupSurfaces.map((surface,index)=><ColorControl key={index} label={'Popup card level '+(index+1)+' background'} value={surface.background} onChange={value=>{setDraft(current=>setColor(current,'popup-surface-'+index,value));setDirty(true);setError('');}}/>)}</div>
+             <div className="grid gap-2">{draft.popupSurfaces.map((surface,index)=><div key={index} className="grid gap-2"><ColorControl label={'Popup card level '+(index+1)+' background'} value={surface.background} onChange={value=>{setDraft(current=>setColor(current,'popup-surface-'+index,value));setDirty(true);setError('');}}/><ColorControl label={'Popup card level '+(index+1)+' border'} value={surface.borderColor} onChange={value=>{setDraft(current=>setColor(current,'popup-surface-border-'+index,value));setDirty(true);setError('');}}/></div>)}</div>
            </div>
           </div>
           {COLOR_TOKEN_GROUPS.map(group=><details key={group.title} open={group.title!=='Text colors (automatic contrast)'} className="border-b border-slate-200 py-2">
