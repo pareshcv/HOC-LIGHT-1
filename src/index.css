@@ -8810,3 +8810,23 @@ html[data-theme-preset] body #root [data-theme-crm-order-tabs] > button[aria-pre
   flex: 0 0 54px !important;
   padding-block: 4px !important;
 }
+
+
+/* A removed surface layer keeps its content and layout while its children promote. */
+[data-theme-surface-flattened="true"],
+[data-theme-surface-level="0"] {
+  --theme-surface-current: transparent !important;
+  --theme-surface-current-text: inherit !important;
+  --theme-surface-current-border: transparent !important;
+  --theme-surface-current-border-width: 0px !important;
+  --theme-surface-current-shadow: none !important;
+  --theme-surface-current-ambience: none !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  border-width: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  outline: 0 !important;
+  color: inherit !important;
+}
