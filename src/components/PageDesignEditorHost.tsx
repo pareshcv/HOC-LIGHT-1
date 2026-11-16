@@ -112,7 +112,7 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
     const observer = new MutationObserver(syncPage);
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-page-design-key'] });
     const onToggle = () => setIsOpen(value => !value);
-    const onEdit = () => { setSelected(null); setIsOpen(true); setIsEditing(true); setStatus('Edit mode is on. Tap an element on the visible page to edit it.'); };
+    const onEdit = () => { setSelected(null); setIsOpen(true); setLocatorOnly(true); setIsEditing(true); setStatus('Locator-only mode is on. Tap an element to copy its page and surface reference.'); };
     const onReturn = () => { setIsOpen(false); setIsEditing(false); };
     const onPageKey = (event: Event) => { const key = (event as CustomEvent<string>).detail; if (typeof key === 'string' && /^[a-z0-9-]{1,100}$/.test(key)) setPageKey(key); };
     const onReturnToStudio = () => { setIsOpen(false); setIsEditing(false); setSelected(null); };
@@ -329,7 +329,7 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
     const section = element.closest<HTMLElement>('[data-page-section], section, article');
     const surface = element.closest<HTMLElement>('[data-theme-surface-level], [data-theme-surface-id]') || element;
     const rect = element.getBoundingClientRect();
-    const label = element.dataset.themeComponentName || element.getAttribute('aria-label') || element.getAttribute('title') || element.innerText?.trim().replace(/\\s+/g, ' ').slice(0, 120) || element.tagName.toLowerCase();
+    const label = element.dataset.themeComponentName || element.getAttribute('aria-label') || element.getAttribute('title') || element.innerText?.trim().replace(/\s+/g, ' ').slice(0, 120) || element.tagName.toLowerCase();
     const sectionName = section?.dataset.pageSection || section?.querySelector<HTMLElement>('h1,h2,h3,h4')?.innerText?.trim() || section?.id || 'Not labelled';
     const elementId = element.dataset.themeComponentId || element.id || element.dataset.testid || selected?.selector || 'Not assigned';
     const sourceLevel = surface.dataset.themeSurfaceSourceLevel || surface.dataset.themeSurfaceLevel || 'not marked';
@@ -341,7 +341,7 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
     return [
       'THEME EDIT TARGET',
       'Page name: ' + (document.title || pageRoot.dataset.pageName || pageKey),
-      'Page key / ID: ' + (pageRoot.dataset.pageDesignKey || pageRoot.dataset.pageId || pageRoot.id || pageKey),
+      'Page key / ID: ' + (document.documentElement.dataset.pageDesignKey || pageRoot.dataset.pageId || pageRoot.id || pageKey),
       'Route: ' + pagePath,
       'Page section: ' + sectionName,
       'Theme: ' + themeKey + ' · ' + categoryKey,
@@ -359,7 +359,7 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
       'Current text color: ' + computed.color,
       'Current background color: ' + computed.backgroundColor,
       'Class names: ' + String(element.className || '').slice(0, 300)
-    ].join('\\n');
+    ].join('\n');
   }, [selectedElement, selected, pageKey, themeKey, categoryKey]);
 
   const copySelectedReference = async () => {
