@@ -1606,19 +1606,19 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   const isApprovalEvent = item.stage.includes('APPROVAL') || item.stage.includes('ADMIN');
                   const isJvEvent = item.stage === 'STOCK_JV_POSTED';
                   const isBillingEvent = item.stage === 'BILLING_COMPLETED' || item.stage === 'BILLING_PENDING';
+                  const isCancelledEvent = item.stage.includes('CANCEL') || item.stage.includes('REJECT');
                   
                   const dotColor = 
-                    isHoldEvent ? 'bg-rose-500 border-white' :
-                    isResumeEvent ? 'bg-emerald-500 border-white' :
+                    isCancelledEvent || isHoldEvent ? 'bg-rose-500 border-white' :
+                    isResumeEvent || isBillingEvent ? 'bg-emerald-500 border-white' :
                     isApprovalEvent ? 'bg-amber-500 border-white' :
                     isJvEvent ? 'bg-purple-500 border-white' :
-                    isBillingEvent ? 'bg-emerald-600 border-white' :
                     'bg-blue-600 border-white';
 
                   return (
                     <div key={item.id || idx} className="relative group">
                       {/* Circle Node */}
-                      <div className={`absolute -left-[27px] sm:-left-[31px] top-1 w-4 h-4 rounded-full border-2 ${dotColor} shadow-xs`} />
+                      <div data-order-history-stage-node="true" data-stage-tone={isCancelledEvent || isHoldEvent ? "cancelled" : isResumeEvent || isBillingEvent ? "complete" : isApprovalEvent ? "pending" : "normal"} className={`absolute -left-[27px] sm:-left-[31px] top-1 w-4 h-4 rounded-full border-2 ${dotColor} shadow-xs`} />
 
                       <div data-theme-surface-level="3" className="bg-slate-50 hover:bg-slate-100/80 p-2 sm:p-4 rounded-xl border border-slate-200 transition-all space-y-1.5 sm:space-y-2">
                         
