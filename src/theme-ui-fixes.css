@@ -1,6 +1,6 @@
 /* Shared dropdown affordance and CRM selection polish.
    These are UI rules driven by active theme tokens, not new theme presets. */
-#root select:not([multiple]) {
+html[data-theme-preset] body #root select:not([multiple]) {
   appearance: none !important;
   -webkit-appearance: none !important;
   background-image:
@@ -12,23 +12,23 @@
   padding-right: 1.8rem !important;
 }
 
-#root :is(div, label):has(> select:not([multiple])) {
+html[data-theme-preset] body #root :is(div, label):has(> select:not([multiple])) {
   background-color: var(--theme-input, #fff) !important;
   background-image: none !important;
   border-color: var(--theme-input-border, #cbd5e1) !important;
 }
-#root :is(div, label):has(> select:not([multiple])) > select:not(:disabled) {
+html[data-theme-preset] body #root :is(div, label):has(> select:not([multiple])) > select:not(:disabled) {
   background-color: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;
 }
-#root [data-theme-dropdown-shell="true"] {
+html[data-theme-preset] body #root [data-theme-dropdown-shell="true"] {
   background: var(--theme-input, #fff) !important;
   background-image: none !important;
   border-color: var(--theme-input-border, #cbd5e1) !important;
   box-shadow: none !important;
 }
-#root [data-theme-dropdown-shell="true"] > select:not(:disabled) {
+html[data-theme-preset] body #root [data-theme-dropdown-shell="true"] > select:not(:disabled) {
   background-color: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
