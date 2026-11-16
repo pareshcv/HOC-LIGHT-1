@@ -240,17 +240,17 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
     >
       {loginError && (
         <div data-theme-overlay="true" className="fixed inset-0 z-[70] flex items-center justify-center p-4" onClick={event => event.stopPropagation()}>
-          <div role="alertdialog" aria-modal="true" aria-labelledby="login-error-title" aria-describedby="login-error-description" data-theme-surface-level="2" className="w-full max-w-sm rounded-2xl p-5 shadow-2xl animate-in fade-in zoom-in-95">
+          <div role="alertdialog" aria-modal="true" aria-labelledby="login-error-title" aria-describedby="login-error-description" data-theme-surface-level="2" data-theme-login-error="true" className="w-full max-w-sm rounded-2xl p-5 shadow-2xl animate-in fade-in zoom-in-95">
             <div className="flex items-start gap-3">
-              <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-700">
+              <div data-theme-login-error-icon="true" className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full">
                 <AlertCircle className="h-5 w-5" />
               </div>
               <div className="min-w-0">
-                <h2 id="login-error-title" className="text-base font-extrabold text-slate-900">Login Failed</h2>
-                <p id="login-error-description" className="mt-1 text-sm font-semibold text-slate-700">{INVALID_LOGIN_MESSAGE}</p>
+                <h2 id="login-error-title" className="text-base font-extrabold">Login Failed</h2>
+                <p id="login-error-description" className="mt-1 text-sm font-semibold">{INVALID_LOGIN_MESSAGE}</p>
               </div>
             </div>
-            <button type="button" autoFocus onClick={() => setLoginError('')} className="mt-5 w-full rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2">OK</button>
+            <button type="button" autoFocus onClick={() => setLoginError('')} data-theme-button="primary" className="mt-5 w-full rounded-xl px-4 py-2.5 text-sm font-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--theme-accent)] focus-visible:ring-offset-2">OK</button>
           </div>
         </div>
       )}
