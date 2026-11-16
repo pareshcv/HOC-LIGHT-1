@@ -534,7 +534,7 @@ html[data-theme-preset] body #root :is(
   [data-theme-overlay="true"],
   .fixed.inset-0:has(> div[class*="rounded-"])
 ) {
-  background-color: color-mix(in srgb, var(--theme-navigation, #102344) 82%, transparent) !important;
+  background-color: color-mix(in srgb, var(--theme-overlay, #102344) 82%, transparent) !important;
   -webkit-backdrop-filter: blur(9px) brightness(.62) saturate(.82) !important;
   backdrop-filter: blur(9px) brightness(.62) saturate(.82) !important;
 }
@@ -542,11 +542,11 @@ html[data-theme-preset] body #root :is(
   [data-theme-overlay="true"] > div,
   .fixed.inset-0:has(> div[class*="rounded-"]) > div[class*="rounded-"]
 ) {
-  background-color: color-mix(in srgb, var(--theme-navigation, #102344) 84%, transparent) !important;
+  background-color: color-mix(in srgb, var(--theme-overlay, #102344) 84%, transparent) !important;
   background-image: var(--theme-surface-ambience-2, none) !important;
   -webkit-backdrop-filter: blur(14px) brightness(.78) saturate(1.08) !important;
   backdrop-filter: blur(14px) brightness(.78) saturate(1.08) !important;
-  color: var(--theme-navigation-text, #fff) !important;
+  color: var(--theme-overlay-text, #fff) !important;
   border: 2px solid var(--theme-surface-border-2, #b8c7d5) !important;
   outline: 1px solid color-mix(in srgb, var(--theme-surface-border-2, #b8c7d5) 70%, transparent);
   outline-offset: -5px;
@@ -556,16 +556,16 @@ html[data-theme-preset] body #root :is(
   [data-theme-overlay="true"] > div,
   .fixed.inset-0:has(> div[class*="rounded-"]) > div[class*="rounded-"]
 ) :is([data-theme-navigation], header, [class*="bg-white"], [class*="bg-slate-50"], [class*="bg-slate-100"]) {
-  background: var(--theme-navigation, #102344) !important;
-  color: var(--theme-navigation-text, #fff) !important;
+  background: var(--theme-overlay, #102344) !important;
+  color: var(--theme-overlay-text, #fff) !important;
   border-color: var(--theme-surface-border-2, #b8c7d5) !important;
 }
 html[data-theme-preset] body #root :is(
   [data-theme-overlay="true"] > div,
   .fixed.inset-0:has(> div[class*="rounded-"]) > div[class*="rounded-"]
 ) :is(h1, h2, h3, h4, p, label, strong, small, legend, .text-slate-950, .text-slate-900, .text-slate-800, .text-slate-700, .text-slate-600, .text-slate-500, .text-slate-400) {
-  color: var(--theme-navigation-text, #fff) !important;
-  -webkit-text-fill-color: var(--theme-navigation-text, #fff) !important;
+  color: var(--theme-overlay-text, #fff) !important;
+  -webkit-text-fill-color: var(--theme-overlay-text, #fff) !important;
 }
 html[data-theme-preset] body #root :is(
   [data-theme-overlay="true"] > div,
