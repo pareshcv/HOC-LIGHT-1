@@ -228,6 +228,13 @@ export const ThemeController: React.FC = () => {
     const theme=themeFromId(id);if(!theme)return;
     setSelectedId(id);setDraft(cloneTheme(theme));setCustomizing(false);setCategoryEditing(false);setDirty(false);setError('');setMessage('Preset loaded. Select Apply to use it.');
   };
+  const changeScope=(nextScope:'global'|ThemeScopeId)=>{
+    setScope(nextScope);
+    if(customizing)return;
+    const selectedTheme=themeFromId(selectedId)||activeTheme;
+    const nextTheme=nextScope==='global'?selectedTheme:resolveThemeScope(selectedTheme,nextScope);
+    setDraft(cloneTheme(nextTheme));setDirty(false);setError('');setMessage(nextScope==='global'?'Editing the global theme preview.':'Loaded the saved theme for this dashboard scope.');
+  };
   const persist=async(theme:ThemeConfig,customId?:string)=>{
     if(!isValidThemeConfig(theme)){setError('Some colors do not meet the required readable contrast. Adjust the background or card colors and try again.');return false;}
     setSaving(true);setError('');setMessage('');
@@ -261,9 +268,10 @@ export const ThemeController: React.FC = () => {
     if(!Object.keys(delta).length){setMessage('No category color changes to apply.');return;}
     const categoryAdjustments={...(activeTheme.categoryAdjustments||{}),[categoryId]:mergeThemeCategoryColorAdjustment(previous,delta)};
     const payload:ThemeConfig={
-      ...activeTheme,...cloneTheme(source),categoryAdjustments,
-      surfaceVisibility:activeTheme.surfaceVisibility,
-      presetLibrary:activeTheme.presetLibrary||{},scopeOverrides:activeTheme.scopeOverrides
+      ...activeTheme,
+      categoryAdjustments,
+      presetLibrary:activeTheme.presetLibrary||{},
+      scopeOverrides:activeTheme.scopeOverrides
     };
     setSaving(true);setError('');setMessage('');
     try{
@@ -387,7 +395,7 @@ export const ThemeController: React.FC = () => {
         {!customizing&&<button type="button" disabled={saving} onClick={()=>persist(draft)} className="theme-button inline-flex min-h-10 items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold disabled:opacity-50"><Check className="h-4 w-4"/>Apply Theme</button>}
         {isCustomSelected&&!customizing&&<button type="button" disabled={saving} onClick={deleteCustom} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-bold text-red-700 disabled:opacity-50"><Trash2 className="h-4 w-4"/>Delete Custom Theme</button>}
         {!categoryEditing&&<label className="ml-auto text-xs font-semibold text-slate-600">Apply scope
-          <select value={scope} onChange={event=>setScope(event.target.value as 'global'|ThemeScopeId)} className="ml-2 min-h-10 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900"><option value="global">Global</option>{THEME_SCOPES.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select>
+          <select value={scope} onChange={event=>changeScope(event.target.value as 'global'|ThemeScopeId)} className="ml-2 min-h-10 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900"><option value="global">Global</option>{THEME_SCOPES.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select>
         </label>}
       </div>
       <p aria-live="polite" className={error?'text-xs font-semibold text-red-700':'text-xs text-slate-600'}>{error||message||'Choose a category and preset, or create a custom theme. Built-in presets cannot be edited or deleted.'}</p>
