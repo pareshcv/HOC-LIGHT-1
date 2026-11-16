@@ -910,7 +910,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                   {clientType === 'existing' ? (
                     <div className="space-y-2 lg:col-span-2 lg:col-start-1">
                       {selectedCustomer && !isSelectingCustomer ? (
-                        <div className="p-3 bg-amber-50/70 border border-amber-300 rounded-2xl flex items-center justify-between gap-3 shadow-2xs">
+                        <div data-theme-popup-card-level="1" className="p-3 bg-amber-50/70 border border-amber-300 rounded-2xl flex items-center justify-between gap-3 shadow-2xs">
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5">
                               <Store className="w-4 h-4 text-amber-700 shrink-0" />
@@ -936,7 +936,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                           </button>
                         </div>
                       ) : (
-                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
+                        <div data-theme-popup-card-level="1" className="p-3 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
                           <div className="flex items-center justify-between">
                             <label className="text-xs font-bold text-slate-800">
                               Search & Select Customer ({customerList.length})
@@ -996,7 +996,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                       )}
                     </div>
                   ) : (
-                    <div data-theme-walkin-client className="p-2 sm:p-2.5 bg-amber-50/60 border border-amber-200 rounded-xl space-y-1.5 lg:col-span-2 lg:col-start-1">
+                    <div data-theme-walkin-client data-theme-popup-card-level="1" className="p-2 sm:p-2.5 bg-amber-50/60 border border-amber-200 rounded-xl space-y-1.5 lg:col-span-2 lg:col-start-1">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-2 gap-y-1.5 text-xs">
                         <div>
                           <label className="block font-bold text-slate-700 mb-1">
@@ -1101,12 +1101,12 @@ export const CustomOrderFloatingModal: React.FC = () => {
                 </div>
 
                 {/* Rows List */}
-                <div data-theme-order-lines className="relative space-y-2 lg:space-y-0 lg:rounded-xl lg:border lg:border-slate-200 lg:bg-slate-50 lg:divide-y lg:divide-slate-200 lg:overflow-visible">
+                <div data-theme-order-lines data-theme-popup-card-level="1" className="relative space-y-2 rounded-xl border border-slate-200 bg-slate-50 divide-y divide-slate-200 overflow-visible lg:space-y-0">
                   {orderRows.map((row, idx) => (
                     <div 
                       key={row.id}
-                      data-theme-order-item-row
-                      className="p-1.5 sm:p-1.5 bg-slate-50 hover:bg-amber-50/30 border border-slate-200 hover:border-amber-300 rounded-xl flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 transition-all shadow-2xs lg:bg-transparent lg:hover:bg-transparent lg:border-0 lg:hover:border-transparent lg:rounded-none lg:shadow-none"
+                      data-theme-order-item-row data-theme-popup-card-level="2"
+                      className="p-1.5 sm:p-1.5 bg-slate-50 hover:bg-amber-50/30 border border-slate-200 hover:border-amber-300 rounded-xl flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 transition-all shadow-2xs"
                     >
                       {/* First row: item number, supply type, and delete action */}
                       <div className="grid grid-cols-[1.5rem_minmax(0,1fr)_2.5rem] items-center gap-1.5 sm:contents">
