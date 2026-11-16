@@ -76,6 +76,10 @@ function lightenLiquidGlassTheme(theme: ThemeConfig): ThemeConfig {
         shadowOpacity: surface.shadowOpacity * 0.55,
       };
     }) as ThemeConfig['surfaces'],
+    popupSurface: (() => {
+      const background = lighten(theme.popupSurface.background);
+      return {...theme.popupSurface,background,textColor:ensureTextContrast(theme.popupSurface.textColor,background),ambienceColor:lighten(theme.popupSurface.ambienceColor),borderColor:lighten(theme.popupSurface.borderColor,0.22),shadowColor:lighten(theme.popupSurface.shadowColor),shadowOpacity:theme.popupSurface.shadowOpacity*0.55};
+    })(),
     popupSurfaces: theme.popupSurfaces.map(surface => {
       const background = lighten(surface.background);
       return {
@@ -266,6 +270,14 @@ export function cssThemeValues(theme: ThemeConfig): Record<string, string> {
     values[`--theme-surface-shadow-${depth}`] = shadowFor(surface);
     values[`--theme-surface-ambience-${depth}`] = surface.ambience === 'none' ? 'none' : `radial-gradient(ellipse at top left, ${rgba(surface.ambienceColor, surface.ambienceOpacity)}, transparent 65%)`;
   });
+  const popupBackground = theme.popupSurface.ambience === 'glow'
+    ? `color-mix(in srgb, ${theme.popupSurface.background} ${100 - Math.round(theme.popupSurface.ambienceOpacity * 100)}%, ${theme.popupSurface.ambienceColor})`
+    : theme.popupSurface.background;
+  values['--theme-popup-background'] = popupBackground;
+  values['--theme-popup-text'] = surfaceTextColor(theme.popupSurface);
+  values['--theme-popup-border'] = theme.popupSurface.borderEnabled ? theme.popupSurface.borderColor : 'transparent';
+  values['--theme-popup-shadow'] = shadowFor(theme.popupSurface);
+  values['--theme-popup-ambience'] = theme.popupSurface.ambience === 'none' ? 'none' : `radial-gradient(ellipse at top left, ${rgba(theme.popupSurface.ambienceColor, theme.popupSurface.ambienceOpacity)}, transparent 65%)`;
   theme.popupSurfaces.forEach((surface, index) => {
     const depth = index + 1;
     const background = surface.ambience === 'glow'
