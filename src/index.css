@@ -8830,3 +8830,14 @@ html[data-theme-preset] body #root [data-theme-crm-order-tabs] > button[aria-pre
   outline: 0 !important;
   color: inherit !important;
 }
+
+/* Theme Editor location picker highlight. */
+[data-theme-editor-inspect-hover="true"] {
+  outline: 2px dashed #2563eb !important;
+  outline-offset: 2px !important;
+  cursor: crosshair !important;
+}
+[data-theme-editor-inspected="true"] {
+  outline: 3px solid #f59e0b !important;
+  outline-offset: 3px !important;
+}
