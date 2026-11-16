@@ -16,8 +16,7 @@ const readable = (background:string) => ensureTextContrast(readableTextColor(bac
 function withAutomaticText(theme:ThemeConfig):ThemeConfig {
   const canvas=theme.canvas.color;
   const colors={...theme.colors};
-  const pageText=readable(canvas);
-  colors.heading=pageText;colors.body=pageText;colors.pageText=pageText;colors.muted=pageText;
+  colors.heading=ensureTextContrast(colors.heading,canvas);colors.body=ensureTextContrast(colors.body,canvas);colors.pageText=ensureTextContrast(colors.pageText,canvas);colors.muted=ensureTextContrast(colors.muted,canvas);
   colors.link=ensureTextContrast(colors.link,canvas);colors.accent=ensureTextContrast(colors.accent,canvas);
   const buttonPairs:Array<[keyof typeof colors,keyof typeof colors,keyof typeof colors]>=[
     ['button','buttonText','buttonHover'],['buttonSecondary','buttonSecondaryText','buttonSecondaryHover'],
@@ -26,13 +25,13 @@ function withAutomaticText(theme:ThemeConfig):ThemeConfig {
     ['buttonSuccess','buttonSuccessText','buttonSuccessHover'],['buttonWarning','buttonWarningText','buttonWarningHover'],
     ['buttonDanger','buttonDangerText','buttonDangerHover'],['buttonInfo','buttonInfoText','buttonInfoHover']
   ];
-  for(const [background,text,hover] of buttonPairs){colors[text]=readable(colors[background]);if(hover)colors[hover]=colors[hover];}
-  colors.inputText=readable(colors.input);colors.inputPlaceholder=readable(colors.input);
-  colors.tableText=readable(colors.table);
-  colors.navigationText=readable(colors.navigation);
-  colors.navigationActiveText=readable(colors.navigationActive);
-  colors.overlayText=readable(colors.overlay);
-  const surfaces=theme.surfaces.map(surface=>({...surface,textColor:readable(surface.background),textMode:'auto' as const})) as ThemeConfig['surfaces'];
+  for(const [background,text,hover] of buttonPairs){colors[text]=ensureTextContrast(colors[text],colors[background]);if(hover)colors[text]=ensureTextContrast(colors[text],colors[hover]);}
+  colors.inputText=ensureTextContrast(colors.inputText,colors.input);colors.inputPlaceholder=ensureTextContrast(colors.inputPlaceholder,colors.input);
+  colors.tableText=ensureTextContrast(colors.tableText,colors.table);
+  colors.navigationText=ensureTextContrast(colors.navigationText,colors.navigation);
+  colors.navigationActiveText=ensureTextContrast(colors.navigationActiveText,colors.navigationActive);
+  colors.overlayText=ensureTextContrast(colors.overlayText,colors.overlay);
+  const surfaces=theme.surfaces.map(surface=>({...surface,textColor:ensureTextContrast(surface.textColor,surface.background)})) as ThemeConfig['surfaces'];
   return {...theme,surfaces,colors};
 }
 
@@ -53,17 +52,13 @@ function setColor(theme:ThemeConfig,role:string,value:string):ThemeConfig {
   } else if(role.startsWith('surface-')){
     const index=Number(role.slice(8));
     const surfaces=[...next.surfaces] as ThemeConfig['surfaces'];
-    surfaces[index]={...surfaces[index],background:value,textColor:readable(value),textMode:'auto'};
+    surfaces[index]={...surfaces[index],background:value,textColor:ensureTextContrast(surfaces[index].textColor,value)};
     next.surfaces=surfaces;
   }
   return withAutomaticText(next);
 }
 
-const AUTO_TEXT_KEYS = new Set<keyof ThemeConfig['colors']>([
-  'heading','body','pageText','muted','buttonText','buttonSecondaryText','buttonMenuText','buttonSignInText',
-  'buttonLogoutText','buttonDeleteText','buttonSuccessText','buttonWarningText','buttonDangerText','buttonInfoText',
-  'inputText','inputPlaceholder','tableText','navigationText','navigationActiveText','overlayText'
-]);
+const AUTO_TEXT_KEYS = new Set<keyof ThemeConfig['colors']>();
 const COLOR_TOKEN_GROUPS:Array<{title:string;items:Array<[keyof ThemeConfig['colors'],string]>}> = [
   {title:'Buttons and actions',items:[
     ['accent','Accent'],['button','Primary button'],['buttonHover','Primary button hover'],
@@ -174,7 +169,7 @@ const ColorControl:React.FC<{label:string;value:string;onChange:(value:string)=>
   </>;
 };
 function snapshot(theme:ThemeConfig):ThemePresetSnapshot {
-  return {presetId:theme.presetId,name:theme.name,basePresetId:theme.basePresetId,canvas:theme.canvas,surfaces:theme.surfaces,colors:theme.colors,semanticTokens:theme.semanticTokens};
+  return {presetId:theme.presetId,name:theme.name,basePresetId:theme.basePresetId,canvas:theme.canvas,surfaces:theme.surfaces,surfaceVisibility:theme.surfaceVisibility,colors:theme.colors,semanticTokens:theme.semanticTokens};
 }
 
 export const ThemeController: React.FC = () => {
@@ -239,14 +234,17 @@ export const ThemeController: React.FC = () => {
     try{
       const library=theme.presetLibrary||activeTheme.presetLibrary||{};
       const preset=presetById(theme.presetId);
-      const selected=preset?{...cloneTheme(preset),categoryAdjustments:theme.categoryAdjustments||activeTheme.categoryAdjustments||{}}:theme;
+      const selected=preset?{...cloneTheme(preset),categoryAdjustments:theme.categoryAdjustments||activeTheme.categoryAdjustments||{},surfaceVisibility:theme.surfaceVisibility,presetLibrary:library}:theme;
+      const scopeOverrides={...activeTheme.scopeOverrides};
+      if(scope==='global')Object.keys(scopeOverrides).forEach(key=>delete scopeOverrides[key as ThemeScopeId]);
+      else scopeOverrides[scope]={inherit:false,presetId:theme.presetId,canvas:theme.canvas,surfaces:theme.surfaces,surfaceVisibility:theme.surfaceVisibility,colors:theme.colors};
       const payload:ThemeConfig=scope==='global'
-        ? {...selected,presetLibrary:library,scopeOverrides:{}}
-        : {...activeTheme,presetLibrary:library,scopeOverrides:{...activeTheme.scopeOverrides,[scope]:{inherit:false,presetId:theme.presetId}}};
+        ? {...selected,presetLibrary:library,surfaceVisibility:theme.surfaceVisibility,scopeOverrides:{}}
+        : {...activeTheme,presetLibrary:library,scopeOverrides,surfaceVisibility:activeTheme.surfaceVisibility};
       if(scope==='global')clearDashboardPresets();
       const result=await updateSettings({themeConfig:payload});
       const saved=normalizeThemeConfig(result.themeConfig||payload);
-      setDraft(cloneTheme(scope==='global'?saved:(theme.presetLibrary?.[theme.presetId]?theme:saved)));
+      setDraft(cloneTheme(scope==='global'?saved:resolveThemeScope(saved,scope)));
       setDirty(false);clearPreview();
       if(customId){setSelectedId(customId);setCustomizing(false);setMessage('Custom theme saved and applied.');}
       else setMessage(scope==='global'?'Theme applied across the website and dashboards.':'Theme applied to the selected dashboard scope.');
@@ -264,6 +262,7 @@ export const ThemeController: React.FC = () => {
     const categoryAdjustments={...(activeTheme.categoryAdjustments||{}),[categoryId]:mergeThemeCategoryColorAdjustment(previous,delta)};
     const payload:ThemeConfig={
       ...activeTheme,...cloneTheme(source),categoryAdjustments,
+      surfaceVisibility:activeTheme.surfaceVisibility,
       presetLibrary:activeTheme.presetLibrary||{},scopeOverrides:activeTheme.scopeOverrides
     };
     setSaving(true);setError('');setMessage('');
@@ -358,7 +357,11 @@ export const ThemeController: React.FC = () => {
           </div>
           <div className="min-w-0 space-y-2 border-b border-slate-200 py-2">
             <h4 className="text-xs font-black text-slate-800">Five card and panel surfaces</h4>
-            <div className="grid gap-2">{draft.surfaces.map((surface,index)=><ColorControl key={index} label={'Surface '+(index+1)+' background'} value={surface.background} onChange={value=>{setDraft(current=>setColor(current,'surface-'+index,value));setDirty(true);setError('');}}/>)}</div>
+            <p className="text-xs text-slate-600">Hide a surface to remove only that layer. Its content stays in place and deeper cards move up one level.</p>
+            <div className="grid gap-2">{draft.surfaces.map((surface,index)=><div key={index} className="grid min-w-0 gap-2 rounded-lg border border-slate-200 bg-white p-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+              <ColorControl label={'Surface '+(index+1)+' background'} value={surface.background} onChange={value=>{setDraft(current=>setColor(current,'surface-'+index,value));setDirty(true);setError('');}}/>
+              <label className="inline-flex min-h-10 items-center gap-2 rounded-md border border-slate-200 px-3 text-xs font-semibold text-slate-700"><input type="checkbox" checked={draft.surfaceVisibility[index]} onChange={event=>{setDraft(current=>({...current,surfaceVisibility:current.surfaceVisibility.map((visible,level)=>level===index?event.target.checked:visible) as ThemeConfig['surfaceVisibility']}));setDirty(true);setError('');}}/>Keep surface {index+1}</label>
+            </div>)}</div>
           </div>
           {COLOR_TOKEN_GROUPS.map(group=><details key={group.title} open={group.title!=='Text colors (automatic contrast)'} className="border-b border-slate-200 py-2">
             <summary className="cursor-pointer text-xs font-black text-slate-800">{group.title}</summary>
