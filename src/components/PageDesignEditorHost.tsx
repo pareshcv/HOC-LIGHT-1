@@ -4,13 +4,13 @@ import { useCatalogue } from '../context/CatalogueContext';
 import { useThemeController } from '../theme/ThemeProvider';
 
 type ScopeType = 'page' | 'theme' | 'category';
-type StyleKey = 'color' | 'background-color' | 'font-size' | 'font-family' | 'font-weight' | 'border-radius' | 'width' | 'height' | 'padding' | 'margin' | 'text-align';
-type DesignPatch = { selector: string; styles: Partial<Record<StyleKey, string>>; text?: string; hidden?: boolean };
+type StyleKey = 'color' | 'background-color' | 'background-image' | 'border-color' | 'border-width' | 'box-shadow' | 'font-size' | 'font-family' | 'font-weight' | 'border-radius' | 'width' | 'height' | 'padding' | 'margin' | 'text-align';
+type DesignPatch = { selector: string; styles: Partial<Record<StyleKey, string>>; text?: string; hidden?: boolean; surfaceRemoved?: boolean };
 type DesignDocument = { version: 1; patches: DesignPatch[] };
 type Revision = { id: string; revision: number; action: string; name?: string; createdAt: string; changedBy?: string };
 
 const EMPTY: DesignDocument = { version: 1, patches: [] };
-const STYLE_KEYS: StyleKey[] = ['color', 'background-color', 'font-size', 'font-family', 'font-weight', 'border-radius', 'width', 'height', 'padding', 'margin', 'text-align'];
+const STYLE_KEYS: StyleKey[] = ['color', 'background-color', 'background-image', 'border-color', 'border-width', 'box-shadow', 'font-size', 'font-family', 'font-weight', 'border-radius', 'width', 'height', 'padding', 'margin', 'text-align'];
 
 function categoryForTheme(presetId: string, basePresetId?: string) {
   const id = basePresetId || presetId;
@@ -170,6 +170,21 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
           active.add(key);
         } else {
           restoreStyle(element, key);
+        }
+      }
+      if (patch.surfaceRemoved) {
+        const surfaceStyles: Partial<Record<StyleKey, string>> = {
+          'background-color': 'transparent',
+          'background-image': 'none',
+          'border-color': 'transparent',
+          'border-width': '0px',
+          'box-shadow': 'none'
+        };
+        for (const [key, value] of Object.entries(surfaceStyles)) {
+          if (!STYLE_KEYS.includes(key as StyleKey) || typeof value !== 'string') continue;
+          rememberStyle(element, key);
+          element.style.setProperty(key, value, 'important');
+          active.add(key);
         }
       }
       if (patch.hidden) {
@@ -510,7 +525,10 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
                   <label className="text-[10px] font-semibold">Margin<input value={activePatch?.styles?.margin || ''} onChange={event => updateStyle('margin',event.target.value)} className="mt-1 min-h-8 w-full rounded-lg border bg-white px-2 text-xs text-slate-900" /></label>
                   <label className="text-[10px] font-semibold">Alignment<select value={activePatch?.styles?.['text-align'] || ''} onChange={event => updateStyle('text-align',event.target.value)} className="mt-1 min-h-8 w-full rounded-lg border bg-white px-1 text-[10px] text-slate-900"><option value="">Default</option><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
                 </div></details>
-                <button type="button" onClick={() => updateSelected(patch => ({...patch, hidden: !patch.hidden}))} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-rose-300 px-2 text-[10px] font-bold text-rose-700">{activePatch?.hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}{activePatch?.hidden ? 'Restore element' : 'Delete element (restorable)'}</button>
+                <div className="flex flex-wrap gap-1.5">
+                  <button type="button" onClick={() => updateSelected(patch => ({...patch, hidden: !patch.hidden}))} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-rose-300 px-2 text-[10px] font-bold text-rose-700">{activePatch?.hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}{activePatch?.hidden ? 'Restore element' : 'Delete element (restorable)'}</button>
+                  <button type="button" aria-pressed={Boolean(activePatch?.surfaceRemoved)} onClick={() => { updateSelected(patch => ({...patch, surfaceRemoved: !patch.surfaceRemoved})); setStatus(activePatch?.surfaceRemoved ? 'Surface restored. Its child elements remain in place.' : 'Parent surface removed. Its contents and child cards remain visible.'); }} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-blue-300 px-2 text-[10px] font-bold text-blue-800">{activePatch?.surfaceRemoved ? <Eye className="h-3.5 w-3.5" /> : <Paintbrush className="h-3.5 w-3.5" />}{activePatch?.surfaceRemoved ? 'Restore surface' : 'Remove surface only · keep contents'}</button>
+                </div>
               </> : <div className="rounded-lg border border-dashed border-slate-300 p-2 text-xs"><p className="font-semibold">Page stays scrollable.</p><p className="mt-1 text-[10px] opacity-75">{isEditing ? 'Tap any page element to select it.' : 'Tap Select, then choose an element.'}</p></div>}
               <details className="rounded-lg border border-slate-200 px-2 py-1"><summary className="cursor-pointer text-[10px] font-bold">History · {revisions.length}</summary><div className="mt-2 space-y-1.5"><select value={selectedRevision} onChange={event => setSelectedRevision(event.target.value)} className="min-h-8 w-full rounded-lg border bg-white px-2 text-[10px] text-slate-900"><option value="">Choose saved version</option>{revisions.map(item => <option key={item.id} value={item.id}>{item.name || `v${item.revision} · ${item.action}`} · {new Date(item.createdAt).toLocaleString()}</option>)}</select><button type="button" disabled={!selectedRevision || saving} onClick={handleRestore} className="min-h-8 rounded-lg border px-2 text-[10px] disabled:opacity-50"><RotateCcw className="mr-1 inline h-3 w-3" />Restore as draft</button></div></details>
               {status && <p role="status" className="rounded bg-slate-100 p-1.5 text-[10px] text-slate-700">{status}</p>}
