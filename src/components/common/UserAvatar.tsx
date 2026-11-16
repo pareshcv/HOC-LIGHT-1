@@ -79,6 +79,8 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
   return (
     <div 
       onClick={isClickable ? handleClick : undefined}
+      data-user-avatar-frame="true"
+      data-avatar-status={status || undefined}
       className={`relative inline-flex shrink-0 ${isClickable ? 'cursor-pointer hover:opacity-90 active:scale-95 transition-transform' : ''} ${className}`}
     >
       {hasValidSrc && !imgError ? (
