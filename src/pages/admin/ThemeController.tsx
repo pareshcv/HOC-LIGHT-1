@@ -33,8 +33,9 @@ function withAutomaticText(theme:ThemeConfig):ThemeConfig {
   colors.navigationActiveText=readable(colors.navigationActive);
   colors.overlayText=readable(colors.overlay);
   const surfaces=theme.surfaces.map(surface=>({...surface,textColor:readable(surface.background),textMode:'auto' as const})) as ThemeConfig['surfaces'];
+  const popupSurface={...theme.popupSurface,textColor:readable(theme.popupSurface.background),textMode:'auto' as const};
   const popupSurfaces=theme.popupSurfaces.map(surface=>({...surface,textColor:readable(surface.background),textMode:'auto' as const})) as ThemeConfig['popupSurfaces'];
-  return {...theme,surfaces,popupSurfaces,colors};
+  return {...theme,surfaces,popupSurface,popupSurfaces,colors};
 }
 
 function setColor(theme:ThemeConfig,role:string,value:string):ThemeConfig {
@@ -56,6 +57,8 @@ function setColor(theme:ThemeConfig,role:string,value:string):ThemeConfig {
     const surfaces=[...next.surfaces] as ThemeConfig['surfaces'];
     surfaces[index]={...surfaces[index],background:value,textColor:readable(value),textMode:'auto'};
     next.surfaces=surfaces;
+  } else if(role==='popup-background'){
+    next.popupSurface={...next.popupSurface,background:value,textColor:readable(value),textMode:'auto'};
   } else if(role.startsWith('popup-surface-')){
     const index=Number(role.slice(14));
     const popupSurfaces=[...next.popupSurfaces] as ThemeConfig['popupSurfaces'];
@@ -180,7 +183,7 @@ const ColorControl:React.FC<{label:string;value:string;onChange:(value:string)=>
   </>;
 };
 function snapshot(theme:ThemeConfig):ThemePresetSnapshot {
-  return {presetId:theme.presetId,name:theme.name,basePresetId:theme.basePresetId,canvas:theme.canvas,surfaces:theme.surfaces,popupSurfaces:theme.popupSurfaces,colors:theme.colors,semanticTokens:theme.semanticTokens};
+  return {presetId:theme.presetId,name:theme.name,basePresetId:theme.basePresetId,canvas:theme.canvas,surfaces:theme.surfaces,popupSurface:theme.popupSurface,popupSurfaces:theme.popupSurfaces,colors:theme.colors,semanticTokens:theme.semanticTokens};
 }
 
 export const ThemeController: React.FC = () => {
@@ -366,6 +369,11 @@ export const ThemeController: React.FC = () => {
             <h4 className="text-xs font-black text-slate-800">Five card and panel surfaces</h4>
             <div className="grid gap-2">{draft.surfaces.map((surface,index)=><ColorControl key={index} label={'Surface '+(index+1)+' background'} value={surface.background} onChange={value=>{setDraft(current=>setColor(current,'surface-'+index,value));setDirty(true);setError('');}}/>)}</div>
            <div className="mt-3 space-y-2 border-t border-slate-200 pt-3">
+             <h4 className="text-xs font-black text-slate-800">Popup form surface</h4>
+             <p className="text-[11px] text-slate-600">This translucent surface sits above the dimmed backdrop and has its own theme color.</p>
+             <ColorControl label="Popup form background" value={draft.popupSurface.background} onChange={value=>{setDraft(current=>setColor(current,'popup-background',value));setDirty(true);setError('');}}/>
+           </div>
+           <div className="mt-3 space-y-2 border-t border-slate-200 pt-3">
              <h4 className="text-xs font-black text-slate-800">Popup card surfaces</h4>
              <p className="text-[11px] text-slate-600">These three popup-only levels can be adjusted separately from the regular card surfaces.</p>
              <div className="grid gap-2">{draft.popupSurfaces.map((surface,index)=><ColorControl key={index} label={'Popup card level '+(index+1)+' background'} value={surface.background} onChange={value=>{setDraft(current=>setColor(current,'popup-surface-'+index,value));setDirty(true);setError('');}}/>)}</div>
@@ -379,9 +387,11 @@ export const ThemeController: React.FC = () => {
         <div className="min-w-0 space-y-2 border-t border-slate-200 py-3">
           <div className="text-xs font-bold text-slate-700">Popup and nested-card preview</div>
           <div className="mt-2 rounded-xl border p-3" style={{background:draft.colors.overlay,color:readable(draft.colors.overlay),borderColor:draft.surfaces[1].borderColor}}>
+            <div className="rounded-lg border p-3" style={{background:draft.popupSurface.background,color:draft.popupSurface.textColor,borderColor:draft.popupSurface.borderColor}}>
             <div className="mb-2 text-xs font-black">Popup form background</div>
             <div className="grid gap-2 sm:grid-cols-3">
               {draft.popupSurfaces.map((surface,index)=><div key={index} data-theme-popup-card-level={index+1} className="rounded-lg border p-3 text-xs" style={{background:surface.background,color:surface.textColor,borderColor:surface.borderColor}}><strong>Popup card level {index+1}</strong><div className="mt-1">Automatic readable text</div></div>)}
+            </div>
             </div>
           </div>
           
