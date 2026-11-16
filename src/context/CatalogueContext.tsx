@@ -628,7 +628,7 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
       if (!response.ok) {
         throw new Error(result.message || result.error || `Settings save failed (HTTP ${response.status}).`);
       }
-      const savedSettings = result && typeof result === 'object' ? result as WebsiteSettings : { ...settings, ...newSettings };
+      const savedSettings: WebsiteSettings = { ...settings, ...newSettings, ...(result && typeof result === 'object' ? result as Partial<WebsiteSettings> : {}) };
       setSettings(savedSettings);
       setSettingsLoaded(true);
       setSettingsRemoteLoaded(true);
