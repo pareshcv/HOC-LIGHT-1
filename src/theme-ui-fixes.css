@@ -532,15 +532,15 @@ html[data-theme-preset] body #root [data-theme-interactive-lighting-admin] {
    The dim layer stays translucent so page content remains visible through blur. */
 html[data-theme-preset] body #root :is(
   [data-theme-overlay="true"],
-  .fixed.inset-0:has(> div[class*="rounded-"])
+  .fixed.inset-0:has(> :is(div, section, form, article, aside)[class*="rounded-"])
 ) {
   background-color: color-mix(in srgb, var(--theme-overlay, #102344) 58%, transparent) !important;
   -webkit-backdrop-filter: blur(8px) brightness(.78) saturate(.9) !important;
   backdrop-filter: blur(8px) brightness(.78) saturate(.9) !important;
 }
 html[data-theme-preset] body #root :is(
-  [data-theme-overlay="true"] > div,
-  .fixed.inset-0:has(> div[class*="rounded-"]) > div[class*="rounded-"]
+  [data-theme-overlay="true"] > :is(div, section, form, article, aside),
+  .fixed.inset-0:has(> :is(div, section, form, article, aside)[class*="rounded-"]) > :is(div, section, form, article, aside)[class*="rounded-"]
 ) {
   background-color: color-mix(in srgb, var(--theme-popup-background, var(--theme-navigation, #102344)) 80%, transparent) !important;
   background-image: var(--theme-popup-ambience, none) !important;
@@ -553,23 +553,23 @@ html[data-theme-preset] body #root :is(
   box-shadow: 0 24px 72px rgb(0 0 0 / 52%) !important;
 }
 html[data-theme-preset] body #root :is(
-  [data-theme-overlay="true"] > div,
-  .fixed.inset-0:has(> div[class*="rounded-"]) > div[class*="rounded-"]
+  [data-theme-overlay="true"] > :is(div, section, form, article, aside),
+  .fixed.inset-0:has(> :is(div, section, form, article, aside)[class*="rounded-"]) > :is(div, section, form, article, aside)[class*="rounded-"]
 ) :is([data-theme-navigation], header, [class*="bg-white"], [class*="bg-slate-50"], [class*="bg-slate-100"]) {
   background: var(--theme-popup-background, var(--theme-overlay, #102344)) !important;
   color: var(--theme-popup-text, var(--theme-navigation-text, #fff)) !important;
   border-color: var(--theme-popup-border, var(--theme-surface-border-2, #b8c7d5)) !important;
 }
 html[data-theme-preset] body #root :is(
-  [data-theme-overlay="true"] > div,
-  .fixed.inset-0:has(> div[class*="rounded-"]) > div[class*="rounded-"]
+  [data-theme-overlay="true"] > :is(div, section, form, article, aside),
+  .fixed.inset-0:has(> :is(div, section, form, article, aside)[class*="rounded-"]) > :is(div, section, form, article, aside)[class*="rounded-"]
 ) :is(h1, h2, h3, h4, p, label, strong, small, legend, .text-slate-950, .text-slate-900, .text-slate-800, .text-slate-700, .text-slate-600, .text-slate-500, .text-slate-400) {
   color: var(--theme-popup-text, var(--theme-navigation-text, #fff)) !important;
   -webkit-text-fill-color: var(--theme-popup-text, var(--theme-navigation-text, #fff)) !important;
 }
 html[data-theme-preset] body #root :is(
-  [data-theme-overlay="true"] > div,
-  .fixed.inset-0:has(> div[class*="rounded-"]) > div[class*="rounded-"]
+  [data-theme-overlay="true"] > :is(div, section, form, article, aside),
+  .fixed.inset-0:has(> :is(div, section, form, article, aside)[class*="rounded-"]) > :is(div, section, form, article, aside)[class*="rounded-"]
 ) :is(input, textarea, select) {
   background: var(--theme-surface-2, #fff) !important;
   color: var(--theme-surface-text-2, #172033) !important;
