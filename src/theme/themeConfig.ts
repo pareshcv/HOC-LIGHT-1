@@ -410,7 +410,7 @@ export function normalizeThemeConfig(value:unknown):ThemeConfig {
       ...approvedPreset,
       presetLibrary:source.presetLibrary&&typeof source.presetLibrary==='object'?source.presetLibrary:{},
       scopeOverrides:source.scopeOverrides&&typeof source.scopeOverrides==='object'?source.scopeOverrides:{},
-      categoryAdjustments:source.categoryAdjustments&&typeof source.categoryAdjustments==='object'?source.categoryAdjustments:{},
+      categoryAdjustments:{},
       surfaceVisibility:Array.isArray(source.surfaceVisibility)&&source.surfaceVisibility.length===5?source.surfaceVisibility:[true,true,true,true,true]
     };
   }
@@ -422,9 +422,10 @@ export function normalizeThemeConfig(value:unknown):ThemeConfig {
       ...approvedPreset,
       presetLibrary:normalized.presetLibrary||{},
       scopeOverrides:normalized.scopeOverrides||{},
-      categoryAdjustments:normalized.categoryAdjustments||{},
+      categoryAdjustments:{},
       surfaceVisibility:normalized.surfaceVisibility||[true,true,true,true,true]
     };
   }
-  return normalized;
+  // Drop legacy category-wide deltas so built-in presets render with their original palettes.
+  return {...normalized,categoryAdjustments:{}};
 }
