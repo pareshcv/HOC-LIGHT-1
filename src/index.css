@@ -1308,75 +1308,6 @@ button[data-theme-button="secondary"] {
 }
 
 
-/* Fixed shared-order-matrix palette: light semantic fills and black text across every theme. */
-#root [data-theme-metric="billed"] {
-  --theme-metric-current-bg: #CCFBF1 !important;
-  --theme-metric-current-text: #000000 !important;
-  --theme-metric-current-border: #5EEAD4 !important;
-  background-color: #CCFBF1 !important;
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-  border-color: #5EEAD4 !important;
-}
-#root [data-theme-order-matrix] [data-theme-metric="order"] {
-  --theme-metric-current-bg: #DBEAFE !important;
-  --theme-metric-current-text: #000000 !important;
-  --theme-metric-current-border: #93C5FD !important;
-}
-#root [data-theme-order-matrix] [data-theme-metric="pricing"],
-#root [data-theme-order-matrix] thead th[class*="bg-indigo-"] {
-  --theme-metric-current-bg: #EDE9FE !important;
-  --theme-metric-current-text: #000000 !important;
-  --theme-metric-current-border: #C4B5FD !important;
-  background-color: #EDE9FE !important;
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-  border-color: #C4B5FD !important;
-}
-#root [data-theme-order-matrix] [data-theme-metric="physical"] {
-  --theme-metric-current-bg: #DCFCE7 !important;
-  --theme-metric-current-text: #000000 !important;
-  --theme-metric-current-border: #86EFAC !important;
-}
-#root [data-theme-order-matrix] [data-theme-metric="produced"] {
-  --theme-metric-current-bg: #E0F2FE !important;
-  --theme-metric-current-text: #000000 !important;
-  --theme-metric-current-border: #7DD3FC !important;
-}
-#root [data-theme-order-matrix] [data-theme-metric="billed"] {
-  --theme-metric-current-bg: #CCFBF1 !important;
-  --theme-metric-current-text: #000000 !important;
-  --theme-metric-current-border: #5EEAD4 !important;
-}
-#root [data-theme-order-matrix] thead th[data-theme-metric],
-#root [data-theme-order-matrix] tbody td[data-theme-metric],
-#root [data-theme-order-matrix] tfoot td[data-theme-metric] {
-  background-color: var(--theme-metric-current-bg) !important;
-  background-image: none !important;
-  color: var(--theme-metric-current-text) !important;
-  -webkit-text-fill-color: var(--theme-metric-current-text) !important;
-  border-color: var(--theme-metric-current-border) !important;
-}
-[data-theme-order-matrix] tfoot tr[data-theme-metric="total"] { background: var(--theme-surface-3, #cbd5e1) !important; }
-[data-theme-order-matrix] tfoot td[data-theme-metric="order"], [data-theme-order-matrix] tfoot td[data-theme-metric="pricing"],
-[data-theme-order-matrix] tfoot td[data-theme-metric="physical"], [data-theme-order-matrix] tfoot td[data-theme-metric="produced"],
-[data-theme-order-matrix] tfoot td[data-theme-metric="billed"] { background-color: var(--theme-metric-current-bg) !important; }
-[data-order-supply-type="finish"], [data-order-supply-type="finished"] {
-  background-color: #FFC90D !important; color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important; border: 2.5px solid #000000 !important;
-  border-radius: 0.28em !important;
-}
-[data-order-supply-type="skd"] {
-  background-color: #0589D1 !important; color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important; border: 2.5px solid #000000 !important;
-  border-radius: 0.28em !important;
-}
-[data-order-supply-type="housing"] {
-  background-color: #A349A3 !important; color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important; border: 2.5px solid #000000 !important;
-  border-radius: 0.28em !important;
-}
-
 /* Theme-aware member form panels used by Add/Edit Member. */
 [data-theme-member-panel] { background: var(--theme-surface-3, #e2e8f0) !important; color: var(--theme-surface-text-3, #172033) !important; border-color: var(--theme-surface-border-3, #cbd5e1) !important; }
 [data-theme-member-panel] :is(label,span,div,p) { color: var(--theme-surface-current-text, var(--theme-surface-text-3, #172033)); }
@@ -1659,10 +1590,6 @@ button[data-theme-button="primary"] { background: var(--theme-button-menu, #c998
   color: var(--theme-button-menu-text, #17130b) !important;
   border-color: var(--theme-button-menu, #c9983e) !important;
 }
-[data-theme-order-total-label] {
-  background: var(--theme-surface-3, #303030) !important;
-  color: var(--theme-surface-text-3, #f5f5f5) !important;
-}
 [data-theme-production-summary],
 [data-theme-production-tracking] {
   background: var(--theme-surface-3, #303030) !important;
@@ -1737,7 +1664,6 @@ button[data-theme-button="primary"] { background: var(--theme-button-menu, #c998
 .order-edit-row-number { background:var(--theme-button-menu,#c9983e); color:var(--theme-button-menu-text,#17130b); }
 .order-edit-reject-button { background:var(--theme-button-danger,#b42318); color:var(--theme-button-danger-text,#fff); }
 .order-edit-reject-button:hover { background:var(--theme-button-danger-hover,#8f1d16); color:var(--theme-button-danger-hover-text,#fff); }
-[data-theme-order-total-label] { background:var(--theme-surface-3,#303030) !important; color:var(--theme-surface-text-3,#f5f5f5) !important; }
 
 /* Theme migration safety net for legacy color utility surfaces across public pages,
    dashboards and dialogs. Outer white containers use surface-2 so foreground order cards
@@ -1845,26 +1771,7 @@ button[class*="from-amber-"],a[class*="from-amber-"] {
   color:var(--theme-button-text,#17130b) !important;
 }
 
-[data-theme-order-total-row] { background:var(--theme-surface-3,#303030) !important; color:var(--theme-surface-text-3,#f5f5f5) !important; }
 
-
-/* Fixed supply-type badge colors stay legible regardless of card edit tint or theme. */
-[data-order-supply-type="finish"],
-[data-order-supply-type="finished"] {
-  background-color:#fef3c7 !important;
-  color:#78350f !important;
-  border-color:#f59e0b !important;
-}
-[data-order-supply-type="housing"] {
-  background-color:#f3e8ff !important;
-  color:#581c87 !important;
-  border-color:#c084fc !important;
-}
-[data-order-supply-type="skd"] {
-  background-color:#dbeafe !important;
-  color:#1e3a8a !important;
-  border-color:#60a5fa !important;
-}
 
 /* Delivery urgency colors are a fixed green-to-red scale, independent of UI theme. */
 .theme-urgency-safe { background-color:#dcfce7 !important; color:#166534 !important; border-color:#86efac !important; }
@@ -1889,17 +1796,6 @@ button[class*="from-amber-"],a[class*="from-amber-"] {
 }
 
 
-/* Finish badges keep a readable dark-orange label in every theme and card state. */
-#root [data-order-supply-type="finish"],
-#root [data-order-supply-type="finished"] {
-  background-color:#fef3c7 !important;
-  color:#9a3412 !important;
-  -webkit-text-fill-color:#9a3412 !important;
-  border-color:#f59e0b !important;
-}
-
-
-/* Screenshot fixes: transparent selects inherit their single themed wrapper frame. */
 #root select.bg-transparent {
   background-color: transparent !important;
   color: inherit !important;
@@ -8888,252 +8784,3 @@ html[data-theme-preset] body #root [data-theme-crm-order-tabs] > button[aria-pre
 }
 
 
-/* Final universal lock for shared order metrics. These business fields keep their own
-   light palette and black text in every theme, dashboard, and pipeline stage. */
-html[data-theme-preset] body #root [data-theme-metric="order"],
-#root [data-theme-metric="order"] {
-  --theme-metric-current-bg: #A3D0F7 !important;
-  --theme-metric-current-text: #000000 !important;
-  --theme-metric-current-border: #A3D0F7 !important;
-  background-color: #A3D0F7 !important;
-  background-image: none !important;
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-  border-color: #A3D0F7 !important;
-}
-html[data-theme-preset] body #root [data-theme-metric="order"] :is(span, small, strong, b, em, label),
-#root [data-theme-metric="order"] :is(span, small, strong, b, em, label) {
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-}
-html[data-theme-preset] body #root [data-theme-metric="orderPrice"],
-#root [data-theme-metric="orderPrice"] {
-  --theme-metric-current-bg: #C5A3F7 !important;
-  --theme-metric-current-text: #000000 !important;
-  --theme-metric-current-border: #C5A3F7 !important;
-  background-color: #C5A3F7 !important;
-  background-image: none !important;
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-  border-color: #C5A3F7 !important;
-}
-html[data-theme-preset] body #root [data-theme-metric="orderPrice"] :is(span, small, strong, b, em, label),
-#root [data-theme-metric="orderPrice"] :is(span, small, strong, b, em, label) {
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-}
-html[data-theme-preset] body #root [data-theme-metric="order-price"],
-#root [data-theme-metric="order-price"] {
-  --theme-metric-current-bg: #C5A3F7 !important;
-  --theme-metric-current-text: #000000 !important;
-  --theme-metric-current-border: #C5A3F7 !important;
-  background-color: #C5A3F7 !important;
-  background-image: none !important;
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-  border-color: #C5A3F7 !important;
-}
-html[data-theme-preset] body #root [data-theme-metric="order-price"] :is(span, small, strong, b, em, label),
-#root [data-theme-metric="order-price"] :is(span, small, strong, b, em, label) {
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-}
-html[data-theme-preset] body #root [data-theme-metric="pricing"],
-#root [data-theme-metric="pricing"] {
-  --theme-metric-current-bg: #F7A3C8 !important;
-  --theme-metric-current-text: #000000 !important;
-  --theme-metric-current-border: #F7A3C8 !important;
-  background-color: #F7A3C8 !important;
-  background-image: none !important;
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-  border-color: #F7A3C8 !important;
-}
-html[data-theme-preset] body #root [data-theme-metric="pricing"] :is(span, small, strong, b, em, label),
-#root [data-theme-metric="pricing"] :is(span, small, strong, b, em, label) {
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-}
-html[data-theme-preset] body #root [data-theme-metric="piPricing"],
-#root [data-theme-metric="piPricing"] {
-  --theme-metric-current-bg: #F7A3C8 !important;
-  --theme-metric-current-text: #000000 !important;
-  --theme-metric-current-border: #F7A3C8 !important;
-  background-color: #F7A3C8 !important;
-  background-image: none !important;
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-  border-color: #F7A3C8 !important;
-}
-html[data-theme-preset] body #root [data-theme-metric="piPricing"] :is(span, small, strong, b, em, label),
-#root [data-theme-metric="piPricing"] :is(span, small, strong, b, em, label) {
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-}
-html[data-theme-preset] body #root [data-theme-metric="pi-pricing"],
-#root [data-theme-metric="pi-pricing"] {
-  --theme-metric-current-bg: #F7A3C8 !important;
-  --theme-metric-current-text: #000000 !important;
-  --theme-metric-current-border: #F7A3C8 !important;
-  background-color: #F7A3C8 !important;
-  background-image: none !important;
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-  border-color: #F7A3C8 !important;
-}
-html[data-theme-preset] body #root [data-theme-metric="pi-pricing"] :is(span, small, strong, b, em, label),
-#root [data-theme-metric="pi-pricing"] :is(span, small, strong, b, em, label) {
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-}
-html[data-theme-preset] body #root [data-theme-metric="physical"],
-#root [data-theme-metric="physical"] {
-  --theme-metric-current-bg: #8CDE9B !important;
-  --theme-metric-current-text: #000000 !important;
-  --theme-metric-current-border: #8CDE9B !important;
-  background-color: #8CDE9B !important;
-  background-image: none !important;
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-  border-color: #8CDE9B !important;
-}
-html[data-theme-preset] body #root [data-theme-metric="physical"] :is(span, small, strong, b, em, label),
-#root [data-theme-metric="physical"] :is(span, small, strong, b, em, label) {
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-}
-html[data-theme-preset] body #root [data-theme-metric="toProduce"],
-#root [data-theme-metric="toProduce"] {
-  --theme-metric-current-bg: #EDEC95 !important;
-  --theme-metric-current-text: #000000 !important;
-  --theme-metric-current-border: #EDEC95 !important;
-  background-color: #EDEC95 !important;
-  background-image: none !important;
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-  border-color: #EDEC95 !important;
-}
-html[data-theme-preset] body #root [data-theme-metric="toProduce"] :is(span, small, strong, b, em, label),
-#root [data-theme-metric="toProduce"] :is(span, small, strong, b, em, label) {
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-}
-html[data-theme-preset] body #root [data-theme-metric="to-produce"],
-#root [data-theme-metric="to-produce"] {
-  --theme-metric-current-bg: #EDEC95 !important;
-  --theme-metric-current-text: #000000 !important;
-  --theme-metric-current-border: #EDEC95 !important;
-  background-color: #EDEC95 !important;
-  background-image: none !important;
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-  border-color: #EDEC95 !important;
-}
-html[data-theme-preset] body #root [data-theme-metric="to-produce"] :is(span, small, strong, b, em, label),
-#root [data-theme-metric="to-produce"] :is(span, small, strong, b, em, label) {
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-}
-html[data-theme-preset] body #root [data-theme-metric="produced"],
-#root [data-theme-metric="produced"] {
-  --theme-metric-current-bg: #EDAA95 !important;
-  --theme-metric-current-text: #000000 !important;
-  --theme-metric-current-border: #EDAA95 !important;
-  background-color: #EDAA95 !important;
-  background-image: none !important;
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-  border-color: #EDAA95 !important;
-}
-html[data-theme-preset] body #root [data-theme-metric="produced"] :is(span, small, strong, b, em, label),
-#root [data-theme-metric="produced"] :is(span, small, strong, b, em, label) {
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-}
-html[data-theme-preset] body #root [data-theme-metric="total"],
-#root [data-theme-metric="total"] {
-  --theme-metric-current-bg: #F7A8A8 !important;
-  --theme-metric-current-text: #000000 !important;
-  --theme-metric-current-border: #F7A8A8 !important;
-  background-color: #F7A8A8 !important;
-  background-image: none !important;
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-  border-color: #F7A8A8 !important;
-}
-html[data-theme-preset] body #root [data-theme-metric="total"] :is(span, small, strong, b, em, label),
-#root [data-theme-metric="total"] :is(span, small, strong, b, em, label) {
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-}
-html[data-theme-preset] body #root [data-theme-metric="billed"],
-#root [data-theme-metric="billed"] {
-  --theme-metric-current-bg: #F7EEB0 !important;
-  --theme-metric-current-text: #000000 !important;
-  --theme-metric-current-border: #F7EEB0 !important;
-  background-color: #F7EEB0 !important;
-  background-image: none !important;
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-  border-color: #F7EEB0 !important;
-}
-html[data-theme-preset] body #root [data-theme-metric="billed"] :is(span, small, strong, b, em, label),
-#root [data-theme-metric="billed"] :is(span, small, strong, b, em, label) {
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-}
-
- 
-/* Final Black Gold safe colors for item badges and the quantity-summary strip.
-   Selector weight intentionally beats preset rules; each metric cell keeps its own
-   fixed pastel fill from the universal metric palette above. */
-html[data-theme-preset] body #root [data-order-supply-type="finish"],
-html[data-theme-preset] body #root [data-order-supply-type="finished"],
-#root [data-order-supply-type="finish"],
-#root [data-order-supply-type="finished"] {
-  background-color: #FFC90D !important;
-  background-image: none !important;
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-  border: 2.5px solid #000000 !important;
-}
-html[data-theme-preset] body #root [data-order-supply-type="housing"],
-#root [data-order-supply-type="housing"] {
-  background-color: #A349A3 !important;
-  background-image: none !important;
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-  border: 2.5px solid #000000 !important;
-}
-html[data-theme-preset] body #root [data-order-supply-type="skd"],
-#root [data-order-supply-type="skd"] {
-  background-color: #0589D1 !important;
-  background-image: none !important;
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-  border: 2.5px solid #000000 !important;
-}
-html[data-theme-preset] body #root [data-theme-order-total-row],
-#root [data-theme-order-total-row] {
-  background-color: #D1D5DB !important;
-  background-image: none !important;
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-  border-color: #9CA3AF !important;
-}
-html[data-theme-preset] body #root [data-theme-order-total-row] [data-theme-order-total-label],
-html[data-theme-preset] body #root [data-theme-order-total-row] td:not([data-theme-metric]),
-#root [data-theme-order-total-row] [data-theme-order-total-label],
-#root [data-theme-order-total-row] td:not([data-theme-metric]) {
-  background-color: #D1D5DB !important;
-  background-image: none !important;
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-  border-color: #9CA3AF !important;
-}
-html[data-theme-preset] body #root [data-theme-order-total-label] {
-  background-color: #D1D5DB !important;
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-  border-color: #9CA3AF !important;
-}
