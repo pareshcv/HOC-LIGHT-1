@@ -170,7 +170,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                               : isSkd
                                 ? 'bg-blue-100 text-blue-900 border border-blue-300'
                                 : 'bg-amber-100 text-amber-900 border border-amber-300'
-                          }`} style={!isHousing && !isSkd ? { backgroundColor: '#fef3c7', color: '#9a3412', WebkitTextFillColor: '#9a3412', borderColor: '#f59e0b' } : undefined}>
+                          }`}>
                             {supplyTypeTag}
                           </span>
                         )}
