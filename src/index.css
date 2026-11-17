@@ -9082,3 +9082,58 @@ html[data-theme-preset] body #root [data-theme-metric="billed"] :is(span, small,
   color: #000000 !important;
   -webkit-text-fill-color: #000000 !important;
 }
+
+ 
+/* Final Black Gold safe colors for item badges and the quantity-summary strip.
+   Selector weight intentionally beats preset rules; each metric cell keeps its own
+   fixed pastel fill from the universal metric palette above. */
+html[data-theme-preset] body #root [data-order-supply-type="finish"],
+html[data-theme-preset] body #root [data-order-supply-type="finished"],
+#root [data-order-supply-type="finish"],
+#root [data-order-supply-type="finished"] {
+  background-color: #FFC90D !important;
+  background-image: none !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border: 2.5px solid #000000 !important;
+}
+html[data-theme-preset] body #root [data-order-supply-type="housing"],
+#root [data-order-supply-type="housing"] {
+  background-color: #A349A3 !important;
+  background-image: none !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border: 2.5px solid #000000 !important;
+}
+html[data-theme-preset] body #root [data-order-supply-type="skd"],
+#root [data-order-supply-type="skd"] {
+  background-color: #0589D1 !important;
+  background-image: none !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border: 2.5px solid #000000 !important;
+}
+html[data-theme-preset] body #root [data-theme-order-total-row],
+#root [data-theme-order-total-row] {
+  background-color: #D1D5DB !important;
+  background-image: none !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border-color: #9CA3AF !important;
+}
+html[data-theme-preset] body #root [data-theme-order-total-row] [data-theme-order-total-label],
+html[data-theme-preset] body #root [data-theme-order-total-row] td:not([data-theme-metric]),
+#root [data-theme-order-total-row] [data-theme-order-total-label],
+#root [data-theme-order-total-row] td:not([data-theme-metric]) {
+  background-color: #D1D5DB !important;
+  background-image: none !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border-color: #9CA3AF !important;
+}
+html[data-theme-preset] body #root [data-theme-order-total-label] {
+  background-color: #D1D5DB !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border-color: #9CA3AF !important;
+}
