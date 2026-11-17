@@ -12,6 +12,37 @@ type Revision = { id: string; revision: number; action: string; name?: string; c
 const EMPTY: DesignDocument = { version: 1, patches: [] };
 const STYLE_KEYS: StyleKey[] = ['color', 'background-color', 'background-image', 'border-color', 'border-width', 'box-shadow', 'font-size', 'font-family', 'font-weight', 'border-radius', 'width', 'height', 'padding', 'margin', 'text-align'];
 
+const FIXED_BUSINESS_COLOR_KEYS = new Set<StyleKey>(['color', 'background-color', 'background-image', 'border-color']);
+const FIXED_BUSINESS_TARGETS = [
+  '[data-theme-metric]',
+  '[data-order-supply-type]',
+  '[data-order-timeline-badge]',
+  '.theme-urgency-safe',
+  '.theme-urgency-approaching',
+  '.theme-urgency-warning',
+  '.theme-urgency-high',
+  '.theme-urgency-critical',
+  '.theme-urgency-emergency'
+].join(',');
+
+function isFixedBusinessColorTarget(element: HTMLElement | null): boolean {
+  return Boolean(element?.closest(FIXED_BUSINESS_TARGETS));
+}
+
+function stripFixedBusinessColorOverrides(design: DesignDocument): DesignDocument {
+  return {
+    ...design,
+    patches: design.patches.map(patch => {
+      let element: HTMLElement | null = null;
+      try { element = document.querySelector<HTMLElement>(patch.selector); } catch { return patch; }
+      if (!isFixedBusinessColorTarget(element)) return patch;
+      const styles = { ...(patch.styles || {}) };
+      FIXED_BUSINESS_COLOR_KEYS.forEach(key => delete styles[key]);
+      return { ...patch, styles, surfaceRemoved: false };
+    })
+  };
+}
+
 function categoryForTheme(presetId: string, basePresetId?: string) {
   const id = basePresetId || presetId;
   if (['white-grey-master', 'white-blue-master', 'black-gold-master'].includes(id)) return 'executive';
@@ -163,8 +194,13 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
       try { element = document.querySelector<HTMLElement>(patch.selector); } catch { continue; }
       if (!element || !root.contains(element) || element.closest('[data-page-design-editor="true"]')) continue;
       const active = new Set<string>();
+      const fixedBusinessTarget = isFixedBusinessColorTarget(element);
       for (const [key, value] of Object.entries(patch.styles || {})) {
         if (!STYLE_KEYS.includes(key as StyleKey)) continue;
+        if (fixedBusinessTarget && FIXED_BUSINESS_COLOR_KEYS.has(key as StyleKey)) {
+          restoreStyle(element, key);
+          continue;
+        }
         if (typeof value === 'string' && value) {
           rememberStyle(element, key);
           element.style.setProperty(key, value, 'important');
@@ -173,7 +209,7 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
           restoreStyle(element, key);
         }
       }
-      if (patch.surfaceRemoved) {
+      if (patch.surfaceRemoved && !fixedBusinessTarget) {
         const surfaceStyles: Partial<Record<StyleKey, string>> = {
           'background-color': 'transparent',
           'background-image': 'none',
@@ -231,7 +267,7 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
       .then(response => response.ok ? response.json() : null)
       .then(data => {
         if (cancelled) return;
-        const merged = mergeDesigns(data?.designs || []);
+        const merged = stripFixedBusinessColorOverrides(mergeDesigns(data?.designs || []));
         setDesigns(merged);
         applyDesign(merged);
       })
@@ -252,7 +288,7 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
       .then(response => response.ok ? response.json() : null)
       .then(data => {
         if (cancelled || !isOpen) return;
-        const next = data?.draft || data?.published || EMPTY;
+        const next = stripFixedBusinessColorOverrides(data?.draft || data?.published || EMPTY);
         setDraft(next);
         setRevisions(data?.revisions || []);
         setSelectedRevision(data?.revisions?.[0]?.id || '');
@@ -315,11 +351,14 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
     };
   }, [isMainAdmin, isEditing]);
 
-  const activePatch = selected ? draft.patches.find(patch => patch.selector === selected.selector) : undefined;
   const selectedElement = useMemo(() => {
     if (!selected) return null;
     try { return document.querySelector<HTMLElement>(selected.selector); } catch { return null; }
   }, [selected, pageKey]);
+  const storedActivePatch = selected ? draft.patches.find(patch => patch.selector === selected.selector) : undefined;
+  const activePatch = storedActivePatch && selectedElement && isFixedBusinessColorTarget(selectedElement)
+    ? { ...storedActivePatch, styles: Object.fromEntries(Object.entries(storedActivePatch.styles || {}).filter(([key]) => !FIXED_BUSINESS_COLOR_KEYS.has(key as StyleKey))) }
+    : storedActivePatch;
   const selectedReference = useMemo(() => {
     const element = selectedElement;
     const root = document.getElementById('root');
@@ -388,6 +427,10 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
   };
 
   const updateStyle = (key: StyleKey, value: string) => {
+    if (FIXED_BUSINESS_COLOR_KEYS.has(key) && selectedElement && isFixedBusinessColorTarget(selectedElement)) {
+      setStatus('This element uses fixed business colors and cannot be recolored in Page Design.');
+      return;
+    }
     updateSelected(patch => ({ ...patch, styles: { ...patch.styles, [key]: value } }));
   };
 
@@ -399,7 +442,7 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
       const response = await fetch(`/api/admin/page-designs?scopeType=${encodeURIComponent(scopeType)}&scopeKey=${encodeURIComponent(scopeKey)}`, {
         method: 'PUT',
         headers: editorHeaders(token),
-        body: JSON.stringify({ design: draft })
+        body: JSON.stringify({ design: stripFixedBusinessColorOverrides(draft) })
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || 'Draft could not be saved.');
@@ -503,11 +546,12 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
   const colorInput = (label: string, key: 'color' | 'background-color') => {
     const computed = selectedElement ? getComputedStyle(selectedElement).getPropertyValue(key).trim() : '';
     const value = activePatch?.styles?.[key] || computed || (key === 'color' ? '#172033' : '#ffffff');
+    const isLocked = Boolean(selectedElement && isFixedBusinessColorTarget(selectedElement));
     return <label className="block min-w-0 text-xs font-semibold">
       <span>{label}</span>
       <span className="mt-1 flex items-center gap-2">
-        <input type="color" value={cssColorToHex(value)} onChange={event => updateStyle(key, event.target.value)} className="h-10 w-12 shrink-0 rounded border border-slate-300 bg-white" aria-label={label} />
-        <input value={activePatch?.styles?.[key] || ''} onChange={event => updateStyle(key, event.target.value)} placeholder={value} className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs text-slate-900" aria-label={`${label} value`} />
+        <input type="color" value={cssColorToHex(value)} disabled={isLocked} onChange={event => updateStyle(key, event.target.value)} className="h-10 w-12 shrink-0 rounded border border-slate-300 bg-white disabled:opacity-50" aria-label={label} />
+        <input value={activePatch?.styles?.[key] || ''} disabled={isLocked} onChange={event => updateStyle(key, event.target.value)} placeholder={value} className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs text-slate-900 disabled:opacity-50" aria-label={`${label} value`} />
       </span>
     </label>;
   };
@@ -570,6 +614,7 @@ export const PageDesignEditorHost: React.FC<{ children: React.ReactNode }> = ({ 
                 {locatorOnly ? <div className="space-y-2 rounded-lg border border-blue-300 bg-slate-50 p-2 text-slate-900"><p className="text-[10px]">Copy this reference into ChatGPT to target this exact element in a code change.</p><textarea id="page-design-target-reference" readOnly value={selectedReference} rows={13} aria-label="Selected element location reference" className="block w-full resize-y rounded-lg border border-slate-300 bg-white p-2 font-mono text-[10px] text-slate-900"/><button type="button" onClick={() => void copySelectedReference()} className="min-h-8 w-full rounded-lg bg-blue-700 px-2 text-xs font-bold text-white">Copy target details</button></div> : null}
                 {!locatorOnly && <>
                 {selected.textEditable && <label className="block text-[10px] font-semibold">Text / caption<input value={activePatch?.text ?? selectedElement?.textContent ?? ''} onChange={event => updateSelected(patch => ({ ...patch, text: event.target.value.slice(0, 300) }))} className="mt-1 min-h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900" /></label>}
+                {selectedElement && isFixedBusinessColorTarget(selectedElement) && <p className="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-[10px] text-slate-900">Fixed business colors are locked for metrics, supply badges, and delivery urgency.</p>}
                 <div className="grid grid-cols-2 gap-1.5">{colorInput('Text color','color')}{colorInput('Background','background-color')}
                   <label className="text-[10px] font-semibold">Font size<input value={activePatch?.styles?.['font-size'] || ''} onChange={event => updateStyle('font-size',event.target.value)} placeholder={selectedElement ? getComputedStyle(selectedElement).fontSize : '16px'} className="mt-1 min-h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900" /></label>
                   <label className="text-[10px] font-semibold">Width<input value={activePatch?.styles?.width || ''} onChange={event => updateStyle('width',event.target.value)} placeholder="auto" className="mt-1 min-h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900" /></label>
