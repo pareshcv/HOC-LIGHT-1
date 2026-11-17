@@ -1308,43 +1308,45 @@ button[data-theme-button="secondary"] {
 }
 
 
-/* Fixed shared-order-matrix palette: column colors stay identical across ALL themes (non-changeable by themes). */
+/* Fixed shared-order-matrix palette: light semantic fills and black text across every theme. */
 #root [data-theme-metric="billed"] {
-  --theme-metric-current-bg: #143832 !important;
-  --theme-metric-current-text: #CCFBF1 !important;
-  --theme-metric-current-border: #14B8A6 !important;
-  background-color: #143832 !important;
-  color: #CCFBF1 !important;
-  border-color: #14B8A6 !important;
+  --theme-metric-current-bg: #CCFBF1 !important;
+  --theme-metric-current-text: #000000 !important;
+  --theme-metric-current-border: #5EEAD4 !important;
+  background-color: #CCFBF1 !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border-color: #5EEAD4 !important;
 }
 #root [data-theme-order-matrix] [data-theme-metric="order"] {
-  --theme-metric-current-bg: #1B2E4B !important;
-  --theme-metric-current-text: #DBEAFE !important;
-  --theme-metric-current-border: #3B82F6 !important;
+  --theme-metric-current-bg: #DBEAFE !important;
+  --theme-metric-current-text: #000000 !important;
+  --theme-metric-current-border: #93C5FD !important;
 }
 #root [data-theme-order-matrix] [data-theme-metric="pricing"],
 #root [data-theme-order-matrix] thead th[class*="bg-indigo-"] {
-  --theme-metric-current-bg: #27204A !important;
-  --theme-metric-current-text: #E0E7FF !important;
-  --theme-metric-current-border: #6366F1 !important;
-  background-color: #27204A !important;
-  color: #E0E7FF !important;
-  border-color: #6366F1 !important;
+  --theme-metric-current-bg: #EDE9FE !important;
+  --theme-metric-current-text: #000000 !important;
+  --theme-metric-current-border: #C4B5FD !important;
+  background-color: #EDE9FE !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border-color: #C4B5FD !important;
 }
 #root [data-theme-order-matrix] [data-theme-metric="physical"] {
-  --theme-metric-current-bg: #143829 !important;
-  --theme-metric-current-text: #D1FAE5 !important;
-  --theme-metric-current-border: #10B981 !important;
+  --theme-metric-current-bg: #DCFCE7 !important;
+  --theme-metric-current-text: #000000 !important;
+  --theme-metric-current-border: #86EFAC !important;
 }
 #root [data-theme-order-matrix] [data-theme-metric="produced"] {
-  --theme-metric-current-bg: #2E1F47 !important;
-  --theme-metric-current-text: #EDE9FE !important;
-  --theme-metric-current-border: #8B5CF6 !important;
+  --theme-metric-current-bg: #E0F2FE !important;
+  --theme-metric-current-text: #000000 !important;
+  --theme-metric-current-border: #7DD3FC !important;
 }
 #root [data-theme-order-matrix] [data-theme-metric="billed"] {
-  --theme-metric-current-bg: #143832 !important;
-  --theme-metric-current-text: #CCFBF1 !important;
-  --theme-metric-current-border: #14B8A6 !important;
+  --theme-metric-current-bg: #CCFBF1 !important;
+  --theme-metric-current-text: #000000 !important;
+  --theme-metric-current-border: #5EEAD4 !important;
 }
 #root [data-theme-order-matrix] thead th[data-theme-metric],
 #root [data-theme-order-matrix] tbody td[data-theme-metric],
@@ -1356,10 +1358,24 @@ button[data-theme-button="secondary"] {
   border-color: var(--theme-metric-current-border) !important;
 }
 [data-theme-order-matrix] tfoot tr[data-theme-metric="total"] { background: var(--theme-surface-3, #cbd5e1) !important; }
-[data-theme-order-matrix] tfoot td[data-theme-metric="order"], [data-theme-order-matrix] tfoot td[data-theme-metric="pricing"], [data-theme-order-matrix] tfoot td[data-theme-metric="physical"], [data-theme-order-matrix] tfoot td[data-theme-metric="produced"], [data-theme-order-matrix] tfoot td[data-theme-metric="billed"] { background-color: var(--theme-metric-current-bg) !important; }
-[data-order-supply-type="finish"] { background-color: #fef3c7 !important; color: #92400e !important; border-color: #f59e0b !important; }
-[data-order-supply-type="skd"] { background-color: #dbeafe !important; color: #1e3a8a !important; border-color: #60a5fa !important; }
-[data-order-supply-type="housing"] { background-color: #f3e8ff !important; color: #581c87 !important; border-color: #c084fc !important; }
+[data-theme-order-matrix] tfoot td[data-theme-metric="order"], [data-theme-order-matrix] tfoot td[data-theme-metric="pricing"],
+[data-theme-order-matrix] tfoot td[data-theme-metric="physical"], [data-theme-order-matrix] tfoot td[data-theme-metric="produced"],
+[data-theme-order-matrix] tfoot td[data-theme-metric="billed"] { background-color: var(--theme-metric-current-bg) !important; }
+[data-order-supply-type="finish"], [data-order-supply-type="finished"] {
+  background-color: #FFC90D !important; color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important; border: 2.5px solid #000000 !important;
+  border-radius: 0.28em !important;
+}
+[data-order-supply-type="skd"] {
+  background-color: #0589D1 !important; color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important; border: 2.5px solid #000000 !important;
+  border-radius: 0.28em !important;
+}
+[data-order-supply-type="housing"] {
+  background-color: #A349A3 !important; color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important; border: 2.5px solid #000000 !important;
+  border-radius: 0.28em !important;
+}
 
 /* Theme-aware member form panels used by Add/Edit Member. */
 [data-theme-member-panel] { background: var(--theme-surface-3, #e2e8f0) !important; color: var(--theme-surface-text-3, #172033) !important; border-color: var(--theme-surface-border-3, #cbd5e1) !important; }
@@ -1471,11 +1487,6 @@ button[data-theme-button="primary"] { background: var(--theme-button-menu, #c998
   background-color: color-mix(in srgb, var(--theme-order-admin-bg, #b9cde8) 34%, var(--theme-surface-5, #2c2a26) 66%) !important;
 }
 
-/* Finish labels use dark-orange text on their fixed yellow badge surface. */
-[data-order-supply-type="finish"],
-[data-order-supply-type="finished"] {
-  color:#9a3412 !important;
-}
 /* Supply type badges retain their fixed semantic colors when card fills change. */
 [data-theme-pcb-journal-usage] { padding-inline: 8px !important; }
 [data-theme-pcb-journal-table] { margin-inline: 2px; width: calc(100% - 4px) !important; }
@@ -1714,10 +1725,7 @@ button[data-theme-button="primary"] { background: var(--theme-button-menu, #c998
 }
 
 
-/* Fixed shared-matrix line-type badge palette: stable across card edit tints and themes. */
-[data-order-supply-type="finish"] { background-color:#fef3c7 !important; color:#78350f !important; border-color:#fcd34d !important; }
-[data-order-supply-type="housing"] { background-color:#f3e8ff !important; color:#6b21a8 !important; border-color:#d8b4fe !important; }
-[data-order-supply-type="skd"] { background-color:#dbeafe !important; color:#1e3a8a !important; border-color:#93c5fd !important; }
+/* Supply badge colors are fixed in the shared palette above. */
 [data-theme-logic-tab][data-theme-selected="true"] {
   background:var(--theme-button-menu,var(--theme-navigation-active,#c9983e)) !important;
   color:var(--theme-button-menu-text,var(--theme-navigation-active-text,#17130b)) !important;
