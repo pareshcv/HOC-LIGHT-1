@@ -490,7 +490,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 {(() => {
                   const mBadge = getMobileCircleDaysBadge(order);
                   return (
-                    <span className={`px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-black tracking-tight shrink-0 whitespace-nowrap shadow-2xs ${mBadge.badgeColorClass}`}>
+                    <span data-order-timeline-badge className={`px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-black tracking-tight shrink-0 whitespace-nowrap shadow-2xs ${mBadge.badgeColorClass}`}>
                       {mBadge.label}
                     </span>
                   );
@@ -693,7 +693,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 {(() => {
                   const mBadge = getMobileCircleDaysBadge(order);
                   return (
-                    <span className={`px-3 py-1.5 rounded-full text-[11px] lg:text-xs font-black tracking-tight shrink-0 whitespace-nowrap shadow-2xs ${mBadge.badgeColorClass}`}>
+                    <span data-order-timeline-badge className={`px-3 py-1.5 rounded-full text-[11px] lg:text-xs font-black tracking-tight shrink-0 whitespace-nowrap shadow-2xs ${mBadge.badgeColorClass}`}>
                       {mBadge.label}
                     </span>
                   );
@@ -1312,15 +1312,15 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
           </div>
 
           <div className="overflow-x-auto scrollbar-thin w-full">
-            <table className="w-full min-w-[900px] text-left border-collapse text-xs">
+            <table data-theme-order-matrix className="w-full min-w-[900px] text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 text-slate-700 border-b border-slate-200">
                   <th className="p-3 w-10 text-center font-semibold">#</th>
                   <th className="p-3 pr-12 min-w-[440px] font-semibold">Configuration / CCT</th>
-                  <th className="p-3 min-w-[90px] font-semibold text-right">Ordered Qty</th>
-                  <th className="p-3 min-w-[120px] font-semibold text-right text-emerald-700">Total Finished Qty / Ready Stock</th>
-                  <th className="p-3 min-w-[120px] font-semibold text-right text-blue-700">Material Issued by Storekeeper</th>
-                  <th className="p-3 min-w-[120px] font-semibold text-right text-amber-800 font-extrabold">Total Acceptable Quantity</th>
+                  <th data-theme-metric="order" className="p-3 min-w-[90px] font-semibold text-right">Ordered Qty</th>
+                  <th data-theme-metric="physical" className="p-3 min-w-[120px] font-semibold text-right text-emerald-700">Total Finished Qty / Ready Stock</th>
+                  <th data-theme-metric="produced" className="p-3 min-w-[120px] font-semibold text-right text-blue-700">Material Issued by Storekeeper</th>
+                  <th data-theme-metric="billed" className="p-3 min-w-[120px] font-semibold text-right text-amber-800 font-extrabold">Total Acceptable Quantity</th>
                   <th className="p-3 min-w-[100px] font-semibold text-right">Status</th>
                 </tr>
               </thead>
@@ -1340,16 +1340,16 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                         <span data-order-specification>{formatOrderItemLine(it)}</span>
                         {it.notes && <span className="text-[10px] text-slate-500 block mt-0.5 italic">Note: {it.notes}</span>}
                       </td>
-                      <td className={`p-3 font-mono font-bold text-right ${isRej ? 'text-slate-400' : 'text-slate-900'}`}>
+                      <td data-theme-metric="order" className={`p-3 font-mono font-bold text-right ${isRej ? 'text-slate-400' : 'text-slate-900'}`}>
                         {ordQty}{it.unit ? ` ${it.unit}` : ' pcs'}
                       </td>
-                      <td className="p-3 font-mono font-bold text-emerald-700 text-right">
+                      <td data-theme-metric="physical" className="p-3 font-mono font-bold text-emerald-700 text-right">
                         {isRej ? '-' : `${readyQty} pcs`}
                       </td>
-                      <td className="p-3 font-mono font-bold text-blue-700 text-right">
+                      <td data-theme-metric="produced" className="p-3 font-mono font-bold text-blue-700 text-right">
                         {isRej ? '-' : `${issuedQty} pcs`}
                       </td>
-                      <td className="p-3 font-mono font-black text-amber-800 text-right text-xs">
+                      <td data-theme-metric="billed" className="p-3 font-mono font-black text-amber-800 text-right text-xs">
                         {isRej ? '-' : `${itemDeliverableQty} pcs`}
                       </td>
                       <td className="p-3 text-right">
@@ -1376,20 +1376,20 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   const sumDeliverable = nonRejectedItems.reduce((acc, it) => acc + calculateItemQuantities(it, isSkd).deliverableQty, 0);
 
                   return (
-                    <tr>
-                      <td colSpan={2} className="p-3 text-slate-700 font-extrabold text-left uppercase tracking-wider">
+                    <tr data-theme-order-total-row>
+                      <td data-theme-order-total-label colSpan={2} className="p-3 text-slate-700 font-extrabold text-left uppercase tracking-wider">
                         Total Sum Compilation:
                       </td>
-                      <td className="p-3 font-mono font-bold text-right text-slate-900">
+                      <td data-theme-metric="order" className="p-3 font-mono font-bold text-right text-slate-900">
                         {sumOrdered} pcs
                       </td>
-                      <td className="p-3 font-mono font-bold text-emerald-700 text-right">
+                      <td data-theme-metric="physical" className="p-3 font-mono font-bold text-emerald-700 text-right">
                         {sumReady} pcs
                       </td>
-                      <td className="p-3 font-mono font-bold text-blue-700 text-right">
+                      <td data-theme-metric="produced" className="p-3 font-mono font-bold text-blue-700 text-right">
                         {sumProduced} pcs
                       </td>
-                      <td className="p-3 font-mono font-black text-amber-800 text-right text-xs">
+                      <td data-theme-metric="billed" className="p-3 font-mono font-black text-amber-800 text-right text-xs">
                         {sumDeliverable} pcs
                       </td>
                       <td className="p-3 text-right text-slate-600">
