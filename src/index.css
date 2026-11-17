@@ -8886,3 +8886,199 @@ html[data-theme-preset] body #root [data-theme-crm-order-tabs] > button[aria-pre
   outline: 3px solid #f59e0b !important;
   outline-offset: 3px !important;
 }
+
+
+/* Final universal lock for shared order metrics. These business fields keep their own
+   light palette and black text in every theme, dashboard, and pipeline stage. */
+html[data-theme-preset] body #root [data-theme-metric="order"],
+#root [data-theme-metric="order"] {
+  --theme-metric-current-bg: #A3D0F7 !important;
+  --theme-metric-current-text: #000000 !important;
+  --theme-metric-current-border: #A3D0F7 !important;
+  background-color: #A3D0F7 !important;
+  background-image: none !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border-color: #A3D0F7 !important;
+}
+html[data-theme-preset] body #root [data-theme-metric="order"] :is(span, small, strong, b, em, label),
+#root [data-theme-metric="order"] :is(span, small, strong, b, em, label) {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+}
+html[data-theme-preset] body #root [data-theme-metric="orderPrice"],
+#root [data-theme-metric="orderPrice"] {
+  --theme-metric-current-bg: #C5A3F7 !important;
+  --theme-metric-current-text: #000000 !important;
+  --theme-metric-current-border: #C5A3F7 !important;
+  background-color: #C5A3F7 !important;
+  background-image: none !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border-color: #C5A3F7 !important;
+}
+html[data-theme-preset] body #root [data-theme-metric="orderPrice"] :is(span, small, strong, b, em, label),
+#root [data-theme-metric="orderPrice"] :is(span, small, strong, b, em, label) {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+}
+html[data-theme-preset] body #root [data-theme-metric="order-price"],
+#root [data-theme-metric="order-price"] {
+  --theme-metric-current-bg: #C5A3F7 !important;
+  --theme-metric-current-text: #000000 !important;
+  --theme-metric-current-border: #C5A3F7 !important;
+  background-color: #C5A3F7 !important;
+  background-image: none !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border-color: #C5A3F7 !important;
+}
+html[data-theme-preset] body #root [data-theme-metric="order-price"] :is(span, small, strong, b, em, label),
+#root [data-theme-metric="order-price"] :is(span, small, strong, b, em, label) {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+}
+html[data-theme-preset] body #root [data-theme-metric="pricing"],
+#root [data-theme-metric="pricing"] {
+  --theme-metric-current-bg: #F7A3C8 !important;
+  --theme-metric-current-text: #000000 !important;
+  --theme-metric-current-border: #F7A3C8 !important;
+  background-color: #F7A3C8 !important;
+  background-image: none !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border-color: #F7A3C8 !important;
+}
+html[data-theme-preset] body #root [data-theme-metric="pricing"] :is(span, small, strong, b, em, label),
+#root [data-theme-metric="pricing"] :is(span, small, strong, b, em, label) {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+}
+html[data-theme-preset] body #root [data-theme-metric="piPricing"],
+#root [data-theme-metric="piPricing"] {
+  --theme-metric-current-bg: #F7A3C8 !important;
+  --theme-metric-current-text: #000000 !important;
+  --theme-metric-current-border: #F7A3C8 !important;
+  background-color: #F7A3C8 !important;
+  background-image: none !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border-color: #F7A3C8 !important;
+}
+html[data-theme-preset] body #root [data-theme-metric="piPricing"] :is(span, small, strong, b, em, label),
+#root [data-theme-metric="piPricing"] :is(span, small, strong, b, em, label) {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+}
+html[data-theme-preset] body #root [data-theme-metric="pi-pricing"],
+#root [data-theme-metric="pi-pricing"] {
+  --theme-metric-current-bg: #F7A3C8 !important;
+  --theme-metric-current-text: #000000 !important;
+  --theme-metric-current-border: #F7A3C8 !important;
+  background-color: #F7A3C8 !important;
+  background-image: none !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border-color: #F7A3C8 !important;
+}
+html[data-theme-preset] body #root [data-theme-metric="pi-pricing"] :is(span, small, strong, b, em, label),
+#root [data-theme-metric="pi-pricing"] :is(span, small, strong, b, em, label) {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+}
+html[data-theme-preset] body #root [data-theme-metric="physical"],
+#root [data-theme-metric="physical"] {
+  --theme-metric-current-bg: #8CDE9B !important;
+  --theme-metric-current-text: #000000 !important;
+  --theme-metric-current-border: #8CDE9B !important;
+  background-color: #8CDE9B !important;
+  background-image: none !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border-color: #8CDE9B !important;
+}
+html[data-theme-preset] body #root [data-theme-metric="physical"] :is(span, small, strong, b, em, label),
+#root [data-theme-metric="physical"] :is(span, small, strong, b, em, label) {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+}
+html[data-theme-preset] body #root [data-theme-metric="toProduce"],
+#root [data-theme-metric="toProduce"] {
+  --theme-metric-current-bg: #EDEC95 !important;
+  --theme-metric-current-text: #000000 !important;
+  --theme-metric-current-border: #EDEC95 !important;
+  background-color: #EDEC95 !important;
+  background-image: none !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border-color: #EDEC95 !important;
+}
+html[data-theme-preset] body #root [data-theme-metric="toProduce"] :is(span, small, strong, b, em, label),
+#root [data-theme-metric="toProduce"] :is(span, small, strong, b, em, label) {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+}
+html[data-theme-preset] body #root [data-theme-metric="to-produce"],
+#root [data-theme-metric="to-produce"] {
+  --theme-metric-current-bg: #EDEC95 !important;
+  --theme-metric-current-text: #000000 !important;
+  --theme-metric-current-border: #EDEC95 !important;
+  background-color: #EDEC95 !important;
+  background-image: none !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border-color: #EDEC95 !important;
+}
+html[data-theme-preset] body #root [data-theme-metric="to-produce"] :is(span, small, strong, b, em, label),
+#root [data-theme-metric="to-produce"] :is(span, small, strong, b, em, label) {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+}
+html[data-theme-preset] body #root [data-theme-metric="produced"],
+#root [data-theme-metric="produced"] {
+  --theme-metric-current-bg: #EDAA95 !important;
+  --theme-metric-current-text: #000000 !important;
+  --theme-metric-current-border: #EDAA95 !important;
+  background-color: #EDAA95 !important;
+  background-image: none !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border-color: #EDAA95 !important;
+}
+html[data-theme-preset] body #root [data-theme-metric="produced"] :is(span, small, strong, b, em, label),
+#root [data-theme-metric="produced"] :is(span, small, strong, b, em, label) {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+}
+html[data-theme-preset] body #root [data-theme-metric="total"],
+#root [data-theme-metric="total"] {
+  --theme-metric-current-bg: #F7A8A8 !important;
+  --theme-metric-current-text: #000000 !important;
+  --theme-metric-current-border: #F7A8A8 !important;
+  background-color: #F7A8A8 !important;
+  background-image: none !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border-color: #F7A8A8 !important;
+}
+html[data-theme-preset] body #root [data-theme-metric="total"] :is(span, small, strong, b, em, label),
+#root [data-theme-metric="total"] :is(span, small, strong, b, em, label) {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+}
+html[data-theme-preset] body #root [data-theme-metric="billed"],
+#root [data-theme-metric="billed"] {
+  --theme-metric-current-bg: #F7EEB0 !important;
+  --theme-metric-current-text: #000000 !important;
+  --theme-metric-current-border: #F7EEB0 !important;
+  background-color: #F7EEB0 !important;
+  background-image: none !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border-color: #F7EEB0 !important;
+}
+html[data-theme-preset] body #root [data-theme-metric="billed"] :is(span, small, strong, b, em, label),
+#root [data-theme-metric="billed"] :is(span, small, strong, b, em, label) {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+}
