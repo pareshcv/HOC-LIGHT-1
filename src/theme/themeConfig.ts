@@ -137,8 +137,7 @@ export function normalizeThemeSurfaces(theme:Pick<ThemeConfig,'presetId'|'canvas
   const containerRefs=[...canvasColors,normalized[0].background,normalized[1].background,normalized[2].background];
   const cardBg=distinctSurfaceBackground(normalized[4].background,containerRefs,1.15);
   normalized[4]={...normalized[4],background:cardBg,textColor:ensureTextContrast(normalized[4].textColor,cardBg)};
-  // Drop legacy category-wide deltas so built-in presets render with their original palettes.
-  return {...normalized,categoryAdjustments:{}};
+  return normalized;
 }
 
 function distinctSurfaceBackground(background:string,canvasColors:string[],minimum=1.14):string {
@@ -427,5 +426,6 @@ export function normalizeThemeConfig(value:unknown):ThemeConfig {
       surfaceVisibility:normalized.surfaceVisibility||[true,true,true,true,true]
     };
   }
-  return normalized;
+  // Drop legacy category-wide deltas so built-in presets render with their original palettes.
+  return {...normalized,categoryAdjustments:{}};
 }
