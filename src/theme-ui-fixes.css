@@ -356,8 +356,8 @@ html[data-theme-preset] body #root :is([role="combobox"], button[aria-haspopup="
 #root :is([data-theme-metric="order"],[data-theme-metric="orderPrice"],[data-theme-metric="order-price"],[data-theme-metric="pricing"],[data-theme-metric="piPricing"],[data-theme-metric="pi-pricing"],[data-theme-metric="physical"],[data-theme-metric="toProduce"],[data-theme-metric="to-produce"],[data-theme-metric="produced"],[data-theme-metric="total"],[data-theme-metric="billed"]) * { color:#000 !important; -webkit-text-fill-color:#000 !important; }
 
 /* Supply badges retain the reference fills, black labels and black outline. */
-#root :is([data-order-supply-type="finish"],[data-order-supply-type="finished"]) { background-color:#FFC90D !important; background-image:none !important; color:#000 !important; -webkit-text-fill-color:#000 !important; border:2.5px solid #000 !important; }
-#root [data-order-supply-type="housing"] { background-color:#A349A3 !important; background-image:none !important; color:#000 !important; -webkit-text-fill-color:#000 !important; border:2.5px solid #000 !important; }
+#root :is([data-order-supply-type="finish"],[data-order-supply-type="finished"]) { background-color:#FFE082 !important; background-image:none !important; color:#000 !important; -webkit-text-fill-color:#000 !important; border:2.5px solid #000 !important; }
+#root [data-order-supply-type="housing"] { background-color:#D8B4E2 !important; background-image:none !important; color:#000 !important; -webkit-text-fill-color:#000 !important; border:2.5px solid #000 !important; }
 #root [data-order-supply-type="skd"] { background-color:#0589D1 !important; background-image:none !important; color:#000 !important; -webkit-text-fill-color:#000 !important; border:2.5px solid #000 !important; }
 #root :is([data-order-supply-type="finish"],[data-order-supply-type="finished"],[data-order-supply-type="housing"],[data-order-supply-type="skd"]) * { color:#000 !important; -webkit-text-fill-color:#000 !important; }
 
