@@ -135,10 +135,6 @@ html[data-theme-preset] body #root [data-theme-crm-order-tabs] [data-theme-tab-c
   background: var(--theme-surface-5, #fff) !important;
   color: var(--theme-surface-text-5, #172033) !important;
 }
-#root [data-theme-order-item-matrix] tbody tr:not([class*="bg-rose-"]) :is([class*="text-slate-"], [class*="text-gray-"]) {
-  color: var(--theme-surface-text-5, #172033) !important;
-  -webkit-text-fill-color: var(--theme-surface-text-5, #172033) !important;
-}
 
 /* Accounting stage totals remain legible on every preset and variant. */
 #root :is([data-theme-pipeline-count], .pipeline-stage-tab-count) {
@@ -341,3 +337,35 @@ html[data-theme-preset] body #root :is([role="combobox"], button[aria-haspopup="
   color: var(--theme-surface-heading-3, var(--theme-surface-text-3, #172033)) !important;
   -webkit-text-fill-color: var(--theme-surface-heading-3, var(--theme-surface-text-3, #172033)) !important;
 }
+
+
+/* Central fixed business palette. This file loads after index.css and theme rules, so these semantic business colors cannot be recolored by a theme. */
+#root [data-theme-metric="order"] { --theme-metric-current-bg:#A3D0F7 !important; --theme-metric-current-text:#000 !important; --theme-metric-current-border:#A3D0F7 !important; background-color:#A3D0F7 !important; background-image:none !important; color:#000 !important; -webkit-text-fill-color:#000 !important; border-color:#A3D0F7 !important; }
+#root [data-theme-metric="orderPrice"] { --theme-metric-current-bg:#C5A3F7 !important; --theme-metric-current-text:#000 !important; --theme-metric-current-border:#C5A3F7 !important; background-color:#C5A3F7 !important; background-image:none !important; color:#000 !important; -webkit-text-fill-color:#000 !important; border-color:#C5A3F7 !important; }
+#root [data-theme-metric="order-price"] { --theme-metric-current-bg:#C5A3F7 !important; --theme-metric-current-text:#000 !important; --theme-metric-current-border:#C5A3F7 !important; background-color:#C5A3F7 !important; background-image:none !important; color:#000 !important; -webkit-text-fill-color:#000 !important; border-color:#C5A3F7 !important; }
+#root [data-theme-metric="pricing"] { --theme-metric-current-bg:#F7A3C8 !important; --theme-metric-current-text:#000 !important; --theme-metric-current-border:#F7A3C8 !important; background-color:#F7A3C8 !important; background-image:none !important; color:#000 !important; -webkit-text-fill-color:#000 !important; border-color:#F7A3C8 !important; }
+#root [data-theme-metric="piPricing"] { --theme-metric-current-bg:#F7A3C8 !important; --theme-metric-current-text:#000 !important; --theme-metric-current-border:#F7A3C8 !important; background-color:#F7A3C8 !important; background-image:none !important; color:#000 !important; -webkit-text-fill-color:#000 !important; border-color:#F7A3C8 !important; }
+#root [data-theme-metric="pi-pricing"] { --theme-metric-current-bg:#F7A3C8 !important; --theme-metric-current-text:#000 !important; --theme-metric-current-border:#F7A3C8 !important; background-color:#F7A3C8 !important; background-image:none !important; color:#000 !important; -webkit-text-fill-color:#000 !important; border-color:#F7A3C8 !important; }
+#root [data-theme-metric="physical"] { --theme-metric-current-bg:#8CDE9B !important; --theme-metric-current-text:#000 !important; --theme-metric-current-border:#8CDE9B !important; background-color:#8CDE9B !important; background-image:none !important; color:#000 !important; -webkit-text-fill-color:#000 !important; border-color:#8CDE9B !important; }
+#root [data-theme-metric="toProduce"] { --theme-metric-current-bg:#EDEC95 !important; --theme-metric-current-text:#000 !important; --theme-metric-current-border:#EDEC95 !important; background-color:#EDEC95 !important; background-image:none !important; color:#000 !important; -webkit-text-fill-color:#000 !important; border-color:#EDEC95 !important; }
+#root [data-theme-metric="to-produce"] { --theme-metric-current-bg:#EDEC95 !important; --theme-metric-current-text:#000 !important; --theme-metric-current-border:#EDEC95 !important; background-color:#EDEC95 !important; background-image:none !important; color:#000 !important; -webkit-text-fill-color:#000 !important; border-color:#EDEC95 !important; }
+#root [data-theme-metric="produced"] { --theme-metric-current-bg:#EDAA95 !important; --theme-metric-current-text:#000 !important; --theme-metric-current-border:#EDAA95 !important; background-color:#EDAA95 !important; background-image:none !important; color:#000 !important; -webkit-text-fill-color:#000 !important; border-color:#EDAA95 !important; }
+#root [data-theme-metric="total"] { --theme-metric-current-bg:#F7A8A8 !important; --theme-metric-current-text:#000 !important; --theme-metric-current-border:#F7A8A8 !important; background-color:#F7A8A8 !important; background-image:none !important; color:#000 !important; -webkit-text-fill-color:#000 !important; border-color:#F7A8A8 !important; }
+#root [data-theme-metric="billed"] { --theme-metric-current-bg:#F7EEB0 !important; --theme-metric-current-text:#000 !important; --theme-metric-current-border:#F7EEB0 !important; background-color:#F7EEB0 !important; background-image:none !important; color:#000 !important; -webkit-text-fill-color:#000 !important; border-color:#F7EEB0 !important; }
+#root :is([data-theme-metric="order"],[data-theme-metric="orderPrice"],[data-theme-metric="order-price"],[data-theme-metric="pricing"],[data-theme-metric="piPricing"],[data-theme-metric="pi-pricing"],[data-theme-metric="physical"],[data-theme-metric="toProduce"],[data-theme-metric="to-produce"],[data-theme-metric="produced"],[data-theme-metric="total"],[data-theme-metric="billed"]),
+#root :is([data-theme-metric="order"],[data-theme-metric="orderPrice"],[data-theme-metric="order-price"],[data-theme-metric="pricing"],[data-theme-metric="piPricing"],[data-theme-metric="pi-pricing"],[data-theme-metric="physical"],[data-theme-metric="toProduce"],[data-theme-metric="to-produce"],[data-theme-metric="produced"],[data-theme-metric="total"],[data-theme-metric="billed"]) * { color:#000 !important; -webkit-text-fill-color:#000 !important; }
+
+/* Supply badges retain the reference fills, black labels and black outline. */
+#root :is([data-order-supply-type="finish"],[data-order-supply-type="finished"]) { background-color:#FFC90D !important; background-image:none !important; color:#000 !important; -webkit-text-fill-color:#000 !important; border:2.5px solid #000 !important; }
+#root [data-order-supply-type="housing"] { background-color:#A349A3 !important; background-image:none !important; color:#000 !important; -webkit-text-fill-color:#000 !important; border:2.5px solid #000 !important; }
+#root [data-order-supply-type="skd"] { background-color:#0589D1 !important; background-image:none !important; color:#000 !important; -webkit-text-fill-color:#000 !important; border:2.5px solid #000 !important; }
+#root :is([data-order-supply-type="finish"],[data-order-supply-type="finished"],[data-order-supply-type="housing"],[data-order-supply-type="skd"]) * { color:#000 !important; -webkit-text-fill-color:#000 !important; }
+
+/* Keep the total row neutral gray; its metric cells keep their individual fixed fills. */
+#root [data-theme-order-total-row] { background:#D1D5DB !important; background-image:none !important; color:#000 !important; -webkit-text-fill-color:#000 !important; border-color:#9CA3AF !important; }
+#root [data-theme-order-total-row] :is(td,th):not([data-theme-metric]),
+#root [data-theme-order-total-label] { background:#D1D5DB !important; background-image:none !important; color:#000 !important; -webkit-text-fill-color:#000 !important; border-color:#9CA3AF !important; }
+
+/* Preserve delivery-scale fills and outlines but use black for light-pill readability. */
+#root :is([data-order-timeline-badge],.theme-urgency-safe,.theme-urgency-approaching,.theme-urgency-warning,.theme-urgency-high,.theme-urgency-critical,.theme-urgency-emergency),
+#root :is([data-order-timeline-badge],.theme-urgency-safe,.theme-urgency-approaching,.theme-urgency-warning,.theme-urgency-high,.theme-urgency-critical,.theme-urgency-emergency) * { color:#000 !important; -webkit-text-fill-color:#000 !important; }
