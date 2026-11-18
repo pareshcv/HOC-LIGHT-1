@@ -1116,11 +1116,11 @@ export const CustomOrderFloatingModal: React.FC = () => {
                           </span>
                         </div>
 
-                        <div className="w-full min-w-0 sm:w-24 sm:shrink-0">
+                        <div className="w-full min-w-0 sm:w-28 sm:shrink-0">
                           <select
                             value={row.supplyType || ''}
                             onChange={(e) => handleRowChange(row.id, 'supplyType', e.target.value)}
-                            className={`order-line-control w-full rounded-lg text-xs uppercase tracking-wider border cursor-pointer transition-colors ${
+                            className={`order-line-control w-full pl-3 pr-7 py-1.5 rounded-xl text-xs uppercase tracking-wider border cursor-pointer transition-colors ${
                               row.supplyType === 'Housing'
                                 ? 'bg-amber-50 text-amber-950 border-amber-300 font-black focus:ring-1 focus:ring-amber-500'
                                 : row.supplyType === 'Finish'
@@ -1138,7 +1138,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleRemoveRow(row.id)}
-                            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-500 transition-colors sm:hidden"
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 hover:bg-red-50 hover:text-red-500 transition-colors sm:hidden"
                             title="Delete row"
                             aria-label={`Delete item ${idx + 1}`}
                           >
@@ -1165,16 +1165,16 @@ export const CustomOrderFloatingModal: React.FC = () => {
                             value={row.quantity}
                             onChange={(e) => handleRowChange(row.id, 'quantity', e.target.value)}
                             placeholder="Qty"
-                            className="order-line-control w-full px-1.5 text-center rounded-lg border text-xs font-bold focus:outline-hidden focus:ring-1 focus:ring-amber-500"
+                            className="order-line-control w-full px-2 text-center rounded-xl border text-xs font-bold focus:outline-hidden focus:ring-1 focus:ring-amber-500"
                           />
                         </div>
 
                         {/* 5. Unit Dropdown */}
-                        <div className="w-14 sm:w-14">
+                        <div className="w-16 sm:w-16">
                           <select
                             value={row.unit}
                             onChange={(e) => handleRowChange(row.id, 'unit', e.target.value)}
-                            className="order-line-control w-full px-1 rounded-lg border text-[11px] font-semibold focus:outline-hidden focus:ring-1 focus:ring-amber-500 cursor-pointer"
+                            className="order-line-control w-full pl-2.5 pr-6 rounded-xl border text-[11px] font-semibold focus:outline-hidden focus:ring-1 focus:ring-amber-500 cursor-pointer"
                           >
                             {DEFAULT_UNITS.map(u => (
                               <option key={u} value={u}>{u}</option>

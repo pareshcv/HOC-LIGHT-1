@@ -1963,7 +1963,7 @@ nt-black ${
                             setReminderInquiry(inq);
                             setIsReminderModalOpen(true);
                           }}
-                          className={"inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[10px] font-bold " + (
+                          className={"inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[10px] font-bold " + (
                             inq.reminderDate && inq.reminderStatus !== 'completed'
                               ? inq.reminderDate <= todayStr ? 'border-rose-700 bg-rose-600 text-white' : 'border-amber-300 bg-amber-100 text-amber-950'
                               : inq.reminderStatus === 'completed'
@@ -1982,7 +1982,7 @@ nt-black ${
                       <button
                         type="button"
                         onClick={() => handleDeleteInquiry(inq.id)}
-                        className="ml-auto inline-flex min-h-9 items-center justify-center gap-1 rounded border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700"
+                        className="ml-auto inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700"
                         title="Remove verified duplicate inquiry"
                         aria-label={"Delete inquiry " + (inq.referenceId || inq.id)}
                       >
@@ -2084,7 +2084,7 @@ nt-black ${
                             <button
                               type="button"
                               onClick={() => setSelectedInquiryForMatrix(inq)}
-                              className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-2 text-[10px] font-bold text-indigo-700 hover:bg-indigo-100"
+                              className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50 px-2.5 text-[10px] font-bold text-indigo-700 hover:bg-indigo-100"
                               title="Show full item matrix"
                               aria-label={"Show item matrix for inquiry " + inq.id}
                             >
@@ -2094,7 +2094,7 @@ nt-black ${
                             <button
                               type="button"
                               onClick={() => setEditingInquiry({ ...inq })}
-                              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
                               title="Edit inquiry"
                               aria-label={"Edit inquiry " + inq.id}
                             >
@@ -2104,7 +2104,7 @@ nt-black ${
                               <button
                                 type="button"
                                 onClick={() => { setReminderInquiry(inq); setIsReminderModalOpen(true); }}
-                                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-slate-200 bg-slate-50 text-amber-700 hover:bg-amber-50"
+                                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-amber-700 hover:bg-amber-50"
                                 title={inq.reminderDescription ? 'Note: ' + inq.reminderDescription : 'Set follow-up alarm'}
                                 aria-label={"Set follow-up alarm for inquiry " + inq.id}
                               >
@@ -2114,7 +2114,7 @@ nt-black ${
                             <button
                               type="button"
                               onClick={() => handleDeleteInquiry(inq.id)}
-                              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
                               title="Remove verified duplicate inquiry"
                               aria-label={"Delete inquiry " + inq.id}
                             >
@@ -3283,53 +3283,66 @@ order-detail/${ord.id}`;
       {/* REASSIGN CUSTOMER MODAL */}
       {reassignModalCustomer && (
         <div data-theme-reassign-customer data-theme-overlay="true" role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/70 backdrop-blur-sm p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
-          <div data-theme-reassign-panel data-theme-surface-level="2" className="w-full max-w-md bg-white rounded-2xl my-auto sm:my-0 shadow-2xl border border-slate-200 p-6 space-y-4">
-            <h3 className="font-bold text-slate-900 text-base flex items-center gap-2 pb-2 border-b border-slate-200/60">
-              <UserCheck className="w-5 h-5 text-amber-600" />
-              <span>Reassign Customer to Sales Rep</span>
-            </h3>
-
-            <p className="text-xs text-slate-600">
-              Customer: <strong>{reassignModalCustomer.shopName}</strong> ({reassignModalCustomer.fullName})<br />
-              Current Representative: <strong>{reassignModalCustomer.assignedSalesRepName}</strong> (Ref ID: {reassignModalCustomer.referenceId})
-            </p>
-
-            <div>
-              <label className="font-semibold text-slate-700 block mb-1 text-xs">
-                Select New Sales Representative:
-              </label>
-              <select
-                value={targetRepId}
-                onChange={(e) => setTargetRepId(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none text-xs font-semibold bg-white"
-              >
-                {salesReps.map(r => (
-                  <option key={r.id} value={r.id}>
-                    {r.name} · {r.role === 'SALES_HEAD' ? 'Sales Head' : 'Sales Representative'} ({r.city}) - Ref ID: {r.mobile}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <p className="text-[11px] text-amber-800 bg-amber-50 p-2.5 rounded-lg border border-amber-200">
-              ⚡ All future customer inquiries and quotation requests will immediately route to the new representative's WhatsApp and dashboard.
-            </p>
-
-            <div className="flex justify-end gap-2 pt-2">
+          <div data-theme-reassign-panel data-theme-surface-level="2" className="w-full max-w-md bg-white rounded-2xl my-auto sm:my-0 shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
+            <div data-theme-navigation className="px-4 py-3 sm:px-5 sm:py-3.5 flex items-center justify-between gap-3 border-b shrink-0">
+              <h3 className="font-bold text-sm sm:text-base flex items-center gap-2">
+                <UserCheck className="w-5 h-5 text-amber-400 shrink-0" />
+                <span>Reassign Customer to Sales Rep</span>
+              </h3>
               <button
                 type="button"
                 onClick={() => setReassignModalCustomer(null)}
-                className="px-3.5 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold"
+                data-theme-button="close"
+                aria-label="Close reassign modal"
+                className="p-1.5 rounded-xl cursor-pointer transition-colors"
               >
-                Cancel
+                <X className="w-5 h-5" />
               </button>
-              <button
-                type="button"
-                onClick={handleReassignCustomer}
-                className="px-4 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-lg text-xs shadow"
-              >
-                Confirm Reassignment
-              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <p className="text-xs text-slate-600">
+                Customer: <strong>{reassignModalCustomer.shopName}</strong> ({reassignModalCustomer.fullName})<br />
+                Current Representative: <strong>{reassignModalCustomer.assignedSalesRepName}</strong> (Ref ID: {reassignModalCustomer.referenceId})
+              </p>
+
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1 text-xs">
+                  Select New Sales Representative:
+                </label>
+                <select
+                  value={targetRepId}
+                  onChange={(e) => setTargetRepId(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none text-xs font-semibold bg-white"
+                >
+                  {salesReps.map(r => (
+                    <option key={r.id} value={r.id}>
+                      {r.name} · {r.role === 'SALES_HEAD' ? 'Sales Head' : 'Sales Representative'} ({r.city}) - Ref ID: {r.mobile}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <p className="text-[11px] text-amber-800 bg-amber-50 p-2.5 rounded-xl border border-amber-200">
+                ⚡ All future customer inquiries and quotation requests will immediately route to the new representative's WhatsApp and dashboard.
+              </p>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setReassignModalCustomer(null)}
+                  className="px-3.5 py-1.5 border border-slate-300 rounded-xl text-xs font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleReassignCustomer}
+                  className="px-4 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-xs shadow cursor-pointer"
+                >
+                  Confirm Reassignment
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -3771,7 +3784,7 @@ span className={`record-status-badge ${rep.status === 'active' ? 'record-status-
                 <Briefcase className="w-5 h-5 text-amber-400" />
                 <h3 className="font-bold text-sm sm:text-base">Factory Order & Inquiry Portal</h3>
               </div>
-              <button onClick={() => { setModifyingOrder(null); setIsModifyingCustomerListOpen(false); }} data-theme-foreground="navigation" className="p-1">
+              <button onClick={() => { setModifyingOrder(null); setIsModifyingCustomerListOpen(false); }} data-theme-button="close" data-theme-foreground="navigation" className="p-1.5 rounded-xl cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -3794,7 +3807,7 @@ span className={`record-status-badge ${rep.status === 'active' ? 'record-status-
                     setIsModifyingCustomerListOpen(true);
                   }}
                   placeholder="Search party name..."
-                  className="w-full rounded-lg border px-3 py-2 text-sm"
+                  className="w-full rounded-xl border px-3 py-2 text-sm"
                 />
                 {isModifyingCustomerListOpen && (
                   <div id="modifying-customer-options" role="listbox" className="absolute left-3 right-3 top-full z-30 mt-1 max-h-52 overflow-y-auto rounded-xl border shadow-xl">
@@ -3885,45 +3898,50 @@ span className={`record-status-badge ${rep.status === 'active' ? 'record-status-
           onMouseDown={(event) => { if (event.target === event.currentTarget && !isSavingInquiryEdit) setEditingInquiry(null); }}
         >
           <form
-            className="my-auto w-full max-w-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-2xl"
+            data-theme-surface-level="2"
+            className="my-auto w-full max-w-2xl max-h-[calc(100dvh-2rem)] overflow-hidden rounded-2xl bg-white shadow-2xl flex flex-col"
             onSubmit={(event) => { event.preventDefault(); void handleSaveInquiryEdits(); }}
           >
-            <div className="mb-4 flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
+            <div data-theme-navigation className="px-4 py-3 sm:px-5 sm:py-3.5 flex items-center justify-between gap-3 border-b shrink-0">
               <div>
-                <h2 className="text-lg font-black text-slate-900">Edit Inquiry</h2>
-                <p className="text-xs text-slate-500">#{editingInquiry.referenceId || editingInquiry.id}</p>
+                <h2 className="text-base sm:text-lg font-black">Edit Inquiry</h2>
+                <p className="text-xs opacity-80">#{editingInquiry.referenceId || editingInquiry.id}</p>
               </div>
-              <button type="button" onClick={() => setEditingInquiry(null)} disabled={isSavingInquiryEdit} className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-600 disabled:opacity-50">Close</button>
+              <button type="button" onClick={() => setEditingInquiry(null)} disabled={isSavingInquiryEdit} data-theme-button="close" aria-label="Close edit inquiry modal" className="p-1.5 rounded-xl cursor-pointer disabled:opacity-50">
+                <X className="w-5 h-5" />
+              </button>
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className="text-xs font-bold text-slate-600">
-                Customer / Contact Name
-                <input value={editingInquiry.customerName || editingInquiry.visitorName || ''} onChange={event => setEditingInquiry((current: any) => ({ ...current, customerName: event.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900" />
-              </label>
-              <label className="text-xs font-bold text-slate-600">
-                Customer Shop
-                <input value={editingInquiry.customerShopName || editingInquiry.shopName || editingInquiry.companyName || ''} onChange={event => setEditingInquiry((current: any) => ({ ...current, customerShopName: event.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900" />
-              </label>
-              <label className="text-xs font-bold text-slate-600">
-                Mobile
-                <input value={editingInquiry.customerMobile || editingInquiry.customerPhone || ''} onChange={event => setEditingInquiry((current: any) => ({ ...current, customerMobile: event.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900" />
-              </label>
-              <label className="text-xs font-bold text-slate-600">
-                Email
-                <input type="email" value={editingInquiry.customerEmail || ''} onChange={event => setEditingInquiry((current: any) => ({ ...current, customerEmail: event.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900" />
-              </label>
-              <label className="text-xs font-bold text-slate-600 sm:col-span-2">
-                City
-                <input value={editingInquiry.city || ''} onChange={event => setEditingInquiry((current: any) => ({ ...current, city: event.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900" />
-              </label>
-              <label className="text-xs font-bold text-slate-600 sm:col-span-2">
-                Inquiry Message / Instructions
-                <textarea rows={3} value={editingInquiry.message || ''} onChange={event => setEditingInquiry((current: any) => ({ ...current, message: event.target.value }))} className="mt-1 w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900" />
-              </label>
-            </div>
-            <div className="mt-5 flex justify-end gap-2 border-t border-slate-200 pt-3">
-              <button type="button" onClick={() => setEditingInquiry(null)} disabled={isSavingInquiryEdit} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50">Cancel</button>
-              <button type="submit" disabled={isSavingInquiryEdit} className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:cursor-wait disabled:opacity-60">{isSavingInquiryEdit ? 'Saving…' : 'Save Changes'}</button>
+            <div className="p-5 overflow-y-auto overscroll-contain space-y-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="text-xs font-bold text-slate-600">
+                  Customer / Contact Name
+                  <input value={editingInquiry.customerName || editingInquiry.visitorName || ''} onChange={event => setEditingInquiry((current: any) => ({ ...current, customerName: event.target.value }))} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900" />
+                </label>
+                <label className="text-xs font-bold text-slate-600">
+                  Customer Shop
+                  <input value={editingInquiry.customerShopName || editingInquiry.shopName || editingInquiry.companyName || ''} onChange={event => setEditingInquiry((current: any) => ({ ...current, customerShopName: event.target.value }))} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900" />
+                </label>
+                <label className="text-xs font-bold text-slate-600">
+                  Mobile
+                  <input value={editingInquiry.customerMobile || editingInquiry.customerPhone || ''} onChange={event => setEditingInquiry((current: any) => ({ ...current, customerMobile: event.target.value }))} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900" />
+                </label>
+                <label className="text-xs font-bold text-slate-600">
+                  Email
+                  <input type="email" value={editingInquiry.customerEmail || ''} onChange={event => setEditingInquiry((current: any) => ({ ...current, customerEmail: event.target.value }))} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900" />
+                </label>
+                <label className="text-xs font-bold text-slate-600 sm:col-span-2">
+                  City
+                  <input value={editingInquiry.city || ''} onChange={event => setEditingInquiry((current: any) => ({ ...current, city: event.target.value }))} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900" />
+                </label>
+                <label className="text-xs font-bold text-slate-600 sm:col-span-2">
+                  Inquiry Message / Instructions
+                  <textarea rows={3} value={editingInquiry.message || ''} onChange={event => setEditingInquiry((current: any) => ({ ...current, message: event.target.value }))} className="mt-1 w-full resize-y rounded-xl border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900" />
+                </label>
+              </div>
+              <div className="flex justify-end gap-2 border-t border-slate-200 pt-3">
+                <button type="button" onClick={() => setEditingInquiry(null)} disabled={isSavingInquiryEdit} className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50">Cancel</button>
+                <button type="submit" disabled={isSavingInquiryEdit} className="rounded-xl bg-amber-500 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:cursor-wait disabled:opacity-60">{isSavingInquiryEdit ? 'Saving…' : 'Save Changes'}</button>
+              </div>
             </div>
           </form>
         </div>
@@ -3938,37 +3956,40 @@ span className={`record-status-badge ${rep.status === 'active' ? 'record-status-
           aria-label="Inquiry item matrix"
           onMouseDown={(e) => { if (e.target === e.currentTarget) setSelectedInquiryForMatrix(null); }}
         >
-          <div className="w-full max-w-5xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92dvh] my-auto sm:my-0 overflow-y-auto rounded-2xl bg-white p-4 sm:p-6 shadow-2xl flex flex-col space-y-4">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
+          <div data-theme-surface-level="2" className="w-full max-w-5xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92dvh] my-auto sm:my-0 overflow-hidden rounded-2xl bg-white shadow-2xl flex flex-col">
+            <div data-theme-navigation className="px-4 py-3 sm:px-5 sm:py-3.5 flex items-center justify-between gap-3 border-b shrink-0">
               <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base sm:text-lg 
-font-black text-slate-900">Inquiry Item Matrix</h2>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-base sm:text-lg font-black">Inquiry Item Matrix</h2>
                   <span className="font-mono text-xs font-bold bg-amber-100 text-amber-900 px-2 py-0.5 rounded-md">
                     #{selectedInquiryForMatrix.referenceId || selectedInquiryForMatrix.id}
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-xs opacity-85 mt-1">
                   Customer: <strong>{selectedInquiryForMatrix.customerShopName || selectedInquiryForMatrix.shopName || selectedInquiryForMatrix.customerName || selectedInquiryForMatrix.name}</strong> · Rep: <strong>{selectedInquiryForMatrix.salesRepName || 'Sales Rep'}</strong> · Date: {selectedInquiryForMatrix.date || selectedInquiryForMatrix.createdAt || '—'}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedInquiryForMatrix(null)}
-                className="rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-700 cursor-pointer"
+                data-theme-button="close"
+                aria-label="Close inquiry item matrix"
+                className="p-1.5 rounded-xl cursor-pointer shrink-0"
               >
-                Close
+                <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Matrix Table */}
-            <EnquiryItemTable items={selectedInquiryForMatrix.inquiryItems?.length ? selectedInquiryForMatrix.inquiryItems : [{
-              modelNumber: selectedInquiryForMatrix.modelNumber || selectedInquiryForMatrix.productModel,
-              productName: selectedInquiryForMatrix.productName,
-              variant: selectedInquiryForMatrix.selectedVariant,
-              quantity: selectedInquiryForMatrix.quantity ?? 1,
-              quotedPrice: (selectedInquiryForMatrix as any).quotedPrice
-            }]} />
+            <div className="p-4 sm:p-6 overflow-y-auto flex-1">
+              {/* Matrix Table */}
+              <EnquiryItemTable items={selectedInquiryForMatrix.inquiryItems?.length ? selectedInquiryForMatrix.inquiryItems : [{
+                modelNumber: selectedInquiryForMatrix.modelNumber || selectedInquiryForMatrix.productModel,
+                productName: selectedInquiryForMatrix.productName,
+                variant: selectedInquiryForMatrix.selectedVariant,
+                quantity: selectedInquiryForMatrix.quantity ?? 1,
+                quotedPrice: (selectedInquiryForMatrix as any).quotedPrice
+              }]} />
+            </div>
           </div>
         </div>
       )}
@@ -3976,9 +3997,13 @@ font-black text-slate-900">Inquiry Item Matrix</h2>
       {reportRep && (
         <div className="fixed inset-0 z-[120] flex items-start justify-center overflow-y-auto bg-slate-950/70 p-2 pt-12 backdrop-blur-sm sm:p-6 sm:pt-8" role="dialog" aria-modal="true" aria-label={`${reportRep.name} monthly sales report`} onMouseDown={event=>{if(event.target===event.currentTarget)setReportRep(null);}}>
           <section data-theme-surface-level="1" className="my-auto w-full max-w-6xl overflow-hidden rounded-2xl border border-[var(--theme-surface-border-1)] bg-[var(--theme-surface-1)] shadow-2xl">
-            <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--theme-surface-border-1)] p-4 sm:p-5">
-              <div><h2 className="text-lg font-black text-[var(--theme-surface-heading-1)]">Monthly Sales Report</h2><p className="mt-1 text-xs text-[var(--theme-surface-muted-1)]">{reportRep.name} · {reportRep.employeeId} · Month-based achievement and activity registers</p></div>
-              <div className="flex flex-wrap items-center gap-2"><label className="text-xs font-bold text-[var(--theme-surface-body-1)]">Month<select aria-label="Report month" value={reportMonth} onChange={event=>void openSalesReport(reportRep,event.target.value)} className="ml-2 rounded-lg border border-[var(--theme-input-border)] bg-[var(--theme-input)] px-2 py-2 text-[var(--theme-input-text)]">{(reportMonthOptions(availableReportMonths).length ? reportMonthOptions(availableReportMonths) : [reportMonth]).map(month=><option key={month} value={month}>{formatReportMonth(month)}</option>)}</select></label><button type="button" disabled={reportLoading||!reportPayload} onClick={()=>void exportSalesReport('pdf').catch(error=>setReportError(error.message))} className="rounded-lg bg-[var(--theme-button)] px-3 py-2 text-xs font-bold text-[var(--theme-button-text)] disabled:opacity-50">PDF</button><button type="button" disabled={reportLoading||!reportPayload} onClick={()=>void exportSalesReport('xlsx').catch(error=>setReportError(error.message))} className="rounded-lg bg-[var(--theme-button-success)] px-3 py-2 text-xs font-bold text-[var(--theme-button-success-text)] disabled:opacity-50">Excel</button><button type="button" onClick={()=>setReportRep(null)} className="rounded-lg border border-[var(--theme-surface-border-2)] px-3 py-2 text-xs font-bold text-[var(--theme-surface-body-1)]">Close</button></div>
+            <div data-theme-navigation className="flex items-center justify-between gap-3 border-b border-[var(--theme-surface-border-1)] px-4 py-3 sm:px-5 sm:py-3.5">
+              <div><h2 className="text-base sm:text-lg font-black">Monthly Sales Report</h2><p className="mt-0.5 text-xs opacity-85">{reportRep.name} · {reportRep.employeeId} · Month-based achievement and activity registers</p></div>
+              <button type="button" onClick={()=>setReportRep(null)} data-theme-button="close" aria-label="Close monthly sales report" className="p-1.5 rounded-xl cursor-pointer shrink-0"><X className="w-5 h-5" /></button>
+            </div>
+            <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--theme-surface-border-1)] bg-[var(--theme-surface-2)] px-4 py-2.5 sm:px-5">
+              <label className="flex items-center gap-2 text-xs font-bold text-[var(--theme-surface-body-2)]"><span>Month</span><select aria-label="Report month" value={reportMonth} onChange={event=>void openSalesReport(reportRep,event.target.value)} className="rounded-xl border border-[var(--theme-input-border)] bg-[var(--theme-input)] px-3 py-1.5 text-xs font-semibold text-[var(--theme-input-text)]">{(reportMonthOptions(availableReportMonths).length ? reportMonthOptions(availableReportMonths) : [reportMonth]).map(month=><option key={month} value={month}>{formatReportMonth(month)}</option>)}</select></label>
+              <div className="flex flex-wrap items-center gap-2"><button type="button" disabled={reportLoading||!reportPayload} onClick={()=>void exportSalesReport('pdf').catch(error=>setReportError(error.message))} className="rounded-xl bg-[var(--theme-button)] px-3.5 py-1.5 text-xs font-bold text-[var(--theme-button-text)] disabled:opacity-50 cursor-pointer">PDF</button><button type="button" disabled={reportLoading||!reportPayload} onClick={()=>void exportSalesReport('xlsx').catch(error=>setReportError(error.message))} className="rounded-xl bg-[var(--theme-button-success)] px-3.5 py-1.5 text-xs font-bold text-[var(--theme-button-success-text)] disabled:opacity-50 cursor-pointer">Excel</button><button type="button" onClick={()=>setReportRep(null)} className="rounded-xl border border-[var(--theme-surface-border-2)] px-3.5 py-1.5 text-xs font-bold text-[var(--theme-surface-body-2)] cursor-pointer">Close</button></div>
             </header>
             <div className="max-h-[calc(100dvh-11rem)] space-y-4 overflow-y-auto p-4 sm:p-5">
               {reportError&&<div role="alert" className="rounded-lg border border-[var(--theme-button-danger)] p-3 text-xs font-semibold text-[var(--theme-button-danger)]">{reportError}</div>}

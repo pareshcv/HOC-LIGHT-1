@@ -139,13 +139,13 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
                   <div className="flex justify-center sm:w-8 sm:shrink-0">
                     <span className="order-edit-row-number w-6 h-6 rounded-lg font-mono font-bold text-xs inline-flex items-center justify-center">{index + 1}</span>
                   </div>
-                  <div className="w-full min-w-0 sm:w-24 sm:shrink-0">
+                  <div className="w-full min-w-0 sm:w-28 sm:shrink-0">
                     <select
                       aria-label={`Item ${index + 1} supply type`}
                       value={supplyType}
                       onChange={event => updateSupplyType(index, event.target.value)}
                       disabled={rejected}
-                      className={`order-line-control w-full rounded-lg text-xs uppercase tracking-wider border cursor-pointer transition-colors ${
+                      className={`order-line-control w-full pl-3 pr-7 py-1.5 rounded-xl text-xs uppercase tracking-wider border cursor-pointer transition-colors ${
                         supplyType === 'Housing'
                           ? 'font-black focus:ring-1 focus:ring-amber-500'
                           : supplyType === 'Finish'

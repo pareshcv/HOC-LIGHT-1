@@ -1406,12 +1406,12 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           {/* Tab 1: Inquiry PI Pending */}
           {activeNavTab === 'inquiry_pi' && (
             <div className="px-0 py-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div className="flex items-center justify-between gap-3 pb-2 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">Lead Inquiries Awaiting Estimate PI</h2>
                   <p className="text-[11px] text-slate-500 font-medium opacity-75">{pendingInquiryPis.length} loaded of {inquiryPiPendingTotal || pendingInquiryPis.length} total</p>
                 </div>
-                <span className="px-2.5 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-full text-xs font-bold">
+                <span className="inline-flex items-center justify-center text-center shrink-0 w-auto px-3 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-full text-xs font-bold leading-tight">
                   {inquiryPiPendingTotal} Inquiries Pending
                 </span>
               </div>
@@ -1479,12 +1479,12 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           {/* Tab 2: Order PI Pending */}
           {activeNavTab === 'order_pi' && (
             <div className="px-0 py-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div className="flex items-center justify-between gap-3 pb-2 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">Official Master Orders Awaiting Initial / Revised PI</h2>
                   <p className="text-[11px] text-slate-500 font-medium opacity-75">{orderPiPendingOrders.length} loaded of {accountingOrderCounts.orderPiPending || orderPiPendingOrders.length} total</p>
                 </div>
-                <span className="px-2.5 py-1 bg-orange-50 text-orange-800 border border-orange-200 rounded-full text-xs font-bold">
+                <span className="inline-flex items-center justify-center text-center shrink-0 w-auto px-3 py-1 bg-orange-50 text-orange-800 border border-orange-200 rounded-full text-xs font-bold leading-tight">
                   {accountingOrderCounts.orderPiPending} Orders Pending
                 </span>
               </div>
@@ -1551,7 +1551,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             {order.piRevisions && order.piRevisions.length > 0 && (
                               <button
                                 onClick={() => setViewingRevisionOrder(order)}
-                                className="px-3 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl cursor-pointer flex items-center gap-1"
+                                data-accounting-card-action="secondary"
+                                className="px-3 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl cursor-pointer flex items-center gap-1"
                               >
                                 <Layers className="w-3.5 h-3.5" />
                                 <span>Revisions ({order.piRevisions.length})</span>
@@ -1585,7 +1586,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           {/* Tab 3: Stock Journal Pending */}
           {['stock_jv', 'finished_stock_change', 'pcb_mount_pending'].includes(activeNavTab) && (
             <div className="px-0 py-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div className="flex items-center justify-between gap-3 pb-2 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">Inventory Stock Journal (JV) Consumption Queue</h2>
                   <p className="text-[11px] text-slate-500 font-medium opacity-75">
@@ -1596,7 +1597,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       : `${pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length} loaded`}
                   </p>
                 </div>
-                <span className="px-2.5 py-1 bg-cyan-50 text-cyan-800 border border-cyan-200 rounded-full text-xs font-bold">
+                <span className="inline-flex items-center justify-center text-center shrink-0 w-auto px-3 py-1 bg-cyan-50 text-cyan-800 border border-cyan-200 rounded-full text-xs font-bold leading-tight">
                   {activeNavTab === 'stock_jv' ? accountingOrderCounts.stockJvPending : activeNavTab === 'finished_stock_change' ? accountingOrderCounts.finishedStockChangePending : pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length} Pending
                 </span>
               </div>
@@ -1726,12 +1727,12 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           {/* Tab 4: Billing Pending */}
           {activeNavTab === 'billing' && (
             <div className="px-0 py-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div className="flex items-center justify-between gap-3 pb-2 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">Commercial Tax Billing & Invoice Clearance Queue</h2>
                   <p className="text-[11px] text-slate-500 font-medium opacity-75">{billingPendingOrders.length} loaded of {accountingOrderCounts.billingPending || billingPendingOrders.length} total</p>
                 </div>
-                <span className="px-2.5 py-1 bg-blue-50 text-blue-800 border border-blue-200 rounded-full text-xs font-bold">
+                <span className="inline-flex items-center justify-center text-center shrink-0 w-auto px-3 py-1 bg-blue-50 text-blue-800 border border-blue-200 rounded-full text-xs font-bold leading-tight">
                   {accountingOrderCounts.billingPending} Invoices Pending
                 </span>
               </div>
@@ -1832,7 +1833,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       : `${ordersWithRevisions.length} loaded of ${accountingOrderCounts.piRevisions || ordersWithRevisions.length} total`}
                   </p>
                 </div>
-                <span className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-800">
+                <span className="inline-flex items-center justify-center text-center shrink-0 w-auto rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-800 leading-tight">
                   {activeNavTab === 'inquiry_pi_revisions' ? 'Inquiry PI Revision History' : 'Order PI Revision History'}
                 </span>
               </div>
@@ -2066,9 +2067,10 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
 
                         <button
                           onClick={() => setSelectedJvForVoucher(jv)}
-                          className="px-3.5 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl cursor-pointer flex items-center gap-1.5"
+                          data-accounting-card-action="secondary"
+                          className="px-3.5 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
                         >
-                          <Eye className="w-3.5 h-3.5" />
+                          <Eye className="w-3.5 h-3.5 shrink-0" />
                           <span>View JV Voucher</span>
                         </button>
                       </div>
@@ -2202,7 +2204,8 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                                     <button
                                       type="button"
                                       onClick={() => setInspectingOrder(order)}
-                                      className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl cursor-pointer transition-colors"
+                                      data-accounting-card-action="secondary"
+                                      className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl cursor-pointer transition-colors"
                                       title="Inspect Order Details"
                                     >
                                       <Eye className="w-3.5 h-3.5" />
@@ -2223,7 +2226,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
           {/* Tab 8: Delivery & Dispatch */}
           {['delivery_without_bill', 'delivery_with_bill'].includes(activeNavTab) && (
             <div className="px-0 py-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div className="flex items-center justify-between gap-3 pb-2 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">8. Commercial Transport & Dispatch Audit</h2>
                   <p className="text-[11px] text-slate-500 font-medium opacity-75">
@@ -2232,7 +2235,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                       : `${deliveryWithoutBillLoadedCount} loaded of ${deliveryWithoutBillTotal} total`}
                   </p>
                 </div>
-                <span className="px-2.5 py-1 bg-rose-50 text-rose-800 border border-rose-200 rounded-full text-xs font-bold">
+                <span className="inline-flex items-center justify-center text-center shrink-0 w-auto px-3 py-1 bg-rose-50 text-rose-800 border border-rose-200 rounded-full text-xs font-bold leading-tight">
                   {activeNavTab === 'delivery_with_bill' ? deliveryWithBillTotal : deliveryWithoutBillTotal} Shipments
                 </span>
               </div>
@@ -2285,9 +2288,10 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                                 customerName: order.customerShopName || order.customerName,
                                 documentType: 'BILTY'
                               })}
-                              className="px-3 py-1.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl flex items-center gap-1 cursor-pointer transition-colors"
+                              data-accounting-card-action="secondary"
+                              className="px-3 py-1.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl flex items-center justify-center gap-1 cursor-pointer transition-colors"
                             >
-                              <ExternalLink className="w-3.5 h-3.5" />
+                              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                               <span>View Bilty</span>
                             </button>
                           )}
@@ -2301,9 +2305,10 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                                 customerName: order.customerShopName || order.customerName,
                                 documentType: 'PARCEL'
                               })}
-                              className="px-3 py-1.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl flex items-center gap-1 cursor-pointer transition-colors"
+                              data-accounting-card-action="secondary"
+                              className="px-3 py-1.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl flex items-center justify-center gap-1 cursor-pointer transition-colors"
                             >
-                              <ExternalLink className="w-3.5 h-3.5" />
+                              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                               <span>View Parcel</span>
                             </button>
                           )}
@@ -2317,17 +2322,20 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                                 customerName: order.customerShopName || order.customerName,
                                 documentType: 'INVOICE'
                               })}
-                              className="px-3 py-1.5 text-xs font-bold bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl flex items-center gap-1 cursor-pointer transition-colors"
+                              data-accounting-card-action="secondary"
+                              className="px-3 py-1.5 text-xs font-bold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-300 rounded-xl flex items-center justify-center gap-1 cursor-pointer transition-colors"
                             >
-                              <FileText className="w-3.5 h-3.5" />
+                              <FileText className="w-3.5 h-3.5 shrink-0" />
                               <span>View Invoice</span>
                             </button>
                           )}
                           <button
                             onClick={() => setInspectingOrder(order)}
-                            data-theme-button="secondary" className="px-3 py-1.5 text-xs font-bold rounded-xl border flex items-center gap-1 cursor-pointer transition-colors"
+                            data-theme-button="secondary"
+                            data-accounting-card-action="secondary"
+                            className="px-3 py-1.5 text-xs font-bold rounded-xl border flex items-center justify-center gap-1 cursor-pointer transition-colors"
                           >
-                            <Eye className="w-3.5 h-3.5" />
+                            <Eye className="w-3.5 h-3.5 shrink-0" />
                             <span>Details</span>
                           </button>
                         </div>
@@ -2360,7 +2368,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   </p>
                 </div>
               </div>
-              <button onClick={() => setSelectedInquiryForPi(null)} className="p-1 text-slate-400 hover:text-white cursor-pointer">
+              <button onClick={() => setSelectedInquiryForPi(null)} data-theme-button="close" className="p-1.5 rounded-xl text-slate-400 hover:text-white cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -2465,7 +2473,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   </p>
                 </div>
               </div>
-              <button onClick={() => setSelectedOrderForPi(null)} className="p-1 text-slate-400 hover:text-white cursor-pointer">
+              <button onClick={() => setSelectedOrderForPi(null)} data-theme-button="close" className="p-1.5 rounded-xl text-slate-400 hover:text-white cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -2613,6 +2621,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 </div>
                 <button 
                   onClick={() => setSelectedOrderForBilling(null)} 
+                  data-theme-button="close"
                   className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl cursor-pointer"
                 >
                   <X className="w-5 h-5" />
@@ -2996,6 +3005,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
               </div>
               <button
                 onClick={() => setSelectedOrderForJvPosting(null)}
+                data-theme-button="close"
                 className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -3193,7 +3203,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   <p className="text-[10px] text-indigo-400 font-mono">Order #{viewingRevisionOrder.masterOrderId || viewingRevisionOrder.id}</p>
                 </div>
               </div>
-              <button onClick={() => setViewingRevisionOrder(null)} className="p-1 text-slate-400 hover:text-white cursor-pointer">
+              <button onClick={() => setViewingRevisionOrder(null)} data-theme-button="close" className="p-1.5 rounded-xl text-slate-400 hover:text-white cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -3278,7 +3288,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   <p className="text-[10px] text-purple-400 font-mono">Voucher #{selectedJvForVoucher.jvNumber}</p>
                 </div>
               </div>
-              <button onClick={() => setSelectedJvForVoucher(null)} className="p-1 text-slate-400 hover:text-white cursor-pointer">
+              <button onClick={() => setSelectedJvForVoucher(null)} data-theme-button="close" className="p-1.5 rounded-xl text-slate-400 hover:text-white cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -3415,7 +3425,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   <ExternalLink className="w-3 h-3" />
                   <span>Timeline Page</span>
                 </button>
-                <button onClick={() => setInspectingOrder(null)} className="p-1 text-slate-400 hover:text-white cursor-pointer">
+                <button onClick={() => setInspectingOrder(null)} data-theme-button="close" className="p-1.5 rounded-xl text-slate-400 hover:text-white cursor-pointer">
                   <X className="w-5 h-5" />
                 </button>
               </div>
@@ -3580,7 +3590,8 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
               </div>
               <button
                 onClick={() => setEditingBillingOrder(null)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white cursor-pointer"
+                data-theme-button="close"
+                className="p-1.5 rounded-xl text-slate-400 hover:text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -3770,13 +3781,21 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
       />
       {selectedFinishedStockOrder && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/70 p-3">
-          <form onSubmit={handlePostFinishedStockChange} className="w-full max-w-xl max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-2xl border-2 border-amber-700 bg-white shadow-2xl">
-            <div className="bg-amber-900 px-4 py-3 text-white"><h3 className="font-black">Finished Stock Change Verification</h3><p className="mt-1 text-xs text-amber-100">Order #{selectedFinishedStockOrder.masterOrderId || selectedFinishedStockOrder.id} • {selectedFinishedStockOrder.finishedStockChangeRequest?.readyStockQty} ready pcs</p></div>
-            <div className="space-y-3 p-4">
+          <form onSubmit={handlePostFinishedStockChange} data-theme-surface-level="2" className="w-full max-w-xl max-h-[calc(100dvh-2rem)] overflow-hidden rounded-2xl border-2 border-amber-700 bg-white shadow-2xl flex flex-col">
+            <div data-theme-navigation className="bg-amber-900 px-4 py-3 text-white flex items-center justify-between gap-3 shrink-0">
+              <div>
+                <h3 className="font-black">Finished Stock Change Verification</h3>
+                <p className="mt-1 text-xs text-amber-100">Order #{selectedFinishedStockOrder.masterOrderId || selectedFinishedStockOrder.id} • {selectedFinishedStockOrder.finishedStockChangeRequest?.readyStockQty} ready pcs</p>
+              </div>
+              <button type="button" onClick={() => setSelectedFinishedStockOrder(null)} data-theme-button="close" aria-label="Close finished stock verification" className="p-1.5 rounded-xl cursor-pointer shrink-0">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="space-y-3 p-4 overflow-y-auto">
               <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><strong className="inline text-xs uppercase">{resolveStockJvInstructionAuthor({ orderId: selectedFinishedStockOrder.id, masterOrderId: selectedFinishedStockOrder.masterOrderId || selectedFinishedStockOrder.id, finishedStockChangeNotes: selectedFinishedStockOrder.finishedStockChangeRequest?.notes, finishedStockChangeNoteBy: selectedFinishedStockOrder.finishedStockChangeRequest?.requestedBy } as StockJvRecord, 'FINISHED_STOCK_CHANGE')} (Finish): </strong><span className="whitespace-pre-wrap break-words">{selectedFinishedStockOrder.finishedStockChangeRequest?.notes}</span></div>
-              <label className="block text-xs font-bold text-slate-700">JV Number (optional)<input value={finishedJvNumberInput} onChange={event => setFinishedJvNumberInput(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono" placeholder="Auto-generate if blank" /></label>
-              {finishedJvError && <p role="alert" className="rounded-lg bg-rose-50 p-2 text-xs font-bold text-rose-700">{finishedJvError}</p>}
-              <div className="flex justify-end gap-2"><button type="button" onClick={() => setSelectedFinishedStockOrder(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold">Cancel</button><button type="submit" disabled={finishedJvSubmitting} className="rounded-lg bg-amber-800 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{finishedJvSubmitting ? 'Posting…' : 'Verify & Post JV'}</button></div>
+              <label className="block text-xs font-bold text-slate-700">JV Number (optional)<input value={finishedJvNumberInput} onChange={event => setFinishedJvNumberInput(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 font-mono" placeholder="Auto-generate if blank" /></label>
+              {finishedJvError && <p role="alert" className="rounded-xl bg-rose-50 p-2 text-xs font-bold text-rose-700">{finishedJvError}</p>}
+              <div className="flex justify-end gap-2"><button type="button" onClick={() => setSelectedFinishedStockOrder(null)} className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold cursor-pointer">Cancel</button><button type="submit" disabled={finishedJvSubmitting} className="rounded-xl bg-amber-800 px-4 py-2 text-xs font-bold text-white disabled:opacity-50 cursor-pointer">{finishedJvSubmitting ? 'Posting…' : 'Verify & Post JV'}</button></div>
             </div>
           </form>
         </div>
@@ -3792,7 +3811,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   <p className="text-[10px] text-indigo-300 font-mono">Inquiry #{viewingInquiryRevision.id} · {viewingInquiryRevision.customerShopName || viewingInquiryRevision.customerName || 'B2B Client'}</p>
                 </div>
               </div>
-              <button type="button" onClick={() => setViewingInquiryRevision(null)} className="p-1 text-slate-400 hover:text-white cursor-pointer" aria-label="Close revision history">
+              <button type="button" onClick={() => setViewingInquiryRevision(null)} data-theme-button="close" className="p-1.5 rounded-xl text-slate-400 hover:text-white cursor-pointer" aria-label="Close revision history">
                 <X className="w-5 h-5" />
               </button>
             </div>

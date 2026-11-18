@@ -480,17 +480,17 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
 
         {/* Right Product Grid Area */}
         <div className="lg:col-span-3 space-y-4">
-          {/* Top Control Bar */}
-          <div data-theme-surface-level="2" className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
+          {/* Top Control Bar — Single-row horizontal scrollable bar on mobile & desktop */}
+          <div data-theme-surface-level="2" className="crm-scroll-row bg-white p-2.5 sm:p-3.5 rounded-2xl border border-slate-200 shadow-2xs flex flex-row items-center gap-2 overflow-x-auto flex-nowrap">
             {/* Search Input */}
-            <div className="relative flex-1">
-              <Search data-theme-product-search-icon="true" className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <div className="relative flex-1 min-w-[148px] sm:min-w-[220px]">
+              <Search data-theme-product-search-icon="true" className="w-3.5 h-3.5 sm:w-4 sm:h-4 absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
               <input
                 type="text"
-                placeholder="Search models, wattage, shape, CCT..."
+                placeholder="Search models, wattage..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-hidden focus:border-amber-500"
+                className="w-full pl-8 sm:pl-9 pr-7 py-1.5 sm:py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-hidden focus:border-amber-500"
               />
               {searchQuery && (
                 <button
@@ -499,61 +499,60 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
                   aria-label="Clear search"
                   title="Clear search"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded-full cursor-pointer"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded-full cursor-pointer"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
 
-            {/* Mobile Filter Toggle & Sort Selector */}
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setIsMobileFilterOpen(true)}
-                className="lg:hidden px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                id="mobile-filter-open-btn"
+            {/* Mobile Filter Toggle */}
+            <button
+              onClick={() => setIsMobileFilterOpen(true)}
+              className="lg:hidden shrink-0 px-2.5 py-1.5 sm:px-3 sm:py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              id="mobile-filter-open-btn"
+            >
+              <Filter className="w-3.5 h-3.5 shrink-0" />
+              <span>Filters {hasActiveFilters && '•'}</span>
+            </button>
+
+            {/* Sort Selector */}
+            <div className="shrink-0 flex items-center gap-1 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 sm:py-2 whitespace-nowrap">
+              <ArrowUpDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                className="bg-transparent text-xs font-semibold text-slate-800 outline-hidden cursor-pointer pr-1"
               >
-                <Filter className="w-3.5 h-3.5" />
-                <span>Filters {hasActiveFilters && '•'}</span>
+                <option value="order">Catalogue Order</option>
+                <option value="name">Name (A-Z)</option>
+                <option value="model">Model Number</option>
+                <option value="enquired">Most Enquired</option>
+              </select>
+            </div>
+
+            {/* View toggle (Grid / List) */}
+            <div data-theme-surface-level="3" className="hidden sm:flex shrink-0 items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 gap-0.5">
+              <button
+                type="button"
+                aria-pressed={viewMode === 'grid'}
+                data-theme-stage-tab="true"
+                onClick={() => setViewMode('grid')}
+                className={`p-1.5 rounded-lg cursor-pointer ${viewMode === 'grid' ? 'bg-white shadow-2xs text-slate-900' : 'text-slate-400 hover:text-slate-600'}`}
+                title="Grid View"
+              >
+                <Grid className="w-4 h-4" />
               </button>
-
-              <div className="flex items-center gap-1 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1">
-                <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
-                  className="bg-transparent text-xs font-semibold text-slate-800 outline-hidden cursor-pointer"
-                >
-                  <option value="order">Catalogue Order</option>
-                  <option value="name">Name (A-Z)</option>
-                  <option value="model">Model Number</option>
-                  <option value="enquired">Most Enquired</option>
-                </select>
-              </div>
-
-              {/* View toggle (Grid / List) */}
-              <div data-theme-surface-level="3" className="hidden sm:flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 gap-0.5">
-                <button
-                  type="button"
-                  aria-pressed={viewMode === 'grid'}
-                  data-theme-stage-tab="true"
-                  onClick={() => setViewMode('grid')}
-                  className={`p-1.5 rounded-lg cursor-pointer ${viewMode === 'grid' ? 'bg-white shadow-2xs text-slate-900' : 'text-slate-400 hover:text-slate-600'}`}
-                  title="Grid View"
-                >
-                  <Grid className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={viewMode === 'list'}
-                  data-theme-stage-tab="true"
-                  onClick={() => setViewMode('list')}
-                  className={`p-1.5 rounded-lg cursor-pointer ${viewMode === 'list' ? 'bg-white shadow-2xs text-slate-900' : 'text-slate-400 hover:text-slate-600'}`}
-                  title="List View"
-                >
-                  <List className="w-4 h-4" />
-                </button>
-              </div>
+              <button
+                type="button"
+                aria-pressed={viewMode === 'list'}
+                data-theme-stage-tab="true"
+                onClick={() => setViewMode('list')}
+                className={`p-1.5 rounded-lg cursor-pointer ${viewMode === 'list' ? 'bg-white shadow-2xs text-slate-900' : 'text-slate-400 hover:text-slate-600'}`}
+                title="List View"
+              >
+                <List className="w-4 h-4" />
+              </button>
             </div>
           </div>
 

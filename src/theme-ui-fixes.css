@@ -120,7 +120,7 @@ html[data-theme-preset] body #root [data-theme-crm-order-tabs] [data-theme-tab-c
 
 /* Neutral copy in CRM order cards, Accounting order/PI/journal cards, and Admin approval/request cards follows the card surface's computed foreground.
    Status, action, and business-color badges keep their semantic colors. */
-html[data-theme-preset] body #root#root :is([data-theme-order-card], [id^="order-card-"][data-order-id], [data-vista-accounting-inquiry-card="true"], [data-vista-accounting-ledger-card="true"]):not([data-order-edit-actor]) {
+html[data-theme-preset] body #root#root :is([data-theme-order-card], [id^="order-card-"][data-order-id], [data-vista-accounting-inquiry-card="true"], [data-vista-accounting-ledger-card="true"], [data-order-edit-actor]) {
   background: var(--theme-order-normal-bg, var(--theme-surface-3, #ffffff)) !important;
   background-color: var(--theme-order-normal-bg, var(--theme-surface-3, #ffffff)) !important;
   color: var(--theme-surface-text-3, var(--theme-page-text, #172033)) !important;
@@ -902,3 +902,86 @@ html:is([data-theme-preset^="vista-"], [data-theme-preset$="-glass"])
   -webkit-text-fill-color: var(--theme-surface-text-2, #f8fafc) !important;
 }
 
+/* ============================================================================
+   12-SCREENSHOT UI POLISH & CENTRALIZED DESIGN TOKENS ACROSS ALL 15 THEMES
+   ============================================================================ */
+
+/* 1) Screenshot 1 — Supply-Type & Unit Dropdown Left Padding:
+      Prevents "SELECT" / "FINISH" / "HOUSING" text from touching or clipping at the left rounded border. */
+html[data-theme-preset] body #root#root select.order-line-control {
+  padding-left: 0.75rem !important;
+  padding-right: 1.75rem !important;
+  border-radius: 0.85rem !important;
+}
+html[data-theme-preset] body #root#root input.order-line-control {
+  border-radius: 0.85rem !important;
+}
+
+/* 2) Screenshots 2, 4, 5, 12 — Centralized Modal Close (✕) Button & Action Button Corner Roundness:
+      Every modal Close (✕) button and non-capsule action button uses uniform 0.85rem rounded corners,
+      while preserving rounded-full capsule pills. */
+html[data-theme-preset] body #root#root :is(
+  button[data-theme-button="close"],
+  button[data-theme-db-config-close="true"],
+  [data-theme-navigation] button:has(svg.lucide-x),
+  .fixed.inset-0 > :is(div, form, section, article) > :first-child button:has(svg.lucide-x)
+) {
+  border-radius: 0.85rem !important;
+  padding: 0.375rem !important;
+  background: var(--theme-button-danger, #dc2626) !important;
+  background-color: var(--theme-button-danger, #dc2626) !important;
+  color: var(--theme-button-danger-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--theme-button-danger-text, #ffffff) !important;
+  border: 1.5px solid color-mix(in srgb, var(--theme-button-danger, #dc2626) 72%, #ffffff 28%) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25) !important;
+}
+html[data-theme-preset] body #root#root :is(
+  button[data-theme-button="close"],
+  button[data-theme-db-config-close="true"],
+  [data-theme-navigation] button:has(svg.lucide-x),
+  .fixed.inset-0 > :is(div, form, section, article) > :first-child button:has(svg.lucide-x)
+) svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+/* Centralized uniform corner roundness (0.85rem) for standard rectangular action buttons
+   (strictly excluding rounded-full capsule badges/buttons, switches, and circular timeline indicators). */
+html[data-theme-preset] body #root#root button:is(.rounded, .rounded-md, .rounded-lg, .rounded-xl):not(.rounded-full):not([class*="rounded-full"]):not([role="switch"]):not([data-timeline-part]) {
+  border-radius: 0.85rem !important;
+}
+
+/* 3) Screenshot 3 (`Add to Cart` on ProductDetailPage) & Screenshots 7, 8, 10, 11 (`View JV Voucher`,
+      `View Bilty`, `View Parcel`, `View Invoice`, `Details`, `Revisions` inside Accounting Dashboard cards):
+      Give secondary action buttons inside cards a high-contrast elevated surface fill, crisp accent border,
+      and legible foreground text across all 15 themes so they never blend into the card background. */
+html[data-theme-preset] body #root#root :is(
+  button[data-product-add-to-cart="true"],
+  button[data-accounting-card-action="secondary"],
+  [data-accounting-dashboard="true"] [data-theme-order-card] button[data-theme-button="secondary"]
+) {
+  background: color-mix(in srgb, var(--theme-button, #c6a45a) 22%, var(--theme-surface-4, #1e293b) 78%) !important;
+  background-color: color-mix(in srgb, var(--theme-button, #c6a45a) 22%, var(--theme-surface-4, #1e293b) 78%) !important;
+  color: var(--theme-surface-text-4, var(--theme-page-text, #ffffff)) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-4, var(--theme-page-text, #ffffff)) !important;
+  border: 1.5px solid var(--theme-accent, var(--theme-button, #c6a45a)) !important;
+  border-radius: 0.85rem !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+}
+html[data-theme-preset] body #root#root :is(
+  button[data-product-add-to-cart="true"],
+  button[data-accounting-card-action="secondary"],
+  [data-accounting-dashboard="true"] [data-theme-order-card] button[data-theme-button="secondary"]
+):hover {
+  background: color-mix(in srgb, var(--theme-button, #c6a45a) 34%, var(--theme-surface-4, #1e293b) 66%) !important;
+  background-color: color-mix(in srgb, var(--theme-button, #c6a45a) 34%, var(--theme-surface-4, #1e293b) 66%) !important;
+}
+html[data-theme-preset] body #root#root :is(
+  button[data-product-add-to-cart="true"],
+  button[data-accounting-card-action="secondary"],
+  [data-accounting-dashboard="true"] [data-theme-order-card] button[data-theme-button="secondary"]
+) :is(span, svg) {
+  color: var(--theme-surface-text-4, var(--theme-page-text, #ffffff)) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-4, var(--theme-page-text, #ffffff)) !important;
+  stroke: currentColor !important;
+}

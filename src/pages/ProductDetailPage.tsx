@@ -1952,7 +1952,9 @@ er-slate-200 rounded-xl font-semibold text-slate-900 text-xs"
                 <button
                   type="button"
                   onClick={handleRepAddToCart}
-                  data-theme-button="secondary" className="w-full py-3 px-2 font-black text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-md cursor-pointer truncate"
+                  data-theme-button="secondary"
+                  data-product-add-to-cart="true"
+                  className="w-full py-3 px-2 font-black text-xs rounded-xl border flex items-center justify-center gap-1.5 shadow-md cursor-pointer truncate transition-all"
                 >
                   <ShoppingCart className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">Add to Cart</span>
