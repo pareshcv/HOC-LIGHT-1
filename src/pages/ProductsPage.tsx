@@ -229,7 +229,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
       {/* Main Content Layout (Sidebar + Results) */}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 items-start">
         {/* Left Filter Sidebar (Desktop) */}
-        <div className="hidden lg:block bg-white rounded-2xl p-5 border border-slate-200 shadow-xs space-y-6 sticky top-24">
+        <div data-theme-surface-level="2" className="hidden lg:block bg-white rounded-2xl p-5 border border-slate-200 shadow-xs space-y-6 sticky top-24">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
               <SlidersHorizontal className="w-4 h-4 text-amber-600" />
@@ -254,6 +254,8 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
             <div className="space-y-1 max-h-56 overflow-y-auto pr-1 text-xs">
               <button
                 onClick={() => setActiveCategoryFilter('all')}
+                aria-pressed={activeCategoryFilter === 'all'}
+                data-theme-stage-tab="true"
                 className={`w-full text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between font-medium cursor-pointer ${
                   activeCategoryFilter === 'all'
                     ? 'bg-amber-100/80 text-amber-900 font-bold'
@@ -261,7 +263,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
                 }`}
               >
                 <span>All Categories</span>
-                <span className="text-[10px] text-slate-400">{activeProducts.length}</span>
+                <span className="text-[10px] text-slate-400 pipeline-stage-tab-count px-1.5 py-0.5 rounded-full">{activeProducts.length}</span>
               </button>
               {categories.map((cat) => {
                 const count = activeProducts.filter(p => p.categoryId === cat.id).length;
@@ -269,6 +271,8 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
                   <button
                     key={cat.id}
                     onClick={() => setActiveCategoryFilter(cat.id)}
+                    aria-pressed={activeCategoryFilter === cat.id}
+                    data-theme-stage-tab="true"
                     className={`w-full text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between font-medium cursor-pointer ${
                       activeCategoryFilter === cat.id
                         ? 'bg-amber-100/80 text-amber-900 font-bold'
@@ -276,7 +280,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
                     }`}
                   >
                     <span className="truncate">{cat.name}</span>
-                    <span className="text-[10px] text-slate-400 ml-1">{count}</span>
+                    <span className="text-[10px] text-slate-400 ml-1 pipeline-stage-tab-count px-1.5 py-0.5 rounded-full">{count}</span>
                   </button>
                 );
               })}
@@ -292,6 +296,8 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
               <div className="flex flex-wrap gap-1.5">
                 <button
                   onClick={() => setSelectedWattage('all')}
+                  aria-pressed={selectedWattage === 'all'}
+                  data-theme-stage-tab="true"
                   className={`text-[11px] px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
                     selectedWattage === 'all'
                       ? 'bg-slate-900 text-white border-slate-900'
@@ -304,6 +310,8 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
                   <button
                     key={watt}
                     onClick={() => setSelectedWattage(watt === selectedWattage ? 'all' : watt)}
+                    aria-pressed={selectedWattage === watt}
+                    data-theme-stage-tab="true"
                     className={`text-[11px] px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
                       selectedWattage === watt
                         ? 'bg-amber-500 text-slate-950 font-bold border-amber-500'
@@ -326,6 +334,8 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
               <div className="flex flex-wrap gap-1.5">
                 <button
                   onClick={() => setSelectedShape('all')}
+                  aria-pressed={selectedShape === 'all'}
+                  data-theme-stage-tab="true"
                   className={`text-[11px] px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
                     selectedShape === 'all'
                       ? 'bg-slate-900 text-white border-slate-900'
@@ -338,6 +348,8 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
                   <button
                     key={sh}
                     onClick={() => setSelectedShape(sh === selectedShape ? 'all' : sh)}
+                    aria-pressed={selectedShape === sh}
+                    data-theme-stage-tab="true"
                     className={`text-[11px] px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
                       selectedShape === sh
                         ? 'bg-amber-500 text-slate-950 font-bold border-amber-500'
@@ -360,6 +372,8 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
               <div className="flex flex-wrap gap-1.5">
                 <button
                   onClick={() => setSelectedCct('all')}
+                  aria-pressed={selectedCct === 'all'}
+                  data-theme-stage-tab="true"
                   className={`text-[11px] px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
                     selectedCct === 'all'
                       ? 'bg-slate-900 text-white border-slate-900'
@@ -372,6 +386,8 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
                   <button
                     key={cct}
                     onClick={() => setSelectedCct(cct === selectedCct ? 'all' : cct)}
+                    aria-pressed={selectedCct === cct}
+                    data-theme-stage-tab="true"
                     className={`text-[11px] px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
                       selectedCct === cct
                         ? 'bg-amber-500 text-slate-950 font-bold border-amber-500'
@@ -394,6 +410,8 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
               <div className="flex flex-wrap gap-1.5">
                 <button
                   onClick={() => setSelectedReflector('all')}
+                  aria-pressed={selectedReflector === 'all'}
+                  data-theme-stage-tab="true"
                   className={`text-[11px] px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
                     selectedReflector === 'all'
                       ? 'bg-slate-900 text-white border-slate-900'
@@ -406,6 +424,8 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
                   <button
                     key={ref}
                     onClick={() => setSelectedReflector(ref === selectedReflector ? 'all' : ref)}
+                    aria-pressed={selectedReflector === ref}
+                    data-theme-stage-tab="true"
                     className={`text-[11px] px-2 py-1 rounded-md border font-medium cursor-pointer ${
                       selectedReflector === ref
                         ? 'bg-amber-500 text-slate-950 font-bold border-amber-500'
@@ -428,6 +448,8 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
               <div className="flex flex-wrap gap-1.5">
                 <button
                   onClick={() => setSelectedBodyColor('all')}
+                  aria-pressed={selectedBodyColor === 'all'}
+                  data-theme-stage-tab="true"
                   className={`text-[11px] px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
                     selectedBodyColor === 'all'
                       ? 'bg-slate-900 text-white border-slate-900'
@@ -440,6 +462,8 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
                   <button
                     key={bc}
                     onClick={() => setSelectedBodyColor(bc === selectedBodyColor ? 'all' : bc)}
+                    aria-pressed={selectedBodyColor === bc}
+                    data-theme-stage-tab="true"
                     className={`text-[11px] px-2 py-1 rounded-md border font-medium cursor-pointer ${
                       selectedBodyColor === bc
                         ? 'bg-amber-500 text-slate-950 font-bold border-amber-500'
@@ -457,7 +481,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
         {/* Right Product Grid Area */}
         <div className="lg:col-span-3 space-y-4">
           {/* Top Control Bar */}
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
+          <div data-theme-surface-level="2" className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
             {/* Search Input */}
             <div className="relative flex-1">
               <Search data-theme-product-search-icon="true" className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -470,8 +494,12 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
               />
               {searchQuery && (
                 <button
+                  type="button"
+                  data-search-clear="true"
+                  aria-label="Clear search"
+                  title="Clear search"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded-full cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -504,17 +532,23 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
               </div>
 
               {/* View toggle (Grid / List) */}
-              <div className="hidden sm:flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200">
+              <div data-theme-surface-level="3" className="hidden sm:flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 gap-0.5">
                 <button
+                  type="button"
+                  aria-pressed={viewMode === 'grid'}
+                  data-theme-stage-tab="true"
                   onClick={() => setViewMode('grid')}
-                  className={`p-1.5 rounded-lg ${viewMode === 'grid' ? 'bg-white shadow-2xs text-slate-900' : 'text-slate-400 hover:text-slate-600'}`}
+                  className={`p-1.5 rounded-lg cursor-pointer ${viewMode === 'grid' ? 'bg-white shadow-2xs text-slate-900' : 'text-slate-400 hover:text-slate-600'}`}
                   title="Grid View"
                 >
                   <Grid className="w-4 h-4" />
                 </button>
                 <button
+                  type="button"
+                  aria-pressed={viewMode === 'list'}
+                  data-theme-stage-tab="true"
                   onClick={() => setViewMode('list')}
-                  className={`p-1.5 rounded-lg ${viewMode === 'list' ? 'bg-white shadow-2xs text-slate-900' : 'text-slate-400 hover:text-slate-600'}`}
+                  className={`p-1.5 rounded-lg cursor-pointer ${viewMode === 'list' ? 'bg-white shadow-2xs text-slate-900' : 'text-slate-400 hover:text-slate-600'}`}
                   title="List View"
                 >
                   <List className="w-4 h-4" />
@@ -567,7 +601,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
 
           {/* Products View */}
           {filteredProducts.length === 0 ? (
-            <div className="bg-white rounded-2xl p-12 text-center border border-slate-200 space-y-4">
+            <div data-theme-surface-level="2" className="bg-white rounded-2xl p-12 text-center border border-slate-200 space-y-4">
               <div className="w-16 h-16 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
                 <Search className="w-8 h-8" />
               </div>
@@ -578,6 +612,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
               <div>
                 <button
                   onClick={handleResetFilters}
+                  data-theme-button="primary"
                   className="px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-slate-800 transition-colors cursor-pointer"
                 >
                   Reset All Filters
@@ -600,6 +635,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
                 <div
                   key={product.id}
                   onClick={() => onOpenProduct(product.slug)}
+                  data-theme-surface-level="2"
                   className="bg-white rounded-2xl p-4 border border-slate-200 hover:border-amber-400 shadow-2xs hover:shadow-md transition-all flex flex-col sm:flex-row items-center justify-between gap-4 cursor-pointer"
                 >
                   <div className="flex items-center gap-4 w-full sm:w-auto">
@@ -650,12 +686,14 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
                         e.stopPropagation();
                         openEnquiryModal(product);
                       }}
+                      data-theme-button="whatsapp"
                       className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
                     >
                       WhatsApp Enquiry
                     </button>
                     <button
                       onClick={() => onOpenProduct(product.slug)}
+                      data-theme-button="secondary"
                       className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold transition-colors cursor-pointer"
                     >
                       Inspect Specs
@@ -670,16 +708,19 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
 
       {/* Mobile Filters Slide-over Drawer */}
       {isMobileFilterOpen && (
-        <div className="fixed inset-0 z-50 flex bg-slate-950/60 backdrop-blur-xs lg:hidden">
-          <div className="w-5/6 max-w-sm bg-white h-full overflow-y-auto p-5 space-y-6 shadow-2xl ml-auto animate-in slide-in-from-right duration-200">
+        <div data-theme-overlay="true" className="fixed inset-0 z-50 flex bg-slate-950/60 backdrop-blur-xs lg:hidden">
+          <div role="dialog" aria-modal="true" data-theme-surface-level="2" className="w-5/6 max-w-sm bg-white h-full overflow-y-auto p-5 space-y-6 shadow-2xl ml-auto animate-in slide-in-from-right duration-200">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="font-bold text-base text-slate-900 flex items-center gap-2">
                 <Filter className="w-4 h-4 text-amber-600" />
                 <span>Filter Products</span>
               </div>
               <button
+                type="button"
+                data-theme-button="close"
+                aria-label="Close filters"
                 onClick={() => setIsMobileFilterOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600"
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -693,7 +734,9 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
               <div className="space-y-1">
                 <button
                   onClick={() => { setActiveCategoryFilter('all'); }}
-                  className={`w-full text-left px-2.5 py-2 rounded-lg text-xs font-semibold ${
+                  aria-pressed={activeCategoryFilter === 'all'}
+                  data-theme-stage-tab="true"
+                  className={`w-full text-left px-2.5 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
                     activeCategoryFilter === 'all' ? 'bg-amber-100 text-amber-900' : 'text-slate-600'
                   }`}
                 >
@@ -703,7 +746,9 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
                   <button
                     key={c.id}
                     onClick={() => { setActiveCategoryFilter(c.id); }}
-                    className={`w-full text-left px-2.5 py-2 rounded-lg text-xs font-semibold ${
+                    aria-pressed={activeCategoryFilter === c.id}
+                    data-theme-stage-tab="true"
+                    className={`w-full text-left px-2.5 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
                       activeCategoryFilter === c.id ? 'bg-amber-100 text-amber-900' : 'text-slate-600'
                     }`}
                   >
@@ -722,7 +767,9 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
                 <div className="flex flex-wrap gap-1.5">
                   <button
                     onClick={() => setSelectedWattage('all')}
-                    className={`text-xs px-3 py-1.5 rounded-lg border ${selectedWattage === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-700'}`}
+                    aria-pressed={selectedWattage === 'all'}
+                    data-theme-stage-tab="true"
+                    className={`text-xs px-3 py-1.5 rounded-lg border cursor-pointer ${selectedWattage === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-700'}`}
                   >
                     All
                   </button>
@@ -730,7 +777,9 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
                     <button
                       key={w}
                       onClick={() => setSelectedWattage(w === selectedWattage ? 'all' : w)}
-                      className={`text-xs px-3 py-1.5 rounded-lg border ${selectedWattage === w ? 'bg-amber-500 text-slate-950 font-bold' : 'bg-slate-50 text-slate-700'}`}
+                      aria-pressed={selectedWattage === w}
+                      data-theme-stage-tab="true"
+                      className={`text-xs px-3 py-1.5 rounded-lg border cursor-pointer ${selectedWattage === w ? 'bg-amber-500 text-slate-950 font-bold' : 'bg-slate-50 text-slate-700'}`}
                     >
                       {w}
                     </button>
@@ -743,7 +792,8 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
             <div className="pt-6 border-t border-slate-100 space-y-2">
               <button
                 onClick={() => setIsMobileFilterOpen(false)}
-                className="w-full py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-md"
+                data-theme-button="primary"
+                className="w-full py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-md cursor-pointer"
               >
                 Apply Filters ({filteredProducts.length} Results)
               </button>
@@ -752,7 +802,8 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
                   handleResetFilters();
                   setIsMobileFilterOpen(false);
                 }}
-                className="w-full py-2.5 bg-slate-100 text-slate-700 font-bold text-xs rounded-xl"
+                data-theme-button="secondary"
+                className="w-full py-2.5 bg-slate-100 text-slate-700 font-bold text-xs rounded-xl cursor-pointer"
               >
                 Reset All Filters
               </button>

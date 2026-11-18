@@ -31,9 +31,10 @@ export const UrgentStamp: React.FC<UrgentStampProps> = ({
 
   return (
     <div
-      className={`absolute top-2 right-2 md:top-3 md:right-4 z-20 pointer-events-none select-none ${className}`}
+      className={`absolute top-2 right-2 md:top-3 md:right-4 z-20 pointer-events-none select-none bg-transparent ${className}`}
       id="urgent-stamp"
       data-theme-foreground="fixed"
+      style={{ background: 'transparent', backgroundColor: 'transparent', boxShadow: 'none' }}
     >
       <div
         data-urgency-stamp={tone}
@@ -41,6 +42,9 @@ export const UrgentStamp: React.FC<UrgentStampProps> = ({
         style={{
           fontFamily: "'Courier New', Courier, monospace",
           letterSpacing: '0.15em',
+          background: 'transparent',
+          backgroundColor: 'transparent',
+          boxShadow: 'none',
         }}
       >
         {stampText}

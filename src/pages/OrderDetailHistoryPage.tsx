@@ -7,9 +7,8 @@ import { OrderRecord, OrderAuditTrailItem, OrderApprovalRequest } from '../types
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { getOrderUrgencyInfo, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge } from '../utils/urgencyUtils';
-import { formatOrderItemLine } from '../utils/universalOrderItemUtils';
+import { formatOrderItemLine, isOrderCancelled, parseToUniversalItem } from '../utils/universalOrderItemUtils';
 import { formatInstructionByline, getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
-import { isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { ReplaceDispatchPhotosModal } from '../components/dashboard/ReplaceDispatchPhotosModal';
@@ -69,6 +68,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [isBillingExpanded, setIsBillingExpanded] = useState(false);
   const [isPiExpanded, setIsPiExpanded] = useState(false);
+  const [isInstructionsExpanded, setIsInstructionsExpanded] = useState(false);
 
   // Hold / Resume Modal
   const [isHoldModalOpen, setIsHoldModalOpen] = useState(false);
@@ -278,20 +278,20 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center text-white space-y-4">
-        <RefreshCw className="w-10 h-10 text-amber-500 animate-spin" />
-        <p className="text-sm font-semibold text-slate-300">Loading Order History & Timeline...</p>
+      <div data-theme-history-page className="min-h-screen bg-[var(--theme-canvas)] text-[var(--theme-body)] flex flex-col items-center justify-center space-y-4">
+        <RefreshCw className="w-10 h-10 text-[var(--theme-accent)] animate-spin" />
+        <p className="text-sm font-semibold text-[var(--theme-muted)]">Loading Order History & Timeline...</p>
       </div>
     );
   }
 
   if (error || !order) {
     return (
-      <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center p-4">
-        <div className="bg-slate-800 p-6 rounded-2xl max-w-md w-full text-center space-y-4 border border-slate-700">
+      <div data-theme-history-page className="min-h-screen bg-[var(--theme-canvas)] flex flex-col items-center justify-center p-4">
+        <div data-theme-surface-level="2" className="p-6 rounded-2xl max-w-md w-full text-center space-y-4 border shadow-xl">
           <AlertCircle className="w-12 h-12 text-rose-500 mx-auto" />
-          <h2 className="text-lg font-bold text-white">Order Not Found</h2>
-          <p className="text-sm text-slate-400">{error || `Could not find order ID #${orderId}`}</p>
+          <h2 className="text-lg font-bold">Order Not Found</h2>
+          <p className="text-sm text-[var(--theme-muted)]">{error || `Could not find order ID #${orderId}`}</p>
           <button
             onClick={onBack}
             className="w-full py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-sm transition-all"
@@ -303,12 +303,21 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
     );
   }
 
-  // Determine if SKD or Finished
+  // Calculate items summary (Active non-rejected items only)
+  const activeItems = (order.items || []).filter(it => !it.isRejected && it.status !== 'rejected' && !(it as any).rejected);
+
+  // Determine if SKD / Housing or Finished
   const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD' || (order.items && order.items.some(i => i.itemType === 'SKD' || i.modelNumber === 'SKD'));
+  const hasOnlySkdOrHousingItems = activeItems.length > 0 && activeItems.every(it => {
+    const parsed = parseToUniversalItem(it);
+    return parsed.supplyType === 'SKD' || parsed.supplyType === 'Housing';
+  });
+  const isSkdOrHousing =
+    isSkd ||
+    String((order as any).orderType || '').toUpperCase() === 'HOUSING' ||
+    hasOnlySkdOrHousingItems;
   const orderTypeLabel = isSkd ? 'SKD ORDER' : 'FINISHED ORDER';
 
-  // Calculate items summary (Active non-rejected items only)
-  const activeItems = (order.items || []).filter(it => !it.isRejected && it.status !== 'rejected');
   const totalOrderedQty = activeItems.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0);
   
   const deliverableQty = calculateOrderDeliverableQty(order);
@@ -321,76 +330,92 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const isOrderCompleted = isCancelled || perfInfo.isCompleted;
 
   // Pipeline milestone steps (10 Progression Stages in exact sequence)
+  // Note: For SKD & Housing orders, stages 5 (Stock JV), 6 (Production Line), and 7 (QC Inspection)
+  // are not required and jump directly from 4 (Store Materials) to 8 (Billing).
   const milestones = [
-    { key: 'placed', label: '1. Order Placed', done: true, date: `${order.date} ${order.time}` },
+    { key: 'placed', label: '1. Order Placed', done: true, active: false, notApplicable: false, date: `${order.date} ${order.time}` },
     { 
       key: 'pi', 
       label: '2. PI Commercial', 
-      done: order.piStatus === 'PI_APPROVED' || order.piStatus === 'PI_NOT_REQUIRED',
-      active: order.piRequired && (order.piStatus === 'PI_PENDING' || order.piStatus === 'PI_VERIFICATION_PENDING' || order.piStatus === 'PI_REVISION_REQUIRED'),
+      done: order.piStatus === 'PI_APPROVED',
+      active: Boolean(order.piRequired && order.piStatus !== 'PI_NOT_REQUIRED' && (order.piStatus === 'PI_PENDING' || order.piStatus === 'PI_VERIFICATION_PENDING' || order.piStatus === 'PI_REVISION_REQUIRED')),
+      notApplicable: !order.piRequired || order.piStatus === 'PI_NOT_REQUIRED',
       date: order.currentApprovedPi ? formatAuditTimestamp(order.currentApprovedPi.createdAt) : undefined
     },
     { 
       key: 'accepted', 
       label: '3. Factory Acceptance', 
-      done: isSkd || order.factoryAcceptanceStatus === 'FULL_ACCEPTED' || order.factoryAcceptanceStatus === 'PARTIAL_ACCEPTED',
-      active: !isSkd && (!order.factoryAcceptanceStatus || order.factoryAcceptanceStatus === 'PENDING')
+      done: order.factoryAcceptanceStatus === 'FULL_ACCEPTED' || order.factoryAcceptanceStatus === 'PARTIAL_ACCEPTED',
+      active: !order.factoryAcceptanceStatus || order.factoryAcceptanceStatus === 'PENDING',
+      notApplicable: String(order.factoryAcceptanceStatus || '') === 'NOT_APPLICABLE'
     },
     { 
       key: 'material', 
       label: '4. Store Materials', 
       done: order.materialStatus === 'FULL_ISSUED' || order.materialStatus === 'PARTIAL_ISSUED',
-      active: order.materialStatus === 'REQUESTED' || order.materialStatus === 'PENDING'
+      active: order.materialStatus === 'REQUESTED' || order.materialStatus === 'PENDING',
+      notApplicable: order.materialStatus === 'NOT_APPLICABLE'
     },
     { 
       key: 'jv', 
       label: '5. Stock JV', 
-      done: isSkd || order.stockJournalStatus === 'POSTED',
-      active: !isSkd && order.stockJournalStatus === 'PENDING'
+      done: !isSkdOrHousing && order.stockJournalStatus === 'POSTED',
+      active: !isSkdOrHousing && order.stockJournalStatus === 'PENDING' && order.materialStatus !== 'NOT_APPLICABLE',
+      notApplicable: isSkdOrHousing || order.stockJournalStatus === 'NOT_APPLICABLE'
     },
     { 
       key: 'production', 
       label: '6. Production Line', 
-      done: isSkd || order.productionStatus === 'COMPLETED' || order.factoryStage === 'qc_inspection' || order.factoryStage === 'billing' || order.factoryStage === 'packing' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed',
-      active: !isSkd && (order.productionStatus === 'STARTED' || order.factoryStage === 'in_production')
+      done: !isSkdOrHousing && (order.productionStatus === 'COMPLETED' || order.factoryStage === 'qc_inspection' || order.factoryStage === 'billing' || order.factoryStage === 'packing' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed'),
+      active: !isSkdOrHousing && (order.productionStatus === 'STARTED' || order.factoryStage === 'in_production'),
+      notApplicable: isSkdOrHousing
     },
     { 
       key: 'qc', 
       label: '7. QC Inspection', 
-      done: isSkd || order.qcStatus === 'PASSED' || order.factoryStage === 'billing' || order.factoryStage === 'packing' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed',
-      active: !isSkd && (order.qcStatus === 'PENDING' || order.factoryStage === 'qc_inspection')
+      done: !isSkdOrHousing && (order.qcStatus === 'PASSED' || order.factoryStage === 'billing' || order.factoryStage === 'packing' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed'),
+      active: !isSkdOrHousing && (order.qcStatus === 'PENDING' || order.factoryStage === 'qc_inspection'),
+      notApplicable: isSkdOrHousing
     },
     {
       key: 'billing',
-      label: order.billingStatus === 'BILLING_COMPLETED' ? '8. Billing Done' : '8. Billing Pending',
-      done: order.billingStatus === 'BILLING_COMPLETED',
-      active: order.billingStatus === 'BILLING_PENDING' || order.factoryStage === 'billing'
+      label: (order.billingStatus === 'BILLING_COMPLETED' || Boolean(order.invoiceNumber)) ? '8. Billing Done' : '8. Billing Pending',
+      done: order.billingStatus === 'BILLING_COMPLETED' || Boolean(order.invoiceNumber),
+      active: order.billingStatus === 'BILLING_PENDING' || order.factoryStage === 'billing' || (isSkdOrHousing && (order.materialStatus === 'FULL_ISSUED' || order.materialStatus === 'PARTIAL_ISSUED') && order.billingStatus !== 'BILLING_COMPLETED' && !order.invoiceNumber),
+      notApplicable: false
     },
     { 
       key: 'packing', 
       label: '9. Packing', 
       done: order.factoryStage === 'dispatch' || order.factoryStage === 'completed' || order.orderStatus === 'dispatched' || order.orderStatus === 'completed',
-      active: order.factoryStage === 'packing' || order.factoryStage === 'packed'
+      active: order.factoryStage === 'packing' || order.factoryStage === 'packed',
+      notApplicable: false
     },
     { 
       key: 'dispatch', 
       label: '10. Dispatch and Bilty', 
       done: order.orderStatus === 'dispatched' || order.orderStatus === 'completed' || order.factoryStage === 'completed',
-      active: order.factoryStage === 'dispatch'
+      active: order.factoryStage === 'dispatch',
+      notApplicable: false
     }
   ];
-  const firstIncompleteMilestoneIndex = milestones.findIndex((milestone, index) => index > 0 && !milestone.done);
+  const lastDoneMilestoneIndex = milestones.reduce((lastIdx, milestone, index) => (milestone.done ? index : lastIdx), 0);
+  const firstApplicableAfterDoneIdx = milestones.findIndex(
+    (item, idx) => idx > lastDoneMilestoneIndex && !item.done && !item.notApplicable
+  );
   const cancelledStageIndex = isCancelled
-    ? (firstIncompleteMilestoneIndex >= 0 ? firstIncompleteMilestoneIndex : milestones.length - 1)
+    ? (firstApplicableAfterDoneIdx !== -1
+        ? firstApplicableAfterDoneIdx
+        : Math.min(lastDoneMilestoneIndex + 1, milestones.length - 1))
     : -1;
-  if (isCancelled) {
+  if (isCancelled && cancelledStageIndex >= 0) {
     milestones[cancelledStageIndex].label = milestones[cancelledStageIndex].label.replace(/^(\d+\.)\s*/, '$1 CANCELLED · ');
   }
 
   return (
     <div id="order-detail-history-page" data-theme-history-page className="h-dvh min-h-0 overflow-hidden flex flex-col font-sans selection:bg-amber-500 selection:text-slate-950">
       {/* Top Sticky Navigation Bar - Strictly 3 Structured Rows */}
-      <header className="relative z-[60] w-full shrink-0 bg-white/95 backdrop-blur-md border-b border-slate-200 px-3 py-2 sm:px-6 shadow-2xs">
+      <header data-theme-surface-level="2" className="relative z-[60] w-full shrink-0 backdrop-blur-md border-b px-3 py-2 sm:px-6 shadow-2xs">
         <div className="flex flex-col gap-2 w-full">
           
           {/* MOBILE ONLY NAVIGATION (Strictly 3 Structured Rows - Unchanged) */}
@@ -478,9 +503,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 {(() => {
                   const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD';
                   return (
-                    <span className={`text-[10px] sm:text-[11px] font-black uppercase px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full tracking-wider shrink-0 whitespace-nowrap ${
-                      isSkd ? 'bg-blue-600 text-white' : 'bg-red-600 text-white'
-                    }`}>
+                    <span data-order-supply-type={isSkd ? 'skd' : 'finish'} data-theme-foreground="fixed" className="order-supply-badge text-[10px] sm:text-[11px] font-black uppercase px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full tracking-wider shrink-0 whitespace-nowrap">
                       {isSkd ? 'SKD' : 'Finish'}
                     </span>
                   );
@@ -490,7 +513,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 {(() => {
                   const mBadge = getMobileCircleDaysBadge(order);
                   return (
-                    <span data-order-timeline-badge className={`px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-black tracking-tight shrink-0 whitespace-nowrap shadow-2xs ${mBadge.badgeColorClass}`}>
+                    <span data-order-timeline-badge data-theme-foreground="fixed" className={`px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-black tracking-tight shrink-0 whitespace-nowrap shadow-2xs ${mBadge.badgeColorClass}`}>
                       {mBadge.label}
                     </span>
                   );
@@ -682,9 +705,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 {(() => {
                   const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD';
                   return (
-                    <span className={`text-[11px] lg:text-xs font-black uppercase px-3 py-1.5 rounded-full tracking-wider shrink-0 whitespace-nowrap shadow-2xs ${
-                      isSkd ? 'bg-blue-600 text-white' : 'bg-red-600 text-white'
-                    }`}>
+                    <span data-order-supply-type={isSkd ? 'skd' : 'finish'} data-theme-foreground="fixed" className="order-supply-badge text-[11px] lg:text-xs font-black uppercase px-3 py-1.5 rounded-full tracking-wider shrink-0 whitespace-nowrap shadow-2xs">
                       {isSkd ? 'SKD' : 'Finish'}
                     </span>
                   );
@@ -693,7 +714,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 {(() => {
                   const mBadge = getMobileCircleDaysBadge(order);
                   return (
-                    <span data-order-timeline-badge className={`px-3 py-1.5 rounded-full text-[11px] lg:text-xs font-black tracking-tight shrink-0 whitespace-nowrap shadow-2xs ${mBadge.badgeColorClass}`}>
+                    <span data-order-timeline-badge data-theme-foreground="fixed" className={`px-3 py-1.5 rounded-full text-[11px] lg:text-xs font-black tracking-tight shrink-0 whitespace-nowrap shadow-2xs ${mBadge.badgeColorClass}`}>
                       {mBadge.label}
                     </span>
                   );
@@ -958,7 +979,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
         )}
 
         {/* TOP OVERVIEW CARD */}
-        <div className="hidden sm:grid bg-white border border-slate-200 p-4 sm:p-5 rounded-2xl grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 sm:gap-5 shadow-xs">
+        <div data-theme-surface-level="2" className="hidden sm:grid bg-white border border-slate-200 p-4 sm:p-5 rounded-2xl grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 sm:gap-5 shadow-xs">
           {/* Customer & Location */}
           <div className="space-y-2 sm:border-r sm:border-slate-200 sm:pr-4">
             <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider flex items-center gap-1">
@@ -1019,7 +1040,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               <Boxes className="w-3.5 h-3.5" /> Quantities & Division
             </span>
             <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="bg-slate-50 p-2 rounded-xl border border-slate-200">
+              <div data-theme-surface-level="3" className="bg-slate-50 p-2 rounded-xl border border-slate-200">
                 <span className="text-slate-500 block text-[10px]">Ordered:</span>
                 <span className="text-base font-black text-slate-900">{totalOrderedQty}</span>
               </div>
@@ -1043,7 +1064,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider flex items-center gap-1">
               <Receipt className="w-3.5 h-3.5 text-emerald-700" /> Accountant Tax Billing
             </span>
-            <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1">
+            <div data-theme-surface-level="3" className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] text-slate-500 font-bold uppercase">Bill Status:</span>
                 <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
@@ -1091,7 +1112,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               </button>
             )}
               {/* Proforma Invoice revisions are grouped with billing. */}
-              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-3">
+              <div data-theme-surface-level="3" className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-blue-700 flex items-center gap-1.5">
                     <FileText className="w-3.5 h-3.5" />
@@ -1105,7 +1126,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 {order.piRevisions && order.piRevisions.length > 0 ? (
                   <div className="space-y-2">
                     {order.piRevisions.map((rev) => (
-                      <div key={rev.id} className="bg-white p-2 rounded-lg border border-slate-200 text-xs space-y-1">
+                      <div key={rev.id} data-theme-surface-level="4" className="bg-white p-2 rounded-lg border border-slate-200 text-xs space-y-1">
                         <div className="flex items-center justify-between">
                           <span className="font-bold text-slate-900">Rev #{rev.revisionNumber}</span>
                           {rev.isCurrentApproved ? (
@@ -1179,7 +1200,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
         </div>
 
         {/* Compact mobile overview. Shop, city, order type, and date already appear in the sticky title. */}
-        <section className="sm:hidden rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xs space-y-2">
+        <section data-theme-surface-level="2" className="sm:hidden rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xs space-y-2">
           <div className="flex min-w-0 items-center gap-1 border-b border-slate-100 pb-1.5 text-[10px]">
             <span className="shrink-0 font-black uppercase text-blue-700">Sales Rep:</span>
             <span className="min-w-0 truncate font-bold text-slate-800">{order.salesRepName || 'Sales Department'}</span>
@@ -1233,7 +1254,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               )}
             </div>
           </div>
-          <div className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5">
+          <div data-theme-surface-level="3" className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5">
             <div className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wide text-amber-700">
               <ClipboardCheck className="h-3.5 w-3.5" /> Pipeline Status
               <span className={`ml-auto truncate text-[11px] ${isCancelled ? 'text-rose-700' : 'text-slate-900'}`}>{isCancelled ? 'CANCELLED' : getOrderStatusPresentation(order).label}</span>
@@ -1247,58 +1268,110 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
         </section>
 
         {/* PIPELINE MILESTONE STEPPER */}
-        <div className="bg-white border border-slate-200 p-2.5 sm:p-5 rounded-2xl space-y-2 sm:space-y-3 shadow-xs">
+        <div data-theme-surface-level="2" className="bg-white border border-slate-200 p-2.5 sm:p-5 rounded-2xl space-y-2 sm:space-y-3 shadow-xs">
           <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
             Pipeline Progression Stages
           </h3>
-          <div className="overflow-x-auto pb-2 scrollbar-thin">
-            <div className="flex items-center min-w-[700px] justify-between">
-              {milestones.map((m, idx) => {
-                const stageState = isCancelled && idx >= cancelledStageIndex ? 'cancelled' : m.done ? 'completed' : 'pending';
-                return (
-                  <div key={m.key} className="flex items-center flex-1 last:flex-none">
-                    <div className="flex flex-col items-center">
-                      <div
-                        data-timeline-stage={stageState}
-                        data-timeline-part="circle"
-                        className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
-                          stageState === 'cancelled'
-                            ? 'bg-rose-600 text-white shadow-md'
-                            : stageState === 'completed'
-                            ? 'bg-emerald-600 text-white shadow-md'
-                            : 'bg-orange-500 text-white border border-orange-600 shadow-xs'
-                        }`}
-                      >
-                        {stageState === 'completed' ? <Check className="w-4 h-4 stroke-[3]" /> : <X className="w-4 h-4 stroke-[3]" />}
+          <div data-scroll-container className="overflow-x-auto pb-2 pt-1.5 scrollbar-thin">
+            {(() => {
+              const explicitActiveIdx = milestones.findIndex(
+                (item, idx) => idx > lastDoneMilestoneIndex && !item.done && !item.notApplicable && item.active
+              );
+              const nextApplicableIncompleteIdx = milestones.findIndex(
+                (item, idx) => idx > lastDoneMilestoneIndex && !item.done && !item.notApplicable
+              );
+              const activeMilestoneIndex = !isCancelled && !isOrderCompleted
+                ? (explicitActiveIdx !== -1 ? explicitActiveIdx : nextApplicableIncompleteIdx)
+                : -1;
+              const furthestReachedIndex = Math.max(lastDoneMilestoneIndex, activeMilestoneIndex);
+              return (
+                <div className="inline-grid grid-flow-col auto-cols-[92px] sm:auto-cols-[104px] min-w-full">
+                  {milestones.map((m, idx) => {
+                    const stageState = isCancelled
+                      ? (idx < cancelledStageIndex ? (m.done ? 'completed' : 'bounced') : 'cancelled')
+                      : m.done
+                      ? 'completed'
+                      : idx === activeMilestoneIndex
+                      ? 'active'
+                      : idx < furthestReachedIndex
+                      ? 'bounced'
+                      : 'pending';
+                    const nextIsCancelled = isCancelled && (idx + 1) >= cancelledStageIndex;
+                    const nextStageReached = (idx + 1) <= furthestReachedIndex && !nextIsCancelled;
+                    const lineState = nextIsCancelled || stageState === 'cancelled'
+                      ? 'cancelled'
+                      : !nextStageReached
+                      ? 'pending'
+                      : stageState === 'bounced'
+                      ? 'bounced'
+                      : stageState === 'completed'
+                      ? 'completed'
+                      : 'pending';
+                    return (
+                      <div key={m.key} className="relative flex flex-col items-center px-1">
+                        {idx < milestones.length - 1 && (
+                          <div
+                            data-timeline-stage={lineState}
+                            data-timeline-part="line"
+                            className={`${
+                              lineState === 'cancelled'
+                                ? 'bg-rose-600'
+                                : lineState === 'completed'
+                                ? 'bg-[#2fb36c]'
+                                : lineState === 'bounced'
+                                ? 'bg-[#14532d]'
+                                : 'bg-[#7a7a7a]'
+                            } absolute top-4 left-[calc(50%+16px)] w-[calc(100%-32px)] h-[3px] -translate-y-1/2 z-0 transition-colors`}
+                          />
+                        )}
+                        <div
+                          data-timeline-stage={stageState}
+                          data-timeline-part="circle"
+                          title={stageState === 'bounced' ? 'Jumped / Not Required Stage' : undefined}
+                          className={`relative z-10 w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
+                            stageState === 'cancelled'
+                              ? 'bg-rose-600 text-white shadow-md'
+                              : stageState === 'completed'
+                              ? 'bg-[#2fb36c] text-white shadow-sm'
+                              : stageState === 'active'
+                              ? 'bg-[#2fb36c] text-white timeline-stage-active-pulse'
+                              : stageState === 'bounced'
+                              ? 'bg-[#14532d] text-white shadow-sm'
+                              : 'bg-[#7a7a7a] text-white'
+                          }`}
+                        >
+                          {stageState === 'completed' || stageState === 'active' ? (
+                            <Check className="w-4 h-4 stroke-[3] text-white" />
+                          ) : (
+                            <X className="w-3.5 h-3.5 stroke-[3] text-white" />
+                          )}
+                        </div>
+                        <span
+                          data-timeline-stage={stageState}
+                          data-timeline-part="label"
+                          className={`text-[11px] font-bold mt-2 text-center whitespace-normal break-words leading-tight max-w-[84px] sm:max-w-[96px] ${
+                            stageState === 'cancelled'
+                              ? 'text-rose-700'
+                              : stageState === 'completed' || stageState === 'active'
+                              ? 'text-emerald-700'
+                              : stageState === 'bounced'
+                              ? 'text-emerald-900'
+                              : 'text-slate-500'
+                          }`}
+                        >
+                          {m.label}
+                        </span>
                       </div>
-                      <span
-                        data-timeline-stage={stageState}
-                        data-timeline-part="label"
-                        className={`text-[11px] font-bold mt-1 text-center whitespace-nowrap ${
-                          stageState === 'cancelled' ? 'text-rose-700' : stageState === 'completed' ? 'text-emerald-700' : 'text-orange-700'
-                        }`}
-                      >
-                        {m.label}
-                      </span>
-                    </div>
-                    {idx < milestones.length - 1 && (
-                      <div
-                        data-timeline-stage={stageState}
-                        data-timeline-part="line"
-                        className={`flex-1 h-0.5 mx-2 ${
-                          stageState === 'cancelled' ? 'bg-rose-500' : stageState === 'completed' ? 'bg-emerald-500' : 'bg-orange-500'
-                        }`}
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
         </div>
 
         {/* ORDER ITEMS & MODELS TABLE */}
-        <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+        <div data-theme-surface-level="2" className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
           <div className="p-4 border-b border-slate-200 flex items-center justify-between flex-wrap gap-2">
             <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
               <Package className="w-4 h-4 text-amber-600" />
@@ -1311,17 +1384,17 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             </div>
           </div>
 
-          <div className="overflow-x-auto scrollbar-thin w-full">
-            <table data-theme-order-matrix className="w-full min-w-[900px] text-left border-collapse text-xs">
+          <div data-scroll-container className="overflow-x-auto scrollbar-thin w-full">
+            <table data-theme-order-matrix className="w-full min-w-[640px] text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 text-slate-700 border-b border-slate-200">
-                  <th className="p-3 w-10 text-center font-semibold">#</th>
-                  <th className="p-3 pr-12 min-w-[440px] font-semibold">Configuration / CCT</th>
-                  <th data-theme-metric="order" className="p-3 min-w-[90px] font-semibold text-right">Ordered Qty</th>
-                  <th data-theme-metric="physical" className="p-3 min-w-[120px] font-semibold text-right text-emerald-700">Total Finished Qty / Ready Stock</th>
-                  <th data-theme-metric="produced" className="p-3 min-w-[120px] font-semibold text-right text-blue-700">Material Issued by Storekeeper</th>
-                  <th data-theme-metric="billed" className="p-3 min-w-[120px] font-semibold text-right text-amber-800 font-extrabold">Total Acceptable Quantity</th>
-                  <th className="p-3 min-w-[100px] font-semibold text-right">Status</th>
+                  <th className="p-2.5 w-10 text-center font-semibold">#</th>
+                  <th className="p-2.5 pr-3 min-w-[180px] sm:min-w-[220px] font-semibold">Configuration / CCT</th>
+                  <th className="p-2.5 min-w-[96px] font-semibold text-center">Status</th>
+                  <th data-theme-metric="order" data-theme-foreground="fixed" className="p-2.5 min-w-[88px] font-semibold text-right">Ordered Qty</th>
+                  <th data-theme-metric="physical" data-theme-foreground="fixed" className="p-2.5 min-w-[110px] font-semibold text-right text-emerald-700">Total Finished Qty / Ready Stock</th>
+                  <th data-theme-metric="produced" data-theme-foreground="fixed" className="p-2.5 min-w-[110px] font-semibold text-right text-blue-700">Material Issued by Storekeeper</th>
+                  <th data-theme-metric="billed" data-theme-foreground="fixed" className="p-2.5 min-w-[110px] font-semibold text-right text-amber-800 font-extrabold">Total Acceptable Quantity</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
@@ -1335,24 +1408,12 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                         isRej ? 'bg-rose-50/50 text-slate-400 line-through opacity-60' : 'hover:bg-slate-50 text-slate-800'
                       }`}
                     >
-                      <td className="p-3 text-center font-mono font-bold text-slate-400">{idx + 1}</td>
-                      <td className="p-3 pr-12 min-w-[440px] text-slate-700 whitespace-nowrap">
+                      <td className="p-2.5 text-center font-mono font-bold text-slate-400">{idx + 1}</td>
+                      <td className="p-2.5 pr-3 min-w-[180px] sm:min-w-[220px] text-slate-700 whitespace-nowrap">
                         <span data-order-specification>{formatOrderItemLine(it)}</span>
                         {it.notes && <span className="text-[10px] text-slate-500 block mt-0.5 italic">Note: {it.notes}</span>}
                       </td>
-                      <td data-theme-metric="order" className={`p-3 font-mono font-bold text-right ${isRej ? 'text-slate-400' : 'text-slate-900'}`}>
-                        {ordQty}{it.unit ? ` ${it.unit}` : ' pcs'}
-                      </td>
-                      <td data-theme-metric="physical" className="p-3 font-mono font-bold text-emerald-700 text-right">
-                        {isRej ? '-' : `${readyQty} pcs`}
-                      </td>
-                      <td data-theme-metric="produced" className="p-3 font-mono font-bold text-blue-700 text-right">
-                        {isRej ? '-' : `${issuedQty} pcs`}
-                      </td>
-                      <td data-theme-metric="billed" className="p-3 font-mono font-black text-amber-800 text-right text-xs">
-                        {isRej ? '-' : `${itemDeliverableQty} pcs`}
-                      </td>
-                      <td className="p-3 text-right">
+                      <td className="p-2.5 text-center whitespace-nowrap">
                         {isRej ? (
                           <span className="no-underline px-2 py-0.5 bg-rose-100 text-rose-800 border border-rose-200 rounded text-[10px] font-black uppercase tracking-wider inline-block">
                             REJECTED
@@ -1362,6 +1423,18 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                             {order.factoryStage ? order.factoryStage.replace('_', ' ') : 'Processing'}
                           </span>
                         )}
+                      </td>
+                      <td data-theme-metric="order" data-theme-foreground="fixed" className={`p-3 font-mono font-bold text-right ${isRej ? 'text-slate-400' : 'text-slate-900'}`}>
+                        {ordQty}{it.unit ? ` ${it.unit}` : ' pcs'}
+                      </td>
+                      <td data-theme-metric="physical" data-theme-foreground="fixed" className="p-3 font-mono font-bold text-emerald-700 text-right">
+                        {isRej ? '-' : `${readyQty} pcs`}
+                      </td>
+                      <td data-theme-metric="produced" data-theme-foreground="fixed" className="p-3 font-mono font-bold text-blue-700 text-right">
+                        {isRej ? '-' : `${issuedQty} pcs`}
+                      </td>
+                      <td data-theme-metric="billed" data-theme-foreground="fixed" className="p-3 font-mono font-black text-amber-800 text-right text-xs">
+                        {isRej ? '-' : `${itemDeliverableQty} pcs`}
                       </td>
                     </tr>
                   );
@@ -1376,24 +1449,24 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   const sumDeliverable = nonRejectedItems.reduce((acc, it) => acc + calculateItemQuantities(it, isSkd).deliverableQty, 0);
 
                   return (
-                    <tr data-theme-order-total-row>
-                      <td data-theme-order-total-label colSpan={2} className="p-3 text-slate-700 font-extrabold text-left uppercase tracking-wider">
+                    <tr data-theme-order-total-row data-theme-foreground="fixed">
+                      <td data-theme-order-total-label data-theme-foreground="fixed" colSpan={2} className="p-3 text-slate-700 font-extrabold text-left uppercase tracking-wider">
                         Total Sum Compilation:
                       </td>
-                      <td data-theme-metric="order" className="p-3 font-mono font-bold text-right text-slate-900">
+                      <td className="p-3 text-center text-slate-600 whitespace-nowrap">
+                        {order.factoryStage ? order.factoryStage.toUpperCase().replace('_', ' ') : 'ACTIVE'}
+                      </td>
+                      <td data-theme-metric="order" data-theme-foreground="fixed" className="p-3 font-mono font-bold text-right text-slate-900">
                         {sumOrdered} pcs
                       </td>
-                      <td data-theme-metric="physical" className="p-3 font-mono font-bold text-emerald-700 text-right">
+                      <td data-theme-metric="physical" data-theme-foreground="fixed" className="p-3 font-mono font-bold text-emerald-700 text-right">
                         {sumReady} pcs
                       </td>
-                      <td data-theme-metric="produced" className="p-3 font-mono font-bold text-blue-700 text-right">
+                      <td data-theme-metric="produced" data-theme-foreground="fixed" className="p-3 font-mono font-bold text-blue-700 text-right">
                         {sumProduced} pcs
                       </td>
-                      <td data-theme-metric="billed" className="p-3 font-mono font-black text-amber-800 text-right text-xs">
+                      <td data-theme-metric="billed" data-theme-foreground="fixed" className="p-3 font-mono font-black text-amber-800 text-right text-xs">
                         {sumDeliverable} pcs
-                      </td>
-                      <td className="p-3 text-right text-slate-600">
-                        {order.factoryStage ? order.factoryStage.toUpperCase().replace('_', ' ') : 'ACTIVE'}
                       </td>
                     </tr>
                   );
@@ -1405,7 +1478,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
         {/* DOCUMENTS & MEDIA VAULT */}
         {canViewFullHistoryAndFinancials && (
-          <div className="bg-white border border-slate-200 p-5 rounded-2xl space-y-4 shadow-xs">
+          <div data-theme-surface-level="2" className="bg-white border border-slate-200 p-5 rounded-2xl space-y-4 shadow-xs">
             <div className="flex items-center justify-between gap-3">
               <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2 min-w-0">
                 <Camera className="w-4 h-4 text-blue-600 shrink-0" />
@@ -1435,7 +1508,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
         )}
         {/* STOCK JOURNAL (JV) SUMMARY (IF POSTED) */}
         {canViewFullHistoryAndFinancials && order.stockJvRecords && order.stockJvRecords.length > 0 && (
-          <div className="bg-white border border-slate-200 p-5 rounded-2xl space-y-3 shadow-xs">
+          <div data-theme-surface-level="2" className="bg-white border border-slate-200 p-5 rounded-2xl space-y-3 shadow-xs">
             <h3 className="font-bold text-sm text-purple-800 flex items-center gap-2">
               <Receipt className="w-4 h-4" />
               <span>Accounting Stock Journal (JV) Records</span>
@@ -1443,7 +1516,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {order.stockJvRecords.map((jv) => (
-                <div key={jv.id} className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2 text-xs">
+                <div key={jv.id} data-theme-surface-level="3" className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2 text-xs">
                   <div className="flex items-center justify-between">
                     <span className="font-mono font-black text-amber-800 text-sm">
                       {jv.jvNumber}
@@ -1470,7 +1543,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
         )}
 
         {/* COMPLETE INTERACTIVE TIMELINE & TIMESTAMP AUDIT TRAIL */}
-        <div className="bg-white border border-slate-200 p-2.5 sm:p-6 rounded-2xl space-y-3 sm:space-y-6 shadow-xs">
+        <div data-theme-surface-level="2" className="bg-white border border-slate-200 p-2.5 sm:p-6 rounded-2xl space-y-3 sm:space-y-6 shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-4">
             <div>
               <h3 className="text-sm sm:text-base font-black text-slate-900 flex items-center gap-2">
@@ -1491,23 +1564,41 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             const instructions = getOrderInstructionHistory(order);
             if (instructions.length === 0) return null;
             return (
-              <section className="mb-6 rounded-2xl border border-slate-300 bg-white p-4 shadow-sm">
-                <div className="mb-3 flex items-center justify-between gap-3">
-                  <h2 className="text-base font-black text-slate-900">All Order Instructions</h2>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">{instructions.length}</span>
-                </div>
-                <div className="max-h-[28rem] space-y-3 overflow-y-auto pr-1">
-                  {instructions.map((entry) => (
-                    <article key={entry.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                        <strong className="text-sm text-slate-900">{formatInstructionByline(entry)}</strong>
-                        <time className="text-xs text-slate-500">{entry.createdAt ? new Date(entry.createdAt).toLocaleString() : 'Time not recorded'}</time>
-                      </div>
-                      <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-800">{entry.instruction}</p>
-
-                    </article>
-                  ))}
-                </div>
+              <section data-theme-surface-level="3" className="mb-4 rounded-2xl border border-slate-300 bg-white overflow-hidden shadow-sm">
+                <button
+                  type="button"
+                  onClick={() => setIsInstructionsExpanded(prev => !prev)}
+                  aria-expanded={isInstructionsExpanded}
+                  className="w-full flex items-center justify-between gap-3 p-3.5 sm:p-4 text-left hover:bg-slate-50/60 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <h2 className="text-sm sm:text-base font-black text-slate-900 truncate">All Order Instructions</h2>
+                    <span className="rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-700 shrink-0">
+                      {instructions.length}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0 text-xs font-bold text-slate-500">
+                    <span className="hidden sm:inline">{isInstructionsExpanded ? 'Hide' : 'Show'}</span>
+                    <ChevronRight
+                      className={`w-4 h-4 sm:w-5 sm:h-5 text-slate-600 transition-transform duration-200 ${
+                        isInstructionsExpanded ? 'rotate-90' : ''
+                      }`}
+                    />
+                  </div>
+                </button>
+                {isInstructionsExpanded && (
+                  <div className="border-t border-slate-200 p-3.5 sm:p-4 max-h-[28rem] space-y-3 overflow-y-auto">
+                    {instructions.map((entry) => (
+                      <article key={entry.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                          <strong className="text-sm text-slate-900">{formatInstructionByline(entry)}</strong>
+                          <time className="text-xs text-slate-500">{entry.createdAt ? new Date(entry.createdAt).toLocaleString() : 'Time not recorded'}</time>
+                        </div>
+                        <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-800">{entry.instruction}</p>
+                      </article>
+                    ))}
+                  </div>
+                )}
               </section>
             );
           })()}
@@ -1694,8 +1785,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
       {/* MODAL: PLACE ON HOLD */}
       {isHoldModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
-          <div className="bg-white border border-slate-200 max-w-md w-full my-auto sm:my-0 p-6 rounded-2xl space-y-4 shadow-xl">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
+          <div data-theme-surface-level="2" className="bg-white border border-slate-200 max-w-md w-full my-auto sm:my-0 p-6 rounded-2xl space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <PauseCircle className="w-5 h-5 text-amber-600" />
@@ -1703,7 +1794,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               </h3>
               <button
                 onClick={() => setIsHoldModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600"
+                data-theme-button="close"
+                aria-label="Close hold order dialog"
+                className="p-1.5 rounded-lg"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1729,8 +1822,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             <div className="flex items-center justify-end gap-3 pt-2">
               <button
                 type="button"
+                data-theme-button="cancel"
                 onClick={() => setIsHoldModalOpen(false)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl"
+                className="px-4 py-2 font-semibold text-xs rounded-xl"
               >
                 Cancel
               </button>
@@ -1749,8 +1843,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
       {/* MODAL: RESUME ORDER */}
       {isResumeModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
-          <div className="bg-white border border-slate-200 max-w-md w-full my-auto sm:my-0 p-6 rounded-2xl space-y-4 shadow-xl">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
+          <div data-theme-surface-level="2" className="bg-white border border-slate-200 max-w-md w-full my-auto sm:my-0 p-6 rounded-2xl space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <PlayCircle className="w-5 h-5 text-emerald-600" />
@@ -1758,7 +1852,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               </h3>
               <button
                 onClick={() => setIsResumeModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600"
+                data-theme-button="close"
+                aria-label="Close resume order dialog"
+                className="p-1.5 rounded-lg"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1784,8 +1880,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             <div className="flex items-center justify-end gap-3 pt-2">
               <button
                 type="button"
+                data-theme-button="cancel"
                 onClick={() => setIsResumeModalOpen(false)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl"
+                className="px-4 py-2 font-semibold text-xs rounded-xl"
               >
                 Cancel
               </button>
@@ -1804,8 +1901,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
       {/* MODAL: REQUEST CANCELLATION */}
       {isCancelModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
-          <div className="bg-white border border-slate-200 max-w-md w-full my-auto sm:my-0 p-6 rounded-2xl space-y-4 shadow-xl">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
+          <div data-theme-surface-level="2" className="bg-white border border-slate-200 max-w-md w-full my-auto sm:my-0 p-6 rounded-2xl space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <AlertTriangle className="w-5 h-5 text-rose-600" />
@@ -1813,7 +1910,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               </h3>
               <button
                 onClick={() => setIsCancelModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600"
+                data-theme-button="close"
+                aria-label="Close cancellation dialog"
+                className="p-1.5 rounded-lg"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1837,8 +1936,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             <div className="flex items-center justify-end gap-3 pt-2">
               <button
                 type="button"
+                data-theme-button="cancel"
                 onClick={() => setIsCancelModalOpen(false)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl"
+                className="px-4 py-2 font-semibold text-xs rounded-xl"
               >
                 Close
               </button>

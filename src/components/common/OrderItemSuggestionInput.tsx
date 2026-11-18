@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 
 type SuggestionType = 'Finish' | 'Housing' | 'SKD';
@@ -50,6 +50,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   inputClassName = '',
   ariaLabel = 'Item description / technical specification'
 }) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const prefixMatch = value.trim().match(/^(finish(?:ed)?|housing|skd)\b/i);
   const resolvedType = normalizeType(supplyType) || normalizeType(prefixMatch?.[1]);
   const query = (searchValue ?? (prefixMatch
@@ -66,9 +67,34 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   const [addError, setAddError] = useState('');
 
   useEffect(() => {
-    setSuggestions([]);
+    if (!focused) return;
+    const handlePointerDownOutside = (event: MouseEvent | TouchEvent) => {
+      const target = event.target as Node | null;
+      if (containerRef.current && target && !containerRef.current.contains(target)) {
+        setFocused(false);
+      }
+    };
+    const handleKeyDownGlobal = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setFocused(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDownOutside, true);
+    document.addEventListener('touchstart', handlePointerDownOutside, true);
+    document.addEventListener('keydown', handleKeyDownGlobal, true);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDownOutside, true);
+      document.removeEventListener('touchstart', handlePointerDownOutside, true);
+      document.removeEventListener('keydown', handleKeyDownGlobal, true);
+    };
+  }, [focused]);
+
+  useEffect(() => {
     setAddError('');
-    if (query.length < 2 || typesToSearch.length === 0) return;
+    if (query.length < 2 || typesToSearch.length === 0) {
+      setSuggestions([]);
+      return;
+    }
 
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
@@ -86,7 +112,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
       } catch (error: any) {
         if (error?.name !== 'AbortError') setSuggestions([]);
       }
-    }, 220);
+    }, 150);
 
     return () => {
       window.clearTimeout(timer);
@@ -136,15 +162,25 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   };
 
   return (
-    <div className={className || 'relative flex-1 min-w-0'}>
+    <div ref={containerRef} className={className || 'relative flex-1 min-w-0'}>
       <input
         type="text"
         value={value}
         required={required}
         disabled={disabled}
-        onChange={event => { onChange(event.target.value); setJustAdded(false); setAddError(''); }}
+        onChange={event => {
+          onChange(event.target.value);
+          setFocused(true);
+          setJustAdded(false);
+          setAddError('');
+        }}
         onFocus={() => setFocused(true)}
-        onBlur={() => window.setTimeout(() => setFocused(false), 140)}
+        onClick={() => setFocused(true)}
+        onKeyDown={event => {
+          if (event.key === 'Backspace' || event.key === 'Delete' || event.key.length === 1) {
+            setFocused(true);
+          }
+        }}
         placeholder={placeholder || (supplyType ? 'Item description / specifications...' : 'Select supply type first')}
         title={!resolvedType && !autoDetectSupplyType ? 'Select Finish or Housing to unlock this field' : undefined}
         autoComplete="off"
@@ -155,7 +191,10 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
         className={`order-line-control w-full px-2.5 rounded-lg border text-xs focus:outline-hidden focus:ring-1 focus:ring-amber-500 font-medium disabled:cursor-not-allowed ${inputClassName}`}
       />
       {showList && (
-        <div className="absolute left-0 right-0 top-full z-[70] mt-1 max-h-56 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-xl">
+        <div
+          data-suggestion-dropdown="true"
+          className="absolute left-0 right-0 top-full z-[70] mt-1 max-h-60 overflow-y-auto overscroll-contain touch-pan-y rounded-lg border border-slate-200 bg-white p-1 shadow-xl"
+        >
           {suggestions.map((item, index) => (
             <button
               key={`${item.supplyType}-${item.value}-${index}`}

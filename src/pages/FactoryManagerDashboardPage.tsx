@@ -613,7 +613,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         <StoreKeeperDashboardPage embeddedInAdmin={true} setCurrentView={setCurrentView} />
       ) : (
         /* Main Content Card (Optimized for 1-2mm mobile screen margins) */
-        <div className="bg-white p-1.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs space-y-3 sm:space-y-4">
+        <div data-theme-surface-level="2" className="bg-white p-1.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs space-y-3 sm:space-y-4">
         {/* Top Factory Operations Pipeline Navigation Bar with Live Data Sync */}
         <PipelineStageTabs
           title="Factory Operations Pipeline"
@@ -633,51 +633,48 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
         {/* Floor Filter Pills for Running Orders */}
         {activeNavTab === 'running_orders' && (
-          <div className="bg-slate-50 p-2.5 sm:p-3 rounded-xl border border-slate-200/80 space-y-2">
+          <div data-theme-surface-level="3" className="p-2.5 sm:p-3 rounded-xl border space-y-2">
             <div className="flex items-center justify-between px-1 flex-wrap gap-2">
-              <span className="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wide flex items-center gap-1.5">
-                <RefreshCw className="w-4 h-4 text-amber-500 animate-spin-slow" />
+              <span className="text-xs sm:text-sm font-bold uppercase tracking-wide flex items-center gap-1.5">
+                <RefreshCw className="w-4 h-4 text-[var(--theme-accent)] animate-spin-slow" />
                 Active Running Orders Across Factory Floors
               </span>
-              <span className="text-xs text-slate-500 font-semibold">
-                Total Active: <strong className="text-slate-900 font-mono">{runningOrders.length}</strong>
+              <span className="text-xs text-[var(--theme-muted)] font-semibold">
+                Total Active: <strong className="font-mono">{runningOrders.length}</strong>
               </span>
             </div>
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none" role="tablist" aria-label="Factory floor filters">
               <button
                 type="button"
-                onClick={() => setRunningFloorFilter('ALL')}
+                role="tab"
+                data-theme-stage-tab="true"
+                aria-selected={runningFloorFilter === 'ALL'}
                 aria-pressed={runningFloorFilter === 'ALL'}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all border ${
-                  runningFloorFilter === 'ALL'
-                    ? 'bg-slate-900 text-amber-400 border-slate-900 shadow-xs'
-                    : 'bg-white text-slate-700 hover:bg-slate-100 border-slate-200'
-                }`}
+                onClick={() => setRunningFloorFilter('ALL')}
+                className="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all border"
               >
                 All Floors ({runningOrders.length})
               </button>
               <button
                 type="button"
-                onClick={() => setRunningFloorFilter('PRODUCTION_LINE')}
+                role="tab"
+                data-theme-stage-tab="true"
+                aria-selected={runningFloorFilter === 'PRODUCTION_LINE'}
                 aria-pressed={runningFloorFilter === 'PRODUCTION_LINE'}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all border flex items-center gap-1.5 ${
-                  runningFloorFilter === 'PRODUCTION_LINE'
-                    ? 'bg-indigo-700 text-white border-indigo-700 shadow-xs'
-                    : 'bg-white text-indigo-700 hover:bg-indigo-50 border-indigo-200'
-                }`}
+                onClick={() => setRunningFloorFilter('PRODUCTION_LINE')}
+                className="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all border flex items-center gap-1.5"
               >
                 <Factory className="w-3.5 h-3.5" />
                 Production Line ({runningOrders.filter(o => o.factoryDivision === 'PRODUCTION_LINE' || o.orderSource === 'PRODUCTION').length})
               </button>
               <button
                 type="button"
-                onClick={() => setRunningFloorFilter('RAW_MATERIAL')}
+                role="tab"
+                data-theme-stage-tab="true"
+                aria-selected={runningFloorFilter === 'RAW_MATERIAL'}
                 aria-pressed={runningFloorFilter === 'RAW_MATERIAL'}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all border flex items-center gap-1.5 ${
-                  runningFloorFilter === 'RAW_MATERIAL'
-                    ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
-                    : 'bg-white text-amber-800 hover:bg-amber-50 border-amber-200'
-                }`}
+                onClick={() => setRunningFloorFilter('RAW_MATERIAL')}
+                className="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all border flex items-center gap-1.5"
               >
                 <Boxes className="w-3.5 h-3.5" />
                 Raw Material Line ({runningOrders.filter(o => o.factoryDivision === 'RAW_MATERIAL' || o.orderSource === 'DIRECT_SKD').length})
@@ -688,18 +685,20 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
         {/* Sub-stage tabs for Production Line */}
         {activeNavTab === 'production_line' && (
-          <div className="bg-slate-50 p-2.5 sm:p-3 rounded-xl border border-slate-200/80 space-y-2">
+          <div data-theme-surface-level="3" className="p-2.5 sm:p-3 rounded-xl border space-y-2">
             <div className="flex items-center justify-between px-1">
-              <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wide">
+              <span className="text-[11px] font-bold uppercase tracking-wide">
                 Production Line Assembly Stages
               </span>
-              <span className="text-[10px] text-slate-500 font-semibold">
+              <span className="text-[10px] text-[var(--theme-muted)] font-semibold">
                 {productionLineOrders.length} in Assembly
               </span>
             </div>
             <div
               ref={productionStageTabsRef}
               onScroll={rememberProductionStageScroll}
+              role="tablist"
+              aria-label="Production Line assembly stages"
               className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none"
             >
               {prodStages.map(s => {
@@ -707,18 +706,18 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 return (
                   <button
                     key={s.id}
-                    onClick={() => preserveProductionStageScroll(() => setActiveProdStage(s.id))}
+                    type="button"
+                    role="tab"
+                    data-theme-stage-tab="true"
+                    aria-selected={isActive}
                     aria-pressed={isActive}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-all border ${
-                      isActive 
-                        ? 'bg-slate-900 text-amber-400 font-bold border-slate-900 shadow-xs' 
-                        : 'bg-white text-slate-700 hover:bg-slate-100 border-slate-200'
+                    onClick={() => preserveProductionStageScroll(() => setActiveProdStage(s.id))}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs whitespace-nowrap cursor-pointer transition-all border ${
+                      isActive ? 'font-bold shadow-xs' : 'font-semibold'
                     }`}
                   >
                     <span>{s.label}</span>
-                    <span className={`pipeline-stage-substage-count ${isActive ? 'pipeline-stage-substage-count-active' : ''} px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                      isActive ? 'bg-amber-400/20 text-amber-300' : 'bg-slate-100 text-slate-600'
-                    }`}>
+                    <span className={`pipeline-stage-tab-count pipeline-stage-substage-count ${isActive ? 'pipeline-stage-substage-count-active' : ''} px-1.5 py-0.2 rounded-full text-[10px] font-bold`}>
                       {s.count}
                     </span>
                   </button>
@@ -730,18 +729,20 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
         {/* Sub-stage tabs for SKD Line */}
         {activeNavTab === 'skd_line' && (
-          <div className="bg-slate-50 p-2.5 sm:p-3 rounded-xl border border-slate-200/80 space-y-2">
+          <div data-theme-surface-level="3" className="p-2.5 sm:p-3 rounded-xl border space-y-2">
             <div className="flex items-center justify-between px-1">
-              <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wide">
+              <span className="text-[11px] font-bold uppercase tracking-wide">
                 Raw Material & SKD Stages
               </span>
-              <span className="text-[10px] text-slate-500 font-semibold">
+              <span className="text-[10px] text-[var(--theme-muted)] font-semibold">
                 {skdLineOrders.length} in Store/SKD
               </span>
             </div>
             <div
               ref={skdStageTabsRef}
               onScroll={rememberSkdStageScroll}
+              role="tablist"
+              aria-label="Raw Material and SKD stages"
               className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none"
             >
               {skdStages.map(s => {
@@ -749,17 +750,18 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 return (
                   <button
                     key={s.id}
+                    type="button"
+                    role="tab"
+                    data-theme-stage-tab="true"
+                    aria-selected={isActive}
+                    aria-pressed={isActive}
                     onClick={() => preserveSkdStageScroll(() => setActiveSkdStage(s.id))}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-all border ${
-                      isActive 
-                        ? 'bg-slate-900 text-amber-400 font-bold border-slate-900 shadow-xs' 
-                        : 'bg-white text-slate-700 hover:bg-slate-100 border-slate-200'
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs whitespace-nowrap cursor-pointer transition-all border ${
+                      isActive ? 'font-bold shadow-xs' : 'font-semibold'
                     }`}
                   >
                     <span>{s.label}</span>
-                    <span className={`pipeline-stage-substage-count ${isActive ? 'pipeline-stage-substage-count-active' : ''} px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                      isActive ? 'bg-amber-400/20 text-amber-300' : 'bg-slate-100 text-slate-600'
-                    }`}>
+                    <span className={`pipeline-stage-tab-count pipeline-stage-substage-count ${isActive ? 'pipeline-stage-substage-count-active' : ''} px-1.5 py-0.2 rounded-full text-[10px] font-bold`}>
                       {s.count}
                     </span>
                   </button>
@@ -805,8 +807,8 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         )}
 
         {/* Search & Filter Toolbar */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
-          <div className="relative flex-1">
+        <div className="crm-scroll-row flex flex-row items-center gap-2 overflow-x-auto flex-nowrap pt-1 py-0.5">
+          <div className="relative flex-1 min-w-[165px]">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -819,15 +821,15 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded-xl cursor-pointer"
+              className="px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded-xl cursor-pointer shrink-0"
             >
               Clear
             </button>
           )}
 
           {/* Due Days & Order Sorting */}
-          <div data-operational-order-filter-row className="grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
-            <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs">
+          <div data-operational-order-filter-row className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 min-w-0 w-[110px] sm:w-auto bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs shrink-0">
               <span className="text-xs font-bold text-slate-500 whitespace-nowrap hidden md:inline">Due Days:</span>
               <select
                 value={dueDaysFilter}
@@ -839,7 +841,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 ))}
               </select>
             </div>{/* Universal Sort Selector */}
-            <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto bg-amber-500/10 border border-amber-500/30 rounded-xl px-2.5 py-1.5 shadow-3xs">
+            <div className="flex items-center gap-1.5 min-w-0 w-[135px] sm:w-auto bg-amber-500/10 border border-amber-500/30 rounded-xl px-2.5 py-1.5 shadow-3xs shrink-0">
               <ArrowUpDown className="w-3.5 h-3.5 text-amber-700 shrink-0" />
               <span className="text-[11px] font-black text-amber-900 whitespace-nowrap hidden sm:inline">Sort:</span>
               <select
@@ -869,7 +871,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
         {/* Orders List / Empty State */}
         {displayedOrders.length === 0 ? (
-          <div className="border-2 border-dashed border-slate-200 rounded-2xl p-10 text-center space-y-2 bg-slate-50/50">
+          <div data-theme-surface-level="2" className="border-2 border-dashed border-slate-200 rounded-2xl p-10 text-center space-y-2 bg-slate-50/50">
             <div className="w-12 h-12 mx-auto rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400">
               <Package className="w-6 h-6" />
             </div>
@@ -946,9 +948,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                         {order.factoryDivision && (() => {
                           const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD';
                           return (
-                            <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full tracking-wider shrink-0 ${
-                              isSkd ? 'bg-blue-600 text-white' : 'bg-red-600 text-white'
-                            }`}>
+                            <span data-order-supply-type={isSkd ? 'skd' : 'finish'} data-theme-foreground="fixed" className="order-supply-badge text-[10px] font-black uppercase px-2 py-0.5 rounded-full tracking-wider shrink-0">
                               {isSkd ? 'SKD' : 'Finish'}
                             </span>
                           );
@@ -956,7 +956,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                         {(() => {
                           const mobileBadge = getMobileCircleDaysBadge(order);
                           return (
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black tracking-tight shrink-0 shadow-2xs ${mobileBadge.badgeColorClass}`}>
+                            <span data-order-timeline-badge data-theme-foreground="fixed" className={`px-2 py-0.5 rounded-full text-[10px] font-black tracking-tight shrink-0 shadow-2xs ${mobileBadge.badgeColorClass}`}>
                               {mobileBadge.label}
                             </span>
                           );
@@ -987,9 +987,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                       {order.factoryDivision && (() => {
                         const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD';
                         return (
-                          <span className={`text-xs font-black uppercase px-2.5 py-0.5 rounded-full tracking-wider shrink-0 ${
-                            isSkd ? 'bg-blue-600 text-white' : 'bg-red-600 text-white'
-                          }`}>
+                          <span data-order-supply-type={isSkd ? 'skd' : 'finish'} data-theme-foreground="fixed" className="order-supply-badge text-xs font-black uppercase px-2.5 py-0.5 rounded-full tracking-wider shrink-0">
                             {isSkd ? 'SKD' : 'Finish'}
                           </span>
                         );

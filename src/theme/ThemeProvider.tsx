@@ -92,21 +92,21 @@ function lightenLiquidGlassTheme(theme: ThemeConfig): ThemeConfig {
       buttonSignIn,
       buttonSignInText: ensureTextContrast(colors.buttonSignInText, buttonSignIn),
       buttonSignInHover: lighten(colors.buttonSignInHover),
-      buttonLogout: lighten(colors.buttonLogout),
-      buttonLogoutText: ensureTextContrast(colors.buttonLogoutText, lighten(colors.buttonLogout)),
-      buttonLogoutHover: lighten(colors.buttonLogoutHover),
-      buttonDelete: lighten(colors.buttonDelete),
-      buttonDeleteText: ensureTextContrast(colors.buttonDeleteText, lighten(colors.buttonDelete)),
-      buttonDeleteHover: lighten(colors.buttonDeleteHover),
-      buttonSuccess: lighten(colors.buttonSuccess),
-      buttonSuccessText: ensureTextContrast(colors.buttonSuccessText, lighten(colors.buttonSuccess)),
-      buttonSuccessHover: lighten(colors.buttonSuccessHover),
+      buttonLogout: colors.buttonLogout,
+      buttonLogoutText: ensureTextContrast(colors.buttonLogoutText, colors.buttonLogout),
+      buttonLogoutHover: colors.buttonLogoutHover,
+      buttonDelete: colors.buttonDelete,
+      buttonDeleteText: ensureTextContrast(colors.buttonDeleteText, colors.buttonDelete),
+      buttonDeleteHover: colors.buttonDeleteHover,
+      buttonSuccess: colors.buttonSuccess,
+      buttonSuccessText: ensureTextContrast(colors.buttonSuccessText, colors.buttonSuccess),
+      buttonSuccessHover: colors.buttonSuccessHover,
       buttonWarning: lighten(colors.buttonWarning),
       buttonWarningText: ensureTextContrast(colors.buttonWarningText, lighten(colors.buttonWarning)),
       buttonWarningHover: lighten(colors.buttonWarningHover),
-      buttonDanger: lighten(colors.buttonDanger),
-      buttonDangerText: ensureTextContrast(colors.buttonDangerText, lighten(colors.buttonDanger)),
-      buttonDangerHover: lighten(colors.buttonDangerHover),
+      buttonDanger: colors.buttonDanger,
+      buttonDangerText: ensureTextContrast(colors.buttonDangerText, colors.buttonDanger),
+      buttonDangerHover: colors.buttonDangerHover,
       buttonInfo: lighten(colors.buttonInfo),
       buttonInfoText: ensureTextContrast(colors.buttonInfoText, lighten(colors.buttonInfo)),
       buttonInfoHover: lighten(colors.buttonInfoHover),
@@ -130,9 +130,14 @@ function lightenLiquidGlassTheme(theme: ThemeConfig): ThemeConfig {
 export function cssThemeValues(theme: ThemeConfig): Record<string, string> {
   theme = applyThemeCategoryColorAdjustment(theme);
   theme = lightenLiquidGlassTheme(theme);
-  const canvas = theme.canvas.mode === 'gradient'
+  const gradientLayer = theme.canvas.mode === 'gradient'
     ? `linear-gradient(${theme.canvas.angle}deg, ${theme.canvas.color}, ${theme.canvas.gradientTo})`
-    : theme.canvas.color;
+    : '';
+  const ambienceLayer = theme.canvas.ambience === 'none'
+    ? ''
+    : `radial-gradient(ellipse at top left, ${rgba(theme.canvas.ambienceColor, theme.canvas.ambienceOpacity)}, transparent 65%)`;
+  const canvas = gradientLayer || theme.canvas.color;
+  const canvasImage = [ambienceLayer, gradientLayer].filter(Boolean).join(', ') || 'none';
   const canvasTextBackground = theme.canvas.color;
   const semantic = getThemeSemanticTokens(theme);
   const normalizedSurfaces = normalizeThemeSurfaces(theme);
@@ -141,7 +146,7 @@ export function cssThemeValues(theme: ThemeConfig): Record<string, string> {
   const values: Record<string, string> = {
     '--theme-canvas': canvas,
     '--theme-canvas-color': theme.canvas.color,
-    '--theme-canvas-image': theme.canvas.ambience === 'none' ? 'none' : `radial-gradient(ellipse at top left, ${rgba(theme.canvas.ambienceColor, theme.canvas.ambienceOpacity)}, transparent 65%)`,
+    '--theme-canvas-image': canvasImage,
     '--theme-page-text': ensureTextContrast(theme.colors.pageText, canvasTextBackground),
     '--theme-heading': ensureTextContrast(theme.colors.heading, canvasTextBackground),
     '--theme-body': ensureTextContrast(theme.colors.body, canvasTextBackground),
@@ -299,6 +304,8 @@ function applyExplicitThemeScopes(root: HTMLElement, theme: ThemeConfig, dashboa
 
 function markDestructiveActionButtons(root: ParentNode) {
   root.querySelectorAll<HTMLButtonElement>('button').forEach(button => {
+    const ariaOrTitle = [button.getAttribute('aria-label'), button.getAttribute('title')].filter(Boolean).join(' ');
+    const isSearchClear = button.dataset.searchClear === 'true' || /\bclear\b.*\bsearch\b|\bsearch\b.*\bclear\b/i.test(ariaOrTitle);
     const label = [
       button.getAttribute('aria-label'),
       button.getAttribute('title'),
@@ -306,7 +313,7 @@ function markDestructiveActionButtons(root: ParentNode) {
       button.innerText,
       button.textContent,
     ].filter(Boolean).join(' ');
-    const destructive = /\b(delete|deleted|deleting|remove|removed|cancel|cancelled|canceled|clear|cleared|discard|erase|purge|revoke|void)\b/i.test(label);
+    const destructive = !isSearchClear && /\b(delete|deleted|deleting|remove|removed|cancel|cancelled|canceled|clear|cleared|discard|erase|purge|revoke|void)\b/i.test(label);
     if (destructive) {
       button.dataset.themeDangerAction = 'true';
       button.dataset.themeDangerAuto = 'true';

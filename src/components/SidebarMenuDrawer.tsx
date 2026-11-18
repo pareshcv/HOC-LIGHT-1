@@ -106,7 +106,7 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
       ];
 
   return (
-    <div data-theme-scope="admin" data-theme-overlay="true" className="fixed inset-0 z-50 flex justify-end backdrop-blur-xs animate-in fade-in duration-200">
+    <div data-theme-scope={isAuthedAdmin ? 'admin' : 'public'} data-theme-overlay="true" className="fixed inset-0 z-50 flex justify-end backdrop-blur-xs animate-in fade-in duration-200">
       <div 
         data-theme-surface-level="1" className="w-full max-w-sm h-full shadow-2xl flex flex-col border-l animate-in slide-in-from-right duration-300"
         onClick={(e) => e.stopPropagation()}
@@ -138,7 +138,7 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
         {/* Drawer Content */}
         <div className="flex-1 overflow-y-auto p-4 space-y-5">
           {/* 1. Account & Login Section */}
-          <div data-executive-public-menu-surface="account" className="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+          <div data-theme-surface-level="2" data-executive-public-menu-surface="account" className="rounded-2xl p-4 border">
             {isAuthedAdmin ? (
               // Admin Logged In
               <div className="space-y-3">
@@ -179,7 +179,8 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
                       logout();
                       onClose();
                     }}
-                    className="p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors border border-slate-200 cursor-pointer"
+                    data-theme-button="logout"
+                    className="p-2 rounded-xl transition-colors cursor-pointer"
                     title="Sign Out Admin"
                   >
                     <LogOut className="w-4 h-4" />
@@ -224,7 +225,8 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
                       logout();
                       onClose();
                     }}
-                    className="p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors border border-slate-200 cursor-pointer"
+                    data-theme-button="logout"
+                    className="p-2 rounded-xl transition-colors cursor-pointer"
                     title="Logout"
                   >
                     <LogOut className="w-4 h-4" />
@@ -269,7 +271,8 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
                       logout();
                       onClose();
                     }}
-                    className="p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors border border-slate-200 cursor-pointer"
+                    data-theme-button="logout"
+                    className="p-2 rounded-xl transition-colors cursor-pointer"
                     title="Logout"
                   >
                     <LogOut className="w-4 h-4" />
@@ -325,7 +328,8 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
                       logout();
                       onClose();
                     }}
-                    className="p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors border border-slate-200 cursor-pointer"
+                    data-theme-button="logout"
+                    className="p-2 rounded-xl transition-colors cursor-pointer"
                     title="Logout"
                   >
                     <LogOut className="w-4 h-4" />
@@ -451,34 +455,35 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
           ) : (
             <button
               onClick={handleDownloadBrochure}
-              className="w-full p-3 bg-slate-100 hover:bg-amber-50 hover:border-amber-300 border border-slate-200 rounded-xl flex items-center justify-between text-xs font-bold text-slate-800 transition-colors cursor-pointer"
+              data-theme-surface-level="3"
+              className="w-full p-3 border rounded-xl flex items-center justify-between text-xs font-bold transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2.5">
-                <Download className="w-4 h-4 text-amber-600" />
+                <Download className="w-4 h-4 text-[var(--theme-accent)]" />
                 <span>PDF Catalogue Download</span>
               </div>
-              <span className="text-[10px] font-semibold text-slate-500 bg-white px-2 py-0.5 rounded border border-slate-200">
+              <span data-theme-surface-level="4" className="text-[10px] font-semibold px-2 py-0.5 rounded border">
                 {settings.catalogPdfSize || 'Official'}
               </span>
             </button>
           )}
 
           {/* 6. Company Contact Info */}
-          <div className="pt-2 border-t border-slate-200 space-y-2 text-xs text-slate-600">
+          <div className="pt-2 border-t space-y-2 text-xs text-[var(--theme-muted)]">
             <div className="flex items-start gap-2">
-              <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+              <MapPin className="w-3.5 h-3.5 shrink-0 mt-0.5" />
               <span className="text-[11px] leading-relaxed">
                 69, Hirachand Industrial, Udhana Magdalla Road, Surat - 395002
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <a href={`tel:${settings.phone || '+916356771469'}`} className="text-[11px] font-mono hover:text-amber-700">
+              <Phone className="w-3.5 h-3.5 shrink-0" />
+              <a href={`tel:${settings.phone || '+916356771469'}`} className="text-[11px] font-mono">
                 {settings.phone || '+91 63567 71469'}
               </a>
             </div>
             <div className="flex items-center gap-2">
-              <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              <Mail className="w-3.5 h-3.5 shrink-0" />
               <span className="text-[11px] truncate">
                 {settings.email || 'sales@hoclighting.com'}
               </span>

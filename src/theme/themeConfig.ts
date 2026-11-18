@@ -375,7 +375,7 @@ export function applyThemeOverride(base:ThemeConfig,override?:ThemeScopeOverride
   const preset=override.presetId ? (THEME_PRESETS.find(item=>item.presetId===override.presetId) || base.presetLibrary?.[override.presetId]) : undefined;
   const source=preset ? {...base,...preset} : base;
   const surfaces=source.surfaces.map((surface,index)=>({...surface,...(override.surfaces?.[index]||{})})) as ThemeConfig['surfaces'];
-  return {...source,canvas:{...source.canvas,...override.canvas},surfaces,surfaceVisibility:override.surfaceVisibility||source.surfaceVisibility,colors:{...source.colors,...override.colors},scopeOverrides:base.scopeOverrides,presetLibrary:base.presetLibrary};
+  return {...source,canvas:{...source.canvas,...override.canvas},surfaces,surfaceVisibility:(override.surfaceVisibility||source.surfaceVisibility) as [boolean,boolean,boolean,boolean,boolean],colors:{...source.colors,...override.colors},scopeOverrides:base.scopeOverrides,presetLibrary:base.presetLibrary};
 }
 export function resolveThemeScope(theme:ThemeConfig,scope?:ThemeScopeId,presetId?:string):ThemeConfig {
   if(!scope)return theme;

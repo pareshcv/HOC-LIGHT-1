@@ -113,7 +113,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
                   <div className="font-bold text-[var(--theme-heading)] text-xs sm:text-sm">
                     {item.title}
                   </div>
-                  <div className="text-[11px] sm:text-xs text-slate-400 mt-0.5 line-clamp-1 sm:line-clamp-none">
+                  <div className="text-[11px] sm:text-xs text-[var(--theme-muted)] mt-0.5 line-clamp-1 sm:line-clamp-none">
                     {item.description}
                   </div>
                 </div>
@@ -262,7 +262,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
                   Complete SKD & Housing (Est. 2016)
                 </span>
               </div>
-              <p className="text-xs text-slate-400 mt-1 line-clamp-2">
+              <p className="text-xs text-[var(--theme-muted)] mt-1 line-clamp-2">
                 {settings.lactoBrandTagline || 'Complete raw material SKD kits, aluminium die-casting housings & components for OEMs.'}
               </p>
             </div>
@@ -309,7 +309,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
                 <a href={`mailto:${settings.email}`} className="text-[var(--theme-link)] hover:underline font-bold block mt-1 truncate transition-colors">
                   {settings.email}
                 </a>
-                <span className="text-[11px] text-slate-400 block mt-1.5">
+                <span className="text-[11px] text-[var(--theme-muted)] block mt-1.5">
                   Direct RFQ & Commercial Specification Desk
                 </span>
               </div>
@@ -325,7 +325,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
                 <span className="text-[var(--theme-body)] font-bold block mt-1">
                   {settings.businessHours || 'Mon - Sat: 9:00 AM - 7:30 PM IST'}
                 </span>
-                <span className="text-[11px] text-slate-400 block mt-1.5">
+                <span className="text-[11px] text-[var(--theme-muted)] block mt-1.5">
                   Sunday: Weekly Off / Plant Maintenance
                 </span>
               </div>

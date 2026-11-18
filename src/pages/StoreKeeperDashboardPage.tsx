@@ -782,7 +782,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       ) : (
       <>
       {/* Main Action Card (Optimized for 1-2mm mobile screen margins) */}
-      <div className="bg-white p-1.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs space-y-3 sm:space-y-4">
+      <div data-theme-surface-level="2" className="bg-white p-1.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs space-y-3 sm:space-y-4">
         {/* Pipeline Tabs - Single Unified Pipeline with Sync Live Data */}
         <PipelineStageTabs
           title="Warehouse Orders & SKD Pipeline"
@@ -799,8 +799,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
         />
 
         {/* Search & Order Sorting Toolbar */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-          <div className="relative flex-1">
+        <div className="crm-scroll-row flex flex-row items-center gap-2 overflow-x-auto flex-nowrap py-0.5">
+          <div className="relative flex-1 min-w-[165px]">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -812,8 +812,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
           </div>
 
           {/* Due Days & Order Sorting */}
-          <div data-operational-order-filter-row className="grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
-            <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs">
+          <div data-operational-order-filter-row className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 min-w-0 w-[110px] sm:w-auto bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs shrink-0">
               <span className="text-xs font-bold text-slate-500 whitespace-nowrap hidden md:inline">Due Days:</span>
               <select
                 value={dueDaysFilter}
@@ -825,7 +825,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                 ))}
               </select>
             </div>{/* Universal Sort Selector */}
-            <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto bg-amber-500/10 border border-amber-500/30 rounded-xl px-2.5 py-1.5 shadow-3xs min-w-0">
+            <div className="flex items-center gap-1.5 min-w-0 w-[135px] sm:w-auto bg-amber-500/10 border border-amber-500/30 rounded-xl px-2.5 py-1.5 shadow-3xs shrink-0">
               <ArrowUpDown className="w-3.5 h-3.5 text-amber-700 shrink-0" />
               <select
                 value={orderSortOption}
@@ -917,17 +917,21 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                         >
                           #{order.id}
                         </button>
-                        <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full tracking-wider shrink-0 ${
-                          isDirectSkd
-                            ? 'bg-blue-600 text-white'
-                            : 'bg-red-600 text-white'
-                        }`}>
+                        <span
+                          data-order-supply-type={isDirectSkd ? 'skd' : 'finish'}
+                          data-theme-foreground="fixed"
+                          className="order-supply-badge text-[10px] font-black uppercase px-2 py-0.5 rounded-full tracking-wider shrink-0"
+                        >
                           {isDirectSkd ? 'SKD' : 'Finish'}
                         </span>
                         {(() => {
                           const mobileBadge = getMobileCircleDaysBadge(order);
                           return (
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black tracking-tight shrink-0 shadow-2xs ${mobileBadge.badgeColorClass}`}>
+                            <span
+                              data-order-timeline-badge
+                              data-theme-foreground="fixed"
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-black tracking-tight shrink-0 shadow-2xs ${mobileBadge.badgeColorClass}`}
+                            >
                               {mobileBadge.label}
                             </span>
                           );
@@ -955,11 +959,11 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                       >
                         #{order.id}
                       </button>
-                      <span className={`text-xs font-black uppercase px-2.5 py-0.5 rounded-full tracking-wider shrink-0 ${
-                        isDirectSkd
-                          ? 'bg-blue-600 text-white'
-                          : 'bg-red-600 text-white'
-                      }`}>
+                      <span
+                        data-order-supply-type={isDirectSkd ? 'skd' : 'finish'}
+                        data-theme-foreground="fixed"
+                        className="order-supply-badge text-xs font-black uppercase px-2.5 py-0.5 rounded-full tracking-wider shrink-0"
+                      >
                         {isDirectSkd ? 'SKD' : 'Finish'}
                       </span>
                       <div className="font-mono text-xs text-slate-500 shrink-0 leading-tight flex items-center gap-1.5">

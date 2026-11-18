@@ -1670,7 +1670,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   ];
 
   return (
-    <div className="min-h-screen md:h-dvh md:overflow-hidden overflow-x-clip bg-slate-100 flex flex-col text-slate-900" id="rep-layout" data-theme-scope={isSalesHead ? 'salesHead' : 'salesRep'}>
+    <div className="min-h-screen md:h-dvh md:overflow-hidden overflow-x-clip flex flex-col" id="rep-layout" data-theme-scope={isSalesHead ? 'salesHead' : 'salesRep'}>
       {onBackToAdmin && (
         <div className="bg-slate-900 border-b border-amber-500/40 px-4 py-2.5 sm:px-6 flex items-center justify-between text-white sticky top-0 z-50 shadow-md">
           <div className="flex items-center gap-2 sm:gap-3">
@@ -1793,6 +1793,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
           {/* Sales Rep User Mini Profile Card */}
           <button
             type="button"
+            data-vista-profile-card="true"
             onClick={() => {
               setActiveTab('profile');
               setMobileMenuOpen(false);
@@ -1818,6 +1819,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               return (
                 <button
                   key={item.id}
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => {
                     if (item.id === 'notifications') {
                       window.dispatchEvent(new Event('hoc-open-notification-shade'));
@@ -1850,6 +1852,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         {/* Sidebar Footer Controls */}
         <div data-theme-navigation-footer="true" className="p-3.5 md:p-4 border-t border-slate-800/80 space-y-2 pb-8 md:pb-4 shrink-0 bg-slate-950">
           <button
+            data-vista-live-site-link="true"
             onClick={() => {
               window.location.hash = '';
               if (setCurrentView) setCurrentView('home');
@@ -1889,10 +1892,10 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       </aside>
 
       {/* Main Content Area */}
-      <main id="sales-rep-dashboard-main" className="flex-1 min-w-0 min-h-0 overflow-x-clip px-1.5 py-3 sm:p-6 lg:p-8 max-w-none mx-auto w-full md:h-full md:overflow-y-auto md:overscroll-contain">
+      <main id="sales-rep-dashboard-main" data-theme-surface-level="1" className="flex-1 min-w-0 min-h-0 overflow-x-clip px-1.5 py-3 sm:p-6 lg:p-8 max-w-none mx-auto w-full md:h-full md:overflow-y-auto md:overscroll-contain">
         {/* Top Header Bar */}
-        <div data-theme-surface-level="2" hidden={activeTab === 'crm'} className="mb-4 flex items-center justify-between px-4 py-3 rounded-2xl border shadow-2xs">
-          <h2 className="text-lg sm:text-xl font-black text-slate-900 md:pl-[5.5rem]">
+        <div data-theme-surface-level="2" hidden={activeTab === 'crm' || activeTab === 'order_search'} className="mb-4 flex items-center justify-between gap-2 px-3 sm:px-4 py-2.5 sm:py-3 rounded-2xl border shadow-2xs">
+          <h2 className="text-base sm:text-xl font-black text-slate-900 md:pl-[5.5rem] min-w-0 truncate">
               {activeTab === 'overview' && 'Performance & Target Dashboard'}
             {activeTab === 'crm' && 'Sales Activity CRM Master'}
             {activeTab === 'order_search' && 'Universal Order Search'}
@@ -1902,6 +1905,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               {activeTab === 'team' && 'Sales Team Targets & Pipeline'}
             {activeTab === 'profile' && 'My Account & Password Settings'}
           </h2>
+          {activeTab === 'orders' && (
+            <div className="shrink-0">
+              <MonthlyOrderReport salesRepId={salesRepUser?.id} />
+            </div>
+          )}
         </div>
 
         {/* TAB: SALES CRM MASTER */}
@@ -2010,7 +2018,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
             </div>
 
             {/* Dynamic Monthly Performance & Targets Panel */}
-            <div className="bg-slate-50 rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-4">
+            <div data-theme-surface-level="2" className="bg-slate-50 rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
                 <div>
                   <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
@@ -2182,13 +2190,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 </div>
               </div>
 
-              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-4">
+              <div data-theme-surface-level="2" className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-4">
                 <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
                   <Clock className="w-4 h-4 text-blue-500" />
                   <span>Quick Actions</span>
                 </h3>
                 <div className="space-y-2 text-xs">
                   <button
+                    data-theme-button="secondary"
                     onClick={() => setIsAddCustomerModalOpen(true)}
                     className="w-full p-2.5 bg-slate-50 hover:bg-emerald-50 hover:text-emerald-900 border border-slate-200 rounded-xl font-bold flex items-center justify-between transition-colors cursor-pointer"
                   >
@@ -2199,6 +2208,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
                   </button>
                   <button
+                    data-theme-button="secondary"
                     onClick={() => { setActiveTab('inquiries'); setInquiryStatusFilter('pending'); }}
                     className="w-full p-2.5 bg-slate-50 hover:bg-amber-50 hover:text-amber-900 border border-slate-200 rounded-xl font-bold flex items-center justify-between transition-colors cursor-pointer"
                   >
@@ -2211,6 +2221,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     </span>
                   </button>
                   <button
+                    data-theme-button="secondary"
                     onClick={() => setActiveTab('customers')}
                     className="w-full p-2.5 bg-slate-50 hover:bg-blue-50 hover:text-blue-900 border border-slate-200 rounded-xl font-bold flex items-center justify-between transition-colors cursor-pointer"
                   >
@@ -2221,6 +2232,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
                   </button>
                   <button
+                    data-theme-button="secondary"
                     onClick={() => setActiveTab('profile')}
                     className="w-full p-2.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl font-bold flex items-center justify-between transition-colors cursor-pointer"
                   >
@@ -2262,7 +2274,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 onScroll={rememberInquiryStageScroll}
                 className="md:hidden overflow-x-auto pb-1.5 scrollbar-none -mx-1 px-1"
               >
-                <div className="flex items-center gap-1.5 min-w-max p-1 bg-slate-200/70 rounded-xl border border-slate-300/80">
+                <div data-theme-surface-level="3" role="tablist" aria-label="Inquiry pipeline stages" className="flex items-center gap-1.5 min-w-max p-1 rounded-xl border">
                   {PIPELINE_STAGES.map((st) => {
                     const count = getFullInquiryStageCount(st.id);
                     const isActive = inquiryStatusFilter === st.id;
@@ -2271,17 +2283,16 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                       <button
                         key={st.id}
                         type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        data-theme-stage-tab="true"
                         onClick={() => preserveInquiryStageScroll(() => setInquiryStatusFilter(st.id))}
-                        className={`px-3 py-1.5 rounded-lg text-center flex items-center gap-1.5 whitespace-nowrap text-xs transition-all cursor-pointer ${
-                          isActive
-                            ? 'bg-slate-900 text-amber-400 font-black shadow-xs ring-1 ring-amber-400/50'
-                            : 'bg-white hover:bg-slate-50 text-slate-700 font-bold border border-slate-200/80'
+                        className={`px-3 py-1.5 rounded-lg text-center flex items-center gap-1.5 whitespace-nowrap text-xs transition-all cursor-pointer border ${
+                          isActive ? 'font-black shadow-xs' : 'font-bold'
                         }`}
                       >
                         <span>{st.labelEn}</span>
-                        <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ${
-                          isActive ? 'bg-amber-400/20 text-amber-300' : 'bg-slate-100 text-slate-600'
-                        }`}>
+                        <span className="pipeline-stage-tab-count px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold">
                           {count}
                         </span>
                       </button>
@@ -2291,7 +2302,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               </div>
 
               {/* 2. DESKTOP VIEW: 9-Stage Button Grid Untouched */}
-              <div className="hidden md:grid md:grid-cols-9 gap-1 p-1 bg-slate-200/70 rounded-xl border border-slate-300/80">
+              <div data-theme-surface-level="3" role="tablist" aria-label="Inquiry pipeline stages" className="hidden md:grid md:grid-cols-9 gap-1 p-1 rounded-xl border">
                 {PIPELINE_STAGES.map((st) => {
                   const count = getFullInquiryStageCount(st.id);
                   const isActive = inquiryStatusFilter === st.id;
@@ -2299,18 +2310,18 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                   return (
                     <button
                       key={st.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      data-theme-stage-tab="true"
                       onClick={() => setInquiryStatusFilter(st.id)}
-                      className={`px-1 py-1 rounded-lg text-center flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer ${
-                        isActive
-                          ? 'bg-slate-900 text-amber-400 font-black shadow-xs ring-1 ring-amber-400/50'
-                          : 'bg-white hover:bg-slate-50 text-slate-700 font-bold border border-slate-200/80'
+                      className={`px-1 py-1 rounded-lg text-center flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer border ${
+                        isActive ? 'font-black shadow-xs' : 'font-bold'
                       }`}
                       title={st.labelEn}
                     >
                       <span className="text-[10px] sm:text-[11px] leading-tight truncate w-full">{st.labelEn}</span>
-                      <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-black shrink-0 ${
-                        isActive ? 'bg-amber-400 text-slate-950' : 'bg-slate-100 text-slate-700'
-                      }`}>
+                      <span className="pipeline-stage-tab-count px-1.5 py-0.2 rounded-full text-[9px] font-black shrink-0">
                         {count}
                       </span>
                     </button>
@@ -3255,67 +3266,64 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
           {activeTab === 'orders' && (
             <div className="space-y-4">
               {/* Three Independent Factory Order Tabs: Running, Completed, Cancelled/Rejected */}
-              <div data-theme-surface-level="2" className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/90 shadow-3xs">
-                <div className="flex flex-wrap items-center gap-2">
+              <div data-theme-surface-level="2" className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 sm:p-4 rounded-2xl border shadow-3xs">
+                <div className="flex flex-nowrap items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 sm:pb-0 scrollbar-thin" role="tablist" aria-label="Order lifecycle tabs">
                   <button
                     type="button"
+                    role="tab"
+                    data-theme-stage-tab="true"
+                    aria-selected={factoryOrderSubTab === 'running'}
                     aria-pressed={factoryOrderSubTab === 'running'}
                     onClick={() => {
                       setFactoryOrderSubTab('running');
                       setOrderStatusFilter('ALL');
                     }}
-                    className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer ${
-                      factoryOrderSubTab === 'running'
-                        ? 'bg-slate-900 text-amber-400 shadow-sm'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black whitespace-nowrap shrink-0 transition-all cursor-pointer border ${
+                      factoryOrderSubTab === 'running' ? 'shadow-sm' : ''
                     }`}
                   >
-                    <span>Running Orders</span>
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-mono font-bold ${
-                      factoryOrderSubTab === 'running' ? 'bg-amber-400/20 text-amber-300' : 'bg-slate-200 text-slate-700'
-                    }`}>
+                    <span>Running</span>
+                    <span className="pipeline-stage-tab-count px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-mono font-bold">
                       {factoryOrderCounts.running}
                     </span>
                   </button>
 
                   <button
                     type="button"
+                    role="tab"
+                    data-theme-stage-tab="true"
+                    aria-selected={factoryOrderSubTab === 'completed'}
                     aria-pressed={factoryOrderSubTab === 'completed'}
                     onClick={() => {
                       setFactoryOrderSubTab('completed');
                       setOrderStatusFilter('ALL');
                     }}
-                    className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer ${
-                      factoryOrderSubTab === 'completed'
-                        ? 'bg-emerald-800 text-white shadow-sm'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black whitespace-nowrap shrink-0 transition-all cursor-pointer border ${
+                      factoryOrderSubTab === 'completed' ? 'shadow-sm' : ''
                     }`}
                   >
-                    <span>Completed Orders</span>
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-mono font-bold ${
-                      factoryOrderSubTab === 'completed' ? 'bg-emerald-950 text-emerald-200' : 'bg-slate-200 text-slate-700'
-                    }`}>
+                    <span>Completed</span>
+                    <span className="pipeline-stage-tab-count px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-mono font-bold">
                       {factoryOrderCounts.completed}
                     </span>
                   </button>
 
                   <button
                     type="button"
+                    role="tab"
+                    data-theme-stage-tab="true"
+                    aria-selected={factoryOrderSubTab === 'cancelled_rejected'}
                     aria-pressed={factoryOrderSubTab === 'cancelled_rejected'}
                     onClick={() => {
                       setFactoryOrderSubTab('cancelled_rejected');
                       setOrderStatusFilter('ALL');
                     }}
-                    className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer ${
-                      factoryOrderSubTab === 'cancelled_rejected'
-                        ? 'bg-rose-800 text-white shadow-sm'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black whitespace-nowrap shrink-0 transition-all cursor-pointer border ${
+                      factoryOrderSubTab === 'cancelled_rejected' ? 'shadow-sm' : ''
                     }`}
                   >
-                    <span>Cancelled / Rejected</span>
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-mono font-bold ${
-                      factoryOrderSubTab === 'cancelled_rejected' ? 'bg-rose-950 text-rose-200' : 'bg-slate-200 text-slate-700'
-                    }`}>
+                    <span>Cancelled</span>
+                    <span className="pipeline-stage-tab-count px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-mono font-bold">
                       {factoryOrderCounts.cancelled + factoryOrderCounts.rejected}
                     </span>
                   </button>
@@ -3330,8 +3338,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 </div>
               </div>
 
-              <MonthlyOrderReport salesRepId={salesRepUser?.id} />
-
               {/* Universal Mobile & Desktop Filter Bar */}
               <UniversalOrderFilterBar
                 search={orderSearchQuery}
@@ -3341,14 +3347,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 onSortChange={setOrderSortOption}
                 dueDaysFilter={dueDaysFilter}
                 onDueDaysChange={handleDueDaysChange}
-
-                activeStatusPill={orderStatusFilter}
-                onStatusPillChange={setOrderStatusFilter}
-                statusPills={[
-                  { id: 'ALL', label: 'All', count: filteredOrders.length },
-                  { id: 'HOLD', label: 'On Hold', count: orders.filter(o => o.isHold || o.orderStatus === 'HOLD' || o.holdStatus === 'ON_HOLD').length, colorClass: 'bg-amber-50 text-amber-800 border border-amber-200' },
-                  { id: 'cancelled', label: 'Cancelled', count: orders.filter(isOrderCancelled).length, colorClass: 'bg-rose-50 text-rose-700 border border-rose-200' }
-                ]}
+                compact
               />
 
               {/* Recharts Pie Chart - Order Status Distribution */}

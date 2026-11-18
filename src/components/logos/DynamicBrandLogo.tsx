@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { HocLightLogo } from './HocLightLogo';
 import { LactoLogo } from './LactoLogo';
@@ -17,18 +17,25 @@ export const DynamicBrandLogo: React.FC<DynamicLogoProps> = ({
   variant = 'full'
 }) => {
   const { settings } = useCatalogue();
+  const [hocImgError, setHocImgError] = useState(false);
+  const [lactoImgError, setLactoImgError] = useState(false);
+
+  useEffect(() => {
+    setHocImgError(false);
+  }, [settings.hocLogoUrl]);
+
+  useEffect(() => {
+    setLactoImgError(false);
+  }, [settings.lactoLogoUrl]);
 
   if (type === 'hoc') {
-    if (settings.hocLogoUrl && settings.hocLogoUrl.trim()) {
+    if (settings.hocLogoUrl && settings.hocLogoUrl.trim() && !hocImgError) {
       return (
         <img
           src={settings.hocLogoUrl}
           alt={settings.hocBrandName || 'HOC light'}
           className={`${className} object-contain`}
-          onError={(e) => {
-            // If uploaded image fails, gracefully fallback to vector
-            e.currentTarget.style.display = 'none';
-          }}
+          onError={() => setHocImgError(true)}
         />
       );
     }
@@ -36,16 +43,13 @@ export const DynamicBrandLogo: React.FC<DynamicLogoProps> = ({
   }
 
   if (type === 'lacto') {
-    if (settings.lactoLogoUrl && settings.lactoLogoUrl.trim()) {
+    if (settings.lactoLogoUrl && settings.lactoLogoUrl.trim() && !lactoImgError) {
       return (
         <img
           src={settings.lactoLogoUrl}
           alt={settings.lactoBrandName || 'Lacto Enterprise'}
           className={`${className} object-contain`}
-          onError={(e) => {
-            // If uploaded image fails, gracefully fallback to vector
-            e.currentTarget.style.display = 'none';
-          }}
+          onError={() => setLactoImgError(true)}
         />
       );
     }

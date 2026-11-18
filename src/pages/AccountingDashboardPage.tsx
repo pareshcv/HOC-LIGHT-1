@@ -181,7 +181,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const pendingQueueAutoLoadCursorRef = useRef<string | null | undefined>(undefined);
   const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
   const [totalOrderCount, setTotalOrderCount] = useState(0);
-  const [accountingOrderCounts, setAccountingOrderCounts] = useState({ orderPiPending: 0, stockJvPending: 0, finishedStockChangePending: 0, billingPending: 0, piRevisions: 0, billingHistory: 0, billingTotalAmount: 0, dispatch: 0 });
+  const [accountingOrderCounts, setAccountingOrderCounts] = useState({ orderPiPending: 0, stockJvPending: 0, finishedStockChangePending: 0, billingPending: 0, piRevisions: 0, billingHistory: 0, billingTotalAmount: 0, dispatch: 0, dispatchWithoutBill: 0, dispatchWithBill: 0 });
   const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
   const [inquiryPis, setInquiryPis] = useDashboardSnapshotState<EnquiryRecord[]>('accounting:inquiry-pis', []);
   const [loading, setLoading] = useState(false);
@@ -776,6 +776,14 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const proformaPendingCount = inquiryPiPendingTotal + accountingOrderCounts.orderPiPending;
   const stockJournalPendingCount = accountingOrderCounts.stockJvPending + accountingOrderCounts.finishedStockChangePending + pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length;
   const postedPcbMountCount = pcbMountingJournals.filter(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status)).length;
+  const deliveryWithoutBillLoadedCount = dispatchOrders.filter(order => !order.invoiceNumber).length;
+  const deliveryWithBillLoadedCount = dispatchOrders.filter(order => Boolean(order.invoiceNumber)).length;
+  const deliveryWithoutBillTotal = accountingOrderCounts.dispatch > 0
+    ? (accountingOrderCounts.dispatchWithoutBill ?? deliveryWithoutBillLoadedCount)
+    : deliveryWithoutBillLoadedCount;
+  const deliveryWithBillTotal = accountingOrderCounts.dispatch > 0
+    ? (accountingOrderCounts.dispatchWithBill ?? deliveryWithBillLoadedCount)
+    : deliveryWithBillLoadedCount;
 
   const distributionCards: DistributionCardItem[] = [
     { id: 'proforma_invoice', label: 'Proforma Invoice', compactLabel: 'PI', count: proformaPendingCount, colorClass: 'text-amber-600' },
@@ -824,17 +832,17 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       }
     }
     return (
-      <div data-theme-pcb-journal-usage data-theme-surface-level="3" className="theme-token-surface mt-2 max-h-[24rem] w-full space-y-2 overflow-auto overscroll-x-contain overscroll-y-auto rounded-xl border p-2.5 text-sm">
-        {grouped.size > 0 && <table data-theme-pcb-journal-table className="w-full min-w-[620px] text-left text-xs">
-          <thead><tr className="border-b text-[10px] font-bold uppercase"><th className="py-2 pr-3">Finish PCB returned</th><th className="py-2 pr-3">Bare PCB used</th><th className="py-2">SMD used</th></tr></thead>
+      <div data-theme-pcb-journal-usage data-scroll-container data-theme-surface-level="3" className="theme-token-surface mt-2.5 w-full space-y-2.5 overflow-x-auto overflow-y-visible overscroll-x-contain overscroll-y-auto rounded-xl border p-3 sm:p-3.5 text-sm">
+        {grouped.size > 0 && <table data-theme-pcb-journal-table className="w-full min-w-[620px] text-left text-xs sm:text-sm">
+          <thead><tr className="border-b text-[11px] font-bold uppercase"><th className="py-2 pr-3">Finish PCB returned</th><th className="py-2 pr-3">Bare PCB used</th><th className="py-2">SMD used</th></tr></thead>
           <tbody>{Array.from(grouped.values()).map((row, index) => <tr key={row.finishedItemId + row.bareItemId + index} className="border-b last:border-0 align-top">
             <td className="py-2 pr-3"><span className="block font-semibold">{finishedNames.get(row.finishedItemId) || row.finishedItemId || 'Finish PCB'}</span><span className="text-[var(--theme-muted)]">{row.finishedQuantity.toLocaleString('en-IN')} pcs returned</span></td>
             <td className="py-2 pr-3"><span className="block font-semibold">{bareNames.get(row.bareItemId) || row.bareItemId || 'Bare PCB'}</span><span className="text-slate-600">{row.bareQuantity.toLocaleString('en-IN')} pcs used</span></td>
             <td className="py-2">{Array.from(row.smd.entries()).length ? Array.from(row.smd.entries()).map(([id, quantity]) => <span key={id} className="block"><strong>{smdNames.get(id) || id || 'SMD'}</strong><span className="text-slate-600"> · {quantity.toLocaleString('en-IN')} pcs</span></span>) : <span className="text-[var(--theme-muted)]">—</span>}</td>
           </tr>)}</tbody>
         </table>}
-        {otherReturns.length > 0 && <table data-theme-pcb-journal-table className="w-full min-w-[420px] text-left text-xs">
-          <thead><tr className="border-b border-slate-200 text-[10px] font-bold uppercase text-slate-700"><th className="py-2 pr-3">Other physical return</th><th className="py-2">Quantity</th></tr></thead>
+        {otherReturns.length > 0 && <table data-theme-pcb-journal-table className="w-full min-w-[420px] text-left text-xs sm:text-sm">
+          <thead><tr className="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-700"><th className="py-2 pr-3">Other physical return</th><th className="py-2">Quantity</th></tr></thead>
           <tbody>{otherReturns.map((row, index) => <tr key={row.type + row.itemId + index} className="border-b last:border-0"><td className="py-2 pr-3">{row.type === 'SMD_RETURN' ? 'SMD returned · ' + (smdNames.get(row.itemId) || row.itemId) : 'Bare PCB returned · ' + (bareNames.get(row.itemId) || row.itemId)}</td><td className="py-2 font-semibold">{row.quantity.toLocaleString('en-IN')} pcs</td></tr>)}</tbody>
         </table>}
       </div>
@@ -1335,8 +1343,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   { id: 'billing_history', label: 'Billing History', compactLabel: 'History', count: accountingOrderCounts.billingHistory }
                 ],
                 delivery_stage: [
-                  { id: 'delivery_without_bill', label: 'Delivery Without Bill', compactLabel: 'No Bill', count: dispatchOrders.filter(order => !order.invoiceNumber).length },
-                  { id: 'delivery_with_bill', label: 'Delivery With Bill', compactLabel: 'Billed', count: dispatchOrders.filter(order => Boolean(order.invoiceNumber)).length }
+                  { id: 'delivery_without_bill', label: 'Delivery Without Bill', compactLabel: 'No Bill', count: deliveryWithoutBillTotal },
+                  { id: 'delivery_with_bill', label: 'Delivery With Bill', compactLabel: 'Billed', count: deliveryWithBillTotal }
                 ]
               };
               const currentStage = accountingStageForTab(activeNavTab);
@@ -1345,9 +1353,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 <div data-theme-accounting-subtabs ref={accountingSubtabsScrollRef} onScroll={rememberAccountingSubtabsScroll} className="overflow-hidden border-b border-slate-100 px-1 py-2 sm:px-5 sm:overflow-x-auto" role="tablist" aria-label={currentStage + ' subtabs'}>
                   <div className="grid w-full gap-1 sm:flex sm:w-full sm:min-w-0 sm:gap-2 lg:gap-3" style={{ gridTemplateColumns: `repeat(${subtabs.length}, minmax(0, 1fr))` }}>
                     {subtabs.map(tab => (
-                      <button key={tab.id} type="button" role="tab" aria-selected={activeNavTab === tab.id} data-theme-accounting-tab onClick={() => preserveAccountingSubtabScroll(() => setActiveNavTab(tab.id))}
-                        className={`inline-flex min-w-0 min-h-12 flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-[11px] font-bold transition-colors sm:flex-1 sm:flex-row sm:gap-2 sm:px-3 sm:py-3 sm:text-sm lg:text-base ${activeNavTab === tab.id ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
-                        <span className="min-w-0 truncate" title={tab.label}>{tab.compactLabel ? <><span className="hidden sm:inline">{tab.label}</span><span className="sm:hidden">{tab.compactLabel}</span></> : tab.label}</span><span data-theme-accounting-count className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-black tabular-nums sm:px-3 sm:py-1 sm:text-sm lg:text-base ${activeNavTab === tab.id ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-600'}`}>{tab.count ?? 0}</span>
+                      <button key={tab.id} type="button" role="tab" aria-selected={activeNavTab === tab.id} data-theme-accounting-tab data-theme-stage-tab="true" onClick={() => preserveAccountingSubtabScroll(() => setActiveNavTab(tab.id))}
+                        className="inline-flex min-w-0 min-h-12 flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-[11px] font-bold transition-colors sm:flex-1 sm:flex-row sm:gap-2 sm:px-3 sm:py-3 sm:text-sm lg:text-base cursor-pointer">
+                        <span className="min-w-0 truncate" title={tab.label}>{tab.compactLabel ? <><span className="hidden sm:inline">{tab.label}</span><span className="sm:hidden">{tab.compactLabel}</span></> : tab.label}</span><span data-theme-accounting-count className="pipeline-stage-tab-count shrink-0 rounded-full px-2 py-0.5 text-xs font-black tabular-nums sm:px-3 sm:py-1 sm:text-sm lg:text-base">{tab.count ?? 0}</span>
                       </button>
                     ))}
                   </div>
@@ -1355,9 +1363,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               ) : null;
             })()}
 
-            {/* Search, sort and history paging stay together on desktop; stack cleanly on mobile. */}
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-[minmax(0,1fr)_minmax(220px,0.65fr)_auto] md:items-center">
-              <div className="relative min-w-0">
+            {/* Search and sort stay together in a single row on both mobile and desktop. */}
+            <div data-operational-order-filter-row className="crm-scroll-row flex flex-row items-center gap-2 overflow-x-auto flex-nowrap py-0.5">
+              <div className="relative flex-1 min-w-[175px]">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
@@ -1368,6 +1376,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 />
                 {searchQuery && (
                   <button
+                    type="button"
+                    data-search-clear="true"
                     onClick={() => setSearchQuery('')}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold cursor-pointer"
                     aria-label="Clear order search"
@@ -1377,7 +1387,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 )}
               </div>
 
-              <div data-accounting-sort-control className="flex min-w-0 items-center gap-1 rounded-xl border px-2 py-1.5 shadow-3xs">
+              <div data-accounting-sort-control className="flex shrink-0 w-[165px] sm:w-[230px] items-center gap-1 rounded-xl border px-2 py-1.5 shadow-3xs">
                 <ArrowUpDown className="w-3.5 h-3.5 shrink-0" />
                 <span className="text-[11px] font-black whitespace-nowrap hidden sm:inline">Sort:</span>
                 <select
@@ -1391,23 +1401,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   ))}
                 </select>
               </div>
-
-              {(inquiryPiHasMore || stockJvHasMore || mountPcbHistoryHasMore) && (
-                <button
-                  type="button"
-                  disabled={loadingAccountingHistory}
-                  onClick={() => void loadNextAccountingHistoryPage()}
-                  className="whitespace-nowrap rounded-lg bg-amber-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50 md:justify-self-end"
-                >
-                  {loadingAccountingHistory ? 'Loading…' : 'Load next 50 history records'}
-                </button>
-              )}
             </div>
-            {(inquiryPiHasMore || stockJvHasMore || mountPcbHistoryHasMore) && (
-              <p className="text-[11px] text-slate-600">
-                History pages: inquiry PI {inquiryPis.length}/{inquiryPiTotal || inquiryPis.length}, stock journal {jvHistoryList.length}/{stockJvTotal || jvHistoryList.length}, PCB journal {pcbMountingJournals.length}/{mountPcbHistoryTotal || pcbMountingJournals.length}
-              </p>
-            )}
 
           {/* Tab 1: Inquiry PI Pending */}
           {activeNavTab === 'inquiry_pi' && (
@@ -1415,6 +1409,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">Lead Inquiries Awaiting Estimate PI</h2>
+                  <p className="text-[11px] text-slate-500 font-medium opacity-75">{pendingInquiryPis.length} loaded of {inquiryPiPendingTotal || pendingInquiryPis.length} total</p>
                 </div>
                 <span className="px-2.5 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-full text-xs font-bold">
                   {inquiryPiPendingTotal} Inquiries Pending
@@ -1433,7 +1428,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                     .map((inq) => {
                       const isRejected = inq.inquiryPiStatus === 'REJECTED';
                       return (
-                        <div key={inq.id} id={`enquiry-card-${inq.id}`} data-enquiry-id={inq.id} data-vista-accounting-inquiry-card="true" className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div key={inq.id} id={`enquiry-card-${inq.id}`} data-enquiry-id={inq.id} data-theme-order-card="true" data-vista-accounting-inquiry-card="true" className="accounting-card-neutral rounded-xl border border-slate-200 px-3 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                           <div className="space-y-1">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="text-xs font-bold text-slate-900">{inq.customerShopName || inq.customerName || inq.companyName}</span>
@@ -1487,6 +1482,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">Official Master Orders Awaiting Initial / Revised PI</h2>
+                  <p className="text-[11px] text-slate-500 font-medium opacity-75">{orderPiPendingOrders.length} loaded of {accountingOrderCounts.orderPiPending || orderPiPendingOrders.length} total</p>
                 </div>
                 <span className="px-2.5 py-1 bg-orange-50 text-orange-800 border border-orange-200 rounded-full text-xs font-bold">
                   {accountingOrderCounts.orderPiPending} Orders Pending
@@ -1510,7 +1506,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                         : (order.totalOrderedQty || 0);
 
                       return (
-                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-order-edit-actor={order.isModifiedBySalesRep ? 'sales' : order.isModifiedByAdmin ? 'admin' : undefined} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
+                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-order-edit-actor={order.isModifiedBySalesRep ? 'sales' : order.isModifiedByAdmin ? 'admin' : undefined} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
                           <div className="space-y-2 flex-1">
                             {/* Primary Card Title: Shop Logo + Big Shop Name */}
                             <div className="pb-1.5 border-b border-slate-100">
@@ -1592,6 +1588,13 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">Inventory Stock Journal (JV) Consumption Queue</h2>
+                  <p className="text-[11px] text-slate-500 font-medium opacity-75">
+                    {activeNavTab === 'stock_jv'
+                      ? `${stockJvPendingOrders.length} loaded of ${accountingOrderCounts.stockJvPending || stockJvPendingOrders.length} total`
+                      : activeNavTab === 'finished_stock_change'
+                      ? `${finishedStockChangePendingOrders.length} loaded of ${accountingOrderCounts.finishedStockChangePending || finishedStockChangePendingOrders.length} total`
+                      : `${pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length} loaded`}
+                  </p>
                 </div>
                 <span className="px-2.5 py-1 bg-cyan-50 text-cyan-800 border border-cyan-200 rounded-full text-xs font-bold">
                   {activeNavTab === 'stock_jv' ? accountingOrderCounts.stockJvPending : activeNavTab === 'finished_stock_change' ? accountingOrderCounts.finishedStockChangePending : pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length} Pending
@@ -1604,18 +1607,18 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 </p>
               )}
               {activeNavTab === 'pcb_mount_pending' && pcbMountingJournals.some(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING') && (
-                <section data-theme-surface-level="2" className="rounded-2xl border-2 pcb-journal-theme-outline bg-white p-3 sm:p-4 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold text-sm text-slate-900">PCB Mounting Usage Journals</h3><p className="text-xs text-slate-600">Job-work return usage journals and deleted-voucher stock corrections.</p></div><span className="rounded-full border pcb-journal-theme-badge px-2.5 py-1 text-xs font-bold">{pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length} Pending action(s)</span></div>
+                <div className="space-y-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-0.5"><div><h3 className="font-bold text-sm sm:text-base text-slate-900">PCB Mounting Usage Journals</h3><p className="text-xs text-slate-600">Job-work return usage journals and deleted-voucher stock corrections.</p></div><span className="rounded-full border pcb-journal-theme-badge px-2.5 py-1 text-xs font-bold">{pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length} Pending action(s)</span></div>
                   {pcbMountingJournalMessage && <p role="status" data-theme-surface-level="3"
  className="rounded-lg bg-white px-3 py-2 text-xs font-semibold text-slate-900">{pcbMountingJournalMessage}</p>}
                   {pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').map(journal => (
-                    <article id={`order-card-pcb-${journal.id}`} data-order-id={journal.sourceVoucherNo || journal.id} key={journal.id} className={journal.status === 'REVERSAL_PENDING' ? 'rounded-xl border-2 border-rose-400 bg-rose-50 p-3 accounting-card-neutral' : 'rounded-xl border pcb-journal-theme-outline bg-white p-3 accounting-card-neutral'}>
-                      <div className="flex flex-wrap items-center justify-between gap-2"><div><strong className="font-mono text-sm pcb-journal-theme-text">{journal.sourceVoucherNo}</strong><p className="text-xs text-slate-600">{journal.partyName} · {journal.date}</p></div>{journal.status === 'REVERSAL_PENDING' ? <button type="button" disabled={postingPcbMountingJournalId === journal.id} onClick={() => void acknowledgePcbMountingReversal(journal)} className="rounded-lg bg-rose-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{postingPcbMountingJournalId === journal.id ? 'Saving…' : 'Confirm stock correction'}</button> : <button type="button" disabled={postingPcbMountingJournalId === journal.id} onClick={() => void postPcbMountingJournal(journal)} className="rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-50" data-theme-button="primary">{postingPcbMountingJournalId === journal.id ? 'Posting…' : 'Post Journal'}</button>}</div>
+                    <article id={`order-card-pcb-${journal.id}`} data-order-id={journal.sourceVoucherNo || journal.id} data-theme-order-card="true" key={journal.id} className={journal.status === 'REVERSAL_PENDING' ? 'rounded-2xl border-2 border-rose-400 bg-rose-50 p-4 sm:p-5 space-y-2.5 accounting-card-neutral' : 'rounded-2xl border pcb-journal-theme-outline bg-white p-4 sm:p-5 space-y-2.5 accounting-card-neutral'}>
+                      <div className="flex flex-wrap items-center justify-between gap-2"><div><strong className="font-mono text-base sm:text-lg pcb-journal-theme-text">{journal.sourceVoucherNo}</strong><p className="text-xs sm:text-sm text-slate-600">{journal.partyName} · {journal.date}</p></div>{journal.status === 'REVERSAL_PENDING' ? <button type="button" disabled={postingPcbMountingJournalId === journal.id} onClick={() => void acknowledgePcbMountingReversal(journal)} className="rounded-xl bg-rose-700 px-3.5 py-2 text-xs sm:text-sm font-bold text-white disabled:opacity-50">{postingPcbMountingJournalId === journal.id ? 'Saving…' : 'Confirm stock correction'}</button> : <button type="button" disabled={postingPcbMountingJournalId === journal.id} onClick={() => void postPcbMountingJournal(journal)} className="rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold disabled:opacity-50" data-theme-button="primary">{postingPcbMountingJournalId === journal.id ? 'Posting…' : 'Post Journal'}</button>}</div>
                       {journal.status === 'REVERSAL_PENDING' && <p role="alert" className="mt-2 rounded-lg border border-rose-300 bg-white px-3 py-2 text-xs font-bold text-rose-900">{journal.reversalNotice || 'Source voucher deleted. Verify the posted stock entry and confirm its removal or reversal.'}</p>}
                       {renderPcbMountingJournalUsage(journal)}
                     </article>
                   ))}
-                </section>
+                </div>
               )}
               {activeNavTab === 'stock_jv' && accountingOrderCounts.stockJvPending === 0 ? (
                 <div className="p-12 text-center text-slate-400 text-sm">
@@ -1631,7 +1634,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       const issuedQty = stockJvItems(order).reduce((sum, item) => sum + (item.isRejected ? 0 : item.actualIssuedQty), 0);
 
                       return (
-                        <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-order-edit-actor={order.isModifiedBySalesRep ? 'sales' : order.isModifiedByAdmin ? 'admin' : undefined} aria-label={`Stock journal pending order ${order.masterOrderId || order.id}`} className="w-full min-w-0 rounded-2xl border-2 border-cyan-300 accounting-card-neutral p-3 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-order-edit-actor={order.isModifiedBySalesRep ? 'sales' : order.isModifiedByAdmin ? 'admin' : undefined} aria-label={`Stock journal pending order ${order.masterOrderId || order.id}`} className="w-full min-w-0 rounded-2xl border-2 border-cyan-300 accounting-card-neutral p-3 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                           <div className="space-y-1.5 min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className={`text-xs font-bold font-mono text-cyan-800 bg-cyan-50 border border-cyan-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
@@ -1681,7 +1684,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   {finishedStockChangePendingOrders.filter(order => matchesSearch(order.masterOrderId) || matchesSearch(order.customerShopName) || matchesSearch(order.customerName)).map(order => {
                     const request = order.finishedStockChangeRequest!;
                     return (
-                      <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} className="w-full min-w-0 rounded-2xl border-2 border-amber-300 accounting-card-neutral p-3 sm:p-4 text-slate-900 flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4">
+                      <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" className="w-full min-w-0 rounded-2xl border-2 border-amber-300 accounting-card-neutral p-3 sm:p-4 text-slate-900 flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4">
                         <div className="space-y-2 min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className={`text-xs font-bold font-mono text-amber-900 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>#{order.masterOrderId || order.id}</span>
@@ -1726,6 +1729,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">Commercial Tax Billing & Invoice Clearance Queue</h2>
+                  <p className="text-[11px] text-slate-500 font-medium opacity-75">{billingPendingOrders.length} loaded of {accountingOrderCounts.billingPending || billingPendingOrders.length} total</p>
                 </div>
                 <span className="px-2.5 py-1 bg-blue-50 text-blue-800 border border-blue-200 rounded-full text-xs font-bold">
                   {accountingOrderCounts.billingPending} Invoices Pending
@@ -1747,7 +1751,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       const deliverableQty = calculateOrderDeliverableQty(order);
 
                       return (
-                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-order-edit-actor={order.isModifiedBySalesRep ? 'sales' : order.isModifiedByAdmin ? 'admin' : undefined} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
+                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-order-edit-actor={order.isModifiedBySalesRep ? 'sales' : order.isModifiedByAdmin ? 'admin' : undefined} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
                           <div className="space-y-1.5 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className={`text-xs font-bold font-mono text-blue-800 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
@@ -1822,6 +1826,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">Proforma Invoice History & Version Chains</h2>
+                  <p className="text-[11px] text-slate-500 font-medium opacity-75">
+                    {activeNavTab === 'inquiry_pi_revisions'
+                      ? `${doneInquiryPis.length} loaded of ${inquiryPiDoneTotal || doneInquiryPis.length} total`
+                      : `${ordersWithRevisions.length} loaded of ${accountingOrderCounts.piRevisions || ordersWithRevisions.length} total`}
+                  </p>
                 </div>
                 <span className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-800">
                   {activeNavTab === 'inquiry_pi_revisions' ? 'Inquiry PI Revision History' : 'Order PI Revision History'}
@@ -1844,7 +1853,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                         const isVerified = inq.inquiryPiStatus === 'VERIFIED' || inq.inquiryPiStatus === 'ACCEPTED';
                         const isRejected = inq.inquiryPiStatus === 'REJECTED';
                         return (
-                          <div key={inq.id} id={`inquiry-pi-card-${inq.id}`} data-vista-accounting-inquiry-card="true" className="rounded-xl border border-amber-300 accounting-card-neutral px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div key={inq.id} id={`inquiry-pi-card-${inq.id}`} data-theme-order-card="true" data-vista-accounting-inquiry-card="true" className="rounded-xl border border-amber-300 accounting-card-neutral px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-x-2 gap-y-1 flex-wrap sm:flex-nowrap min-w-0">
                                 <span className="text-xs font-mono font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-md border border-amber-200">
@@ -1925,7 +1934,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                         .map((order, orderIndex) => {
                           const isApproved = order.piStatus === 'PI_APPROVED';
                           return (
-                            <div key={order.id} id={`order-card-${order.id}`} data-order-edit-actor={order.isModifiedBySalesRep ? 'sales' : order.isModifiedByAdmin ? 'admin' : undefined} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl`}>
+                            <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-order-edit-actor={order.isModifiedBySalesRep ? 'sales' : order.isModifiedByAdmin ? 'admin' : undefined} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl`}>
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-x-2 gap-y-1 flex-wrap sm:flex-nowrap min-w-0">
                                   <span className={`text-xs font-bold font-mono text-indigo-800 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
@@ -1996,14 +2005,19 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">Permanent Stock Journal (JV) Consumption Ledger</h2>
+                  <p className="text-[11px] text-slate-500 font-medium opacity-75">
+                    {activeNavTab === 'pcb_mount_history'
+                      ? `${postedPcbMountCount} loaded of ${mountPcbHistoryTotal || postedPcbMountCount} total`
+                      : `${jvHistoryList.length} loaded of ${stockJvTotal || jvHistoryList.length} total`}
+                  </p>
                 </div>
               </div>
 
               {activeNavTab === 'pcb_mount_history' && pcbMountingJournals.some(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status)) && (
-                <section data-theme-surface-level="2" className="rounded-2xl border-2 pcb-journal-theme-outline bg-white p-3 sm:p-4 space-y-3">
-                  <div><h3 className="font-bold text-sm text-slate-900">PCB Mounting Usage Journal History</h3><p className="text-xs text-slate-600">Posted, cancelled, and reversed PCB mounting stock journal entries.</p></div>
-                  {pcbMountingJournals.filter(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status)).map(journal => <article id={`order-card-pcb-history-${journal.id}`} data-order-id={journal.sourceVoucherNo || journal.id} key={journal.id} className="rounded-xl border border-slate-200 bg-white p-3 accounting-card-neutral"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="font-mono text-sm text-slate-900">{journal.sourceVoucherNo}</strong><span className="text-xs text-slate-600">{journal.partyName} · {journal.date} · {journal.status} · {journal.postedAt ? new Date(journal.postedAt).toLocaleString('en-IN') : ''}</span></div>{renderPcbMountingJournalUsage(journal)}</article>)}
-                </section>
+                <div className="space-y-3.5">
+                  <div className="px-0.5"><h3 className="font-bold text-sm sm:text-base text-slate-900">PCB Mounting Usage Journal History</h3><p className="text-xs text-slate-600">Posted, cancelled, and reversed PCB mounting stock journal entries.</p></div>
+                  {pcbMountingJournals.filter(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status)).map(journal => <article id={`order-card-pcb-history-${journal.id}`} data-order-id={journal.sourceVoucherNo || journal.id} data-theme-order-card="true" key={journal.id} className="rounded-2xl border pcb-journal-theme-outline bg-white p-4 sm:p-5 space-y-2.5 accounting-card-neutral"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="font-mono text-base sm:text-lg text-slate-900">{journal.sourceVoucherNo}</strong><span className="text-xs sm:text-sm text-slate-600">{journal.partyName} · {journal.date} · {journal.status} · {journal.postedAt ? new Date(journal.postedAt).toLocaleString('en-IN') : ''}</span></div>{renderPcbMountingJournalUsage(journal)}</article>)}
+                </div>
               )}
               {(activeNavTab === 'jv_history' ? allJvHistory.filter(jv => jv.recordType !== 'FINISHED_STOCK_CHANGE' && jv.recordType !== 'PCB_MOUNTING_USAGE') : activeNavTab === 'finished_stock_history' ? allJvHistory.filter(jv => jv.recordType === 'FINISHED_STOCK_CHANGE') : []).length === 0 && !(activeNavTab === 'pcb_mount_history' && pcbMountingJournals.some(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status))) ? (
                 <div className="p-12 text-center text-slate-400 text-sm">
@@ -2018,7 +2032,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                       return true;
                     })
                     .map((jv) => (
-                      <div key={jv.id} data-vista-accounting-ledger-card="true" className={`rounded-xl border-2 p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${jv.recordType === 'FINISHED_STOCK_CHANGE' ? 'border-amber-300' : jv.recordType === 'PCB_MOUNTING_USAGE' ? 'border-violet-300' : 'border-cyan-300'} accounting-card-neutral`}>
+                      <div key={jv.id} data-theme-order-card="true" data-vista-accounting-ledger-card="true" className={`rounded-xl border-2 p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${jv.recordType === 'FINISHED_STOCK_CHANGE' ? 'border-amber-300' : jv.recordType === 'PCB_MOUNTING_USAGE' ? 'border-violet-300' : 'border-cyan-300'} accounting-card-neutral`}>
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
                             <span className={`text-xs font-bold font-mono border px-2 py-0.5 rounded-md ${jv.recordType === 'PCB_MOUNTING_USAGE' ? 'pcb-journal-theme-badge' : 'text-purple-800 bg-purple-50 border-purple-200/80'}`}>
@@ -2070,6 +2084,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm sm:text-base text-slate-900">7. Billing Detail History (Tax Invoice Registry)</h2>
+                  <p className="text-[11px] text-slate-500 font-medium opacity-75">{completedBillingOrders.length} loaded of {accountingOrderCounts.billingHistory || completedBillingOrders.length} total</p>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="px-2.5 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-full text-xs font-bold font-mono">
@@ -2087,10 +2102,10 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   No billing records completed yet. Orders submitted from <strong>4. Billing Pending</strong> will appear here.
                 </div>
               ) : (
-                <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-2xs">
+                <div data-theme-surface-level="2" className="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-2xs">
                   <MatrixScrollContainer minWidth="min-w-[1000px]">
                     <table className="w-full text-left text-xs border-collapse">
-                      <thead className="bg-slate-100/90 text-slate-700 font-black text-[10px] uppercase border-b border-slate-200 sticky top-0 z-10 shadow-3xs">
+                      <thead data-theme-surface-level="3" className="bg-slate-100/90 text-slate-700 font-black text-[10px] uppercase border-b border-slate-200 sticky top-0 z-10 shadow-3xs">
                         <tr>
                           <th className="p-3">Order #</th>
                           <th className="p-3">Customer & City</th>
@@ -2211,9 +2226,14 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">8. Commercial Transport & Dispatch Audit</h2>
+                  <p className="text-[11px] text-slate-500 font-medium opacity-75">
+                    {activeNavTab === 'delivery_with_bill'
+                      ? `${deliveryWithBillLoadedCount} loaded of ${deliveryWithBillTotal} total`
+                      : `${deliveryWithoutBillLoadedCount} loaded of ${deliveryWithoutBillTotal} total`}
+                  </p>
                 </div>
                 <span className="px-2.5 py-1 bg-rose-50 text-rose-800 border border-rose-200 rounded-full text-xs font-bold">
-                  {activeNavTab === 'delivery_with_bill' ? dispatchOrders.filter(order => Boolean(order.invoiceNumber)).length : dispatchOrders.filter(order => !order.invoiceNumber).length} Shipments
+                  {activeNavTab === 'delivery_with_bill' ? deliveryWithBillTotal : deliveryWithoutBillTotal} Shipments
                 </span>
               </div>
 
@@ -2228,7 +2248,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                     .filter(o => activeNavTab === 'delivery_with_bill' ? Boolean(o.invoiceNumber) : !o.invoiceNumber)
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.invoiceNumber))
                     .map((order, orderIndex) => (
-                      <div key={order.id} id={`order-card-${order.id}`} data-order-edit-actor={order.isModifiedBySalesRep ? 'sales' : order.isModifiedByAdmin ? 'admin' : undefined} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
+                      <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-order-edit-actor={order.isModifiedBySalesRep ? 'sales' : order.isModifiedByAdmin ? 'admin' : undefined} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
                         <div className="space-y-1.5 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className={`text-xs font-bold font-mono text-rose-800 bg-rose-50 border border-rose-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
@@ -3814,6 +3834,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
         </div>
       )}
       {['order_pi', 'pi_revisions', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'stock_jv', 'finished_stock_change'].includes(activeNavTab) && <InlineLoadMoreButton hasMore={hasOlderOrders} loading={loadingOlderOrders} onClick={() => { void loadOlderOrders(); }} label="Load more orders" loadingLabel="Loading orders…" />}
+      {['inquiry_pi', 'inquiry_pi_revisions', 'jv_history', 'finished_stock_history', 'pcb_mount_history'].includes(activeNavTab) && <InlineLoadMoreButton hasMore={inquiryPiHasMore || stockJvHasMore || mountPcbHistoryHasMore} loading={loadingAccountingHistory} onClick={() => { void loadNextAccountingHistoryPage(); }} label="Load next 50 history records" loadingLabel="Loading history…" />}
     </OperationalDashboardLayout>
   );
 };

@@ -325,16 +325,20 @@ export const CrmManagementTab: React.FC = () => {
     } catch {}
   }, [subTab]);
 
-  // Native select controls can consume a horizontal swipe before the overflow
-  // row sees it. Handle deliberate horizontal drags on the CRM rows, including
-  // gestures that start over a select; ordinary taps still open the select.
+  // Allow effortless desktop mouse drag and Shift+Wheel horizontal scrolling on all CRM
+  // horizontal strips while letting mobile touch use 100% native two-axis compositor scrolling.
   useEffect(() => {
-    if (subTab !== 'orders' && subTab !== 'audit') return;
-    const containers = Array.from(document.querySelectorAll<HTMLElement>(
-      '[data-theme-crm-order-tabs], [data-theme-crm-order-filters], [data-audit-log-filters]'
-    ));
-    type HorizontalGesture = { x: number; y: number; scrollLeft: number; dragging: boolean; lastX: number; lastAt: number; velocityX: number };
-    const gestures = new WeakMap<HTMLElement, HorizontalGesture>();
+    const SELECTOR = '[data-theme-crm-order-tabs], [data-theme-crm-order-filters], [data-audit-log-filters], .crm-scroll-row';
+    let activeDrag: {
+      container: HTMLElement;
+      startX: number;
+      startY: number;
+      scrollLeft: number;
+      dragging: boolean;
+      lastX: number;
+      lastAt: number;
+      velocityX: number;
+    } | null = null;
     let suppressClickUntil = 0;
 
     const glide = (container: HTMLElement, velocityX: number) => {
@@ -352,107 +356,84 @@ export const CrmManagementTab: React.FC = () => {
       requestAnimationFrame(tick);
     };
 
-    const onTouchStart = (container: HTMLElement) => (event: TouchEvent) => {
-      if (event.touches.length !== 1) return;
-      const touch = event.touches[0];
-      gestures.set(container, { x: touch.clientX, y: touch.clientY, scrollLeft: container.scrollLeft, dragging: false, lastX: touch.clientX, lastAt: performance.now(), velocityX: 0 });
-    };
-    const onTouchMove = (container: HTMLElement) => (event: TouchEvent) => {
-      const gesture = gestures.get(container);
-      if (!gesture || event.touches.length !== 1) return;
-      const touch = event.touches[0];
-      const dx = touch.clientX - gesture.x;
-      const dy = touch.clientY - gesture.y;
-      if (!gesture.dragging && (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(dy))) return;
-      gesture.dragging = true;
-      if (event.cancelable) event.preventDefault();
-      const now = performance.now();
-      const elapsed = Math.max(1, now - gesture.lastAt);
-      gesture.velocityX = (gesture.lastX - touch.clientX) / elapsed * 1.3;
-      gesture.lastX = touch.clientX;
-      gesture.lastAt = now;
-      container.scrollLeft = gesture.scrollLeft - dx * 1.3;
-    };
-    const onTouchEnd = (container: HTMLElement) => () => {
-      const gesture = gestures.get(container);
-      if (gesture?.dragging) {
-        suppressClickUntil = Date.now() + 450;
-        glide(container, gesture.velocityX);
-      }
-      gestures.delete(container);
-    };
-    const onPointerDown = (container: HTMLElement) => (event: PointerEvent) => {
+    const onPointerDown = (event: PointerEvent) => {
+      if ((event as unknown as { __hocHorizontalScrollHandled?: boolean }).__hocHorizontalScrollHandled) return;
       if (event.pointerType !== 'mouse' || event.button !== 0) return;
-      gestures.set(container, { x: event.clientX, y: event.clientY, scrollLeft: container.scrollLeft, dragging: false, lastX: event.clientX, lastAt: performance.now(), velocityX: 0 });
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target || target.closest('textarea, [contenteditable="true"], [data-select-popup-menu]')) return;
+      const container = target.closest<HTMLElement>(SELECTOR);
+      if (!container || container.scrollWidth <= container.clientWidth + 2) return;
+      (event as unknown as { __hocHorizontalScrollHandled?: boolean }).__hocHorizontalScrollHandled = true;
+      activeDrag = {
+        container,
+        startX: event.clientX,
+        startY: event.clientY,
+        scrollLeft: container.scrollLeft,
+        dragging: false,
+        lastX: event.clientX,
+        lastAt: performance.now(),
+        velocityX: 0
+      };
     };
-    const onPointerMove = (container: HTMLElement) => (event: PointerEvent) => {
-      const gesture = gestures.get(container);
-      if (!gesture || event.pointerType !== 'mouse') return;
-      const dx = event.clientX - gesture.x;
-      const dy = event.clientY - gesture.y;
-      if (!gesture.dragging && (Math.abs(dx) < 6 || Math.abs(dx) <= Math.abs(dy))) return;
-      gesture.dragging = true;
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (!activeDrag || event.pointerType !== 'mouse') return;
+      const dx = event.clientX - activeDrag.startX;
+      const dy = event.clientY - activeDrag.startY;
+      if (!activeDrag.dragging && (Math.abs(dx) < 5 || Math.abs(dx) <= Math.abs(dy))) return;
+      activeDrag.dragging = true;
       event.preventDefault();
       const now = performance.now();
-      const elapsed = Math.max(1, now - gesture.lastAt);
-      gesture.velocityX = (gesture.lastX - event.clientX) / elapsed * 1.3;
-      gesture.lastX = event.clientX;
-      gesture.lastAt = now;
-      container.scrollLeft = gesture.scrollLeft - dx * 1.3;
+      const elapsed = Math.max(1, now - activeDrag.lastAt);
+      activeDrag.velocityX = ((activeDrag.lastX - event.clientX) / elapsed) * 1.25;
+      activeDrag.lastX = event.clientX;
+      activeDrag.lastAt = now;
+      activeDrag.container.scrollLeft = activeDrag.scrollLeft - dx * 1.25;
     };
-    const onPointerEnd = (container: HTMLElement) => () => {
-      const gesture = gestures.get(container);
-      if (gesture?.dragging) {
+
+    const onPointerEnd = () => {
+      if (!activeDrag) return;
+      if (activeDrag.dragging) {
         suppressClickUntil = Date.now() + 350;
-        glide(container, gesture.velocityX);
+        glide(activeDrag.container, activeDrag.velocityX);
       }
-      gestures.delete(container);
+      activeDrag = null;
     };
+
     const onClickCapture = (event: MouseEvent) => {
       if (Date.now() >= suppressClickUntil) return;
       event.preventDefault();
       event.stopImmediatePropagation();
     };
-    const onWheel = (container: HTMLElement) => (event: WheelEvent) => {
-      if (!event.shiftKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
-      container.scrollLeft += event.deltaY;
-      event.preventDefault();
+
+    const onWheel = (event: WheelEvent) => {
+      if ((event as unknown as { __hocHorizontalScrollHandled?: boolean }).__hocHorizontalScrollHandled) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+      const container = target.closest<HTMLElement>(SELECTOR);
+      if (!container || container.scrollWidth <= container.clientWidth + 2) return;
+      if (event.shiftKey && Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+        (event as unknown as { __hocHorizontalScrollHandled?: boolean }).__hocHorizontalScrollHandled = true;
+        container.scrollLeft += event.deltaY;
+        event.preventDefault();
+      }
     };
 
-    const cleanups: Array<() => void> = [];
-    containers.forEach(container => {
-      const touchStart = onTouchStart(container);
-      const touchMove = onTouchMove(container);
-      const touchEnd = onTouchEnd(container);
-      const pointerDown = onPointerDown(container);
-      const pointerMove = onPointerMove(container);
-      const pointerEnd = onPointerEnd(container);
-      const wheel = onWheel(container);
-      container.addEventListener('touchstart', touchStart, { passive: true });
-      container.addEventListener('touchmove', touchMove, { passive: false });
-      container.addEventListener('touchend', touchEnd, { passive: true });
-      container.addEventListener('touchcancel', touchEnd, { passive: true });
-      container.addEventListener('pointerdown', pointerDown);
-      container.addEventListener('pointermove', pointerMove, { passive: false });
-      container.addEventListener('pointerup', pointerEnd);
-      container.addEventListener('pointercancel', pointerEnd);
-      container.addEventListener('click', onClickCapture, true);
-      container.addEventListener('wheel', wheel, { passive: false });
-      cleanups.push(() => {
-        container.removeEventListener('touchstart', touchStart);
-        container.removeEventListener('touchmove', touchMove);
-        container.removeEventListener('touchend', touchEnd);
-        container.removeEventListener('touchcancel', touchEnd);
-        container.removeEventListener('pointerdown', pointerDown);
-        container.removeEventListener('pointermove', pointerMove);
-        container.removeEventListener('pointerup', pointerEnd);
-        container.removeEventListener('pointercancel', pointerEnd);
-        container.removeEventListener('click', onClickCapture, true);
-        container.removeEventListener('wheel', wheel);
-      });
-    });
-    return () => cleanups.forEach(cleanup => cleanup());
-  }, [subTab]);
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('pointermove', onPointerMove, { capture: true, passive: false });
+    document.addEventListener('pointerup', onPointerEnd, true);
+    document.addEventListener('pointercancel', onPointerEnd, true);
+    document.addEventListener('click', onClickCapture, true);
+    document.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('pointermove', onPointerMove, true);
+      document.removeEventListener('pointerup', onPointerEnd, true);
+      document.removeEventListener('pointercancel', onPointerEnd, true);
+      document.removeEventListener('click', onClickCapture, true);
+      document.removeEventListener('wheel', onWheel);
+    };
+  }, []);
 
   // Follow-up Alarm & Reminder Modal State
   const [reminderInquiry, setReminderInquiry] = useState<EnquiryRecord | null>(null);
@@ -1941,7 +1922,7 @@ nt-black ${
                   : 'bg-amber-100 text-amber-800';
 
                 return (
-                  <article key={inq.id} className={"rounded-xl border border-slate-200 p-3 shadow-sm " + getAlternatingOrderCardClass(inquiryIndex)}>
+                  <article key={inq.id} data-theme-order-card="true" className={"rounded-xl border border-slate-200 p-3 shadow-sm " + getAlternatingOrderCardClass(inquiryIndex)}>
                     <div className="flex min-w-0 items-start justify-between gap-2">
                       <div className="min-w-0 break-all font-mono text-sm font-extrabold text-blue-700">
                         #{inq.id}
@@ -2162,7 +2143,7 @@ nt-black ${
             ref={factoryOrderTabsRef}
             data-theme-crm-order-tabs
             onScroll={rememberFactoryOrderTabScroll}
-            className="crm-scroll-row flex items-center gap-1.5 p-1 bg-slate-200/70 rounded-2xl border border-slate-300/80 overflow-x-auto overscroll-x-contain touch-pan-x scrollbar-thin"
+            className="crm-scroll-row flex items-center gap-1.5 p-1 bg-slate-200/70 rounded-2xl border border-slate-300/80 overflow-x-auto overscroll-x-contain touch-auto scrollbar-thin"
           >
             <button
               type="button"
@@ -2337,7 +2318,7 @@ nt-black ${
 
           {/* Single-Row Search, Filter & Sort Control Bar */}
           <div className="bg-white p-2.5 sm:p-3 rounded-2xl border border-slate-200 shadow-2xs space-y-2">
-            <div data-theme-crm-order-filters="true" className="crm-scroll-row flex items-center gap-2 overflow-x-auto overscroll-x-contain touch-pan-x scrollbar-thin pb-1 sm:pb-0 w-full">
+            <div data-theme-crm-order-filters="true" className="crm-scroll-row flex items-center gap-2 overflow-x-auto overscroll-x-contain touch-auto scrollbar-thin pb-1 sm:pb-0 w-full">
               {/* 1. Search Box (Order ID, Customer Name, Rep Name) */}
               <div data-theme-crm-order-search="true" className="relative flex min-w-0 basis-0 flex-1 sm:min-w-[220px] sm:basis-[220px] sm:flex-none">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -2572,43 +2553,45 @@ order-detail/${ord.id}`;
                         </>
                       ) : isOrderLocked(ord) ? (
                         <>
-                          
-                          <button type="button" onClick={() => handleStartEditOrderItems(ord)} className="inline-flex min-h-9 items-center justify-center gap-1 rounded border border-amber-300 bg-amber-100 px-3 py-1 text-xs font-bold text-amber-950" title="Admin: edit completed order lines"><Wrench className="h-3.5 w-3.5" /> Modify Items</button>
+                          <button type="button" onClick={() => handleStartEditOrderItems(ord)} data-order-card-action="modify" className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-amber-500 bg-amber-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 shadow-2xs" title="Admin: edit completed order lines"><Wrench className="h-3.5 w-3.5" /> Modify Items</button>
                           <a
                             href={`#order-detail/${ord.id}`}
+                            data-order-card-action="timeline"
                             onClick={(e) => {
                               e.preventDefault();
                               window.location.hash = `order-detail/${ord.id}`;
                             }}
-                            className="inline-flex min-h-9 items-center justify-center gap-1 rounded border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700"
+                            className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-slate-300 bg-slate-100 px-3.5 py-1.5 text-xs font-bold text-slate-800 shadow-2xs"
                             title="View Details & Timeline"
                           >
                             <Edit className="h-3.5 w-3.5" /> Timeline
                           </a>
-                          <button type="button" onClick={() => handleCancelOrder(ord)} className="ml-auto inline-flex min-h-9 items-center justify-center gap-1 rounded border border-rose-300 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700" title="Cancel order and retain its history" aria-label={`Cancel order ${ord.masterOrderId || ord.id}`}><XCircle className="h-4 w-4" /> Cancel Order</button>
+                          <button type="button" onClick={() => handleCancelOrder(ord)} data-order-card-action="cancel" data-theme-button="cancel" className="ml-auto inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-rose-600 bg-rose-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs" title="Cancel order and retain its history" aria-label={`Cancel order ${ord.masterOrderId || ord.id}`}><XCircle className="h-4 w-4" /> Cancel Order</button>
                         </>
                       ) : (
                         <>
                           <button
                             type="button"
                             onClick={() => handleStartEditOrderItems(ord)}
-                            className="inline-flex min-h-9 items-center justify-center gap-1 rounded border border-amber-600 bg-amber-500 px-3 py-1 text-xs font-bold text-slate-950"
+                            data-order-card-action="modify"
+                            className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-amber-500 bg-amber-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 shadow-2xs"
                             title="Admin: Modify individual item models and quantities"
                           >
                             <Wrench className="h-3.5 w-3.5" /> Modify Items
                           </button>
                           <a
                             href={`#order-detail/${ord.id}`}
+                            data-order-card-action="timeline"
                             onClick={(e) => {
                               e.preventDefault();
                               window.location.hash = `order-detail/${ord.id}`;
                             }}
-                            className="inline-flex min-h-9 items-center justify-center gap-1 rounded border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700"
+                            className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-slate-300 bg-slate-100 px-3.5 py-1.5 text-xs font-bold text-slate-800 shadow-2xs"
                             title="Edit / View Details & Timeline"
                           >
                             <Edit className="h-3.5 w-3.5" /> Timeline
                           </a>
-                          <button type="button" onClick={() => handleCancelOrder(ord)} className="ml-auto inline-flex min-h-9 items-center justify-center gap-1 rounded border border-rose-300 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700" title="Cancel order and retain its history" aria-label={`Cancel order ${ord.masterOrderId || ord.id}`}><XCircle className="h-4 w-4" /> Cancel Order</button>
+                          <button type="button" onClick={() => handleCancelOrder(ord)} data-order-card-action="cancel" data-theme-button="cancel" className="ml-auto inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-rose-600 bg-rose-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs" title="Cancel order and retain its history" aria-label={`Cancel order ${ord.masterOrderId || ord.id}`}><XCircle className="h-4 w-4" /> Cancel Order</button>
                         </>
                       )}
                     </div>
@@ -2709,29 +2692,30 @@ order-detail/${ord.id}`;
                               
                             </div>
                           ) : isOrderLocked(ord) ? (
-                            <div className="flex flex-nowrap items-center justify-end gap-1 overflow-x-auto lg:overflow-visible text-[11px] whitespace-nowrap lg:gap-0.5">
-                              
-                              <button type="button" onClick={() => handleStartEditOrderItems(ord)} className="px-2 py-1 lg:px-1 lg:py-0.5 bg-amber-100 text-amber-950 border border-amber-300 rounded text-[11px] lg:text-[9px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0" title="Admin: edit completed order lines"><Wrench className="w-3 h-3" /><span>Modify</span></button>
+                            <div className="flex flex-nowrap items-center justify-end gap-1 overflow-x-auto lg:overflow-visible text-[11px] whitespace-nowrap lg:gap-1">
+                              <button type="button" onClick={() => handleStartEditOrderItems(ord)} data-order-card-action="modify" className="px-2.5 py-1 lg:px-1.5 lg:py-0.5 bg-amber-500 text-slate-950 border border-amber-600 rounded-xl text-[11px] lg:text-[9px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0" title="Admin: edit completed order lines"><Wrench className="w-3 h-3" /><span>Modify</span></button>
                               <a
                                 href={`#order-detail/${ord.id}`}
+                                data-order-card-action="timeline"
                                 onClick={(e) => {
                                   e.preventDefault();
                                   window.location.hash = `order-detail/${ord.id}`;
                                 }}
-                                className="px-2 py-1 lg:px-1 lg:py-0.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded text-[11px] lg:text-[9px] font-semibold inline-flex items-center gap-1 lg:gap-0.5 cursor-pointer shrink-0"
+                                className="px-2.5 py-1 lg:px-1.5 lg:py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 rounded-xl text-[11px] lg:text-[9px] font-bold inline-flex items-center gap-1 lg:gap-0.5 cursor-pointer shrink-0"
                                 title="View Details & Timeline"
                               >
                                 <Edit className="w-3 h-3" />
                                 <span>Timeline</span>
                               </a>
-                              <button type="button" onClick={() => handleCancelOrder(ord)} className="px-2 py-1 lg:px-1 lg:py-0.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors shrink-0" title="Cancel order and retain its history"><XCircle className="w-3.5 h-3.5" /><span>Cancel</span></button>
+                              <button type="button" onClick={() => handleCancelOrder(ord)} data-order-card-action="cancel" data-theme-button="cancel" className="px-2.5 py-1 lg:px-1.5 lg:py-0.5 bg-rose-600 hover:bg-rose-700 text-white border border-rose-700 rounded-xl text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors shrink-0" title="Cancel order and retain its history"><XCircle className="w-3.5 h-3.5" /><span>Cancel</span></button>
                             </div>
                           ) : (
-                            <div className="flex flex-nowrap items-center justify-end gap-1 lg:gap-0.5 overflow-x-auto lg:overflow-visible text-[11px] whitespace-nowrap">
+                            <div className="flex flex-nowrap items-center justify-end gap-1 lg:gap-1 overflow-x-auto lg:overflow-visible text-[11px] whitespace-nowrap">
                               <button
                                 type="button"
                                 onClick={() => handleStartEditOrderItems(ord)}
-                                className="px-2 py-1 lg:px-1 lg:py-0.5 bg-amber-500 hover:bg-amber-600 text-slate-950 border border-amber-600 rounded text-[11px] lg:text-[9px] font-bold inline-flex items-center gap-1 lg:gap-0.5 cursor-pointer transition-colors shadow-2xs shrink-0"
+                                data-order-card-action="modify"
+                                className="px-2.5 py-1 lg:px-1.5 lg:py-0.5 bg-amber-500 hover:bg-amber-600 text-slate-950 border border-amber-600 rounded-xl text-[11px] lg:text-[9px] font-bold inline-flex items-center gap-1 lg:gap-0.5 cursor-pointer transition-colors shadow-2xs shrink-0"
                                 title="Admin: Modify individual item models and quantities"
                               >
                                 <Wrench className="w-3 h-3" />
@@ -2739,17 +2723,18 @@ order-detail/${ord.id}`;
                               </button>
                               <a
                                 href={`#order-detail/${ord.id}`}
+                                data-order-card-action="timeline"
                                 onClick={(e) => {
                                   e.preventDefault();
                                   window.location.hash = `order-detail/${ord.id}`;
                                 }}
-                                className="px-2 py-1 lg:px-1 lg:py-0.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded text-[11px] font-semibold inline-flex items-center gap-1 lg:gap-0.5 cursor-pointer shrink-0"
+                                className="px-2.5 py-1 lg:px-1.5 lg:py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 lg:gap-0.5 cursor-pointer shrink-0"
                                 title="Edit / View Details & Timeline"
                               >
                                 <Edit className="w-3 h-3" />
                                 <span>Timeline</span>
                               </a>
-                              <button type="button" onClick={() => handleCancelOrder(ord)} className="px-2 py-1 lg:px-1 lg:py-0.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors shrink-0" title="Cancel order and retain its history"><XCircle className="w-3.5 h-3.5" /><span>Cancel</span></button>
+                              <button type="button" onClick={() => handleCancelOrder(ord)} data-order-card-action="cancel" data-theme-button="cancel" className="px-2.5 py-1 lg:px-1.5 lg:py-0.5 bg-rose-600 hover:bg-rose-700 text-white border border-rose-700 rounded-xl text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors shrink-0" title="Cancel order and retain its history"><XCircle className="w-3.5 h-3.5" /><span>Cancel</span></button>
                             </div>
                           )}
                         </td>
@@ -2772,7 +2757,7 @@ order-detail/${ord.id}`;
             Activity history keeps the latest 1,000 events. Showing {auditLogs.length} of {auditTotal} matching activities.
           </p>
 
-          <div data-audit-log-filters className="crm-scroll-row flex w-full min-w-0 gap-2 overflow-x-auto overscroll-x-contain touch-pan-x whitespace-nowrap pb-1 scrollbar-thin">
+          <div data-audit-log-filters className="crm-scroll-row flex w-full min-w-0 gap-2 overflow-x-auto overscroll-x-contain touch-auto whitespace-nowrap pb-1 scrollbar-thin">
             <input value={auditSearch} onChange={event => setAuditSearch(event.target.value)} placeholder="Search user, action, details, IP, order, item / model" aria-label="Search all audit log fields" className="min-w-[270px] flex-[1.5] rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             <select value={auditActionType} onChange={event => setAuditActionType(event.target.value)} aria-label="Filter audit activity type" className="min-w-[165px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
               <option value="ALL">All activities</option><option value="NEW_ORDER">New order</option><option value="EDIT_ORDER">Edited order</option>
@@ -2808,13 +2793,10 @@ order-detail/${ord.id}`;
                         {[log.date, log.time].filter(Boolean).join(' ') || log.timestamp || '—'}
                       </td>
                       <td className="p-3.5 whitespace-nowrap">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                          log.role === 'admin'
-                            ? 'bg-purple-100 text-purple-800'
-                            : log.role === 'sales_rep'
-                            ? 'bg-blue-100 text-blue-800'
-                            : 'bg-slate-100 text-slate-700'
-                        }`}>
+                        <span
+                          data-audit-role-badge={String(log.role || 'staff').toLowerCase()}
+                          className="inline-flex items-center justify-center px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider border"
+                        >
                           {log.role}
                         </span>
                       </td>
@@ -3300,9 +3282,9 @@ order-detail/${ord.id}`;
 
       {/* REASSIGN CUSTOMER MODAL */}
       {reassignModalCustomer && (
-        <div data-theme-reassign-customer className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/70 backdrop-blur-sm p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
-          <div data-theme-reassign-panel className="w-full max-w-md bg-white rounded-2xl my-auto sm:my-0 shadow-2xl border border-slate-200 p-6 space-y-4">
-            <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+        <div data-theme-reassign-customer data-theme-overlay="true" role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/70 backdrop-blur-sm p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
+          <div data-theme-reassign-panel data-theme-surface-level="2" className="w-full max-w-md bg-white rounded-2xl my-auto sm:my-0 shadow-2xl border border-slate-200 p-6 space-y-4">
+            <h3 className="font-bold text-slate-900 text-base flex items-center gap-2 pb-2 border-b border-slate-200/60">
               <UserCheck className="w-5 h-5 text-amber-600" />
               <span>Reassign Customer to Sales Rep</span>
             </h3>

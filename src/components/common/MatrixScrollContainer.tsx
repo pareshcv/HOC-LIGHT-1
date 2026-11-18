@@ -36,54 +36,25 @@ export const MatrixScrollContainer: React.FC<MatrixScrollContainerProps> = ({
     }
   });
 
-  useEffect(() => {
+  const hasMaxHeight = Boolean(maxHeightClass && maxHeightClass.trim());
+
+  const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
     const el = containerRef.current;
     if (!el) return;
-    let startX = 0;
-    let startY = 0;
-    let lastY = 0;
-    const start = (event: TouchEvent) => {
-      if (event.touches.length !== 1) return;
-      startX = event.touches[0].clientX;
-      startY = lastY = event.touches[0].clientY;
-    };
-    const move = (event: TouchEvent) => {
-      if (event.touches.length !== 1) return;
-      const touch = event.touches[0];
-      const delta = lastY - touch.clientY;
-      lastY = touch.clientY;
-      if (Math.abs(touch.clientY - startY) < 5 || Math.abs(touch.clientY - startY) <= Math.abs(touch.clientX - startX)) return;
-      const atEdge = delta > 0 ? el.scrollTop + el.clientHeight >= el.scrollHeight - 1 : el.scrollTop <= 1;
-      if (!atEdge || !event.cancelable) return;
-      // Prefer the modal's scroll body, then the dashboard pane, then document.
-      let parent = el.parentElement;
-      while (parent) {
-        const overflow = getComputedStyle(parent).overflowY;
-        const hasRoom = delta > 0 ? parent.scrollTop + parent.clientHeight < parent.scrollHeight - 1 : parent.scrollTop > 0;
-        if (/(auto|scroll)/.test(overflow) && hasRoom) break;
-        parent = parent.parentElement;
-      }
-      const target = parent || document.scrollingElement;
-      if (target && target.scrollHeight > target.clientHeight) {
-        event.preventDefault();
-        target.scrollTop += delta;
-      }
-    };
-    el.addEventListener('touchstart', start, { passive: true });
-    el.addEventListener('touchmove', move, { passive: false });
-    return () => {
-      el.removeEventListener('touchstart', start);
-      el.removeEventListener('touchmove', move);
-    };
-  }, []);
+    if (event.shiftKey && Math.abs(event.deltaY) > Math.abs(event.deltaX) && el.scrollWidth > el.clientWidth + 2) {
+      el.scrollLeft += event.deltaY;
+    }
+  };
 
   return (
     <div
       ref={containerRef}
       id={id}
+      data-scroll-container
       onScroll={handleScroll}
+      onWheel={handleWheel}
       className={`
-        overflow-auto
+        ${hasMaxHeight ? 'overflow-auto' : 'overflow-x-auto overflow-y-visible'}
         w-full
         max-w-full
         scrollbar-thin
@@ -94,7 +65,8 @@ export const MatrixScrollContainer: React.FC<MatrixScrollContainerProps> = ({
         touchAction: 'pan-x pan-y pinch-zoom',
         overscrollBehaviorX: 'contain',
         overscrollBehaviorY: 'auto',
-        WebkitOverflowScrolling: 'touch'
+        WebkitOverflowScrolling: 'touch',
+        scrollBehavior: 'auto'
       }}
     >
       <div className={`w-full ${minWidth}`}>

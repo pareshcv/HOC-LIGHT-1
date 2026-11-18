@@ -239,8 +239,9 @@ function CatalogueAppContent() {
     const button = document.createElement('button');
     button.type = 'button';
     button.setAttribute('aria-label', 'Go back one page');
+    button.setAttribute('data-theme-floating-back', 'true');
     button.title = 'Go back one page';
-    button.className = 'fixed left-[17rem] top-3 z-[80] hidden md:inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white/95 px-3 py-2 text-xs font-bold text-slate-700 shadow-md backdrop-blur hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45';
+    button.className = 'fixed left-[17rem] top-3 z-[80] hidden md:inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold shadow-md backdrop-blur disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer';
     button.innerHTML = '<span aria-hidden="true">←</span><span>Back</span>';
     const sync = () => { button.disabled = !canGoBackInApp(); };
     const onClick = () => { goBackInApp(); };
@@ -987,7 +988,7 @@ function CatalogueAppContent() {
 
   // 6. Public Website & Catalogue Layout (Public Browsing Enabled)
   return (
-    <div data-theme-scope="public" className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-900 selection:bg-amber-500 selection:text-slate-950 pb-16 md:pb-0">
+    <div data-theme-scope="public" className="min-h-screen bg-[var(--theme-canvas)] flex flex-col font-sans text-[var(--theme-body)] selection:bg-amber-500 selection:text-slate-950 pb-16 md:pb-0">
       {/* Header with Account & Rep Status */}
       <Header
         currentView={currentView}

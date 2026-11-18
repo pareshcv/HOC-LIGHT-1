@@ -266,22 +266,128 @@ export function SelectPopupHandler() {
       openSelect(select);
     }
 
+    const HORIZONTAL_SCROLLER_SELECTOR = [
+      '[data-scroll-container]',
+      '[data-theme-order-matrix]',
+      '[data-theme-order-item-matrix-body]',
+      '[data-theme-pcb-journal-usage]',
+      '.crm-scroll-row',
+      '[data-theme-crm-order-filters]',
+      '[data-theme-crm-order-tabs]',
+      '[data-audit-log-filters]',
+      '[data-operational-order-filter-row]',
+      '[data-theme-approval-stage-tabs]',
+      '[data-theme-accounting-subtabs]',
+      '[role="tablist"]'
+    ].join(', ');
+
+    let activeHorizontalDrag: {
+      container: HTMLElement;
+      pointerId: number;
+      startX: number;
+      startY: number;
+      startScrollLeft: number;
+      dragging: boolean;
+    } | null = null;
+    let suppressDraggedClickUntil = 0;
+
+    function findHorizontalScroller(target: EventTarget | null): HTMLElement | null {
+      let el = target instanceof Element ? target : null;
+      while (el && el !== document.documentElement) {
+        if (el instanceof HTMLElement && el.matches(HORIZONTAL_SCROLLER_SELECTOR)) {
+          if (el.scrollWidth > el.clientWidth + 2) return el;
+        }
+        el = el.parentElement;
+      }
+      return null;
+    }
+
+    function handleGlobalDragDown(e: PointerEvent) {
+      if ((e as unknown as { __hocHorizontalScrollHandled?: boolean }).__hocHorizontalScrollHandled) return;
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      if (isMenuTarget(e.target)) return;
+      const target = e.target as Element | null;
+      if (!target || target.closest('textarea, [contenteditable="true"]')) return;
+      const container = findHorizontalScroller(target);
+      if (!container) return;
+      (e as unknown as { __hocHorizontalScrollHandled?: boolean }).__hocHorizontalScrollHandled = true;
+      activeHorizontalDrag = {
+        container,
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        startScrollLeft: container.scrollLeft,
+        dragging: false
+      };
+    }
+
+    function handleGlobalDragMove(e: PointerEvent) {
+      if (!activeHorizontalDrag || activeHorizontalDrag.pointerId !== e.pointerId) return;
+      const dx = e.clientX - activeHorizontalDrag.startX;
+      const dy = e.clientY - activeHorizontalDrag.startY;
+      if (!activeHorizontalDrag.dragging) {
+        if (Math.abs(dx) < 6 || Math.abs(dx) <= Math.abs(dy)) return;
+        activeHorizontalDrag.dragging = true;
+      }
+      activeHorizontalDrag.container.scrollLeft = activeHorizontalDrag.startScrollLeft - dx;
+      suppressDraggedClickUntil = Date.now() + 260;
+      e.preventDefault();
+    }
+
+    function handleGlobalDragEnd(e: PointerEvent) {
+      if (activeHorizontalDrag && activeHorizontalDrag.pointerId === e.pointerId) {
+        activeHorizontalDrag = null;
+      }
+    }
+
+    function handleGlobalWheel(e: WheelEvent) {
+      if ((e as unknown as { __hocHorizontalScrollHandled?: boolean }).__hocHorizontalScrollHandled) return;
+      if (isMenuTarget(e.target)) return;
+      const container = findHorizontalScroller(e.target);
+      if (!container) return;
+      if (e.shiftKey && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        (e as unknown as { __hocHorizontalScrollHandled?: boolean }).__hocHorizontalScrollHandled = true;
+        container.scrollLeft += e.deltaY;
+        e.preventDefault();
+      }
+    }
+
+    const originalHandleClick = handleClick;
+    function handleCombinedClick(e: MouseEvent) {
+      if (Date.now() < suppressDraggedClickUntil) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      originalHandleClick(e);
+    }
+
     document.addEventListener('pointerdown', handlePointerDown, true);
+    document.addEventListener('pointerdown', handleGlobalDragDown, { passive: true });
     document.addEventListener('pointermove', handlePointerMove, true);
+    document.addEventListener('pointermove', handleGlobalDragMove, { passive: false });
     document.addEventListener('scroll', handleScroll, true);
     window.addEventListener('resize', handleResize);
     document.addEventListener('pointerup', handlePointerUp, true);
+    document.addEventListener('pointerup', handleGlobalDragEnd, { passive: true });
     document.addEventListener('pointercancel', handlePointerCancel, true);
-    document.addEventListener('click', handleClick, true);
+    document.addEventListener('pointercancel', handleGlobalDragEnd, { passive: true });
+    document.addEventListener('wheel', handleGlobalWheel, { passive: false });
+    document.addEventListener('click', handleCombinedClick, true);
     document.addEventListener('keydown', handleKeyDown, true);
     return () => {
       document.removeEventListener('pointerdown', handlePointerDown, true);
+      document.removeEventListener('pointerdown', handleGlobalDragDown);
       document.removeEventListener('pointermove', handlePointerMove, true);
+      document.removeEventListener('pointermove', handleGlobalDragMove);
       document.removeEventListener('scroll', handleScroll, true);
       window.removeEventListener('resize', handleResize);
       document.removeEventListener('pointerup', handlePointerUp, true);
+      document.removeEventListener('pointerup', handleGlobalDragEnd);
       document.removeEventListener('pointercancel', handlePointerCancel, true);
-      document.removeEventListener('click', handleClick, true);
+      document.removeEventListener('pointercancel', handleGlobalDragEnd);
+      document.removeEventListener('wheel', handleGlobalWheel);
+      document.removeEventListener('click', handleCombinedClick, true);
       document.removeEventListener('keydown', handleKeyDown, true);
     };
   }, []);

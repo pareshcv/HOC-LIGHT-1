@@ -397,9 +397,9 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
 
   if (!currentUser) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+      <div className="min-h-screen flex items-center justify-center p-4">
         <div className="text-center">
-          <p className="text-slate-600">Please sign in to view your Customer Dashboard.</p>
+          <p className="text-[var(--theme-muted)]">Please sign in to view your Customer Dashboard.</p>
         </div>
       </div>
     );
@@ -418,7 +418,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
   const repWhatsAppUrl = `https://wa.me/${repWhatsApp}?text=${directRepWhatsAppMsg}`;
 
   return (
-    <div id="customer-dashboard-layout" data-theme-scope="customer" className="min-h-screen bg-slate-100 py-4 sm:py-8 px-1.5 sm:px-6 lg:px-8">
+    <div id="customer-dashboard-layout" data-theme-scope="customer" className="min-h-screen py-4 sm:py-8 px-1.5 sm:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto space-y-4 sm:space-y-6">
 
         {/* Top Header Card */}
@@ -513,76 +513,80 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
         </div>
 
         {/* Navigation Tabs - Horizontally scrollable on mobile */}
-        <div className="flex border-b border-slate-200 bg-white rounded-t-xl px-4 pt-2 gap-2 text-xs sm:text-sm font-semibold overflow-x-auto scrollbar-thin">
+        <div data-theme-surface-level="2" role="tablist" aria-label="Customer dashboard sections" className="flex border-b rounded-t-xl p-2 gap-2 text-xs sm:text-sm font-semibold overflow-x-auto scrollbar-thin">
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'inquiries'}
+            data-theme-stage-tab="true"
             onClick={() => setActiveTab('inquiries')}
-            className={`py-3 px-4 border-b-2 flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer ${
-              activeTab === 'inquiries'
-                ? 'border-amber-500 text-amber-600'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
+            className="py-2.5 px-4 rounded-xl border flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
           >
             <MessageSquare className="w-4 h-4" />
             <span>My Inquiries ({inquiries.length})</span>
           </button>
 
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'orders'}
+            data-theme-stage-tab="true"
             onClick={() => setActiveTab('orders')}
-            className={`py-3 px-4 border-b-2 flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer ${
-              activeTab === 'orders'
-                ? 'border-amber-500 text-amber-600'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
+            className="py-2.5 px-4 rounded-xl border flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
           >
             <ShoppingBag className="w-4 h-4" />
             <span>Order Requests ({orders.length})</span>
           </button>
 
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'new_order'}
+            data-theme-stage-tab="true"
             onClick={() => setActiveTab('new_order')}
-            className={`py-3 px-4 border-b-2 flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer ${
-              activeTab === 'new_order'
-                ? 'border-amber-500 text-amber-600'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
+            className="py-2.5 px-4 rounded-xl border flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Quick Order / Quote</span>
           </button>
 
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'profile'}
+            data-theme-stage-tab="true"
             onClick={() => setActiveTab('profile')}
-            className={`py-3 px-4 border-b-2 flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer ${
-              activeTab === 'profile'
-                ? 'border-amber-500 text-amber-600'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
+            className="py-2.5 px-4 rounded-xl border flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
           >
             <User className="w-4 h-4" />
             <span>Shop Profile</span>
           </button>
 
           <button
+            type="button"
+            role="tab"
+            aria-selected={false}
+            data-theme-stage-tab="true"
             onClick={() => window.dispatchEvent(new Event('hoc-open-notification-shade'))}
-            className="py-3 px-4 border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
+            className="py-2.5 px-4 rounded-xl border flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
           >
             <Bell className="w-4 h-4" />
             <span>Notifications</span>
           </button>
 
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'password'}
+            data-theme-stage-tab="true"
             onClick={() => {
               setActiveTab('password');
               setPassError('');
               setPassSuccess('');
             }}
-            className={`py-3 px-4 border-b-2 flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer ${
-              activeTab === 'password'
-                ? 'border-amber-500 text-amber-600 font-bold'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
+            className="py-2.5 px-4 rounded-xl border flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
           >
-            <Key className="w-4 h-4 text-amber-600" />
+            <Key className="w-4 h-4" />
             <span>Change Password</span>
           </button>
         </div>
@@ -610,7 +614,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
               </div>
 
               {inquiries.length === 0 ? (
-                <div className="text-center py-12 bg-slate-50 rounded-xl border border-dashed border-slate-300">
+                <div data-theme-surface-level="3" className="text-center py-12 bg-slate-50 rounded-xl border border-dashed border-slate-300">
                   <MessageSquare className="w-10 h-10 text-slate-300 mx-auto mb-2" />
                   <p className="text-sm font-semibold text-slate-700">No inquiries placed yet</p>
                   <p className="text-xs text-slate-400 mt-1">
@@ -749,7 +753,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
               )}
 
               {orders.length === 0 ? (
-                <div className="text-center py-12 bg-slate-50 rounded-xl border border-dashed border-slate-300">
+                <div data-theme-surface-level="3" className="text-center py-12 bg-slate-50 rounded-xl border border-dashed border-slate-300">
                   <ShoppingBag className="w-10 h-10 text-slate-300 mx-auto mb-2" />
                   <p className="text-sm font-semibold text-slate-700">No order requests placed yet</p>
                   <p className="text-xs text-slate-400 mt-1">
@@ -879,39 +883,73 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                             ];
 
                             return (
-                              <div className="py-1">
-                                <div className="grid grid-cols-5 gap-1 relative">
+                              <div className="py-1.5">
+                                <div className="grid grid-cols-5 gap-0 relative">
                                   {stepLabels.map((st, sIdx) => {
                                     const isDone = !isCancelledOrRejected && (isOrderComplete || sIdx < activeStep);
                                     const isCurrent = !isCancelledOrRejected && !isOrderComplete && sIdx === activeStep;
-                                    const stageState = isCancelledOrRejected ? 'cancelled' : isDone ? 'completed' : 'pending';
+                                    const stageState = isCancelledOrRejected
+                                      ? 'cancelled'
+                                      : isDone
+                                      ? 'completed'
+                                      : isCurrent
+                                      ? 'active'
+                                      : 'pending';
+                                    const lineState = isCancelledOrRejected
+                                      ? 'cancelled'
+                                      : isDone
+                                      ? 'completed'
+                                      : 'pending';
                                     return (
-                                      <div key={sIdx} className="flex flex-col items-center text-center">
+                                      <div key={sIdx} className="relative flex flex-col items-center text-center px-0.5">
+                                        {sIdx < stepLabels.length - 1 && (
+                                          <div
+                                            data-timeline-stage={lineState}
+                                            data-timeline-part="line"
+                                            className={`absolute top-3.5 left-1/2 w-full h-[3px] -translate-y-1/2 z-0 ${
+                                              lineState === 'cancelled'
+                                                ? 'bg-rose-600'
+                                                : lineState === 'completed'
+                                                ? 'bg-[#2fb36c]'
+                                                : 'bg-[#7a7a7a]'
+                                            }`}
+                                          />
+                                        )}
                                         <div
                                           data-timeline-stage={stageState}
                                           data-timeline-part="circle"
-                                          className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold border transition-all ${
-                                            isCancelledOrRejected
-                                              ? 'bg-rose-600 border-rose-700 text-white'
-                                              : isDone
-                                              ? 'bg-emerald-600 border-emerald-600 text-white'
-                                              : isCurrent
-                                              ? 'bg-amber-500 border-amber-600 text-white ring-2 ring-amber-200 animate-pulse'
-                                              : 'bg-orange-500 border-orange-600 text-white'
+                                          className={`relative z-10 w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold transition-all ${
+                                            stageState === 'cancelled'
+                                              ? 'bg-rose-600 text-white'
+                                              : stageState === 'completed'
+                                              ? 'bg-[#2fb36c] text-white'
+                                              : stageState === 'active'
+                                              ? 'bg-[#2fb36c] text-white timeline-stage-active-pulse'
+                                              : 'bg-[#7a7a7a] text-white'
                                           }`}
                                         >
-                                          {isCancelledOrRejected ? <X className="w-3.5 h-3.5 stroke-[3]" /> : isDone ? <Check className="w-3 h-3 stroke-[3]" /> : sIdx + 1}
+                                          {stageState === 'cancelled' ? (
+                                            <X className="w-3.5 h-3.5 stroke-[3] text-white" />
+                                          ) : stageState === 'completed' || stageState === 'active' ? (
+                                            <Check className="w-3.5 h-3.5 stroke-[3] text-white" />
+                                          ) : (
+                                            <X className="w-3.5 h-3.5 stroke-[3] text-white" />
+                                          )}
                                         </div>
                                         <span
                                           data-timeline-stage={stageState}
                                           data-timeline-part="label"
-                                          className={`text-[10px] mt-1 font-bold truncate max-w-full ${
-                                            isCancelledOrRejected ? 'text-rose-700 line-through decoration-rose-600' : isDone ? 'text-emerald-700' : 'text-amber-700'
+                                          className={`text-[10px] mt-1.5 font-bold whitespace-normal break-words leading-tight max-w-full ${
+                                            stageState === 'cancelled'
+                                              ? 'text-rose-700 line-through decoration-rose-600'
+                                              : stageState === 'completed' || stageState === 'active'
+                                              ? 'text-emerald-700'
+                                              : 'text-slate-500'
                                           }`}
                                         >
                                           {st.title}
                                         </span>
-                                        <span className="text-[9px] text-slate-400 hidden sm:block truncate max-w-full">
+                                        <span className="text-[9px] text-slate-400 hidden sm:block whitespace-normal break-words leading-tight max-w-full">
                                           {st.desc}
                                         </span>
                                       </div>
@@ -1016,11 +1054,12 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                           {!isOrderCancelled(ord) && ord.orderStatus !== 'dispatched' && ord.orderStatus !== 'completed' && !pendingCancelReq && (
                             <button
                               type="button"
+                              data-theme-button="cancel"
                               onClick={() => {
                                 setCancelOrderId(ord.id);
                                 setCancelReason('');
                               }}
-                              className="px-3 py-1.5 bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-700 rounded-lg text-xs font-semibold transition-colors cursor-pointer border border-slate-200"
+                              className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
                             >
                               Request Order Cancellation
                             </button>
@@ -1034,15 +1073,18 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
 
               {/* Cancellation Request Modal */}
               {cancelOrderId && (
-                <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/70 backdrop-blur-xs p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
+                <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/70 backdrop-blur-xs p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
                   <div data-theme-surface-level="2" className="bg-white rounded-2xl max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain my-auto sm:my-0 p-5 space-y-4 border border-slate-200 shadow-2xl">
                     <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                       <h4 className="font-bold text-slate-900 text-sm">
                         Request Order Cancellation (Order #{cancelOrderId})
                       </h4>
                       <button
+                        type="button"
+                        data-theme-button="close"
                         onClick={() => setCancelOrderId(null)}
-                        className="text-slate-400 hover:text-slate-600 p-1"
+                        className="p-1.5 rounded-lg"
+                        aria-label="Close"
                       >
                         ✕
                       </button>

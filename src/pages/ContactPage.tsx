@@ -90,8 +90,8 @@ export const ContactPage: React.FC = () => {
         {/* Left Column: Contact Cards & Map (5 Cols) */}
         <div className="lg:col-span-5 space-y-4">
           {/* Quick Action Buttons */}
-          <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
-            <h2 className="text-base font-bold text-slate-900">Direct Communication</h2>
+          <div data-theme-surface-level="2" className="rounded-3xl p-6 border shadow-xs space-y-4">
+            <h2 className="text-base font-bold text-[var(--theme-heading)]">Direct Communication</h2>
             
             <a
               href={`https://wa.me/${settings.whatsappNumber.replace(/[^0-9]/g, '')}?text=${encodeURIComponent('Hello HOC Light & Lacto Enterprise, I would like to inquire about your product catalogue.')}`}
@@ -160,7 +160,7 @@ export const ContactPage: React.FC = () => {
           </div>
 
           {/* Interactive Google Map Embed */}
-          <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs">
+          <div data-theme-surface-level="2" className="rounded-3xl border overflow-hidden shadow-xs">
             <div className="p-4 border-b border-slate-100 flex items-center justify-between">
               <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5 text-amber-600" />
@@ -193,7 +193,7 @@ export const ContactPage: React.FC = () => {
         </div>
 
         {/* Right Column: Interactive B2B Quotation Form (7 Cols) */}
-        <div className="lg:col-span-7 bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-6">
+        <div data-theme-surface-level="2" className="lg:col-span-7 rounded-3xl p-6 sm:p-8 border shadow-xs space-y-6">
           <div>
             <span className="text-amber-600 font-bold text-xs uppercase tracking-wider">
               Project & Wholesale Inquiry
@@ -332,10 +332,11 @@ export const ContactPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-3.5 px-6 bg-slate-950 hover:bg-slate-900 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer"
+                  data-theme-button="primary"
+                  className="w-full py-3.5 px-6 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer"
                   id="contact-submit-btn"
                 >
-                  <Send className="w-4 h-4 text-amber-400" />
+                  <Send className="w-4 h-4" />
                   <span>Submit Inquiry to Sales Desk</span>
                 </button>
               </div>

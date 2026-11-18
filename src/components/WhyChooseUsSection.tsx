@@ -46,7 +46,7 @@ const getFeatureIcon = (iconName?: string) => {
 };
 
 const FeatureCard: React.FC<FeatureCardProps> = ({ iconNode, title, badge, description, highlight }) => (
-  <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 hover:border-amber-400 hover:shadow-lg transition-all duration-300 flex flex-col justify-between group">
+  <div data-theme-surface-level="2" className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 hover:border-amber-400 hover:shadow-lg transition-all duration-300 flex flex-col justify-between group">
     <div>
       <div className="flex items-center justify-between gap-3 mb-4">
         <div className="w-12 h-12 rounded-xl bg-blue-50 group-hover:bg-amber-50 text-blue-700 group-hover:text-amber-700 border border-blue-100 group-hover:border-amber-200 flex items-center justify-center transition-colors shadow-2xs">
@@ -146,7 +146,7 @@ export const WhyChooseUsSection: React.FC = () => {
     : defaultFeatures).filter(f => f.visible !== false);
 
   return (
-    <section className="py-12 sm:py-16 bg-slate-50/70 border-y border-slate-200/80" id="why-choose-us-section">
+    <section data-theme-surface-level="1" className="py-12 sm:py-16 border-y border-slate-200/80" id="why-choose-us-section">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Heading */}
         <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-12">
@@ -188,7 +188,7 @@ export const WhyChooseUsSection: React.FC = () => {
 
         {/* Customer Transport Arrangement / Contact Sales Desk Callout Strip */}
         {settings.showTransportCallout !== false && (
-          <div className="mt-10 sm:mt-12 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4" id="transport-callout-strip">
+          <div data-theme-surface-level="2" className="mt-10 sm:mt-12 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4" id="transport-callout-strip">
             <div className="flex items-start sm:items-center gap-3">
               <div className="w-3 h-3 rounded-full bg-emerald-500 animate-pulse shrink-0 mt-1 sm:mt-0" />
               <div>
@@ -209,6 +209,7 @@ export const WhyChooseUsSection: React.FC = () => {
                 name: 'Custom Transport Arrangement & SKD Lot Pricing',
                 modelNumber: 'LOGISTICS-DISPATCH-DESK'
               } as any)}
+              data-theme-button="primary"
               className="w-full sm:w-auto px-5 py-2.5 bg-blue-700 hover:bg-blue-800 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer shrink-0"
               id="transport-sales-desk-btn"
             >

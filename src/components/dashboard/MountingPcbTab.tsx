@@ -617,19 +617,15 @@ export const MountingPcbTab: React.FC<MountingPcbTabProps> = ({ hideJobWorkPayme
   return (
     <div className="space-y-4 p-3 sm:p-5 text-black">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h2 className="text-xl font-black text-black">Mounting PCB Records</h2><p className="mt-1 text-sm text-black">Track only PCB issued for job-work and PCB returned by each party. This tracking does not change inventory stock.</p></div>
+        <div>
+          <h2 className="text-xl font-black text-black">Mounting PCB Records</h2>
+          <p className="mt-1 text-sm text-black">Track only PCB issued for job-work and PCB returned by each party. This tracking does not change inventory stock.</p>
+          <p className="mt-0.5 text-[11px] font-medium opacity-75">PCB history loaded: {data.transactions.length}/{data.pagination?.transaction?.totalMatches || data.transactions.length} transaction lines</p>
+        </div>
         <button type="button" onClick={() => void loadData()} disabled={loading || saving} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-black disabled:opacity-50"><RefreshCw className={'h-4 w-4 ' + (loading ? 'animate-spin' : '')} />Refresh</button>
       </div>
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-800"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
       {success && <div role="status" className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />{success}</div>}
-      {Object.values(data.pagination || {}).some(page => page.hasMore) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
-          <span className="text-xs text-slate-600">PCB history loaded: {data.transactions.length}/{data.pagination?.transaction?.totalMatches || data.transactions.length} transaction lines</span>
-          <button type="button" onClick={() => void loadNextHistoryPage()} disabled={loadingMore} className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
-            {loadingMore ? 'Loading…' : 'Load next 50 history records'}
-          </button>
-        </div>
-      )}
       <nav className="grid grid-cols-4 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1" aria-label="Mounting PCB sections">
         {tabs.map(tab => <button key={tab.id} type="button" onClick={() => changeTab(tab.id)} aria-current={activeTab === tab.id ? 'page' : undefined} className={'flex min-w-0 items-center justify-center gap-1 rounded-lg border px-1 py-2 text-[10px] font-extrabold leading-tight transition-colors sm:px-3 sm:text-sm ' + (activeTab === tab.id ? 'border-indigo-700 bg-indigo-700 text-white shadow-sm' : 'border-slate-300 bg-white text-black hover:bg-slate-200')}><span className="truncate sm:hidden">{tab.compactLabel}</span><span className="hidden truncate sm:inline">{tab.label}</span>{tab.id === 'INWARD' && (data.pendingReturnSubmissionCount ?? data.returnSubmissions.filter(row => row.status === 'SUBMITTED').length) > 0 && <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-black leading-none text-white sm:h-5 sm:min-w-5 sm:px-1.5 sm:text-[10px]">{data.pendingReturnSubmissionCount ?? data.returnSubmissions.filter(row => row.status === 'SUBMITTED').length}</span>}</button>)}
       </nav>

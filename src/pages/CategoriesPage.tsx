@@ -17,17 +17,17 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({ setCurrentView, 
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-1.5 sm:px-4 py-8 space-y-8" id="categories-page">
+    <div data-theme-scope="public" className="max-w-7xl mx-auto px-1.5 sm:px-4 py-8 space-y-8" id="categories-page">
       {/* Header */}
-      <div className="bg-white text-slate-900 rounded-3xl p-6 sm:p-10 border border-slate-200 shadow-xs space-y-2">
-        <span className="text-amber-700 font-extrabold text-xs tracking-wider uppercase inline-flex items-center gap-1.5">
+      <div data-theme-surface-level="2" className="rounded-3xl p-6 sm:p-10 border shadow-xl space-y-2">
+        <span className="text-[var(--theme-accent)] font-extrabold text-xs tracking-wider uppercase inline-flex items-center gap-1.5">
           <Layers className="w-3.5 h-3.5" />
           <span>Product Taxonomy</span>
         </span>
-        <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-slate-900">
+        <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-[var(--theme-heading)]">
           Lighting Categories
         </h1>
-        <p className="text-xs sm:text-sm text-slate-600 max-w-2xl leading-relaxed">
+        <p className="text-xs sm:text-sm text-[var(--theme-muted)] max-w-2xl leading-relaxed">
           Explore our complete portfolio divided into specialized architectural sectors — from deep recessed anti-glare COB fixtures to intelligent Bluetooth CCT tunable drivers and industrial power supplies.
         </p>
       </div>
@@ -40,7 +40,8 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({ setCurrentView, 
           return (
             <div
               key={cat.id}
-              className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs hover:shadow-xl hover:border-amber-400/80 transition-all duration-300 flex flex-col justify-between"
+              data-theme-surface-level="2"
+              className="rounded-3xl p-6 border shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col justify-between"
               id={`category-full-card-${cat.id}`}
             >
               <div className="space-y-4">
@@ -88,10 +89,12 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({ setCurrentView, 
                 )}
               </div>
 
-              <div className="pt-6 mt-4 border-t border-slate-100">
+              <div className="pt-6 mt-4 border-t">
                 <button
+                  type="button"
+                  data-theme-button="primary"
                   onClick={() => handleCategorySelect(cat.id)}
-                  className="w-full py-2.5 px-4 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                  className="w-full py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                 >
                   <span>Explore {cat.name}</span>
                   <ArrowRight className="w-3.5 h-3.5" />

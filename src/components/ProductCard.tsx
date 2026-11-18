@@ -100,6 +100,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpenProduct
     <>
       <div
         onClick={() => onOpenProduct(product.slug)}
+        data-theme-surface-level="2"
         className="featured-product-card group bg-white rounded-2xl border border-slate-200 hover:border-amber-400/80 shadow-2xs hover:shadow-xl transition-all duration-300 flex flex-col justify-between overflow-hidden cursor-pointer relative"
         id={`product-card-${product.id}`}
       >
@@ -200,6 +201,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpenProduct
               {currentUser ? (
                 <button
                   onClick={handleWhatsAppClick}
+                  data-theme-button="whatsapp"
                   className="w-full inline-flex items-center justify-center gap-1 py-2 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition-all shadow-2xs active:scale-98 cursor-pointer"
                   id={`btn-whatsapp-${product.id}`}
                   title="Direct WhatsApp Inquiry"
@@ -213,17 +215,19 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpenProduct
                     e.stopPropagation();
                     openAuthModal('login');
                   }}
+                  data-theme-button="primary"
                   className="w-full inline-flex items-center justify-center gap-1 py-2 px-2 rounded-xl bg-slate-900 hover:bg-amber-600 text-white text-[11px] font-bold transition-all shadow-2xs active:scale-98 cursor-pointer"
                   id={`btn-login-inquiry-${product.id}`}
                   title="Login to view wholesale rates & submit inquiry"
                 >
-                  <Lock className="w-3 h-3 text-amber-400 shrink-0" />
+                  <Lock className="w-3 h-3 shrink-0" />
                   <span className="truncate">Inquiry</span>
                 </button>
               )}
 
               <button
                 onClick={() => onOpenProduct(product.slug)}
+                data-theme-button="secondary"
                 className="w-full inline-flex items-center justify-center gap-1 py-2 px-2 rounded-xl bg-slate-100 hover:bg-amber-100 hover:text-amber-900 text-slate-700 text-[11px] font-semibold transition-all border border-slate-200 cursor-pointer"
                 id={`btn-details-${product.id}`}
               >

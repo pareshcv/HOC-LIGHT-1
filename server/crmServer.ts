@@ -6887,6 +6887,12 @@ const oldName = order.responsibleMemberName || 'unassigned';
           .reduce((total: number, order: any) => total + (Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount || order.totalAmount) || 0), 0),
         dispatch: pendingOrders.filter((order: any) =>
           !isOrderCancelled(order) && (order.factoryStage === 'dispatch' || order.factoryStage === 'completed' || order.orderStatus === 'dispatched' || order.orderStatus === 'completed')
+        ).length,
+        dispatchWithoutBill: pendingOrders.filter((order: any) =>
+          !isOrderCancelled(order) && (order.factoryStage === 'dispatch' || order.factoryStage === 'completed' || order.orderStatus === 'dispatched' || order.orderStatus === 'completed') && !order.invoiceNumber
+        ).length,
+        dispatchWithBill: pendingOrders.filter((order: any) =>
+          !isOrderCancelled(order) && (order.factoryStage === 'dispatch' || order.factoryStage === 'completed' || order.orderStatus === 'dispatched' || order.orderStatus === 'completed') && Boolean(order.invoiceNumber)
         ).length
       };
       return res.json({ selectedMonth, accountingOrderCounts });

@@ -821,7 +821,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       ) : (
       <div className="space-y-3 sm:space-y-6">
         {/* 2. Main Order Pipeline Card (rounded-2xl sm:rounded-3xl bg-white border) */}
-        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div data-theme-surface-level="2" className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
           {/* Stage Tabs with Live Data Sync */}
           <div className="p-2 sm:p-5 border-b border-slate-100 space-y-3">
             <PipelineStageTabs
@@ -840,8 +840,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
             />
 
             {/* Clean Inline Search Bar & Order Sorting */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-              <div className="relative flex-1">
+            <div className="crm-scroll-row flex flex-row items-center gap-2 overflow-x-auto flex-nowrap py-0.5">
+              <div className="relative flex-1 min-w-[165px]">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
@@ -852,6 +852,9 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 />
                 {searchQuery && (
                   <button
+                    type="button"
+                    data-search-clear="true"
+                    aria-label="Clear search"
                     onClick={() => setSearchQuery('')}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold cursor-pointer"
                   >
@@ -861,8 +864,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
               </div>
 
               {/* Due Days & Order Sorting */}
-              <div data-operational-order-filter-row className="grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
-                <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs">
+              <div data-operational-order-filter-row className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-1.5 min-w-0 w-[110px] sm:w-auto bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs shrink-0">
                   <span className="text-xs font-bold text-slate-500 whitespace-nowrap hidden md:inline">Due Days:</span>
                   <select
                     value={dueDaysFilter}
@@ -874,7 +877,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                     ))}
                   </select>
                 </div>{/* Universal Sort Selector */}
-                <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto bg-amber-500/10 border border-amber-500/30 rounded-xl px-2.5 py-1.5 shadow-3xs">
+                <div className="flex items-center gap-1.5 min-w-0 w-[135px] sm:w-auto bg-amber-500/10 border border-amber-500/30 rounded-xl px-2.5 py-1.5 shadow-3xs shrink-0">
                   <ArrowUpDown className="w-3.5 h-3.5 text-amber-700 shrink-0" />
                   <span className="text-[11px] font-black text-amber-900 whitespace-nowrap hidden sm:inline">Sort:</span>
                   <select
@@ -981,9 +984,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                               {(() => {
                                 const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD';
                                 return (
-                                  <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full tracking-wider shrink-0 ${
-                                    isSkd ? 'bg-blue-600 text-white' : 'bg-red-600 text-white'
-                                  }`}>
+                                  <span data-order-supply-type={isSkd ? 'skd' : 'finish'} data-theme-foreground="fixed" className="order-supply-badge text-[10px] font-black uppercase px-2 py-0.5 rounded-full tracking-wider shrink-0">
                                     {isSkd ? 'SKD' : 'Finish'}
                                   </span>
                                 );
@@ -991,7 +992,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                               {(() => {
                                 const mobileBadge = getMobileCircleDaysBadge(order);
                                 return (
-                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-black tracking-tight shrink-0 shadow-2xs ${mobileBadge.badgeColorClass}`}>
+                                  <span data-order-timeline-badge data-theme-foreground="fixed" className={`px-2 py-0.5 rounded-full text-[10px] font-black tracking-tight shrink-0 shadow-2xs ${mobileBadge.badgeColorClass}`}>
                                     {mobileBadge.label}
                                   </span>
                                 );
@@ -1022,9 +1023,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                             {(() => {
                               const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD';
                               return (
-                                <span className={`text-xs font-black uppercase px-2.5 py-0.5 rounded-full tracking-wider shrink-0 ${
-                                  isSkd ? 'bg-blue-600 text-white' : 'bg-red-600 text-white'
-                                }`}>
+                                <span data-order-supply-type={isSkd ? 'skd' : 'finish'} data-theme-foreground="fixed" className="order-supply-badge text-xs font-black uppercase px-2.5 py-0.5 rounded-full tracking-wider shrink-0">
                                   {isSkd ? 'SKD' : 'Finish'}
                                 </span>
                               );

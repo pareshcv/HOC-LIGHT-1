@@ -1724,7 +1724,7 @@ tests.push({
     assert.doesNotMatch(controllerSource, /<details id="theme-controller"/);
     assert(controllerSource.includes("if(scope==='global')clearDashboardPresets();"), 'global theme changes clear device-local dashboard presets');
     assert(controllerSource.includes("scopeOverrides:{}"), 'global theme application clears per-dashboard scope overrides');
-    assert(themeProviderSource.includes("return { ...normalized, scopeOverrides: {} };"), 'all dashboards use the centrally selected theme without per-dashboard scope overrides');
+    assert(themeProviderSource.includes("resolveThemeScope(theme, scope, dashboardPresets[scope])"), 'dashboards use the global theme by default and honor explicit per-scope overrides');
     assert(themeProviderSource.includes("localStorage.removeItem('hoc-dashboard-theme-presets')"), 'legacy device-local dashboard presets are removed');
     assert(themeProviderSource.includes('clearDashboardPresets:()=>setDashboardPresets({})'), 'global theme changes clear device-local dashboard presets');
     assert(adminLayoutSource.includes('...cssThemeValues(activeTheme)'), 'Admin layout renders the selected theme directly');
@@ -1741,8 +1741,8 @@ tests.push({
     assert.match(themeCss, /#theme-controller input:not\(\[type="color"\]\)/);
     assert.match(themeCss, /\[class~="bg-white"\]/);
     assert.match(themeCss, /\[class~="bg-slate-50\/80"\]/);
-    assert.match(themeCss, /\[data-theme-scope="admin"\] aside \.operational-nav-item-active/);
-    assert.match(themeCss, /\[data-theme-scope="admin"\] aside \.operational-nav-item-inactive:hover/);
+    assert.match(themeCss, /\[data-theme-scope="admin"\][^\n]*aside \.operational-nav-item-active/);
+    assert.match(themeCss, /\[data-theme-scope="admin"\][^\n]*aside \.operational-nav-item-inactive:hover/);
     assert.match(themeCss, /#operational-dashboard-layout/);
     assert.match(themeCss, /#admin-layout/);
     assert(themeCss.includes('.theme-notification-bell-shell') && themeCss.includes('var(--theme-button'), 'notification bell shell uses the active theme');
@@ -1797,7 +1797,9 @@ tests.push({
     assert.match(accountingSource, /text-\[11px\] font-bold transition-colors/);
     assert.match(pipelineCardsSource, /text-xl sm:text-3xl/);
     assert.match(themeProviderSource, /hoc-dashboard-theme-presets/);
-    assert.match(themeProviderSource, /scopeOverrides: \{\}/);
+    assert.match(themeProviderSource, /--theme-canvas-color/);
+    assert.match(themeProviderSource, /--theme-canvas-image/);
+    assert.match(controllerSource, /scopeOverrides:\{\}/);
     assert.match(controllerSource, /presetLibrary/);
     assert.doesNotMatch(controllerSource, /Save as Custom/);
   }

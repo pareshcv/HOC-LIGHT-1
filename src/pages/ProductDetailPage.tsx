@@ -697,7 +697,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     .slice(0, 4);
 
   return (
-    <div className="max-w-7xl mx-auto px-1.5 sm:px-6 py-3 sm:py-6 space-y-4 sm:space-y-6" id="product-detail-page">
+    <div data-theme-scope="public" className="max-w-7xl mx-auto px-1.5 sm:px-6 py-3 sm:py-6 space-y-4 sm:space-y-6" id="product-detail-page">
       
       {/* 1. Global Breadcrumb & Back Navigation */}
       <div className="flex items-center justify-between gap-3 border-b border-slate-200/80 pb-2.5">
@@ -739,7 +739,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
         <div className="lg:col-span-5 space-y-4 sticky top-20">
           
           {/* Main Visual Image Card */}
-          <div className="bg-white rounded-3xl p-5 border border-slate-200/90 shadow-xs space-y-3">
+          <div data-theme-surface-level="2" className="bg-white rounded-3xl p-5 border border-slate-200/90 shadow-xs space-y-3">
             <div 
               onClick={() => openGallery(product, activeImageIndex)}
               className="group/detailImg relative overflow-hidden flex items-center justify-center h-[360px] cursor-zoom-in bg-slate-50/70 rounded-2xl border border-slate-100"
@@ -822,7 +822,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           {product.showQualitySeals !== false && product.showHighlightsCards !== false && (product.showQualitySeal1 !== false || product.showQualitySeal2 !== false) && (
             <div className={`grid ${product.showQualitySeal1 !== false && product.showQualitySeal2 !== false ? 'grid-cols-2' : 'grid-cols-1'} gap-3`}>
               {product.showQualitySeal1 !== false && (
-                <div className="p-3 bg-white border border-slate-200/90 rounded-2xl flex items-center gap-2.5 shadow-2xs">
+                <div data-theme-surface-level="2" className="p-3 bg-white border border-slate-200/90 rounded-2xl flex items-center gap-2.5 shadow-2xs">
                   {renderSealIcon(product.qualitySealIcon1, <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />)}
                   <div className="text-[11px] leading-tight min-w-0">
                     <span className="font-bold text-slate-900 block truncate">{product.qualitySealText1 || settings.productPageDefaultSeal1Text || 'Up to 4KV Surge'}</span>
@@ -832,7 +832,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               )}
 
               {product.showQualitySeal2 !== false && (
-                <div className="p-3 bg-white border border-slate-200/90 rounded-2xl flex items-center gap-2.5 shadow-2xs">
+                <div data-theme-surface-level="2" className="p-3 bg-white border border-slate-200/90 rounded-2xl flex items-center gap-2.5 shadow-2xs">
                   {renderSealIcon(product.qualitySealIcon2, <Zap className="w-5 h-5 text-amber-600 shrink-0" />)}
                   <div className="text-[11px] leading-tight min-w-0">
                     <span className="font-bold text-slate-900 block truncate">{product.qualitySealText2 || settings.productPageDefaultSeal2Text || '130 Lumens/Watt'}</span>
@@ -844,25 +844,25 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           )}
 
           {/* Architectural Construction Highlights Card */}
-          <div className="bg-slate-50/80 rounded-2xl p-4 border border-slate-200/80 space-y-2">
+          <div data-theme-surface-level="2" className="bg-slate-50/80 rounded-2xl p-4 border border-slate-200/80 space-y-2">
             <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
               <Factory className="w-3.5 h-3.5 text-amber-600" />
               <span>Manufacturing & Engineering Specs</span>
             </h3>
             <div className="grid grid-cols-2 gap-2 text-[11px]">
-              <div className="p-2 bg-white rounded-xl border border-slate-100 flex items-center gap-1.5">
+              <div data-theme-surface-level="3" className="p-2 bg-white rounded-xl border border-slate-100 flex items-center gap-1.5">
                 <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                 <span className="text-slate-700 font-medium">ADC12 Die-Cast Housing</span>
               </div>
-              <div className="p-2 bg-white rounded-xl border border-slate-100 flex items-center gap-1.5">
+              <div data-theme-surface-level="3" className="p-2 bg-white rounded-xl border border-slate-100 flex items-center gap-1.5">
                 <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                 <span className="text-slate-700 font-medium">Optical Grade Reflector</span>
               </div>
-              <div className="p-2 bg-white rounded-xl border border-slate-100 flex items-center gap-1.5">
+              <div data-theme-surface-level="3" className="p-2 bg-white rounded-xl border border-slate-100 flex items-center gap-1.5">
                 <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                 <span className="text-slate-700 font-medium">Heavy Duty Heatsink</span>
               </div>
-              <div className="p-2 bg-white rounded-xl border border-slate-100 flex items-center gap-1.5">
+              <div data-theme-surface-level="3" className="p-2 bg-white rounded-xl border border-slate-100 flex items-center gap-1.5">
                 <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                 <span className="text-slate-700 font-medium">Easy OEM Assembly</span>
               </div>
@@ -871,7 +871,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
           {/* 4. TECHNICAL SPECIFICATIONS DATASHEET TABLE (Placed on Left Column below Manufacturing & Engineering Specs) */}
           {product.showSpecificationsTable !== false && product.showTechSpecsTable !== false && (
-            <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-2xs space-y-3" id="desktop-technical-specs">
+            <div data-theme-surface-level="2" className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-2xs space-y-3" id="desktop-technical-specs">
               <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                 <div>
                   <span className="text-[11px] font-bold text-amber-600 uppercase tracking-wider">
@@ -886,55 +886,55 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
               <div className="grid grid-cols-2 gap-2 text-xs">
                 {product.shape && (
-                  <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
+                  <div data-theme-surface-level="3" className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
                     <span className="text-slate-500 font-medium">Shape</span>
                     <span className="font-bold text-slate-900">{product.shape}</span>
                   </div>
                 )}
                 {product.ledType && (
-                  <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
+                  <div data-theme-surface-level="3" className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
                     <span className="text-slate-500 font-medium">LED Type</span>
                     <span className="font-bold text-slate-900">{product.ledType}</span>
                   </div>
                 )}
                 {product.bodyColor && (
-                  <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
+                  <div data-theme-surface-level="3" className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
                     <span className="text-slate-500 font-medium">Body Finish</span>
                     <span className="font-bold text-slate-900">{product.bodyColor}</span>
                   </div>
                 )}
                 {product.reflectorColor && (
-                  <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
+                  <div data-theme-surface-level="3" className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
                     <span className="text-slate-500 font-medium">Reflector</span>
                     <span className="font-bold text-slate-900">{product.reflectorColor}</span>
                   </div>
                 )}
                 {product.beamAngle && (
-                  <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
+                  <div data-theme-surface-level="3" className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
                     <span className="text-slate-500 font-medium">Beam Angle</span>
                     <span className="font-bold text-slate-900">{product.beamAngle}</span>
                   </div>
                 )}
                 {product.cri && (
-                  <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
+                  <div data-theme-surface-level="3" className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
                     <span className="text-slate-500 font-medium">CRI</span>
                     <span className="font-bold text-slate-900">{product.cri}</span>
                   </div>
                 )}
                 {product.driverOption && (
-                  <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
+                  <div data-theme-surface-level="3" className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
                     <span className="text-slate-500 font-medium">Driver</span>
                     <span className="font-bold text-slate-900 text-right">{product.driverOption}</span>
                   </div>
                 )}
                 {product.brightness && (
-                  <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
+                  <div data-theme-surface-level="3" className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
                     <span className="text-slate-500 font-medium">Luminous Efficacy</span>
                     <span className="font-bold text-slate-900">{product.brightness}</span>
                   </div>
                 )}
                 {product.bodyMaterial && (
-                  <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
+                  <div data-theme-surface-level="3" className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
                     <span className="text-slate-500 font-medium">Body Material</span>
                     <span className="font-bold text-slate-900">{product.bodyMaterial}</span>
                   </div>
@@ -943,7 +943,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   const n = (spec.name || '').toLowerCase().trim();
                   return !['shape', 'body color', 'body colour', 'driver', 'driver option', 'use driver', 'cri', 'cct', 'wattage', 'reflector', 'reflector color', 'beam angle', 'brightness', 'led type', 'body material'].includes(n);
                 }).map((spec, sIdx) => (
-                  <div key={sIdx} className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
+                  <div key={sIdx} data-theme-surface-level="3" className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
                     <span className="text-slate-500 font-medium">{spec.name}</span>
                     <span className="font-bold text-slate-900 text-right">{spec.value}</span>
                   </div>
@@ -957,7 +957,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
         <div className="lg:col-span-7 space-y-5">
           
           {/* 1. Header Card: Model Number & Product Title */}
-          <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-2xs space-y-3">
+          <div data-theme-surface-level="2" className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-2xs space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="px-3.5 py-1 bg-slate-950 text-amber-400 font-mono font-black text-sm rounded-xl tracking-wider shadow-2xs">
@@ -1024,7 +1024,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           </div>
 
           {/* 2. SUPPLY METHOD & SPECIFICATIONS CARD */}
-          <div className="bg-white border-2 border-amber-500/40 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
+          <div data-theme-surface-level="2" className="bg-white border-2 border-amber-500/40 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
             
             {/* Header */}
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -1061,7 +1061,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setManufacturingMode('finished')}
-                aria-pressed={manufacturingMode === 'finished'}
+                    aria-pressed={manufacturingMode === 'finished'}
+                    data-theme-stage-tab="true"
                     className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
                       manufacturingMode === 'finished'
                         ? 'bg-blue-50/90 border-blue-600 text-blue-950 ring-2 ring-blue-500/20 shadow-2xs'
@@ -1087,7 +1088,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setManufacturingMode('skd')}
-                aria-pressed={manufacturingMode === 'skd'}
+                    aria-pressed={manufacturingMode === 'skd'}
+                    data-theme-stage-tab="true"
                     className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
                       manufacturingMode === 'skd'
                         ? 'bg-amber-50/90 border-amber-600 text-amber-950 ring-2 ring-amber-500/20 shadow-2xs'
@@ -1113,7 +1115,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setManufacturingMode('housing')}
-                aria-pressed={manufacturingMode === 'housing'}
+                    aria-pressed={manufacturingMode === 'housing'}
+                    data-theme-stage-tab="true"
                     className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
                       manufacturingMode === 'housing'
                         ? 'bg-slate-900 border-slate-900 text-white ring-2 ring-slate-700 shadow-2xs'
@@ -1360,7 +1363,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           </div>
 
           {/* 3. CUSTOM INQUIRY & ORDER INSTRUCTIONS TEXT BOX (Above WhatsApp & RFQ buttons for all users) */}
-          <div className="p-3.5 bg-amber-50/80 border border-amber-200/90 rounded-2xl space-y-1.5 shadow-2xs">
+          <div data-theme-surface-level="2" className="p-3.5 bg-amber-50/80 border border-amber-200/90 rounded-2xl space-y-1.5 shadow-2xs">
             <div className="flex items-center justify-between">
               <label className="text-xs font-black text-amber-950 flex items-center gap-1.5">
                 <FileText className="w-3.5 h-3.5 text-amber-700" />
@@ -1383,13 +1386,13 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           <div className="space-y-3" id="desktop-action-buttons">
             {isRepOrAdmin ? (
               /* For Sales Reps & Admins: "Share with Client" and "Add to Customer Cart" */
-              <div className="bg-slate-900 border border-slate-800 rounded-3xl p-5 space-y-3.5 shadow-xl">
+              <div data-theme-surface-level="2" className="border rounded-3xl p-5 space-y-3.5 shadow-xl">
                 <div>
-                  <div className="font-extrabold text-sm sm:text-base text-amber-400 flex items-center gap-2">
-                    <Share2 className="w-5 h-5 text-amber-400" />
+                  <div className="font-extrabold text-sm sm:text-base text-[var(--theme-accent)] flex items-center gap-2">
+                    <Share2 className="w-5 h-5 text-[var(--theme-accent)]" />
                     <span>Trade Model Dispatch & Single / Multi-Model Share</span>
                   </div>
-                  <div className="text-xs text-slate-300 mt-1">
+                  <div className="text-xs text-[var(--theme-muted)] mt-1">
                     Share single model blueprint with your notes or compile multi-fixture wholesale cart for your customer
                   </div>
                 </div>
@@ -1413,10 +1416,11 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsShareModalOpen(true)}
-                    className="py-3.5 px-4 bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-black text-sm rounded-2xl flex items-center justify-center gap-2 shadow-lg active:scale-98 transition-all cursor-pointer"
+                    data-theme-button="secondary"
+                    className="py-3.5 px-4 font-black text-sm rounded-2xl flex items-center justify-center gap-2 shadow-lg active:scale-98 transition-all cursor-pointer"
                     title="Share single product recommendation with instructions"
                   >
-                    <Share2 className="w-4 h-4 text-slate-950 shrink-0" />
+                    <Share2 className="w-4 h-4 shrink-0" />
                     <span>Share with Client</span>
                   </button>
 
@@ -1472,6 +1476,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                       type="button"
                       disabled={isOrderingBlockedDueToRep}
                       onClick={handleWhatsAppEnquiry}
+                      data-theme-button={!isOrderingBlockedDueToRep && sendWhatsapp ? 'whatsapp' : (!isOrderingBlockedDueToRep ? 'secondary' : undefined)}
                       className={`py-3.5 px-5 font-black text-sm rounded-2xl flex items-center justify-center gap-2.5 shadow-md transition-all ${
                         isOrderingBlockedDueToRep
                           ? 'bg-slate-200 text-slate-500 cursor-not-allowed border border-slate-300'
@@ -1499,6 +1504,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   <button
                     type="button"
                     disabled={isOrderingBlockedDueToRep}
+                    data-theme-button={!isOrderingBlockedDueToRep ? 'primary' : undefined}
                     onClick={() => {
                       if (isOrderingBlockedDueToRep) {
                         alert(`Ordering is temporarily paused because your assigned sales representative (${assignedRep?.name || 'Representative'}) is currently inactive.`);
@@ -1556,9 +1562,10 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                 {product.showDirectPhoneButton === true && (
                   <a
                     href={`tel:${(settings.phone || '+91 99099 22051').replace(/[^0-9+]/g, '')}`}
+                    data-theme-button="call"
                     className="flex items-center justify-center gap-2 py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold border border-slate-300 transition-colors"
                   >
-                    <Phone className="w-3.5 h-3.5 text-slate-700 shrink-0" />
+                    <Phone className="w-3.5 h-3.5 shrink-0" />
                     <span className="truncate">Call Factory</span>
                   </a>
                 )}
@@ -1572,6 +1579,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                       }
                       openEnquiryModal(product, `${summaryOrderLine}`);
                     }}
+                    data-theme-button="secondary"
                     className="flex items-center justify-center gap-2 py-2 px-3 bg-amber-50 hover:bg-amber-100 text-amber-900 rounded-xl text-xs font-bold border border-amber-300 transition-colors cursor-pointer"
                   >
                     <FileText className="w-3.5 h-3.5 text-amber-700 shrink-0" />
@@ -1584,7 +1592,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
           {/* 5. Features & Description */}
           {product.showFeatures !== false && product.features && product.features.length > 0 && (
-            <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-2xs space-y-2.5">
+            <div data-theme-surface-level="2" className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-2xs space-y-2.5">
               <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
                 {product.featuresTitle || 'Key Architectural Features'}
               </h3>
@@ -1607,7 +1615,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
       <div className="block lg:hidden space-y-3.5" id="mobile-product-view">
         
         {/* Mobile Product Visual Card */}
-        <div className="bg-white rounded-2xl p-3 border border-slate-200 shadow-2xs space-y-2">
+        <div data-theme-surface-level="2" className="bg-white rounded-2xl p-3 border border-slate-200 shadow-2xs space-y-2">
           <div 
             onClick={() => openGallery(product, activeImageIndex)}
             className="relative overflow-hidden flex items-center justify-center h-[260px] bg-slate-50 rounded-xl border border-slate-100 cursor-zoom-in"
@@ -1682,7 +1690,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
         </div>
 
         {/* Mobile Product Header & Title */}
-        <div className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-2xs space-y-2">
+        <div data-theme-surface-level="2" className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-2xs space-y-2">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="px-2 py-0.5 bg-amber-50 text-amber-900 border border-amber-200 font-bold text-[11px] rounded-lg">
               {product.categoryName}
@@ -1709,7 +1717,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
         </div>
 
         {/* Mobile Supply Method - Compact 3-way Segmented Control (Zero wasted vertical space) */}
-        <div className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-2xs space-y-2.5">
+        <div data-theme-surface-level="2" className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-2xs space-y-2.5">
           <div className="flex items-center justify-between text-xs">
             <span className="font-extrabold text-slate-800 uppercase tracking-wider flex items-center gap-1">
               <Layers className="w-3.5 h-3.5 text-amber-600" />
@@ -1721,12 +1729,13 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           </div>
 
           {/* Segmented 3-tab bar */}
-          <div data-theme-supply-method-tabs className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-xl">
+          <div data-theme-supply-method-tabs data-theme-surface-level="3" className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-xl">
             {allowFinished && (
               <button
                 type="button"
                 onClick={() => setManufacturingMode('finished')}
                 aria-pressed={manufacturingMode === 'finished'}
+                data-theme-stage-tab="true"
                 className={`py-2 px-1 text-center rounded-lg text-xs font-black transition-all cursor-pointer ${
                   manufacturingMode === 'finished'
                     ? 'bg-blue-600 text-white shadow-xs'
@@ -1741,6 +1750,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                 type="button"
                 onClick={() => setManufacturingMode('skd')}
                 aria-pressed={manufacturingMode === 'skd'}
+                data-theme-stage-tab="true"
                 className={`py-2 px-1 text-center rounded-lg text-xs font-black transition-all cursor-pointer ${
                   manufacturingMode === 'skd'
                     ? 'bg-amber-500 text-slate-950 shadow-xs'
@@ -1755,6 +1765,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                 type="button"
                 onClick={() => setManufacturingMode('housing')}
                 aria-pressed={manufacturingMode === 'housing'}
+                data-theme-stage-tab="true"
                 className={`py-2 px-1 text-center rounded-lg text-xs font-black transition-all cursor-pointer ${
                   manufacturingMode === 'housing'
                     ? 'bg-slate-900 text-white shadow-xs'
@@ -1775,7 +1786,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
         {/* Mobile Product Specifications (Compact 2-Column Grid) */}
         {product.showVariantCustomizer !== false && (
-          <div className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-2xs space-y-2">
+          <div data-theme-surface-level="2" className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-2xs space-y-2">
             <span className="text-xs font-extrabold text-slate-800 uppercase tracking-wider flex items-center gap-1">
               <Sliders className="w-3.5 h-3.5 text-slate-600" />
               <span>Specifications & Options</span>
@@ -1882,7 +1893,7 @@ er-slate-200 rounded-xl font-semibold text-slate-900 text-xs"
         )}
 
         {/* Mobile Quantity & Actions Block */}
-        <div className="bg-white rounded-2xl p-3.5 border-2 border-amber-500/40 shadow-xs space-y-3">
+        <div data-theme-surface-level="2" className="bg-white rounded-2xl p-3.5 border-2 border-amber-500/40 shadow-xs space-y-3">
           
           {/* Stepper Quantity */}
           <div className="flex items-center justify-between">
@@ -1914,14 +1925,15 @@ er-slate-200 rounded-xl font-semibold text-slate-900 text-xs"
           {isRepOrAdmin ? (
             <div className="space-y-2">
               {targetCustomer && (
-                <div className="flex items-center justify-between px-3 py-1.5 bg-slate-900 border border-amber-500/30 rounded-xl text-[11px]">
-                  <span className="text-slate-300 truncate">
-                    Cart for: <strong className="text-amber-400">{targetCustomer.shopName}</strong>
+                <div data-theme-surface-level="3" className="flex items-center justify-between px-3 py-1.5 border rounded-xl text-[11px]">
+                  <span data-theme-foreground="secondary" className="truncate">
+                    Cart for: <strong data-theme-foreground="accent">{targetCustomer.shopName}</strong>
                   </span>
                   <button
                     type="button"
                     onClick={() => setIsCustomerModalOpen(true)}
-                    className="text-amber-400 font-bold underline shrink-0 ml-1 cursor-pointer"
+                    data-theme-button="ghost"
+                    className="font-bold underline shrink-0 ml-1 cursor-pointer"
                   >
                     Change
                   </button>
@@ -1973,6 +1985,7 @@ er-slate-200 rounded-xl font-semibold text-slate-900 text-xs"
                     <button
                       type="button"
                       onClick={handleWhatsAppEnquiry}
+                      data-theme-button="whatsapp"
                       className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm rounded-xl flex items-center justify-center gap-2 shadow-sm cursor-pointer"
                     >
                       <MessageSquare className="w-4 h-4 fill-white shrink-0" />
@@ -1982,6 +1995,7 @@ er-slate-200 rounded-xl font-semibold text-slate-900 text-xs"
 
                   <button
                     type="button"
+                    data-theme-button="primary"
                     onClick={() => {
                       const numQty = typeof quantity === 'number' ? quantity : parseInt(String(quantity), 10);
                       if (!numQty || isNaN(numQty) || numQty <= 0) {
@@ -2021,14 +2035,14 @@ er-slate-200 rounded-xl font-semibold text-slate-900 text-xs"
         {/* Mobile Quality Badges (Compact 2-card row) */}
         {product.showQualitySeals !== false && (
           <div className="grid grid-cols-2 gap-2">
-            <div className="p-2.5 bg-white border border-slate-200 rounded-xl flex items-center gap-2">
+            <div data-theme-surface-level="2" className="p-2.5 bg-white border border-slate-200 rounded-xl flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
               <div className="text-[10px] leading-tight min-w-0">
                 <span className="font-bold text-slate-900 block truncate">Up to 4KV Surge</span>
                 <span className="text-slate-400 block truncate">Protected</span>
               </div>
             </div>
-            <div className="p-2.5 bg-white border border-slate-200 rounded-xl flex items-center gap-2">
+            <div data-theme-surface-level="2" className="p-2.5 bg-white border border-slate-200 rounded-xl flex items-center gap-2">
               <Zap className="w-4 h-4 text-amber-600 shrink-0" />
               <div className="text-[10px] leading-tight min-w-0">
                 <span className="font-bold text-slate-900 block truncate">130 Lumens/Watt</span>
@@ -2040,7 +2054,7 @@ er-slate-200 rounded-xl font-semibold text-slate-900 text-xs"
 
         {/* Mobile Technical Specifications Sheet */}
         {product.showSpecificationsTable !== false && product.showTechSpecsTable !== false && (
-          <div className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-2xs space-y-2">
+          <div data-theme-surface-level="2" className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-2xs space-y-2">
             <div className="text-xs font-extrabold text-slate-900 border-b border-slate-100 pb-1.5">
               Technical Datasheet
             </div>
@@ -2201,6 +2215,7 @@ er-slate-200 rounded-xl font-semibold text-slate-900 text-xs"
               <div
                 key={rel.id}
                 onClick={() => onOpenProduct(rel.slug)}
+                data-theme-surface-level="2"
                 className="bg-white rounded-2xl p-2.5 sm:p-3 border border-slate-200 hover:border-amber-400 shadow-2xs hover:shadow-xs transition-all cursor-pointer space-y-1.5"
               >
                 {rel.mainImage && rel.mainImage.trim() ? (

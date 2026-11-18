@@ -354,6 +354,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
                     <div
                       key={app.id}
                       data-order-id={app.masterOrderId || app.orderId}
+                      data-theme-order-card="true"
                       className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4 hover:border-slate-300 transition-all"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
@@ -378,7 +379,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
                             )}
                           </div>
 
-                          <p className="text-[11px] text-slate-400 mt-1 flex items-center gap-1.5 flex-wrap">
+                          <p className="text-[11px] text-slate-500 mt-1 flex items-center gap-1.5 flex-wrap">
                             <User className="w-3 h-3 text-slate-500" />
                             <span>Requested by: <strong>{app.requestedBy}</strong> ({app.requestedByRole})</span>
                             <span>•</span>
@@ -401,7 +402,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
 
                           <a
                             href={`#order-detail/${app.orderId}`}
-                            className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg border border-slate-300 flex items-center gap-1"
+                            className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl border border-slate-300 flex items-center gap-1"
                             title="Inspect Master Order Timeline & Specs"
                           >
                             <Clock className="w-3 h-3 text-amber-600" />
@@ -411,7 +412,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
                       </div>
 
                       {/* Details & Reason */}
-                      <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs space-y-1.5">
+                      <div data-theme-surface-level="3" className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs space-y-1.5">
                         {app.type === 'PARTIAL_ACCEPT' && (
                           <div className="flex items-center gap-3 font-semibold text-slate-800">
                             <span>Requested Accepted Quantity: <strong className="text-amber-700 font-mono">{app.requestedQuantity} pcs</strong></span>
@@ -420,7 +421,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
                         )}
                         <div>
                           <span className="text-[11px] font-bold text-slate-500 block">Operator Remarks / Reason:</span>
-                          <p className="italic text-slate-800 mt-0.5 bg-white p-2 rounded border border-slate-200">
+                          <p data-theme-surface-level="4" className="italic text-slate-800 mt-0.5 bg-white p-2 rounded border border-slate-200">
                             "{app.reason}"
                           </p>
                         </div>
@@ -491,6 +492,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
                     <div 
                       key={req.id}
                       data-order-id={req.masterOrderId}
+                      data-theme-order-card="true"
                       className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4 hover:border-slate-300 transition-all"
                     >
                       {/* Header row */}
@@ -522,7 +524,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
                             )}
                           </div>
 
-                          <p className="text-[11px] text-slate-400 mt-1 flex items-center gap-1.5 flex-wrap">
+                          <p className="text-[11px] text-slate-500 mt-1 flex items-center gap-1.5 flex-wrap">
                             <User className="w-3 h-3 text-slate-500" />
                             <span>Submitted by: <strong>{req.requesterName}</strong> ({req.requesterRole})</span>
                             <span>•</span>
@@ -544,7 +546,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
 
                           <a
                             href={`#order-detail/${matchedOrder?.id || req.masterOrderId}`}
-                            className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg border border-slate-300 flex items-center gap-1"
+                            className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl border border-slate-300 flex items-center gap-1"
                             title="Inspect Master Order Timeline & Specs"
                           >
                             <Clock className="w-3 h-3 text-amber-600" />
@@ -556,7 +558,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
                       {/* SIDE-BY-SIDE / STACKED COMPARISON */}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                         {/* Left Column: Current Order Data */}
-                        <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
+                        <div data-theme-surface-level="3" className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
                           <span className="font-bold text-slate-500 uppercase tracking-wider text-[10px] block">
                             Current Order Data:
                           </span>
@@ -569,7 +571,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
                         </div>
 
                         {/* Right Column: Requested Change & Reason */}
-                        <div className="bg-amber-50/50 p-4 rounded-xl border border-amber-200 space-y-2">
+                        <div data-theme-surface-level="3" className="bg-amber-50/50 p-4 rounded-xl border border-amber-200 space-y-2">
                           <span className="font-bold text-amber-900 uppercase tracking-wider text-[10px] block">
                             Requested Action / Changes:
                           </span>
@@ -585,7 +587,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
                             )}
                             <div>
                               <strong className="text-slate-600 block text-[11px]">Reason Provided:</strong>
-                              <p className="bg-white p-2 rounded-lg border border-amber-200 text-slate-900 font-medium italic mt-0.5">
+                              <p data-theme-surface-level="4" className="bg-white p-2 rounded-lg border border-amber-200 text-slate-900 font-medium italic mt-0.5">
                                 "{req.reason}"
                               </p>
                             </div>

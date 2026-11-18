@@ -67,7 +67,7 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
 
       let element = target instanceof Element ? target : null;
       while (element && element !== document.documentElement) {
-        if (element.matches('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="alertdialog"], [aria-modal="true"], .fixed')) return false;
+        if (element.matches('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="alertdialog"], [aria-modal="true"], .fixed, .crm-scroll-row, [data-theme-crm-order-filters], [data-theme-order-matrix], [data-theme-order-item-matrix], [data-scroll-container]')) return false;
         const style = window.getComputedStyle(element);
         const scrollable = /(auto|scroll)/.test(style.overflowY) && element.scrollHeight > element.clientHeight + 2;
         if (scrollable && element.scrollTop > 2) return false;
@@ -116,6 +116,7 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
       reloadTimerRef.current = window.setTimeout(() => window.location.reload(), RELOAD_DELAY_MS);
     };
 
+    let startX = 0;
     const onTouchStart = (event: TouchEvent) => {
       pullClaimedRef.current = false;
       pullDistanceRef.current = 0;
@@ -125,17 +126,19 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
         setPullDistance(0);
         return;
       }
+      startX = event.touches[0].clientX;
       startYRef.current = event.touches[0].clientY;
     };
 
     const onTouchMove = (event: TouchEvent) => {
       if (startYRef.current === null || event.touches.length !== 1 || refreshingRef.current) return;
+      const dx = Math.abs(event.touches[0].clientX - startX);
       const distance = event.touches[0].clientY - startYRef.current;
-      if (distance < 0) {
+      if (distance <= 0 || dx > distance) {
         resetPull();
         return;
       }
-      if (!canStartAtTop(event.target)) {
+      if ((document.scrollingElement?.scrollTop || window.scrollY || 0) > 2) {
         resetPull();
         return;
       }

@@ -254,6 +254,7 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
               return (
                 <button
                   key={item.id}
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => {
                     handleNavSelect(item.id);
                     setMobileMenuOpen(false);
@@ -324,7 +325,7 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
       </aside>
 
       {/* Main Content Area: Optimized to px-1.5 on mobile leaving 1-2mm gutters */}
-      <main className="flex-1 min-w-0 px-1.5 py-2.5 sm:p-6 space-y-3 sm:space-y-5 max-w-none mx-auto w-full md:h-dvh md:min-h-0 md:overflow-y-auto md:overscroll-contain">
+      <main data-theme-surface-level="1" className="flex-1 min-w-0 px-1.5 py-2.5 sm:p-6 space-y-3 sm:space-y-5 max-w-none mx-auto w-full md:h-dvh md:min-h-0 md:overflow-y-auto md:overscroll-contain">
         {dashboardContent}
       </main>
       {!embeddedInAdmin && <NotificationCenter />}

@@ -1223,7 +1223,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                     className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-800 hover:text-amber-900 bg-amber-50 hover:bg-amber-100 px-3.5 py-1.5 rounded-xl border border-amber-300 transition-colors cursor-pointer shadow-2xs"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>+ Add More Item</span>
+                    <span>Add More Item</span>
                   </button>
 
                   <span className="text-[11px] text-slate-500">

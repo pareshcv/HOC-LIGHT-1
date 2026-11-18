@@ -41,7 +41,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ setCurrentView }) => {
 
       {/* Dual Brand Division Showcase */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-4">
+        <div data-theme-surface-level="2" className="rounded-3xl p-6 sm:p-8 border shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 min-h-[44px] flex items-center">
               <DynamicBrandLogo type="hoc" className="h-9 w-auto max-w-[150px]" />
@@ -70,7 +70,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ setCurrentView }) => {
           </ul>
         </div>
 
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-4">
+        <div data-theme-surface-level="2" className="rounded-3xl p-6 sm:p-8 border shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 min-h-[44px] flex items-center">
               <DynamicBrandLogo type="lacto" className="h-8 w-auto max-w-[150px]" showSubtitle={false} />
@@ -102,7 +102,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ setCurrentView }) => {
 
       {/* Core Capabilities */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-2xs space-y-3">
+        <div data-theme-surface-level="2" className="rounded-3xl p-6 border shadow-2xs space-y-3">
           <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
             <Factory className="w-6 h-6" />
           </div>
@@ -112,7 +112,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ setCurrentView }) => {
           </p>
         </div>
 
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-2xs space-y-3">
+        <div data-theme-surface-level="2" className="rounded-3xl p-6 border shadow-2xs space-y-3">
           <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
             <Cpu className="w-6 h-6" />
           </div>
@@ -122,7 +122,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ setCurrentView }) => {
           </p>
         </div>
 
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-2xs space-y-3">
+        <div data-theme-surface-level="2" className="rounded-3xl p-6 border shadow-2xs space-y-3">
           <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
             <ShieldCheck className="w-6 h-6" />
           </div>
@@ -134,36 +134,36 @@ export const AboutPage: React.FC<AboutPageProps> = ({ setCurrentView }) => {
       </div>
 
       {/* Quality Standards */}
-      <div className="bg-slate-50 border border-slate-200 rounded-3xl p-8 space-y-6">
+      <div data-theme-surface-level="2" className="border rounded-3xl p-8 space-y-6">
         <div>
-          <span className="text-amber-600 font-bold text-xs uppercase tracking-wider">
+          <span className="text-[var(--theme-accent)] font-bold text-xs uppercase tracking-wider">
             Quality Assurance Protocol
           </span>
-          <h2 className="text-2xl font-bold text-slate-900 tracking-tight mt-1">
+          <h2 className="text-2xl font-bold text-[var(--theme-heading)] tracking-tight mt-1">
             Standardized Testing in Every Production Batch
           </h2>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-          <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-1.5">
+          <div data-theme-surface-level="3" className="p-4 rounded-2xl border space-y-1.5">
             <Award className="w-5 h-5 text-amber-500" />
             <div className="font-bold text-slate-900">Integrating Sphere</div>
             <div className="text-slate-500">Photometric test verifying 130 lm/W luminous flux and CRI ≥ 80.</div>
           </div>
 
-          <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-1.5">
+          <div data-theme-surface-level="3" className="p-4 rounded-2xl border space-y-1.5">
             <ShieldCheck className="w-5 h-5 text-emerald-500" />
             <div className="font-bold text-slate-900">High Voltage 440V</div>
             <div className="text-slate-500">Ensures drivers endure electrical grid spikes and voltage fluctuations.</div>
           </div>
 
-          <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-1.5">
+          <div data-theme-surface-level="3" className="p-4 rounded-2xl border space-y-1.5">
             <Sparkles className="w-5 h-5 text-purple-500" />
             <div className="font-bold text-slate-900">Optical Glare Control</div>
             <div className="text-slate-500">Dark-light reflector certification for UGR &lt; 19 visual comfort.</div>
           </div>
 
-          <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-1.5">
+          <div data-theme-surface-level="3" className="p-4 rounded-2xl border space-y-1.5">
             <Globe2 className="w-5 h-5 text-blue-500" />
             <div className="font-bold text-slate-900">Full Copper PCB</div>
             <div className="text-slate-500">Double-layer 3oz copper strip tape ensuring minimal voltage drop.</div>

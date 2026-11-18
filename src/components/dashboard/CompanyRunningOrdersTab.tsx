@@ -243,9 +243,9 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
 
       {/* Controls Bar: Search, Sort, Stage Filter & Mode Switch */}
       <div data-theme-surface-level="2" className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200 shadow-2xs space-y-3">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+        <div className="crm-scroll-row flex flex-row items-center justify-between gap-2 overflow-x-auto flex-nowrap py-0.5">
           {/* Search Box */}
-          <div className="relative flex-1 min-w-0">
+          <div className="relative flex-1 min-w-[165px]">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"

@@ -6,9 +6,9 @@ export const TermsPage: React.FC = () => {
   const { settings } = useCatalogue();
 
   return (
-    <div className="max-w-4xl mx-auto px-1.5 sm:px-4 py-10 sm:py-14 space-y-8" id="terms-page">
+    <div data-theme-scope="public" className="max-w-4xl mx-auto px-1.5 sm:px-4 py-10 sm:py-14 space-y-8" id="terms-page">
       {/* Header */}
-      <div className="border-b border-slate-200 pb-6 space-y-3">
+      <div className="border-b pb-6 space-y-3">
         <div className="flex items-center gap-2">
           <span className="px-3 py-1 bg-amber-500/10 border border-amber-500/20 text-amber-700 font-bold text-xs rounded-full uppercase tracking-wider flex items-center gap-1.5">
             <FileText className="w-3.5 h-3.5 text-amber-600" />
@@ -20,26 +20,26 @@ export const TermsPage: React.FC = () => {
           </span>
         </div>
 
-        <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+        <h1 className="text-3xl sm:text-4xl font-black text-[var(--theme-heading)] tracking-tight">
           Terms & Conditions of Trade
         </h1>
-        <p className="text-xs sm:text-sm text-slate-500">
+        <p className="text-xs sm:text-sm text-[var(--theme-muted)]">
           Effective Date: October 2026 • {settings.hocBrandName || 'HOC light'} & {settings.lactoBrandName || 'Lacto Enterprise'}
         </p>
       </div>
 
       {/* Intro Card */}
-      <div className="bg-slate-900 text-white rounded-2xl p-6 sm:p-8 space-y-4 shadow-md border border-slate-800">
+      <div data-theme-surface-level="2" className="rounded-2xl p-6 sm:p-8 space-y-4 shadow-md border">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+          <div data-theme-surface-level="3" className="w-10 h-10 rounded-xl border flex items-center justify-center text-[var(--theme-accent)] shrink-0">
             <Zap className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-white">B2B Architectural & Commercial Terms</h2>
-            <p className="text-xs text-slate-300">Finished Luminaires & Raw SKD Housing Components</p>
+            <h2 className="text-base sm:text-lg font-bold text-[var(--theme-heading)]">B2B Architectural & Commercial Terms</h2>
+            <p className="text-xs text-[var(--theme-muted)]">Finished Luminaires & Raw SKD Housing Components</p>
           </div>
         </div>
-        <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+        <p className="text-xs sm:text-sm text-[var(--theme-body)] leading-relaxed">
           Welcome to the official B2B trade catalogue of <strong>{settings.hocBrandName || 'HOC light'}</strong> and <strong>{settings.lactoBrandName || 'Lacto Enterprise'}</strong>. By browsing our catalogue models, downloading technical specifications, or requesting quotations, you agree to the commercial terms set forth below.
         </p>
       </div>
@@ -48,7 +48,7 @@ export const TermsPage: React.FC = () => {
       <div className="space-y-6 text-xs sm:text-sm text-slate-700 leading-relaxed">
 
         {/* Section 1 */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-3 shadow-2xs">
+        <div data-theme-surface-level="2" className="border rounded-2xl p-6 space-y-3 shadow-2xs">
           <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-amber-600" />
             <span>1. Technical Specifications Source of Truth</span>
@@ -56,14 +56,14 @@ export const TermsPage: React.FC = () => {
           <p>
             All product parameters displayed in this catalogue—including outer dimensions (OD), cut-out sizes (CO), heights (H), wattage options, CCT color temperatures (3000K Warm White, 4000K Natural White, 6000K Cool White), beam angles, and lumen efficacy ratings (up to 130 Lumens/Watt)—are directly derived from our engineering manufacturing standards in Surat, Gujarat.
           </p>
-          <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs text-slate-600 space-y-1">
+          <div data-theme-surface-level="3" className="p-3.5 rounded-xl border text-xs space-y-1">
             <p><strong>Cut-out Dimensions:</strong> Always confirm ceiling cut-out hole dimensions on-site prior to mass drywall cutting.</p>
             <p><strong>Tolerance:</strong> Due to precision die-casting and powder-coating processes, physical dimensions maintain an industry-standard manufacturing tolerance of ±1-2mm.</p>
           </div>
         </div>
 
         {/* Section 2 */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-3 shadow-2xs">
+        <div data-theme-surface-level="2" className="border rounded-2xl p-6 space-y-3 shadow-2xs">
           <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
             <Zap className="w-4 h-4 text-blue-600" />
             <span>2. Commercial Quotations, Driver Options & Pricing</span>
@@ -79,7 +79,7 @@ export const TermsPage: React.FC = () => {
         </div>
 
         {/* Section 3 */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-3 shadow-2xs">
+        <div data-theme-surface-level="2" className="border rounded-2xl p-6 space-y-3 shadow-2xs">
           <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
             <span>3. Warranty Standards & Technical Compliance</span>
@@ -100,7 +100,7 @@ export const TermsPage: React.FC = () => {
         </div>
 
         {/* Section 4 */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-3 shadow-2xs">
+        <div data-theme-surface-level="2" className="border rounded-2xl p-6 space-y-3 shadow-2xs">
           <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-amber-600" />
             <span>4. Dispatch Testing, Claims & Replacement Policy</span>
@@ -116,7 +116,7 @@ export const TermsPage: React.FC = () => {
         </div>
 
         {/* Section 5 */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-3 shadow-2xs">
+        <div data-theme-surface-level="2" className="border rounded-2xl p-6 space-y-3 shadow-2xs">
           <h2 className="text-base font-bold text-slate-900">5. Intellectual Property & Model Designations</h2>
           <p>
             All model designations, product photography, 3D renders, vector logo assets, and technical documentation are the property of {settings.companyName}. Unauthorized copy-pasting for deceptive trading practices is strictly prohibited.
@@ -124,9 +124,9 @@ export const TermsPage: React.FC = () => {
         </div>
 
         {/* Section 6 */}
-        <div className="bg-slate-900 text-white rounded-2xl p-6 space-y-2">
-          <h2 className="text-base font-bold text-amber-400">6. Governing Jurisdiction</h2>
-          <p className="text-xs text-slate-300 leading-relaxed">
+        <div data-theme-surface-level="2" className="border rounded-2xl p-6 space-y-2">
+          <h2 className="text-base font-bold text-[var(--theme-accent)]">6. Governing Jurisdiction</h2>
+          <p className="text-xs text-[var(--theme-muted)] leading-relaxed">
             All commercial transactions, quotations, and agreements are subject to the commercial laws and legal jurisdictions applicable in <strong>Surat, Gujarat, India</strong>.
           </p>
         </div>

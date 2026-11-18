@@ -3003,8 +3003,9 @@ app.use(express.static(path.join(process.cwd(), 'public'), {
 async function start() {
   const distPath = path.join(process.cwd(), 'dist');
   const hasDist = fs.existsSync(path.join(distPath, 'index.html'));
+  const isDevLifecycle = process.env.npm_lifecycle_event === 'dev' && process.env.NODE_ENV !== 'production';
 
-  if (hasDist || process.env.NODE_ENV === 'production') {
+  if ((hasDist && !isDevLifecycle) || process.env.NODE_ENV === 'production') {
     console.log('[Server] Serving production static bundle from dist/');
     app.use(express.static(distPath, { setHeaders: (res, filePath) => { if (filePath.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate'); } }));
     app.get('*', (req: Request, res: Response, next: NextFunction) => {

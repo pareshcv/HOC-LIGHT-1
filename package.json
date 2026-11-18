@@ -4,9 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx watch server.ts",
+    "dev": "tsx server.ts",
     "build": "GOMAXPROCS=2 UV_THREADPOOL_SIZE=2 vite build && GOMAXPROCS=2 UV_THREADPOOL_SIZE=2 esbuild server.ts --bundle --platform=node --format=cjs --packages=external --outfile=dist/server.cjs",
-    "postinstall": "npm run build",
+    "postinstall": "node -e \"if (process.env.NODE_ENV === 'production' || process.env.HOSTINGER_DEPLOYMENT_ID || process.cwd().includes('hbuilds')) { require('child_process').execSync('npm run build', { stdio: 'inherit' }); }\"",
     "start": "node server.js",
     "preview": "vite preview",
     "clean": "rm -rf dist",

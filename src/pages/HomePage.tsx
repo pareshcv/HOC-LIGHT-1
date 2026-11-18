@@ -48,7 +48,7 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduc
   };
 
   return (
-    <>
+    <div data-theme-scope="public">
       <LightingSimulatorSection />
       <div className="space-y-10 sm:space-y-14 pb-14" id="home-page">
 
@@ -241,6 +241,7 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduc
                 setActiveCategoryFilter('all');
                 setCurrentView('products');
               }}
+              data-theme-button="primary"
               className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer"
             >
               Browse All Products →
@@ -309,16 +310,16 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduc
         };
 
         return (
-          <section className="bg-slate-900 text-white py-16 px-1.5 sm:px-4" id="advantage-section">
+          <section data-theme-surface-level="2" className="py-16 px-1.5 sm:px-4 border-y" id="advantage-section">
             <div className="max-w-7xl mx-auto space-y-12">
               <div className="max-w-2xl">
-                <div className="text-xs font-bold text-amber-400 uppercase tracking-wider mb-1">
+                <div className="text-xs font-bold text-[var(--theme-accent)] uppercase tracking-wider mb-1">
                   {settings.advantageBadge || 'Why HOC Lighting Solution'}
                 </div>
-                <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+                <h2 className="text-2xl sm:text-3xl font-bold text-[var(--theme-heading)] tracking-tight">
                   {settings.advantageTitle || 'Engineering Rigor & Complete SKD Solutions'}
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-400 mt-2">
+                <p className="text-xs sm:text-sm text-[var(--theme-muted)] mt-2">
                   {settings.advantageDescription || 'We supply both finished luminaires and Semi-Knocked-Down (SKD) component kits for regional lighting manufacturers, OEM partners, and turnkey contractors.'}
                 </p>
               </div>
@@ -326,14 +327,14 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduc
               {cardsToDisplay.length > 0 && (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {cardsToDisplay.map((card, idx) => (
-                    <div key={card.id || idx} className="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-6 space-y-3">
-                      <div className="w-12 h-12 rounded-xl bg-slate-700/50 border border-slate-600 flex items-center justify-center">
+                    <div key={card.id || idx} data-theme-surface-level="3" className="border rounded-2xl p-6 space-y-3">
+                      <div data-theme-surface-level="4" className="w-12 h-12 rounded-xl border flex items-center justify-center">
                         {renderAdvIcon(card.icon)}
                       </div>
-                      <h3 className="text-base font-bold text-white">
+                      <h3 className="text-base font-bold text-[var(--theme-heading)]">
                         {card.title}
                       </h3>
-                      <p className="text-xs text-slate-400 leading-relaxed">
+                      <p className="text-xs text-[var(--theme-muted)] leading-relaxed">
                         {card.description}
                       </p>
                     </div>
@@ -390,6 +391,6 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduc
         </section>
       )}
       </div>
-    </>
+    </div>
   );
 };

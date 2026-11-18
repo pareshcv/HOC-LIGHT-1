@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Copy, Minus, Pencil, Plus, Save, Trash2 } from 'lucide-react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { useThemeController } from '../../theme/ThemeProvider';
-import { DEFAULT_THEME_CONFIG, ensureTextContrast, getThemeCategoryId, isValidThemeConfig, normalizeThemeConfig, readableTextColor, THEME_CATEGORIES, THEME_PRESETS, THEME_SCOPES, ThemeCategoryId, ThemeConfig, ThemePresetSnapshot, ThemeScopeId } from '../../theme/themeConfig';
+import { DEFAULT_THEME_CONFIG, ensureTextContrast, getThemeCategoryId, isValidThemeConfig, normalizeThemeConfig, readableTextColor, resolveThemeScope, THEME_CATEGORIES, THEME_PRESETS, THEME_SCOPES, ThemeCategoryId, ThemeConfig, ThemePresetSnapshot, ThemeScopeId } from '../../theme/themeConfig';
 
 type CategoryId = ThemeCategoryId;
 const CUSTOMIZE = '__customize_theme__';

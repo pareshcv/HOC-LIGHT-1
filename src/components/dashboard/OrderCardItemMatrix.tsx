@@ -50,8 +50,10 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
         <span className="shrink-0 text-[12px] font-semibold text-slate-500">{items.length} {items.length === 1 ? 'line' : 'lines'}{showTotalQuantity ? ` · ${totalQty} pcs` : ''}</span>
       </div>
       <div
-        data-theme-order-item-matrix-body="true" className={`min-w-0 overflow-auto rounded-lg border border-slate-200 bg-white ${compact ? 'max-h-48' : 'max-h-72'}`}
-        style={{ touchAction: 'pan-x pan-y', overscrollBehavior: 'auto', WebkitOverflowScrolling: 'touch' }}
+        data-theme-order-item-matrix-body="true"
+        data-scroll-container
+        className="min-w-0 overflow-x-auto overflow-y-visible rounded-lg border border-slate-200 bg-white scrollbar-thin"
+        style={{ touchAction: 'pan-x pan-y pinch-zoom', overscrollBehaviorX: 'contain', overscrollBehaviorY: 'auto', WebkitOverflowScrolling: 'touch', scrollBehavior: 'auto' }}
         aria-label="Scrollable item rows"
       >
         <table className="w-max min-w-full border-collapse text-left text-[14px]">
@@ -85,15 +87,15 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
                 >
                   <td className="whitespace-nowrap px-1 py-1.5 text-right font-mono text-[13px] font-bold text-slate-500">#{index + 1}</td>
                   <td className="whitespace-nowrap px-1.5 py-1.5 font-semibold">
-                    <span data-order-supply-type={String(supplyType).trim().toLowerCase().startsWith('finish') ? 'finish' : String(supplyType).trim().toLowerCase()} className="order-supply-badge mr-2 inline-block rounded border border-[var(--theme-button-secondary-border,#9ca3af)] bg-[var(--theme-button-secondary,#374151)] px-1.5 py-0.5 align-middle text-[12px] font-black uppercase text-[var(--theme-button-secondary-text,#f9fafb)]">{supplyType}</span>
+                    <span data-order-supply-type={String(supplyType).trim().toLowerCase().startsWith('finish') ? 'finish' : String(supplyType).trim().toLowerCase()} data-theme-foreground="fixed" className="order-supply-badge mr-1.5 inline-block rounded-full px-1.5 py-px align-middle text-[9px] font-black uppercase tracking-wide">{supplyType}</span>
                     <span
                       className={`align-middle ${rejected ? 'line-through decoration-rose-300 text-rose-50' : 'text-slate-900'}`}
                       style={{ fontSize: `${descriptionFontSize}px` }}
                     >{fullLine}</span>
                     {rejected && <span className="ml-2 rounded border border-rose-300 bg-rose-950 px-1.5 py-0.5 text-[12px] font-black uppercase text-rose-50">Rejected</span>}
                   </td>
-                  <td data-theme-metric="order" className="whitespace-nowrap px-1.5 py-1.5 text-right font-mono font-bold text-slate-900">{item?.quantity ?? 0} {item?.unit || 'Pcs'}</td>
-                  <td data-theme-metric="orderPrice" className="whitespace-nowrap px-1.5 py-1.5 text-right font-mono font-bold text-indigo-800">
+                  <td data-theme-metric="order" data-theme-foreground="fixed" className="whitespace-nowrap px-1.5 py-1.5 text-right font-mono font-bold">{item?.quantity ?? 0} {item?.unit || 'Pcs'}</td>
+                  <td data-theme-metric="orderPrice" data-theme-foreground="fixed" className="whitespace-nowrap px-1.5 py-1.5 text-right font-mono font-bold">
                     {item?.quotedPrice !== undefined && item?.quotedPrice !== null && item?.quotedPrice !== '' ? `₹${item.quotedPrice}` : '—'}
                   </td>
                 </tr>

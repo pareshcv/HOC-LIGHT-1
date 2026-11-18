@@ -163,8 +163,8 @@ export const AdminEnquiriesPage: React.FC = () => {
       )}
 
       {/* Filter and Search Bar */}
-      <div data-theme-surface-level="2" className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
-        <div className="relative flex-1">
+      <div data-theme-surface-level="2" className="crm-scroll-row bg-white p-3 sm:p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-row justify-between items-center gap-2 overflow-x-auto flex-nowrap">
+        <div className="relative flex-1 min-w-[165px]">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
@@ -175,7 +175,7 @@ export const AdminEnquiriesPage: React.FC = () => {
           />
         </div>
 
-        <div data-enquiry-filter-controls className="flex min-w-0 items-center gap-2">
+        <div data-enquiry-filter-controls className="flex shrink-0 items-center gap-2">
           {/* Universal Sort Selector */}
           <div className="flex min-w-0 items-center gap-1.5 rounded-xl border border-slate-300 px-2 py-1.5">
             <ArrowUpDown className="w-3.5 h-3.5 text-amber-700 shrink-0" />

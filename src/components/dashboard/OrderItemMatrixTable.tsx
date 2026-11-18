@@ -29,7 +29,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
   isAllocated,
   title,
   showTitleHeader = true,
-  maxHeightClass = 'max-h-72',
+  maxHeightClass = '',
   headerAction,
   hideMatrixTitle = false,
   showTitleText = true,
@@ -78,7 +78,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
   return (
     <div className="space-y-1 w-full">
       {showTitleHeader && (
-        <div className="flex items-center justify-between gap-2 px-2 sm:px-2.5 py-1 bg-slate-100/90 rounded-xl border border-slate-200/80 mb-1">
+        <div data-theme-surface-level="3" className="flex items-center justify-between gap-2 px-2 sm:px-2.5 py-1 bg-slate-100/90 rounded-xl border border-slate-200/80 mb-1">
           {shouldShowTitleText ? (
             <div className="min-w-0 flex-1 flex flex-col mr-2">
               <span className="text-[11px] sm:text-xs md:text-sm font-black uppercase tracking-wide text-slate-900 leading-tight truncate">
@@ -95,11 +95,11 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
           )}
           <div className="flex items-center gap-2 shrink-0 ml-auto">
             {shouldShowTitleText && headerAction}
-            <div data-theme-metric="billed" className="flex flex-col items-end justify-center px-2 sm:px-2.5 md:px-3 py-0.5 sm:py-1 rounded-lg border text-right shrink-0">
-              <span className="text-[8px] sm:text-[9px] md:text-[10px] uppercase font-bold tracking-wider leading-none mb-0.5">
+            <div data-theme-metric="billed" data-theme-foreground="fixed" className="flex flex-col items-end justify-center px-2 sm:px-2.5 md:px-3 py-0.5 sm:py-1 rounded-lg border text-right shrink-0">
+              <span data-theme-foreground="fixed" className="text-[8px] sm:text-[9px] md:text-[10px] uppercase font-bold tracking-wider leading-none mb-0.5">
                 DELIVERABLE BILL QTY
               </span>
-              <span className="text-xs sm:text-sm md:text-base font-black font-mono leading-none">
+              <span data-theme-foreground="fixed" className="text-xs sm:text-sm md:text-base font-black font-mono leading-none">
                 {totalBill} Pcs Units
               </span>
             </div>
@@ -117,12 +117,12 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                 <th className="py-2 md:py-3.5 px-1.5 md:px-3 w-8 md:w-12 text-slate-950 font-black text-center">#</th>
                 <th className="py-2 md:py-3.5 px-2.5 md:px-4 min-w-[220px] md:min-w-[320px] text-slate-950 font-black">Universal Item Line Specification</th>
                 <th className="py-2 md:py-3.5 px-2 md:px-3 text-slate-950 font-black">Line / Type</th>
-                <th data-theme-metric="order" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-slate-950 font-black">Order Quantity</th>
-                {showQuotedPrice && <th data-theme-metric="orderPrice" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-indigo-950 font-black bg-indigo-100/70">Quoted Price</th>}
-                {showApprovedPrices && <><th data-theme-metric="pricing" className="px-3 text-right bg-indigo-100">Approved PI Rate{approvedPi ? ` · Rev ${approvedPi.revisionNumber}` : ''}</th><th data-theme-metric="pricing" className="px-3 text-right bg-indigo-100">Approved PI Amount / Qty</th></>}
-                <th data-theme-metric="physical" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-emerald-950 font-black bg-emerald-100/90">Ready Stock</th>
-                <th data-theme-metric="produced" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-blue-950 font-black bg-blue-100/90">Actual Produce Quantity</th>
-                <th data-theme-metric="billed" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-emerald-950 font-black bg-emerald-200/90 border-x border-emerald-300">Total Bill Quantity</th>
+                <th data-theme-metric="order" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-slate-950 font-black">Order Quantity</th>
+                {showQuotedPrice && <th data-theme-metric="orderPrice" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-indigo-950 font-black bg-indigo-100/70">Quoted Price</th>}
+                {showApprovedPrices && <><th data-theme-metric="pricing" data-theme-foreground="fixed" className="px-3 text-right bg-indigo-100">Approved PI Rate{approvedPi ? ` · Rev ${approvedPi.revisionNumber}` : ''}</th><th data-theme-metric="pricing" data-theme-foreground="fixed" className="px-3 text-right bg-indigo-100">Approved PI Amount / Qty</th></>}
+                <th data-theme-metric="physical" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-emerald-950 font-black bg-emerald-100/90">Ready Stock</th>
+                <th data-theme-metric="produced" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-blue-950 font-black bg-blue-100/90">Actual Produce Quantity</th>
+                <th data-theme-metric="billed" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right text-emerald-950 font-black bg-emerald-200/90 border-x border-emerald-300">Total Bill Quantity</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 font-medium">
@@ -160,11 +160,11 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                       </td>
                       <td className="py-2 md:py-3.5 px-2 md:px-3">
                         {!allocated ? (
-                          <span className="inline-block px-1.5 md:px-2.5 py-0.5 md:py-1 text-[10px] md:text-xs font-bold rounded-md bg-amber-50 text-amber-800 border border-amber-200">
+                          <span className="inline-block px-2 md:px-2.5 py-0.5 md:py-1 text-[10px] md:text-xs font-bold rounded-full bg-amber-50 text-amber-800 border border-amber-200">
                             Pending
                           </span>
                         ) : (
-                          <span data-order-supply-type={isHousing ? 'housing' : isSkd ? 'skd' : 'finish'} className={`order-supply-badge inline-block px-1.5 md:px-2.5 py-0.5 md:py-1 text-[10px] md:text-xs font-bold rounded-md ${
+                          <span data-order-supply-type={isHousing ? 'housing' : isSkd ? 'skd' : 'finish'} data-theme-foreground="fixed" className={`order-supply-badge inline-block px-2 py-px text-[9px] md:text-[10px] font-black uppercase rounded-full tracking-wide ${
                             isHousing
                               ? 'bg-purple-100 text-purple-900 border border-purple-300'
                               : isSkd
@@ -175,22 +175,22 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                           </span>
                         )}
                       </td>
-                      <td data-theme-metric="order" className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-bold md:font-black text-xs md:text-base text-slate-900">
-                        {isRej ? <span className="text-slate-400 line-through">{formatQuantityUnit(ordQty, it.unit, ' ')}</span> : formatQuantityUnit(ordQty, it.unit, ' ')}
+                      <td data-theme-metric="order" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-bold md:font-black text-xs md:text-base">
+                        {isRej ? <span className="line-through opacity-70">{formatQuantityUnit(ordQty, it.unit, ' ')}</span> : formatQuantityUnit(ordQty, it.unit, ' ')}
                       </td>
                       {showQuotedPrice && (
-                        <td data-theme-metric="orderPrice" className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-bold md:font-black text-xs md:text-base text-indigo-900 bg-indigo-50/50">
+                        <td data-theme-metric="orderPrice" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-bold md:font-black text-xs md:text-base bg-indigo-50/50">
                           {it.quotedPrice !== undefined && it.quotedPrice !== null && it.quotedPrice !== '' && Number.isFinite(Number(it.quotedPrice)) ? `₹${it.quotedPrice}` : '—'}
                         </td>
                       )}
-                      {showApprovedPrices && (() => { const price = getApprovedPiLinePrice(approvedPi, it); return <><td data-theme-metric="pricing" className="px-3 text-right bg-indigo-50">{price ? `₹${price.unitPrice}` : 'Not recorded / changed item'}</td><td data-theme-metric="pricing" className="px-3 text-right bg-indigo-50">{price ? `₹${price.amount} / ${price.quantity}` : '—'}</td></>; })()}
-                      <td data-theme-metric="physical" className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-bold md:font-black text-xs md:text-base text-emerald-900 bg-emerald-50/40">
+                      {showApprovedPrices && (() => { const price = getApprovedPiLinePrice(approvedPi, it); return <><td data-theme-metric="pricing" data-theme-foreground="fixed" className="px-3 text-right bg-indigo-50">{price ? `₹${price.unitPrice}` : 'Not recorded / changed item'}</td><td data-theme-metric="pricing" data-theme-foreground="fixed" className="px-3 text-right bg-indigo-50">{price ? `₹${price.amount} / ${price.quantity}` : '—'}</td></>; })()}
+                      <td data-theme-metric="physical" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-bold md:font-black text-xs md:text-base bg-emerald-50/40">
                         {isRej ? '0 pcs' : `${readyQty} pcs`}
                       </td>
-                      <td data-theme-metric="produced" className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-bold md:font-black text-xs md:text-base text-blue-900 bg-blue-50/40">
+                      <td data-theme-metric="produced" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-bold md:font-black text-xs md:text-base bg-blue-50/40">
                         {isRej ? '0 pcs' : `${issuedQty} pcs`}
                       </td>
-                      <td data-theme-metric="billed" className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-black text-xs md:text-base text-emerald-950 bg-emerald-100/60 border-x border-emerald-200">
+                      <td data-theme-metric="billed" data-theme-foreground="fixed" className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-black text-xs md:text-base bg-emerald-100/60 border-x border-emerald-200">
                         {isRej ? (
                           <span className="no-underline px-1.5 py-0.5 rounded text-[9px] md:text-xs font-black bg-rose-100 text-rose-700 border border-rose-200 uppercase">
                             REJECTED (0)
@@ -206,22 +206,22 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
             </tbody>
             {/* Last Row: Column-wise Totals Summary */}
             <tfoot>
-              <tr data-theme-order-total-row className="font-bold border-t-2 sticky bottom-0 z-10 shadow-2xs whitespace-nowrap">
-                <td data-theme-order-total-label colSpan={selection ? 4 : 3} className="py-2.5 md:py-4 px-2.5 md:px-4 uppercase tracking-wider text-[11px] md:text-sm font-black">
+              <tr data-theme-order-total-row data-theme-foreground="fixed" className="font-bold border-t-2 sticky bottom-0 z-10 shadow-2xs whitespace-nowrap">
+                <td data-theme-order-total-label data-theme-foreground="fixed" colSpan={selection ? 4 : 3} className="py-2.5 md:py-4 px-2.5 md:px-4 uppercase tracking-wider text-[11px] md:text-sm font-black">
                   Total Quantities Summary:
                 </td>
-                <td data-theme-metric="order" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base font-black">
+                <td data-theme-metric="order" data-theme-foreground="fixed" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base font-black">
                   {totalOrd} pcs
                 </td>
-                {showQuotedPrice && <td data-theme-metric="orderPrice" className="py-2.5 md:py-4 px-2 md:px-3 text-right text-[9px] md:text-xs font-semibold text-indigo-800 bg-indigo-50/50">Reference only</td>}
-                {showApprovedPrices && <td colSpan={2} className="px-3 text-right text-xs">Verified PI snapshot; excludes unrecorded charges</td>}
-                <td data-theme-metric="physical" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base font-black">
+                {showQuotedPrice && <td data-theme-metric="orderPrice" data-theme-foreground="fixed" className="py-2.5 md:py-4 px-2 md:px-3 text-right text-[9px] md:text-xs font-semibold text-indigo-800 bg-indigo-50/50">Reference only</td>}
+                {showApprovedPrices && <td colSpan={2} data-theme-foreground="fixed" className="px-3 text-right text-xs">Verified PI snapshot; excludes unrecorded charges</td>}
+                <td data-theme-metric="physical" data-theme-foreground="fixed" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base font-black">
                   {totalReady} pcs
                 </td>
-                <td data-theme-metric="produced" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base font-black">
+                <td data-theme-metric="produced" data-theme-foreground="fixed" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base font-black">
                   {totalIssued} pcs
                 </td>
-                <td data-theme-metric="billed" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-sm md:text-lg font-black border-x-2">
+                <td data-theme-metric="billed" data-theme-foreground="fixed" className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-sm md:text-lg font-black border-x-2">
                   {totalBill} pcs
                 </td>
               </tr>
