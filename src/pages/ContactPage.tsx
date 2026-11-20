@@ -113,7 +113,7 @@ export const ContactPage: React.FC = () => {
               id="contact-call-btn"
             >
               <span className="flex items-center gap-2">
-                <Phone className="w-4 h-4 text-[var(--theme-accent)]" />
+                <Phone className="w-4 h-4 text-current" />
                 <span>Office: {settings.phone}</span>
               </span>
               <span className="text-[var(--theme-button-secondary-text)] opacity-70 text-xs">Call Now →</span>

@@ -896,7 +896,7 @@ export function generateEnterpriseInquiryId(db: ExtendedDatabase, now = new Date
 
   db.inquiryCounters[currentYear] += 1;
   const seq = String(db.inquiryCounters[currentYear]).padStart(3, '0');
-  return `INQ${hh}${min}${dd}${mm}${yy}_${seq}`;
+  return `EN${hh}${min}${dd}${mm}${yy}_${seq}`;
 }
 
 export function logAudit(
@@ -6018,7 +6018,7 @@ identifier, password } = req.body;
       : '';
 
     const newEnquiry: EnquiryRecord = {
-      id: `custom-ord-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      id: generateEnterpriseInquiryId(db, now),
       date: dateStr,
       time: timeStr,
       createdAt: now.toISOString(),

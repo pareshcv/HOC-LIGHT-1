@@ -592,12 +592,12 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
         </div>
 
         {/* Tab Content Panels */}
-        <div data-theme-surface-level="2" className="bg-white rounded-b-xl shadow-sm border border-t-0 border-slate-200 p-6">
+        <div data-theme-surface-level="2" className="bg-white rounded-b-xl shadow-sm border border-t-0 border-slate-200 p-2.5 sm:p-6">
 
           {/* TAB 1: MY INQUIRIES */}
           {activeTab === 'inquiries' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
+            <div className="space-y-3 sm:space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="font-bold text-slate-900 text-base">Inquiries History</h3>
                   <p className="text-xs text-slate-500">
@@ -614,7 +614,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
               </div>
 
               {inquiries.length === 0 ? (
-                <div data-theme-surface-level="3" className="text-center py-12 bg-slate-50 rounded-xl border border-dashed border-slate-300">
+                <div data-theme-surface-level="3" className="w-full text-center px-3 py-8 sm:p-12 bg-slate-50 rounded-xl border border-dashed border-slate-300">
                   <MessageSquare className="w-10 h-10 text-slate-300 mx-auto mb-2" />
                   <p className="text-sm font-semibold text-slate-700">No inquiries placed yet</p>
                   <p className="text-xs text-slate-400 mt-1">
@@ -691,8 +691,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
 
           {/* TAB 2: MY ORDERS */}
           {activeTab === 'orders' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
+            <div className="space-y-3 sm:space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="font-bold text-slate-900 text-base">Order Requests History</h3>
                   <p className="text-xs text-slate-500">
@@ -753,7 +753,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
               )}
 
               {orders.length === 0 ? (
-                <div data-theme-surface-level="3" className="text-center py-12 bg-slate-50 rounded-xl border border-dashed border-slate-300">
+                <div data-theme-surface-level="3" className="w-full text-center px-3 py-8 sm:p-12 bg-slate-50 rounded-xl border border-dashed border-slate-300">
                   <ShoppingBag className="w-10 h-10 text-slate-300 mx-auto mb-2" />
                   <p className="text-sm font-semibold text-slate-700">No order requests placed yet</p>
                   <p className="text-xs text-slate-400 mt-1">
@@ -776,7 +776,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                     const biltyPhoto = ord.factoryPhotos?.find(p => p.stage === 'BILTY');
 
                     return (
-                      <div key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.masterOrderId || ord.id} className={`p-4 rounded-2xl border shadow-2xs space-y-3 relative overflow-hidden ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}>
+                      <div key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.masterOrderId || ord.id} className={`p-2.5 sm:p-4 rounded-2xl border shadow-2xs space-y-2.5 sm:space-y-3 relative overflow-hidden ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}>
                         {isOrderCancelled(ord) && <div className="absolute top-3 right-3 z-10 rotate-[-10deg] border-2 border-rose-600 bg-rose-50/95 px-2 py-1 rounded-lg text-[10px] font-black tracking-wider text-rose-800 pointer-events-none">CANCELLED</div>}
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                           <div className="flex items-center gap-2 flex-wrap">
@@ -798,7 +798,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                         </div>
 
                         {/* Items */}
-                        <div data-theme-surface-level="3" className="bg-slate-50 rounded-xl p-3 text-xs space-y-1.5 border border-slate-200">
+                        <div data-theme-surface-level="3" className="bg-slate-50 rounded-xl p-2 sm:p-3 text-xs space-y-1.5 border border-slate-200">
                           {ord.items.map((it, idx) => (
                             <div key={idx} className="flex justify-between text-slate-700">
                               <span className="flex items-center gap-1.5 flex-wrap">
@@ -851,7 +851,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                         )}
 
                         {/* Factory Manufacturing & Dispatch Pipeline */}
-                        <div data-theme-surface-level="3" className="bg-slate-50 p-3.5 rounded-xl border border-slate-200/90 space-y-3">
+                        <div data-theme-surface-level="3" className="bg-slate-50 p-2 sm:p-3.5 rounded-xl border border-slate-200/90 space-y-2.5 sm:space-y-3">
                           <div className="flex items-center justify-between text-xs">
                             <span className="font-bold text-slate-800 flex items-center gap-1.5">
                               <Package className="w-3.5 h-3.5 text-amber-600" />
@@ -901,7 +901,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                                       ? 'completed'
                                       : 'pending';
                                     return (
-                                      <div key={sIdx} className="relative flex flex-col items-center text-center px-0.5">
+                                      <div key={sIdx} className="relative flex flex-col items-center text-center min-w-0 px-0.5">
                                         {sIdx < stepLabels.length - 1 && (
                                           <div
                                             data-timeline-stage={lineState}
@@ -939,7 +939,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                                         <span
                                           data-timeline-stage={stageState}
                                           data-timeline-part="label"
-                                          className={`text-[10px] mt-1.5 font-bold whitespace-normal break-words leading-tight max-w-full ${
+                                          className={`text-[clamp(8.5px,2.35vw,11px)] mt-1.5 font-bold whitespace-nowrap tracking-tight leading-tight max-w-full ${
                                             stageState === 'cancelled'
                                               ? 'text-rose-700 line-through decoration-rose-600'
                                               : stageState === 'completed' || stageState === 'active'

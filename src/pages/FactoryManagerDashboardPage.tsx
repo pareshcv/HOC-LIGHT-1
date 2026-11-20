@@ -921,15 +921,17 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                   {/* Single Unified Header: Shop Title + Metadata / Status */}
                   <div className="pb-1.5 border-b border-slate-100 space-y-1">
                     {/* Primary Card Title: Shop Logo + Big Shop Name */}
-                    <ShopCardTitle
-                      shopName={order.customerShopName || order.shopName}
-                      shopLogoUrl={order.shopLogoUrl || (order as any).customerPhotoUrl}
-                      city={order.city || order.customerCity}
-                    />
+                    <div className={!isOrderCompleted && (uInfo.isEmergency || uInfo.isTodayUrgent || (uInfo.remainingDays ?? 4) <= 1) ? 'pr-32 sm:pr-44' : ''}>
+                      <ShopCardTitle
+                        shopName={order.customerShopName || order.shopName}
+                        shopLogoUrl={order.shopLogoUrl || (order as any).customerPhotoUrl}
+                        city={order.city || order.customerCity}
+                      />
+                    </div>
 
                     {/* Order ID & Status Bar (Mobile + Desktop Responsive) */}
                     {/* Mobile View */}
-                    <div className="sm:hidden flex items-center justify-between gap-1.5 w-full pt-0.5">
+                    <div className={`sm:hidden flex items-center gap-x-2 gap-y-1 w-full pt-0.5 ${!isOrderCompleted && (uInfo.isEmergency || uInfo.isTodayUrgent || (uInfo.remainingDays ?? 4) <= 1) ? 'flex-wrap justify-start' : 'justify-between'}`}>
                       <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                         <button
                           type="button"
@@ -962,7 +964,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                           );
                         })()}
                       </div>
-                      <div className="text-right font-mono text-[10px] text-slate-500 shrink-0 leading-tight">
+                      <div className={`font-mono text-[10px] text-slate-500 shrink-0 leading-tight ${!isOrderCompleted && (uInfo.isEmergency || uInfo.isTodayUrgent || (uInfo.remainingDays ?? 4) <= 1) ? 'flex items-center gap-1.5 text-left' : 'text-right'}`}>
                         <span className="font-bold text-slate-700 block">{order.date}</span>
                         <span className="text-[9px] text-slate-400 block">{order.time}</span>
                       </div>
@@ -1063,9 +1065,10 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                                   setCancellingOrder(order);
                                   setCancellationReason('');
                                 }}
-                                className="w-full py-2.5 px-3 bg-white hover:bg-rose-50 active:scale-[0.99] text-rose-700 hover:text-rose-800 border border-rose-300 font-bold text-xs sm:text-sm rounded-xl shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 transition-all"
+                                data-theme-button="danger"
+                                className="w-full py-2.5 px-3 bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white border border-rose-700 font-bold text-xs sm:text-sm rounded-xl shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 transition-all"
                               >
-                                <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                                <XCircle className="w-4 h-4 text-white shrink-0" />
                                 <span>Reject Order</span>
                               </button>
                             </div>
@@ -1094,9 +1097,10 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                                     setCancellingOrder(order);
                                     setCancellationReason('');
                                   }}
-                                  className="w-full py-2 px-3 bg-white hover:bg-rose-50 active:scale-[0.99] text-rose-700 hover:text-rose-800 border border-rose-300 font-bold text-xs rounded-xl shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 transition-all"
+                                  data-theme-button="danger"
+                                  className="w-full py-2 px-3 bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white border border-rose-700 font-bold text-xs rounded-xl shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 transition-all"
                                 >
-                                  <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                                  <XCircle className="w-4 h-4 text-white shrink-0" />
                                   <span>Reject Order</span>
                                 </button>
                               </div>
@@ -1300,52 +1304,53 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
           <div data-theme-surface-level="2" className="w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border my-auto max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             {/* Modal Header */}
-            <div data-theme-navigation data-vista-order-title-bar="true" className="p-3.5 sm:p-4 flex items-center justify-between shrink-0 border-b">
-              <div className="min-w-0 pr-2">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="font-medium text-sm text-white">Full Order Details: <span data-vista-order-id="true">#{inspectingOrder.id}</span></h3>
-                  {inspectingOrder.factoryDivision && (
-                    <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full shadow-xs tracking-wider ${
-                      inspectingOrder.factoryDivision === 'RAW_MATERIAL' || inspectingOrder.orderSource === 'DIRECT_SKD'
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-red-600 text-white'
-                    }`}>
-                      {inspectingOrder.factoryDivision === 'RAW_MATERIAL' || inspectingOrder.orderSource === 'DIRECT_SKD' ? 'SKD Line' : 'Production Finish'}
-                    </span>
-                  )}
+            <div data-theme-navigation data-vista-order-title-bar="true" className="p-3.5 sm:p-4 flex flex-col gap-1.5 shrink-0 border-b">
+              <div className="flex items-center justify-between gap-2">
+                <h3 data-theme-foreground="navigation" className="font-bold text-sm sm:text-base text-white truncate">Full Order Details</h3>
+                <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setDirectPrintOrder(inspectingOrder)}
+                    className="px-2.5 sm:px-3 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[11px] sm:text-xs rounded-lg transition-all flex items-center gap-1 sm:gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap"
+                    title="Print packing slip"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-slate-950 shrink-0" />
+                    <span>Print Packing Slip</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      window.location.hash = `order-detail/${encodeURIComponent(String(inspectingOrder.id))}`;
+                    }}
+                    className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px] rounded-lg transition-all hidden sm:flex items-center gap-1 cursor-pointer border border-slate-700"
+                    title="Open full timeline history page"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    <span>Timeline Page</span>
+                  </button>
+                  <button 
+                    type="button"
+                    onClick={() => setInspectingOrder(null)} 
+                    data-theme-button="close"
+                    className="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+                    aria-label="Close"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
                 </div>
-                <p className="text-[11px] text-amber-400 font-mono mt-0.5 truncate">
-                  Client: {inspectingOrder.customerShopName || inspectingOrder.customerName} ({inspectingOrder.customerCity || 'Surat'})
-                </p>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setDirectPrintOrder(inspectingOrder)}
-                  className="px-3 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"
-                  title="Print packing slip"
-                >
-                  <Printer className="w-3.5 h-3.5 text-slate-950" />
-                  <span>Print Packing Slip</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    window.location.hash = `order-detail/${encodeURIComponent(String(inspectingOrder.id))}`;
-                  }}
-                  className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px] rounded-lg transition-all hidden sm:flex items-center gap-1 cursor-pointer border border-slate-700"
-                  title="Open full timeline history page"
-                >
-                  <ExternalLink className="w-3 h-3" />
-                  <span>Timeline Page</span>
-                </button>
-                <button 
-                  onClick={() => setInspectingOrder(null)} 
-                  className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
-                  aria-label="Close"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+              <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-mono">
+                <span data-vista-order-id="true" className="font-bold text-amber-400 shrink-0">#{inspectingOrder.id}</span>
+                {inspectingOrder.factoryDivision && (
+                  <span data-theme-foreground="fixed" className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full shadow-xs tracking-wider shrink-0 ${
+                    inspectingOrder.factoryDivision === 'RAW_MATERIAL' || inspectingOrder.orderSource === 'DIRECT_SKD'
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-red-600 text-white'
+                  }`}>
+                    {inspectingOrder.factoryDivision === 'RAW_MATERIAL' || inspectingOrder.orderSource === 'DIRECT_SKD' ? 'SKD Line' : 'Production Finish'}
+                  </span>
+                )}
+                <span className="truncate">• {inspectingOrder.customerShopName || inspectingOrder.customerName} ({inspectingOrder.customerCity || 'Surat'})</span>
               </div>
             </div>
 
@@ -1484,6 +1489,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
               <button
                 type="button"
                 onClick={() => setInspectingOrder(null)}
+                data-theme-button="secondary"
                 className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl cursor-pointer"
               >
                 Close
@@ -1534,14 +1540,17 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
       {/* MODAL 3: Factory Head Cancellation / Rejection Request Modal */}
       {cancellingOrder && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white w-full max-w-lg my-auto max-h-[calc(100dvh-4.5rem)] sm:max-h-[calc(100dvh-1.5rem)] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
-            <div data-theme-navigation className="p-3.5 sm:p-4 flex items-center justify-between border-b shrink-0">
-              <div className="flex items-center gap-2">
-                <XCircle className="w-5 h-5 text-rose-500" />
-                <h3 className="font-bold text-sm">Cancel / Reject Order #{cancellingOrder.masterOrderId || cancellingOrder.id}</h3>
+        <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
+          <div data-theme-surface-level="2" className="bg-white w-full max-w-lg my-auto max-h-[calc(100dvh-4.5rem)] sm:max-h-[calc(100dvh-1.5rem)] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+            <div data-theme-navigation className="p-3.5 sm:p-4 flex items-start justify-between gap-2 border-b shrink-0">
+              <div className="flex items-start gap-2 min-w-0 flex-1">
+                <XCircle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <h3 data-theme-foreground="navigation" className="font-bold text-sm truncate">Cancel / Reject Order</h3>
+                  <p className="text-[11px] font-mono truncate">Order #{cancellingOrder.masterOrderId || cancellingOrder.id}</p>
+                </div>
               </div>
-              <button onClick={() => setCancellingOrder(null)} className="text-slate-400 hover:text-white p-1 cursor-pointer">
+              <button type="button" onClick={() => setCancellingOrder(null)} data-theme-button="close" aria-label="Close Cancel Order modal" className="text-slate-400 hover:text-white p-1.5 cursor-pointer shrink-0">
                 <X className="w-5 h-5" />
               </button>
             </div>

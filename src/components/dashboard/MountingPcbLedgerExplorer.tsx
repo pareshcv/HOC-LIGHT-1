@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { X } from 'lucide-react';
 import {
   MountingPcbParty,
   MountingPcbSmdItem,
@@ -353,13 +354,13 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
   const renderIssueVoucherRows = (kind: 'BARE_ISSUED' | 'SMD_ISSUED') => {
     const rows = issueVoucherGroups(kind).slice(0, 5);
     if (!rows.length) return <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">No issue vouchers are recorded.</p>;
-    return <div className="overflow-x-auto"><table data-theme-surface-level="2" className="pcb-ledger-table w-full min-w-[560px] text-left text-sm">
-      <thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Voucher</th><th className="py-2 pr-3">Model</th><th className="py-2 text-right">Quantity</th></tr></thead>
+    return <div data-scroll-container="true" className="overflow-x-auto rounded-xl border border-slate-200"><table data-theme-surface-level="2" className="pcb-ledger-table w-full min-w-[560px] text-left text-sm">
+      <thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2.5 px-3">Date</th><th className="py-2.5 px-3">Voucher</th><th className="py-2.5 px-3">Model</th><th className="py-2.5 px-3 text-right">Quantity</th></tr></thead>
       <tbody>{rows.map(group => {
         const issueLines = group.lines.filter(tx => tx.type === (kind === 'BARE_ISSUED' ? 'BARE_ISSUE' : 'SMD_ISSUE'));
         return <tr key={group.voucherId} className="border-b last:border-0">
           <td className="py-2 pr-3 whitespace-nowrap">{formatLedgerDate(group.date)}</td>
-          <td className="py-2 pr-3"><button type="button" onClick={() => openAll(kind === 'BARE_ISSUED' ? 'BARE_ISSUE' : 'SMD_ISSUE', group.voucherId)} className="font-semibold text-indigo-700 underline underline-offset-2">{group.voucherNo}</button></td>
+          <td className="py-2 pr-3"><button type="button" data-theme-inline-link="true" onClick={() => openAll(kind === 'BARE_ISSUED' ? 'BARE_ISSUE' : 'SMD_ISSUE', group.voucherId)} className="font-semibold text-indigo-700 underline underline-offset-2">{group.voucherNo}</button></td>
           <td className="py-2 pr-3">{issueLines.map(tx => renderModelName(tx)).filter((name, index, all) => all.indexOf(name) === index).join(', ')}</td>
           <td className="py-2 text-right font-black">{issueLines.reduce((sum, tx) => sum + Number(tx.quantity || 0), 0).toLocaleString('en-IN')} pcs</td>
         </tr>;
@@ -377,25 +378,64 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
       <span>{filteredVouchers.length} voucher(s) loaded of {historyTotal} matching</span>
-      {(dateFilter || pcbFilter || assemblyFilter || fixedMovement || partyScopeId) && <button type="button" onClick={() => { setSearchText(''); setDateFilter(''); setPcbFilter(''); setAssemblyFilter(''); setPartyScopeId(parties.length === 1 ? parties[0].id : ''); setFixedMovement(null); setSelectedVoucherId(''); }} className="font-bold text-indigo-700 underline">Clear filters</button>}
+      {(dateFilter || pcbFilter || assemblyFilter || fixedMovement || partyScopeId) && <button type="button" data-theme-inline-link="true" onClick={() => { setSearchText(''); setDateFilter(''); setPcbFilter(''); setAssemblyFilter(''); setPartyScopeId(parties.length === 1 ? parties[0].id : ''); setFixedMovement(null); setSelectedVoucherId(''); }} className="font-bold text-indigo-700 underline">Clear filters</button>}
     </div>
-    {!filteredVouchers.length ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">No voucher entries match these filters.</p> : <div className="max-h-[56vh] overflow-auto rounded-lg border border-slate-200">
+    {!filteredVouchers.length ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">No voucher entries match these filters.</p> : <div data-scroll-container="true" className="max-h-[56vh] overflow-auto rounded-xl border border-slate-200">
       <table data-theme-surface-level="2" className="pcb-ledger-table w-full min-w-[650px] text-left text-sm">
-        <thead className="sticky top-0 bg-slate-50"><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2 px-2">Date</th><th className="py-2 px-2">Voucher</th><th className="py-2 px-2">Party</th><th className="py-2 px-2">Movement</th><th className="py-2 px-2 text-right">PCB qty</th><th className="py-2 px-2 text-right">SMD qty</th></tr></thead>
+        <thead className="sticky top-0 bg-slate-50"><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2.5 px-2.5">Date</th><th className="py-2.5 px-2.5">Voucher</th><th className="py-2.5 px-2.5">Party</th><th className="py-2.5 px-2.5">Movement</th><th className="py-2.5 px-2.5 text-right">PCB qty</th><th className="py-2.5 px-2.5 text-right">SMD qty</th></tr></thead>
         <tbody>{filteredVouchers.map(group => {
           const quantities = voucherQuantities(group.lines);
           const hasIssue = group.lines.some(tx => tx.type === 'BARE_ISSUE' || tx.type === 'SMD_ISSUE');
           const expanded = selectedVoucherId === group.voucherId;
           return <React.Fragment key={group.voucherId}>
             <tr className="border-b">
-              <td className="py-2 px-2 whitespace-nowrap">{formatLedgerDate(group.date)}</td>
-              <td className="py-2 px-2"><button type="button" onClick={() => setSelectedVoucherId(expanded ? '' : group.voucherId)} className="font-semibold text-indigo-700 underline underline-offset-2">{group.voucherNo}</button></td>
-              <td className="py-2 px-2">{partyNames.get(group.partyId) || 'Party'}</td>
-              <td className="py-2 px-2">{hasIssue ? 'Issue' : 'Return / usage'}</td>
-              <td className="py-2 px-2 text-right">{quantities.pcb.toLocaleString('en-IN')}</td>
-              <td className="py-2 px-2 text-right">{quantities.smd.toLocaleString('en-IN')}</td>
+              <td className="py-2 px-2.5 whitespace-nowrap">{formatLedgerDate(group.date)}</td>
+              <td className="py-2 px-2.5"><button type="button" data-theme-inline-link="true" onClick={() => setSelectedVoucherId(expanded ? '' : group.voucherId)} className="font-semibold text-indigo-700 underline underline-offset-2">{group.voucherNo}</button></td>
+              <td className="py-2 px-2.5">{partyNames.get(group.partyId) || 'Party'}</td>
+              <td className="py-2 px-2.5">{hasIssue ? 'Issue' : 'Return / usage'}</td>
+              <td className="py-2 px-2.5 text-right">{quantities.pcb.toLocaleString('en-IN')}</td>
+              <td className="py-2 px-2.5 text-right">{quantities.smd.toLocaleString('en-IN')}</td>
             </tr>
-            {expanded && <tr className="border-b bg-slate-50"><td colSpan={6} className="p-2"><div className="space-y-2">{group.lines.map(tx => <div key={tx.id} className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs"><span>{movementText(tx.type)} · {renderModelName(tx)}</span><span className="font-bold">{Number(tx.quantity).toLocaleString('en-IN')} pcs</span>{tx.type === 'FINISHED_RETURN' && <span className="basis-full pl-2 text-slate-600">Automatic Bare PCB used: {bareNames.get(tx.bareItemId) || tx.bareItemId} · {Number(tx.quantity).toLocaleString('en-IN')} pcs</span>}</div>)}<div className="grid grid-cols-2 gap-2 border-t pt-2 text-xs font-bold text-slate-700"><span>Total PCB: {quantities.pcb.toLocaleString('en-IN')} pcs</span><span>Total SMD: {quantities.smd.toLocaleString('en-IN')} pcs</span></div>{group.notes && <p className="border-t pt-2 text-xs text-slate-600">Notes: {group.notes}</p>}<p className="border-t pt-2 text-[11px] text-slate-500">Created by {group.lines[0]?.createdByName || '—'} · {group.lines[0]?.createdAt ? new Date(group.lines[0].createdAt).toLocaleString('en-IN') : formatLedgerDate(group.date)}</p></div></td></tr>}
+            {expanded && (
+              <tr className="border-b bg-slate-50/90" data-pcb-voucher-expanded="true">
+                <td colSpan={6} className="p-2.5 sm:p-3">
+                  <div data-theme-surface-level="3" className="rounded-xl border border-slate-200/90 p-2.5 sm:p-3 space-y-2.5">
+                    <div data-scroll-container="true" className="overflow-x-auto rounded-lg border border-slate-200/90">
+                      <table className="pcb-ledger-table pcb-voucher-detail-table w-full min-w-[540px] text-left text-xs border-collapse">
+                        <thead>
+                          <tr className="border-b text-[11px] uppercase tracking-wide">
+                            <th className="py-2 px-2.5 whitespace-nowrap">Type</th>
+                            <th className="py-2 px-2.5">Model / Item</th>
+                            <th className="py-2 px-2.5 text-right whitespace-nowrap">Qty</th>
+                            <th className="py-2 px-2.5">Auto Bare PCB Used</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200/70">
+                          {group.lines.map(tx => (
+                            <tr key={tx.id}>
+                              <td className="py-2 px-2.5 font-semibold whitespace-nowrap">{movementText(tx.type)}</td>
+                              <td className="py-2 px-2.5 font-medium">{renderModelName(tx)}</td>
+                              <td className="py-2 px-2.5 text-right font-black whitespace-nowrap">{Number(tx.quantity).toLocaleString('en-IN')} pcs</td>
+                              <td className="py-2 px-2.5">
+                                {tx.type === 'FINISHED_RETURN'
+                                  ? `${bareNames.get(tx.bareItemId) || tx.bareItemId} (${Number(tx.quantity).toLocaleString('en-IN')} pcs)`
+                                  : '—'}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-slate-200/80 pt-2 text-xs font-bold">
+                      <span>Total PCB: {quantities.pcb.toLocaleString('en-IN')} pcs</span>
+                      <span>Total SMD: {quantities.smd.toLocaleString('en-IN')} pcs</span>
+                    </div>
+                    {group.notes && <p className="border-t border-slate-200/80 pt-2 text-xs opacity-85">Notes: {group.notes}</p>}
+                    <p className="border-t border-slate-200/80 pt-2 text-[11px] opacity-75">Created by {group.lines[0]?.createdByName || '—'} · {group.lines[0]?.createdAt ? new Date(group.lines[0].createdAt).toLocaleString('en-IN') : formatLedgerDate(group.date)}</p>
+                  </div>
+                </td>
+              </tr>
+            )}
           </React.Fragment>;
         })}</tbody>
       </table>
@@ -409,22 +449,22 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
           : assemblyStats.map(row => ({ id: row.id, name: row.name, issued: 0, used: 0, returned: row.returned, pending: 0 }));
     if (selectedModel) {
       return <div className="space-y-3">
-        <button type="button" onClick={() => setSelectedModel(null)} className="rounded-lg border px-3 py-1.5 text-xs font-bold text-indigo-700">← Back to model list</button>
+        <button type="button" data-theme-inline-link="true" onClick={() => setSelectedModel(null)} className="rounded-lg border px-3 py-1.5 text-xs font-bold text-indigo-700">← Back to model list</button>
         <div className="rounded-lg bg-slate-50 p-3"><div className="text-xs font-bold uppercase text-slate-500">{selectedModel.kind === 'BARE' ? 'Bare PCB model' : selectedModel.kind === 'SMD' ? 'SMD model' : 'Assembly / Finish PCB model'}</div><h3 className="mt-1 break-words text-base font-black text-slate-900">{selectedModel.name}</h3>
           {selectedModel.kind === 'BARE' && <p className="mt-1 text-xs text-slate-600">Issued {bareStats.find(row => row.id === selectedModel.id)?.issued.toLocaleString('en-IN') || '0'} · Used in accepted Finish PCB {bareStats.find(row => row.id === selectedModel.id)?.used.toLocaleString('en-IN') || '0'} · Returned {bareStats.find(row => row.id === selectedModel.id)?.returned.toLocaleString('en-IN') || '0'} · Pending {bareStats.find(row => row.id === selectedModel.id)?.pending.toLocaleString('en-IN') || '0'} pcs</p>}
           {selectedModel.kind === 'SMD' && <p className="mt-1 text-xs text-slate-600">Issued {smdStats.find(row => row.id === selectedModel.id)?.issued.toLocaleString('en-IN') || '0'} · Used in accepted Finish PCB {smdStats.find(row => row.id === selectedModel.id)?.used.toLocaleString('en-IN') || '0'} · Returned {smdStats.find(row => row.id === selectedModel.id)?.returned.toLocaleString('en-IN') || '0'} · Pending {smdStats.find(row => row.id === selectedModel.id)?.pending.toLocaleString('en-IN') || '0'} pcs</p>}
           {selectedModel.kind === 'ASSEMBLY' && <p className="mt-1 text-xs text-slate-600">Accepted returns: {assemblyStats.find(row => row.id === selectedModel.id)?.returned.toLocaleString('en-IN') || '0'} pcs</p>}
         </div>
-        {!statementRows.length ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">No statement entries are recorded for this model.</p> : <div className="max-h-[52vh] overflow-auto rounded-lg border border-slate-200"><table data-theme-surface-level="2" className="pcb-ledger-table w-full min-w-[640px] text-left text-sm">
-          <thead className="sticky top-0 bg-slate-50"><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2 px-2">Date</th><th className="py-2 px-2">Voucher</th><th className="py-2 px-2">Party</th><th className="py-2 px-2">Movement</th>{selectedModel.kind === 'ASSEMBLY' ? <><th className="py-2 px-2 text-right">Received</th><th className="py-2 px-2 text-right">Cumulative received</th></> : <><th className="py-2 px-2 text-right">Issued</th><th className="py-2 px-2 text-right">Used</th><th className="py-2 px-2 text-right">Returned</th><th className="py-2 px-2 text-right">Pending balance</th></>}</tr></thead>
-          <tbody>{statementRows.map(({ tx, issued, used, returned, balance, movement }) => <tr key={tx.id} className="border-b last:border-0"><td className="py-2 px-2 whitespace-nowrap">{formatLedgerDate(tx.date)}</td><td className="py-2 px-2">{tx.voucherNo}</td><td className="py-2 px-2">{partyNames.get(tx.partyId) || 'Party'}</td><td className="py-2 px-2">{movement}</td>{selectedModel.kind === 'ASSEMBLY' ? <><td className="py-2 px-2 text-right">{returned.toLocaleString('en-IN')}</td><td className="py-2 px-2 text-right font-bold">{balance.toLocaleString('en-IN')}</td></> : <><td className="py-2 px-2 text-right">{issued ? issued.toLocaleString('en-IN') : '—'}</td><td className="py-2 px-2 text-right">{used ? used.toLocaleString('en-IN') : '—'}</td><td className="py-2 px-2 text-right">{returned ? returned.toLocaleString('en-IN') : '—'}</td><td className="py-2 px-2 text-right font-bold">{balance.toLocaleString('en-IN')}</td></>}</tr>)}</tbody>
+        {!statementRows.length ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">No statement entries are recorded for this model.</p> : <div data-scroll-container="true" className="max-h-[52vh] overflow-auto rounded-xl border border-slate-200"><table data-theme-surface-level="2" className="pcb-ledger-table w-full min-w-[640px] text-left text-sm">
+          <thead className="sticky top-0 bg-slate-50"><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2.5 px-2.5">Date</th><th className="py-2.5 px-2.5">Voucher</th><th className="py-2.5 px-2.5">Party</th><th className="py-2.5 px-2.5">Movement</th>{selectedModel.kind === 'ASSEMBLY' ? <><th className="py-2.5 px-2.5 text-right">Received</th><th className="py-2.5 px-2.5 text-right">Cumulative received</th></> : <><th className="py-2.5 px-2.5 text-right">Issued</th><th className="py-2.5 px-2.5 text-right">Used</th><th className="py-2.5 px-2.5 text-right">Returned</th><th className="py-2.5 px-2.5 text-right">Pending balance</th></>}</tr></thead>
+          <tbody>{statementRows.map(({ tx, issued, used, returned, balance, movement }) => <tr key={tx.id} className="border-b last:border-0"><td className="py-2 px-2.5 whitespace-nowrap">{formatLedgerDate(tx.date)}</td><td className="py-2 px-2.5">{tx.voucherNo}</td><td className="py-2 px-2.5">{partyNames.get(tx.partyId) || 'Party'}</td><td className="py-2 px-2.5">{movement}</td>{selectedModel.kind === 'ASSEMBLY' ? <><td className="py-2 px-2.5 text-right">{returned.toLocaleString('en-IN')}</td><td className="py-2 px-2.5 text-right font-bold">{balance.toLocaleString('en-IN')}</td></> : <><td className="py-2 px-2.5 text-right">{issued ? issued.toLocaleString('en-IN') : '—'}</td><td className="py-2 px-2.5 text-right">{used ? used.toLocaleString('en-IN') : '—'}</td><td className="py-2 px-2.5 text-right">{returned ? returned.toLocaleString('en-IN') : '—'}</td><td className="py-2 px-2.5 text-right font-bold">{balance.toLocaleString('en-IN')}</td></>}</tr>)}</tbody>
         </table></div>}
       </div>;
     }
 
-    return !rows.length ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">No model movement entries are recorded yet.</p> : <div className="max-h-[58vh] overflow-auto rounded-lg border border-slate-200"><table data-theme-surface-level="2" className="pcb-ledger-table w-full min-w-[620px] text-left text-sm">
-      <thead className="sticky top-0 bg-slate-50"><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2 px-2">Model</th>{activeView === 'ASSEMBLY_STATS' ? <th className="py-2 px-2 text-right">Accepted returns</th> : <><th className="py-2 px-2 text-right">Issued</th><th className="py-2 px-2 text-right">Used</th><th className="py-2 px-2 text-right">Returned</th><th className="py-2 px-2 text-right">Pending</th></>}</tr></thead>
-      <tbody>{rows.map(row => <tr key={row.id} className="border-b last:border-0"><td className="py-2 px-2"><button type="button" onClick={() => setSelectedModel({ kind: activeView === 'BARE_STATS' || activeView === 'BARE_PENDING' ? 'BARE' : activeView === 'SMD_STATS' || activeView === 'SMD_PENDING' ? 'SMD' : 'ASSEMBLY', id: row.id, name: row.name })} className="font-semibold text-indigo-700 underline underline-offset-2">{row.name}</button></td>{activeView === 'ASSEMBLY_STATS' ? <td className="py-2 px-2 text-right">{row.returned.toLocaleString('en-IN')}</td> : <><td className="py-2 px-2 text-right">{row.issued.toLocaleString('en-IN')}</td><td className="py-2 px-2 text-right">{row.used.toLocaleString('en-IN')}</td><td className="py-2 px-2 text-right">{row.returned.toLocaleString('en-IN')}</td><td className="py-2 px-2 text-right font-black">{row.pending.toLocaleString('en-IN')} pcs</td></>}</tr>)}</tbody>
+    return !rows.length ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">No model movement entries are recorded yet.</p> : <div data-scroll-container="true" className="max-h-[58vh] overflow-auto rounded-xl border border-slate-200"><table data-theme-surface-level="2" className="pcb-ledger-table w-full min-w-[620px] text-left text-sm">
+      <thead className="sticky top-0 bg-slate-50"><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2.5 px-2.5">Model</th>{activeView === 'ASSEMBLY_STATS' ? <th className="py-2.5 px-2.5 text-right">Accepted returns</th> : <><th className="py-2.5 px-2.5 text-right">Issued</th><th className="py-2.5 px-2.5 text-right">Used</th><th className="py-2.5 px-2.5 text-right">Returned</th><th className="py-2.5 px-2.5 text-right">Pending</th></>}</tr></thead>
+      <tbody>{rows.map(row => <tr key={row.id} className="border-b last:border-0"><td className="py-2 px-2.5"><button type="button" data-theme-inline-link="true" onClick={() => setSelectedModel({ kind: activeView === 'BARE_STATS' || activeView === 'BARE_PENDING' ? 'BARE' : activeView === 'SMD_STATS' || activeView === 'SMD_PENDING' ? 'SMD' : 'ASSEMBLY', id: row.id, name: row.name })} className="font-semibold text-indigo-700 underline underline-offset-2">{row.name}</button></td>{activeView === 'ASSEMBLY_STATS' ? <td className="py-2 px-2.5 text-right">{row.returned.toLocaleString('en-IN')}</td> : <><td className="py-2 px-2.5 text-right">{row.issued.toLocaleString('en-IN')}</td><td className="py-2 px-2.5 text-right">{row.used.toLocaleString('en-IN')}</td><td className="py-2 px-2.5 text-right">{row.returned.toLocaleString('en-IN')}</td><td className="py-2 px-2.5 text-right font-black">{row.pending.toLocaleString('en-IN')} pcs</td></>}</tr>)}</tbody>
     </table></div>;
   };
 
@@ -438,28 +478,46 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
 
     {showRecentHistory && <section className="rounded-2xl bg-white p-4 shadow-sm sm:p-5">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-black">PCB & SMD movement history</h2><p className="text-sm text-slate-500">Latest five vouchers. Select a voucher number to open its full history details.</p></div><button type="button" onClick={() => openAll()} className="shrink-0 rounded-lg bg-indigo-700 px-3 py-2 text-sm font-bold text-white">View All</button></div>
-      {!movementVouchers.length ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">No PCB or SMD movement records are available yet.</p> : <div className="overflow-x-auto"><table data-theme-surface-level="2" className="pcb-ledger-table w-full min-w-[560px] text-left text-sm">
-        <thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Voucher</th><th className="py-2 pr-3">Party</th><th className="py-2 text-right">PCB qty</th><th className="py-2 text-right">SMD qty</th></tr></thead>
-        <tbody>{movementVouchers.slice(0, 5).map(group => { const quantities = voucherQuantities(group.lines); return <tr key={group.voucherId} className="border-b last:border-0"><td className="py-2 pr-3 whitespace-nowrap">{formatLedgerDate(group.date)}</td><td className="py-2 pr-3"><button type="button" onClick={() => openAll(null, group.voucherId)} className="font-semibold text-indigo-700 underline underline-offset-2">{group.voucherNo}</button></td><td className="py-2 pr-3">{partyNames.get(group.partyId) || 'Party'}</td><td className="py-2 text-right">{quantities.pcb.toLocaleString('en-IN')}</td><td className="py-2 text-right">{quantities.smd.toLocaleString('en-IN')}</td></tr>; })}</tbody>
+      {!movementVouchers.length ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">No PCB or SMD movement records are available yet.</p> : <div data-scroll-container="true" className="overflow-x-auto rounded-xl border border-slate-200"><table data-theme-surface-level="2" className="pcb-ledger-table w-full min-w-[420px] sm:min-w-[560px] text-left text-sm">
+        <thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2.5 px-3">Date</th><th className="py-2.5 px-3">Voucher</th><th className="py-2.5 px-3">Party</th><th className="py-2.5 px-3 text-right">PCB qty</th><th className="py-2.5 px-3 text-right">SMD qty</th></tr></thead>
+        <tbody>{movementVouchers.slice(0, 5).map(group => { const quantities = voucherQuantities(group.lines); return <tr key={group.voucherId} className="border-b last:border-0"><td className="py-2 px-3 whitespace-nowrap">{formatLedgerDate(group.date)}</td><td className="py-2 px-3"><button type="button" data-theme-inline-link="true" onClick={() => openAll(null, group.voucherId)} className="font-semibold text-indigo-700 underline underline-offset-2">{group.voucherNo}</button></td><td className="py-2 px-3">{partyNames.get(group.partyId) || 'Party'}</td><td className="py-2 px-3 text-right">{quantities.pcb.toLocaleString('en-IN')}</td><td className="py-2 px-3 text-right">{quantities.smd.toLocaleString('en-IN')}</td></tr>; })}</tbody>
       </table></div>}
     </section>}
 
     {!showSummaryCards && showStatisticsTriggers && <section className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => openAll()} className="rounded-lg border px-3 py-2 text-xs font-bold text-indigo-700">View all movement</button>
-        <button type="button" onClick={() => showStatsView('BARE_STATS')} className="rounded-lg border px-3 py-2 text-xs font-bold text-indigo-700">View PCB Statistics</button>
-        <button type="button" onClick={() => showStatsView('SMD_STATS')} className="rounded-lg border px-3 py-2 text-xs font-bold text-indigo-700">View SMD Statistics</button>
-        <button type="button" onClick={() => showStatsView('ASSEMBLY_STATS')} className="rounded-lg border px-3 py-2 text-xs font-bold text-indigo-700">View Assembly Statistics</button>
+        <button type="button" data-pcb-stat-trigger="true" onClick={() => openAll()} className="rounded-lg border px-3 py-2 text-xs font-bold text-indigo-700">View all movement</button>
+        <button type="button" data-pcb-stat-trigger="true" onClick={() => showStatsView('BARE_STATS')} className="rounded-lg border px-3 py-2 text-xs font-bold text-indigo-700">View PCB Statistics</button>
+        <button type="button" data-pcb-stat-trigger="true" onClick={() => showStatsView('SMD_STATS')} className="rounded-lg border px-3 py-2 text-xs font-bold text-indigo-700">View SMD Statistics</button>
+        <button type="button" data-pcb-stat-trigger="true" onClick={() => showStatsView('ASSEMBLY_STATS')} className="rounded-lg border px-3 py-2 text-xs font-bold text-indigo-700">View Assembly Statistics</button>
       </div>
     </section>}
 
-    {activeView && <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-3" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) closeView(); }}>
-      <section role="dialog" aria-modal="true" aria-labelledby="pcb-ledger-modal-title" data-theme-surface-level="2" className="my-auto max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:p-6">
-        <div data-pcb-ledger-modal-header="true" className="mb-4 flex items-start justify-between gap-3"><div><h2 id="pcb-ledger-modal-title" className="text-lg font-black text-slate-900">{selectedModel ? selectedModel.name : modalTitle}</h2><p className="text-sm text-slate-500">{selectedModel ? 'Complete model-wise voucher statement with running balance.' : activeView === 'ALL' ? 'Filter voucher history by date, month, PCB model, and Assembly model.' : activeView.endsWith('ISSUED') ? 'Most recent five issue vouchers; open View All for the complete filtered ledger.' : activeView === 'ASSEMBLY_STATS' ? 'Accepted Assembly / Finish PCB quantities by model.' : 'Model-wise issued, used, returned, and pending quantities.'}</p></div><button type="button" onClick={closeView} aria-label="Close history" className="shrink-0 rounded-lg border px-3 py-1.5 text-sm font-bold">Close</button></div>
-        {activeView === 'ALL' ? renderFullHistory() :
-          selectedModel !== null || activeView === 'BARE_STATS' || activeView === 'SMD_STATS' || activeView === 'ASSEMBLY_STATS' || activeView === 'BARE_PENDING' || activeView === 'SMD_PENDING' ? renderStatistics() :
-          activeView === 'BARE_ISSUED' || activeView === 'SMD_ISSUED' ? <div className="space-y-3"><div className="flex justify-end"><button type="button" onClick={() => openAll(activeView === 'BARE_ISSUED' ? 'BARE_ISSUE' : 'SMD_ISSUE')} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white">View All vouchers</button></div>{renderIssueVoucherRows(activeView)}</div> : null}
-        {historyHasMore && <div className="mt-3 flex justify-center"><button type="button" onClick={onLoadMore} disabled={loadingMore} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{loadingMore ? 'Loading…' : 'Load next 50 records'}</button></div>}
+    {activeView && <div data-theme-overlay="true" className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-2.5 sm:p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) closeView(); }}>
+      <section role="dialog" aria-modal="true" aria-labelledby="pcb-ledger-modal-title" data-theme-surface-level="2" className="my-auto flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white p-0 shadow-2xl">
+        <div data-theme-navigation data-pcb-ledger-modal-header="true" className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3 sm:px-5">
+          <h2 id="pcb-ledger-modal-title" className="min-w-0 truncate text-base sm:text-lg font-black">{selectedModel ? selectedModel.name : modalTitle}</h2>
+          <button type="button" data-theme-button="close" onClick={closeView} aria-label="Close history" title="Close" className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl cursor-pointer">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-3">
+          <p className="text-xs sm:text-sm text-slate-500">
+            {selectedModel
+              ? 'Complete model-wise voucher statement with running balance.'
+              : activeView === 'ALL'
+              ? 'Filter voucher history by date, month, PCB model, and Assembly model.'
+              : activeView.endsWith('ISSUED')
+              ? 'Most recent five issue vouchers; open View All for the complete filtered ledger.'
+              : activeView === 'ASSEMBLY_STATS'
+              ? 'Accepted Assembly / Finish PCB quantities by model.'
+              : 'Model-wise issued, used, returned, and pending quantities.'}
+          </p>
+          {activeView === 'ALL' ? renderFullHistory() :
+            selectedModel !== null || activeView === 'BARE_STATS' || activeView === 'SMD_STATS' || activeView === 'ASSEMBLY_STATS' || activeView === 'BARE_PENDING' || activeView === 'SMD_PENDING' ? renderStatistics() :
+            activeView === 'BARE_ISSUED' || activeView === 'SMD_ISSUED' ? <div className="space-y-3"><div className="flex justify-end"><button type="button" data-theme-button="primary" onClick={() => openAll(activeView === 'BARE_ISSUED' ? 'BARE_ISSUE' : 'SMD_ISSUE')} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white cursor-pointer">View All vouchers</button></div>{renderIssueVoucherRows(activeView)}</div> : null}
+          {historyHasMore && <div className="mt-3 flex justify-center"><button type="button" data-theme-button="primary" onClick={onLoadMore} disabled={loadingMore} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50 cursor-pointer">{loadingMore ? 'Loading…' : 'Load next 50 records'}</button></div>}
+        </div>
       </section>
     </div>}
   </div>;

@@ -146,7 +146,7 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
         onMouseLeave={handleMouseLeaveOrUp}
         onMouseUp={handleMouseLeaveOrUp}
         onMouseMove={handleMouseMove}
-        className={`${mobileFixed ? 'overflow-hidden sm:overflow-x-auto sm:pb-2 sm:scrollbar-thin sm:cursor-grab sm:active:cursor-grabbing' : 'overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-amber-300/80 cursor-grab active:cursor-grabbing'} select-none ${compactDesktop ? 'xl:overflow-x-hidden' : ''} ${desktopBadgeLayout ? 'lg:overflow-x-hidden' : ''}`}
+        className={`${mobileFixed ? 'overflow-hidden py-1 px-0.5 sm:overflow-x-auto sm:pb-2 sm:scrollbar-thin sm:cursor-grab sm:active:cursor-grabbing' : 'overflow-x-auto py-1 px-0.5 pb-2 scrollbar-thin scrollbar-thumb-amber-300/80 cursor-grab active:cursor-grabbing'} select-none ${compactDesktop ? 'xl:overflow-x-hidden' : ''} ${desktopBadgeLayout ? 'lg:overflow-x-hidden' : ''}`}
         style={{
           WebkitOverflowScrolling: 'touch',
           scrollBehavior: 'smooth'

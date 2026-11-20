@@ -2357,18 +2357,18 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-12 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
           <div data-theme-surface-level="2" className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[calc(100dvh-3.5rem)] sm:max-h-[92vh] flex flex-col">
             <div data-theme-navigation className="p-4 flex items-center justify-between border-b shrink-0">
-              <div className="flex items-center gap-2">
-                <FileText className="w-5 h-5 text-amber-400" />
-                <div>
-                  <h3 className="font-extrabold text-sm sm:text-base text-white">
+              <div className="flex items-center gap-2 min-w-0">
+                <FileText className="w-5 h-5 text-amber-400 shrink-0" />
+                <div className="min-w-0">
+                  <h3 data-theme-foreground="navigation" className="font-extrabold text-sm sm:text-base text-white truncate">
                     Estimate Proforma Invoice (PI) - Inquiry #{selectedInquiryForPi.id}
                   </h3>
-                  <p className="text-[10px] text-amber-400 font-mono">
+                  <p data-theme-foreground="navigation" className="text-[11px] text-amber-300 font-mono truncate opacity-95">
                     Client: {selectedInquiryForPi.customerShopName || selectedInquiryForPi.companyName || selectedInquiryForPi.customerName}
                   </p>
                 </div>
               </div>
-              <button onClick={() => setSelectedInquiryForPi(null)} data-theme-button="close" className="p-1.5 rounded-xl text-slate-400 hover:text-white cursor-pointer">
+              <button onClick={() => setSelectedInquiryForPi(null)} data-theme-button="close" className="p-1.5 rounded-xl text-slate-400 hover:text-white cursor-pointer shrink-0">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -2462,18 +2462,18 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-12 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
           <div data-theme-surface-level="2" className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[calc(100dvh-3.5rem)] sm:max-h-[92vh] flex flex-col">
             <div data-theme-navigation className="p-4 flex items-center justify-between border-b shrink-0">
-              <div className="flex items-center gap-2">
-                <Plus className="w-5 h-5 text-orange-400" />
-                <div>
-                  <h3 className="font-extrabold text-sm sm:text-base text-white">
+              <div className="flex items-center gap-2 min-w-0">
+                <Plus className="w-5 h-5 text-amber-400 shrink-0" />
+                <div className="min-w-0">
+                  <h3 data-theme-foreground="navigation" className="font-extrabold text-sm sm:text-base text-white truncate">
                     Proforma Invoice (PI) - Order #{selectedOrderForPi.masterOrderId || selectedOrderForPi.id}
                   </h3>
-                  <p className="text-[10px] text-orange-400 font-mono">
+                  <p data-theme-foreground="navigation" className="text-[11px] text-amber-300 font-mono truncate opacity-95">
                     Client: {selectedOrderForPi.customerShopName || selectedOrderForPi.shopName || selectedOrderForPi.customerName}
                   </p>
                 </div>
               </div>
-              <button onClick={() => setSelectedOrderForPi(null)} data-theme-button="close" className="p-1.5 rounded-xl text-slate-400 hover:text-white cursor-pointer">
+              <button onClick={() => setSelectedOrderForPi(null)} data-theme-button="close" className="p-1.5 rounded-xl text-slate-400 hover:text-white cursor-pointer shrink-0">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -2592,15 +2592,16 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
         };
 
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
+          <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
             <div data-theme-surface-level="2" className="bg-white w-full max-w-6xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
-              <div data-theme-surface-level="3" className="bg-slate-950 text-white p-3.5 sm:p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-blue-500/20 border border-blue-500/40 flex items-center justify-center text-blue-400 shrink-0">
+              <div data-theme-navigation className="bg-slate-950 text-white p-3.5 sm:p-5 flex items-start justify-between gap-2 border-b border-slate-800 shrink-0">
+                <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                  <div className="w-9 h-9 rounded-xl bg-blue-500/20 border border-blue-500/40 flex items-center justify-center text-blue-400 shrink-0 mt-0.5">
                     <DollarSign className="w-5 h-5" />
                   </div>
-                  <div>
-                    <h3 className="font-bold text-sm sm:text-base text-white">Commercial Tax Billing & Invoice Clearance</h3>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <h3 data-theme-foreground="navigation" className="font-bold text-sm sm:text-base text-white truncate">Billing &amp; Invoice</h3>
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <button
                         type="button"
                         onClick={() => {
@@ -2609,27 +2610,31 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                           setBillingSuccessMessage(`Order ID #${oid} copied to clipboard for Tally reference!`);
                           setTimeout(() => setBillingSuccessMessage(''), 3000);
                         }}
-                        className="text-[11px] text-blue-300 font-mono font-bold hover:text-white hover:underline cursor-pointer bg-blue-500/20 px-2 py-0.5 rounded border border-blue-500/40 transition-colors"
+                        data-theme-order-id-badge="true"
+                        className="text-[11px] font-mono font-bold cursor-pointer px-2 py-0.5 rounded transition-colors shrink-0"
                         title="Tap to copy Order ID for Tally reference"
                       >
                         Order #{selectedOrderForBilling.masterOrderId || selectedOrderForBilling.id}
                       </button>
-                      <span className="text-[11px] text-slate-300 font-mono">
-                        • {selectedOrderForBilling.customerShopName || selectedOrderForBilling.customerName} ({selectedOrderForBilling.city || 'Surat'})
+                      <span className="text-[11px] font-mono truncate">
+                        {selectedOrderForBilling.customerShopName || selectedOrderForBilling.customerName} ({selectedOrderForBilling.city || 'Surat'})
                       </span>
+                    </div>
                   </div>
                 </div>
                 <button 
+                  type="button"
                   onClick={() => setSelectedOrderForBilling(null)} 
                   data-theme-button="close"
-                  className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl cursor-pointer"
+                  aria-label="Close Billing & Invoice modal"
+                  className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl cursor-pointer shrink-0"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
               <form onSubmit={handleExecuteBilling} className="flex-1 flex flex-col min-h-0 overflow-hidden">
-                <div className="p-3.5 sm:p-5 space-y-3.5 overflow-y-auto flex-1 touch-auto overscroll-y-auto">
+                <div className="p-3.5 pb-14 sm:p-5 sm:pb-6 space-y-3.5 overflow-y-auto flex-1 touch-auto overscroll-y-auto">
                 {billingSuccessMessage && (
                   <div className="p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl font-bold flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -2949,13 +2954,15 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   <button
                     type="button"
                     onClick={() => setSelectedOrderForBilling(null)}
-                    className="px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer"
+                    data-theme-button="secondary"
+                    className="px-4 py-2.5 text-xs font-bold text-slate-700 bg-slate-200 hover:bg-slate-300 rounded-xl cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={billingSubmitting}
+                    data-theme-button="primary"
                     className="px-6 py-2.5 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
                   >
                     <CheckCircle2 className="w-4 h-4" />
@@ -2972,15 +2979,15 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
           MODAL 3.5: Stock Journal (JV) Verification & Item Matrix Modal
           ======================================================== */}
       {selectedOrderForJvPosting && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
+        <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
           <div data-theme-surface-level="2" className="bg-white w-full max-w-6xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
-            <div data-theme-surface-level="3" className="bg-slate-950 text-white p-3.5 sm:p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
+            <div data-theme-navigation className="bg-slate-950 text-white p-3.5 sm:p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-400 shrink-0">
                   <Boxes className="w-5 h-5" />
                 </div>
                 <div>
-                   <h3 className="font-bold text-sm sm:text-base text-white">Stock Journal Verification</h3>
+                   <h3 data-theme-foreground="navigation" className="font-bold text-sm sm:text-base text-white">Stock Journal Verification</h3>
                   <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-1.5 mt-0.5">
                     <button
                       type="button"
@@ -3256,14 +3263,16 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                     setAccountingMessage(ord.piInstructions || '');
                     setPiChangeReason('');
                   }}
+                  data-theme-button="primary"
                   className="px-4 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl cursor-pointer flex items-center gap-1.5 shadow-xs"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>+ Upload New Revision</span>
+                  <span>Upload New Revision</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setViewingRevisionOrder(null)}
+                  data-theme-button="secondary"
                   className="px-5 py-2 text-xs font-bold bg-slate-900 text-white rounded-xl cursor-pointer"
                 >
                   Close
@@ -3388,7 +3397,9 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
 
               <div className="flex justify-end pt-2">
                 <button
+                  type="button"
                   onClick={() => setSelectedJvForVoucher(null)}
+                  data-theme-button="secondary"
                   className="px-5 py-2 text-xs font-bold bg-slate-900 text-white rounded-xl cursor-pointer"
                 >
                   Close Voucher
@@ -3403,17 +3414,20 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
           MODAL 6: General Order Details Inspector
           ======================================================== */}
       {inspectingOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/80 backdrop-blur-xs">
+        <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/80 backdrop-blur-xs">
           <div data-theme-surface-level="2" className="bg-white w-full max-w-2xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div data-theme-surface-level="3" className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
-              <div className="flex items-center gap-2">
-                <FileText className="w-5 h-5 text-amber-400" />
-                <div>
-                  <h3 className="font-bold text-sm text-white">Commercial Order Details</h3>
-                  <p className="text-[10px] text-amber-400 font-mono">#{inspectingOrder.masterOrderId || inspectingOrder.id}</p>
+            <div data-theme-navigation className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-start justify-between gap-2 border-b border-slate-800 shrink-0">
+              <div className="flex items-start gap-2 min-w-0 flex-1">
+                <FileText className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <h3 data-theme-foreground="navigation" className="font-bold text-sm text-white truncate">Full Order Details</h3>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span data-vista-order-id="true" className="text-[11px] text-amber-400 font-mono font-bold shrink-0">#{inspectingOrder.masterOrderId || inspectingOrder.id}</span>
+                    <span className="text-[11px] font-mono truncate">• {inspectingOrder.customerShopName || inspectingOrder.customerName} ({inspectingOrder.city || 'Surat'})</span>
+                  </div>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => {
@@ -3425,13 +3439,13 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   <ExternalLink className="w-3 h-3" />
                   <span>Timeline Page</span>
                 </button>
-                <button onClick={() => setInspectingOrder(null)} data-theme-button="close" className="p-1.5 rounded-xl text-slate-400 hover:text-white cursor-pointer">
+                <button type="button" onClick={() => setInspectingOrder(null)} data-theme-button="close" aria-label="Close Order Details" className="p-1.5 rounded-xl text-slate-400 hover:text-white cursor-pointer">
                   <X className="w-5 h-5" />
                 </button>
               </div>
             </div>
 
-            <div className="p-3.5 sm:p-5 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs">
+            <div className="p-3.5 pb-10 sm:p-5 sm:pb-6 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs">
   
             <div className="grid grid-cols-2 gap-2 sm:gap-3 text-xs">
                 <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200">
@@ -3565,6 +3579,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
               <button
                 type="button"
                 onClick={() => setInspectingOrder(null)}
+                data-theme-button="secondary"
                 className="px-5 py-2 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white rounded-xl cursor-pointer"
               >
                 Close
@@ -3578,27 +3593,29 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
           MODAL: Edit Submitted Billing Details
           ======================================================== */}
       {editingBillingOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
+        <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
           <div data-theme-surface-level="2" className="bg-white w-full max-w-lg max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div data-theme-surface-level="3" className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
-              <div className="flex items-center gap-2">
-                <Receipt className="w-5 h-5 text-amber-400" />
-                <div>
-                  <h3 className="font-bold text-sm text-white">Edit Commercial Billing Details</h3>
-                  <p className="text-[10px] text-amber-400 font-mono">Order #{editingBillingOrder.masterOrderId || editingBillingOrder.id} • {editingBillingOrder.customerShopName || editingBillingOrder.customerName}</p>
+            <div data-theme-navigation className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-start justify-between gap-2 border-b border-slate-800 shrink-0">
+              <div className="flex items-start gap-2 min-w-0 flex-1">
+                <Receipt className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <h3 data-theme-foreground="navigation" className="font-bold text-sm text-white truncate">Edit Billing Details</h3>
+                  <p className="text-[11px] font-mono truncate">Order #{editingBillingOrder.masterOrderId || editingBillingOrder.id} • {editingBillingOrder.customerShopName || editingBillingOrder.customerName}</p>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setEditingBillingOrder(null)}
                 data-theme-button="close"
-                className="p-1.5 rounded-xl text-slate-400 hover:text-white cursor-pointer"
+                aria-label="Close Edit Billing Details"
+                className="p-1.5 rounded-xl text-slate-400 hover:text-white cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <form onSubmit={handleSaveEditBilling} className="flex flex-col flex-1 min-h-0">
-              <div className="p-3.5 sm:p-5 space-y-4 overflow-y-auto min-h-0 flex-1 overscroll-contain text-xs">
+              <div className="p-3.5 pb-14 sm:p-5 sm:pb-6 space-y-4 overflow-y-auto min-h-0 flex-1 overscroll-contain text-xs">
                 {/* Order Summary banner */}
                 <div className="p-3 bg-blue-50/80 border border-blue-200/80 rounded-2xl text-xs space-y-1">
                   <div className="flex justify-between items-center text-blue-950">

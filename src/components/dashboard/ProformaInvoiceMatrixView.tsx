@@ -68,7 +68,7 @@ export const ProformaInvoiceMatrixView: React.FC<ProformaInvoiceMatrixViewProps>
         {/* Top summary strip: Order Ref & Status Badge */}
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200/60">
           <div className="flex items-center gap-2 flex-wrap">
-            <span data-theme-order-id-badge className="font-extrabold font-mono text-xs sm:text-sm border px-3 py-1 rounded-xl shadow-2xs">
+            <span data-theme-order-id-badge className="font-extrabold font-mono text-xs sm:text-sm bg-amber-500 text-slate-950 border border-amber-400 px-3 py-1 rounded-xl shadow-2xs">
               #{referenceId}
             </span>
             {statusBadge && (

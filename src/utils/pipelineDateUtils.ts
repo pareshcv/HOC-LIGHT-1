@@ -39,8 +39,8 @@ export function getYearMonth(item?: DateItem | null): string {
 
   const idStr = String(item.id || '').trim();
 
-  // 1. Enterprise ID pattern: OD{HHmm}{DD}{MM}{YY}_... or INQ{HHmm}{DD}{MM}{YY}_...
-  const entIdMatch = idStr.match(/^(?:OD|INQ)\d{4}(\d{2})(\d{2})(\d{2})/i);
+  // 1. Enterprise ID pattern: OD{HHmm}{DD}{MM}{YY}_... or INQ/EN{HHmm}{DD}{MM}{YY}_...
+  const entIdMatch = idStr.match(/^(?:OD|INQ|EN)\d{4}(\d{2})(\d{2})(\d{2})/i);
   if (entIdMatch) {
     const mm = entIdMatch[2];
     const yy = `20${entIdMatch[3]}`;
@@ -177,7 +177,7 @@ export function isItemInSelectedMonth(item: DateItem | null | undefined, selecte
 
     // 3. Check enterprise order / inquiry ID
     const id = String(item.id || '');
-    const entMatch = id.match(/^(?:OD|INQ)\d{4}(\d{2})(\d{2})(\d{2})/i);
+    const entMatch = id.match(/^(?:OD|INQ|EN)\d{4}(\d{2})(\d{2})(\d{2})/i);
     if (entMatch) {
       const mm = entMatch[2];
       const yy = `20${entMatch[3]}`;
@@ -258,7 +258,7 @@ export function getItemTimestamp(item?: DateItem | null): number {
   }
 
   // 4. Enterprise ID: OD{HHmm}{DD}{MM}{YY}_...
-  const entIdMatch = String(item.id || '').match(/^(?:OD|INQ)(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/i);
+  const entIdMatch = String(item.id || '').match(/^(?:OD|INQ|EN)(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/i);
   if (entIdMatch) {
     const hh = Number(entIdMatch[1]);
     const min = Number(entIdMatch[2]);
@@ -270,6 +270,62 @@ export function getItemTimestamp(item?: DateItem | null): number {
   }
 
   return 0;
+}
+
+/**
+ * Formats any inquiry ID into the compact enterprise EN series format (same length/structure as OD series):
+ * e.g., "custom-ord-1792734651463-678" -> "EN1320181126_678"
+ * e.g., "INQ1320181126_001" -> "EN1320181126_001"
+ */
+export function formatShortInquiryId(item?: DateItem | string | null): string {
+  if (!item) return 'EN0000000000_001';
+  const rawObj: DateItem = typeof item === 'string' ? { id: item } : item;
+  const rawId = String(rawObj.id || '').trim().replace(/^#/, '');
+  if (!rawId) return 'EN0000000000_001';
+
+  if (/^EN\d{10}_\d+/i.test(rawId)) {
+    return rawId.toUpperCase();
+  }
+  if (/^INQ(\d{10}_\d+)/i.test(rawId)) {
+    return rawId.replace(/^INQ/i, 'EN').toUpperCase();
+  }
+  if (/^ENQ[-_]?/i.test(rawId)) {
+    const stripped = rawId.replace(/^ENQ[-_]?/i, '');
+    if (/^(?:EN|INQ)\d{10}_\d+/i.test(stripped)) {
+      return stripped.replace(/^INQ/i, 'EN').toUpperCase();
+    }
+  }
+
+  const epochMatch = rawId.match(/(?:custom-ord|enq|ord|item)-(\d{10,13})(?:-(\d+))?/i);
+  const ts = epochMatch ? Number(epochMatch[1]) : getItemTimestamp(rawObj);
+  const seqRaw = epochMatch?.[2] || rawId.match(/(\d{1,4})$/)?.[1] || '001';
+  const seq = String(Number(seqRaw) || 1).padStart(3, '0');
+
+  if (ts > 0) {
+    const d = new Date(ts < 16000000000 ? ts * 1000 : ts);
+    if (!isNaN(d.getTime())) {
+      const formatter = new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        year: '2-digit',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      });
+      const parts = formatter.formatToParts(d);
+      const partMap: Record<string, string> = {};
+      parts.forEach(p => { partMap[p.type] = p.value; });
+      const hh = (partMap.hour || '12').padStart(2, '0');
+      const min = (partMap.minute || '00').padStart(2, '0');
+      const dd = (partMap.day || '01').padStart(2, '0');
+      const mm = (partMap.month || '01').padStart(2, '0');
+      const yy = (partMap.year || '26').padStart(2, '0');
+      return `EN${hh}${min}${dd}${mm}${yy}_${seq}`;
+    }
+  }
+
+  return `EN${rawId.replace(/[^A-Za-z0-9_]/g, '').slice(-12).toUpperCase()}`;
 }
 
 /**

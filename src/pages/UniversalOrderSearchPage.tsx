@@ -357,8 +357,11 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
               <span className="block">{totalOrderCount} total</span>
             </span>
             <button
+              type="button"
               onClick={() => setIsScannerOpen(true)}
-              className="px-2.5 sm:px-3 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold rounded-xl flex items-center gap-1.5 transition-all cursor-pointer text-xs shadow-xs shrink-0"
+              data-theme-scan-qr="true"
+              data-theme-button="primary"
+              className="px-2.5 sm:px-3 py-2 font-extrabold rounded-xl flex items-center gap-1.5 transition-all cursor-pointer text-xs shadow-xs shrink-0"
               title="Scan Packing Slip QR Code"
             >
               <Scan className="w-4 h-4" />

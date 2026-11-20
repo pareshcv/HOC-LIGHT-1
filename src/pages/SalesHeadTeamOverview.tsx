@@ -5,6 +5,7 @@ import { Activity, Building2, CircleDollarSign, ClipboardList, Phone, Search, Sh
 import { UserAvatar } from '../components/common/UserAvatar';
 import { OrderEditItemsEditor } from '../components/dashboard/OrderEditItemsEditor';
 import { isOrderCancelled } from '../utils/universalOrderItemUtils';
+import { formatShortInquiryId } from '../utils/pipelineDateUtils';
 
 type SalesRepRow = {
   id: string; name: string; employeeId?: string; mobile?: string; email?: string; city?: string;
@@ -156,11 +157,9 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
             <tr>
               <th className={thClass}>Representative</th>
               <th className={thClass}>Target vs Achievement</th>
-              <th className={thClass}>Assigned Accounts</th>
-              <th className={thClass}>Pipeline by Stage</th>
-              <th className={thClass}>Orders (Running / Completed)</th>
-              <th className={thClass}>Status</th>
-              <th className={thClass}>Action</th>
+              <th className={thClass}>Accounts & Pipeline</th>
+              <th className={thClass}>Orders & Status</th>
+              <th className={`${thClass} text-right`}>Action</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -177,73 +176,74 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
 
               return (
                 <tr key={rep.id} className="hover:bg-slate-50/80 transition-colors">
-                  <td className={tdClass}>
-                    <div className="flex items-center gap-3">
+                  <td className={`${tdClass} min-w-[230px]`}>
+                    <div className="flex items-center gap-2.5">
                       <UserAvatar src={rep.photoUrl || rep.avatarUrl} name={rep.name} size="md" status={rep.status} className="shrink-0" />
-                      <div className="min-w-0">
-                        <button type="button" onClick={() => { setSelectedRep(rep); setDrillDownTab('inquiries'); }} className="text-left font-bold text-slate-900 hover:text-amber-700 hover:underline">
-                          {rep.name}
-                        </button>
-                        {rep.role === 'SALES_HEAD' && <span className="ml-1 rounded-full bg-violet-100 px-2 py-0.5 text-[9px] font-black text-violet-700">HEAD</span>}
-                        <div className="mt-1 flex items-center gap-1 text-slate-500 text-xs">
-                          <Phone className="h-3 w-3" />+91 {rep.mobile || '—'} · {rep.city || '—'}
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-1.5 whitespace-nowrap">
+                          <button type="button" onClick={() => { setSelectedRep(rep); setDrillDownTab('inquiries'); }} className="text-left font-bold text-slate-900 hover:text-amber-700 hover:underline truncate max-w-[140px]">
+                            {rep.name}
+                          </button>
+                          {rep.role === 'SALES_HEAD' && <span className="rounded-full bg-violet-100 px-1.5 py-0.5 text-[9px] font-black text-violet-700 shrink-0">HEAD</span>}
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-slate-600 shrink-0">ID: {rep.employeeId || '—'}</span>
                         </div>
-                        <div className="text-[10px] text-slate-400 font-mono">ID: {rep.employeeId || '—'}</div>
+                        <div className="flex items-center gap-1 text-slate-500 text-[11px] whitespace-nowrap">
+                          <Phone className="h-3 w-3 shrink-0" />
+                          <span>+91 {rep.mobile || '—'} · {rep.city || '—'}</span>
+                        </div>
                       </div>
                     </div>
                   </td>
-                  <td className={tdClass}>
-                    <div className="space-y-1.5 min-w-[190px]">
+                  <td className={`${tdClass} min-w-[220px]`}>
+                    <div className="space-y-1.5">
                       <div>
-                        <div className="flex justify-between text-[11px] font-semibold text-slate-700">
+                        <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-700 whitespace-nowrap">
                           <span>Inquiries: {rep.totalInquiries} / {inquiryTgt}</span>
                           <span className="font-bold">{inqPct}%</span>
                         </div>
-                        <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                        <div data-theme-progress-track="true" className="mt-0.5 h-2 w-full bg-slate-200 rounded-full overflow-hidden">
                           <div className="h-full bg-indigo-600 rounded-full transition-all" style={{ width: `${inqPct}%` }} />
                         </div>
                       </div>
                       <div>
-                        <div className="flex justify-between text-[11px] font-semibold text-slate-700">
+                        <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-700 whitespace-nowrap">
                           <span>Orders: {completedCount} / {orderTgt}</span>
                           <span className="font-bold">{ordPct}%</span>
                         </div>
-                        <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                        <div data-theme-progress-track="true" className="mt-0.5 h-2 w-full bg-slate-200 rounded-full overflow-hidden">
                           <div className="h-full bg-emerald-600 rounded-full transition-all" style={{ width: `${ordPct}%` }} />
                         </div>
                       </div>
                     </div>
                   </td>
-                  <td className={tdClass}>
-                    <div className="font-bold text-slate-900">{rep.totalCustomers}</div>
-                    <div className="text-slate-500 text-[11px]">assigned accounts</div>
-                  </td>
-                  <td className={`${tdClass} max-w-[340px]`}>
-                    <div className="mb-1 font-bold text-slate-800">{rep.totalInquiries} total · <span className="text-emerald-700">{rep.convertedInquiries} won</span></div>
-                    <div className="flex flex-wrap gap-1">
+                  <td className={`${tdClass} min-w-[230px]`}>
+                    <div className="text-xs font-bold text-slate-900 whitespace-nowrap">
+                      {rep.totalCustomers} Accounts · {rep.totalInquiries} Inq (<span className="text-emerald-700">{rep.convertedInquiries} Won</span>)
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-1">
                       {Object.entries(rep.inquiryStages || {}).map(([stage, count]) => (
-                        <span key={stage} className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                        <span key={stage} className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 whitespace-nowrap">
                           {STAGE_LABELS[stage] || stage}: {Number(count)}
                         </span>
                       ))}
                     </div>
                   </td>
-                  <td className={tdClass}>
-                    <div className="font-bold text-slate-900">{rep.totalOrders} total orders</div>
-                    <div className="text-[11px] text-slate-500">
+                  <td className={`${tdClass} min-w-[180px]`}>
+                    <div className="flex items-center gap-2 whitespace-nowrap">
+                      <span className="font-bold text-slate-900">{rep.totalOrders} Orders</span>
+                      <span className={`record-status-badge ${rep.status === 'inactive' ? 'record-status-inactive' : 'record-status-active'}`}>
+                        {rep.status || 'active'}
+                      </span>
+                    </div>
+                    <div className="mt-1 text-[11px] text-slate-500 whitespace-nowrap">
                       <span className="text-amber-700 font-semibold">{runningCount} Running</span> · <span className="text-emerald-700 font-semibold">{completedCount} Completed</span>
                     </div>
                   </td>
-                  <td className={tdClass}>
-                    <span className={`record-status-badge ${rep.status === 'inactive' ? 'record-status-inactive' : 'record-status-active'}`}>
-                      {rep.status || 'active'}
-                    </span>
-                  </td>
-                  <td className={tdClass}>
+                  <td className={`${tdClass} text-right whitespace-nowrap`}>
                     <button
                       type="button"
                       onClick={() => { setSelectedRep(rep); setDrillDownTab('inquiries'); }}
-                      className="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center gap-1"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
                     >
                       <span>Drill Down</span>
                     </button>
@@ -256,7 +256,7 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
 
         {activeTab === 'customers' && <table className={tableClass}><thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr>{['Customer / Shop','Contact','Location','Assigned Sales Representative','Status','Manage'].map(label => <th key={label} className={thClass}>{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{filterRows(data.customers,['fullName','shopName','mobile','city','assignedSalesRepName']).map(customer => <tr key={customer.id} className="hover:bg-slate-50/80"><td className={tdClass}><div className="flex items-center gap-3"><UserAvatar src={customer.photoUrl || customer.shopLogoUrl || customer.avatarUrl} name={customer.shopName || customer.fullName} size="md" status={customer.status} className="shrink-0" /><div><div className="font-bold">{customer.shopName || 'Unnamed Shop'}</div><div className="text-slate-500">{customer.fullName || '—'} · {customer.id}</div></div></div></td><td className={tdClass}>{customer.mobile || '—'}<div className="text-slate-500">{customer.email || ''}</div></td><td className={tdClass}>{[customer.city,customer.area].filter(Boolean).join(', ') || '—'}</td><td className={tdClass}><span className="rounded bg-slate-100 px-2 py-1 font-semibold">{customer.assignedSalesRepName || repNames.get(customer.assignedSalesRepId) || 'Unassigned'}</span></td><td className={tdClass}><span className={`record-status-badge ${customer.status === 'inactive' ? 'record-status-inactive' : 'record-status-active'}`}>{customer.status || 'active'}</span></td><td className={tdClass}><button type="button" onClick={() => { setReassignCustomer(customer); setTargetRepId(customer.assignedSalesRepId || data.salesReps[0]?.id || ''); }} className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 font-bold text-amber-800 hover:bg-amber-100"><UserCheck className="h-3.5 w-3.5" />Reassign</button></td></tr>)}</tbody></table>}
 
-        {activeTab === 'inquiries' && <table className={tableClass}><thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr>{['Inquiry','Customer / Shop','Item','Stage','Assigned Rep','Updated'].map(label => <th key={label} className={thClass}>{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{filterRows(data.inquiries,['id','customerShopName','shopName','customerName','name','productName','modelNumber','status','salesRepName','createdByName']).map(item => <tr key={item.id}><td className={`${tdClass} font-bold`}>{item.id}</td><td className={tdClass}>{item.customerShopName || item.shopName || item.customerName || item.name || '—'}<div className="text-slate-500">{item.customerName && item.customerName.toLowerCase() !== (item.customerShopName || item.shopName || '').toLowerCase() ? `${item.customerName} · ` : ''}{item.createdByName ? `Creator: ${item.createdByName} · ` : ''}{item.customerMobile || item.phone || ''}</div></td><td className={tdClass}>{item.productName || item.modelNumber || item.productModel || '—'}</td><td className={tdClass}><span className="rounded-full bg-blue-50 px-2 py-1 font-bold text-blue-700">{STAGE_LABELS[item.status] || item.status || 'New'}</span></td><td className={tdClass}>{item.salesRepName || repNames.get(item.salesRepId) || '—'}</td><td className={tdClass}>{item.date || item.updatedAt || item.createdAt || '—'}</td></tr>)}</tbody></table>}
+        {activeTab === 'inquiries' && <table className={tableClass}><thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr>{['Inquiry','Customer / Shop','Item','Stage','Assigned Rep','Updated'].map(label => <th key={label} className={thClass}>{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{filterRows(data.inquiries,['id','customerShopName','shopName','customerName','name','productName','modelNumber','status','salesRepName','createdByName']).map(item => <tr key={item.id}><td className={`${tdClass} font-mono font-bold whitespace-nowrap`}>#{formatShortInquiryId(item)}</td><td className={tdClass}>{item.customerShopName || item.shopName || item.customerName || item.name || '—'}<div className="text-slate-500">{item.customerName && item.customerName.toLowerCase() !== (item.customerShopName || item.shopName || '').toLowerCase() ? `${item.customerName} · ` : ''}{item.createdByName ? `Creator: ${item.createdByName} · ` : ''}{item.customerMobile || item.phone || ''}</div></td><td className={tdClass}>{item.productName || item.modelNumber || item.productModel || '—'}</td><td className={tdClass}><span className="rounded-full bg-blue-50 px-2 py-1 font-bold text-blue-700">{STAGE_LABELS[item.status] || item.status || 'New'}</span></td><td className={tdClass}>{item.salesRepName || repNames.get(item.salesRepId) || '—'}</td><td className={tdClass}>{item.date || item.updatedAt || item.createdAt || '—'}</td></tr>)}</tbody></table>}
 
         {activeTab === 'orders' && <div className="min-w-[850px] p-4"><div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Sales Head order scope">{([{id:'personal',label:'Personal Orders'},{id:'team',label:'Team Orders'}] as const).map(scope => <button key={scope.id} type="button" role="tab" aria-selected={orderScope === scope.id} data-theme-stage-tab="true" onClick={() => setOrderScope(scope.id)} className="rounded-lg border px-4 py-2 text-xs font-bold cursor-pointer">{scope.label}</button>)}<span className="ml-auto self-center text-xs font-semibold text-slate-500">{scopedOrders.length} orders</span></div><table className={tableClass}><thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr>{['Order','Customer','Items','Status','Assigned Rep','Date','Action'].map(label => <th key={label} className={thClass}>{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{filterRows(scopedOrders,['id','shopName','customerName','orderStatus','salesRepName']).map(order => <tr key={order.id} className={isOrderCancelled(order) ? 'cancelled-order-row' : ''}><td className={`${tdClass} font-bold`}><span className={isOrderCancelled(order) ? 'cancelled-order-id' : ''}>{order.masterOrderId || order.id}</span></td><td className={tdClass}>{order.customerShopName || order.shopName || order.customerName || '—'}<div className="text-slate-500">{order.customerMobile || ''}</div></td><td className={tdClass}>{order.items?.length || order.productName || order.modelNumber || '—'}</td><td className={tdClass}>{isOrderCancelled(order) ? <span className="cancelled-status-badge">CANCELLED</span> : order.orderStatus || order.status || order.factoryStage || '—'}</td><td className={tdClass}>{order.salesRepName || repNames.get(order.salesRepId) || '—'}</td><td className={tdClass}>{order.date || order.createdAt || '—'}</td><td className={tdClass}><button type="button" onClick={() => startOrderEdit(order)} disabled={isOrderCancelled(order) || ['packing','packed','parcel_packed','dispatch','completed'].includes(order.factoryStage || '') || ['dispatched','completed'].includes(order.orderStatus || '')} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1.5 font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"><Pencil className="h-3.5 w-3.5" />{isOrderCancelled(order) ? 'Cancelled' : 'Edit'}</button></td></tr>)}{scopedOrders.length === 0 && <tr><td colSpan={7} className="p-8 text-center text-sm text-slate-500">No {orderScope} orders found.</td></tr>}</tbody></table></div>}
       </div>}
@@ -274,25 +274,30 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
       return (
         <div data-theme-overlay="true" className="fixed inset-0 z-[70] flex items-start sm:items-center justify-center bg-slate-950/75 p-2 sm:p-3 pt-14 sm:pt-3 backdrop-blur-sm overflow-y-auto" onMouseDown={event => { if (event.target === event.currentTarget) setSelectedRep(null); }}>
           <div data-theme-surface-level="2" className="flex max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] my-auto sm:my-0 w-full max-w-4xl flex-col overflow-hidden rounded-2xl shadow-2xl border">
-            <header className="flex items-center justify-between gap-3 bg-slate-900 p-4 text-white sm:p-5">
-              <div className="flex min-w-0 items-center gap-3">
-                <UserAvatar src={selectedRep.photoUrl || selectedRep.avatarUrl} name={selectedRep.name} size="lg" status={selectedRep.status} className="shrink-0 ring-2 ring-amber-400"/>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="font-black text-base sm:text-lg">{selectedRep.name}</h2>
-                    <span className="rounded bg-amber-500/20 px-2 py-0.5 font-mono text-xs text-amber-300">{selectedRep.employeeId || '—'}</span>
-                    <span className={`record-status-badge ${selectedRep.status === 'inactive' ? 'record-status-inactive' : 'record-status-active'}`}>{selectedRep.status || 'active'}</span>
+            <header data-theme-navigation className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900 p-3.5 sm:p-5 text-white">
+              <div className="flex min-w-0 items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <UserAvatar src={selectedRep.photoUrl || selectedRep.avatarUrl} name={selectedRep.name} size="lg" status={selectedRep.status} className="shrink-0 ring-2 ring-amber-400"/>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <h2 data-theme-foreground="navigation" className="font-black text-base sm:text-lg text-white truncate">{selectedRep.name}</h2>
+                      <span className="rounded bg-amber-500/20 px-2 py-0.5 font-mono text-xs text-amber-300 shrink-0">{selectedRep.employeeId || '—'}</span>
+                      <span className={`record-status-badge shrink-0 ${selectedRep.status === 'inactive' ? 'record-status-inactive' : 'record-status-active'}`}>{selectedRep.status || 'active'}</span>
+                    </div>
+                    <p data-theme-foreground="navigation" className="mt-0.5 text-xs text-slate-300 whitespace-nowrap truncate">
+                      Territory: {selectedRep.city || '—'} · +91 {selectedRep.mobile || '—'}
+                    </p>
                   </div>
-                  <p className="mt-1 text-xs text-slate-300">
-                    Territory: {selectedRep.city || '—'} · +91 {selectedRep.mobile || '—'}
-                  </p>
                 </div>
+                <button type="button" data-theme-button="close" aria-label="Close representative overview" onClick={() => setSelectedRep(null)} className="sm:hidden shrink-0 rounded-lg p-2 text-slate-300 hover:bg-slate-800 hover:text-white cursor-pointer">
+                  <X className="h-5 w-5"/>
+                </button>
               </div>
 
               {/* Rep Switcher Dropdown */}
-              <div className="flex items-center gap-2">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs text-slate-400 font-bold hidden sm:inline">Rep:</span>
+              <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                <div className="flex items-center gap-1.5 flex-1 sm:flex-initial">
+                  <span data-theme-foreground="navigation" className="text-xs text-slate-300 font-bold">Rep:</span>
                   <select
                     aria-label="Switch Representative"
                     value={selectedRep.id}
@@ -300,14 +305,14 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
                       const found = data.salesReps.find(r => r.id === e.target.value);
                       if (found) setSelectedRep(found);
                     }}
-                    className="bg-slate-800 text-amber-300 font-bold border border-slate-700 rounded-lg px-2.5 py-1 text-xs outline-none cursor-pointer"
+                    className="w-full sm:w-auto bg-slate-800 text-amber-300 font-bold border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs outline-none cursor-pointer"
                   >
                     {data.salesReps.map(r => (
                       <option key={r.id} value={r.id}>{r.name} ({r.city || 'Territory'})</option>
                     ))}
                   </select>
                 </div>
-                <button type="button" aria-label="Close representative overview" onClick={() => setSelectedRep(null)} className="rounded-lg p-2 text-slate-300 hover:bg-slate-800 hover:text-white">
+                <button type="button" data-theme-button="close" aria-label="Close representative overview" onClick={() => setSelectedRep(null)} className="hidden sm:inline-flex shrink-0 rounded-lg p-2 text-slate-300 hover:bg-slate-800 hover:text-white cursor-pointer">
                   <X className="h-5 w-5"/>
                 </button>
               </div>
@@ -399,7 +404,7 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
                       <tbody className="divide-y divide-slate-100">
                         {stageInquiries.map((item: any) => (
                           <tr key={item.id} className="hover:bg-slate-50">
-                            <td className="px-3 py-2 font-bold">{item.id}</td>
+                            <td className="px-3 py-2 font-mono font-bold whitespace-nowrap">#{formatShortInquiryId(item)}</td>
                             <td className="px-3 py-2">
                               <div className="font-semibold">{item.shopName || item.customerName || item.name || '—'}</div>
                               <div className="text-slate-400 text-[11px]">{item.customerMobile || item.phone || ''}</div>

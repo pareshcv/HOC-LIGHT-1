@@ -38,10 +38,10 @@ export const UrgentStamp: React.FC<UrgentStampProps> = ({
     >
       <div
         data-urgency-stamp={tone}
-        className="urgent-stamp-mark px-3 py-1.5 md:px-4 md:py-2 border-3 border-dashed bg-transparent font-sans font-black text-xs md:text-sm tracking-widest rounded-xl transform rotate-12 uppercase"
+        className="urgent-stamp-mark px-2 py-1 sm:px-3.5 sm:py-1.5 md:px-4 md:py-2 border-2 sm:border-3 border-dashed bg-transparent font-sans font-black text-[10px] sm:text-xs md:text-sm tracking-wider sm:tracking-widest rounded-xl transform rotate-12 uppercase"
         style={{
           fontFamily: "'Courier New', Courier, monospace",
-          letterSpacing: '0.15em',
+          letterSpacing: '0.12em',
           background: 'transparent',
           backgroundColor: 'transparent',
           boxShadow: 'none',

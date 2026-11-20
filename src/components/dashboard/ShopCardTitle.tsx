@@ -20,19 +20,21 @@ export const ShopCardTitle: React.FC<ShopCardTitleProps> = ({
   className = '',
   doubleSize = false
 }) => {
-  const displayName = shopName?.trim() || 'Trade Buyer Shop';
-  const showContact = contactPerson?.trim() && contactPerson.trim().toLowerCase() !== displayName.toLowerCase();
+  const rawShop = shopName?.trim() || '';
+  const isGenericShop = !rawShop || ['trade buyer shop', 'direct b2b buyer', 'b2b client', 'walk-in client', 'end user'].includes(rawShop.toLowerCase());
+  const displayName = (!isGenericShop ? rawShop : (contactPerson?.trim() || rawShop)) || 'Trade Buyer Shop';
+  const showContact = Boolean(contactPerson?.trim() && contactPerson.trim().toLowerCase() !== displayName.toLowerCase());
 
   const logoClasses = doubleSize 
     ? 'w-13 h-13 sm:w-16 sm:h-16 rounded-2xl'
-    : 'w-8 h-8 sm:w-10 sm:h-10 rounded-xl';
+    : 'w-8 h-8 sm:w-9 sm:h-9 rounded-xl';
 
   const titleClasses = doubleSize
     ? 'text-2xl sm:text-3xl md:text-4xl font-black text-slate-950 tracking-tight leading-tight'
-    : 'text-sm sm:text-base md:text-lg font-black text-slate-900 tracking-tight leading-snug truncate';
+    : 'text-sm sm:text-base font-black text-slate-900 tracking-tight leading-snug truncate';
 
   return (
-    <div className={`flex items-center gap-2.5 sm:gap-4 min-w-0 ${className}`}>
+    <div className={`flex items-center gap-2 sm:gap-3 min-w-0 ${className}`}>
       {/* Shop Logo Image or Storefront Avatar Icon */}
       {shopLogoUrl ? (
         <div className={`${logoClasses} bg-slate-100 border border-slate-200 overflow-hidden shrink-0 shadow-2xs flex items-center justify-center`}>
@@ -51,13 +53,13 @@ export const ShopCardTitle: React.FC<ShopCardTitleProps> = ({
         </div>
       ) : (
         <div className={`${logoClasses} bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center font-black text-xs sm:text-sm shrink-0 shadow-2xs border border-amber-300`}>
-          <Store className={doubleSize ? 'w-7 h-7 sm:w-8 sm:h-8 text-slate-950 shrink-0' : 'w-4 h-4 sm:w-5 sm:h-5 text-slate-950 shrink-0'} />
+          <Store className={doubleSize ? 'w-7 h-7 sm:w-8 sm:h-8 text-slate-950 shrink-0' : 'w-4 h-4 sm:w-4.5 sm:h-4.5 text-slate-950 shrink-0'} />
         </div>
       )}
 
       {/* Shop Name Title, Contact Person & City */}
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
           <h3 className={titleClasses}>
             {displayName}
           </h3>

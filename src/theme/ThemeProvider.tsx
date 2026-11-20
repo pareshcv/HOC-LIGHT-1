@@ -306,6 +306,11 @@ function markDestructiveActionButtons(root: ParentNode) {
   root.querySelectorAll<HTMLButtonElement>('button').forEach(button => {
     const ariaOrTitle = [button.getAttribute('aria-label'), button.getAttribute('title')].filter(Boolean).join(' ');
     const isSearchClear = button.dataset.searchClear === 'true' || /\bclear\b.*\bsearch\b|\bsearch\b.*\bclear\b/i.test(ariaOrTitle);
+    const isNavigationOrTab =
+      button.classList.contains('operational-nav-item') ||
+      button.classList.contains('theme-filter-tab') ||
+      button.matches('[role="tab"], [data-pipeline-stage-card], [data-theme-stage-tab="true"], [data-theme-accounting-tab], [data-theme-menu-item="true"], [data-theme-crm-stat], [data-vista-profile-card="true"]') ||
+      Boolean(button.closest('nav.operational-nav-menu'));
     const label = [
       button.getAttribute('aria-label'),
       button.getAttribute('title'),
@@ -313,7 +318,7 @@ function markDestructiveActionButtons(root: ParentNode) {
       button.innerText,
       button.textContent,
     ].filter(Boolean).join(' ');
-    const destructive = !isSearchClear && /\b(delete|deleted|deleting|remove|removed|cancel|cancelled|canceled|clear|cleared|discard|erase|purge|revoke|void)\b/i.test(label);
+    const destructive = !isSearchClear && !isNavigationOrTab && /\b(delete|deleted|deleting|remove|removed|cancel|cancelled|canceled|clear|cleared|discard|erase|purge|revoke|void)\b/i.test(label);
     if (destructive) {
       button.dataset.themeDangerAction = 'true';
       button.dataset.themeDangerAuto = 'true';

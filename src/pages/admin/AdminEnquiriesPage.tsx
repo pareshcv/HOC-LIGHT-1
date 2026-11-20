@@ -4,6 +4,7 @@ import { useCatalogue } from '../../context/CatalogueContext';
 import { EnquiryRecord } from '../../types';
 import { sortByOldestFirst, sortByNewestFirst } from '../../utils/pipelineDateUtils';
 import { sortOrdersUniversally, UNIVERSAL_SORT_OPTIONS, UniversalOrderSortOption } from '../../utils/orderSortingUtils';
+import { getAlternatingOrderCardClass } from '../../utils/universalOrderItemUtils';
 import { highlightNotificationTarget, useNotificationTargetListener } from '../../utils/notificationNavigation';
 import { 
   MessageSquare, 
@@ -147,6 +148,7 @@ export const AdminEnquiriesPage: React.FC = () => {
 
         <button
           onClick={handleExportCSV}
+          data-theme-button="primary"
           className="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-xs flex items-center gap-2 cursor-pointer transition-colors"
         >
           <Download className="w-4 h-4 text-amber-400" />
@@ -216,13 +218,14 @@ export const AdminEnquiriesPage: React.FC = () => {
         </div>
       ) : (
         <div className="space-y-3">
-          {filteredEnquiries.map((enq) => (
+          {filteredEnquiries.map((enq, enqIndex) => (
             <div
               key={enq.id}
               id={`enquiry-card-${enq.id}`}
               data-enquiry-id={enq.id}
+              data-theme-order-card="true"
               aria-label={`WhatsApp enquiry ${enq.id}`}
-              className="w-full min-w-0 max-w-full bg-white rounded-xl p-2.5 border border-slate-200 shadow-2xs hover:border-amber-400 transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-2"
+              className={`w-full min-w-0 max-w-full rounded-xl p-2.5 border shadow-2xs hover:border-amber-400 transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-2 ${getAlternatingOrderCardClass(enqIndex)}`}
             >
               {/* Client and Product Info */}
               <div className="space-y-1.5 min-w-0 w-full max-w-full md:w-auto flex-1">

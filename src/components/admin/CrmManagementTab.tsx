@@ -44,7 +44,7 @@ import {
   Activity
 } from 'lucide-react';
 import { EnquiryReminderModal } from '../EnquiryReminderModal';
-import { sortByOldestFirst, sortByNewestFirst, getItemTimestamp } from '../../utils/pipelineDateUtils';
+import { sortByOldestFirst, sortByNewestFirst, getItemTimestamp, formatShortInquiryId } from '../../utils/pipelineDateUtils';
 import { sortOrdersUniversally, UNIVERSAL_SORT_OPTIONS, UniversalOrderSortOption } from '../../utils/orderSortingUtils';
 import { getOrderStatusDistribution, getOrderStatusPresentation, classifyFactoryOrderTab } from '../../utils/crmOrderStatusUtils';
 import { highlightNotificationTarget, NotificationTarget, useNotificationTargetListener } from '../../utils/notificationNavigation';
@@ -1432,13 +1432,13 @@ export const CrmManagementTab: React.FC = () => {
           className={`p-2 sm:p-3 rounded-xl sm:rounded-2xl border text-left flex flex-col justify-between transition-all cursor-pointer shadow-2xs min-h-[72px] sm:min-h-[82px] min-w-0 ${
             subTab === 'reps'
               ? 'bg-amber-500 text-slate-950 border-amber-400 font-black shadow-md ring-2 ring-amber-400/40'
-              : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
+              : 'bg-[var(--theme-surface-2)] text-[var(--theme-surface-heading-2)] border-[var(--theme-surface-border-2)]'
           }`}
         >
           <div className="flex items-center justify-between w-full">
             <Briefcase className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'reps' ? 'text-slate-950' : 'text-amber-600'}`} />
             <span data-theme-crm-stat-count className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
-              subTab === 'reps' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
+              subTab === 'reps' ? 'bg-slate-950 text-amber-400' : 'bg-[var(--theme-surface-3)] text-[var(--theme-surface-heading-3)] border border-[var(--theme-surface-border-3)]'
             }`}>
               {salesReps.length}
             </span>
@@ -1457,14 +1457,13 @@ export const CrmManagementTab: React.FC = () => {
           className={`p-2 sm:p-3 rounded-xl sm:rounded-2xl border text-left flex flex-col justify-between transition-all cursor-pointer shadow-2xs min-h-[72px] sm:min-h-[82px] min-w-0 ${
             subTab === 'customers'
               ? 'bg-amber-500 text-slate-950 border-amber-400 font-black shadow-md ring-2 ring-amber-400/40'
-              : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
+              : 'bg-[var(--theme-surface-2)] text-[var(--theme-surface-heading-2)] border-[var(--theme-surface-border-2)]'
           }`}
         >
           <div className="flex items-center justify-between w-full">
             <Users className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'customers' ? 'text-slate-950' : 'text-indigo-600'}`} />
-            <span data-theme-crm-stat-count className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm fo
-nt-black ${
-              subTab === 'customers' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
+            <span data-theme-crm-stat-count className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
+              subTab === 'customers' ? 'bg-slate-950 text-amber-400' : 'bg-[var(--theme-surface-3)] text-[var(--theme-surface-heading-3)] border border-[var(--theme-surface-border-3)]'
             }`}>
               {customerTotalRecords}
             </span>
@@ -1483,13 +1482,13 @@ nt-black ${
           className={`p-2 sm:p-3 rounded-xl sm:rounded-2xl border text-left flex flex-col justify-between transition-all cursor-pointer shadow-2xs min-h-[72px] sm:min-h-[82px] min-w-0 ${
             subTab === 'inquiries'
               ? 'bg-amber-500 text-slate-950 border-amber-400 font-black shadow-md ring-2 ring-amber-400/40'
-              : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
+              : 'bg-[var(--theme-surface-2)] text-[var(--theme-surface-heading-2)] border-[var(--theme-surface-border-2)]'
           }`}
         >
           <div className="flex items-center justify-between w-full">
             <MessageSquare className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'inquiries' ? 'text-slate-950' : 'text-amber-600'}`} />
             <span data-theme-crm-stat-count className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
-              subTab === 'inquiries' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
+              subTab === 'inquiries' ? 'bg-slate-950 text-amber-400' : 'bg-[var(--theme-surface-3)] text-[var(--theme-surface-heading-3)] border border-[var(--theme-surface-border-3)]'
             }`}>
               {inquiryTotal}
             </span>
@@ -1508,13 +1507,13 @@ nt-black ${
           className={`p-2 sm:p-3 rounded-xl sm:rounded-2xl border text-left flex flex-col justify-between transition-all cursor-pointer shadow-2xs min-h-[72px] sm:min-h-[82px] min-w-0 ${
             subTab === 'orders'
               ? 'bg-amber-500 text-slate-950 border-amber-400 font-black shadow-md ring-2 ring-amber-400/40'
-              : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
+              : 'bg-[var(--theme-surface-2)] text-[var(--theme-surface-heading-2)] border-[var(--theme-surface-border-2)]'
           }`}
         >
           <div className="flex items-center justify-between w-full">
             <ShoppingBag className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'orders' ? 'text-slate-950' : 'text-purple-600'}`} />
             <span data-theme-crm-stat-count className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
-              subTab === 'orders' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
+              subTab === 'orders' ? 'bg-slate-950 text-amber-400' : 'bg-[var(--theme-surface-3)] text-[var(--theme-surface-heading-3)] border border-[var(--theme-surface-border-3)]'
             }`}>
               {totalOrderCount}
             </span>
@@ -1533,13 +1532,13 @@ nt-black ${
           className={`p-2 sm:p-3 rounded-xl sm:rounded-2xl border text-left flex flex-col justify-between transition-all cursor-pointer shadow-2xs min-h-[72px] sm:min-h-[82px] min-w-0 ${
             subTab === 'audit'
               ? 'bg-amber-500 text-slate-950 border-amber-400 font-black shadow-md ring-2 ring-amber-400/40'
-              : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
+              : 'bg-[var(--theme-surface-2)] text-[var(--theme-surface-heading-2)] border-[var(--theme-surface-border-2)]'
           }`}
         >
           <div className="flex items-center justify-between w-full">
             <ShieldCheck className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'audit' ? 'text-slate-950' : 'text-blue-600'}`} />
             <span data-theme-crm-stat-count className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
-              subTab === 'audit' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
+              subTab === 'audit' ? 'bg-slate-950 text-amber-400' : 'bg-[var(--theme-surface-3)] text-[var(--theme-surface-heading-3)] border border-[var(--theme-surface-border-3)]'
             }`}>
               {auditTotal}
             </span>
@@ -1558,13 +1557,13 @@ nt-black ${
           className={`p-2 sm:p-3 rounded-xl sm:rounded-2xl border text-left flex flex-col justify-between transition-all cursor-pointer shadow-2xs min-h-[72px] sm:min-h-[82px] min-w-0 ${
             subTab === 'sessions'
               ? 'bg-amber-500 text-slate-950 border-amber-400 font-black shadow-md ring-2 ring-amber-400/40'
-              : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
+              : 'bg-[var(--theme-surface-2)] text-[var(--theme-surface-heading-2)] border-[var(--theme-surface-border-2)]'
           }`}
         >
           <div className="flex items-center justify-between w-full">
             <Activity className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'sessions' ? 'text-slate-950' : 'text-emerald-600'}`} />
             <span data-theme-crm-stat-count className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
-              subTab === 'sessions' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
+              subTab === 'sessions' ? 'bg-slate-950 text-amber-400' : 'bg-[var(--theme-surface-3)] text-[var(--theme-surface-heading-3)] border border-[var(--theme-surface-border-3)]'
             }`}>
               Active
             </span>
@@ -1925,7 +1924,7 @@ nt-black ${
                   <article key={inq.id} data-theme-order-card="true" className={"rounded-xl border border-slate-200 p-3 shadow-sm " + getAlternatingOrderCardClass(inquiryIndex)}>
                     <div className="flex min-w-0 items-start justify-between gap-2">
                       <div className="min-w-0 break-all font-mono text-sm font-extrabold text-blue-700">
-                        #{inq.id}
+                        #{formatShortInquiryId(inq)}
                       </div>
                       <div className="shrink-0 text-right">
                         <span className={"inline-block rounded px-2 py-1 text-[9px] font-bold uppercase " + statusClass}>
@@ -2050,7 +2049,7 @@ nt-black ${
                     return (
                       <tr key={inq.id} className="h-12 hover:bg-slate-50/60 transition-colors">
                         <td className="px-2 py-2 font-mono font-bold text-blue-700 whitespace-nowrap">
-                          <span className="block truncate" title={String(inq.id)}>#{inq.id}</span>
+                          <span className="block truncate" title={String(inq.id)}>#{formatShortInquiryId(inq)}</span>
                         </td>
                         <td className="px-2 py-2">
                           <span className="block truncate font-bold text-slate-900" title={shopDisplayName}>
@@ -2971,26 +2970,29 @@ order-detail/${ord.id}`;
 
       {/* SALES REPRESENTATIVE MODAL (CREATE / EDIT) */}
       {isRepModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/70 backdrop-blur-sm p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto overscroll-contain">
-          <div className="w-full max-w-xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] my-auto sm:my-0 min-w-0">
+        <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/70 backdrop-blur-sm p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto overscroll-contain">
+          <div data-theme-surface-level="2" className="w-full max-w-xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] my-auto sm:my-0 min-w-0">
             {/* Modal Header */}
-            <div className="bg-slate-950 text-white p-4 sm:p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
+            <div data-theme-navigation className="p-4 sm:p-5 flex items-center justify-between border-b shrink-0">
               <div className="flex items-center gap-2 truncate">
-                <Briefcase className="w-5 h-5 text-amber-400 shrink-0" />
+                <Briefcase className="w-5 h-5 shrink-0" />
                 <div className="min-w-0">
-                  <h3 className="font-bold text-sm text-white truncate">
+                  <h3 data-theme-foreground="navigation" className="font-bold text-sm truncate">
                     {editingRep ? 'Edit Sales Representative' : 'Add New Sales Representative'}
                   </h3>
-                  <p className="text-[10px] text-amber-400 mt-0.5 truncate">
+                  <p className="text-[10px] opacity-85 mt-0.5 truncate">
                     Configure staff identity, reference directory and target quotas.
                   </p>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setIsRepModalOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-white transition-colors cursor-pointer text-sm shrink-0"
+                data-theme-button="close"
+                aria-label="Close sales representative modal"
+                className="p-1.5 rounded-xl transition-colors cursor-pointer shrink-0"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -3285,9 +3287,9 @@ order-detail/${ord.id}`;
         <div data-theme-reassign-customer data-theme-overlay="true" role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/70 backdrop-blur-sm p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
           <div data-theme-reassign-panel data-theme-surface-level="2" className="w-full max-w-md bg-white rounded-2xl my-auto sm:my-0 shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
             <div data-theme-navigation className="px-4 py-3 sm:px-5 sm:py-3.5 flex items-center justify-between gap-3 border-b shrink-0">
-              <h3 className="font-bold text-sm sm:text-base flex items-center gap-2">
+              <h3 data-theme-foreground="navigation" className="font-bold text-sm sm:text-base text-white flex items-center gap-2">
                 <UserCheck className="w-5 h-5 text-amber-400 shrink-0" />
-                <span>Reassign Customer to Sales Rep</span>
+                <span data-theme-foreground="navigation">Reassign Customer to Sales Rep</span>
               </h3>
               <button
                 type="button"
@@ -3996,26 +3998,26 @@ span className={`record-status-badge ${rep.status === 'active' ? 'record-status-
 
       {reportRep && (
         <div className="fixed inset-0 z-[120] flex items-start justify-center overflow-y-auto bg-slate-950/70 p-2 pt-12 backdrop-blur-sm sm:p-6 sm:pt-8" role="dialog" aria-modal="true" aria-label={`${reportRep.name} monthly sales report`} onMouseDown={event=>{if(event.target===event.currentTarget)setReportRep(null);}}>
-          <section data-theme-surface-level="1" className="my-auto w-full max-w-6xl overflow-hidden rounded-2xl border border-[var(--theme-surface-border-1)] bg-[var(--theme-surface-1)] shadow-2xl">
-            <div data-theme-navigation className="flex items-center justify-between gap-3 border-b border-[var(--theme-surface-border-1)] px-4 py-3 sm:px-5 sm:py-3.5">
-              <div><h2 className="text-base sm:text-lg font-black">Monthly Sales Report</h2><p className="mt-0.5 text-xs opacity-85">{reportRep.name} · {reportRep.employeeId} · Month-based achievement and activity registers</p></div>
+          <section data-theme-surface-level="2" className="my-auto w-full max-w-6xl overflow-hidden rounded-2xl border border-[var(--theme-surface-border-2)] bg-[var(--theme-surface-2)] shadow-2xl">
+            <div data-theme-navigation className="flex items-center justify-between gap-3 border-b border-[var(--theme-surface-border-2)] px-4 py-3 sm:px-5 sm:py-3.5">
+              <div><h2 data-theme-foreground="navigation" className="text-base sm:text-lg font-black">Monthly Sales Report</h2><p data-theme-foreground="navigation" className="mt-0.5 text-xs opacity-85">{reportRep.name} · {reportRep.employeeId} · Month-based achievement and activity registers</p></div>
               <button type="button" onClick={()=>setReportRep(null)} data-theme-button="close" aria-label="Close monthly sales report" className="p-1.5 rounded-xl cursor-pointer shrink-0"><X className="w-5 h-5" /></button>
             </div>
-            <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--theme-surface-border-1)] bg-[var(--theme-surface-2)] px-4 py-2.5 sm:px-5">
-              <label className="flex items-center gap-2 text-xs font-bold text-[var(--theme-surface-body-2)]"><span>Month</span><select aria-label="Report month" value={reportMonth} onChange={event=>void openSalesReport(reportRep,event.target.value)} className="rounded-xl border border-[var(--theme-input-border)] bg-[var(--theme-input)] px-3 py-1.5 text-xs font-semibold text-[var(--theme-input-text)]">{(reportMonthOptions(availableReportMonths).length ? reportMonthOptions(availableReportMonths) : [reportMonth]).map(month=><option key={month} value={month}>{formatReportMonth(month)}</option>)}</select></label>
-              <div className="flex flex-wrap items-center gap-2"><button type="button" disabled={reportLoading||!reportPayload} onClick={()=>void exportSalesReport('pdf').catch(error=>setReportError(error.message))} className="rounded-xl bg-[var(--theme-button)] px-3.5 py-1.5 text-xs font-bold text-[var(--theme-button-text)] disabled:opacity-50 cursor-pointer">PDF</button><button type="button" disabled={reportLoading||!reportPayload} onClick={()=>void exportSalesReport('xlsx').catch(error=>setReportError(error.message))} className="rounded-xl bg-[var(--theme-button-success)] px-3.5 py-1.5 text-xs font-bold text-[var(--theme-button-success-text)] disabled:opacity-50 cursor-pointer">Excel</button><button type="button" onClick={()=>setReportRep(null)} className="rounded-xl border border-[var(--theme-surface-border-2)] px-3.5 py-1.5 text-xs font-bold text-[var(--theme-surface-body-2)] cursor-pointer">Close</button></div>
+            <header data-theme-surface-level="3" className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--theme-surface-border-3)] bg-[var(--theme-surface-3)] px-4 py-2.5 sm:px-5">
+              <label className="flex items-center gap-2 text-xs font-bold text-[var(--theme-surface-body-3)]"><span>Month</span><select aria-label="Report month" value={reportMonth} onChange={event=>void openSalesReport(reportRep,event.target.value)} className="rounded-xl border border-[var(--theme-input-border)] bg-[var(--theme-input)] px-3 py-1.5 text-xs font-semibold text-[var(--theme-input-text)]">{(reportMonthOptions(availableReportMonths).length ? reportMonthOptions(availableReportMonths) : [reportMonth]).map(month=><option key={month} value={month}>{formatReportMonth(month)}</option>)}</select></label>
+              <div className="flex flex-wrap items-center gap-2"><button type="button" disabled={reportLoading||!reportPayload} onClick={()=>void exportSalesReport('pdf').catch(error=>setReportError(error.message))} className="rounded-xl bg-[var(--theme-button)] px-3.5 py-1.5 text-xs font-bold text-[var(--theme-button-text)] disabled:opacity-50 cursor-pointer">PDF</button><button type="button" disabled={reportLoading||!reportPayload} onClick={()=>void exportSalesReport('xlsx').catch(error=>setReportError(error.message))} className="rounded-xl bg-[var(--theme-button-success)] px-3.5 py-1.5 text-xs font-bold text-[var(--theme-button-success-text)] disabled:opacity-50 cursor-pointer">Excel</button></div>
             </header>
             <div className="max-h-[calc(100dvh-11rem)] space-y-4 overflow-y-auto p-4 sm:p-5">
               {reportError&&<div role="alert" className="rounded-lg border border-[var(--theme-button-danger)] p-3 text-xs font-semibold text-[var(--theme-button-danger)]">{reportError}</div>}
-              {reportLoading?<div className="p-10 text-center text-sm text-[var(--theme-surface-muted-1)]">Loading month report…</div>:reportTargets&&<>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[repeat(auto-fit,minmax(0,1fr))]">{([['calls','Calling'],['visits','Shop Visits'],['inquiries','Inquiries'],['orders','Completed Orders'],['revenue','Revenue']] as const).filter(([key])=>Number(reportTargets.targets?.[key]||0)>0).map(([key,label])=>{const target=Number(reportTargets.targets?.[key]||0),achieved=Number(reportTargets.achieved?.[key]||0),pct=target?Math.min(100,Math.round(achieved*100/target)):achieved?100:0;return <article key={key} data-theme-surface-level="2" className="rounded-xl border border-[var(--theme-surface-border-2)] bg-[var(--theme-surface-2)] p-3"><div className="text-[10px] font-bold uppercase tracking-wide text-[var(--theme-surface-muted-2)]">{label}</div><div className="mt-1 text-sm font-black text-[var(--theme-surface-heading-2)]">{key==='revenue'?`₹${achieved.toLocaleString('en-IN')} / ₹${target.toLocaleString('en-IN')}`:`${achieved.toLocaleString('en-IN')} / ${target.toLocaleString('en-IN')}`}</div><div className="mt-2 h-2 rounded-full bg-[var(--theme-surface-4)]"><div className="h-2 rounded-full bg-[var(--theme-link)]" style={{width:`${pct}%`}}/></div><div className="mt-1 flex justify-between text-[10px] text-[var(--theme-surface-muted-2)]"><span>{pct}% achieved</span><span>Left: {key==='revenue'?`₹${Math.max(0,target-achieved).toLocaleString('en-IN')}`:Math.max(0,target-achieved).toLocaleString('en-IN')}</span></div></article>})}</div>
+              {reportLoading?<div className="p-10 text-center text-sm text-[var(--theme-surface-muted-2)]">Loading month report…</div>:reportTargets&&<>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[repeat(auto-fit,minmax(0,1fr))]">{([['calls','Calling'],['visits','Shop Visits'],['inquiries','Inquiries'],['orders','Completed Orders'],['revenue','Revenue']] as const).filter(([key])=>Number(reportTargets.targets?.[key]||0)>0).map(([key,label])=>{const target=Number(reportTargets.targets?.[key]||0),achieved=Number(reportTargets.achieved?.[key]||0),pct=target?Math.min(100,Math.round(achieved*100/target)):achieved?100:0;return <article key={key} data-theme-surface-level="3" className="rounded-xl border border-[var(--theme-surface-border-3)] bg-[var(--theme-surface-3)] p-3 shadow-xs"><div className="text-[10px] font-bold uppercase tracking-wide text-[var(--theme-surface-muted-3)]">{label}</div><div className="mt-1 text-sm font-black text-[var(--theme-surface-heading-3)]">{key==='revenue'?`₹${achieved.toLocaleString('en-IN')} / ₹${target.toLocaleString('en-IN')}`:`${achieved.toLocaleString('en-IN')} / ${target.toLocaleString('en-IN')}`}</div><div data-theme-progress-track="true" className="mt-2 h-2 rounded-full bg-[var(--theme-surface-5)]"><div className="h-2 rounded-full bg-[var(--theme-link)]" style={{width:`${pct}%`}}/></div><div className="mt-1 flex justify-between text-[10px] text-[var(--theme-surface-muted-3)]"><span>{pct}% achieved</span><span>Left: {key==='revenue'?`₹${Math.max(0,target-achieved).toLocaleString('en-IN')}`:Math.max(0,target-achieved).toLocaleString('en-IN')}</span></div></article>})}</div>
                 <div className="grid gap-4">
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[repeat(auto-fit,minmax(0,1fr))]">{([['calls','Calls',Number(reportPayload?.calls?.length||0)],['visits','Shop Visits',Number(reportPayload?.visits?.length||0)],['inquiries','Inquiries',Number(reportPayload?.inquiries?.length||0)],['orders','Completed Orders',Number(reportPayload?.completedOrders?.length||0)],['revenue','Revenue',Number(reportTargets.achieved?.revenue||reportPayload?.completedOrders?.reduce((sum:number,row:any)=>sum+Number(row.totalAmount||row.grandTotal||row.amount||0),0)||0)]] as const).filter(([key])=>Number(reportTargets.targets?.[key]||0)>0).map(([key,label,achieved])=>{const target=Number(reportTargets.targets?.[key]||0);const chartValue=[{metric:label,Target:target,Achieved:achieved}];const axisMax=Math.max(target,Number(achieved)||0,1);const revenueTicks=Array.from({length:5},(_,index)=>axisMax*index/4);return <section key={key} data-theme-surface-level="2" className="rounded-xl border border-[var(--theme-surface-border-2)] bg-[var(--theme-surface-2)] p-3"><h3 className="mb-2 text-sm font-black text-[var(--theme-surface-heading-2)]">{label}</h3><div className="h-56"><ResponsiveContainer width="100%" height="100%"><BarChart data={chartValue} barSize={28} margin={{top:4,right:4,left:-10,bottom:0}}><CartesianGrid strokeDasharray="3 3" stroke="var(--theme-surface-border-2)"/><XAxis dataKey="metric" tick={{fontSize:10,fill:'var(--theme-surface-muted-2)'}} tickMargin={2}/><YAxis allowDecimals={key==='revenue'} domain={[0,axisMax]} ticks={key==='revenue'?revenueTicks:undefined} width={key==='revenue'?42:34} tickMargin={2} axisLine={false} tickLine={false} tickFormatter={key==='revenue'?formatCrmRevenueAxis:undefined} tick={{fontSize:10,fill:'var(--theme-surface-muted-2)'}}/><Tooltip formatter={(value:any)=>key==='revenue'?['₹'+Number(value||0).toLocaleString('en-IN'),'']:Number(value||0)} contentStyle={{background:'var(--theme-surface-1)',borderColor:'var(--theme-surface-border-2)',color:'var(--theme-surface-text-1)'}}/><Legend/><Bar dataKey="Target" name="Target" fill="#2563eb"/><Bar dataKey="Achieved" name="Achieved" fill="#16a34a"/></BarChart></ResponsiveContainer></div></section>})}</div>
-                  <section data-theme-surface-level="2" className="rounded-xl border border-[var(--theme-surface-border-2)] bg-[var(--theme-surface-2)] p-3"><h3 className="mb-2 text-sm font-black text-[var(--theme-surface-heading-2)]">Party Summary</h3><div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[repeat(auto-fit,minmax(0,1fr))]"><div data-theme-surface-level="3" className="rounded-lg p-3"><div className="text-xs text-[var(--theme-surface-muted-3)]">New Parties</div><strong className="text-2xl text-[var(--theme-surface-heading-3)]">{reportPayload?.partySummary?.newParties?.length||0}</strong></div><div data-theme-surface-level="3" className="rounded-lg p-3"><div className="text-xs text-[var(--theme-surface-muted-3)]">Existing Parties</div><strong className="text-2xl text-[var(--theme-surface-heading-3)]">{reportPayload?.partySummary?.existingParties?.length||0}</strong></div>{Number(reportTargets.targets?.calls||0)>0&&<div data-theme-surface-level="3" className="rounded-lg p-3"><div className="text-xs text-[var(--theme-surface-muted-3)]">Monthly Calls</div><strong className="text-2xl text-[var(--theme-surface-heading-3)]">{reportPayload?.calls?.length||0}</strong></div>}{Number(reportTargets.targets?.visits||0)>0&&<div data-theme-surface-level="3" className="rounded-lg p-3"><div className="text-xs text-[var(--theme-surface-muted-3)]">Monthly Visits</div><strong className="text-2xl text-[var(--theme-surface-heading-3)]">{reportPayload?.visits?.length||0}</strong></div>}</div></section>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[repeat(auto-fit,minmax(0,1fr))]">{([['calls','Calls',Number(reportPayload?.calls?.length||0)],['visits','Shop Visits',Number(reportPayload?.visits?.length||0)],['inquiries','Inquiries',Number(reportPayload?.inquiries?.length||0)],['orders','Completed Orders',Number(reportPayload?.completedOrders?.length||0)],['revenue','Revenue',Number(reportTargets.achieved?.revenue||reportPayload?.completedOrders?.reduce((sum:number,row:any)=>sum+Number(row.totalAmount||row.grandTotal||row.amount||0),0)||0)]] as const).filter(([key])=>Number(reportTargets.targets?.[key]||0)>0).map(([key,label,achieved])=>{const target=Number(reportTargets.targets?.[key]||0);const chartValue=[{metric:label,Target:target,Achieved:achieved}];const axisMax=Math.max(target,Number(achieved)||0,1);const revenueTicks=Array.from({length:5},(_,index)=>axisMax*index/4);return <section key={key} data-theme-surface-level="3" className="rounded-xl border border-[var(--theme-surface-border-3)] bg-[var(--theme-surface-3)] p-3 shadow-xs"><h3 className="mb-2 text-sm font-black text-[var(--theme-surface-heading-3)]">{label}</h3><div className="h-56"><ResponsiveContainer width="100%" height="100%"><BarChart data={chartValue} barSize={28} margin={{top:4,right:4,left:-10,bottom:0}}><CartesianGrid strokeDasharray="3 3" stroke="var(--theme-surface-border-3)"/><XAxis dataKey="metric" tick={{fontSize:10,fill:'var(--theme-surface-muted-3)'}} tickMargin={2}/><YAxis allowDecimals={key==='revenue'} domain={[0,axisMax]} ticks={key==='revenue'?revenueTicks:undefined} width={key==='revenue'?42:34} tickMargin={2} axisLine={false} tickLine={false} tickFormatter={key==='revenue'?formatCrmRevenueAxis:undefined} tick={{fontSize:10,fill:'var(--theme-surface-muted-3)'}}/><Tooltip formatter={(value:any)=>key==='revenue'?['₹'+Number(value||0).toLocaleString('en-IN'),'']:Number(value||0)} contentStyle={{background:'var(--theme-surface-2)',borderColor:'var(--theme-surface-border-3)',color:'var(--theme-surface-text-2)'}}/><Legend/><Bar dataKey="Target" name="Target" fill="#2563eb"/><Bar dataKey="Achieved" name="Achieved" fill="#16a34a"/></BarChart></ResponsiveContainer></div></section>})}</div>
+                  <section data-theme-surface-level="3" className="rounded-xl border border-[var(--theme-surface-border-3)] bg-[var(--theme-surface-3)] p-3 shadow-xs"><h3 className="mb-2 text-sm font-black text-[var(--theme-surface-heading-3)]">Party Summary</h3><div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[repeat(auto-fit,minmax(0,1fr))]"><div data-theme-surface-level="4" className="rounded-lg border border-[var(--theme-surface-border-4)] bg-[var(--theme-surface-4)] p-3"><div className="text-xs text-[var(--theme-surface-muted-4)]">New Parties</div><strong className="text-2xl text-[var(--theme-surface-heading-4)]">{reportPayload?.partySummary?.newParties?.length||0}</strong></div><div data-theme-surface-level="4" className="rounded-lg border border-[var(--theme-surface-border-4)] bg-[var(--theme-surface-4)] p-3"><div className="text-xs text-[var(--theme-surface-muted-4)]">Existing Parties</div><strong className="text-2xl text-[var(--theme-surface-heading-4)]">{reportPayload?.partySummary?.existingParties?.length||0}</strong></div>{Number(reportTargets.targets?.calls||0)>0&&<div data-theme-surface-level="4" className="rounded-lg border border-[var(--theme-surface-border-4)] bg-[var(--theme-surface-4)] p-3"><div className="text-xs text-[var(--theme-surface-muted-4)]">Monthly Calls</div><strong className="text-2xl text-[var(--theme-surface-heading-4)]">{reportPayload?.calls?.length||0}</strong></div>}{Number(reportTargets.targets?.visits||0)>0&&<div data-theme-surface-level="4" className="rounded-lg border border-[var(--theme-surface-border-4)] bg-[var(--theme-surface-4)] p-3"><div className="text-xs text-[var(--theme-surface-muted-4)]">Monthly Visits</div><strong className="text-2xl text-[var(--theme-surface-heading-4)]">{reportPayload?.visits?.length||0}</strong></div>}</div></section>
                 </div>
-                <section data-theme-surface-level="2" className="rounded-xl border border-[var(--theme-surface-border-2)] bg-[var(--theme-surface-2)] p-3">
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-black text-[var(--theme-surface-heading-2)]">Monthly Registers</h3><div className="flex gap-2"><select aria-label="Report register" value={reportSection} onChange={event=>{setReportSection(event.target.value);setReportSequence('all');}} className="rounded-lg border border-[var(--theme-input-border)] bg-[var(--theme-input)] px-2 py-2 text-xs text-[var(--theme-input-text)]">{[['inquiries','Inquiry Details'],['completedOrders','Completed Orders'],['pendingInquiries','Pending Inquiries'],['pendingOrders','Pending Orders'],['calls','Call Register'],['visits','Shop Visit Register'],['followups','Follow-up Details'],['partySummary','Party Summary']].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select>{['visits','followups'].includes(reportSection)&&<select aria-label={`${reportSection} number`} value={reportSequence} onChange={event=>setReportSequence(event.target.value)} className="rounded-lg border border-[var(--theme-input-border)] bg-[var(--theme-input)] px-2 py-2 text-xs text-[var(--theme-input-text)]"><option value="all">All {reportSection}</option>{Array.from({length:Math.max(0,...(reportPayload?.[reportSection]||[]).map((x:any)=>Number(x.reportSequence)||0))},(_,i)=><option key={i+1} value={String(i+1)}>{reportSection==='visits'?'Visit':'Follow-up'} {i+1}</option>)}</select>}</div></div>
-                  <div className="overflow-x-auto"><table className="w-full min-w-[820px] border-collapse text-left text-xs"><thead><tr className="bg-[var(--theme-table)] text-[var(--theme-table-heading)]">{['Date / Time','Party','Activity / Product','Status / Result','Party Type','Amount / Notes'].map(x=><th key={x} className="px-3 py-2 font-bold">{x}</th>)}</tr></thead><tbody>{(reportSection==='partySummary'?[...(reportPayload?.partySummary?.newParties||[]).map((x:any)=>({...x,_reportType:'New Party'})),...(reportPayload?.partySummary?.existingParties||[]).map((x:any)=>({...x,_reportType:'Existing Party'}))]:(reportPayload?.[reportSection]||[]).filter((x:any)=>reportSequence==='all'||String(x.reportSequence||'')===reportSequence)).map((row:any,index:number)=><tr key={row.id||index} className="border-b border-[var(--theme-surface-border-2)] text-[var(--theme-surface-body-2)]"><td className="px-3 py-2">{row.timestamp||row.createdAt||row.date||'—'}</td><td className="px-3 py-2">{row.shopName||row.customerShopName||row.customerName||row.fullName||'—'}</td><td className="px-3 py-2">{row._reportType||row.productName||row.purpose||row.title||row.stage||row.status||'—'}{row.reportSequence?` · #${row.reportSequence}`:''}</td><td className="px-3 py-2">{row.outcome||row.response||row.status||row.orderStatus||'—'}</td><td className="px-3 py-2">{row.partyType||row._reportType||'—'}</td><td className="px-3 py-2">{row.totalAmount||row.grandTotal||row.amount||row.notes||row.description||row.photoUrl||'—'}</td></tr>)}</tbody></table>{!((reportPayload?.[reportSection]||[]).length)&&reportSection!=='partySummary'&&<p className="p-5 text-center text-xs text-[var(--theme-surface-muted-2)]">No records for this register in the selected month.</p>}</div>
+                <section data-theme-surface-level="3" className="rounded-xl border border-[var(--theme-surface-border-3)] bg-[var(--theme-surface-3)] p-3 shadow-xs">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-black text-[var(--theme-surface-heading-3)]">Monthly Registers</h3><div className="flex gap-2"><select aria-label="Report register" value={reportSection} onChange={event=>{setReportSection(event.target.value);setReportSequence('all');}} className="rounded-lg border border-[var(--theme-input-border)] bg-[var(--theme-input)] px-2 py-2 text-xs text-[var(--theme-input-text)]">{[['inquiries','Inquiry Details'],['completedOrders','Completed Orders'],['pendingInquiries','Pending Inquiries'],['pendingOrders','Pending Orders'],['calls','Call Register'],['visits','Shop Visit Register'],['followups','Follow-up Details'],['partySummary','Party Summary']].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select>{['visits','followups'].includes(reportSection)&&<select aria-label={`${reportSection} number`} value={reportSequence} onChange={event=>setReportSequence(event.target.value)} className="rounded-lg border border-[var(--theme-input-border)] bg-[var(--theme-input)] px-2 py-2 text-xs text-[var(--theme-input-text)]"><option value="all">All {reportSection}</option>{Array.from({length:Math.max(0,...(reportPayload?.[reportSection]||[]).map((x:any)=>Number(x.reportSequence)||0))},(_,i)=><option key={i+1} value={String(i+1)}>{reportSection==='visits'?'Visit':'Follow-up'} {i+1}</option>)}</select>}</div></div>
+                  <div className="overflow-x-auto"><table className="w-full min-w-[820px] border-collapse text-left text-xs"><thead><tr className="bg-[var(--theme-table)] text-[var(--theme-table-heading)]">{['Date / Time','Party','Activity / Product','Status / Result','Party Type','Amount / Notes'].map(x=><th key={x} className="px-3 py-2 font-bold">{x}</th>)}</tr></thead><tbody>{(reportSection==='partySummary'?[...(reportPayload?.partySummary?.newParties||[]).map((x:any)=>({...x,_reportType:'New Party'})),...(reportPayload?.partySummary?.existingParties||[]).map((x:any)=>({...x,_reportType:'Existing Party'}))]:(reportPayload?.[reportSection]||[]).filter((x:any)=>reportSequence==='all'||String(x.reportSequence||'')===reportSequence)).map((row:any,index:number)=><tr key={row.id||index} className="border-b border-[var(--theme-surface-border-3)] text-[var(--theme-surface-body-3)]"><td className="px-3 py-2">{row.timestamp||row.createdAt||row.date||'—'}</td><td className="px-3 py-2">{row.shopName||row.customerShopName||row.customerName||row.fullName||'—'}</td><td className="px-3 py-2">{row._reportType||row.productName||row.purpose||row.title||row.stage||row.status||'—'}{row.reportSequence?` · #${row.reportSequence}`:''}</td><td className="px-3 py-2">{row.outcome||row.response||row.status||row.orderStatus||'—'}</td><td className="px-3 py-2">{row.partyType||row._reportType||'—'}</td><td className="px-3 py-2">{row.totalAmount||row.grandTotal||row.amount||row.notes||row.description||row.photoUrl||'—'}</td></tr>)}</tbody></table>{!((reportPayload?.[reportSection]||[]).length)&&reportSection!=='partySummary'&&<p className="p-5 text-center text-xs text-[var(--theme-surface-muted-3)]">No records for this register in the selected month.</p>}</div>
                 </section>
               </>}
             </div>

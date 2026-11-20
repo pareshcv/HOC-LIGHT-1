@@ -75,37 +75,37 @@ export const PageDesignStudio: React.FC<{ setCurrentView: (view: string) => void
     setCurrentView(view);
   };
 
-  const renderCards = (items: typeof publicPages) => <div className="grid gap-3 sm:grid-cols-2">
+  const renderCards = (items: typeof publicPages) => <div className="grid min-w-0 gap-3 sm:grid-cols-2">
     {items.map(item => {
       const Icon = item.icon;
-      return <button key={item.view} type="button" onClick={() => openTarget(item.view)} className="flex min-h-16 items-center gap-3 rounded-xl border border-slate-300 bg-white p-4 text-left font-semibold text-slate-800 shadow-sm transition hover:border-blue-400 hover:bg-blue-50">
-        <Icon className="h-5 w-5 shrink-0 text-blue-700" /><span className="flex-1">{item.label}</span><ArrowUpRight className="h-4 w-4 shrink-0 text-slate-500" />
+      return <button key={item.view} type="button" onClick={() => openTarget(item.view)} data-page-design-card="true" className="flex min-h-14 min-w-0 items-center gap-3 rounded-xl border border-slate-300 bg-white p-3.5 text-left font-semibold text-slate-800 shadow-sm transition cursor-pointer">
+        <Icon className="h-5 w-5 shrink-0 text-amber-500" /><span className="min-w-0 flex-1 truncate">{item.label}</span><ArrowUpRight className="h-4 w-4 shrink-0 text-slate-500" />
       </button>;
     })}
   </div>;
 
-  const renderAccountList = (title: string, rows: DashboardIdentity[], view: string, kind: 'member' | 'customer') => <details className="rounded-xl border border-slate-300 bg-white">
+  const renderAccountList = (title: string, rows: DashboardIdentity[], view: string, kind: 'member' | 'customer') => <details className="w-full min-w-0 overflow-hidden rounded-xl border border-slate-300 bg-white">
     <summary className="cursor-pointer list-none p-3 font-bold text-slate-800">{title} <span className="ml-1 text-xs font-semibold text-slate-500">({loading ? '…' : rows.length})</span></summary>
-    <div className="max-h-72 space-y-1 overflow-y-auto border-t border-slate-200 p-2">
-      {loading ? <p className="p-2 text-xs text-slate-500">Loading accounts…</p> : rows.length ? rows.map((row, index) => <button key={row.id || index} type="button" onClick={() => openTarget(view, row, kind)} className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-left text-sm text-slate-800 hover:border-blue-400 hover:bg-blue-50">
-        <Users className="h-4 w-4 shrink-0 text-blue-700" /><span className="min-w-0 flex-1 truncate font-semibold">{displayName(row)}</span><span className="shrink-0 text-[10px] text-slate-500">{row.mobile || row.memberId || ''}</span><ArrowUpRight className="h-4 w-4 shrink-0 text-slate-400" />
+    <div className="max-h-72 w-full min-w-0 space-y-1.5 overflow-y-auto overflow-x-hidden border-t border-slate-200 p-2">
+      {loading ? <p className="p-2 text-xs text-slate-500">Loading accounts…</p> : rows.length ? rows.map((row, index) => <button key={row.id || index} type="button" onClick={() => openTarget(view, row, kind)} data-page-design-account-item="true" className="flex min-h-10 w-full min-w-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-left text-xs text-slate-800 transition-colors cursor-pointer">
+        <Users className="h-3.5 w-3.5 shrink-0 text-amber-500" /><span className="min-w-0 flex-1 truncate font-semibold">{displayName(row)}</span>{kind !== 'customer' && <span className="shrink-0 text-[10px] text-slate-500">{row.mobile || row.memberId || ''}</span>}<ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
       </button>) : <p className="p-2 text-xs text-slate-500">No accounts found for this dashboard.</p>}
     </div>
   </details>;
 
-  return <div data-page-design-studio="true" className="space-y-6 p-3 sm:p-4">
+  return <div data-page-design-studio="true" className="min-w-0 space-y-6 overflow-x-hidden p-3 sm:p-4">
     <div>
       <h1 className="text-2xl font-bold text-slate-900">Page Design Studio</h1>
       <p className="mt-1 max-w-3xl text-sm leading-relaxed text-slate-600">Choose a public page or dashboard to preview. Use Theme Editor from the notification bell to edit the page you open.</p>
     </div>
-    <section className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+    <section className="min-w-0 space-y-3 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 p-3.5 sm:p-4">
       <h2 className="text-lg font-bold text-slate-900">Public Website Pages</h2>
       {renderCards(publicPages)}
     </section>
-    <section className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+    <section className="min-w-0 space-y-3 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 p-3.5 sm:p-4">
       <h2 className="text-lg font-bold text-slate-900">All Dashboards</h2>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {fixedDashboards.map(item => <button key={item.view} type="button" onClick={() => openTarget(item.view)} className="flex min-h-12 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-left text-sm font-semibold text-slate-800 hover:border-blue-400 hover:bg-blue-50"><item.icon className="h-4 w-4 text-blue-700" /><span className="flex-1">{item.label}</span><ArrowUpRight className="h-4 w-4 text-slate-500" /></button>)}
+      <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+        {fixedDashboards.map(item => <button key={item.view} type="button" onClick={() => openTarget(item.view)} data-page-design-card="true" className="flex min-h-12 min-w-0 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-left text-sm font-semibold text-slate-800 transition-colors cursor-pointer"><item.icon className="h-4 w-4 shrink-0 text-amber-500" /><span className="min-w-0 flex-1 truncate">{item.label}</span><ArrowUpRight className="h-4 w-4 shrink-0 text-slate-500" /></button>)}
         {renderAccountList('Sales Head Dashboard', salesHeads, 'sales-head-dashboard', 'member')}
         {renderAccountList('Sales Representative Dashboard', salesReps, 'rep-dashboard', 'member')}
         {renderAccountList('Customer Dashboard', customers, 'customer-dashboard', 'customer')}

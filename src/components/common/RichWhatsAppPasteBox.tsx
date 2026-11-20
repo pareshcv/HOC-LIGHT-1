@@ -526,9 +526,9 @@ export const RichWhatsAppPasteBox: React.FC<RichWhatsAppPasteBoxProps> = ({
             />
           </div>
 
-          <div className="flex items-center justify-between text-[10px] text-slate-500 px-0.5">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[10px] text-slate-500 px-0.5 leading-snug">
             <span>💡 <strong>Mobile tip:</strong> Tap the box above, long-press, & tap <strong>Paste</strong>.</span>
-            <span>Supports Excel, PDF & Images</span>
+            <span className="shrink-0 font-medium">Supports Excel, PDF & Images</span>
           </div>
         </div>
       )}

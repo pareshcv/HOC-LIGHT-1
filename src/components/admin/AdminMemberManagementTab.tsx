@@ -832,17 +832,18 @@ export const AdminMemberManagementTab: React.FC = () => {
       {/* CREATE MEMBER MODAL */}
       {isAddModalOpen && (
         <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto overscroll-contain">
-          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full max-h-[calc(100dvh-4.5rem)] sm:max-h-[90vh] flex flex-col border border-slate-200 shadow-2xl overflow-hidden my-auto sm:my-0 min-w-0">
+          <div data-theme-surface-level="2" className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full max-h-[calc(100dvh-4.5rem)] sm:max-h-[90vh] flex flex-col border border-slate-200 shadow-2xl overflow-hidden my-auto sm:my-0 min-w-0">
             {/* Modal Sticky Header */}
-            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-4 shrink-0 bg-white">
-              <h3 className="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2 truncate">
-                <UserPlus className="w-5 h-5 text-amber-500 shrink-0" />
+            <div data-theme-navigation className="flex items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-4 shrink-0 bg-slate-950 text-white">
+              <h3 data-theme-foreground="navigation" className="font-bold text-white text-sm sm:text-base flex items-center gap-2 truncate">
+                <UserPlus className="w-5 h-5 text-amber-400 shrink-0" />
                 <span>Create New Staff Member</span>
               </h3>
               <button
                 type="button"
                 onClick={closeMemberForm}
-                className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors shrink-0 cursor-pointer"
+                data-theme-button="close"
+                className="text-slate-300 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
                 aria-label="Close modal"
               >
                 <X className="w-5 h-5" />
@@ -851,7 +852,7 @@ export const AdminMemberManagementTab: React.FC = () => {
 
             {/* Form with Scrollable Body and Sticky Footer */}
             <form onSubmit={handleCreateMember} className="flex-1 flex flex-col min-h-0 overflow-hidden text-xs">
-              <div className="flex-1 overflow-y-auto overflow-x-auto p-4 sm:p-6 space-y-3.5 sm:space-y-4 min-h-0 overscroll-contain">
+              <div className="flex-1 overflow-y-auto overflow-x-auto p-4 pb-6 sm:p-6 sm:pb-6 space-y-3.5 sm:space-y-4 min-h-0 overscroll-contain">
                 {formError && (
                   <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl flex items-center gap-2">
                     <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
@@ -1158,17 +1159,18 @@ export const AdminMemberManagementTab: React.FC = () => {
       {/* EDIT MEMBER MODAL */}
       {editingMember && (
         <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/75 backdrop-blur-xs p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto overscroll-contain">
-          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full max-h-[calc(100dvh-4.5rem)] sm:max-h-[90vh] flex flex-col border border-slate-200 shadow-2xl overflow-hidden my-auto sm:my-0 min-w-0">
+          <div data-theme-surface-level="2" className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full max-h-[calc(100dvh-4.5rem)] sm:max-h-[90vh] flex flex-col border border-slate-200 shadow-2xl overflow-hidden my-auto sm:my-0 min-w-0">
             {/* Modal Sticky Header */}
-            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-4 shrink-0 bg-white">
-              <h3 className="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2 truncate">
-                <Edit2 className="w-5 h-5 text-blue-500 shrink-0" />
+            <div data-theme-navigation className="flex items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-4 shrink-0 bg-slate-950 text-white">
+              <h3 data-theme-foreground="navigation" className="font-bold text-white text-sm sm:text-base flex items-center gap-2 truncate">
+                <Edit2 className="w-5 h-5 text-amber-400 shrink-0" />
                 <span className="truncate">Edit Member ({editingMember.memberId})</span>
               </h3>
               <button
                 type="button"
                 onClick={closeMemberForm}
-                className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors shrink-0 cursor-pointer"
+                data-theme-button="close"
+                className="text-slate-300 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
                 aria-label="Close modal"
               >
                 <X className="w-5 h-5" />
@@ -1177,7 +1179,7 @@ export const AdminMemberManagementTab: React.FC = () => {
 
             {/* Form with Scrollable Body and Sticky Footer */}
             <form onSubmit={handleUpdateMember} className="flex-1 flex flex-col min-h-0 overflow-hidden text-xs">
-              <div className="flex-1 overflow-y-auto overflow-x-auto p-4 sm:p-6 space-y-3.5 sm:space-y-4 min-h-0 overscroll-contain">
+              <div className="flex-1 overflow-y-auto overflow-x-auto p-4 pb-14 sm:p-6 sm:pb-8 space-y-3.5 sm:space-y-4 min-h-0 overscroll-contain">
                 {formError && (
                   <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl flex items-center gap-2">
                     <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
@@ -1487,6 +1489,7 @@ export const AdminMemberManagementTab: React.FC = () => {
                 <button
                   type="button"
                   onClick={closeMemberForm}
+                  data-theme-button="secondary"
                   className="px-4 py-2 bg-white sm:bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl border border-slate-200 sm:border-transparent text-xs cursor-pointer transition-colors"
                 >
                   Cancel
@@ -1494,6 +1497,7 @@ export const AdminMemberManagementTab: React.FC = () => {
                 <button
                   type="submit"
                   disabled={submitting}
+                  data-theme-button="primary"
                   className="px-4 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold rounded-xl shadow-xs disabled:opacity-50 cursor-pointer text-xs transition-colors"
                 >
                   {submitting ? 'Saving...' : 'Save Changes'}

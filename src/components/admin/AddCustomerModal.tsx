@@ -175,23 +175,26 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
         id="add-customer-modal"
       >
         {/* Modal Header */}
-        <div className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
+        <div data-theme-navigation className="p-4 sm:p-5 flex items-center justify-between border-b shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
               <UserPlus className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-bold text-base text-white">
+              <h3 data-theme-foreground="navigation" className="font-bold text-base">
                 Add Verified Customer
               </h3>
-              <p className="text-xs text-slate-300">
+              <p className="text-xs opacity-85">
                 Create customer credentials directly and share credentials on WhatsApp
               </p>
             </div>
           </div>
           <button 
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            data-theme-button="close"
+            aria-label="Close add customer modal"
+            className="p-1.5 rounded-xl transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>

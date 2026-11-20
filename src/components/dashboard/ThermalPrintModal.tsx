@@ -331,29 +331,33 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
       <div
         id="thermal-print-portal"
         ref={printPortalRef}
-        className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto"
+        data-theme-overlay="true"
+        className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-12 sm:pt-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto"
       >
-        <div className="bg-white w-full max-w-2xl my-auto sm:my-0 max-h-[calc(100dvh-4.5rem)] sm:max-h-[calc(100dvh-1.5rem)] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+        <div data-theme-surface-level="2" data-thermal-print-modal="true" className="bg-white w-full max-w-2xl my-auto sm:my-0 max-h-[calc(100dvh-3.75rem)] sm:max-h-[calc(100dvh-1.5rem)] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
           {/* Header */}
-          <div className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between border-b border-slate-800 shrink-0 no-print">
-            <div className="flex items-center gap-2">
-              <Printer className="w-5 h-5 text-amber-400" />
-              <div>
-                <h3 className="font-bold text-sm">
-                  Packing Slip Print Preview
+          <div data-theme-navigation className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between gap-2 border-b border-slate-800 shrink-0 no-print">
+            <div className="flex items-center gap-2 min-w-0">
+              <Printer className="w-5 h-5 text-amber-400 shrink-0" />
+              <div className="min-w-0">
+                <h3 data-theme-foreground="navigation" className="font-bold text-sm truncate">
+                  Packing Slip Preview
                 </h3>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-slate-300 truncate">
                   {mountingPcbVoucher
                     ? `Outward voucher ${mountingPcbVoucher.voucherNo} • ${mountingPcbVoucher.partyName}`
                     : printableOrders.length === 1
-                      ? `Order #${printableOrders[0].masterOrderId || printableOrders[0].id} • Ready to print packing slip`
+                      ? `Order #${printableOrders[0].masterOrderId || printableOrders[0].id} • Ready to print`
                       : `Batch Print: ${printableOrders.length} Orders Selected`}
                 </p>
               </div>
             </div>
             <button
+              type="button"
               onClick={onClose}
-              className="text-slate-400 hover:text-white p-1 rounded-lg cursor-pointer transition-colors"
+              data-theme-button="close"
+              aria-label="Close Packing Slip Preview"
+              className="text-slate-400 hover:text-white p-1.5 rounded-lg cursor-pointer transition-colors shrink-0"
             >
               <X className="w-5 h-5" />
             </button>
@@ -449,28 +453,33 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
           )}
 
           {/* Slip Content Viewport */}
-          <div className="thermal-slip-list p-3 sm:p-5 overflow-y-auto min-h-0 flex-1 bg-slate-200/70 flex flex-col items-center gap-4">
+          <div data-thermal-preview-viewport="true" className="thermal-slip-list px-3 py-5 pb-12 sm:p-6 overflow-y-auto overflow-x-auto min-h-0 flex-1 bg-slate-200/80 flex flex-col items-center gap-4">
             {mountingPcbVoucher ? (
-              <ThermalMountingPcbSlipPreview voucher={mountingPcbVoucher} />
+              <div className="shrink-0 mx-auto">
+                <ThermalMountingPcbSlipPreview voucher={mountingPcbVoucher} />
+              </div>
             ) : printableOrders.map((ord, idx) => (
-              <ThermalPackingSlip
-                key={ord.id || idx}
-                order={ord}
-                overrideRoute={overrideRoute}
-                isBatch={printableOrders.length > 1}
-                excludeRejected={excludeRejected}
-              />
+              <div key={ord.id || idx} className="shrink-0 mx-auto">
+                <ThermalPackingSlip
+                  order={ord}
+                  overrideRoute={overrideRoute}
+                  isBatch={printableOrders.length > 1}
+                  excludeRejected={excludeRejected}
+                />
+              </div>
             ))}
           </div>
 
           {/* Footer */}
-          <div className="bg-slate-50 p-3 sm:p-4 border-t border-slate-200 flex items-center justify-between shrink-0 no-print">
-            <span className="text-[11px] text-slate-500">
+          <div className="bg-slate-50 p-3 sm:p-4 border-t border-slate-200 flex items-center justify-between gap-2 shrink-0 no-print">
+            <span className="text-[11px] text-slate-500 truncate">
               {mountingPcbVoucher ? 'Format: 80mm paper • 74mm slip • Outward item list' : 'Format: Standard 4" Slip • Single Row Per Item • Scannable QR Code'}
             </span>
             <button
+              type="button"
               onClick={onClose}
-              className="px-4 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-200 rounded-xl cursor-pointer"
+              data-theme-button="secondary"
+              className="px-4 py-1.5 text-xs font-bold text-slate-700 bg-slate-200 hover:bg-slate-300 rounded-xl cursor-pointer shrink-0"
             >
               Close
             </button>

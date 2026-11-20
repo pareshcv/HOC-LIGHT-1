@@ -108,19 +108,20 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
   return (
     <div data-theme-scope={isAuthedAdmin ? 'admin' : 'public'} data-theme-overlay="true" className="fixed inset-0 z-50 flex justify-end backdrop-blur-xs animate-in fade-in duration-200">
       <div 
-        data-theme-surface-level="1" className="w-full max-w-sm h-full shadow-2xl flex flex-col border-l animate-in slide-in-from-right duration-300"
+        data-theme-navigation
+        className="w-full max-w-sm h-full shadow-2xl flex flex-col border-l animate-in slide-in-from-right duration-300"
         onClick={(e) => e.stopPropagation()}
         id="sidebar-navigation-drawer"
       >
         {/* Drawer Header */}
-        <div data-theme-surface-level="3" className="px-3 py-2.5 sm:px-4 flex items-center justify-between border-b shrink-0">
+        <div data-theme-navigation className="px-3 py-2.5 sm:px-4 flex items-center justify-between border-b shrink-0">
           <div className="flex items-center gap-3">
             <DynamicBrandLogo type="hoc" variant="compact" className="h-8 w-auto" />
             <div>
-              <h3 className="font-extrabold text-base sm:text-lg text-[var(--theme-heading)] tracking-wide">
+              <h3 data-theme-foreground="navigation" className="font-extrabold text-base sm:text-lg text-[var(--theme-navigation-text,var(--theme-heading))] tracking-wide">
                 HOC LIGHT • LACTO
               </h3>
-              <p className="text-xs text-[var(--theme-muted)] font-semibold">
+              <p className="text-xs text-[var(--theme-navigation-muted,var(--theme-muted))] font-semibold">
                 Official Trade Catalogue Menu
               </p>
             </div>
@@ -128,8 +129,10 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
 
           <button
             onClick={onClose}
-            data-theme-button="ghost" className="p-2 rounded-xl transition-colors"
+            data-theme-button="close"
+            className="p-2 rounded-xl transition-colors cursor-pointer"
             title="Close Menu"
+            aria-label="Close Menu"
           >
             <X className="w-5 h-5" />
           </button>
@@ -167,7 +170,8 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
                       onClose();
                       setCurrentView('admin-panel');
                     }}
-                    className="flex-1 py-2 px-3 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-black transition-colors text-center shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
+                    data-theme-button="primary"
+                    className="flex-1 py-2 px-3 bg-amber-500 hover:bg-amber-400 rounded-xl text-xs font-black transition-colors text-center shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
                     id="menu-return-admin-btn"
                   >
                     <ShieldCheck className="w-4 h-4" />
@@ -216,6 +220,7 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
                       window.location.hash = 'rep-dashboard';
                       setCurrentView('rep-dashboard');
                     }}
+                    data-theme-button="primary"
                     className="flex-1 py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-colors text-center cursor-pointer"
                   >
                     Rep CRM Portal
@@ -262,6 +267,7 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
                       window.location.hash = 'customer-dashboard';
                       setCurrentView('customer-dashboard');
                     }}
+                    data-theme-button="primary"
                     className="flex-1 py-2 px-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-colors text-center cursor-pointer"
                   >
                     My Dashboard
@@ -319,6 +325,7 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
                         setCurrentView('factory-manager');
                       }
                     }}
+                    data-theme-button="primary"
                     className="flex-1 py-2 px-3 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition-colors text-center cursor-pointer"
                   >
                     Open Dashboard
@@ -351,7 +358,8 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
                     onClose();
                     openAuthModal('login');
                   }}
-                  className="w-full py-2.5 px-4 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs rounded-xl flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
+                  data-theme-button="primary"
+                  className="w-full py-2.5 px-4 bg-amber-500 hover:bg-amber-400 font-extrabold text-xs rounded-xl flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
                   id="menu-login-btn"
                 >
                   <LogIn className="w-4 h-4" />

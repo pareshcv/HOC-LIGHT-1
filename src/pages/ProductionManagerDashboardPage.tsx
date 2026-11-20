@@ -950,11 +950,11 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                       <UrgentStamp isEmergency={uInfo.isEmergency} isTodayUrgent={uInfo.isTodayUrgent} remainingDays={uInfo.remainingDays} />
                     )}
 
-                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                      {/* Left: Order Info & Customer */}
+                    <div className="flex flex-col justify-between gap-3">
+                      {/* Top & Middle: Order Info, Customer & Item Matrix */}
                       <div className="space-y-2 flex-1">
                         {/* Primary Card Title: Shop Logo + Big Shop Name */}
-                        <div className="pb-2 border-b border-slate-100">
+                        <div className={`pb-2 border-b border-slate-100 ${!isOrderCompleted && (uInfo.isEmergency || uInfo.isTodayUrgent || (uInfo.remainingDays ?? 4) <= 1) ? 'pr-32 sm:pr-44' : ''}`}>
                           <ShopCardTitle
                             shopName={order.customerShopName || order.shopName}
                             shopLogoUrl={order.shopLogoUrl || (order as any).customerPhotoUrl}
@@ -962,50 +962,10 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                           />
                         </div>
 
-                        {/* Top Bar: Desktop (1 Row) vs Mobile (Single Row) */}
+                        {/* Top Bar: Single Row for Order ID -> SKD/Finish Badge -> Emergency / Days Badge */}
                         <div className="pb-1.5 border-b border-slate-100">
-                          {/* MOBILE VIEW (Single Row: Order ID -> SKD/Finish Badge -> Circular Days Badge -> Date/Time) */}
-                          <div className="sm:hidden flex items-center justify-between gap-1.5 w-full">
-                            <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  const oid = String(order.id);
-                                  navigator.clipboard.writeText(oid);
-                                  setCopyToast(`Order ID #${oid} copied!`);
-                                  setTimeout(() => setCopyToast(''), 2000);
-                                }}
-                                title="Tap to copy Order ID"
-                                className={`font-mono font-black text-xs text-amber-800 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-2 py-0.5 rounded-md border border-amber-300 shrink-0 cursor-pointer transition-colors ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}
-                              >
-                                #{order.id}
-                              </button>
-                              {(() => {
-                                const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD';
-                                return (
-                                  <span data-order-supply-type={isSkd ? 'skd' : 'finish'} data-theme-foreground="fixed" className="order-supply-badge text-[10px] font-black uppercase px-2 py-0.5 rounded-full tracking-wider shrink-0">
-                                    {isSkd ? 'SKD' : 'Finish'}
-                                  </span>
-                                );
-                              })()}
-                              {(() => {
-                                const mobileBadge = getMobileCircleDaysBadge(order);
-                                return (
-                                  <span data-order-timeline-badge data-theme-foreground="fixed" className={`px-2 py-0.5 rounded-full text-[10px] font-black tracking-tight shrink-0 shadow-2xs ${mobileBadge.badgeColorClass}`}>
-                                    {mobileBadge.label}
-                                  </span>
-                                );
-                              })()}
-                            </div>
-                            <div className="text-right font-mono text-[10px] text-slate-500 shrink-0 leading-tight">
-                              <span className="font-bold text-slate-700 block">{order.date}</span>
-                              <span className="text-[9px] text-slate-400 block">{order.time}</span>
-                            </div>
-                          </div>
-
-                          {/* DESKTOP VIEW (1 Single Row: Order ID -> SKD/Finish Logo -> Date/Time -> Delivery Timeline / Performance Tag) */}
-                          <div className="hidden sm:flex sm:items-center gap-3 flex-wrap">
+                          {/* MOBILE VIEW (Single Row: Order ID -> SKD/Finish Badge -> Circular Days Badge) */}
+                          <div className="sm:hidden flex items-center gap-1.5 flex-nowrap overflow-x-auto scrollbar-none w-full">
                             <button
                               type="button"
                               onClick={(e) => {
@@ -1016,28 +976,58 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                                 setTimeout(() => setCopyToast(''), 2000);
                               }}
                               title="Tap to copy Order ID"
-                              className={`font-mono font-black text-sm text-amber-800 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-2.5 py-0.5 rounded-lg border border-amber-300 shrink-0 cursor-pointer transition-colors ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}
+                              className={`font-mono font-black text-xs text-amber-800 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-2 py-0.5 rounded-md border border-amber-300 shrink-0 whitespace-nowrap cursor-pointer transition-colors ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}
                             >
                               #{order.id}
                             </button>
                             {(() => {
                               const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD';
                               return (
-                                <span data-order-supply-type={isSkd ? 'skd' : 'finish'} data-theme-foreground="fixed" className="order-supply-badge text-xs font-black uppercase px-2.5 py-0.5 rounded-full tracking-wider shrink-0">
+                                <span data-order-supply-type={isSkd ? 'skd' : 'finish'} data-theme-foreground="fixed" className="order-supply-badge text-[10px] font-black uppercase px-2 py-0.5 rounded-full tracking-wider shrink-0 whitespace-nowrap">
                                   {isSkd ? 'SKD' : 'Finish'}
                                 </span>
                               );
                             })()}
-                            <div className="font-mono text-xs text-slate-500 shrink-0 leading-tight flex items-center gap-1.5">
-                              <span className="font-bold text-slate-700">{order.date}</span>
-                              <span className="text-[10px] text-slate-400">{order.time}</span>
-                            </div>
+                            {(() => {
+                              const mobileBadge = getMobileCircleDaysBadge(order);
+                              return (
+                                <span data-order-timeline-badge data-theme-foreground="fixed" className={`px-2 py-0.5 rounded-full text-[10px] font-black tracking-tight shrink-0 whitespace-nowrap shadow-2xs ${mobileBadge.badgeColorClass}`}>
+                                  {mobileBadge.label}
+                                </span>
+                              );
+                            })()}
+                          </div>
+
+                          {/* DESKTOP VIEW (1 Single Row: Order ID -> SKD/Finish Badge -> Delivery Timeline / Performance Tag) */}
+                          <div className="hidden sm:flex sm:items-center gap-2.5 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const oid = String(order.id);
+                                navigator.clipboard.writeText(oid);
+                                setCopyToast(`Order ID #${oid} copied!`);
+                                setTimeout(() => setCopyToast(''), 2000);
+                              }}
+                              title="Tap to copy Order ID"
+                              className={`font-mono font-black text-sm text-amber-800 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-2.5 py-0.5 rounded-lg border border-amber-300 shrink-0 whitespace-nowrap cursor-pointer transition-colors ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}
+                            >
+                              #{order.id}
+                            </button>
+                            {(() => {
+                              const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD';
+                              return (
+                                <span data-order-supply-type={isSkd ? 'skd' : 'finish'} data-theme-foreground="fixed" className="order-supply-badge text-xs font-black uppercase px-2.5 py-0.5 rounded-full tracking-wider shrink-0 whitespace-nowrap">
+                                  {isSkd ? 'SKD' : 'Finish'}
+                                </span>
+                              );
+                            })()}
                             {isOrderCompleted ? (
-                              <span className={`text-xs font-black font-sans px-2.5 py-0.5 rounded-md uppercase tracking-wide shrink-0 ${cancelled ? 'bg-rose-100 border border-rose-300 text-rose-800' : perfInfo.badgeColorClass}`}>
+                              <span className={`text-xs font-black font-sans px-2.5 py-0.5 rounded-md uppercase tracking-wide shrink-0 whitespace-nowrap ${cancelled ? 'bg-rose-100 border border-rose-300 text-rose-800' : perfInfo.badgeColorClass}`}>
                                 {cancelled ? 'CANCELLED' : perfInfo.label}
                               </span>
                             ) : (
-                              <span className="text-xs font-black font-mono text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md shrink-0">
+                              <span className="text-xs font-black font-mono text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md shrink-0 whitespace-nowrap">
                                 Timeline: {order.deliveryTimeline !== undefined ? order.deliveryTimeline : 4} Days ({uInfo.label})
                               </span>
                             )}
@@ -1099,104 +1089,111 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                         />
                       </div>
 
-                      {/* Right: Stage-Specific Action Buttons */}
-                      <div className="flex flex-wrap lg:flex-col items-stretch justify-end gap-2 shrink-0">
-                        {/* 1. If in order_confirmed or needs stock check */}
-                        {cancelled ? (
-                          <div className="px-3 py-2 text-xs font-black uppercase bg-rose-100 border border-rose-300 text-rose-800 rounded-xl flex items-center gap-2"><X className="w-4 h-4" /><span>Cancelled — material issue and production stopped</span></div>
-                        ) : (order.factoryStage === 'order_confirmed' || (!order.readyStockQty && !order.materialRequestedQty)) && (
-                          <button
-                            onClick={() => handleOpenStockCheck(order)}
-                            className="px-3.5 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
-                          >
-                            <Boxes className="w-3.5 h-3.5" />
-                            <span>Check Ready Stock & Request Material</span>
-                          </button>
-                        )}
+                      {/* Bottom Footer: Left Date & Time + Right Stage-Specific Action Buttons */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 shrink-0">
+                        <div className="font-mono text-[11px] sm:text-xs text-slate-600 shrink-0 leading-tight">
+                          <span className="font-bold text-slate-800 block sm:inline">{order.date}</span>
+                          <span className="text-[10px] sm:text-[11px] text-slate-500 block sm:inline sm:ml-2">{order.time}</span>
+                        </div>
 
-                        {/* 2. If material requested, awaiting store keeper */}
-                        {!cancelled && order.factoryStage === 'material_requested' && (
-                          <div className="px-3 py-1.5 text-xs font-semibold bg-orange-50 border border-orange-200 text-orange-700 rounded-xl flex items-center gap-1.5">
-                            <Clock className="w-3.5 h-3.5 animate-spin" />
-                            <span>Awaiting Store Keeper Issue</span>
-                          </div>
-                        )}
+                        <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
+                          {/* 1. If in order_confirmed or needs stock check */}
+                          {cancelled ? (
+                            <div className="px-3 py-2 text-xs font-black uppercase bg-rose-100 border border-rose-300 text-rose-800 rounded-xl flex items-center gap-2"><X className="w-4 h-4" /><span>Cancelled — material issue and production stopped</span></div>
+                          ) : (order.factoryStage === 'order_confirmed' || (!order.readyStockQty && !order.materialRequestedQty)) && (
+                            <button
+                              onClick={() => handleOpenStockCheck(order)}
+                              className="px-3 sm:px-3.5 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                            >
+                              <Boxes className="w-3.5 h-3.5 shrink-0" />
+                              <span>Check Ready Stock & Request Material</span>
+                            </button>
+                          )}
 
-                        {/* 3. If material issued by store keeper -> Accept Material */}
-                        {!cancelled && (order.factoryStage === 'material_issued' || order.productionStatus === 'MATERIAL_ISSUED') && (
-                          <button
-                            onClick={() => {
-                              setAcceptingMaterialOrder(order);
-                              setAcceptMaterialNotes('');
-                            }}
-                            className="px-3.5 py-2 text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>Accept Material & Start Production</span>
-                          </button>
-                        )}
+                          {/* 2. If material requested, awaiting store keeper */}
+                          {!cancelled && order.factoryStage === 'material_requested' && (
+                            <div className="px-3 py-1.5 text-xs font-semibold bg-orange-50 border border-orange-200 text-orange-700 rounded-xl flex items-center gap-1.5">
+                              <Clock className="w-3.5 h-3.5 animate-spin shrink-0" />
+                              <span>Awaiting Store Keeper Issue</span>
+                            </div>
+                          )}
 
-                        {/* 4. If In Production -> Complete Production */}
-                        {!cancelled && (order.factoryStage === 'in_production' || order.productionStatus === 'STARTED') && (
-                          <button
-                            onClick={() => {
-                              setCompletingOrder(order);
-                              setProducedQuantityInput((order.materialIssuedQty || order.toManufactureQty || order.totalOrderedQty || 100).toString());
-                              setCompleteNotes('');
-                            }}
-                            className="px-3.5 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
-                          >
-                            <Wrench className="w-3.5 h-3.5" />
-                            <span>Complete Production → Send to QC</span>
-                          </button>
-                        )}
+                          {/* 3. If material issued by store keeper -> Accept Material */}
+                          {!cancelled && (order.factoryStage === 'material_issued' || order.productionStatus === 'MATERIAL_ISSUED') && (
+                            <button
+                              onClick={() => {
+                                setAcceptingMaterialOrder(order);
+                                setAcceptMaterialNotes('');
+                              }}
+                              className="px-3 sm:px-3.5 py-2 text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                              <span>Accept Material & Start Production</span>
+                            </button>
+                          )}
 
-                        {/* 5. If QC Inspection */}
-                        {!cancelled && order.factoryStage === 'qc_inspection' && (
-                          <button
-                            onClick={() => {
-                              setQcOrder(order);
-                              setLedCheck(true);
-                              setDriverCheck(true);
-                              setThreeInOneCheck(true);
-                              setQtyCheck(true);
-                              setQcMismatchNotes('');
-                            }}
-                            className="px-3.5 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
-                          >
-                            <ShieldCheck className="w-3.5 h-3.5" />
-                            <span>Conduct 4-Point QC Check</span>
-                          </button>
-                        )}
+                          {/* 4. If In Production -> Complete Production */}
+                          {!cancelled && (order.factoryStage === 'in_production' || order.productionStatus === 'STARTED') && (
+                            <button
+                              onClick={() => {
+                                setCompletingOrder(order);
+                                setProducedQuantityInput((order.materialIssuedQty || order.toManufactureQty || order.totalOrderedQty || 100).toString());
+                                setCompleteNotes('');
+                              }}
+                              className="px-3 sm:px-3.5 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                            >
+                              <Wrench className="w-3.5 h-3.5 shrink-0" />
+                              <span>Complete Production → Send to QC</span>
+                            </button>
+                          )}
 
-                        {/* 6. If Packing */}
-                        {!cancelled && order.factoryStage === 'packing' && (
-                          <button
-                            onClick={() => setPackingOrder(order)}
-                            className="px-3.5 py-2 text-xs font-bold bg-pink-600 hover:bg-pink-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
-                          >
-                            <Camera className="w-3.5 h-3.5" />
-                            <span>Upload Packing Photo</span>
-                          </button>
-                        )}
+                          {/* 5. If QC Inspection */}
+                          {!cancelled && order.factoryStage === 'qc_inspection' && (
+                            <button
+                              onClick={() => {
+                                setQcOrder(order);
+                                setLedCheck(true);
+                                setDriverCheck(true);
+                                setThreeInOneCheck(true);
+                                setQtyCheck(true);
+                                setQcMismatchNotes('');
+                              }}
+                              className="px-3 sm:px-3.5 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                            >
+                              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                              <span>Conduct 4-Point QC Check</span>
+                            </button>
+                          )}
 
-                        {/* 7. If Dispatch */}
-                        {!cancelled && order.factoryStage === 'dispatch' && (
-                          <button
-                            onClick={() => {
-                              setDispatchOrder(order);
-                              setParcelPhotos([]);
-                              setBiltyPhoto('');
-                              setTransporterName('');
-                              setLrNumber('');
-                              setIsLocalDelivery(false);
-                            }}
-                            className="px-3.5 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
-                          >
-                            <Truck className="w-3.5 h-3.5" />
-                            <span>Dispatch Parcel & Upload Bilty</span>
-                          </button>
-                        )}
+                          {/* 6. If Packing */}
+                          {!cancelled && order.factoryStage === 'packing' && (
+                            <button
+                              onClick={() => setPackingOrder(order)}
+                              className="px-3 sm:px-3.5 py-2 text-xs font-bold bg-pink-600 hover:bg-pink-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                            >
+                              <Camera className="w-3.5 h-3.5 shrink-0" />
+                              <span>Upload Packing Photo</span>
+                            </button>
+                          )}
+
+                          {/* 7. If Dispatch */}
+                          {!cancelled && order.factoryStage === 'dispatch' && (
+                            <button
+                              onClick={() => {
+                                setDispatchOrder(order);
+                                setParcelPhotos([]);
+                                setBiltyPhoto('');
+                                setTransporterName('');
+                                setLrNumber('');
+                                setIsLocalDelivery(false);
+                              }}
+                              className="px-3 sm:px-3.5 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                            >
+                              <Truck className="w-3.5 h-3.5 shrink-0" />
+                              <span>Dispatch Parcel & Upload Bilty</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -2139,41 +2136,45 @@ const res = await fetch('/api/upload', {
           MODAL 7: Inspect Order Details
           ======================================================== */}
       {inspectingOrder && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 my-auto sm:my-0 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto">
+          <div data-theme-surface-level="2" className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 my-auto sm:my-0 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             {/* Modal Header */}
-            <div data-theme-navigation data-vista-order-title-bar="true" className="p-3.5 sm:p-4 flex items-center justify-between border-b shrink-0">
-              <div className="min-w-0 pr-2">
-                <div className="flex items-center gap-2 flex-wrap">
+            <div data-theme-navigation data-vista-order-title-bar="true" className="p-3.5 sm:p-4 flex flex-col gap-1.5 border-b shrink-0">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
                   <FileText className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 shrink-0" />
-                  <h3 className="font-bold text-sm text-white">Production Order Specifications</h3>
-                  <span data-vista-order-id="true" className="font-mono text-amber-400 text-xs bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
-                    #{inspectingOrder.masterOrderId || inspectingOrder.id}
-                  </span>
+                  <h3 data-theme-foreground="navigation" className="font-bold text-sm sm:text-base text-white truncate">Full Order Details</h3>
                 </div>
-                <p className="text-[11px] text-slate-400 font-mono mt-0.5 truncate">
-                  Client: {inspectingOrder.customerShopName || inspectingOrder.customerName} ({inspectingOrder.city || 'Surat'})
-                </p>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      window.location.hash = `order-detail/${encodeURIComponent(String(inspectingOrder.id))}`;
+                    }}
+                    className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] rounded-lg transition-all hidden sm:flex items-center gap-1 cursor-pointer"
+                    title="Open full timeline history page"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    <span>Timeline Page</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setInspectingOrder(null)}
+                    data-theme-button="close"
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer"
+                    aria-label="Close"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    window.location.hash = `order-detail/${encodeURIComponent(String(inspectingOrder.id))}`;
-                  }}
-                  className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] rounded-lg transition-all hidden sm:flex items-center gap-1 cursor-pointer"
-                  title="Open full timeline history page"
-                >
-                  <ExternalLink className="w-3 h-3" />
-                  <span>Timeline Page</span>
-                </button>
-                <button
-                  onClick={() => setInspectingOrder(null)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-white cursor-pointer"
-                  aria-label="Close"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+              <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-mono">
+                <span data-vista-order-id="true" className="font-bold text-amber-400 shrink-0">
+                  #{inspectingOrder.masterOrderId || inspectingOrder.id}
+                </span>
+                <span className="truncate">
+                  • {inspectingOrder.customerShopName || inspectingOrder.customerName} ({inspectingOrder.city || 'Surat'})
+                </span>
               </div>
             </div>
 
@@ -2295,6 +2296,7 @@ const res = await fetch('/api/upload', {
               <button
                 type="button"
                 onClick={() => setInspectingOrder(null)}
+                data-theme-button="secondary"
                 className="px-5 py-2 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white rounded-xl cursor-pointer"
               >
                 Close

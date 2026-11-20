@@ -156,20 +156,24 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
   return (
     <div id="operational-dashboard-layout" data-theme-scope={departmentCode === 'HOC-ACC-101' ? 'accounting' : departmentCode === 'HOC-FM-101' ? 'factory' : departmentCode === 'HOC-PM-101' ? 'production' : departmentCode === 'HOC-SK-101' ? 'storeKeeper' : undefined} data-accounting-dashboard={departmentCode === 'HOC-ACC-101' ? 'true' : undefined} className="min-h-screen md:h-dvh md:overflow-hidden flex flex-col md:flex-row font-sans">
       {/* Mobile Top Header */}
-      <div data-theme-navigation data-theme-role-header="true" className="md:hidden p-3 flex items-center justify-between border-b sticky top-0 z-30">
-        <div className="flex min-w-0 items-center gap-2">
+      <div data-theme-navigation data-theme-role-header="true" className="md:hidden px-2.5 py-2.5 flex items-center justify-between gap-2 border-b sticky top-0 z-30">
+        <div className="flex flex-1 min-w-0 items-center gap-2 overflow-hidden">
           <HeaderBrandLogo />
-          <span className="min-w-0 truncate font-bold text-xs text-[var(--theme-accent)]">{departmentTitle}</span>
+          <span data-theme-foreground="navigation" className="min-w-0 truncate font-bold text-xs text-[var(--theme-navigation-text,#ffffff)]">{departmentTitle}</span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           {onScanClick && (
             <button
+              type="button"
               onClick={onScanClick}
-              className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold rounded-lg text-xs flex items-center gap-1 cursor-pointer shadow-xs"
+              data-theme-scan-qr="true"
+              data-theme-button="primary"
+              aria-label="Scan Packing Slip QR"
+              title="Scan Packing Slip QR"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl cursor-pointer shadow-xs shrink-0"
             >
-              <Scan className="w-3.5 h-3.5" />
-              <span>Scan QR</span>
+              <Scan className="w-4 h-4" />
             </button>
           )}
           <button
@@ -235,11 +239,14 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
 
           {onScanClick && (
             <button
+              type="button"
               onClick={() => {
                 onScanClick();
                 setMobileMenuOpen(false);
               }}
-              className="w-full min-h-[46px] md:min-h-9 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black rounded-xl flex items-center justify-center gap-2 text-sm md:text-xs transition-all shadow-xs cursor-pointer"
+              data-theme-scan-qr="true"
+              data-theme-button="primary"
+              className="w-full min-h-[46px] md:min-h-9 py-2.5 font-black rounded-xl flex items-center justify-center gap-2 text-sm md:text-xs transition-all shadow-xs cursor-pointer"
             >
               <Scan className="w-5 h-5 md:w-4 md:h-4" />
               <span>Scan Packing Slip QR</span>
@@ -325,7 +332,7 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
       </aside>
 
       {/* Main Content Area: Optimized to px-1.5 on mobile leaving 1-2mm gutters */}
-      <main data-theme-surface-level="1" className="flex-1 min-w-0 px-1.5 py-2.5 sm:p-6 space-y-3 sm:space-y-5 max-w-none mx-auto w-full md:h-dvh md:min-h-0 md:overflow-y-auto md:overscroll-contain">
+      <main data-theme-surface-level="1" className="flex-1 min-w-0 px-1.5 pt-2.5 pb-20 sm:p-6 space-y-3 sm:space-y-5 max-w-none mx-auto w-full md:h-dvh md:min-h-0 md:overflow-y-auto md:overscroll-contain">
         {dashboardContent}
       </main>
       {!embeddedInAdmin && <NotificationCenter />}

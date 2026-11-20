@@ -16,7 +16,8 @@ import {
   isItemInSelectedMonth, 
   sortByOldestFirst,
   sortByNewestFirst,
-  getItemTimestamp
+  getItemTimestamp,
+  formatShortInquiryId
 } from '../utils/pipelineDateUtils';
 import { UniversalOrderFilterBar } from '../components/dashboard/UniversalOrderFilterBar';
 import { OrderCardItemMatrix } from '../components/dashboard/OrderCardItemMatrix';
@@ -1736,7 +1737,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       <div data-theme-navigation data-theme-role-header="true" className="md:hidden bg-slate-950 text-white p-3 flex items-center justify-between border-b border-slate-800 sticky top-0 z-40">
         <div className="flex min-w-0 items-center gap-2">
           <HeaderBrandLogo />
-          <span className="min-w-0 truncate font-bold text-xs text-[var(--theme-accent)]">{isSalesHead ? 'Sales Head CRM' : 'Sales CRM'}</span>
+          <span data-theme-foreground="navigation" className="min-w-0 truncate font-bold text-xs text-[var(--theme-navigation-text,#ffffff)]">{isSalesHead ? 'Sales Head CRM' : 'Sales CRM'}</span>
         </div>
 
         <div className="flex items-center gap-2">
@@ -1892,7 +1893,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       </aside>
 
       {/* Main Content Area */}
-      <main id="sales-rep-dashboard-main" data-theme-surface-level="1" className="flex-1 min-w-0 min-h-0 overflow-x-clip px-1.5 py-3 sm:p-6 lg:p-8 max-w-none mx-auto w-full md:h-full md:overflow-y-auto md:overscroll-contain">
+      <main id="sales-rep-dashboard-main" data-theme-surface-level="1" className="flex-1 min-w-0 min-h-0 overflow-x-clip px-1.5 pt-3 pb-24 sm:p-6 lg:p-8 max-w-none mx-auto w-full md:h-full md:overflow-y-auto md:overscroll-contain">
         {/* Top Header Bar */}
         <div data-theme-surface-level="2" hidden={activeTab === 'crm' || activeTab === 'order_search'} className="mb-4 flex items-center justify-between gap-2 px-3 sm:px-4 py-2.5 sm:py-3 rounded-2xl border shadow-2xs">
           <h2 className="text-base sm:text-xl font-black text-slate-900 md:pl-[5.5rem] min-w-0 truncate">
@@ -1965,7 +1966,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     data-theme-button="success" className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
                   >
                     <UserPlus className="w-3.5 h-3.5" />
-                    <span>+ Add Customer</span>
+                    <span>Add Customer</span>
                   </button>
                   <button
                     onClick={() => setActiveTab('inquiries')}
@@ -2383,56 +2384,56 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     const currentStatus = (inq.status || 'pending') as EnquiryStatus;
                     const isNewInquiry = currentStatus === 'pending' || !inq.status;
 
+                    const shortInqId = formatShortInquiryId(inq);
+
                     return (
                       <div 
                         key={inq.id} 
                         id={`enquiry-card-${inq.id}`}
-                        className={`${getAlternatingOrderCardClass(inquiryIndex)} hover:bg-slate-100 rounded-2xl p-3 sm:p-3.5 shadow-xs transition-colors space-y-2.5`}
+                        className={`${getAlternatingOrderCardClass(inquiryIndex)} hover:bg-slate-100 rounded-2xl p-2.5 sm:p-3.5 shadow-xs transition-colors space-y-2`}
                       >
-                        {/* Primary Card Title: Shop Logo + Big Shop Name */}
-                        <div className="pb-2 border-b border-slate-300">
+                        {/* Primary Card Title: Shop Logo + Shop Name (or Customer Name for Walk-in) + City */}
+                        <div className="pb-1.5 border-b border-slate-300">
                           <ShopCardTitle
-                            shopName={inq.customerShopName || inq.shopName || inq.companyName || inq.customerName || 'Trade Buyer Shop'}
-                            contactPerson={inq.customerName || inq.visitorName}
-                            createdByName={inq.createdByName}
+                            shopName={inq.customerShopName || inq.shopName || inq.companyName || inq.customerName || inq.visitorName || 'Trade Buyer Shop'}
                             shopLogoUrl={(inq as any).shopLogoUrl || (inq as any).customerPhotoUrl}
                             city={inq.city}
                           />
                         </div>
 
-                        {/* 1. SECOND ROW: [New round badge] -> [Inquiry ID Badge] -> [WhatsApp Icon] -> [Call Icon] -> [Stage Dropdown] */}
-                        <div className="flex items-center gap-1.5 flex-wrap pb-2 border-b border-slate-300">
+                        {/* 1. SECOND ROW: [New round badge] -> [Short Inquiry ID Badge #EN...] -> [WhatsApp Icon] -> [Call Icon] -> [Stage Dropdown] -> [Matrix] */}
+                        <div className="flex items-center gap-1.5 flex-wrap pb-1.5 border-b border-slate-300">
                           {/* Small round green "New" badge / button */}
                           {isNewInquiry && (
                             <button
                               type="button"
                               onClick={() => updateInquiryStatus(inq.id, 'contacted')}
-                              className="w-7 h-7 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] shadow-xs shrink-0 flex items-center justify-center cursor-pointer transition-transform active:scale-95 ring-2 ring-emerald-200"
+                              className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[10px] sm:text-[11px] shadow-xs shrink-0 flex items-center justify-center cursor-pointer transition-transform active:scale-95 ring-2 ring-emerald-200"
                               title="New - Click to mark Contacted"
                             >
                               new
                             </button>
                           )}
 
-                          {/* Inquiry ID Label */}
-                          <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-200 text-slate-800 font-mono font-extrabold text-xs border border-slate-300 shrink-0">
-                            <span>#ENQ-{inq.id}</span>
+                          {/* Short Inquiry ID Label (#EN...) */}
+                          <div className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg bg-slate-200 text-slate-800 font-mono font-extrabold text-[11px] sm:text-xs border border-slate-300 shrink-0 whitespace-nowrap" title={`Inquiry ID: #${shortInqId}`}>
+                            <span>#{shortInqId}</span>
                           </div>
 
                           {/* WhatsApp Reply Icon Button */}
                           <button
                             type="button"
                             onClick={() => {
-                              void shareContent({ title: `Inquiry #ENQ-${inq.id}`, text: waText });
+                              void shareContent({ title: `Inquiry #${shortInqId}`, text: waText });
                               if (currentStatus === 'pending') {
                                 updateInquiryStatus(inq.id, 'contacted');
                               }
                             }}
                             className="w-7 h-7 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg flex items-center justify-center shadow-xs cursor-pointer transition-colors shrink-0"
                             title="Share this inquiry on WhatsApp"
-                            aria-label={`Share inquiry ${inq.id} on WhatsApp`}
+                            aria-label={`Share inquiry ${shortInqId} on WhatsApp`}
                           >
-                            <svg aria-hidden="true" viewBox="0 0 32 32" className="h-5 w-5">
+                            <svg aria-hidden="true" viewBox="0 0 32 32" className="h-4.5 w-4.5">
                               <circle cx="16" cy="16" r="15" fill="#25D366" />
                               <path fill="#fff" d="M23.4 8.6A10.4 10.4 0 0 0 6.9 21.1L5.5 26.5l5.5-1.4A10.4 10.4 0 0 0 23.4 8.6ZM16 24.7a8.6 8.6 0 0 1-4.4-1.2l-.3-.2-3.3.9.9-3.2-.2-.3A8.6 8.6 0 1 1 16 24.7Zm4.7-6.4c-.3-.1-1.6-.8-1.9-.9-.3-.1-.5-.1-.7.2l-.9 1.1c-.2.2-.3.2-.6.1a7 7 0 0 1-2.1-1.3 7.7 7.7 0 0 1-1.5-1.9c-.2-.3 0-.4.1-.6l.4-.5.3-.5c.1-.2 0-.4 0-.5l-.8-1.9c-.2-.5-.5-.4-.7-.4h-.6c-.2 0-.5.1-.8.4s-1 1-1 2.3 1 2.6 1.1 2.8c.1.2 2 3 4.8 4.2 1.8.8 2.5.9 3.4.8.5-.1 1.6-.7 1.8-1.3.2-.6.2-1.1.2-1.3-.1-.2-.3-.3-.5-.4Z" />
                             </svg>
@@ -2442,18 +2443,20 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                           {cleanPhone && (
                             <a
                               href={`tel:+91${cleanPhone}`}
-                              className="w-7 h-7 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg flex items-center justify-center shadow-xs transition-colors shrink-0"
+                              data-theme-button="success"
+                              className="w-7 h-7 bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-600 rounded-lg flex items-center justify-center shadow-xs transition-colors shrink-0"
                               title={`Call +91 ${cleanPhone}`}
+                              aria-label={`Call +91 ${cleanPhone}`}
                             >
-                              <Phone className="w-3.5 h-3.5 text-slate-600" />
+                              <Phone className="w-3.5 h-3.5 text-white" />
                             </a>
                           )}
 
                           {/* Stage Dropdown Selector OR Locked Converted Badge */}
                           {currentStatus === 'converted' || inq.wonOrderId ? (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-black bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-lg shadow-2xs">
+                            <span className="inline-flex items-center gap-1 px-2 py-1 text-[11px] sm:text-xs font-black bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-lg shadow-2xs shrink-0">
                               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                              <span>✓ Won / Converted</span>
+                              <span>✓ Won</span>
                             </span>
                           ) : (
                             <select
@@ -2474,7 +2477,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                   updateInquiryStatus(inq.id, val);
                                 }
                               }}
-                              className="text-[11px] sm:text-xs px-1.5 py-1 border border-slate-300 rounded-lg bg-white font-semibold outline-none cursor-pointer max-w-[105px] sm:max-w-none truncate shrink-0"
+                              className="text-[11px] sm:text-xs px-1.5 py-1 border border-slate-300 rounded-lg bg-white font-semibold outline-none cursor-pointer max-w-[100px] sm:max-w-none truncate shrink-0"
                             >
                               <option value="pending" className="text-[11px] sm:text-xs py-0.5">1. New</option>
                               <option value="contacted" className="text-[11px] sm:text-xs py-0.5">2. Contacted</option>
@@ -2504,8 +2507,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                             className="px-2 py-1 sm:px-2.5 sm:py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] sm:text-xs rounded-lg shadow-2xs flex items-center gap-1 cursor-pointer transition-colors shrink-0"
                             title="View Itemized Matrix"
                           >
-                            <FileText className="w-3.5 h-3.5" />
-                            <span>Itemized Matrix</span>
+                            <FileText className="w-3.5 h-3.5 shrink-0" />
+                            <span className="hidden xs:inline sm:inline">Itemized</span>
+                            <span>Matrix</span>
                           </button>
 
                           {/* 🔔 Follow-up Alarm / Reminder Button: ONLY in pricing_shared, followup_1, followup_2, followup_3 */}
@@ -2570,16 +2574,16 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                   </span>
                                 </div>
 
-                                {/* Internal Horizontally Scrollable Table Container for Mobile Responsiveness */}
+                                {/* Internal Responsive Table Container */}
                                 <div className="overflow-x-auto min-w-full">
-                                  <div className="min-w-[500px]">
+                                  <div className={editingItemKey?.startsWith(`${inq.id}-`) ? 'min-w-[440px]' : 'min-w-0 w-full'}>
                                     {/* Table Column Headers: # -> Description -> Qty -> Unit -> Action */}
-                                    <div className="bg-slate-50/90 px-3 py-1.5 border-b border-slate-200 flex items-center text-[10px] sm:text-[11px] font-black text-slate-600 uppercase tracking-wider">
-                                      <div className="w-8 shrink-0 text-center">#</div>
-                                      <div className="flex-1 min-w-0 px-2">Description (Model & Specs)</div>
-                                      <div className="w-16 sm:w-20 shrink-0 text-center">Qty</div>
-                                      <div className="w-16 sm:w-20 shrink-0 text-center">Unit</div>
-                                      <div className="w-24 shrink-0 text-right pr-2">Action</div>
+                                    <div className="bg-slate-50/90 px-2 sm:px-3 py-1.5 border-b border-slate-200 flex items-center gap-1.5 sm:gap-2 text-[10px] sm:text-[11px] font-black text-slate-600 uppercase tracking-wider">
+                                      <div className="w-6 sm:w-8 shrink-0 text-center">#</div>
+                                      <div className="flex-1 min-w-0 px-1 sm:px-2 truncate">Description (Model & Specs)</div>
+                                      <div className="w-11 sm:w-16 shrink-0 text-center">Qty</div>
+                                      <div className="w-11 sm:w-16 shrink-0 text-center">Unit</div>
+                                      <div className="w-20 sm:w-24 shrink-0 text-right pr-1 sm:pr-2">Action</div>
                                     </div>
 
                                     {/* Single Row Item Lines (Sr No -> Description -> Qty -> Unit -> Action Buttons) */}
@@ -2593,7 +2597,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                     return (
                                       <div
                                         key={item.id || idx}
-                                        className={`px-3 py-2 flex items-center gap-2 sm:gap-3 transition-colors ${
+                                        className={`px-2 sm:px-3 py-1.5 sm:py-2 flex items-center gap-1.5 sm:gap-2.5 transition-colors ${
                                           isRejected
                                             ? 'bg-rose-50/40 text-slate-400'
                                             : isEditing
@@ -2605,8 +2609,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                           /* Single Row Edit Mode */
                                           <>
                                             {/* 1. Sr No. */}
-                                            <div className="w-8 shrink-0 text-center">
-                                              <span className="w-6 h-6 rounded-md bg-amber-500 text-slate-950 font-mono font-bold text-xs inline-flex items-center justify-center shadow-2xs">
+                                            <div className="w-6 sm:w-8 shrink-0 text-center">
+                                              <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-amber-500 text-slate-950 font-mono font-bold text-[11px] sm:text-xs inline-flex items-center justify-center shadow-2xs">
                                                 {idx + 1}
                                               </span>
                                             </div>
@@ -2628,22 +2632,22 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                             </div>
 
                                             {/* 3. Quantity Input */}
-                                            <div className="w-16 sm:w-20 shrink-0">
+                                            <div className="w-14 sm:w-20 shrink-0">
                                               <input
                                                 type="number"
                                                 min="1"
                                                 value={editItemQuantity}
                                                 onChange={(e) => setEditItemQuantity(Math.max(1, parseInt(e.target.value) || 1))}
-                                                className="w-full text-center px-1.5 py-1 bg-white border border-amber-300 rounded text-xs font-mono font-bold text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-amber-500"
+                                                className="w-full text-center px-1 py-1 bg-white border border-amber-300 rounded text-xs font-mono font-bold text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-amber-500"
                                               />
                                             </div>
 
                                             {/* 4. Unit Dropdown */}
-                                            <div className="w-16 sm:w-20 shrink-0">
+                                            <div className="w-14 sm:w-20 shrink-0">
                                               <select
                                                 value={editItemUnit}
                                                 onChange={(e) => setEditItemUnit(e.target.value)}
-                                                className="w-full px-1.5 py-1 bg-white border border-amber-300 rounded text-xs font-bold text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-amber-500 cursor-pointer"
+                                                className="w-full px-1 py-1 bg-white border border-amber-300 rounded text-xs font-bold text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-amber-500 cursor-pointer"
                                               >
                                                 {DEFAULT_UNITS.map(u => (
                                                   <option key={u} value={u}>{u}</option>
@@ -2652,11 +2656,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                             </div>
 
                                             {/* 5. Same Row Right Buttons: Cancel, Save, Reject */}
-                                            <div className="w-24 shrink-0 flex items-center justify-end gap-1">
+                                            <div className="w-20 sm:w-24 shrink-0 flex items-center justify-end gap-1">
                                               <button
                                                 type="button"
                                                 onClick={handleCancelEditItem}
-                                                className="p-1.5 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-200 cursor-pointer transition-colors"
+                                                className="p-1 sm:p-1.5 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-200 cursor-pointer transition-colors"
                                                 title="Cancel Editing"
                                               >
                                                 <X className="w-3.5 h-3.5" />
@@ -2666,7 +2670,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                                 type="button"
                                                 onClick={() => handleSaveItemEdit(inq, idx, rawItems)}
                                                 disabled={isSaving}
-                                                className="p-1.5 rounded bg-amber-500 text-slate-950 font-bold hover:bg-amber-400 cursor-pointer shadow-2xs transition-colors"
+                                                className="p-1 sm:p-1.5 rounded bg-amber-500 text-slate-950 font-bold hover:bg-amber-400 cursor-pointer shadow-2xs transition-colors"
                                                 title="Save Changes"
                                               >
                                                 {isSaving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
@@ -2676,7 +2680,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                                 type="button"
                                                 onClick={() => handleToggleItemReject(inq, idx, rawItems)}
                                                 disabled={isSaving}
-                                                className="p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer transition-colors"
+                                                className="p-1 sm:p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer transition-colors"
                                                 title="Reject Item"
                                               >
                                                 <X className="w-3.5 h-3.5" />
@@ -2687,16 +2691,16 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                           /* Single Row View Mode */
                                           <>
                                             {/* 1. Sr No. */}
-                                            <div className="w-8 shrink-0 text-center">
-                                              <span className="w-6 h-6 rounded-md bg-slate-900 text-amber-400 font-mono font-bold text-xs inline-flex items-center justify-center">
+                                            <div className="w-6 sm:w-8 shrink-0 text-center">
+                                              <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-slate-900 text-amber-400 font-mono font-bold text-[11px] sm:text-xs inline-flex items-center justify-center">
                                                 {idx + 1}
                                               </span>
                                             </div>
 
                                             {/* 2. Description - Unified Plain Text Format */}
                                             <div className="flex-1 min-w-0">
-                                              <div className="flex items-center gap-1.5 truncate">
-                                                <span className={`text-xs font-semibold text-slate-900 truncate ${isRejected ? 'line-through opacity-60' : ''}`}>
+                                              <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
+                                                <span className={`text-[11px] sm:text-xs font-semibold text-slate-900 truncate ${isRejected ? 'line-through opacity-60' : ''}`}>
                                                   {formatUniversalItemLine(item, { includeIndex: false, includeQuantity: false })}
                                                 </span>
                                               {item.quotedPrice && <span className="shrink-0 rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800 border border-indigo-200">₹{item.quotedPrice}</span>}
@@ -2709,22 +2713,22 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                             </div>
 
                                             {/* 3. Quantity */}
-                                            <div className="w-16 sm:w-20 shrink-0 text-center font-mono font-bold text-xs text-slate-900 bg-slate-50 py-1 rounded border border-slate-200">
+                                            <div className="w-11 sm:w-16 shrink-0 text-center font-mono font-bold text-[11px] sm:text-xs text-slate-900 bg-slate-50 py-1 rounded border border-slate-200">
                                               {item.quantity || 1}
                                             </div>
 
                                             {/* 4. Unit */}
-                                            <div className="w-16 sm:w-20 shrink-0 text-center text-xs font-semibold text-slate-700 bg-slate-50 py-1 rounded border border-slate-200">
+                                            <div className="w-11 sm:w-16 shrink-0 text-center text-[10px] sm:text-xs font-semibold text-slate-700 bg-slate-50 py-1 rounded border border-slate-200">
                                               {item.unit || 'PCS'}
                                             </div>
 
                                             {/* 5. Same Row Right Buttons: Edit, Save (disabled in view), Reject */}
-                                            <div className="w-24 shrink-0 flex items-center justify-end gap-1">
+                                            <div className="w-20 sm:w-24 shrink-0 flex items-center justify-end gap-0.5 sm:gap-1">
                                               <button
                                                 type="button"
                                                 onClick={() => handleStartEditItem(inq.id, idx, item)}
                                                 disabled={isRejected || isSaving}
-                                                className={`p-1.5 rounded transition-all cursor-pointer ${
+                                                className={`p-1 sm:p-1.5 rounded transition-all cursor-pointer ${
                                                   isRejected
                                                     ? 'text-slate-300 cursor-not-allowed'
                                                     : 'text-slate-500 hover:text-amber-600 hover:bg-amber-50'
@@ -2737,7 +2741,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                               <button
                                                 type="button"
                                                 disabled={true}
-                                                className="p-1.5 rounded text-slate-300 cursor-not-allowed"
+                                                className="p-1 sm:p-1.5 rounded text-slate-300 cursor-not-allowed"
                                                 title="Save (Active only in Edit mode)"
                                               >
                                                 <Save className="w-3.5 h-3.5" />
@@ -2747,7 +2751,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                                 type="button"
                                                 onClick={() => handleToggleItemReject(inq, idx, rawItems)}
                                                 disabled={isSaving}
-                                                className={`p-1.5 rounded transition-all cursor-pointer ${
+                                                className={`p-1 sm:p-1.5 rounded transition-all cursor-pointer ${
                                                   isRejected
                                                     ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200 ring-1 ring-emerald-300'
                                                     : 'text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 ring-1 ring-rose-300'
@@ -2780,7 +2784,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                 className="w-full py-1.5 px-3 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-dashed border-amber-300 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
                               >
                                 <Plus className="w-3.5 h-3.5 text-amber-700" />
-                                <span>+ Add Item / Row to Inquiry</span>
+                                <span>Add Item / Row to Inquiry</span>
                               </button>
                             </div>
                           </div>
@@ -3107,7 +3111,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     id="btn-register-new-customer-tab"
                   >
                     <UserPlus className="w-3.5 h-3.5" />
-                    <span>+ Add Customer</span>
+                    <span>Add Customer</span>
                   </button>
 
                   <div className="relative w-full sm:w-56">
@@ -3217,38 +3221,44 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                           </button>
                         </div>
 
-                        <div className="flex items-center justify-between pt-2 border-t border-slate-200">
-                          <span className="text-[11px] text-slate-400">
+                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200">
+                          <span className="text-[11px] text-slate-400 whitespace-nowrap shrink-0">
                             Joined: {cust.createdAt?.slice(0, 10)}
                           </span>
 
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-1.5 shrink-0">
                             <button
                               type="button"
                               onClick={() => handleOpenEditCustomer(cust)}
-                              className="px-2 py-1 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold rounded-lg text-xs flex items-center gap-1 cursor-pointer transition-colors"
+                              className="h-8 px-2.5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold rounded-lg text-xs flex items-center gap-1 cursor-pointer transition-colors shrink-0"
                               title="Edit Customer Details"
                             >
-                              <Edit2 className="w-3 h-3 text-amber-600" />
+                              <Edit2 className="w-3.5 h-3.5 text-amber-600" />
                               <span>Edit</span>
                             </button>
 
-                            {/* Send Credentials WhatsApp Button */}
+                            {/* Send Credentials WhatsApp Icon Button */}
                             <a
                               href={waShareUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg flex items-center gap-1 shadow-2xs"
+                              className="w-8 h-8 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg flex items-center justify-center shadow-2xs shrink-0 transition-colors"
                               title="Send ID and Password to Customer on WhatsApp"
+                              aria-label="Send ID and Password to Customer on WhatsApp"
                             >
-                              <MessageSquare className="w-3.5 h-3.5" />
-                              <span>WhatsApp Pass</span>
+                              <svg aria-hidden="true" viewBox="0 0 32 32" className="h-5 w-5">
+                                <circle cx="16" cy="16" r="15" fill="#25D366" />
+                                <path fill="#fff" d="M23.4 8.6A10.4 10.4 0 0 0 6.9 21.1L5.5 26.5l5.5-1.4A10.4 10.4 0 0 0 23.4 8.6ZM16 24.7a8.6 8.6 0 0 1-4.4-1.2l-.3-.2-3.3.9.9-3.2-.2-.3A8.6 8.6 0 1 1 16 24.7Zm4.7-6.4c-.3-.1-1.6-.8-1.9-.9-.3-.1-.5-.1-.7.2l-.9 1.1c-.2.2-.3.2-.6.1a7 7 0 0 1-2.1-1.3 7.7 7.7 0 0 1-1.5-1.9c-.2-.3 0-.4.1-.6l.4-.5.3-.5c.1-.2 0-.4 0-.5l-.8-1.9c-.2-.5-.5-.4-.7-.4h-.6c-.2 0-.5.1-.8.4s-1 1-1 2.3 1 2.6 1.1 2.8c.1.2 2 3 4.8 4.2 1.8.8 2.5.9 3.4.8.5-.1 1.6-.7 1.8-1.3.2-.6.2-1.1.2-1.3-.1-.2-.3-.3-.5-.4Z" />
+                              </svg>
                             </a>
                             <a
                               href={`tel:+91${cust.mobile}`}
-                              className="px-2 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs"
+                              data-theme-button="success"
+                              className="w-8 h-8 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg flex items-center justify-center shadow-2xs shrink-0 transition-colors"
+                              title={`Call +91 ${cust.mobile}`}
+                              aria-label={`Call +91 ${cust.mobile}`}
                             >
-                              Call
+                              <Phone className="w-4 h-4 text-white" />
                             </a>
                           </div>
                         </div>
@@ -4493,14 +4503,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="bg-slate-950 text-white p-4 px-5 flex items-center justify-between border-b border-slate-800">
+            <div data-theme-navigation className="bg-slate-950 text-white p-4 px-5 flex items-center justify-between border-b border-slate-800">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <Pencil className="w-4 h-4 text-amber-400" />
                   <h3 className="font-extrabold text-sm sm:text-base text-white">
                     Edit Order #{editingOrder.id}
                   </h3>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                  <span data-theme-foreground="fixed" className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
                     Pre-Factory Stage
                   </span>
                 </div>
@@ -4510,13 +4520,15 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               </div>
               <button
                 type="button"
+                data-theme-button="close"
+                aria-label="Close edit order modal"
                 onClick={() => {
                   if (!isSavingOrderEdit) setEditingOrder(null);
                 }}
                 disabled={isSavingOrderEdit}
-                className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg cursor-pointer transition-colors"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl cursor-pointer transition-colors"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 

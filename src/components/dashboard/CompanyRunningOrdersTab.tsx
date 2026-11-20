@@ -356,7 +356,7 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium">
                   {filteredModels.map((m, idx) => (
-                    <tr key={m.modelNumber || idx} className="hover:bg-slate-50 transition-colors">
+                    <tr key={`${m.modelNumber || 'model'}-${m.supplyType || ''}-${m.wattage || ''}-${m.cct || ''}-${m.bodyColor || ''}-${m.variant || ''}-${m.unit || ''}-${idx}`} className="hover:bg-slate-50 transition-colors">
                       <td className="py-2.5 px-3 text-center font-mono text-slate-400">#{idx + 1}</td>
                       <td className="py-2.5 px-3 font-mono font-bold text-slate-900">
                         {m.modelNumber}

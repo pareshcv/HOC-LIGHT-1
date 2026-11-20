@@ -3750,6 +3750,19 @@ html[data-theme-preset^="vista-"] #root :is(
   color: var(--theme-button-text, #FFFFFF) !important;
   -webkit-text-fill-color: var(--theme-button-text, #FFFFFF) !important;
 }
+html[data-theme-preset^="vista-"] #root :is(
+  button[data-theme-button="primary"],
+  button[data-theme-button="secondary"],
+  button[data-theme-button="menu"],
+  button[data-theme-button="sign-in"],
+  button[aria-pressed="true"],
+  button[aria-selected="true"],
+  button[data-state="active"],
+  button[class*="bg-"]:not([class*="bg-transparent"])
+):not([data-theme-button="success"]):not([data-theme-button="warning"]):not([data-theme-button="danger"]):not([data-theme-button="delete"]):not([data-theme-button="logout"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-green-"]):not([class*="bg-emerald-"]):not([class*="bg-teal-"]):not([class*="bg-amber-"]):not([class*="bg-yellow-"]):not([class*="bg-orange-"]):not(:has(svg.lucide-x)):not([aria-label*="close" i]):not([title*="close" i]):not([id^="close-"]):not([id*="-close-"]) :is(span, svg, strong) {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
 
 /* Text links and report-name actions stay text-only; their click targets still work. */
 html[data-theme-preset^="vista-"] #root :is(
@@ -3929,7 +3942,7 @@ html[data-theme-preset^="vista-liquid-"] [data-theme-navigation] {
   color: var(--theme-surface-text-2, #172033) !important;
   border-color: var(--theme-surface-border-2, #cbd5e1) !important;
 }
-html[data-theme-preset^="vista-liquid-"] [data-theme-navigation] :is(a,button):not([aria-current="page"]):not([aria-pressed="true"]) {
+html[data-theme-preset^="vista-liquid-"] [data-theme-navigation] :is(a,button):not([aria-current="page"]):not([aria-pressed="true"]):not([data-theme-button="close"]):not([data-theme-button="primary"]):not([data-theme-button="danger"]):not([data-theme-button="logout"]):not([data-vista-live-site-link="true"]):not([data-shared-header-menu="true"]):not([data-vista-profile-card="true"]):not([data-theme-order-id-badge]):not([class*="bg-amber-"]):not([class*="bg-blue-"]):not([class*="bg-indigo-"]):not([class*="bg-rose-"]):not([class*="bg-red-"]):not([class*="bg-emerald-"]) {
   color: var(--theme-surface-text-2, #172033) !important;
   -webkit-text-fill-color: var(--theme-surface-text-2, #172033) !important;
 }
@@ -5680,7 +5693,7 @@ html[data-theme-preset] #root [data-vista-quick-controls] [data-connection-state
 }
 html[data-theme-preset] #root button[aria-label*="sync" i],
 html[data-theme-preset] #root button[title*="sync" i],
-html[data-theme-preset] #root button:has(svg.lucide-refresh-cw),
+html[data-theme-preset] #root button:has(svg.lucide-refresh-cw):not(.operational-nav-item),
 html[data-theme-preset] #root [data-vista-quick-controls] [data-vista-quick-action="sync"] {
   background: #1684c4 !important;
   background-color: #1684c4 !important;
@@ -7209,7 +7222,7 @@ html[data-theme-preset] body #root [data-month-select-shell="true"] > select {
 #root [data-theme-scope]:not([data-theme-scope="admin"])
 :is(div, section, article, li):is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"])
 :not([data-theme-surface-level]):not([data-vista-profile-card="true"]):not(.dashboard-card-outline):not(.accounting-card-neutral):not([id^="order-card-"]):not([data-order-id])
-:is([class~="bg-white"], [class~="bg-white/80"], [class~="bg-white/90"], [class~="bg-white/95"], [class~="bg-slate-50"], [class~="bg-slate-50/80"], [class~="bg-slate-50/90"], [class~="bg-slate-100"], [class~="bg-slate-100/80"], [class~="bg-slate-100/90"], [class~="bg-slate-200"], [class~="bg-gray-50"], [class~="bg-gray-100"], [class~="bg-gray-200"]) :is(h1, h2, h3, h4, p, span, label, strong, small):not([data-theme-foreground="fixed"]):not([data-theme-metric]):not([data-theme-metric] *):not([data-order-supply-type]):not([data-order-supply-type] *):not([data-theme-order-total-row]):not([data-theme-order-total-row] *):not([data-order-timeline-badge]):not([class*="theme-urgency-"]) {
+:is([class~="bg-white"], [class~="bg-white/80"], [class~="bg-white/90"], [class~="bg-white/95"], [class~="bg-slate-50"], [class~="bg-slate-50/80"], [class~="bg-slate-50/90"], [class~="bg-slate-100"], [class~="bg-slate-100/80"], [class~="bg-slate-100/90"], [class~="bg-slate-200"], [class~="bg-gray-50"], [class~="bg-gray-100"], [class~="bg-gray-200"]) :is(h1, h2, h3, h4, p, span, label, strong, small):not(button):not(button *):not(a):not(a *):not([data-theme-foreground="fixed"]):not([data-theme-metric]):not([data-theme-metric] *):not([data-order-supply-type]):not([data-order-supply-type] *):not([data-theme-order-total-row]):not([data-theme-order-total-row] *):not([data-order-timeline-badge]):not([class*="theme-urgency-"]) {
   color: var(--theme-surface-current-text, var(--theme-surface-text-2, #0f172a)) !important;
   -webkit-text-fill-color: var(--theme-surface-current-text, var(--theme-surface-text-2, #0f172a)) !important;
 }
@@ -7240,7 +7253,7 @@ html[data-theme-preset] body #root [data-month-select-shell="true"] > select {
 #root [data-theme-scope]:not([data-theme-scope="admin"])
 :is(div, section, article):is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"])
 :not([data-theme-navigation]):not([data-vista-profile-card="true"]):not([data-theme-surface-level]):not(.dashboard-card-outline):not(.accounting-card-neutral):not([id^="order-card-"]):not([data-order-id])
-:is([class~="bg-black"], [class~="bg-slate-950"], [class~="bg-slate-900"], [class~="bg-slate-800"], [class~="bg-gray-950"], [class~="bg-gray-900"], [class~="bg-gray-800"]) :is(h1, h2, h3, h4, p, span, label, strong, small):not([data-theme-foreground="fixed"]):not([data-theme-metric]):not([data-theme-metric] *):not([data-order-supply-type]):not([data-order-supply-type] *):not([data-theme-order-total-row]):not([data-theme-order-total-row] *):not([data-order-timeline-badge]):not([class*="theme-urgency-"]) {
+:is([class~="bg-black"], [class~="bg-slate-950"], [class~="bg-slate-900"], [class~="bg-slate-800"], [class~="bg-gray-950"], [class~="bg-gray-900"], [class~="bg-gray-800"]) :is(h1, h2, h3, h4, p, span, label, strong, small):not(button):not(button *):not(a):not(a *):not([data-theme-foreground="fixed"]):not([data-theme-metric]):not([data-theme-metric] *):not([data-order-supply-type]):not([data-order-supply-type] *):not([data-theme-order-total-row]):not([data-theme-order-total-row] *):not([data-order-timeline-badge]):not([class*="theme-urgency-"]) {
   color: var(--theme-surface-current-text, var(--theme-surface-text-2, #0f172a)) !important;
   -webkit-text-fill-color: var(--theme-surface-current-text, var(--theme-surface-text-2, #0f172a)) !important;
 }

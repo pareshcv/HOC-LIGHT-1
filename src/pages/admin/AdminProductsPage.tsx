@@ -569,78 +569,76 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
         <ProductCompatibilityLogicManager />
       ) : (
         <>
-          {/* Filter and Search Bar */}
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
-        <div className="relative flex-1">
+          {/* Filter and Search Bar — single compact horizontally scrollable row */}
+          <div data-theme-surface-level="2" data-scroll-container="true" className="crm-scroll-row bg-white p-2.5 sm:p-3 rounded-2xl border border-slate-200 shadow-2xs flex flex-nowrap items-center gap-2 overflow-x-auto">
+        <div className="relative shrink-0 w-[185px] sm:w-[230px] lg:flex-1 lg:min-w-[210px]">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
-            placeholder="Search by model number, name, wattage..."
+            placeholder="Search by model, name, wattage..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-hidden focus:border-amber-500"
+            className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-hidden focus:border-amber-500"
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Division Filter Tabs */}
-          <div data-theme-product-division-tabs className="flex items-center p-1 bg-slate-100 rounded-xl gap-1">
-            <button
-              type="button"
-              onClick={() => setAdminDivisionFilter('all')}
-              data-theme-product-division-tab="all"
-              aria-pressed={adminDivisionFilter === 'all'}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                adminDivisionFilter === 'all'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              All ({products.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setAdminDivisionFilter('finished')}
-              data-theme-product-division-tab="finished"
-              aria-pressed={adminDivisionFilter === 'finished'}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
-                adminDivisionFilter === 'finished'
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Sparkles className="w-3 h-3" />
-              <span>HOC Finished</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setAdminDivisionFilter('skd')}
-              data-theme-product-division-tab="skd"
-              aria-pressed={adminDivisionFilter === 'skd'}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
-                adminDivisionFilter === 'skd'
-                  ? 'bg-amber-500 text-slate-950 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Factory className="w-3 h-3" />
-              <span>Lacto SKD &amp; Housing</span>
-            </button>
-          </div>
-
-          <select
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="text-xs p-2 bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 outline-hidden"
+        {/* Division Filter Tabs */}
+        <div data-theme-product-division-tabs className="flex shrink-0 flex-nowrap items-center p-1 bg-slate-100 rounded-xl gap-1">
+          <button
+            type="button"
+            onClick={() => setAdminDivisionFilter('all')}
+            data-theme-product-division-tab="all"
+            aria-pressed={adminDivisionFilter === 'all'}
+            className={`px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+              adminDivisionFilter === 'all'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
           >
-            <option value="all">All Categories ({products.length})</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+            All ({products.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setAdminDivisionFilter('finished')}
+            data-theme-product-division-tab="finished"
+            aria-pressed={adminDivisionFilter === 'finished'}
+            className={`px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer flex items-center gap-1 ${
+              adminDivisionFilter === 'finished'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Sparkles className="w-3 h-3 shrink-0" />
+            <span>HOC Finished</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setAdminDivisionFilter('skd')}
+            data-theme-product-division-tab="skd"
+            aria-pressed={adminDivisionFilter === 'skd'}
+            className={`px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer flex items-center gap-1 ${
+              adminDivisionFilter === 'skd'
+                ? 'bg-amber-500 text-slate-950 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Factory className="w-3 h-3 shrink-0" />
+            <span>Lacto SKD &amp; Housing</span>
+          </button>
         </div>
+
+        <select
+          value={categoryFilter}
+          onChange={(e) => setCategoryFilter(e.target.value)}
+          className="shrink-0 min-w-[148px] text-xs py-1.5 px-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 outline-hidden cursor-pointer"
+        >
+          <option value="all">All Categories ({products.length})</option>
+          {categories.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
       </div>
 
       {/* Products Table */}
@@ -809,19 +807,22 @@ roup relative block"
         <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
           <div data-theme-product-edit data-theme-surface-level="2" className="theme-token-surface rounded-3xl shadow-2xl max-w-4xl w-full max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] my-auto sm:my-0 flex flex-col border overflow-hidden animate-in zoom-in-95 duration-150">
             {/* Modal Header */}
-            <div data-theme-product-edit-header data-theme-surface-level="3" className="theme-token-surface p-4 sm:p-5 flex items-center justify-between shrink-0">
+            <div data-theme-product-edit-header data-theme-navigation className="p-4 sm:p-5 flex items-center justify-between border-b shrink-0">
               <div className="flex items-center gap-2">
-                <Edit3 className="w-5 h-5 text-amber-400" />
+                <Edit3 className="w-5 h-5" />
                 <h3 className="font-bold text-base">
                   {editingProduct ? `Edit Model ${editingProduct.modelNumber}` : 'Create New Catalogue Luminaire'}
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={() => {
                   setEditingProduct(null);
                   setIsCreatingNew(false);
                 }}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+                data-theme-button="close"
+                aria-label="Close product editor"
+                className="p-1.5 rounded-xl cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2450,7 +2451,8 @@ roup relative block"
                       <button
                         type="button"
                         onClick={() => handleRemoveVariant(vIdx)}
-                        className="text-rose-500 hover:underline"
+                        data-theme-button="danger"
+                        className="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer"
                       >
                         Remove
                       </button>
@@ -2504,7 +2506,8 @@ roup relative block"
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl shadow-md flex items-center gap-1.5 cursor-pointer"
+                  data-theme-button="primary"
+                  className="px-6 py-2.5 bg-amber-500 hover:bg-amber-400 font-bold rounded-xl shadow-md flex items-center gap-1.5 cursor-pointer"
                 >
                   <Save className="w-4 h-4" />
                   <span>Save Luminaire</span>

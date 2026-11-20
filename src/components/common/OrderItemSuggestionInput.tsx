@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Plus } from 'lucide-react';
 
 type SuggestionType = 'Finish' | 'Housing' | 'SKD';
@@ -6,6 +7,15 @@ type SuggestionType = 'Finish' | 'Housing' | 'SKD';
 type Suggestion = {
   value: string;
   supplyType: SuggestionType;
+};
+
+type DropdownPosition = {
+  top?: number;
+  bottom?: number;
+  left: number;
+  width: number;
+  maxHeight: number;
+  placement: 'above' | 'below';
 };
 
 type Props = {
@@ -51,6 +61,9 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   ariaLabel = 'Item description / technical specification'
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const prefixMatch = value.trim().match(/^(finish(?:ed)?|housing|skd)\b/i);
   const resolvedType = normalizeType(supplyType) || normalizeType(prefixMatch?.[1]);
   const query = (searchValue ?? (prefixMatch
@@ -62,15 +75,88 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
 
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [focused, setFocused] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const [dropdownPos, setDropdownPos] = useState<DropdownPosition | null>(null);
   const [saving, setSaving] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
   const [addError, setAddError] = useState('');
+
+  const exactMatch = suggestions.some(item => normalizeText(item.value) === normalizeText(query));
+  const canShowAdd = Boolean(resolvedType) && !exactMatch && !justAdded;
+  const showList = focused && !disabled && query.length >= 2 && (suggestions.length > 0 || canShowAdd);
+  const totalOptions = suggestions.length + (canShowAdd ? 1 : 0);
+
+  useEffect(() => {
+    if (!showList) {
+      setActiveIndex(-1);
+      return;
+    }
+    setActiveIndex(suggestions.length > 0 ? 0 : (canShowAdd ? 0 : -1));
+  }, [showList, suggestions, canShowAdd]);
+
+  useEffect(() => {
+    if (!showList || activeIndex < 0) return;
+    optionRefs.current[activeIndex]?.scrollIntoView({ block: 'nearest' });
+  }, [activeIndex, showList]);
+
+  const updateDropdownPosition = useCallback(() => {
+    const inputEl = inputRef.current;
+    if (!inputEl) return;
+    const rect = inputEl.getBoundingClientRect();
+    if (rect.width <= 0 || rect.bottom < 0 || rect.top > window.innerHeight) {
+      setDropdownPos(null);
+      return;
+    }
+    const viewportMargin = 10;
+    const gap = 4;
+    const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - viewportMargin);
+    const spaceAbove = Math.max(0, rect.top - viewportMargin);
+    const desiredHeight = Math.min(248, Math.max(96, totalOptions * 36 + 16));
+    const openAbove = spaceBelow < desiredHeight && spaceAbove > spaceBelow;
+    const width = Math.min(Math.max(rect.width, 180), window.innerWidth - 16);
+    const left = Math.min(Math.max(8, rect.left), Math.max(8, window.innerWidth - width - 8));
+    if (openAbove) {
+      setDropdownPos({
+        bottom: Math.max(viewportMargin, window.innerHeight - rect.top + gap),
+        left,
+        width,
+        maxHeight: Math.min(248, Math.max(110, spaceAbove - gap)),
+        placement: 'above'
+      });
+    } else {
+      setDropdownPos({
+        top: rect.bottom + gap,
+        left,
+        width,
+        maxHeight: Math.min(248, Math.max(110, spaceBelow - gap)),
+        placement: 'below'
+      });
+    }
+  }, [totalOptions]);
+
+  useLayoutEffect(() => {
+    if (!showList) {
+      setDropdownPos(null);
+      return;
+    }
+    updateDropdownPosition();
+    const handleReposition = () => updateDropdownPosition();
+    window.addEventListener('scroll', handleReposition, true);
+    window.addEventListener('resize', handleReposition);
+    return () => {
+      window.removeEventListener('scroll', handleReposition, true);
+      window.removeEventListener('resize', handleReposition);
+    };
+  }, [showList, updateDropdownPosition]);
 
   useEffect(() => {
     if (!focused) return;
     const handlePointerDownOutside = (event: MouseEvent | TouchEvent) => {
       const target = event.target as Node | null;
-      if (containerRef.current && target && !containerRef.current.contains(target)) {
+      if (!target) return;
+      const inContainer = Boolean(containerRef.current?.contains(target));
+      const inDropdown = Boolean(dropdownRef.current?.contains(target));
+      if (!inContainer && !inDropdown) {
         setFocused(false);
       }
     };
@@ -120,11 +206,6 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
     };
   }, [query, typesToSearch.join('|')]);
 
-  const exactMatch = suggestions.some(item => normalizeText(item.value) === normalizeText(query));
-  const showList = focused && !disabled && query.length >= 2 && (
-    suggestions.length > 0 || (Boolean(resolvedType) && !exactMatch && !justAdded)
-  );
-
   const selectSuggestion = (item: Suggestion) => {
     if (onSelectSuggestion) {
       onSelectSuggestion(item.value, item.supplyType);
@@ -134,6 +215,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
       onChange(item.value);
     }
     setFocused(false);
+    setActiveIndex(-1);
     setAddError('');
   };
 
@@ -161,9 +243,122 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
     }
   };
 
+  const handleInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowDown') {
+      if (!showList) {
+        setFocused(true);
+        return;
+      }
+      if (totalOptions > 0) {
+        event.preventDefault();
+        setActiveIndex(prev => (prev < 0 || prev >= totalOptions - 1 ? 0 : prev + 1));
+      }
+      return;
+    }
+
+    if (event.key === 'ArrowUp') {
+      if (!showList) {
+        setFocused(true);
+        return;
+      }
+      if (totalOptions > 0) {
+        event.preventDefault();
+        setActiveIndex(prev => (prev <= 0 ? totalOptions - 1 : prev - 1));
+      }
+      return;
+    }
+
+    if (event.key === 'Enter' && showList && activeIndex >= 0 && activeIndex < totalOptions) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (activeIndex < suggestions.length) {
+        selectSuggestion(suggestions[activeIndex]);
+      } else if (canShowAdd) {
+        void addSuggestion();
+      }
+      return;
+    }
+
+    if (event.key === 'Escape' && showList) {
+      event.preventDefault();
+      event.stopPropagation();
+      setFocused(false);
+      return;
+    }
+
+    if (event.key === 'Backspace' || event.key === 'Delete' || event.key.length === 1) {
+      setFocused(true);
+    }
+  };
+
+  const dropdownPortal = showList && dropdownPos && typeof document !== 'undefined'
+    ? createPortal(
+        <div
+          ref={dropdownRef}
+          role="listbox"
+          aria-label={`${ariaLabel} suggestions`}
+          data-suggestion-dropdown="true"
+          data-placement={dropdownPos.placement}
+          style={{
+            position: 'fixed',
+            zIndex: 9999,
+            left: `${dropdownPos.left}px`,
+            width: `${dropdownPos.width}px`,
+            maxHeight: `${dropdownPos.maxHeight}px`,
+            ...(dropdownPos.placement === 'above'
+              ? { bottom: `${dropdownPos.bottom}px` }
+              : { top: `${dropdownPos.top}px` })
+          }}
+          className="overflow-y-auto overscroll-contain touch-pan-y rounded-xl border p-1 shadow-2xl"
+        >
+          {suggestions.map((item, index) => {
+            const isActive = activeIndex === index;
+            return (
+              <button
+                key={`${item.supplyType}-${item.value}-${index}`}
+                ref={el => { optionRefs.current[index] = el; }}
+                type="button"
+                role="option"
+                aria-selected={isActive}
+                data-suggestion-option="true"
+                data-active={isActive ? 'true' : 'false'}
+                onMouseEnter={() => setActiveIndex(index)}
+                onMouseDown={event => event.preventDefault()}
+                onClick={() => selectSuggestion(item)}
+                className="block w-full rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition-colors cursor-pointer"
+              >
+                {autoDetectSupplyType && !resolvedType && <span className="mr-1 font-bold opacity-75">{item.supplyType} ·</span>}
+                <span>{item.value}</span>
+              </button>
+            );
+          })}
+          {canShowAdd && (
+            <button
+              ref={el => { optionRefs.current[suggestions.length] = el; }}
+              type="button"
+              role="option"
+              aria-selected={activeIndex === suggestions.length}
+              data-suggestion-add="true"
+              data-active={activeIndex === suggestions.length ? 'true' : 'false'}
+              disabled={saving}
+              onMouseEnter={() => setActiveIndex(suggestions.length)}
+              onMouseDown={event => event.preventDefault()}
+              onClick={() => void addSuggestion()}
+              className="mt-1 flex w-full items-center gap-1 rounded-lg border-t px-2.5 py-2 text-left text-[11px] font-bold transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5 shrink-0" />
+              <span>{saving ? 'Adding…' : 'Add to suggestions'}</span>
+            </button>
+          )}
+        </div>,
+        document.body
+      )
+    : null;
+
   return (
     <div ref={containerRef} className={className || 'relative flex-1 min-w-0'}>
       <input
+        ref={inputRef}
         type="text"
         value={value}
         required={required}
@@ -176,11 +371,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
         }}
         onFocus={() => setFocused(true)}
         onClick={() => setFocused(true)}
-        onKeyDown={event => {
-          if (event.key === 'Backspace' || event.key === 'Delete' || event.key.length === 1) {
-            setFocused(true);
-          }
-        }}
+        onKeyDown={handleInputKeyDown}
         placeholder={placeholder || (supplyType ? 'Item description / specifications...' : 'Select supply type first')}
         title={!resolvedType && !autoDetectSupplyType ? 'Select Finish or Housing to unlock this field' : undefined}
         autoComplete="off"
@@ -190,36 +381,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
         aria-expanded={showList}
         className={`order-line-control w-full px-2.5 rounded-lg border text-xs focus:outline-hidden focus:ring-1 focus:ring-amber-500 font-medium disabled:cursor-not-allowed ${inputClassName}`}
       />
-      {showList && (
-        <div
-          data-suggestion-dropdown="true"
-          className="absolute left-0 right-0 top-full z-[70] mt-1 max-h-60 overflow-y-auto overscroll-contain touch-pan-y rounded-lg border border-slate-200 bg-white p-1 shadow-xl"
-        >
-          {suggestions.map((item, index) => (
-            <button
-              key={`${item.supplyType}-${item.value}-${index}`}
-              type="button"
-              onMouseDown={event => event.preventDefault()}
-              onClick={() => selectSuggestion(item)}
-              className="block w-full rounded-md px-2.5 py-2 text-left text-xs text-slate-800 hover:bg-blue-50 focus:bg-blue-50"
-            >
-              {autoDetectSupplyType && !resolvedType && <span className="mr-1 font-bold text-slate-500">{item.supplyType} ·</span>}
-              {item.value}
-            </button>
-          ))}
-          {resolvedType && !exactMatch && !justAdded && (
-            <button
-              type="button"
-              disabled={saving}
-              onMouseDown={event => event.preventDefault()}
-              onClick={() => void addSuggestion()}
-              className="mt-1 flex w-full items-center gap-1 rounded-md border-t border-slate-100 px-2.5 py-2 text-left text-[10px] font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-50"
-            >
-              <Plus className="h-3 w-3" /> {saving ? 'Adding…' : 'Add to suggestions'}
-            </button>
-          )}
-        </div>
-      )}
+      {dropdownPortal}
       {justAdded && <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] font-semibold text-emerald-700">Added</span>}
       {addError && <span role="alert" className="absolute left-0 top-full z-[71] mt-1 rounded bg-rose-50 px-2 py-1 text-[10px] font-semibold text-rose-700">{addError}</span>}
     </div>

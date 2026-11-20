@@ -114,12 +114,12 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
         </div>
       </div>
 
-      <div data-theme-surface-level="2" className="w-full min-w-0 rounded-xl border overflow-hidden">
-        <div className="hidden sm:flex items-center gap-2 px-2 py-1.5 text-[10px] font-bold uppercase tracking-wide opacity-70">
-          <div className="w-6 text-center">#</div><div className="w-24">Supply Type</div>
+      <div data-theme-surface-level="2" className="w-full min-w-0 rounded-xl border overflow-visible">
+        <div className="hidden sm:flex items-center gap-1.5 px-2 py-1.5 text-[10px] font-bold uppercase tracking-wide opacity-70">
+          <div className="w-8 text-center shrink-0">#</div><div className="w-28 shrink-0">Supply Type</div>
           <div className="flex-1 min-w-0">Item Name / Technical Specification</div>
-          <div className="w-16 text-center">Qty</div><div className="w-14 text-center">Unit</div>
-          {showPriceFields && <div className="w-[4.5rem] text-center">Price</div>}<div className="w-16 text-center">Action</div>
+          <div className="w-16 text-center shrink-0">Qty</div><div className="w-14 text-center shrink-0">Unit</div>
+          {showPriceFields && <div className="w-[4.5rem] text-center shrink-0">Price</div>}<div className="w-[4.75rem] text-center shrink-0">Action</div>
         </div>
         <div className="w-full min-w-0 divide-y divide-slate-200">
           {items.map((item, index) => {
@@ -135,7 +135,7 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
                 data-theme-surface-level="3"
                 className={`order-edit-line-row p-1.5 border rounded-xl flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 transition-all shadow-2xs ${rejected ? 'order-edit-line-row-rejected' : ''}`}
               >
-                <div className="grid grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-1.5 sm:contents">
+                <div className="grid grid-cols-[1.5rem_minmax(0,1fr)] items-center gap-1.5 sm:contents">
                   <div className="flex justify-center sm:w-8 sm:shrink-0">
                     <span className="order-edit-row-number w-6 h-6 rounded-lg font-mono font-bold text-xs inline-flex items-center justify-center">{index + 1}</span>
                   </div>
@@ -159,10 +159,6 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
                       {supplyType === 'SKD' && <option value="SKD" disabled>SKD (existing line)</option>}
                     </select>
                   </div>
-                  <button type="button" aria-pressed={rejected} aria-label={`${rejected ? "Restore" : "Reject"} order line ${index + 1}`} title={rejected ? "Restore order line" : "Reject order line"} onClick={() => toggleRejected(index)} className="order-edit-reject-button inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-lg px-2 text-rose-700 hover:bg-rose-50 hover:text-rose-800 transition-colors">
-                    {rejected ? <RotateCcw className="w-3.5 h-3.5" /> : <Ban className="w-3.5 h-3.5" />}
-                    <span className="text-[10px] font-bold">{rejected ? 'Restore' : 'Reject'}</span>
-                  </button>
                 </div>
                 <div className="w-full min-w-0 sm:contents">
                   <OrderItemSuggestionInput
@@ -176,7 +172,7 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
                     ariaLabel={`Item ${index + 1} order line`}
                   />
                 </div>
-                                <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap sm:shrink-0">
+                <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap sm:shrink-0">
                   <div className="w-[4.25rem] sm:w-16">
                     <input type="number" min="1" aria-label={`Item ${index + 1} quantity`} value={item.quantity ?? ''} onChange={event => update(index, { quantity: Math.max(1, parseInt(event.target.value, 10) || 1) })} placeholder="Qty" disabled={rejected} className="order-line-control w-full px-1.5 text-center rounded-lg border text-xs font-bold" />
                   </div>
@@ -194,6 +190,17 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
                       }} placeholder="₹ Price" disabled={rejected} className="order-line-control w-full px-1.5 text-center rounded-lg border text-xs font-bold" />
                     </div>
                   )}
+                  <button
+                    type="button"
+                    aria-pressed={rejected}
+                    aria-label={`${rejected ? "Restore" : "Reject"} order line ${index + 1}`}
+                    title={rejected ? "Restore order line" : "Reject order line"}
+                    onClick={() => toggleRejected(index)}
+                    className="order-edit-reject-button ml-auto sm:ml-0 inline-flex h-8 w-[4.75rem] shrink-0 items-center justify-center gap-1 rounded-lg px-2 text-rose-700 hover:bg-rose-50 hover:text-rose-800 transition-colors cursor-pointer"
+                  >
+                    {rejected ? <RotateCcw className="w-3.5 h-3.5" /> : <Ban className="w-3.5 h-3.5" />}
+                    <span className="text-[10px] font-bold">{rejected ? 'Restore' : 'Reject'}</span>
+                  </button>
                 </div>
               </div>
             );

@@ -783,7 +783,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
       )}
       {/* 1. SINGLE UNIFIED FLOATING ACTION BUTTON (BOTTOM RIGHT) */}
       {isAnyUserLoggedIn && (canPlaceCustomOrder || canShowDirectFactoryOrder) && (
-        <div className={`fixed ${hasMobileBottomNav ? 'bottom-[calc(5rem+env(safe-area-inset-bottom))]' : 'bottom-3'} sm:bottom-6 right-2 sm:right-6 z-40 flex items-center group`}>
+        <div className={`fixed ${hasMobileBottomNav ? 'bottom-[calc(5rem+env(safe-area-inset-bottom))]' : 'bottom-3'} sm:bottom-6 right-2 sm:right-6 z-30 flex items-center group`}>
           <button
             onClick={() => {
               setIsCartMode(false);
@@ -952,13 +952,13 @@ export const CustomOrderFloatingModal: React.FC = () => {
                             )}
                           </div>
                           <div className="relative">
-                            <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
                             <input
                               type="text"
-                              placeholder=""
+                              placeholder="Search shop name, contact or mobile..."
                               value={customerSearchQuery}
                               onChange={(e) => setCustomerSearchQuery(e.target.value)}
-                              className="w-full pl-9 pr-3 py-2 bg-white text-xs border border-slate-300 rounded-xl outline-none focus:ring-1 focus:ring-amber-500"
+                              className="w-full min-h-9 pl-9 pr-3 py-2 bg-white text-xs border border-slate-300 rounded-xl outline-none focus:ring-1 focus:ring-amber-500"
                               autoFocus
                             />
                           </div>

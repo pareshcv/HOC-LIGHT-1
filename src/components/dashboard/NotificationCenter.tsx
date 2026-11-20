@@ -875,7 +875,10 @@ export const NotificationCenter: React.FC = () => {
 
           {/* Red unread count badge bubble */}
           {unread > 0 && (
-            <span className="absolute -right-1 -top-1 sm:-right-1.5 sm:-top-1.5 min-w-[20px] sm:min-w-[24px] h-[20px] sm:h-[24px] px-1 rounded-full bg-gradient-to-r from-rose-500 to-red-600 border-2 border-white text-center text-[10px] sm:text-[11px] font-black leading-none flex items-center justify-center text-white shadow-lg">
+            <span
+              data-notification-count-badge="true"
+              className="absolute -top-2.5 -right-2.5 sm:-top-3 sm:-right-3 z-20 min-w-[22px] sm:min-w-[26px] h-[22px] sm:h-[26px] px-1 rounded-full bg-gradient-to-r from-rose-500 to-red-600 border-2 border-white text-center text-[10px] sm:text-[11px] font-black leading-none flex items-center justify-center text-white shadow-lg"
+            >
               {unread > 99 ? '99+' : unread}
             </span>
           )}
