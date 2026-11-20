@@ -1,7 +1,15 @@
 import React, { useState } from 'react';
 import OrderItemSuggestionInput from './common/OrderItemSuggestionInput';
 import { EnquiryRecord, OrderItem } from '../types';
-import { getCleanOrderInstructions, SupplyType, normalizeSupplyType, DEFAULT_UNITS } from '../utils/universalOrderItemUtils';
+import {
+  getCleanOrderInstructions,
+  SupplyType,
+  normalizeSupplyType,
+  normalizeShortUnit,
+  getOrderUnitOptions,
+  sanitizeIntegerQuantityInput,
+  blockNonIntegerQuantityKeys
+} from '../utils/universalOrderItemUtils';
 import { 
   X, 
   CheckCircle2, 
@@ -26,7 +34,8 @@ interface ConvertInquiryModalProps {
   userName?: string;
 }
 
-interface EditableInquiryItem extends OrderItem {
+interface EditableInquiryItem extends Omit<OrderItem, 'quantity'> {
+  quantity: number | string;
   supplyType?: SupplyType;
   itemType?: string;
   unit?: string;
@@ -88,7 +97,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
           ...it,
           supplyType: resolvedSupply,
           itemType: resolvedSupply,
-          unit: it.unit || 'PCS',
+          unit: normalizeShortUnit(it.unit),
           quotedPrice: it.quotedPrice || (enquiry as any).quotedPrice,
           isRejected: Boolean(it.status === 'rejected' || it.rejected || it.isRejected || false)
         };
@@ -110,7 +119,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
       variant: enquiry.selectedVariant || 'Standard',
       supplyType: detectedSupply,
       itemType: detectedSupply,
-      unit: 'PCS',
+      unit: 'Pcs',
       quantity: defaultQty,
       quotedPrice: (enquiry as any).quotedPrice,
       isRejected: false
@@ -158,13 +167,13 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
     setItems(prev => [
       ...prev,
       {
-        productName: 'Additional Custom Fitting',
+        productName: '',
         modelNumber: 'HOC-SPEC-NEW',
-        variant: 'Standard',
-        supplyType: 'Housing',
-        itemType: 'Housing',
-        quantity: 50,
-        unit: 'PCS',
+        variant: '',
+        supplyType: 'Finish',
+        itemType: 'Finish',
+        quantity: '',
+        unit: 'Pcs',
         isRejected: false
       }
     ]);
@@ -181,6 +190,11 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
       setError('At least one active item is required to convert to order.');
       return;
     }
+    const missingQtyIndex = items.findIndex(it => !it.isRejected && (!(parseInt(String(it.quantity ?? ''), 10) >= 1)));
+    if (missingQtyIndex !== -1) {
+      setError(`Please enter a valid whole-number quantity (at least 1) for Item #${missingQtyIndex + 1}.`);
+      return;
+    }
 
     setSubmitting(true);
     setError(null);
@@ -189,6 +203,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
       const payload = {
         items: items.map(it => {
           const supply = it.supplyType || (it.modelNumber === 'Housing' ? 'Housing' : (it.modelNumber === 'SKD' ? 'SKD' : 'Finish'));
+          const parsedQty = parseInt(String(it.quantity ?? ''), 10);
           return {
             ...it,
             productName: it.productName,
@@ -196,8 +211,8 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
             variant: it.variant,
             supplyType: supply,
             itemType: supply,
-            unit: it.unit || 'PCS',
-            quantity: Number(it.quantity) || 1,
+            unit: normalizeShortUnit(it.unit),
+            quantity: Number.isFinite(parsedQty) && parsedQty >= 1 ? parsedQty : 1,
             isRejected: !!it.isRejected,
             status: it.isRejected ? 'rejected' : 'active',
             rejectionReason: it.rejectionReason
@@ -400,11 +415,18 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
                     <div className="space-y-1">
                       <label className="text-xs text-gray-600 font-medium">Quantity</label>
                       <input
-                        type="number"
-                        min="1"
-                        value={item.quantity}
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        autoComplete="off"
+                        placeholder="Qty"
+                        value={item.quantity === undefined || item.quantity === null ? '' : String(item.quantity)}
                         disabled={item.isRejected}
-                        onChange={(e) => handleUpdateItem(idx, 'quantity', parseInt(e.target.value, 10) || 1)}
+                        onKeyDown={blockNonIntegerQuantityKeys}
+                        onChange={(e) => {
+                          const digits = sanitizeIntegerQuantityInput(e.target.value);
+                          handleUpdateItem(idx, 'quantity', digits === '' ? '' : parseInt(digits, 10));
+                        }}
                         className={`w-full px-3 py-1.5 border rounded-lg text-sm font-semibold ${
                           item.isRejected ? 'line-through bg-gray-200' : 'bg-white border-gray-300 focus:ring-1 focus:ring-emerald-500'
                         }`}
@@ -413,14 +435,15 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
                     <div className="space-y-1">
                       <label className="text-xs text-gray-600 font-medium">Unit</label>
                       <select
-                        value={item.unit || 'PCS'}
+                        data-unit-select="true"
+                        value={normalizeShortUnit(item.unit)}
                         disabled={item.isRejected}
                         onChange={(e) => handleUpdateItem(idx, 'unit', e.target.value)}
                         className={`w-full px-2.5 py-1.5 border rounded-lg text-sm font-semibold cursor-pointer ${
                           item.isRejected ? 'bg-gray-200' : 'bg-white border-gray-300 focus:ring-1 focus:ring-emerald-500'
                         }`}
                       >
-                        {DEFAULT_UNITS.map(u => (
+                        {getOrderUnitOptions(item.unit).map(u => (
                           <option key={u} value={u}>{u}</option>
                         ))}
                       </select>

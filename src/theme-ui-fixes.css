@@ -947,6 +947,12 @@ html[data-theme-preset] body #root#root select.order-line-control {
   padding-right: 1.75rem !important;
   border-radius: 0.85rem !important;
 }
+html[data-theme-preset] body #root#root select.order-line-control[data-unit-select="true"],
+html[data-theme-preset] body #root#root select[data-unit-select="true"] {
+  padding-left: 0.5rem !important;
+  padding-right: 1.45rem !important;
+  text-align: left !important;
+}
 html[data-theme-preset] body #root#root input.order-line-control {
   border-radius: 0.85rem !important;
 }
@@ -1092,7 +1098,7 @@ html[data-theme-preset] body #root#root [data-theme-navigation] :is(
   p,
   span,
   svg
-):not(button):not(button *):not([data-theme-foreground="fixed"]):not([data-vista-order-id="true"]):not([data-theme-order-id-badge]):not([data-brand-logo-panel]):not([data-brand-logo-panel] *):not(.operational-nav-badge):not([data-executive-public-menu-surface]):not([data-executive-public-menu-surface] *) {
+):not(button):not(button *):not([data-theme-foreground="fixed"]):not([data-vista-order-id="true"]):not([data-theme-order-id-badge]):not([data-brand-logo-panel]):not([data-brand-logo-panel] *):not(.operational-nav-badge):not([data-executive-public-menu-surface]):not([data-executive-public-menu-surface] *):not([data-vista-quick-surface]):not([data-vista-quick-surface] *) {
   color: var(--theme-navigation-text, #ffffff) !important;
   -webkit-text-fill-color: var(--theme-navigation-text, #ffffff) !important;
 }
@@ -1497,15 +1503,34 @@ html[data-theme-preset] body #root#root [data-pcb-ledger-modal-header="true"] {
 /* A) Screenshot #2 — Admin Quick Controls (`Lock duration`, `Customer PI & Accounting`, `Config` button):
       Prevent white text on light/frosted surfaces by pairing surface-3 & button-secondary tokens cleanly. */
 html[data-theme-preset] body #root#root [data-vista-quick-controls] :is([data-vista-quick-surface="lock"], [data-vista-quick-surface="pi"], [data-mobile-quick-pi="true"]) {
-  background: var(--theme-surface-3, #1e293b) !important;
-  background-color: var(--theme-surface-3, #1e293b) !important;
+  background: var(--theme-surface-3, #f1f5f9) !important;
+  background-color: var(--theme-surface-3, #f1f5f9) !important;
   background-image: none !important;
-  color: var(--theme-surface-text-3, #0f172a) !important;
+  color: var(--theme-surface-heading-3, var(--theme-surface-text-3, #0f172a)) !important;
   border: 1px solid var(--theme-surface-border-3, #cbd5e1) !important;
 }
-html[data-theme-preset] body #root#root [data-vista-quick-controls] :is([data-vista-quick-surface="lock"], [data-vista-quick-surface="pi"], [data-mobile-quick-pi="true"]) :is(label, span:not(.rounded-full), div) {
-  color: var(--theme-surface-text-3, #0f172a) !important;
-  -webkit-text-fill-color: var(--theme-surface-text-3, #0f172a) !important;
+html[data-theme-preset] body #root#root [data-vista-quick-controls] :is([data-vista-quick-surface="lock"], [data-vista-quick-surface="pi"], [data-mobile-quick-pi="true"]) :is(label, span, div, small, p, strong):not([data-pi-state]) {
+  color: var(--theme-surface-heading-3, var(--theme-surface-text-3, #0f172a)) !important;
+  -webkit-text-fill-color: var(--theme-surface-heading-3, var(--theme-surface-text-3, #0f172a)) !important;
+  opacity: 1 !important;
+}
+html[data-theme-preset] body #root#root [data-vista-quick-controls] [data-vista-quick-surface="pi"] [data-pi-state="on"] {
+  background: var(--theme-button-success, #15803d) !important;
+  background-color: var(--theme-button-success, #15803d) !important;
+  color: var(--theme-button-success-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--theme-button-success-text, #ffffff) !important;
+  border: 1px solid color-mix(in srgb, var(--theme-button-success, #15803d) 78%, #000000 22%) !important;
+}
+html[data-theme-preset] body #root#root [data-vista-quick-controls] [data-vista-quick-surface="pi"] [data-pi-state="off"] {
+  background: var(--theme-button-secondary, #475569) !important;
+  background-color: var(--theme-button-secondary, #475569) !important;
+  color: var(--theme-button-secondary-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--theme-button-secondary-text, #ffffff) !important;
+  border: 1px solid var(--theme-button-secondary-border, #64748b) !important;
+}
+html[data-theme-preset] body #root#root [data-vista-quick-controls] [data-vista-quick-surface="pi"] [data-pi-state] svg {
+  color: currentColor !important;
+  stroke: currentColor !important;
 }
 html[data-theme-preset] body #root#root [data-vista-quick-controls] [data-vista-quick-surface="lock"] input {
   background: var(--theme-input, #ffffff) !important;
@@ -1611,4 +1636,55 @@ html[data-theme-preset] body #root#root table.pcb-voucher-detail-table tbody tr 
   background: var(--theme-surface-5, var(--theme-surface-2, #ffffff)) !important;
   color: var(--theme-surface-text-5, var(--theme-surface-text-2, #172033)) !important;
 }
+
+/* D) Order Detail / Timeline History `Print` Button:
+      Style with the active theme's primary button / accent surface token so it never blends
+      into the surrounding header card surface across all 15 theme presets. */
+html[data-theme-preset] body #root#root [data-order-detail-action="print"] {
+  background: var(--theme-button, var(--theme-accent, #1d4ed8)) !important;
+  background-color: var(--theme-button, var(--theme-accent, #1d4ed8)) !important;
+  background-image: none !important;
+  color: var(--theme-button-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--theme-button-text, #ffffff) !important;
+  border: 1.5px solid var(--theme-button-border, var(--theme-accent, #1d4ed8)) !important;
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--theme-button, #1d4ed8) 28%, transparent) !important;
+}
+html[data-theme-preset] body #root#root [data-order-detail-action="print"]:hover {
+  background: var(--theme-button-hover, var(--theme-accent, #1e40af)) !important;
+  background-color: var(--theme-button-hover, var(--theme-accent, #1e40af)) !important;
+  color: var(--theme-button-hover-text, var(--theme-button-text, #ffffff)) !important;
+  -webkit-text-fill-color: var(--theme-button-hover-text, var(--theme-button-text, #ffffff)) !important;
+}
+html[data-theme-preset] body #root#root [data-order-detail-action="print"] :is(span, svg) {
+  color: var(--theme-button-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--theme-button-text, #ffffff) !important;
+  stroke: currentColor !important;
+}
+
+/* E) Order Edit Icon-Only Reject / Restore Action Button:
+      Keep compact square icon-only sizing with crisp high-contrast icons across all 15 themes. */
+html[data-theme-preset] body #root#root .order-edit-reject-button {
+  padding: 0 !important;
+  border-radius: 0.65rem !important;
+  background: var(--theme-button-danger, #b42318) !important;
+  background-color: var(--theme-button-danger, #b42318) !important;
+  color: var(--theme-button-danger-text, #ffffff) !important;
+  border: 1px solid color-mix(in srgb, var(--theme-button-danger, #b42318) 80%, #000000 20%) !important;
+}
+html[data-theme-preset] body #root#root .order-edit-reject-button:hover {
+  background: var(--theme-button-danger-hover, #8f1d16) !important;
+  background-color: var(--theme-button-danger-hover, #8f1d16) !important;
+  color: var(--theme-button-danger-hover-text, #ffffff) !important;
+}
+html[data-theme-preset] body #root#root .order-edit-line-row[data-rejected="true"] .order-edit-reject-button {
+  background: var(--theme-button-success, #15803d) !important;
+  background-color: var(--theme-button-success, #15803d) !important;
+  color: var(--theme-button-success-text, #ffffff) !important;
+  border-color: color-mix(in srgb, var(--theme-button-success, #15803d) 80%, #000000 20%) !important;
+}
+html[data-theme-preset] body #root#root .order-edit-reject-button svg {
+  color: currentColor !important;
+  stroke: currentColor !important;
+}
+
 

@@ -1,6 +1,12 @@
 import React from 'react';
 import OrderItemSuggestionInput from '../common/OrderItemSuggestionInput';
 import { Ban, Plus, RotateCcw } from 'lucide-react';
+import {
+  blockNonIntegerQuantityKeys,
+  getOrderUnitOptions,
+  normalizeShortUnit,
+  sanitizeIntegerQuantityInput
+} from '../../utils/universalOrderItemUtils';
 
 type Props = {
   items: any[];
@@ -11,8 +17,6 @@ type Props = {
   showPriceToggle?: boolean;
   showSummary?: boolean;
 };
-
-const DEFAULT_UNITS = ['Pcs', 'PCS', 'Mtrs', 'Kgs', 'Ft', 'Gms', 'Sets', 'Kits', 'Boxes', 'Rolls'];
 
 const supplyTypeOf = (item: any): string => {
   const value = String(item.supplyType || item.itemType || item.supplyPrefix || item.variant || '').toLowerCase();
@@ -77,7 +81,7 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
     productName: '',
     description: '',
     variant: '',
-    quantity: 1,
+    quantity: '',
     unit: 'Pcs',
     status: 'active',
     isRejected: false
@@ -88,10 +92,11 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
     return { ...item, isRejected: !rejected, rejected: !rejected, status: rejected ? 'active' : 'rejected' };
   }));
   const activeItems = items.filter(item => !item.isRejected && item.status !== 'rejected' && !item.rejected);
-  const totalQuantity = activeItems.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+  const totalQuantity = activeItems.reduce((sum, item) => sum + (parseInt(String(item.quantity ?? ''), 10) || 0), 0);
   const quotedSubtotal = activeItems.reduce((sum, item) => {
     const price = Number(item.quotedPrice);
-    return Number.isFinite(price) && price >= 0 ? sum + price * (Number(item.quantity) || 0) : sum;
+    const qty = parseInt(String(item.quantity ?? ''), 10) || 0;
+    return Number.isFinite(price) && price >= 0 ? sum + price * qty : sum;
   }, 0);
 
   return (
@@ -108,7 +113,7 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
             />
             <span>Add / Edit Price</span>
           </label>}
-          <button type="button" onClick={addRow} data-theme-button="success" className="inline-flex items-center gap-1 px-2.5 py-1.5 border rounded-lg text-[11px] font-bold">
+          <button type="button" onClick={addRow} data-theme-button="success" className="inline-flex items-center gap-1 px-2.5 py-1.5 border rounded-lg text-[11px] font-bold cursor-pointer">
             <Plus className="w-3.5 h-3.5" /> Add More Item
           </button>
         </div>
@@ -116,18 +121,22 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
 
       <div data-theme-surface-level="2" className="w-full min-w-0 rounded-xl border overflow-visible">
         <div className="hidden sm:flex items-center gap-1.5 px-2 py-1.5 text-[10px] font-bold uppercase tracking-wide opacity-70">
-          <div className="w-8 text-center shrink-0">#</div><div className="w-28 shrink-0">Supply Type</div>
+          <div className="w-8 text-center shrink-0">#</div>
+          <div className="w-28 shrink-0">Supply Type</div>
           <div className="flex-1 min-w-0">Item Name / Technical Specification</div>
-          <div className="w-16 text-center shrink-0">Qty</div><div className="w-14 text-center shrink-0">Unit</div>
-          {showPriceFields && <div className="w-[4.5rem] text-center shrink-0">Price</div>}<div className="w-[4.75rem] text-center shrink-0">Action</div>
+          <div className="w-16 text-center shrink-0">Qty</div>
+          <div className="w-[4.75rem] text-center shrink-0">Unit</div>
+          {showPriceFields && <div className="w-[4.75rem] text-center shrink-0">Price</div>}
+          <div className="w-8 text-center shrink-0" aria-label="Action" title="Reject / Restore">Act</div>
         </div>
         <div className="w-full min-w-0 divide-y divide-slate-200">
           {items.map((item, index) => {
             const supplyType = supplyTypeOf(item);
             const description = lineDescriptionOf(item);
-            const unit = String(item.unit || 'Pcs');
-            const units = DEFAULT_UNITS.includes(unit) ? DEFAULT_UNITS : [...DEFAULT_UNITS, unit];
+            const unit = normalizeShortUnit(item.unit);
+            const units = getOrderUnitOptions(unit);
             const rejected = Boolean(item.isRejected || item.status === 'rejected' || item.rejected);
+            const quantityValue = item.quantity === undefined || item.quantity === null ? '' : String(item.quantity);
             return (
               <div
                 key={item.id || index}
@@ -173,21 +182,54 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
                   />
                 </div>
                 <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap sm:shrink-0">
-                  <div className="w-[4.25rem] sm:w-16">
-                    <input type="number" min="1" aria-label={`Item ${index + 1} quantity`} value={item.quantity ?? ''} onChange={event => update(index, { quantity: Math.max(1, parseInt(event.target.value, 10) || 1) })} placeholder="Qty" disabled={rejected} className="order-line-control w-full px-1.5 text-center rounded-lg border text-xs font-bold" />
+                  <div className="w-[4.25rem] sm:w-16 shrink-0">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      autoComplete="off"
+                      aria-label={`Item ${index + 1} quantity`}
+                      value={quantityValue}
+                      onKeyDown={blockNonIntegerQuantityKeys}
+                      onChange={event => {
+                        const digits = sanitizeIntegerQuantityInput(event.target.value);
+                        update(index, { quantity: digits === '' ? '' : parseInt(digits, 10) });
+                      }}
+                      placeholder="Qty"
+                      disabled={rejected}
+                      className="order-line-control w-full px-1.5 text-center rounded-xl border text-xs font-bold"
+                    />
                   </div>
-                  <div className="w-14 shrink-0">
-                    <select aria-label={`Item ${index + 1} unit`} value={unit} onChange={event => update(index, { unit: event.target.value })} disabled={rejected} className="order-line-control w-full px-1.5 text-center rounded-lg border text-xs font-bold">
+                  <div className="w-[4.75rem] shrink-0">
+                    <select
+                      data-unit-select="true"
+                      aria-label={`Item ${index + 1} unit`}
+                      value={unit}
+                      onChange={event => update(index, { unit: event.target.value })}
+                      disabled={rejected}
+                      className="order-line-control w-full rounded-xl border text-xs font-bold cursor-pointer"
+                    >
                       {units.map(option => <option key={option} value={option}>{option}</option>)}
                     </select>
                   </div>
                   {showPriceFields && (
-                    <div className="w-[4.5rem] shrink-0">
-                      <input type="number" min="0" step="any" aria-label={`Item ${index + 1} quoted price`} value={item.quotedPrice !== undefined && item.quotedPrice !== null ? item.quotedPrice : ''} onChange={event => {
-                        const value = event.target.value;
-                        const price = value === '' ? undefined : Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : undefined;
-                        update(index, { quotedPrice: price });
-                      }} placeholder="₹ Price" disabled={rejected} className="order-line-control w-full px-1.5 text-center rounded-lg border text-xs font-bold" />
+                    <div className="w-[4.75rem] shrink-0">
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        min="0"
+                        step="any"
+                        aria-label={`Item ${index + 1} quoted price`}
+                        value={item.quotedPrice !== undefined && item.quotedPrice !== null ? item.quotedPrice : ''}
+                        onChange={event => {
+                          const value = event.target.value;
+                          const price = value === '' ? undefined : Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : undefined;
+                          update(index, { quotedPrice: price });
+                        }}
+                        placeholder="₹ Price"
+                        disabled={rejected}
+                        className="order-line-control w-full px-1.5 text-center rounded-xl border text-xs font-bold"
+                      />
                     </div>
                   )}
                   <button
@@ -196,10 +238,9 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
                     aria-label={`${rejected ? "Restore" : "Reject"} order line ${index + 1}`}
                     title={rejected ? "Restore order line" : "Reject order line"}
                     onClick={() => toggleRejected(index)}
-                    className="order-edit-reject-button ml-auto sm:ml-0 inline-flex h-8 w-[4.75rem] shrink-0 items-center justify-center gap-1 rounded-lg px-2 text-rose-700 hover:bg-rose-50 hover:text-rose-800 transition-colors cursor-pointer"
+                    className="order-edit-reject-button ml-auto sm:ml-0 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-rose-700 hover:bg-rose-50 hover:text-rose-800 transition-colors cursor-pointer"
                   >
-                    {rejected ? <RotateCcw className="w-3.5 h-3.5" /> : <Ban className="w-3.5 h-3.5" />}
-                    <span className="text-[10px] font-bold">{rejected ? 'Restore' : 'Reject'}</span>
+                    {rejected ? <RotateCcw className="w-4 h-4" /> : <Ban className="w-4 h-4" />}
                   </button>
                 </div>
               </div>

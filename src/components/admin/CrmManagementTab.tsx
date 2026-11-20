@@ -6,7 +6,7 @@ import { EnquiryItemTable } from '../dashboard/EnquiryItemTable';
 import { OrderCardItemMatrix } from '../dashboard/OrderCardItemMatrix';
 import React, { useState, useEffect } from 'react';
 import { Customer, SalesRepresentative, EnquiryRecord, OrderRecord, AuditLogRecord, CrmStats } from '../../types';
-import { getAlternatingOrderCardClass, isOrderCancelled } from '../../utils/universalOrderItemUtils';
+import { getAlternatingOrderCardClass, isOrderCancelled, normalizeShortUnit } from '../../utils/universalOrderItemUtils';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Legend, BarChart, Bar, CartesianGrid, XAxis, YAxis } from 'recharts';
 import { 
   Users, 
@@ -633,10 +633,11 @@ export const CrmManagementTab: React.FC = () => {
       id: item.id || `item-${Date.now()}-${Math.random()}`,
       productName: item.productName || item.description || '',
       quantity: Number(item.quantity) || 1,
-      unit: item.unit || 'Pcs',
+      unit: normalizeShortUnit(item.unit),
       status: item.status || 'active',
       isRejected: Boolean(item.isRejected || item.status === 'rejected' || item.rejected)
     })));
+    setModifyOrderError('');
     setModifiedOrderFields({
       customerName: order.customerName || '',
       customerShopName: order.customerShopName || order.shopName || '',
@@ -654,13 +655,32 @@ export const CrmManagementTab: React.FC = () => {
     });
   };
 
+  const [modifyOrderError, setModifyOrderError] = useState<string>('');
+
   const handleSaveModifiedItems = async () => {
     if (!modifyingOrder) return;
+    setModifyOrderError('');
     const activeItems = modifiedItems.filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
     if (activeItems.length === 0) {
-      alert('At least one active non-rejected item is required in the order.');
+      setModifyOrderError('At least one active non-rejected item is required in the order.');
       return;
     }
+    const invalidQtyRow = modifiedItems.findIndex(
+      item => !item.isRejected && item.status !== 'rejected' && !item.rejected && !(parseInt(String(item.quantity ?? ''), 10) >= 1)
+    );
+    if (invalidQtyRow !== -1) {
+      setModifyOrderError(`Please enter a valid whole-number quantity (at least 1) for Item #${invalidQtyRow + 1}.`);
+      return;
+    }
+
+    const sanitizedItems = modifiedItems.map(item => {
+      const parsedQty = parseInt(String(item.quantity ?? ''), 10);
+      return {
+        ...item,
+        quantity: Number.isFinite(parsedQty) && parsedQty >= 1 ? parsedQty : 1,
+        unit: normalizeShortUnit(item.unit)
+      };
+    });
 
     setIsModifyingSaving(true);
     try {
@@ -668,7 +688,7 @@ export const CrmManagementTab: React.FC = () => {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          items: modifiedItems,
+          items: sanitizedItems,
           customerId: modifyingCustomerId === '__current__' ? undefined : modifyingCustomerId,
           ...modifiedOrderFields,
           updatedBy: 'Admin (Master Editor)'
@@ -677,15 +697,15 @@ export const CrmManagementTab: React.FC = () => {
 
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error || 'Failed to modify order items.');
+        setModifyOrderError(data.error || 'Failed to modify order items.');
       } else {
-        alert(`Changes notification sent to ${data.targetDepartmentName || 'Running Department'} - OK`);
         setModifyingOrder(null);
         setIsModifyingCustomerListOpen(false);
+        setModifyOrderError('');
         loadAllCrmData();
       }
     } catch {
-      alert('Network error saving modified order items.');
+      setModifyOrderError('Network error saving modified order items.');
     } finally {
       setIsModifyingSaving(false);
     }
@@ -3780,18 +3800,24 @@ span className={`record-status-badge ${rep.status === 'active' ? 'record-status-
       {/* Admin: Edit Order Items Modal popup */}
       {modifyingOrder && (
         <div data-theme-overlay="true" data-order-edit-modal="true" role="dialog" aria-modal="true" aria-label="Edit customer order" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
-          <div data-theme-surface-level="2" className="w-full lg:w-[70vw] lg:max-w-[45rem] rounded-2xl sm:rounded-3xl shadow-2xl border my-auto sm:my-0 overflow-hidden flex flex-col max-h-[calc(100dvh-4.5rem)] sm:max-h-[96vh]">
+          <div data-theme-surface-level="2" className="w-full lg:w-[82vw] lg:max-w-[54rem] rounded-2xl sm:rounded-3xl shadow-2xl border my-auto sm:my-0 overflow-hidden flex flex-col max-h-[calc(100dvh-4.5rem)] sm:max-h-[96vh]">
             <div data-theme-navigation className="px-3 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between border-b shrink-0">
               <div className="flex items-center gap-2">
                 <Briefcase className="w-5 h-5 text-amber-400" />
                 <h3 className="font-bold text-sm sm:text-base">Factory Order & Inquiry Portal</h3>
               </div>
-              <button onClick={() => { setModifyingOrder(null); setIsModifyingCustomerListOpen(false); }} data-theme-button="close" data-theme-foreground="navigation" className="p-1.5 rounded-xl cursor-pointer">
+              <button onClick={() => { setModifyingOrder(null); setIsModifyingCustomerListOpen(false); setModifyOrderError(''); }} data-theme-button="close" data-theme-foreground="navigation" className="p-1.5 rounded-xl cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <div className="p-2.5 sm:p-4 overflow-y-auto overscroll-contain space-y-3 flex-1">
+              {modifyOrderError && (
+                <div role="alert" className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs font-bold flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600" />
+                  <span>{modifyOrderError}</span>
+                </div>
+              )}
               <section data-theme-customer-party-picker data-theme-surface-level="3" className="relative rounded-xl border p-3 space-y-2">
                 <label htmlFor="modifying-customer-search" className="block text-xs font-bold">Party name</label>
                 <input

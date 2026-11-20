@@ -531,11 +531,13 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5 w-full pt-1">
               {/* 1. Print Button */}
               <button
+                type="button"
                 onClick={handlePrint}
+                data-order-detail-action="print"
                 className="w-full px-1.5 sm:px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-all cursor-pointer border border-slate-200 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 shadow-2xs whitespace-nowrap"
                 title="Print Order Summary"
               >
-                <Printer className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                <Printer className="w-3.5 h-3.5 shrink-0" />
                 <span>Print</span>
               </button>
 
@@ -725,11 +727,13 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               <div className="flex items-center gap-1.5 shrink-0 flex-nowrap">
                 {/* Print Button */}
                 <button
+                  type="button"
                   onClick={handlePrint}
+                  data-order-detail-action="print"
                   className="px-3 py-1.5 h-8 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg border border-slate-200 text-[11px] font-black flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-2xs whitespace-nowrap"
                   title="Print Order Summary"
                 >
-                  <Printer className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                  <Printer className="w-3.5 h-3.5 shrink-0" />
                   <span>Print</span>
                 </button>
 

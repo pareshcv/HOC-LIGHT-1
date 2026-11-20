@@ -8,7 +8,12 @@ import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { EnquiryRecord, OrderRecord, Product } from '../types';
 import { classifyFactoryOrderTab, getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { getAppNavigationSnapshotValue, isAppNavigationState, pushAppNavigationSnapshot } from '../utils/appNavigationHistory';
-import { getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
+import {
+  getAlternatingOrderCardClass,
+  isOrderCancelled,
+  sanitizeIntegerQuantityInput,
+  blockNonIntegerQuantityKeys
+} from '../utils/universalOrderItemUtils';
 import { sortByNewestFirst } from '../utils/pipelineDateUtils';
 import { sortOrdersUniversally } from '../utils/orderSortingUtils';
 import { WhatsAppToggleCheckbox } from '../components/common/WhatsAppToggleCheckbox';
@@ -1209,11 +1214,15 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                   </label>
                   <input
                     type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    autoComplete="off"
                     required
                     disabled={isOrderingBlockedDueToRep}
-                    placeholder="e.g. 100 units / 50 pieces / 20 master cartons"
+                    placeholder="Enter whole number quantity (e.g. 50)"
                     value={orderQuantity}
-                    onChange={(e) => setOrderQuantity(e.target.value)}
+                    onKeyDown={blockNonIntegerQuantityKeys}
+                    onChange={(e) => setOrderQuantity(sanitizeIntegerQuantityInput(e.target.value))}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none text-sm disabled:bg-slate-100 disabled:cursor-not-allowed"
                   />
                 </div>

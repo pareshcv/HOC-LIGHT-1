@@ -7,7 +7,12 @@ import {
   UNIVERSAL_CCTS, 
   UNIVERSAL_DRIVERS 
 } from '../constants/universalSpecs';
-import { formatUniversalItemLine, normalizeSupplyType } from '../utils/universalOrderItemUtils';
+import {
+  formatUniversalItemLine,
+  normalizeSupplyType,
+  sanitizeIntegerQuantityInput,
+  blockNonIntegerQuantityKeys
+} from '../utils/universalOrderItemUtils';
 import { getCompatibleCcts, getCompatibleDrivers, getValidSelectionOrFirst } from '../utils/compatibilityEngineUtils';
 import { WhatsAppToggleCheckbox } from '../components/common/WhatsAppToggleCheckbox';
 import { 
@@ -1342,19 +1347,16 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
               <div className="flex items-center shrink-0">
                 <input
-                  type="number"
-                  min="1"
-                  step="1"
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  autoComplete="off"
                   placeholder="Qty"
                   value={quantity}
+                  onKeyDown={blockNonIntegerQuantityKeys}
                   onChange={(e) => {
-                    const val = e.target.value;
-                    if (val === '') {
-                      setQuantity('');
-                    } else {
-                      const num = parseInt(val, 10);
-                      setQuantity(isNaN(num) || num < 0 ? '' : num);
-                    }
+                    const digits = sanitizeIntegerQuantityInput(e.target.value);
+                    setQuantity(digits === '' ? '' : parseInt(digits, 10));
                   }}
                   className="w-24 text-center py-1.5 bg-slate-50 border border-slate-300 font-extrabold text-sm rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500/20"
                 />
@@ -1902,19 +1904,16 @@ er-slate-200 rounded-xl font-semibold text-slate-900 text-xs"
             </span>
             <div className="flex items-center">
               <input
-                type="number"
-                min="1"
-                step="1"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                autoComplete="off"
                 placeholder="Qty"
                 value={quantity}
+                onKeyDown={blockNonIntegerQuantityKeys}
                 onChange={(e) => {
-                  const val = e.target.value;
-                  if (val === '') {
-                    setQuantity('');
-                  } else {
-                    const num = parseInt(val, 10);
-                    setQuantity(isNaN(num) || num < 0 ? '' : num);
-                  }
+                  const digits = sanitizeIntegerQuantityInput(e.target.value);
+                  setQuantity(digits === '' ? '' : parseInt(digits, 10));
                 }}
                 className="w-20 text-center py-1 bg-slate-50 border border-slate-300 font-bold text-xs rounded-lg focus:outline-hidden focus:ring-2 focus:ring-amber-500/20"
               />

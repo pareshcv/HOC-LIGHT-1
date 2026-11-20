@@ -3,14 +3,46 @@ export type SupplyType = 'Finish' | 'SKD' | 'Housing';
 export const SUPPLY_TYPES: SupplyType[] = ['Finish', 'SKD', 'Housing'];
 
 export const DEFAULT_UNITS = [
-  'PCS',
-  'MTR',
-  'FT',
-  'KG',
-  'GM',
-  'SET',
-  'BOX'
+  'Pcs',
+  'Mtr',
+  'Ft',
+  'Kgs',
+  'Gms',
+  'Set',
+  'Box',
+  'Pair'
 ];
+
+/**
+ * Strips every non-digit character so quantity fields strictly accept whole integers (0-9 only).
+ */
+export function sanitizeIntegerQuantityInput(raw: unknown): string {
+  return String(raw ?? '').replace(/[^0-9]/g, '');
+}
+
+/**
+ * Prevents typing decimals, signs, letters, or exponential notation in integer-only quantity inputs.
+ */
+export function blockNonIntegerQuantityKeys(event: {
+  key: string;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
+  altKey?: boolean;
+  preventDefault: () => void;
+}): void {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.key.length === 1 && !/^[0-9]$/.test(event.key)) {
+    event.preventDefault();
+  }
+}
+
+/**
+ * Returns the canonical unit options list, preserving any custom non-standard unit if present.
+ */
+export function getOrderUnitOptions(currentUnit?: string): string[] {
+  const normalized = normalizeShortUnit(currentUnit);
+  return DEFAULT_UNITS.includes(normalized) ? DEFAULT_UNITS : [...DEFAULT_UNITS, normalized];
+}
 
 /**
  * Normalizes any supply type to 'Finish' | 'SKD' | 'Housing'.
@@ -45,20 +77,22 @@ export interface UniversalOrderItem {
 }
 
 /**
- * Normalizes units to standard uppercase short forms:
- * PCS, MTR, FT, KG, GM, SET, BOX
+ * Normalizes units to canonical Title-Case short codes:
+ * Pcs, Mtr, Ft, Kgs, Gms, Set, Box, Pair
  */
 export function normalizeShortUnit(unit?: string): string {
-  if (!unit) return 'PCS';
+  if (!unit) return 'Pcs';
   const u = unit.trim().toLowerCase();
-  if (u === 'piece' || u === 'pieces' || u === 'pc' || u === 'pcs') return 'PCS';
-  if (u === 'meter' || u === 'meters' || u === 'mtr' || u === 'mtrs' || u === 'm') return 'MTR';
-  if (u === 'foot' || u === 'feet' || u === 'ft') return 'FT';
-  if (u === 'kilogram' || u === 'kilograms' || u === 'kg' || u === 'kgs') return 'KG';
-  if (u === 'gram' || u === 'grams' || u === 'gm' || u === 'gms') return 'GM';
-  if (u === 'set' || u === 'sets') return 'SET';
-  if (u === 'box' || u === 'boxes') return 'BOX';
-  return unit.trim().toUpperCase();
+  if (!u || u === 'piece' || u === 'pieces' || u === 'pc' || u === 'pcs') return 'Pcs';
+  if (u === 'meter' || u === 'meters' || u === 'mtr' || u === 'mtrs' || u === 'm') return 'Mtr';
+  if (u === 'foot' || u === 'feet' || u === 'ft') return 'Ft';
+  if (u === 'kilogram' || u === 'kilograms' || u === 'kg' || u === 'kgs') return 'Kgs';
+  if (u === 'gram' || u === 'grams' || u === 'gm' || u === 'gms') return 'Gms';
+  if (u === 'set' || u === 'sets') return 'Set';
+  if (u === 'box' || u === 'boxes') return 'Box';
+  if (u === 'pair' || u === 'pairs' || u === 'pr') return 'Pair';
+  const trimmed = unit.trim();
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase();
 }
 
 /**

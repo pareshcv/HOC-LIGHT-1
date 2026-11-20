@@ -96,8 +96,19 @@ import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGr
 import { OrderEditItemsEditor } from '../components/dashboard/OrderEditItemsEditor';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
-import { normalizeSupplyType, SupplyType, formatUniversalItemLine, parseUniversalItemLine, isOrderCancelled } from '../utils/universalOrderItemUtils';
-import { getAlternatingOrderCardClass } from '../utils/universalOrderItemUtils';
+import {
+  DEFAULT_UNITS as CANONICAL_ORDER_UNITS,
+  normalizeSupplyType,
+  normalizeShortUnit,
+  getOrderUnitOptions,
+  sanitizeIntegerQuantityInput,
+  blockNonIntegerQuantityKeys,
+  SupplyType,
+  formatUniversalItemLine,
+  parseUniversalItemLine,
+  isOrderCancelled,
+  getAlternatingOrderCardClass
+} from '../utils/universalOrderItemUtils';
 import { buildFactoryOrderWhatsAppMessage } from '../utils/factoryOrderWhatsApp';
 import { shareContent } from '../utils/universalShare';
 import { getInstructionAuthor } from '../utils/instructionHistoryUtils';
@@ -127,17 +138,7 @@ export const PIPELINE_STAGES: { id: EnquiryStatus | 'all'; labelEn: string; labe
   { id: 'all', labelEn: '9. All', labelGu: '9. All', color: 'text-slate-800', bg: 'bg-slate-100' },
 ];
 
-export const DEFAULT_UNITS = [
-  'Pcs',
-  'Mtrs',
-  'Kgs',
-  'Ft',
-  'Gms',
-  'Sets',
-  'Kits',
-  'Boxes',
-  'Rolls'
-];
+export const DEFAULT_UNITS = CANONICAL_ORDER_UNITS;
 
 export const REJECTION_REASONS = [
   'Price High / Budget Issue',
@@ -543,8 +544,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   // Inline Item Row Editing State (Universal Single-String Editing)
   const [editingItemKey, setEditingItemKey] = useState<string | null>(null);
   const [editItemFullString, setEditItemFullString] = useState<string>('');
-  const [editItemQuantity, setEditItemQuantity] = useState<number>(1);
-  const [editItemUnit, setEditItemUnit] = useState<string>('PCS');
+  const [editItemQuantity, setEditItemQuantity] = useState<string>('1');
+  const [editItemUnit, setEditItemUnit] = useState<string>('Pcs');
   const [savingItemKey, setSavingItemKey] = useState<string | null>(null);
 
   // Customer Orders Tab Sorting & Search State (Day Wise, Process Stage, New First, Old First, Party Name)
@@ -569,8 +570,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     setEditingItemKey(`${inqId}-${idx}`);
     const lineStr = formatUniversalItemLine(item, { includeIndex: false, includeQuantity: false });
     setEditItemFullString(lineStr);
-    setEditItemQuantity(Number(item.quantity) || 1);
-    setEditItemUnit(item.unit || 'PCS');
+    const parsedQty = parseInt(String(item.quantity ?? ''), 10);
+    setEditItemQuantity(Number.isFinite(parsedQty) && parsedQty >= 1 ? String(parsedQty) : '');
+    setEditItemUnit(normalizeShortUnit(item.unit));
   };
 
   const handleCancelEditItem = () => {
@@ -607,7 +609,10 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     const matchedCustomer = customers.find(customer => customer.id === ord.customerId)
       || customers.find(customer => String(customer.shopName || '').toLowerCase() === String(ord.customerShopName || ord.shopName || '').toLowerCase());
     setEditCustomerId(matchedCustomer?.id || '__current__');
-    const orderItems = JSON.parse(JSON.stringify(ord.items || []));
+    const orderItems = JSON.parse(JSON.stringify(ord.items || [])).map((item: any) => ({
+      ...item,
+      unit: normalizeShortUnit(item.unit)
+    }));
     setShowPriceFields(orderItems.some((item: any) => item.quotedPrice !== undefined && item.quotedPrice !== null && item.quotedPrice !== ''));
     setEditOrderItems(orderItems);
     setEditOrderInstructions(getCleanOrderInstructions(ord) || '');
@@ -617,18 +622,38 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const handleSaveOrderEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingOrder) return;
-    setIsSavingOrderEdit(true);
     setOrderEditError('');
+    const activeRows = editOrderItems.filter(item => !item.isRejected && item.status !== 'rejected' && !item.rejected);
+    if (activeRows.length === 0) {
+      setOrderEditError('At least one active non-rejected item is required in the order.');
+      return;
+    }
+    const invalidQtyRow = editOrderItems.findIndex(
+      item => !item.isRejected && item.status !== 'rejected' && !item.rejected && !(parseInt(String(item.quantity ?? ''), 10) >= 1)
+    );
+    if (invalidQtyRow !== -1) {
+      setOrderEditError(`Please enter a valid whole-number quantity (at least 1) for Item #${invalidQtyRow + 1}.`);
+      return;
+    }
+    const sanitizedItems = editOrderItems.map(item => {
+      const parsedQty = parseInt(String(item.quantity ?? ''), 10);
+      return {
+        ...item,
+        quantity: Number.isFinite(parsedQty) && parsedQty >= 1 ? parsedQty : 1,
+        unit: normalizeShortUnit(item.unit)
+      };
+    });
+    setIsSavingOrderEdit(true);
     try {
       const isRunningEdit = !isPendingFactoryAcceptance(editingOrder);
       const endpoint = isRunningEdit ? `/api/admin/orders/${editingOrder.id}/modify-items` : `/api/orders/${editingOrder.id}/edit-pre-factory`;
       const payload = isRunningEdit ? {
-        items: editOrderItems,
+        items: sanitizedItems,
         customerId: editCustomerId === '__current__' ? undefined : editCustomerId,
         updatedBy: salesRepUser?.name || 'Sales Rep',
         isSalesRep: true
       } : {
-        items: editOrderItems,
+        items: sanitizedItems,
         customerId: editCustomerId === '__current__' ? undefined : editCustomerId,
         factoryInstructions: editOrderInstructions.trim() || undefined,
         shareInstructions: editOrderInstructions.trim() || undefined,
@@ -644,9 +669,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       const data = await res.json();
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Failed to update order.');
-      }
-      if (isRunningEdit) {
-        alert(`Changes notification sent to ${data.targetDepartmentName || 'Running Department'} - OK`);
       }
       setEditingOrder(null);
       loadRepData(false);
@@ -683,8 +705,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       productName: isCustom ? cleanDesc : (updated[idx].productName || cleanModel),
       variant: cleanFullStr,
       description: cleanDesc,
-      quantity: Math.max(1, Number(editItemQuantity) || 1),
-      unit: editItemUnit.trim() || updated[idx].unit || 'PCS'
+      quantity: Math.max(1, parseInt(editItemQuantity, 10) || 1),
+      unit: normalizeShortUnit(editItemUnit.trim() || updated[idx].unit)
     };
 
     try {
@@ -738,7 +760,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [newItemSupplyType, setNewItemSupplyType] = useState<SupplyType>('Housing');
   const [newItemModel, setNewItemModel] = useState('');
   const [newItemVariant, setNewItemVariant] = useState('');
-  const [newItemQuantity, setNewItemQuantity] = useState<number>(50);
+  const [newItemQuantity, setNewItemQuantity] = useState<string>('');
   const [newItemUnit, setNewItemUnit] = useState<string>('Pcs');
   const [isAddingItem, setIsAddingItem] = useState(false);
 
@@ -754,7 +776,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
   const handleAddNewItemToInquiry = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!targetInquiryForNewItem || !newItemModel.trim()) return;
+    const parsedNewQty = parseInt(newItemQuantity, 10);
+    if (!targetInquiryForNewItem || !newItemModel.trim() || !(parsedNewQty >= 1)) return;
 
     setIsAddingItem(true);
     const addedItem = {
@@ -764,8 +787,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       modelNumber: newItemModel.trim(),
       productName: newItemModel.trim(),
       variant: `${newItemSupplyType} · ${newItemModel.trim()}${newItemVariant.trim() ? ` · ${newItemVariant.trim()}` : ''}`,
-      quantity: Math.max(1, Number(newItemQuantity) || 1),
-      unit: newItemUnit.trim() || 'Pcs',
+      quantity: parsedNewQty,
+      unit: normalizeShortUnit(newItemUnit),
       status: 'active'
     };
 
@@ -785,7 +808,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         setIsAddItemModalOpen(false);
         setNewItemModel('');
         setNewItemVariant('');
-        setNewItemQuantity(50);
+        setNewItemQuantity('');
+        setNewItemUnit('Pcs');
         setNewItemSupplyType('Housing');
       }
     } catch (e) {
@@ -2632,24 +2656,29 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                             </div>
 
                                             {/* 3. Quantity Input */}
-                                            <div className="w-14 sm:w-20 shrink-0">
+                                            <div className="w-16 shrink-0">
                                               <input
-                                                type="number"
-                                                min="1"
+                                                type="text"
+                                                inputMode="numeric"
+                                                pattern="[0-9]*"
+                                                autoComplete="off"
+                                                placeholder="Qty"
                                                 value={editItemQuantity}
-                                                onChange={(e) => setEditItemQuantity(Math.max(1, parseInt(e.target.value) || 1))}
-                                                className="w-full text-center px-1 py-1 bg-white border border-amber-300 rounded text-xs font-mono font-bold text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-amber-500"
+                                                onKeyDown={blockNonIntegerQuantityKeys}
+                                                onChange={(e) => setEditItemQuantity(sanitizeIntegerQuantityInput(e.target.value))}
+                                                className="w-full text-center px-1.5 py-1 bg-white border border-amber-300 rounded text-xs font-mono font-bold text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-amber-500"
                                               />
                                             </div>
 
                                             {/* 4. Unit Dropdown */}
-                                            <div className="w-14 sm:w-20 shrink-0">
+                                            <div className="w-[4.75rem] shrink-0">
                                               <select
-                                                value={editItemUnit}
+                                                data-unit-select="true"
+                                                value={normalizeShortUnit(editItemUnit)}
                                                 onChange={(e) => setEditItemUnit(e.target.value)}
-                                                className="w-full px-1 py-1 bg-white border border-amber-300 rounded text-xs font-bold text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-amber-500 cursor-pointer"
+                                                className="w-full px-2 py-1 bg-white border border-amber-300 rounded text-xs font-bold text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-amber-500 cursor-pointer"
                                               >
-                                                {DEFAULT_UNITS.map(u => (
+                                                {getOrderUnitOptions(editItemUnit).map(u => (
                                                   <option key={u} value={u}>{u}</option>
                                                 ))}
                                               </select>
@@ -2778,7 +2807,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                   setTargetInquiryForNewItem(inq);
                                   setNewItemModel('');
                                   setNewItemVariant('');
-                                  setNewItemQuantity(50);
+                                  setNewItemQuantity('');
                                   setIsAddItemModalOpen(true);
                                 }}
                                 className="w-full py-1.5 px-3 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-dashed border-amber-300 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
@@ -4318,11 +4347,15 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     Quantity *
                   </label>
                   <input
-                    type="number"
-                    min="1"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    autoComplete="off"
                     required
+                    placeholder="Qty"
                     value={newItemQuantity}
-                    onChange={(e) => setNewItemQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+                    onKeyDown={blockNonIntegerQuantityKeys}
+                    onChange={(e) => setNewItemQuantity(sanitizeIntegerQuantityInput(e.target.value))}
                     className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500 font-mono font-bold text-slate-900"
                   />
                 </div>
@@ -4331,7 +4364,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     Unit *
                   </label>
                   <select
-                    value={newItemUnit}
+                    data-unit-select="true"
+                    value={normalizeShortUnit(newItemUnit)}
                     onChange={(e) => setNewItemUnit(e.target.value)}
                     className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500 font-bold text-slate-800 cursor-pointer"
                   >
@@ -4352,7 +4386,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 </button>
                 <button
                   type="submit"
-                  disabled={isAddingItem || !newItemModel.trim()}
+                  disabled={isAddingItem || !newItemModel.trim() || !(parseInt(newItemQuantity, 10) >= 1)}
                   className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                 >
                   {isAddingItem ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
@@ -4499,7 +4533,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
           }}
         >
           <div 
-            className="bg-white rounded-3xl max-w-2xl w-full my-auto sm:my-0 max-h-[calc(100dvh-4.5rem)] lg:max-h-[88vh] overflow-hidden shadow-2xl border border-slate-300 flex flex-col"
+            className="bg-white rounded-3xl max-w-4xl w-full my-auto sm:my-0 max-h-[calc(100dvh-4.5rem)] lg:max-h-[88vh] overflow-hidden shadow-2xl border border-slate-300 flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}

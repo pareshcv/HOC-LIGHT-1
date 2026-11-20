@@ -10,7 +10,8 @@ interface SelectOption {
 }
 
 interface SelectMenuAnchor {
-  top: number;
+  top?: number;
+  bottom?: number;
   left: number;
   width: number;
   maxHeight: number;
@@ -20,10 +21,13 @@ export function SelectPopupHandler() {
   const [activeSelect, setActiveSelect] = useState<HTMLSelectElement | null>(null);
   const [options, setOptions] = useState<SelectOption[]>([]);
   const [selectedValue, setSelectedValue] = useState<string>('');
+  const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
   const [isOpen, setIsOpen] = useState(false);
   const [anchor, setAnchor] = useState<SelectMenuAnchor>({ top: 0, left: 0, width: 0, maxHeight: 0 });
   const isOpenRef = useRef(false);
   const activeSelectRef = useRef<HTMLSelectElement | null>(null);
+  const optionsRef = useRef<SelectOption[]>([]);
+  const highlightedIndexRef = useRef<number>(-1);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -99,12 +103,19 @@ export function SelectPopupHandler() {
       const left = Math.max(gutter, Math.min(rect.left, viewportWidth - width - gutter));
       const below = Math.max(0, viewportHeight - rect.bottom - gap - gutter);
       const above = Math.max(0, rect.top - gap - gutter);
-      const openAbove = below < 160 && above > below;
-      const available = openAbove ? above : below;
-      const maxHeight = Math.max(60, Math.min(320, available, viewportHeight - gutter * 2));
-      const requestedTop = openAbove ? rect.top - gap - maxHeight : rect.bottom + gap;
-      const top = Math.max(gutter, Math.min(requestedTop, viewportHeight - maxHeight - gutter));
+      const optionCount = Math.max(1, select.options.length);
+      const estimatedMenuHeight = Math.min(320, optionCount * 38 + 12);
+      const openAbove = below < Math.min(estimatedMenuHeight, 180) && above > below;
 
+      if (openAbove) {
+        const maxHeight = Math.max(60, Math.min(320, above, viewportHeight - gutter * 2));
+        // Anchor bottom edge directly above the clicked select so short menus never float in mid-air.
+        const bottom = Math.max(gutter, Math.min(viewportHeight - rect.top + gap, viewportHeight - gutter - 60));
+        return { bottom, left, width, maxHeight };
+      }
+
+      const maxHeight = Math.max(60, Math.min(320, below, viewportHeight - gutter * 2));
+      const top = Math.max(gutter, Math.min(rect.bottom + gap, viewportHeight - gutter - 60));
       return { top, left, width, maxHeight };
     }
 
@@ -149,9 +160,14 @@ export function SelectPopupHandler() {
 
       activeSelectRef.current = select;
       isOpenRef.current = true;
+      optionsRef.current = extracted;
+      const initialIndex = extracted.findIndex(opt => opt.value === select.value && !opt.disabled);
+      const fallbackIndex = initialIndex >= 0 ? initialIndex : extracted.findIndex(opt => !opt.disabled);
+      highlightedIndexRef.current = fallbackIndex;
       setActiveSelect(select);
       setOptions(extracted);
       setSelectedValue(select.value);
+      setHighlightedIndex(fallbackIndex);
       setAnchor(nextAnchor);
       setIsOpen(true);
     }
@@ -251,11 +267,51 @@ export function SelectPopupHandler() {
 
     function handleKeyDown(e: KeyboardEvent) {
       const target = e.target as Element | null;
-      if (e.key === 'Escape' && isOpenRef.current) {
-        e.preventDefault();
-        e.stopPropagation();
-        closeMenu();
-        return;
+      if (isOpenRef.current) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          closeMenu();
+          return;
+        }
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          const opts = optionsRef.current;
+          if (opts.length > 0) {
+            e.preventDefault();
+            e.stopPropagation();
+            const step = e.key === 'ArrowDown' ? 1 : -1;
+            let idx = highlightedIndexRef.current;
+            for (let tries = 0; tries < opts.length; tries += 1) {
+              idx = (idx + step + opts.length) % opts.length;
+              if (!opts[idx].disabled) {
+                highlightedIndexRef.current = idx;
+                setHighlightedIndex(idx);
+                const el = menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]')[idx];
+                el?.scrollIntoView({ block: 'nearest' });
+                break;
+              }
+            }
+          }
+          return;
+        }
+        if (e.key === 'Enter' || e.key === ' ') {
+          const opts = optionsRef.current;
+          const idx = highlightedIndexRef.current;
+          if (idx >= 0 && idx < opts.length && !opts[idx].disabled) {
+            e.preventDefault();
+            e.stopPropagation();
+            const select = activeSelectRef.current;
+            if (select) {
+              const valueSetter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
+              if (valueSetter) valueSetter.call(select, opts[idx].value);
+              else select.value = opts[idx].value;
+              select.dispatchEvent(new Event('input', { bubbles: true }));
+              select.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            closeMenu();
+          }
+          return;
+        }
       }
 
       const select = target instanceof HTMLSelectElement ? target : target?.closest('select') || null;
@@ -417,7 +473,13 @@ export function SelectPopupHandler() {
       role="listbox"
       aria-label="Dropdown options"
       className="select-picker-menu fixed z-[9999] overflow-y-auto rounded-lg border p-1 shadow-xl"
-      style={{ top: anchor.top, left: anchor.left, width: anchor.width, maxHeight: anchor.maxHeight }}
+      style={{
+        ...(anchor.top !== undefined ? { top: anchor.top } : {}),
+        ...(anchor.bottom !== undefined ? { bottom: anchor.bottom } : {}),
+        left: anchor.left,
+        width: anchor.width,
+        maxHeight: anchor.maxHeight
+      }}
     >
       {options.map((opt, idx) => (
         <button
@@ -426,8 +488,14 @@ export function SelectPopupHandler() {
           role="option"
           aria-selected={opt.value === selectedValue}
           disabled={opt.disabled}
+          onMouseEnter={() => {
+            if (!opt.disabled) {
+              highlightedIndexRef.current = idx;
+              setHighlightedIndex(idx);
+            }
+          }}
           onClick={() => handleSelect(opt.value)}
-          className={`select-picker-option block w-full rounded-md px-3 py-2 text-left text-sm transition-colors ${opt.value === selectedValue ? 'is-selected' : ''} ${opt.disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+          className={`select-picker-option block w-full rounded-md px-3 py-2 text-left text-sm transition-colors ${opt.value === selectedValue || idx === highlightedIndex ? 'is-selected' : ''} ${opt.disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
         >
           {opt.group && <span className="mb-0.5 block text-[10px] font-extrabold uppercase tracking-wider opacity-70">{opt.group}</span>}
           <span className="select-picker-option-label">{opt.label}</span>

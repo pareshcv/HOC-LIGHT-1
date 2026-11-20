@@ -161,7 +161,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
                 className="h-3.5 w-3.5 accent-blue-500 cursor-pointer" 
               />
               <span className="whitespace-nowrap text-xs font-bold text-slate-100">Customer PI &amp; Accounting Data</span>
-              <span className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 text-[9px] font-black ${piEnabled ? 'bg-emerald-400 text-emerald-950' : 'bg-slate-300 text-slate-900'}`}>
+              <span data-pi-state={piEnabled ? 'on' : 'off'} className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 text-[9px] font-black ${piEnabled ? 'bg-emerald-600 text-white' : 'bg-slate-600 text-white'}`}>
                 {piEnabled ? <ShieldCheck className="h-2.5 w-2.5" /> : <ShieldAlert className="h-2.5 w-2.5" />}
                 {piEnabled ? 'ON' : 'OFF'}
               </span>
@@ -327,7 +327,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
                     />
                     <span className="text-[10px] font-bold text-white leading-tight line-clamp-2">Customer PI &amp; Accounting</span>
                   </label>
-                  <span className={`inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[8px] font-black ${piEnabled ? 'bg-emerald-400 text-emerald-950' : 'bg-slate-300 text-slate-900'}`}>
+                  <span data-pi-state={piEnabled ? 'on' : 'off'} className={`inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[8px] font-black ${piEnabled ? 'bg-emerald-600 text-white' : 'bg-slate-600 text-white'}`}>
                     {piEnabled ? 'ON' : 'OFF'}
                   </span>
                 </div>

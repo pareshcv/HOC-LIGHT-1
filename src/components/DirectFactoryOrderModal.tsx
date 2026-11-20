@@ -2,7 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { shareWhatsAppUrl } from '../utils/universalShare';
 import { Customer, SalesRepresentative, OrderItem } from '../types';
 import { buildFactoryOrderWhatsAppUrl } from '../utils/factoryOrderWhatsApp';
-import { formatUniversalItemLine } from '../utils/universalOrderItemUtils';
+import {
+  formatUniversalItemLine,
+  DEFAULT_UNITS,
+  normalizeShortUnit,
+  sanitizeIntegerQuantityInput,
+  blockNonIntegerQuantityKeys
+} from '../utils/universalOrderItemUtils';
 import { 
   Factory, 
   X, 
@@ -35,16 +41,6 @@ export interface DirectOrderItem {
   quantity: number | string;
   unit: string;
 }
-
-const DEFAULT_UNITS = [
-  'PCS',
-  'MTR',
-  'FT',
-  'KG',
-  'GM',
-  'SET',
-  'BOX'
-];
 
 const DIRECT_ORDER_CUSTOMER_CACHE_MS = 5 * 60 * 1000;
 const directOrderCustomerCache = new Map<string, { savedAt: number; customers: Customer[] }>();
@@ -83,9 +79,9 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
 
   // Order Line Items (Matching Custom Order Modal Style)
   const [items, setItems] = useState<DirectOrderItem[]>([
-    { id: '1', productName: '', supplyType: 'Finish', quantity: '', unit: 'PCS' },
-    { id: '2', productName: '', supplyType: 'Finish', quantity: '', unit: 'PCS' },
-    { id: '3', productName: '', supplyType: 'Finish', quantity: '', unit: 'PCS' }
+    { id: '1', productName: '', supplyType: 'Finish', quantity: '', unit: 'Pcs' },
+    { id: '2', productName: '', supplyType: 'Finish', quantity: '', unit: 'Pcs' },
+    { id: '3', productName: '', supplyType: 'Finish', quantity: '', unit: 'Pcs' }
   ]);
 
   // Production and Commercial Settings
@@ -168,7 +164,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
         productName: '',
         supplyType: 'Finish',
         quantity: '',
-        unit: 'PCS'
+        unit: 'Pcs'
       }
     ]);
   };
@@ -180,7 +176,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
         productName: '',
         supplyType: 'Finish',
         quantity: '',
-        unit: 'PCS'
+        unit: 'Pcs'
       }]);
       return;
     }
@@ -301,7 +297,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
           itemType: it.supplyType || 'Finish',
           isCustom: true,
           quantity: Number(it.quantity),
-          unit: it.unit || 'PCS'
+          unit: normalizeShortUnit(it.unit)
         })),
         makePi,
         piRequired: makePi,
@@ -648,23 +644,27 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
 
                   {/* Compact Controls: Quantity & Unit */}
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <div className="w-24 sm:w-20">
+                    <div className="w-[4.25rem] sm:w-16 shrink-0">
                       <input
-                        type="number"
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        autoComplete="off"
                         required
-                        min={1}
                         placeholder="Qty"
-                        value={item.quantity === '' ? '' : item.quantity}
-                        onChange={(e) => handleItemChange(idx, 'quantity', e.target.value === '' ? '' : Math.max(1, Number(e.target.value) || 1))}
-                        className="order-line-control w-full px-2.5 text-center rounded-xl border text-xs font-bold font-mono outline-none focus:border-blue-500"
+                        value={item.quantity === '' || item.quantity === undefined ? '' : String(item.quantity)}
+                        onKeyDown={blockNonIntegerQuantityKeys}
+                        onChange={(e) => handleItemChange(idx, 'quantity', sanitizeIntegerQuantityInput(e.target.value))}
+                        className="order-line-control w-full px-1.5 text-center rounded-xl border text-xs font-bold font-mono outline-none focus:border-blue-500"
                       />
                     </div>
 
-                    <div className="w-24 sm:w-22">
+                    <div className="w-[4.75rem] shrink-0">
                       <select
-                        value={item.unit || 'PCS'}
+                        data-unit-select="true"
+                        value={normalizeShortUnit(item.unit)}
                         onChange={(e) => handleItemChange(idx, 'unit', e.target.value)}
-                        className="order-line-control w-full px-2 rounded-xl border text-xs font-semibold font-mono text-center outline-none focus:border-blue-500 cursor-pointer"
+                        className="order-line-control w-full rounded-xl border text-xs font-bold outline-none focus:border-blue-500 cursor-pointer"
                       >
                         {DEFAULT_UNITS.map(u => (
                           <option key={u} value={u}>{u}</option>
@@ -721,11 +721,16 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
                   Ready Stock Available
                 </label>
                 <input
-                  type="number"
-                  min={0}
-                  max={totalOrderedQty}
-                  value={readyStockQty}
-                  onChange={(e) => setReadyStockQty(Math.min(totalOrderedQty, Math.max(0, Number(e.target.value) || 0)))}
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  value={readyStockQty === 0 ? '0' : String(readyStockQty)}
+                  onKeyDown={blockNonIntegerQuantityKeys}
+                  onChange={(e) => {
+                    const digits = sanitizeIntegerQuantityInput(e.target.value);
+                    const next = digits === '' ? 0 : parseInt(digits, 10);
+                    setReadyStockQty(Math.min(totalOrderedQty, Math.max(0, next)));
+                  }}
                   className="w-full px-2.5 py-1 bg-white border border-emerald-300 rounded-lg font-mono font-bold text-xs text-emerald-900 outline-none focus:border-emerald-500"
                 />
               </div>

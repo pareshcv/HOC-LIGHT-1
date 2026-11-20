@@ -3,7 +3,12 @@ import { shareWhatsAppUrl } from '../utils/universalShare';
 import { useCatalogue } from '../context/CatalogueContext';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { X, MessageSquare, Send, CheckCircle2, Phone, Mail, Building, MapPin, Hash, FileText, Box } from 'lucide-react';
-import { formatUniversalItemLine, normalizeSupplyType } from '../utils/universalOrderItemUtils';
+import {
+  formatUniversalItemLine,
+  normalizeSupplyType,
+  sanitizeIntegerQuantityInput,
+  blockNonIntegerQuantityKeys
+} from '../utils/universalOrderItemUtils';
 
 import { WhatsAppToggleCheckbox } from './common/WhatsAppToggleCheckbox';
 
@@ -58,7 +63,7 @@ export const EnquiryModal: React.FC = () => {
       setSelectedVariant(selectedVariantText);
       const matchQty = selectedVariantText.match(/(\d+)\s*(pieces|units|pcs)/i);
       if (matchQty) {
-        setQuantity(`${matchQty[1]} pieces`);
+        setQuantity(matchQty[1]);
       }
     }
   }, [selectedVariantText, isEnquiryModalOpen]);
@@ -133,7 +138,7 @@ export const EnquiryModal: React.FC = () => {
         configSummary: selectedVariant,
         supplyType: normalizeSupplyType(rawSupply),
         quantity: cleanNumQty,
-        unit: 'PCS'
+        unit: 'Pcs'
       },
       {
         index: 1,
@@ -488,9 +493,13 @@ export const EnquiryModal: React.FC = () => {
                   </label>
                   <input
                     type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    autoComplete="off"
                     placeholder="Required Quantity"
                     value={quantity}
-                    onChange={(e) => setQuantity(e.target.value)}
+                    onKeyDown={blockNonIntegerQuantityKeys}
+                    onChange={(e) => setQuantity(sanitizeIntegerQuantityInput(e.target.value))}
                     className="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:border-amber-500 focus:outline-hidden"
                   />
                 </div>

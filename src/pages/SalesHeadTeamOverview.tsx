@@ -4,7 +4,7 @@ import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { Activity, Building2, CircleDollarSign, ClipboardList, Phone, Search, ShoppingBag, Target, Users, UserCheck, X, Pencil, Save } from 'lucide-react';
 import { UserAvatar } from '../components/common/UserAvatar';
 import { OrderEditItemsEditor } from '../components/dashboard/OrderEditItemsEditor';
-import { isOrderCancelled } from '../utils/universalOrderItemUtils';
+import { isOrderCancelled, normalizeShortUnit } from '../utils/universalOrderItemUtils';
 import { formatShortInquiryId } from '../utils/pipelineDateUtils';
 
 type SalesRepRow = {
@@ -95,29 +95,55 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
       setSavingCustomerId('');
     }
   };
+  const [orderEditError, setOrderEditError] = useState('');
   const startOrderEdit = (order: any) => {
     if (isOrderCancelled(order)) return;
     setEditingOrder(order);
+    setOrderEditError('');
     const matchedCustomer = (data?.customers || []).find(customer => customer.id === order.customerId)
       || (data?.customers || []).find(customer => String(customer.shopName || '').toLowerCase() === String(order.customerShopName || order.shopName || '').toLowerCase());
     setEditCustomerId(matchedCustomer?.id || '__current__');
-    const orderItems = JSON.parse(JSON.stringify(order.items || []));
+    const orderItems = JSON.parse(JSON.stringify(order.items || [])).map((item: any) => ({
+      ...item,
+      unit: normalizeShortUnit(item.unit)
+    }));
     setShowPriceFields(orderItems.some((item: any) => item.quotedPrice !== undefined && item.quotedPrice !== null && item.quotedPrice !== ''));
     setEditItems(orderItems);
     setEditInstructions(order.factoryInstructions || order.notes || '');
   };
   const saveOrderEdit = async () => {
     if (!editingOrder) return;
+    setOrderEditError('');
+    const activeRows = editItems.filter((item: any) => !item.isRejected && item.status !== 'rejected' && !item.rejected);
+    if (activeRows.length === 0) {
+      setOrderEditError('At least one active non-rejected item is required in the order.');
+      return;
+    }
+    const invalidQtyRow = editItems.findIndex(
+      (item: any) => !item.isRejected && item.status !== 'rejected' && !item.rejected && !(parseInt(String(item.quantity ?? ''), 10) >= 1)
+    );
+    if (invalidQtyRow !== -1) {
+      setOrderEditError(`Please enter a valid whole-number quantity (at least 1) for Item #${invalidQtyRow + 1}.`);
+      return;
+    }
+    const sanitizedItems = editItems.map((item: any) => {
+      const parsedQty = parseInt(String(item.quantity ?? ''), 10);
+      return {
+        ...item,
+        quantity: Number.isFinite(parsedQty) && parsedQty >= 1 ? parsedQty : 1,
+        unit: normalizeShortUnit(item.unit)
+      };
+    });
     setSavingOrder(true); setNotice('');
     try {
       const token = localStorage.getItem('hoc_member_token') || '';
       const pendingFactory = !editingOrder.factoryDivision && editingOrder.factoryAcceptanceStatus !== 'FULL_ACCEPTED' && ['order_confirmed', 'new_order', undefined].includes(editingOrder.factoryStage);
       const endpoint = pendingFactory ? `/api/orders/${encodeURIComponent(editingOrder.id)}/edit-pre-factory` : `/api/admin/orders/${encodeURIComponent(editingOrder.id)}/modify-items`;
-      const response = await fetch(endpoint, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ items: editItems, customerId: editCustomerId === '__current__' ? undefined : editCustomerId, factoryInstructions: editInstructions, notes: editInstructions, updatedBy: 'Sales Head', isSalesRep: true }) });
+      const response = await fetch(endpoint, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ items: sanitizedItems, customerId: editCustomerId === '__current__' ? undefined : editCustomerId, factoryInstructions: editInstructions, notes: editInstructions, updatedBy: 'Sales Head', isSalesRep: true }) });
       const result = await response.json();
       if (!response.ok || result.success === false) throw new Error(result.error || result.message || 'Order update failed.');
-      setEditingOrder(null); setNotice('Order updated successfully.'); await loadData();
-    } catch (saveError: any) { setNotice(saveError?.message || 'Order update failed.'); }
+      setEditingOrder(null); setOrderEditError(''); setNotice('Order updated successfully.'); await loadData();
+    } catch (saveError: any) { setOrderEditError(saveError?.message || 'Order update failed.'); }
     finally { setSavingOrder(false); }
   };
 
@@ -587,12 +613,17 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
     {reassignCustomer && data && <div role="dialog" aria-modal="true" className="fixed inset-0 z-[75] flex items-start sm:items-center justify-center bg-slate-950/70 p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto" onMouseDown={event => { if (event.target === event.currentTarget) setReassignCustomer(null); }}><div data-theme-surface-level="2" className="w-full max-w-md my-auto sm:my-0 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl"><h3 className="flex items-center gap-2 font-black text-slate-900"><UserCheck className="h-5 w-5 text-amber-600"/>Reassign Customer</h3><p className="text-xs text-slate-600">Customer: <strong>{reassignCustomer.shopName || reassignCustomer.fullName}</strong><br/>Current representative: <strong>{reassignCustomer.assignedSalesRepName || 'Unassigned'}</strong></p><label className="block text-xs font-bold text-slate-700">Select Sales Representative<select value={targetRepId} onChange={event => setTargetRepId(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">{data.salesReps.filter(rep => rep.status !== 'inactive').map(rep => <option key={rep.id} value={rep.id}>{rep.name} · {rep.role === 'SALES_HEAD' ? 'Sales Head' : 'Sales Representative'} ({rep.mobile || rep.employeeId})</option>)}</select></label><div className="flex justify-end gap-2"><button type="button" data-theme-button="cancel" onClick={() => setReassignCustomer(null)} className="rounded-lg border px-3 py-2 text-xs font-bold">Cancel</button><button type="button" disabled={!targetRepId || savingCustomerId === reassignCustomer.id} onClick={async () => { if (await assignCustomer(reassignCustomer,targetRepId)) setReassignCustomer(null); }} className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-black text-slate-950 disabled:opacity-50">Confirm Reassignment</button></div></div></div>}
     {editingOrder && (
       <div role="dialog" aria-modal="true" className="fixed inset-0 z-[80] flex items-start sm:items-center justify-center bg-slate-950/70 p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
-        <div data-theme-surface-level="2" className="max-h-[calc(100dvh-4.5rem)] sm:max-h-[90vh] my-auto sm:my-0 w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-2xl flex flex-col">
+        <div data-theme-surface-level="2" className="max-h-[calc(100dvh-4.5rem)] sm:max-h-[90vh] my-auto sm:my-0 w-full max-w-4xl overflow-hidden rounded-2xl bg-white shadow-2xl flex flex-col">
           <header data-theme-navigation className="flex items-center justify-between bg-slate-900 p-4 text-white">
             <div className="font-black">Edit Order {editingOrder.masterOrderId || editingOrder.id}</div>
             <button type="button" data-theme-button="close" onClick={() => setEditingOrder(null)} aria-label="Close order editor" className="p-1.5 rounded-lg"><X className="h-5 w-5"/></button>
           </header>
           <div className="space-y-3 overflow-y-auto p-4">
+            {orderEditError && (
+              <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-bold text-rose-700">
+                {orderEditError}
+              </div>
+            )}
             <div data-theme-surface-level="3" className="p-3 bg-amber-50/80 border border-amber-200 rounded-xl space-y-1">
               <label className="text-xs font-bold text-amber-950 block">Select Customer for Order #{editingOrder.masterOrderId || editingOrder.id}</label>
               <select value={editCustomerId} onChange={event => setEditCustomerId(event.target.value)} className="w-full min-h-11 px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-bold text-slate-900">

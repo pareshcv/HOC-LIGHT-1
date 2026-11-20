@@ -25,7 +25,16 @@ import {
   MessageSquare,
   ArrowRight
 } from 'lucide-react';
-import { formatUniversalItemLine, normalizeSupplyType, SUPPLY_TYPES, DEFAULT_UNITS, SupplyType } from '../utils/universalOrderItemUtils';
+import {
+  formatUniversalItemLine,
+  normalizeSupplyType,
+  normalizeShortUnit,
+  SUPPLY_TYPES,
+  DEFAULT_UNITS,
+  SupplyType,
+  sanitizeIntegerQuantityInput,
+  blockNonIntegerQuantityKeys
+} from '../utils/universalOrderItemUtils';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 const WhatsAppBrandIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
@@ -171,7 +180,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
     supplyType,
     description: '',
     quantity: '',
-    unit: 'PCS'
+    unit: 'Pcs'
   });
 
   const initialRows: OrderLineItem[] = [
@@ -253,6 +262,9 @@ export const CustomOrderFloatingModal: React.FC = () => {
         const supplyType: SupplyType | '' = value === 'Finish' || value === 'Housing' ? value : '';
         // Descriptions and autocomplete entries are specific to the chosen supply type.
         return { ...row, supplyType, description: row.supplyType === supplyType ? row.description : '' };
+      }
+      if (field === 'quantity') {
+        return { ...row, quantity: sanitizeIntegerQuantityInput(value) };
       }
       return { ...row, [field]: value };
     }));
@@ -375,7 +387,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
       const desc = row.description.trim();
       const rawQty = parseInt(row.quantity.replace(/[^0-9]/g, ''), 10);
       const qty = !isNaN(rawQty) && rawQty > 0 ? rawQty : 1;
-      const unit = row.unit || 'PCS';
+      const unit = normalizeShortUnit(row.unit);
       return `${index + 1}. ${supplyPrefix}${desc} ${qty}${unit}`;
     }).join('\n');
   };
@@ -436,7 +448,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
         const desc = r.description.trim();
         const rawQty = parseInt(r.quantity.replace(/[^0-9]/g, ''), 10);
         const parsedQty = !isNaN(rawQty) && rawQty > 0 ? rawQty : 1;
-        const unit = r.unit?.trim() || 'PCS';
+        const unit = normalizeShortUnit(r.unit);
         const supplyType = r.supplyType || 'Finish';
         return {
           id: `item-${Date.now()}-${idx + 1}`,
@@ -616,7 +628,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
           itemType: supplyType,
           isCustom: true,
           quantity: parsedQty,
-          unit: r.unit?.trim() || 'PCS',
+          unit: normalizeShortUnit(r.unit),
           quotedPrice: showQuotedPrices && r.quotedPrice?.trim() ? r.quotedPrice.trim() : undefined,
           isRejected: false,
           status: 'active'
@@ -726,7 +738,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
     const itemsToAdd = validRows.map((row, idx) => {
       const rawQty = parseInt(row.quantity.replace(/[^0-9]/g, ''), 10);
       const parsedQty = !isNaN(rawQty) && rawQty > 0 ? rawQty : 1;
-      const cleanUnit = row.unit?.trim() || 'PCS';
+      const cleanUnit = normalizeShortUnit(row.unit);
       const desc = row.description.trim();
       const supplyType = row.supplyType || 'Finish';
 
@@ -1091,13 +1103,14 @@ export const CustomOrderFloatingModal: React.FC = () => {
                 </div>
 
                 {/* Table Header */}
-                <div className={`hidden sm:flex items-center gap-2 px-2 text-[10px] font-bold text-slate-500 uppercase tracking-wide ${showQuotedPrices ? 'pr-8' : 'pr-8'}`}>
+                <div className="hidden sm:flex items-center gap-1.5 px-2 text-[10px] font-bold text-slate-500 uppercase tracking-wide">
                   <div className="w-8 shrink-0 text-center">#</div>
-                  <div className="w-24 shrink-0">Supply Type</div>
+                  <div className="w-28 shrink-0">Supply Type</div>
                   <div className="flex-1 min-w-0 whitespace-nowrap">Item Name / Technical Specification</div>
                   <div className="w-16 shrink-0 text-center">Qty</div>
-                  <div className="w-14 shrink-0 text-center">Unit</div>
-                  {showQuotedPrices && !isCartMode && (isRepLoggedIn || isAdminLoggedIn) && <div className="w-[4.5rem] shrink-0 text-center">Price</div>}
+                  <div className="w-[4.75rem] shrink-0 text-center">Unit</div>
+                  {showQuotedPrices && !isCartMode && (isRepLoggedIn || isAdminLoggedIn) && <div className="w-[4.75rem] shrink-0 text-center">Price</div>}
+                  {orderRows.length > 1 && <div className="w-8 shrink-0" aria-hidden="true" />}
                 </div>
 
                 {/* Rows List */}
@@ -1159,22 +1172,27 @@ export const CustomOrderFloatingModal: React.FC = () => {
                       {/* Compact Controls: Quantity & Unit */}
                       <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 col-span-3 sm:w-auto sm:flex-nowrap sm:shrink-0">
                         {/* 4. Quantity */}
-                        <div className="w-[4.25rem] sm:w-16">
+                        <div className="w-[4.25rem] sm:w-16 shrink-0">
                           <input
                             type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            autoComplete="off"
                             value={row.quantity}
+                            onKeyDown={blockNonIntegerQuantityKeys}
                             onChange={(e) => handleRowChange(row.id, 'quantity', e.target.value)}
                             placeholder="Qty"
-                            className="order-line-control w-full px-2 text-center rounded-xl border text-xs font-bold focus:outline-hidden focus:ring-1 focus:ring-amber-500"
+                            className="order-line-control w-full px-1.5 text-center rounded-xl border text-xs font-bold focus:outline-hidden focus:ring-1 focus:ring-amber-500"
                           />
                         </div>
 
                         {/* 5. Unit Dropdown */}
-                        <div className="w-16 sm:w-16">
+                        <div className="w-[4.75rem] shrink-0">
                           <select
-                            value={row.unit}
+                            data-unit-select="true"
+                            value={normalizeShortUnit(row.unit)}
                             onChange={(e) => handleRowChange(row.id, 'unit', e.target.value)}
-                            className="order-line-control w-full pl-2.5 pr-6 rounded-xl border text-[11px] font-semibold focus:outline-hidden focus:ring-1 focus:ring-amber-500 cursor-pointer"
+                            className="order-line-control w-full rounded-xl border text-xs font-bold focus:outline-hidden focus:ring-1 focus:ring-amber-500 cursor-pointer"
                           >
                             {DEFAULT_UNITS.map(u => (
                               <option key={u} value={u}>{u}</option>
@@ -1183,7 +1201,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                         </div>
 
                         {showQuotedPrices && !isCartMode && (isRepLoggedIn || isAdminLoggedIn) && (
-                          <div className="relative w-[4.5rem] shrink-0">
+                          <div className="relative w-[4.75rem] shrink-0">
                             <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-500">₹</span>
                             <input
                               type="number"
@@ -1194,7 +1212,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                               onChange={(e) => handleRowChange(row.id, 'quotedPrice', e.target.value)}
                               placeholder="Price"
                               aria-label={`Quoted price for item ${idx + 1}`}
-                              className="order-line-control w-full rounded-lg border py-1.5 pl-5 pr-1 text-right text-xs font-semibold focus:outline-hidden focus:ring-1 focus:ring-indigo-500"
+                              className="order-line-control w-full rounded-xl border py-1.5 pl-5 pr-1 text-right text-xs font-semibold focus:outline-hidden focus:ring-1 focus:ring-indigo-500"
                             />
                           </div>
                         )}
@@ -1204,7 +1222,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleRemoveRow(row.id)}
-                            className="hidden sm:flex p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors cursor-pointer shrink-0"
+                            className="hidden sm:inline-flex h-8 w-8 items-center justify-center text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors cursor-pointer shrink-0"
                             title="Delete this row"
                           >
                             <Trash2 className="w-4 h-4" />
