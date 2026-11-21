@@ -15,7 +15,7 @@ import { cloneSnapshotForPersistence, mergeRelationalRecords, mergeRelationalSet
 import { collectDeletedOrderIdsFromAuditLogs } from '../server/mysqlAdapter';
 import { ORDER_ITEM_SUGGESTION_SEED } from '../server/orderItemSuggestionSeed';
 import { normalizeOrderSuggestionType, normalizeOrderSuggestionValue, searchSuggestionCandidates } from '../server/orderItemSuggestionUtils';
-import { formatUniversalItemLine, getAlternatingOrderCardClass, isOrderCancelled } from '../src/utils/universalOrderItemUtils';
+import { formatUniversalItemLine, getAlternatingOrderCardClass, isOrderCancelled, resolveOrderItemSuggestionInput } from '../src/utils/universalOrderItemUtils';
 import { getOrderStatusDistribution, getOrderStatusPresentation } from '../src/utils/crmOrderStatusUtils';
 import { isPreviousDeploymentMarker, resolveHostingerDeploymentId, resolveHostingerPersistentUploadsDir } from '../server/uploadStorageUtils';
 import { sanitizeCustomerOrderNestedFinancials } from '../server/customerOrderSanitizer';
@@ -967,6 +967,26 @@ const tests: Test[] = [
       assert.equal(normalizeOrderSuggestionType('EXTRA'), 'Extra Item');
       assert.equal(normalizeOrderSuggestionType('unknown'), null);
       assert.equal(normalizeOrderSuggestionValue('  101   8W RD WH 3K  '), '101 8w rd wh 3k');
+    }
+  },
+  {
+    name: 'suggestion search preserves Finish description text in the Driver category',
+    run: () => {
+      assert.deepEqual(resolveOrderItemSuggestionInput('Finish', 'Driver'), {
+        prefixType: null, query: 'Finish'
+      });
+      assert.deepEqual(resolveOrderItemSuggestionInput('Finish 4-7W HPF', 'Driver'), {
+        prefixType: null, query: 'Finish 4-7W HPF'
+      });
+      assert.deepEqual(resolveOrderItemSuggestionInput('Finish · 4-7W HPF', 'Driver'), {
+        prefixType: 'Finish', query: 'Finish · 4-7W HPF'
+      });
+      assert.deepEqual(resolveOrderItemSuggestionInput('Finish · 4-7W HPF', 'Finish'), {
+        prefixType: 'Finish', query: '4-7W HPF'
+      });
+      assert.deepEqual(resolveOrderItemSuggestionInput('Driver · Finish 4-7W HPF', 'Driver'), {
+        prefixType: 'Driver', query: 'Finish 4-7W HPF'
+      });
     }
   },
   {
