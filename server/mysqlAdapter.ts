@@ -642,15 +642,15 @@ export function getMySQLStatusInfo() {
 }
 
 const inMemorySuggestions: Record<OrderSuggestionType, Set<string>> = {
-  Housing: new Set(ORDER_ITEM_SUGGESTION_SEED.Housing),
-  Finish: new Set(ORDER_ITEM_SUGGESTION_SEED.Finish),
-  Strip: new Set(ORDER_ITEM_SUGGESTION_SEED.Strip),
-  SMPS: new Set(ORDER_ITEM_SUGGESTION_SEED.SMPS),
-  'Chip & PCB': new Set(ORDER_ITEM_SUGGESTION_SEED['Chip & PCB']),
-  Driver: new Set(ORDER_ITEM_SUGGESTION_SEED.Driver),
-  'Extra Item': new Set(ORDER_ITEM_SUGGESTION_SEED['Extra Item']),
-  SKD: new Set(ORDER_ITEM_SUGGESTION_SEED.Housing)
-};
+  Housing: new Set(),
+  Finish: new Set(),
+  Strip: new Set(),
+  SMPS: new Set(),
+  'Chip & PCB': new Set(),
+  Driver: new Set(),
+  'Extra Item': new Set(),
+  SKD: new Set()
+}
 
 const SUGGESTION_CACHE_TTL_MS = 30_000;
 const suggestionListCache = new Map<OrderSuggestionType, { loadedAt: number; values: string[] }>();
