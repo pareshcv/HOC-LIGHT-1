@@ -778,6 +778,26 @@ export async function replaceOrderItemSuggestions(
   }
 }
 
+/** Permanently clear all seven editable suggestion divisions and restart generated IDs. */
+export async function clearAllOrderItemSuggestions(): Promise<{ removed: number }> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool) throw new Error('MySQL is unavailable.');
+  const [countRows]: any = await currentPool.execute(
+    'SELECT COUNT(*) AS total FROM hoc_order_item_suggestions'
+  );
+  const removed = Number(countRows?.[0]?.total || 0);
+
+  // TRUNCATE clears the suggestion-only table and resets its AUTO_INCREMENT counter.
+  await currentPool.execute('TRUNCATE TABLE hoc_order_item_suggestions');
+
+  for (const supplyType of ORDER_SUGGESTION_CATEGORIES) {
+    inMemorySuggestions[supplyType].clear();
+  }
+  inMemorySuggestions.SKD.clear();
+  suggestionListCache.clear();
+  return { removed };
+}
+
 export async function saveOrderItemSuggestions(
   entries: Array<{ supplyType: unknown; value: unknown }>,
   source: 'manual' | 'order' = 'manual',
