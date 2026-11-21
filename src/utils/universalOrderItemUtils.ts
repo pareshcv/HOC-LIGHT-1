@@ -148,7 +148,8 @@ export function getSupplyTypeBadgeKey(type?: unknown): string {
     case 'Extra Item':
       return 'extra-item';
     case 'SKD':
-      return 'skd';
+      // Legacy SKD orders now share the Strip badge; SKD is no longer a separate category.
+      return 'strip';
   }
 }
 
