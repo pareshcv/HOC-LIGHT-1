@@ -1,5 +1,6 @@
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
+import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
@@ -829,7 +830,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
           {/* Due Days & Order Sorting */}
           <div data-operational-order-filter-row className="flex items-center gap-2 shrink-0">
-            <div data-theme-due-days-filter="true" className="flex items-center gap-1.5 min-w-0 w-[110px] sm:w-auto bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs shrink-0">
+            <div data-theme-due-days-filter="true" className="flex items-center gap-1.5 min-w-0 w-[145px] sm:w-auto bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs shrink-0">
               <span className="text-xs font-bold text-slate-500 whitespace-nowrap hidden md:inline">Due Days:</span>
               <select
                 value={dueDaysFilter}
@@ -861,10 +862,10 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
           <button
             type="button"
             onClick={() => setIsPrintSelectorOpen(true)}
-            className="px-4 py-2 bg-slate-950 hover:bg-slate-900 text-amber-400 text-xs font-black rounded-xl border border-slate-800 flex items-center justify-center gap-2 shadow-xs cursor-pointer active:scale-98 transition-all shrink-0"
+            data-theme-button="primary" className="px-4 py-2 text-xs font-black rounded-xl border flex items-center justify-center gap-2 shadow-xs cursor-pointer active:scale-98 transition-all shrink-0"
             title="Open running jobs to print packing slip"
           >
-            <Printer className="w-4 h-4 text-amber-400" />
+            <Printer className="w-4 h-4" />
             <span>Print Packing Slip</span>
           </button>
         </div>
@@ -947,14 +948,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                         >
                           #{masterId}
                         </button>
-                        {order.factoryDivision && (() => {
-                          const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD';
-                          return (
-                            <span data-order-supply-type={isSkd ? 'skd' : 'finish'} data-theme-foreground="fixed" className="order-supply-badge text-[10px] font-black uppercase px-2 py-0.5 rounded-full tracking-wider shrink-0">
-                              {isSkd ? 'SKD' : 'Finish'}
-                            </span>
-                          );
-                        })()}
+                        <OrderRouteBadge order={order} />
                         {(() => {
                           const mobileBadge = getMobileCircleDaysBadge(order);
                           return (
@@ -986,14 +980,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                       >
                         #{masterId}
                       </button>
-                      {order.factoryDivision && (() => {
-                        const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD';
-                        return (
-                          <span data-order-supply-type={isSkd ? 'skd' : 'finish'} data-theme-foreground="fixed" className="order-supply-badge text-xs font-black uppercase px-2.5 py-0.5 rounded-full tracking-wider shrink-0">
-                            {isSkd ? 'SKD' : 'Finish'}
-                          </span>
-                        );
-                      })()}
+                      <OrderRouteBadge order={order} />
                       <div className="font-mono text-xs text-slate-500 shrink-0 leading-tight flex items-center gap-1.5">
                         <span className="font-bold text-slate-700">{order.date}</span>
                         <span className="text-[10px] text-slate-400">{order.time}</span>
@@ -1311,7 +1298,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                   <button
                     type="button"
                     onClick={() => setDirectPrintOrder(inspectingOrder)}
-                    className="px-2.5 sm:px-3 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[11px] sm:text-xs rounded-lg transition-all flex items-center gap-1 sm:gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap"
+                    data-theme-button="primary" className="px-2.5 sm:px-3 py-1.5 font-black text-[11px] sm:text-xs rounded-lg transition-all flex items-center gap-1 sm:gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap"
                     title="Print packing slip"
                   >
                     <Printer className="w-3.5 h-3.5 text-slate-950 shrink-0" />
@@ -1341,15 +1328,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
               </div>
               <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-mono">
                 <span data-vista-order-id="true" className="font-bold text-amber-400 shrink-0">#{inspectingOrder.id}</span>
-                {inspectingOrder.factoryDivision && (
-                  <span data-theme-foreground="fixed" className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full shadow-xs tracking-wider shrink-0 ${
-                    inspectingOrder.factoryDivision === 'RAW_MATERIAL' || inspectingOrder.orderSource === 'DIRECT_SKD'
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-red-600 text-white'
-                  }`}>
-                    {inspectingOrder.factoryDivision === 'RAW_MATERIAL' || inspectingOrder.orderSource === 'DIRECT_SKD' ? 'SKD Line' : 'Production Finish'}
-                  </span>
-                )}
+                <OrderRouteBadge order={inspectingOrder} />
                 <span className="truncate">• {inspectingOrder.customerShopName || inspectingOrder.customerName} ({inspectingOrder.customerCity || 'Surat'})</span>
               </div>
             </div>

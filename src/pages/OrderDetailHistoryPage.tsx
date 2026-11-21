@@ -11,6 +11,7 @@ import { formatOrderItemLine, getSupplyTypeBadgeKey, isOrderCancelled, parseToUn
 import { formatInstructionByline, getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
+import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { ReplaceDispatchPhotosModal } from '../components/dashboard/ReplaceDispatchPhotosModal';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
 import { onAppDataRefresh } from '../utils/appDataRefresh';
@@ -305,12 +306,6 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
   // Calculate items summary (Active non-rejected items only)
   const activeItems = (order.items || []).filter(it => !it.isRejected && it.status !== 'rejected' && !(it as any).rejected);
-  const orderLineType = String(order.orderType || '').toUpperCase() === 'HOUSING' || (
-    !order.orderType &&
-    activeItems.length > 0 &&
-    activeItems.every(item => parseToUniversalItem(item).supplyType === 'Housing')
-  ) ? 'Housing' : 'Finish';
-
   // Determine if SKD / Housing or Finished
   const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD' || (order.items && order.items.some(i => i.itemType === 'SKD' || i.modelNumber === 'SKD'));
   const hasOnlySkdOrHousingItems = activeItems.length > 0 && activeItems.every(it => {
@@ -505,7 +500,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 </button>
 
                 {/* 2. Order Type Tag: Finish (Red) vs SKD (Blue) */}
-                <span data-order-supply-type={getSupplyTypeBadgeKey(orderLineType)} data-order-history-line-type="true" data-theme-foreground="fixed" className="order-supply-badge inline-flex shrink-0 items-center justify-center whitespace-nowrap font-black uppercase tracking-wide">{orderLineType}</span>
+                <OrderRouteBadge order={order} className="text-[10px] sm:text-xs" />
 
                 {/* 3. Timeline Tag */}
                 {(() => {
@@ -702,7 +697,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
               {/* 5. Finish / SKD Tag & Days Left status tag (Larger) */}
               <div className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-                <span data-order-supply-type={getSupplyTypeBadgeKey(orderLineType)} data-order-history-line-type="true" data-theme-foreground="fixed" className="order-supply-badge inline-flex shrink-0 items-center justify-center whitespace-nowrap font-black uppercase tracking-wide">{orderLineType}</span>
+                <OrderRouteBadge order={order} className="text-[10px] sm:text-xs" />
 
                 {(() => {
                   const mBadge = getMobileCircleDaysBadge(order);

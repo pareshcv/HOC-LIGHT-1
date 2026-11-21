@@ -1,5 +1,6 @@
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
+import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
@@ -865,7 +866,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
               {/* Due Days & Order Sorting */}
               <div data-operational-order-filter-row className="flex items-center gap-2 shrink-0">
-                <div data-theme-due-days-filter="true" className="flex items-center gap-1.5 min-w-0 w-[110px] sm:w-auto bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs shrink-0">
+                <div data-theme-due-days-filter="true" className="flex items-center gap-1.5 min-w-0 w-[145px] sm:w-auto bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs shrink-0">
                   <span className="text-xs font-bold text-slate-500 whitespace-nowrap hidden md:inline">Due Days:</span>
                   <select
                     value={dueDaysFilter}
@@ -980,14 +981,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                             >
                               #{order.id}
                             </button>
-                            {(() => {
-                              const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD';
-                              return (
-                                <span data-order-supply-type={isSkd ? 'skd' : 'finish'} data-theme-foreground="fixed" className="order-supply-badge text-[10px] font-black uppercase px-2 py-0.5 rounded-full tracking-wider shrink-0 whitespace-nowrap">
-                                  {isSkd ? 'SKD' : 'Finish'}
-                                </span>
-                              );
-                            })()}
+                            <OrderRouteBadge order={order} />
                             {(() => {
                               const mobileBadge = getMobileCircleDaysBadge(order);
                               return (
@@ -1014,14 +1008,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                             >
                               #{order.id}
                             </button>
-                            {(() => {
-                              const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD';
-                              return (
-                                <span data-order-supply-type={isSkd ? 'skd' : 'finish'} data-theme-foreground="fixed" className="order-supply-badge text-xs font-black uppercase px-2.5 py-0.5 rounded-full tracking-wider shrink-0 whitespace-nowrap">
-                                  {isSkd ? 'SKD' : 'Finish'}
-                                </span>
-                              );
-                            })()}
+                            <OrderRouteBadge order={order} />
                             {isOrderCompleted ? (
                               <span className={`text-xs font-black font-sans px-2.5 py-0.5 rounded-md uppercase tracking-wide shrink-0 whitespace-nowrap ${cancelled ? 'bg-rose-100 border border-rose-300 text-rose-800' : perfInfo.badgeColorClass}`}>
                                 {cancelled ? 'CANCELLED' : perfInfo.label}
@@ -2172,6 +2159,7 @@ const res = await fetch('/api/upload', {
                 <span data-vista-order-id="true" className="font-bold text-amber-400 shrink-0">
                   #{inspectingOrder.masterOrderId || inspectingOrder.id}
                 </span>
+                <OrderRouteBadge order={inspectingOrder} />
                 <span className="truncate">
                   • {inspectingOrder.customerShopName || inspectingOrder.customerName} ({inspectingOrder.city || 'Surat'})
                 </span>
