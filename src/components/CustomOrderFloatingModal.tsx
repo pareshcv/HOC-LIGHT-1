@@ -339,6 +339,28 @@ export const CustomOrderFloatingModal: React.FC = () => {
   const handleAddRow = () => {
     const newId = String(Date.now() + Math.random());
     setOrderRows(prev => [...prev, createDefaultRow(newId, '')]);
+    return newId;
+  };
+
+  const focusOrderField = (rowId: string, field: 'supply' | 'description' | 'quantity' | 'unit') => {
+    const row = Array.from(document.querySelectorAll<HTMLElement>('[data-order-row]'))
+      .find(element => element.dataset.orderRow === rowId);
+    row?.querySelector<HTMLElement>(`[data-order-field="${field}"]`)?.focus();
+  };
+
+  const focusOrderFieldNextFrame = (rowId: string, field: 'supply' | 'description' | 'quantity' | 'unit') => {
+    window.requestAnimationFrame(() => focusOrderField(rowId, field));
+  };
+
+  const handleOrderLineEnter = (
+    event: React.KeyboardEvent<HTMLElement>,
+    rowId: string,
+    nextField: 'supply' | 'description' | 'quantity' | 'unit'
+  ) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    event.stopPropagation();
+    focusOrderFieldNextFrame(rowId, nextField);
   };
 
   const handleRemoveRow = (id: string) => {
@@ -1194,6 +1216,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                   {orderRows.map((row, idx) => (
                     <div 
                       key={row.id}
+                      data-order-row={row.id}
                       data-theme-order-item-row
                       className="p-1.5 sm:p-1.5 bg-slate-50 hover:bg-amber-50/30 border border-slate-200 hover:border-amber-300 rounded-xl flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 transition-all shadow-2xs lg:bg-transparent lg:hover:bg-transparent lg:border-0 lg:hover:border-transparent lg:rounded-none lg:shadow-none"
                     >
@@ -1207,8 +1230,10 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
                         <div className="w-full min-w-0 sm:w-32 sm:shrink-0">
                           <select
+                            data-order-field="supply"
                             value={row.supplyType || ''}
                             onChange={(e) => handleRowChange(row.id, 'supplyType', e.target.value)}
+                            onKeyDown={(event) => handleOrderLineEnter(event, row.id, 'description')}
                             className={`order-line-control w-full pl-2.5 pr-6 py-1.5 rounded-xl text-xs uppercase tracking-wide border cursor-pointer transition-colors ${
                               row.supplyType === 'Housing'
                                 ? 'bg-amber-50 text-amber-950 border-amber-300 font-black focus:ring-1 focus:ring-amber-500'
@@ -1229,6 +1254,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                         {orderRows.length > 1 && (
                           <button
                             type="button"
+                            tabIndex={-1}
                             onClick={() => handleRemoveRow(row.id)}
                             className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 hover:bg-red-50 hover:text-red-500 transition-colors sm:hidden"
                             title="Delete row"
@@ -1245,6 +1271,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                           supplyType={row.supplyType}
                           value={row.description}
                           onChange={value => handleRowChange(row.id, 'description', value)}
+                          onEnterAfterSelect={() => focusOrderField(row.id, 'quantity')}
                         />
                       </div>
 
@@ -1257,8 +1284,12 @@ export const CustomOrderFloatingModal: React.FC = () => {
                             inputMode="numeric"
                             pattern="[0-9]*"
                             autoComplete="off"
+                            data-order-field="quantity"
                             value={row.quantity}
-                            onKeyDown={blockNonIntegerQuantityKeys}
+                            onKeyDown={(event) => {
+                              blockNonIntegerQuantityKeys(event);
+                              handleOrderLineEnter(event, row.id, 'unit');
+                            }}
                             onChange={(e) => handleRowChange(row.id, 'quantity', e.target.value)}
                             placeholder="Qty"
                             className="order-line-control w-full px-1.5 text-center rounded-xl border text-xs font-bold focus:outline-hidden focus:ring-1 focus:ring-amber-500"
@@ -1268,9 +1299,22 @@ export const CustomOrderFloatingModal: React.FC = () => {
                         {/* 5. Unit Dropdown */}
                         <div className="w-[4.75rem] shrink-0">
                           <select
+                            data-order-field="unit"
                             data-unit-select="true"
                             value={normalizeShortUnit(row.unit)}
                             onChange={(e) => handleRowChange(row.id, 'unit', e.target.value)}
+                            onKeyDown={(event) => {
+                              if (event.key !== 'Enter') return;
+                              event.preventDefault();
+                              event.stopPropagation();
+                              const nextRow = orderRows[idx + 1];
+                              if (nextRow) {
+                                focusOrderFieldNextFrame(nextRow.id, 'supply');
+                              } else {
+                                const newRowId = handleAddRow();
+                                window.requestAnimationFrame(() => focusOrderField(newRowId, 'supply'));
+                              }
+                            }}
                             className="order-line-control w-full rounded-xl border text-xs font-bold focus:outline-hidden focus:ring-1 focus:ring-amber-500 cursor-pointer"
                           >
                             {DEFAULT_UNITS.map(u => (
@@ -1300,6 +1344,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                         {orderRows.length > 1 && (
                           <button
                             type="button"
+                            tabIndex={-1}
                             onClick={() => handleRemoveRow(row.id)}
                             className="hidden sm:inline-flex h-8 w-8 items-center justify-center text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors cursor-pointer shrink-0"
                             title="Delete this row"
@@ -1325,6 +1370,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                     </button>
                     <button
                       type="button"
+                      tabIndex={-1}
                       onClick={clearOrderForm}
                       disabled={loading}
                       title="Clear all order and customer details"
