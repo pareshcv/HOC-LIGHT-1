@@ -829,7 +829,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
           {/* Due Days & Order Sorting */}
           <div data-operational-order-filter-row className="flex items-center gap-2 shrink-0">
-            <div className="flex items-center gap-1.5 min-w-0 w-[110px] sm:w-auto bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs shrink-0">
+            <div data-theme-due-days-filter="true" className="flex items-center gap-1.5 min-w-0 w-[110px] sm:w-auto bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs shrink-0">
               <span className="text-xs font-bold text-slate-500 whitespace-nowrap hidden md:inline">Due Days:</span>
               <select
                 value={dueDaysFilter}
