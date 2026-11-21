@@ -54,7 +54,7 @@ export function normalizeOrderSuggestionValue(value: unknown): string {
 }
 
 const TOKEN_ALIAS_GROUPS: readonly (readonly string[])[] = [
-  ['d&t', 'dt', 'dnt', 'tunable', 'tuneable', 'tun', 'dim'],
+  ['dnt', 'd&t', 'dt', 'd nt', 'd n t', 'dimmable', 'dimmable and tunable', 'dimmable & tunable', 'dimable', 'dimmible', 'dimmable', 'dimmable', 'tunable', 'tuneable', 'tunabel', 'tuneabel', 'tun', 'dim'],
   ['bk', 'black', 'blk'],
   ['wh', 'white', 'wht'],
   ['g.bk', 'gbk', 'glossy black', 'glossy'],
@@ -89,7 +89,11 @@ for (const group of TOKEN_ALIAS_GROUPS) {
 
 function preprocessQueryForTokenizing(raw: string): string {
   return normalizeOrderSuggestionValue(raw)
-    .replace(/\b3\s*[- ]?\s*in\s*[- ]?\s*1\b/g, '3in1')
+    .replace(/\b(?:3\s*[- ]?\s*in\s*[- ]?\s*1|three\s+in\s+one)\b/g, '3in1')
+    .replace(/\bd\s*(?:&|and|n)?\s*n?\s*t\b/g, 'dnt')
+    .replace(/\bdimm?able\s*(?:&|and|n)?\s*(?:tune?able)?\b/g, 'dnt')
+    .replace(/\bdimm?ible\b/g, 'dnt')
+    .replace(/\btune?able\b/g, 'dnt')
     .replace(/\bd\s*(?:&|and|n)\s*t\b/g, 'd&t')
     .replace(/\bice\s+blue\b/g, 'iceblue')
     .replace(/\b(\d+(?:\.\d+)?)\s*(?:w|watt|watts)\b/g, '$1w')
@@ -192,143 +196,211 @@ function matchSingleToken(
 }
 
 /**
- * Order-independent, multi-token suggestion search with domain synonym support.
- * Matches suggestions containing every typed word in any order, while ranking
- * exact/prefix/in-order matches highest.
+ * Fuzzy, order-independent catalog search.
+ *
+ * Typed words may occur in any order. Each query word is assigned to a distinct
+ * candidate word, allowing a small number of inserted, deleted, substituted,
+ * or transposed characters. Compact text is also matched against candidate
+ * words independently, so a query such as "4kbkgbk12w209" still covers the
+ * right candidate even with no spaces and a scrambled word order.
  */
+function compactForSuggestionMatch(value: string): string {
+  return value.normalize('NFKC').toLocaleLowerCase('en').replace(/[^a-z0-9]/g, '');
+}
+
+function canonicalSuggestionToken(value: string): string {
+  const raw = value.normalize('NFKC').trim().toLocaleLowerCase('en');
+  const compact = compactForSuggestionMatch(raw);
+  if (!compact) return '';
+  const dntAliases = new Set([
+    'dnt', 'dt', 'dim', 'dimmable', 'dimable', 'dimmible',
+    'tunable', 'tuneable', 'tunabel', 'tuneabel', 'tun'
+  ]);
+  if (dntAliases.has(compact)) return 'dnt';
+  if (compact === 'threeinone' || compact === '3in1' || compact === '3inone') return '3in1';
+
+  const aliases = TOKEN_ALIAS_MAP.get(raw) || TOKEN_ALIAS_MAP.get(compact);
+  if (aliases?.length) {
+    const canonical = compactForSuggestionMatch(aliases[0]);
+    if (canonical) return canonical;
+  }
+  return compact;
+}
+
+function editDistance(a: string, b: string): number {
+  if (a === b) return 0;
+  if (!a) return b.length;
+  if (!b) return a.length;
+  const previous = Array.from({ length: b.length + 1 }, (_, i) => i);
+  let beforePrevious: number[] | null = null;
+  for (let i = 1; i <= a.length; i++) {
+    const current = new Array<number>(b.length + 1);
+    current[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      current[j] = Math.min(
+        previous[j] + 1,
+        current[j - 1] + 1,
+        previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
+      );
+      if (
+        beforePrevious && i > 1 && j > 1 &&
+        a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]
+      ) {
+        current[j] = Math.min(current[j], beforePrevious[j - 2] + 1);
+      }
+    }
+    beforePrevious = previous;
+    for (let j = 0; j <= b.length; j++) previous[j] = current[j];
+  }
+  return previous[b.length];
+}
+
+function allowedTokenEdits(a: string, b: string): number {
+  const longest = Math.max(a.length, b.length);
+  if (longest <= 3) return 1;
+  if (longest <= 7) return 2;
+  return 3;
+}
+
+function scoreSuggestionToken(queryToken: string, candidateToken: string): number {
+  const query = canonicalSuggestionToken(queryToken);
+  const candidate = canonicalSuggestionToken(candidateToken);
+  if (!query || !candidate) return 0;
+  if (query === candidate) return 100;
+  if (candidate.startsWith(query) || query.startsWith(candidate)) {
+    return 82 - Math.abs(candidate.length - query.length) * 2;
+  }
+  const distance = editDistance(query, candidate);
+  if (distance <= allowedTokenEdits(query, candidate)) {
+    return Math.max(28, 78 - distance * 16 - Math.abs(candidate.length - query.length) * 3);
+  }
+  // Short color abbreviations such as BK should also find G.BK and M.BK.
+  if (query.length >= 2 && candidate.endsWith(query)) return 66;
+  return 0;
+}
+
+function bestDistinctTokenAssignment(queryTokens: string[], candidateTokens: string[]) {
+  const query = queryTokens.map(canonicalSuggestionToken).filter(Boolean);
+  const candidate = candidateTokens.map(canonicalSuggestionToken).filter(Boolean);
+  const memo = new Map<string, { score: number; matched: number; exact: number }>();
+  const visit = (queryIndex: number, usedMask: number): { score: number; matched: number; exact: number } => {
+    if (queryIndex >= query.length) return { score: 0, matched: 0, exact: 0 };
+    const key = `${queryIndex}:${usedMask}`;
+    const cached = memo.get(key);
+    if (cached) return cached;
+    const skipped = visit(queryIndex + 1, usedMask);
+    let best = { ...skipped, score: skipped.score - 18 };
+    for (let i = 0; i < candidate.length && i < 30; i++) {
+      if (usedMask & (1 << i)) continue;
+      const score = scoreSuggestionToken(query[queryIndex], candidate[i]);
+      if (score <= 0) continue;
+      const rest = visit(queryIndex + 1, usedMask | (1 << i));
+      const option = {
+        score: rest.score + score,
+        matched: rest.matched + 1,
+        exact: rest.exact + (query[queryIndex] === candidate[i] ? 1 : 0)
+      };
+      if (option.score > best.score || (option.score === best.score && option.matched > best.matched)) best = option;
+    }
+    memo.set(key, best);
+    return best;
+  };
+  return visit(0, 0);
+}
+
+function compactUnorderedMatch(query: string, candidateTokens: string[]): { score: number; matched: number; remaining: number } {
+  let remaining = compactForSuggestionMatch(preprocessQueryForTokenizing(query));
+  if (!remaining) return { score: 0, matched: 0, remaining: 0 };
+  let score = 0;
+  let matched = 0;
+  const tokens = candidateTokens
+    .map(canonicalSuggestionToken)
+    .filter(token => token.length >= 2)
+    .sort((a, b) => b.length - a.length);
+
+  for (const token of tokens) {
+    const maxEdits = allowedTokenEdits(token, token);
+    let best: { start: number; end: number; distance: number } | null = null;
+    const minLength = Math.max(2, token.length - maxEdits);
+    const maxLength = Math.min(remaining.length, token.length + maxEdits);
+    for (let length = minLength; length <= maxLength; length++) {
+      for (let start = 0; start + length <= remaining.length; start++) {
+        const distance = editDistance(token, remaining.slice(start, start + length));
+        if (distance > maxEdits) continue;
+        if (!best || distance < best.distance || (distance === best.distance && length > best.end - best.start)) {
+          best = { start, end: start + length, distance };
+        }
+      }
+    }
+    if (!best) continue;
+    score += Math.max(24, 76 - best.distance * 16);
+    matched++;
+    remaining = remaining.slice(0, best.start) + remaining.slice(best.end);
+  }
+  return { score, matched, remaining: remaining.length };
+}
+
+function candidateTokens(value: string): string[] {
+  return preprocessQueryForTokenizing(normalizeOrderSuggestionValue(value))
+    .split(/\s+/)
+    .map(token => token.trim())
+    .filter(Boolean);
+}
+
 export function searchSuggestionCandidates(
   candidates: readonly string[],
   rawQuery: unknown,
-  limit = 25
+  limit = Number.POSITIVE_INFINITY
 ): string[] {
   const normalizedQuery = normalizeOrderSuggestionValue(rawQuery);
   if (normalizedQuery.length < 2) return [];
 
   const processedQuery = preprocessQueryForTokenizing(normalizedQuery);
-  const queryTokens = processedQuery.split(/\s+/).map(t => t.trim()).filter(Boolean);
-  if (queryTokens.length === 0) return [];
+  const queryTokens = processedQuery.split(/\s+/).map(token => token.trim()).filter(Boolean);
+  const scored: Array<{ value: string; score: number; coverage: number; exact: number; editCost: number }> = [];
 
-  // Also extract raw alphanumeric chunks from query if user typed without spaces (e.g. "20912wbk" -> ["209", "12", "w", "bk"] or similar)
-  const rawClean = normalizedQuery.replace(/[\s+/()*.,-]+/g, '');
+  for (const candidateValue of candidates) {
+    const value = String(candidateValue || '').trim();
+    if (!value) continue;
+    const words = candidateTokens(value);
+    const assignment = bestDistinctTokenAssignment(queryTokens, words);
+    const compact = compactUnorderedMatch(processedQuery, words);
+    const queryCount = Math.max(1, queryTokens.length);
+    const tokenCoverage = assignment.matched / queryCount;
+    const compactCoverage = compact.matched / Math.max(1, words.filter(word => canonicalSuggestionToken(word).length >= 2).length);
+    const exactNormalized = compactForSuggestionMatch(processedQuery) === compactForSuggestionMatch(value);
+    const score = assignment.score + compact.score + assignment.exact * 24
+      - compact.remaining * 10 + (exactNormalized ? 500 : 0);
+    const coverage = Math.max(tokenCoverage, compactCoverage);
 
-  const scored: Array<{ value: string; score: number; firstPos: number }> = [];
-
-  for (const candidate of candidates) {
-    const normCandidate = normalizeOrderSuggestionValue(candidate);
-    if (!normCandidate) continue;
-    const candidateWords = splitCandidateWords(normCandidate);
-    const candidateWordCounts = new Map<string, number>();
-    for (const w of candidateWords) {
-      candidateWordCounts.set(w, (candidateWordCounts.get(w) || 0) + 1);
+    // Keep every plausible match. If the query is too noisy for this gate, a
+    // short nearest-results fallback is applied below so users still get help.
+    if (coverage >= 0.34 && (assignment.matched > 0 || compact.matched > 0)) {
+      scored.push({ value, score, coverage, exact: assignment.exact, editCost: -score });
     }
-    const candidateConcatenated = normCandidate.replace(/[\s+/()*.,-]+/g, '');
-
-    let allMatched = true;
-    let totalScore = 0;
-    let prevPos = -1;
-    let inOrderCount = 0;
-    let firstPos = Number.MAX_SAFE_INTEGER;
-
-    // Count required occurrences of each token or its variants in queryTokens
-    const queryTokenVariantCounts = new Map<string, number>();
-    for (const t of queryTokens) {
-      const canonicalKey = getTokenVariants(t)[0] || t;
-      queryTokenVariantCounts.set(canonicalKey, (queryTokenVariantCounts.get(canonicalKey) || 0) + 1);
-    }
-
-    // If query was typed without spaces (e.g. "20912wbkbk"), also permit subsequence / substring matching of alphanumeric chunks
-    let concatenatedMatchBonus = 0;
-    if (candidateConcatenated.includes(rawClean)) {
-      concatenatedMatchBonus += 400;
-    } else {
-      // Check if all individual query tokens (or their variants / prefixes) appear as substrings or word prefixes in candidateConcatenated in order
-      let lastIdx = -1;
-      let sequenceMatched = true;
-      for (const t of queryTokens) {
-        const variants = getTokenVariants(t);
-        let found = false;
-        for (const v of variants) {
-          const cleanV = v.replace(/[\s+/()*.,-]+/g, '');
-          const idx = candidateConcatenated.indexOf(cleanV, lastIdx + 1);
-          if (idx >= 0) {
-            lastIdx = idx;
-            found = true;
-            break;
-          }
-        }
-        if (!found) {
-          // Try loose substring anywhere
-          const looseFound = variants.some(v => candidateConcatenated.includes(v.replace(/[\s+/()*.,-]+/g, '')));
-          if (!looseFound) {
-            sequenceMatched = false;
-            break;
-          }
-        }
-      }
-      if (sequenceMatched) {
-        concatenatedMatchBonus += 200;
-      }
-    }
-
-    for (const [canonicalToken, requiredCount] of queryTokenVariantCounts.entries()) {
-      const match = matchSingleToken(normCandidate, candidateWords, canonicalToken);
-      const variants = getTokenVariants(canonicalToken);
-      const totalCandidateOccurrences = variants.reduce((sum, v) => sum + (candidateWordCounts.get(v) || 0), 0);
-
-      if (!match.matched && totalCandidateOccurrences < requiredCount) {
-        const concatMatch = variants.some(v => candidateConcatenated.includes(v.replace(/[\s+/()*.,-]+/g, '')));
-        if (!concatMatch && concatenatedMatchBonus === 0) {
-          allMatched = false;
-          break;
-        } else {
-          totalScore += 20 * requiredCount;
-          if (firstPos === Number.MAX_SAFE_INTEGER) firstPos = 0;
-        }
-      } else {
-        const baseScore = match.matched ? match.score : 20;
-        totalScore += baseScore * requiredCount;
-        if (match.matched) {
-          if (match.position < firstPos) firstPos = match.position;
-          if (match.position >= prevPos) {
-            inOrderCount++;
-            prevPos = match.position;
-          }
-        }
-        if (totalCandidateOccurrences >= requiredCount) {
-          totalScore += 40 * requiredCount;
-        }
-      }
-    }
-
-    if (!allMatched && concatenatedMatchBonus === 0) continue;
-
-    totalScore += concatenatedMatchBonus;
-
-    if (normCandidate === normalizedQuery || normCandidate === processedQuery) {
-      totalScore += 1000;
-    } else if (normCandidate.startsWith(normalizedQuery) || normCandidate.startsWith(processedQuery)) {
-      totalScore += 500;
-    } else if (normCandidate.includes(normalizedQuery) || normCandidate.includes(processedQuery)) {
-      totalScore += 280;
-    }
-
-    if (queryTokens.length > 1 && inOrderCount === queryTokens.length) {
-      totalScore += 110;
-    }
-
-    scored.push({
-      value: candidate,
-      score: totalScore,
-      firstPos: firstPos === Number.MAX_SAFE_INTEGER ? 9999 : firstPos
-    });
   }
 
-  scored.sort((a, b) => {
-    if (b.score !== a.score) return b.score - a.score;
-    if (a.firstPos !== b.firstPos) return a.firstPos - b.firstPos;
-    if (a.value.length !== b.value.length) return a.value.length - b.value.length;
-    return a.value.localeCompare(b.value, 'en', { numeric: true });
-  });
+  scored.sort((a, b) =>
+    b.score - a.score ||
+    b.coverage - a.coverage ||
+    b.exact - a.exact ||
+    a.value.length - b.value.length ||
+    a.value.localeCompare(b.value, 'en', { numeric: true })
+  );
 
-  return scored.slice(0, limit).map(entry => entry.value);
+  if (scored.length > 0) return scored.slice(0, limit).map(entry => entry.value);
+
+  // For heavily mistyped input, still offer the closest candidates. This
+  // fallback is bounded to keep a low-confidence query from flooding the list.
+  const compactQuery = compactForSuggestionMatch(processedQuery);
+  const fallback = candidates
+    .map(value => {
+      const candidate = compactForSuggestionMatch(String(value || ''));
+      return { value: String(value || ''), distance: editDistance(compactQuery, candidate) };
+    })
+    .filter(entry => entry.value)
+    .sort((a, b) => a.distance - b.distance || a.value.localeCompare(b.value, 'en', { numeric: true }))
+    .slice(0, Number.isFinite(limit) ? limit : 25)
+    .map(entry => entry.value);
+  return fallback;
 }
