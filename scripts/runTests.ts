@@ -994,6 +994,22 @@ const tests: Test[] = [
 
       const reversedOrder = searchSuggestionCandidates(ORDER_ITEM_SUGGESTION_SEED.Finish, '3in1 12w 209');
       assert(reversedOrder.some(m => m.startsWith('209 12W') && m.endsWith('3in1')), 'out-of-order tokens find matching Finish variants');
+
+      const driverVariants = [
+        '4-7W 300MA HPF Finish Driver',
+        '4-7W 300MA LPF Finish Driver',
+        '4-7W 300MA HPF Bare Driver',
+        '8-12W 300MA HPF Finish Driver',
+        '13-18W 300MA HPF Finish Driver'
+      ];
+      assert(searchSuggestionCandidates(driverVariants, 'Finis')[0].includes('Finish'), 'partial Finish typing continues to return Finish choices');
+      assert.equal(searchSuggestionCandidates(driverVariants, 'Finish 4-7W HPF')[0], driverVariants[0], 'explicit range and HPF rank the exact Finish HPF choice first');
+      assert(searchSuggestionCandidates(driverVariants, 'Finish 7W HPF').includes(driverVariants[0]), 'range endpoint 7W finds the 4-7W HPF item');
+      assert(searchSuggestionCandidates(driverVariants, 'Finish 12W HPF').includes(driverVariants[3]), 'range endpoint 12W finds the 8-12W HPF item');
+      assert(searchSuggestionCandidates(driverVariants, 'Finish 18W HPF').includes(driverVariants[4]), 'range endpoint 18W finds the 13-18W HPF item');
+      assert(!searchSuggestionCandidates(driverVariants, 'Finish 7W HPF').includes(driverVariants[1]), 'an exact HPF query excludes the LPF alternative');
+      const typoSuffix = searchSuggestionCandidates(driverVariants, 'Finish 7W DPF');
+      assert(typoSuffix.includes(driverVariants[0]) && typoSuffix.includes(driverVariants[1]), 'a mistyped suffix retains nearby HPF and LPF options');
     }
   },
   {
