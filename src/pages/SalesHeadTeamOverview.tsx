@@ -143,6 +143,7 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
     setSavingOrder(true);
     setNotice('');
     setEditingOrder(null);
+    reportBackgroundAction({ kind: 'info', title: 'Saving order update', message: 'The update is being saved in the background. You can continue working; a result message will appear when it finishes.' });
     void (async () => {
       try {
         const response = await fetch(endpoint, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
