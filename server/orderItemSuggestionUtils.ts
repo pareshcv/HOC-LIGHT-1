@@ -411,6 +411,16 @@ function candidateCanonicalTokens(value: string): string[] {
   return candidateTokens(value).map(canonicalSuggestionToken).filter(Boolean);
 }
 
+function hasExactDistinctTokenCoverage(queryTokens: string[], candidate: string): boolean {
+  const available = candidateCanonicalTokens(candidate);
+  for (const token of queryTokens.map(canonicalSuggestionToken).filter(Boolean)) {
+    const index = available.indexOf(token);
+    if (index < 0) return false;
+    available.splice(index, 1);
+  }
+  return queryTokens.length > 0;
+}
+
 function hasRepeatedBlackVariant(queryTokens: string[], candidate: string): boolean {
   const queryBlackCount = queryTokens.filter(token => canonicalSuggestionToken(token) === 'bk').length;
   if (queryBlackCount < 2) return true;
@@ -592,9 +602,10 @@ export function searchSuggestionCandidates(
   );
   const matchingQueryTokens = compactQueryTokens || queryTokens;
   const anchoredCandidates = candidates.filter(value => {
-    if (modelAnchor && candidateModelId(value) !== modelAnchor) return false;
-    if (wattageAnchor && !candidateWattages(value).has(wattageAnchor)) return false;
-    if (wattageRangeAnchors.size > 0 &&
+    const directTokenMatch = hasExactDistinctTokenCoverage(queryTokens, value);
+    if (!directTokenMatch && modelAnchor && candidateModelId(value) !== modelAnchor) return false;
+    if (!directTokenMatch && wattageAnchor && !candidateWattages(value).has(wattageAnchor)) return false;
+    if (!directTokenMatch && wattageRangeAnchors.size > 0 &&
         !Array.from(wattageRangeAnchors).some(range => candidateWattageRanges(value).has(range))) return false;
     if (!matchesExplicitSuggestionVariant(value, matchingQueryTokens, candidates)) return false;
     if (colorTemperatureAnchor &&
