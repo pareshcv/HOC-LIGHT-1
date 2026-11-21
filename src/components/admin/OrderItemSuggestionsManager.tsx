@@ -231,7 +231,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
         <p className="mt-1 text-[11px] text-slate-600">Select a division CSV to download, edit in Excel, or upload to replace that division's list.</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-[minmax(210px,1.8fr)_repeat(4,minmax(0,1fr))]">
         <select
           aria-label="Order suggestion division"
           value={selectedCategory}
@@ -241,7 +241,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
             setMessage('');
             setIsError(false);
           }}
-          className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-black uppercase tracking-wide text-slate-900 cursor-pointer"
+          className="col-span-2 h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-black uppercase tracking-wide text-slate-900 cursor-pointer lg:col-span-1"
         >
           {ORDER_SUPPLY_TYPES.map(category => (
             <option key={category} value={category}>{category}</option>
@@ -261,6 +261,17 @@ export const OrderItemSuggestionsManager: React.FC = () => {
 
         <button
           type="button"
+          onClick={() => { setMessage(''); setIsError(false); fileInputRef.current?.click(); }}
+          disabled={busy}
+          data-theme-button="warning"
+          className={`${buttonClass} border-amber-300 bg-amber-400 text-slate-950 hover:bg-amber-500`}
+        >
+          {busyAction === `upload-${selectedCategory}` ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4 shrink-0" />}
+          <span>Update {selectedCategory} CSV</span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => void clearSelectedDivision()}
           disabled={busy}
           data-theme-button="danger"
@@ -272,13 +283,13 @@ export const OrderItemSuggestionsManager: React.FC = () => {
 
         <button
           type="button"
-          onClick={() => { setMessage(''); setIsError(false); fileInputRef.current?.click(); }}
+          onClick={() => void clearAllDivisions()}
           disabled={busy}
-          data-theme-button="warning"
-          className={`${buttonClass} border-amber-300 bg-amber-400 text-slate-950 hover:bg-amber-500`}
+          data-theme-button="danger"
+          className={`${buttonClass} border-red-300 bg-red-50 text-red-700 hover:bg-red-100`}
         >
-          {busyAction === `upload-${selectedCategory}` ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4 shrink-0" />}
-          <span>Update {selectedCategory} CSV</span>
+          {busyAction === 'clear-all' ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+          <span>Clear All 7 Divisions</span>
         </button>
       </div>
 
@@ -295,18 +306,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
         }}
       />
 
-      <div className="flex justify-end">
-        <button
-          type="button"
-          onClick={() => void clearAllDivisions()}
-          disabled={busy}
-          data-theme-button="danger"
-          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 transition-colors hover:bg-red-100 disabled:cursor-wait disabled:opacity-60"
-        >
-          {busyAction === 'clear-all' ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-          <span>Clear All 7 Divisions</span>
-        </button>
-      </div>
+
 
       {message && <p role={isError ? 'alert' : 'status'} className={`text-[11px] font-semibold ${isError ? 'text-rose-700' : 'text-emerald-700'}`}>{message}</p>}
     </section>
