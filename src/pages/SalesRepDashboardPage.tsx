@@ -4,6 +4,7 @@ import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRef
 import { useHorizontalScrollRetention } from '../hooks/useHorizontalScrollRetention';
 import { PiLinePriceTable } from '../components/dashboard/PiLinePriceTable';
 import React, { useState, useEffect, useRef, useMemo, startTransition } from 'react';
+import { reportBackgroundAction } from '../components/BackgroundActionNotice';
 import OrderItemSuggestionInput from '../components/common/OrderItemSuggestionInput';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
@@ -637,46 +638,39 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     }
     const sanitizedItems = editOrderItems.map(item => {
       const parsedQty = parseInt(String(item.quantity ?? ''), 10);
-      return {
-        ...item,
-        quantity: Number.isFinite(parsedQty) && parsedQty >= 1 ? parsedQty : 1,
-        unit: normalizeShortUnit(item.unit)
-      };
+      return { ...item, quantity: Number.isFinite(parsedQty) && parsedQty >= 1 ? parsedQty : 1, unit: normalizeShortUnit(item.unit) };
     });
+    const orderToSave = editingOrder;
+    const isRunningEdit = !isPendingFactoryAcceptance(orderToSave);
+    const endpoint = isRunningEdit ? `/api/admin/orders/${orderToSave.id}/modify-items` : `/api/orders/${orderToSave.id}/edit-pre-factory`;
+    const payload = isRunningEdit ? {
+      items: sanitizedItems,
+      customerId: editCustomerId === '__current__' ? undefined : editCustomerId,
+      updatedBy: salesRepUser?.name || 'Sales Rep',
+      isSalesRep: true
+    } : {
+      items: sanitizedItems,
+      customerId: editCustomerId === '__current__' ? undefined : editCustomerId,
+      factoryInstructions: editOrderInstructions.trim() || undefined,
+      shareInstructions: editOrderInstructions.trim() || undefined,
+      notes: editOrderInstructions.trim() || undefined,
+      updatedBy: salesRepUser?.name || 'Sales Rep'
+    };
     setIsSavingOrderEdit(true);
-    try {
-      const isRunningEdit = !isPendingFactoryAcceptance(editingOrder);
-      const endpoint = isRunningEdit ? `/api/admin/orders/${editingOrder.id}/modify-items` : `/api/orders/${editingOrder.id}/edit-pre-factory`;
-      const payload = isRunningEdit ? {
-        items: sanitizedItems,
-        customerId: editCustomerId === '__current__' ? undefined : editCustomerId,
-        updatedBy: salesRepUser?.name || 'Sales Rep',
-        isSalesRep: true
-      } : {
-        items: sanitizedItems,
-        customerId: editCustomerId === '__current__' ? undefined : editCustomerId,
-        factoryInstructions: editOrderInstructions.trim() || undefined,
-        shareInstructions: editOrderInstructions.trim() || undefined,
-        notes: editOrderInstructions.trim() || undefined,
-        updatedBy: salesRepUser?.name || 'Sales Rep'
-      };
-
-      const res = await fetch(endpoint, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to update order.');
+    setEditingOrder(null);
+    void (async () => {
+      try {
+        const res = await fetch(endpoint, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.error || 'Failed to update order.');
+        reportBackgroundAction({ kind: 'success', title: 'Order updated', message: `Order #${orderToSave.masterOrderId || orderToSave.id} was saved successfully.` });
+        loadRepData(false);
+      } catch (err: any) {
+        reportBackgroundAction({ kind: 'error', title: 'Order update failed', message: err.message || 'The order could not be saved. Reopen the order and retry.' });
+      } finally {
+        setIsSavingOrderEdit(false);
       }
-      setEditingOrder(null);
-      loadRepData(false);
-    } catch (err: any) {
-      setOrderEditError(err.message || 'Error updating order.');
-    } finally {
-      setIsSavingOrderEdit(false);
-    }
+    })();
   };
 
   const handleSaveItemEdit = async (inq: EnquiryRecord, idx: number, currentItems: any[]) => {
