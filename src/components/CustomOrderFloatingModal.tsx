@@ -256,7 +256,11 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
   useEffect(() => {
     if (!orderDraftRestored) return;
-    if (!isOpen) {
+    const hasDraftContent = orderRows.some(row => row.supplyType || row.description.trim() || row.quantity.trim() || row.quotedPrice?.trim())
+      || Boolean(selectedCustomerId || shareInstructions.trim() || unregisteredName.trim() || unregisteredShop.trim()
+        || unregisteredMobile.trim() || unregisteredCity.trim() || unregisteredAddress.trim()
+        || inquiryPiRequired || inquiryPiInstructions.trim() || emergencyProduction || showQuotedPrices);
+    if (!isOpen || !hasDraftContent) {
       localStorage.removeItem(orderDraftKey);
       return;
     }
@@ -385,6 +389,13 @@ export const CustomOrderFloatingModal: React.FC = () => {
     setWhatsappShareUrl(null);
     setErrorMessage(null);
     setSubmittingAction(null);
+  };
+
+  const clearOrderForm = () => {
+    if (loading) return;
+    resetForm();
+    setSendWhatsapp(false);
+    setSelectedRepId(salesReps[0]?.id || '');
   };
 
   const handleClose = () => {
@@ -1301,14 +1312,27 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
                 {/* + Add More Item Button */}
                 <div className="pt-1 flex items-center justify-between">
-                  <button
-                    type="button"
-                    onClick={handleAddRow}
-                    className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-800 hover:text-amber-900 bg-amber-50 hover:bg-amber-100 px-3.5 py-1.5 rounded-xl border border-amber-300 transition-colors cursor-pointer shadow-2xs"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add More Item</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleAddRow}
+                      className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-800 hover:text-amber-900 bg-amber-50 hover:bg-amber-100 px-3.5 py-1.5 rounded-xl border border-amber-300 transition-colors cursor-pointer shadow-2xs"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add More Item</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={clearOrderForm}
+                      disabled={loading}
+                      title="Clear all order and customer details"
+                      aria-label="Clear order form"
+                      className="inline-flex items-center gap-1 rounded-xl border border-rose-300 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Clear</span>
+                    </button>
+                  </div>
 
                   <span className="text-[11px] text-slate-500">
                     {orderRows.filter(r => r.description.trim()).length} of {orderRows.length} items filled
