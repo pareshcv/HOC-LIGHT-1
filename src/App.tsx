@@ -11,6 +11,7 @@ import { PageDesignEditorHost } from './components/PageDesignEditorHost';
 import { Footer } from './components/Footer';
 import { WhatsAppFloatingButton } from './components/WhatsAppFloatingButton';
 import { CustomOrderFloatingModal } from './components/CustomOrderFloatingModal';
+import { BackgroundActionNotice } from './components/BackgroundActionNotice';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { EnquiryModal } from './components/EnquiryModal';
 import { ProductGalleryModal } from './components/ProductGalleryModal';
@@ -1055,6 +1056,7 @@ function CatalogueAppContent() {
       {/* Interactive Global Elements */}
       <WhatsAppFloatingButton />
       <CustomOrderFloatingModal />
+      <BackgroundActionNotice />
       <MobileBottomNav
         currentView={currentView}
         setCurrentView={navigateTo}

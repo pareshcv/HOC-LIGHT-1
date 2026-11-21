@@ -8,6 +8,7 @@ import { registerBackgroundRefresh } from '../../utils/appDataRefresh';
 
 interface DashboardNotification {
   id: string;
+  eventKey?: string;
   title: string;
   message: string;
   type?: string;
@@ -53,7 +54,6 @@ export const NotificationCenter: React.FC = () => {
     }
     return false;
   });
-  const seenNotifIdsRef = useRef<Set<string>>(new Set());
 
   // Desktop Floating Window / Document PiP State (Requirement 3)
   const [pipContainer, setPipContainer] = useState<HTMLElement | null>(null);
@@ -235,8 +235,17 @@ export const NotificationCenter: React.FC = () => {
         const data = await response.json();
         if (Array.isArray(data)) {
           setNotifications(previous => {
-            const pageIds = new Set(data.map((item: DashboardNotification) => item.id));
-            return [...data, ...previous.filter(item => !pageIds.has(item.id))];
+            const merged = [...data, ...previous];
+            const seenKeys = new Set<string>();
+            return merged.filter((item: DashboardNotification) => {
+              const titleKey = String(item.title || '').trim().toLowerCase();
+              const orderId = String(item.masterOrderId || '').trim();
+              const stableKey = item.eventKey
+                || (titleKey === 'order completed and dispatched' && orderId ? `dispatch:${orderId}` : String(item.id));
+              if (seenKeys.has(stableKey)) return false;
+              seenKeys.add(stableKey);
+              return true;
+            });
           });
           setHasMore(data.length === 100);
         }
@@ -422,27 +431,9 @@ export const NotificationCenter: React.FC = () => {
     }
   };
 
-  useEffect(() => {
-    if (!systemNotifsEnabled || typeof window === 'undefined' || !('Notification' in window) || Notification.permission !== 'granted') return;
-    
-    notifications.forEach(n => {
-      if (!n.read && !seenNotifIdsRef.current.has(n.id)) {
-        seenNotifIdsRef.current.add(n.id);
-        triggerDeviceNotification(n.title, {
-          body: n.message,
-          icon: '/icons/icon-192.png',
-          tag: n.id,
-          data: {
-            url: buildNotificationUrl({ ...n, role: identity?.role }),
-            metadata: { ...n, role: identity?.role },
-            id: n.id
-          }
-        });
-      } else {
-        seenNotifIdsRef.current.add(n.id);
-      }
-    });
-  }, [notifications, systemNotifsEnabled]);
+  // System notifications are sent by the service worker push handler. Do not replay
+  // unread history here: remounts/reloads used to re-notify the same records.
+
 
   // Deep Link Service Worker Notification Message Handler
   useEffect(() => {

@@ -219,6 +219,65 @@ export const CustomOrderFloatingModal: React.FC = () => {
   const [salesReps, setSalesReps] = useState<SalesRepresentative[]>([]);
   const [selectedRepId, setSelectedRepId] = useState<string>('');
 
+  const orderDraftKey = `hoc_order_form_draft_v1:${memberUser?.id || currentUser?.id || salesRepUser?.id || adminUser?.id || role || 'anonymous'}`;
+  const [orderDraftRestored, setOrderDraftRestored] = useState(false);
+
+  // Preserve an unfinished order or inquiry across refreshes and short app switches.
+  useEffect(() => {
+    setOrderDraftRestored(false);
+    try {
+      const saved = JSON.parse(localStorage.getItem(orderDraftKey) || 'null');
+      if (saved && Date.now() - Number(saved.savedAt || 0) < 24 * 60 * 60 * 1000) {
+        if (Array.isArray(saved.orderRows)) setOrderRows(saved.orderRows);
+        if (typeof saved.showQuotedPrices === 'boolean') setShowQuotedPrices(saved.showQuotedPrices);
+        if (typeof saved.shareInstructions === 'string') setShareInstructions(saved.shareInstructions);
+        if (Number.isFinite(saved.deliveryTimeline)) setDeliveryTimeline(saved.deliveryTimeline);
+        if (typeof saved.emergencyProduction === 'boolean') setEmergencyProduction(saved.emergencyProduction);
+        if (saved.clientType === 'existing' || saved.clientType === 'unregistered') setClientType(saved.clientType);
+        if (typeof saved.selectedCustomerId === 'string') setSelectedCustomerId(saved.selectedCustomerId);
+        if (typeof saved.unregisteredName === 'string') setUnregisteredName(saved.unregisteredName);
+        if (typeof saved.unregisteredShop === 'string') setUnregisteredShop(saved.unregisteredShop);
+        if (typeof saved.unregisteredMobile === 'string') setUnregisteredMobile(saved.unregisteredMobile);
+        if (typeof saved.unregisteredCity === 'string') setUnregisteredCity(saved.unregisteredCity);
+        if (typeof saved.unregisteredAddress === 'string') setUnregisteredAddress(saved.unregisteredAddress);
+        if (typeof saved.inquiryPiRequired === 'boolean') setInquiryPiRequired(saved.inquiryPiRequired);
+        if (typeof saved.inquiryPiInstructions === 'string') setInquiryPiInstructions(saved.inquiryPiInstructions);
+        if (typeof saved.selectedRepId === 'string') setSelectedRepId(saved.selectedRepId);
+        if (saved.isOpen === true) setIsOpen(true);
+      } else if (saved) {
+        localStorage.removeItem(orderDraftKey);
+      }
+    } catch {
+      localStorage.removeItem(orderDraftKey);
+    } finally {
+      setOrderDraftRestored(true);
+    }
+  }, [orderDraftKey]);
+
+  useEffect(() => {
+    if (!orderDraftRestored) return;
+    if (!isOpen) {
+      localStorage.removeItem(orderDraftKey);
+      return;
+    }
+    try {
+      localStorage.setItem(orderDraftKey, JSON.stringify({
+        savedAt: Date.now(), isOpen, orderRows, showQuotedPrices, shareInstructions,
+        deliveryTimeline, emergencyProduction, clientType, selectedCustomerId,
+        unregisteredName, unregisteredShop, unregisteredMobile, unregisteredCity,
+        unregisteredAddress, inquiryPiRequired, inquiryPiInstructions, selectedRepId
+      }));
+    } catch {
+      // Storage may be unavailable or full; keep the live form usable.
+    }
+  }, [
+    orderDraftRestored, orderDraftKey, isOpen, orderRows, showQuotedPrices,
+    shareInstructions, deliveryTimeline, emergencyProduction, clientType,
+    selectedCustomerId, unregisteredName, unregisteredShop, unregisteredMobile,
+    unregisteredCity, unregisteredAddress, inquiryPiRequired, inquiryPiInstructions,
+    selectedRepId
+  ]);
+
   useEffect(() => {
     if (isOpen) {
       if (!isCustomerLoggedIn) {
@@ -301,6 +360,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
   };
 
   const resetForm = () => {
+    try { localStorage.removeItem(orderDraftKey); } catch { /* storage may be unavailable */ }
     setOrderRows([
       createDefaultRow('1', ''),
       createDefaultRow('2', ''),
@@ -1511,28 +1571,28 @@ duction Notes */}
         </div>
       )}
       {showWhatsAppSharePopup && whatsappShareUrl && (
-        <div role="dialog" aria-modal="true" aria-labelledby="order-whatsapp-share-title" className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-sm">
-          <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-emerald-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-emerald-100 bg-emerald-50 px-4 py-3">
+        <div role="dialog" aria-modal="true" aria-labelledby="order-whatsapp-share-title" data-theme-overlay="true" className="fixed inset-0 z-[90] flex items-center justify-center p-3 backdrop-blur-sm">
+          <div data-theme-surface-level="2" className="w-full max-w-lg overflow-hidden rounded-2xl border border-[var(--theme-surface-border-2,#cbd5e1)] shadow-2xl">
+            <div data-theme-surface-level="3" className="flex items-center justify-between border-b border-[var(--theme-surface-border-3,#cbd5e1)] px-4 py-3">
               <div className="flex items-center gap-2">
                 <WhatsAppBrandIcon className="h-5 w-5 text-emerald-700" />
-                <h3 id="order-whatsapp-share-title" className="text-sm font-black text-slate-900">Send order to customer via WhatsApp</h3>
+                <h3 id="order-whatsapp-share-title" className="text-sm font-black" style={{ color: 'var(--theme-surface-heading-3, var(--theme-surface-text-3, #0f172a))' }}>Send order to customer via WhatsApp</h3>
               </div>
               <button
                 type="button"
                 onClick={() => { setShowWhatsAppSharePopup(false); setWhatsappShareUrl(null); }}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-emerald-100 hover:text-slate-900"
+                className="rounded-lg p-1.5 text-rose-700 hover:bg-rose-50 hover:text-rose-900"
                 aria-label="Close WhatsApp share"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="space-y-3 p-4">
-              <p className="text-xs text-slate-600">The order is saved. Copy the WhatsApp message, or open the app share menu to choose where to send it.</p>
+            <div className="space-y-3 p-4" style={{ color: 'var(--theme-surface-body-2, var(--theme-surface-text-2, #334155))' }}>
+              <p className="text-xs">The order is saved. Copy the WhatsApp message, or open the app share menu to choose where to send it.</p>
               <button
                 type="button"
                 onClick={() => { void copyPreparedWhatsAppMessage(); }}
-                className="block min-h-28 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm font-black text-emerald-700 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                className="block min-h-28 w-full rounded-xl border border-[var(--theme-surface-border-2,#cbd5e1)] bg-[var(--theme-surface-3,#f8fafc)] p-3 text-sm font-black text-emerald-700 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
               >
                 Copy Text
               </button>
@@ -1540,7 +1600,7 @@ duction Notes */}
                 <button
                   type="button"
                   onClick={() => { setShowWhatsAppSharePopup(false); setWhatsappShareUrl(null); }}
-                  className="rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200"
+                  className="rounded-xl bg-rose-50 px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100"
                 >
                   Close
                 </button>

@@ -101,6 +101,7 @@ export {
 
 export interface AppNotificationRecord {
   id: string;
+  eventKey?: string;
   recipientId?: string;
   recipientRole?: MemberRole | 'CUSTOMER' | 'ALL';
   title: string;
@@ -1996,7 +1997,12 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
 
   const addUserNotification = (db: ExtendedDatabase, recipientId: string, recipientRole: any, title: string, message: string, options: Partial<AppNotificationRecord> = {}) => {
     if (!db.notifications) db.notifications = [];
-    db.notifications.unshift({
+    const eventKey = String(options.eventKey || '').trim();
+    if (eventKey) {
+      const existing = db.notifications.find((notification: any) => notification.eventKey === eventKey);
+      if (existing) return existing;
+    }
+    const notification: AppNotificationRecord = {
       id: `notif-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
       recipientId,
       recipientRole,
@@ -2008,7 +2014,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       acknowledgedBy: [],
       createdAt: new Date().toISOString(),
       ...options
-    });
+    };
+    db.notifications.unshift(notification);
     db.notifications = db.notifications.slice(0, 5000);
 
     if (db.pushSubscriptions && Array.isArray(db.pushSubscriptions)) {
@@ -2045,7 +2052,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
           if (options.targetDepartment) query.set('targetDepartment', String(options.targetDepartment));
           if (options.targetStage) query.set('targetStage', String(options.targetStage));
           if (options.targetDivision) query.set('targetDivision', String(options.targetDivision));
-          const metadata = { ...options, id: db.notifications[0]?.id, title, message, type: kind, role: roleKey };
+          const metadata = { ...options, id: notification.id, title, message, type: kind, role: roleKey };
           await webpush.sendNotification(sub.subscription, JSON.stringify({
             title: title || 'HOC Lighting Notification',
             body: message || 'New update available',
@@ -9000,7 +9007,12 @@ const oldName = order.responsibleMemberName || 'unassigned';
     for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && m.role === 'FACTORY_MANAGER')) completedRecipients.set(String(member.id), String(member.role));
     for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && String(m.role || '').toUpperCase() === 'SALES_HEAD')) completedRecipients.set(String(member.id), String(member.role));
     for (const [recipientId, recipientRole] of completedRecipients) {
-      addUserNotification(db, recipientId, recipientRole, 'Order completed and dispatched', completionMessage, { masterOrderId: completedNumber, customerShopName: order.customerShopName, customerName: order.customerName });
+      addUserNotification(db, recipientId, recipientRole, 'Order completed and dispatched', completionMessage, {
+        masterOrderId: completedNumber,
+        customerShopName: order.customerShopName,
+        customerName: order.customerName,
+        eventKey: `order-dispatched:${completedNumber}:${recipientId}`
+      });
     }
     // F08 / Option B: advisory only — dispatch remains permitted with pending billing.
     if (order.billingStatus !== 'BILLING_COMPLETED' && !order.invoiceNumber) {

@@ -1,5 +1,6 @@
 import { onAppDataRefresh } from '../utils/appDataRefresh';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { reportBackgroundAction } from '../components/BackgroundActionNotice';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { Activity, Building2, CircleDollarSign, ClipboardList, Phone, Search, ShoppingBag, Target, Users, UserCheck, X, Pencil, Save } from 'lucide-react';
 import { UserAvatar } from '../components/common/UserAvatar';
@@ -134,17 +135,28 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
         unit: normalizeShortUnit(item.unit)
       };
     });
-    setSavingOrder(true); setNotice('');
-    try {
-      const token = localStorage.getItem('hoc_member_token') || '';
-      const pendingFactory = !editingOrder.factoryDivision && editingOrder.factoryAcceptanceStatus !== 'FULL_ACCEPTED' && ['order_confirmed', 'new_order', undefined].includes(editingOrder.factoryStage);
-      const endpoint = pendingFactory ? `/api/orders/${encodeURIComponent(editingOrder.id)}/edit-pre-factory` : `/api/admin/orders/${encodeURIComponent(editingOrder.id)}/modify-items`;
-      const response = await fetch(endpoint, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ items: sanitizedItems, customerId: editCustomerId === '__current__' ? undefined : editCustomerId, factoryInstructions: editInstructions, notes: editInstructions, updatedBy: 'Sales Head', isSalesRep: true }) });
-      const result = await response.json();
-      if (!response.ok || result.success === false) throw new Error(result.error || result.message || 'Order update failed.');
-      setEditingOrder(null); setOrderEditError(''); setNotice('Order updated successfully.'); await loadData();
-    } catch (saveError: any) { setOrderEditError(saveError?.message || 'Order update failed.'); }
-    finally { setSavingOrder(false); }
+    const orderToSave = editingOrder;
+    const token = localStorage.getItem('hoc_member_token') || '';
+    const pendingFactory = !orderToSave.factoryDivision && orderToSave.factoryAcceptanceStatus !== 'FULL_ACCEPTED' && ['order_confirmed', 'new_order', undefined].includes(orderToSave.factoryStage);
+    const endpoint = pendingFactory ? `/api/orders/${encodeURIComponent(orderToSave.id)}/edit-pre-factory` : `/api/admin/orders/${encodeURIComponent(orderToSave.id)}/modify-items`;
+    const payload = { items: sanitizedItems, customerId: editCustomerId === '__current__' ? undefined : editCustomerId, factoryInstructions: editInstructions, notes: editInstructions, updatedBy: 'Sales Head', isSalesRep: true };
+    setSavingOrder(true);
+    setNotice('');
+    setEditingOrder(null);
+    reportBackgroundAction({ kind: 'info', title: 'Saving order update', message: 'The update is being saved in the background. You can continue working; a result message will appear when it finishes.' });
+    void (async () => {
+      try {
+        const response = await fetch(endpoint, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
+        const result = await response.json();
+        if (!response.ok || result.success === false) throw new Error(result.error || result.message || 'Order update failed.');
+        reportBackgroundAction({ kind: 'success', title: 'Order updated', message: `Order #${orderToSave.masterOrderId || orderToSave.id} was saved successfully.` });
+        await loadData();
+      } catch (saveError: any) {
+        reportBackgroundAction({ kind: 'error', title: 'Order update failed', message: saveError?.message || 'The order could not be saved. Reopen the order and retry.' });
+      } finally {
+        setSavingOrder(false);
+      }
+    })();
   };
 
   const summary = data?.summary;
