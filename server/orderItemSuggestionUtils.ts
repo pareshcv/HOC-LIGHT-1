@@ -364,6 +364,29 @@ function candidateWattages(value: string): Set<string> {
     .map(token => token.replace(/w$/, '')));
 }
 
+function candidateCanonicalTokens(value: string): string[] {
+  return candidateTokens(value).map(canonicalSuggestionToken).filter(Boolean);
+}
+
+function hasRepeatedBlackVariant(queryTokens: string[], candidate: string): boolean {
+  const queryBlackCount = queryTokens.filter(token => canonicalSuggestionToken(token) === 'bk').length;
+  if (queryBlackCount < 2) return true;
+  const candidateTokens = candidateCanonicalTokens(candidate);
+  // Two typed BK tokens describe the base BK plus one BK family finish.
+  return candidateTokens.includes('bk') &&
+    (candidateTokens.includes('gbk') || candidateTokens.includes('mbk'));
+}
+
+function findExactColorTemperatureAnchor(queryTokens: string[], candidates: readonly string[]): string | null {
+  const catalogTemperatures = new Set(candidates.flatMap(value =>
+    candidateCanonicalTokens(value).filter(token => /^(?:3k|4k|5k|6k)$/.test(token))
+  ));
+  const requestedTemperatures = new Set(queryTokens
+    .map(canonicalSuggestionToken)
+    .filter(token => /^(?:3k|4k|5k|6k)$/.test(token) && catalogTemperatures.has(token)));
+  return requestedTemperatures.size === 1 ? Array.from(requestedTemperatures)[0] : null;
+}
+
 function findExactModelAnchor(query: string, queryTokens: string[], candidates: readonly string[]): string | null {
   const models = Array.from(new Set(candidates.map(candidateModelId).filter(Boolean)));
   if (models.length === 0) return null;
@@ -412,7 +435,7 @@ function findExactWattageAnchor(
 export function searchSuggestionCandidates(
   candidates: readonly string[],
   rawQuery: unknown,
-  limit = Number.POSITIVE_INFINITY
+  limit = 10
 ): string[] {
   const normalizedQuery = normalizeOrderSuggestionValue(rawQuery);
   if (normalizedQuery.length < 2) return [];
@@ -421,12 +444,16 @@ export function searchSuggestionCandidates(
   const queryTokens = processedQuery.split(/\s+/).map(token => token.trim()).filter(Boolean);
   const modelAnchor = findExactModelAnchor(processedQuery, queryTokens, candidates);
   const wattageAnchor = findExactWattageAnchor(processedQuery, queryTokens, modelAnchor, candidates);
+  const colorTemperatureAnchor = findExactColorTemperatureAnchor(queryTokens, candidates);
   const anchoredCandidates = candidates.filter(value => {
     if (modelAnchor && candidateModelId(value) !== modelAnchor) return false;
     if (wattageAnchor && !candidateWattages(value).has(wattageAnchor)) return false;
+    if (colorTemperatureAnchor &&
+        !candidateCanonicalTokens(value).includes(colorTemperatureAnchor)) return false;
+    if (!hasRepeatedBlackVariant(queryTokens, value)) return false;
     return true;
   });
-  const hasExactAnchors = Boolean(modelAnchor || wattageAnchor);
+  const hasExactAnchors = Boolean(modelAnchor || wattageAnchor || colorTemperatureAnchor);
   const scored: Array<{ value: string; score: number; coverage: number; exact: number; editCost: number }> = [];
 
   for (const candidateValue of anchoredCandidates) {
@@ -475,5 +502,5 @@ export function searchSuggestionCandidates(
     .sort((a, b) => a.distance - b.distance || a.value.localeCompare(b.value, 'en', { numeric: true }))
     .slice(0, Number.isFinite(limit) ? limit : 25)
     .map(entry => entry.value);
-  return fallback;
+  return fallback.slice(0, Number.isFinite(limit) ? limit : 10);
 }
