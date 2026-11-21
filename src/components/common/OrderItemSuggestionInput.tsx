@@ -25,6 +25,7 @@ type Props = {
   onChange: (value: string) => void;
   searchValue?: string;
   onSelectSuggestion?: (value: string, supplyType: SuggestionType) => void;
+  onEnterAfterSelect?: () => void;
   autoDetectSupplyType?: boolean;
   includeSupplyTypeOnSelect?: boolean;
   disabled?: boolean;
@@ -47,6 +48,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   onChange,
   searchValue,
   onSelectSuggestion,
+  onEnterAfterSelect,
   autoDetectSupplyType = false,
   includeSupplyTypeOnSelect = false,
   disabled = false,
@@ -265,13 +267,18 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
       return;
     }
 
-    if (event.key === 'Enter' && showList && activeIndex >= 0 && activeIndex < totalOptions) {
+    if (event.key === 'Enter') {
       event.preventDefault();
       event.stopPropagation();
-      if (activeIndex < suggestions.length) {
-        selectSuggestion(suggestions[activeIndex]);
-      } else if (canShowAdd) {
-        void addSuggestion();
+      if (showList && activeIndex >= 0 && activeIndex < totalOptions) {
+        if (activeIndex < suggestions.length) {
+          selectSuggestion(suggestions[activeIndex]);
+          window.requestAnimationFrame(() => onEnterAfterSelect?.());
+        } else if (canShowAdd) {
+          void addSuggestion();
+        }
+      } else {
+        onEnterAfterSelect?.();
       }
       return;
     }
