@@ -583,6 +583,25 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
       }
     }
 
+    // One-time user-requested cleanup of the oversized legacy suggestion catalogue.
+    // The original seed-import marker remains intact, so empty lists stay empty until a fresh CSV is uploaded.
+    const legacySuggestionResetKey = 'order-suggestions-reset-before-csv-v1';
+    const [existingReset]: any = await connection.execute(
+      'SELECT import_key FROM hoc_order_item_suggestion_imports WHERE import_key = ? LIMIT 1',
+      [legacySuggestionResetKey]
+    );
+    if (!existingReset.length) {
+      await connection.query('TRUNCATE TABLE hoc_order_item_suggestions');
+      await connection.execute(
+        'INSERT IGNORE INTO hoc_order_item_suggestion_imports (import_key, imported_count) VALUES (?, 0)',
+        [legacySuggestionResetKey]
+      );
+      for (const supplyType of ORDER_SUGGESTION_CATEGORIES) inMemorySuggestions[supplyType].clear();
+      inMemorySuggestions.SKD.clear();
+      suggestionListCache.clear();
+      console.log('[Hostinger MySQL] Cleared legacy order-item suggestions and restarted suggestion IDs.');
+    }
+
       connection.release();
       pool = tempPool;
       lastErrorMsg = null;
