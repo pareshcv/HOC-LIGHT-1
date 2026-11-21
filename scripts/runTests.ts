@@ -15,7 +15,7 @@ import { cloneSnapshotForPersistence, mergeRelationalRecords, mergeRelationalSet
 import { collectDeletedOrderIdsFromAuditLogs } from '../server/mysqlAdapter';
 import { ORDER_ITEM_SUGGESTION_SEED } from '../server/orderItemSuggestionSeed';
 import { normalizeOrderSuggestionType, normalizeOrderSuggestionValue, searchSuggestionCandidates } from '../server/orderItemSuggestionUtils';
-import { formatUniversalItemLine, getAlternatingOrderCardClass, isOrderCancelled, resolveOrderItemSuggestionInput } from '../src/utils/universalOrderItemUtils';
+import { formatUniversalItemLine, getAlternatingOrderCardClass, getSupplyTypeBadgeKey, isOrderCancelled, resolveOrderItemSuggestionInput } from '../src/utils/universalOrderItemUtils';
 import { getOrderStatusDistribution, getOrderStatusPresentation } from '../src/utils/crmOrderStatusUtils';
 import { isPreviousDeploymentMarker, resolveHostingerDeploymentId, resolveHostingerPersistentUploadsDir } from '../server/uploadStorageUtils';
 import { sanitizeCustomerOrderNestedFinancials } from '../server/customerOrderSanitizer';
@@ -1890,6 +1890,17 @@ assert.ok(THEME_PRESETS.slice(3).every(theme => /glass/i.test(theme.name)), 'gla
     assert.equal(isValidThemeConfig(invalidTheme), false, 'invalid colors are rejected before persistence');
     const migratedV2 = normalizeThemeConfig({ version: 2, presetId: 'legacy', name: 'Legacy', canvas: { mode: 'solid', color: '#ffffff', gradientTo: '#eeeeee', angle: 145, ambience: 'none' }, surfaces: DEFAULT_THEME_CONFIG.surfaces, colors: DEFAULT_THEME_CONFIG.colors });
     assert.equal(migratedV2.version, 3, 'legacy settings migrate to the current typed schema');
+  }
+});
+
+tests.push({
+  name: 'seven supply categories use fixed badge keys and legacy SKD shares Strip',
+  run: () => {
+    assert.deepEqual(
+      ['Finish', 'Housing', 'Strip', 'SMPS', 'Driver', 'Chip & PCB', 'Extra Item'].map(getSupplyTypeBadgeKey),
+      ['finish', 'housing', 'strip', 'smps', 'driver', 'chip-pcb', 'extra-item']
+    );
+    assert.equal(getSupplyTypeBadgeKey('SKD'), 'strip');
   }
 });
 
