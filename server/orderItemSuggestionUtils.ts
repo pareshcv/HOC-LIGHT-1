@@ -351,6 +351,64 @@ function candidateTokens(value: string): string[] {
     .filter(Boolean);
 }
 
+function candidateModelId(value: string): string {
+  const firstToken = String(value || '').normalize('NFKC').trim().split(/\s+/)[0] || '';
+  const model = compactForSuggestionMatch(firstToken);
+  return /^(?:[a-z]{1,3})?\d{3,}[a-z]?$/.test(model) ? model : '';
+}
+
+function candidateWattages(value: string): Set<string> {
+  return new Set(candidateTokens(value)
+    .map(token => canonicalSuggestionToken(token))
+    .filter(token => /^\d{1,3}(?:\.\d+)?w$/.test(token))
+    .map(token => token.replace(/w$/, '')));
+}
+
+function findExactModelAnchor(query: string, queryTokens: string[], candidates: readonly string[]): string | null {
+  const models = Array.from(new Set(candidates.map(candidateModelId).filter(Boolean)));
+  if (models.length === 0) return null;
+  const tokenSet = new Set(queryTokens.map(compactForSuggestionMatch));
+  const compactQuery = compactForSuggestionMatch(query);
+  const matches = models.filter(model => {
+    if (tokenSet.has(model)) return true;
+    let start = compactQuery.indexOf(model);
+    while (start >= 0) {
+      // In joined input, allow a model code anywhere but don't mistake a
+      // three-digit substring inside a longer numeric value for the model.
+      if (start === 0 || !/\d/.test(compactQuery[start - 1])) return true;
+      start = compactQuery.indexOf(model, start + 1);
+    }
+    return false;
+  });
+  if (matches.length === 0) return null;
+  matches.sort((a, b) => b.length - a.length || a.localeCompare(b, 'en', { numeric: true }));
+  // If two different model IDs are explicitly present, don't guess which one
+  // is the requested product. Preserve fuzzy ranking in that ambiguous case.
+  return matches.length === 1 || matches[0].length > matches[1].length ? matches[0] : null;
+}
+
+function findExactWattageAnchor(
+  query: string,
+  queryTokens: string[],
+  modelAnchor: string | null,
+  candidates: readonly string[]
+): string | null {
+  const direct = new Set<string>();
+  const wattPattern = /(\d{1,3}(?:\.\d+)?)\s*w(?:att|atts)?/gi;
+  let match: RegExpExecArray | null;
+  while ((match = wattPattern.exec(query)) !== null) direct.add(match[1]);
+
+  const allCandidateWatts = new Set(candidates.flatMap(value => Array.from(candidateWattages(value))));
+  if (direct.size === 0) {
+    for (const token of queryTokens) {
+      const compact = compactForSuggestionMatch(token);
+      if (!/^\d{1,3}(?:\.\d+)?$/.test(compact) || compact === modelAnchor) continue;
+      if (allCandidateWatts.has(compact)) direct.add(compact);
+    }
+  }
+  return direct.size === 1 ? Array.from(direct)[0] : null;
+}
+
 export function searchSuggestionCandidates(
   candidates: readonly string[],
   rawQuery: unknown,
@@ -361,9 +419,17 @@ export function searchSuggestionCandidates(
 
   const processedQuery = preprocessQueryForTokenizing(normalizedQuery);
   const queryTokens = processedQuery.split(/\s+/).map(token => token.trim()).filter(Boolean);
+  const modelAnchor = findExactModelAnchor(processedQuery, queryTokens, candidates);
+  const wattageAnchor = findExactWattageAnchor(processedQuery, queryTokens, modelAnchor, candidates);
+  const anchoredCandidates = candidates.filter(value => {
+    if (modelAnchor && candidateModelId(value) !== modelAnchor) return false;
+    if (wattageAnchor && !candidateWattages(value).has(wattageAnchor)) return false;
+    return true;
+  });
+  const hasExactAnchors = Boolean(modelAnchor || wattageAnchor);
   const scored: Array<{ value: string; score: number; coverage: number; exact: number; editCost: number }> = [];
 
-  for (const candidateValue of candidates) {
+  for (const candidateValue of anchoredCandidates) {
     const value = String(candidateValue || '').trim();
     if (!value) continue;
     const words = candidateTokens(value);
@@ -396,6 +462,9 @@ export function searchSuggestionCandidates(
 
   // For heavily mistyped input, still offer the closest candidates. This
   // fallback is bounded to keep a low-confidence query from flooding the list.
+  // Keep any explicit model/wattage constraints in place even for the
+  // low-confidence fallback; never replace a clear 209/12W query with 203/2W.
+  if (hasExactAnchors) return [];
   const compactQuery = compactForSuggestionMatch(processedQuery);
   const fallback = candidates
     .map(value => {
