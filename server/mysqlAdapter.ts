@@ -650,7 +650,7 @@ const inMemorySuggestions: Record<OrderSuggestionType, Set<string>> = {
   Driver: new Set(),
   'Extra Item': new Set(),
   SKD: new Set()
-}
+};
 
 const SUGGESTION_CACHE_TTL_MS = 30_000;
 const suggestionListCache = new Map<OrderSuggestionType, { loadedAt: number; values: string[] }>();
