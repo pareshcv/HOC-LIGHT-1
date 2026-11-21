@@ -54,6 +54,19 @@ html[data-theme-preset] body #root#root :is([data-theme-dropdown-shell="true"], 
   outline: 0 !important;
   box-shadow: none !important;
 }
+/* Due-day filters use a distinct fourth-level surface so the control does not blend into its card. */
+html[data-theme-preset] body #root#root [data-theme-due-days-filter="true"] {
+  background: var(--theme-surface-4, var(--theme-input, #ffffff)) !important;
+  background-color: var(--theme-surface-4, var(--theme-input, #ffffff)) !important;
+  color: var(--theme-surface-text-4, var(--theme-input-text, #172033)) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-4, var(--theme-input-text, #172033)) !important;
+  border-color: var(--theme-surface-border-4, var(--theme-input-border, #cbd5e1)) !important;
+}
+html[data-theme-preset] body #root#root [data-theme-due-days-filter="true"] :is(span, svg, select) {
+  color: var(--theme-surface-text-4, var(--theme-input-text, #172033)) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-4, var(--theme-input-text, #172033)) !important;
+}
+
 html[data-theme-preset] body #root select.bg-transparent {
   background-color: transparent !important;
   border-color: transparent !important;
@@ -153,12 +166,30 @@ html[data-theme-preset] body #root#root :is([data-theme-order-card], [id^="order
   color: var(--theme-surface-text-5, #172033) !important;
 }
 
-/* Stage totals remain legible on every preset and variant. */
+/* Pipeline counts stay circular for one/two digits and expand into capsules for longer counts. */
 #root :is([data-theme-pipeline-count], .pipeline-stage-tab-count, .pipeline-stage-count, .pipeline-stage-count-badge) {
+  display: inline-flex !important;
+  width: max-content !important;
+  min-width: 1rem !important;
+  height: 1rem !important;
+  min-height: 1rem !important;
+  flex-shrink: 0 !important;
+  box-sizing: border-box !important;
+  padding-inline: 0.125rem !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  border-radius: 9999px !important;
   background: var(--theme-input, #1e1c16) !important;
   color: var(--theme-input-text, #f7f1de) !important;
   -webkit-text-fill-color: var(--theme-input-text, #f7f1de) !important;
   border-color: var(--theme-input-border, #55482e) !important;
+}
+@media (min-width: 640px) {
+  #root :is([data-theme-pipeline-count], .pipeline-stage-tab-count, .pipeline-stage-count, .pipeline-stage-count-badge) {
+    min-width: 1.25rem !important;
+    height: 1.25rem !important;
+    min-height: 1.25rem !important;
+  }
 }
 
 /* Theme-aware database configuration dialog surfaces, labels, inputs and actions. */
@@ -1695,3 +1726,18 @@ html[data-theme-preset] body #root#root .order-edit-reject-button svg {
 }
 
 
+
+/* The order history header gets a slightly larger line-type badge than matrix rows. */
+#root [data-order-history-line-type="true"] {
+  min-height: 1.4rem !important;
+  padding: 0.12rem 0.45rem !important;
+  font-size: 11px !important;
+  line-height: 1 !important;
+  border-width: 1px !important;
+}
+#root [data-order-report-id="true"] {
+  background: #eef4fb !important;
+  color: #111827 !important;
+  -webkit-text-fill-color: #111827 !important;
+  border-color: #94a3b8 !important;
+}
