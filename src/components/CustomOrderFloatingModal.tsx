@@ -21,6 +21,7 @@ import {
   AlertTriangle, 
   Lock, 
   Factory,
+  Copy,
   FileText,
   MessageSquare,
   ArrowRight
@@ -38,6 +39,16 @@ import {
   blockNonIntegerQuantityKeys
 } from '../utils/universalOrderItemUtils';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+
+const getWhatsAppMessageFromUrl = (url: string | null): string => {
+  if (!url) return '';
+  try {
+    const shareUrl = new URL(url, window.location.href);
+    return shareUrl.searchParams.get('text') || shareUrl.searchParams.get('body') || '';
+  } catch {
+    return '';
+  }
+};
 
 const WhatsAppBrandIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
   <svg className={className} viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
@@ -115,6 +126,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
   const [showSlaPriorityPopup, setShowSlaPriorityPopup] = useState(false);
   const [whatsappShareUrl, setWhatsappShareUrl] = useState<string | null>(null);
   const [showWhatsAppSharePopup, setShowWhatsAppSharePopup] = useState(false);
+  const preparedWhatsAppMessage = getWhatsAppMessageFromUrl(whatsappShareUrl);
   const [backgroundSubmissionMessage, setBackgroundSubmissionMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [hasMobileBottomNav, setHasMobileBottomNav] = useState(false);
@@ -439,8 +451,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
   const copyPreparedWhatsAppMessage = async () => {
     if (!whatsappShareUrl) return;
     try {
-      const shareUrl = new URL(whatsappShareUrl, window.location.href);
-      const message = shareUrl.searchParams.get('text') || shareUrl.searchParams.get('body') || '';
+      const message = getWhatsAppMessageFromUrl(whatsappShareUrl);
       if (!message) throw new Error('The prepared WhatsApp message is unavailable.');
 
       try {
@@ -1646,36 +1657,45 @@ duction Notes */}
       {showWhatsAppSharePopup && whatsappShareUrl && (
         <div role="dialog" aria-modal="true" aria-labelledby="order-whatsapp-share-title" data-theme-overlay="true" className="fixed inset-0 z-[90] flex items-center justify-center p-3 backdrop-blur-sm">
           <div data-theme-surface-level="2" className="w-full max-w-lg overflow-hidden rounded-2xl border border-[var(--theme-surface-border-2,#cbd5e1)] shadow-2xl">
-            <div data-theme-surface-level="3" className="flex items-center justify-between border-b border-[var(--theme-surface-border-3,#cbd5e1)] px-4 py-3">
-              <div className="flex items-center gap-2">
-                <WhatsAppBrandIcon className="h-5 w-5 text-emerald-700" />
-                <h3 id="order-whatsapp-share-title" className="text-sm font-black" style={{ color: 'var(--theme-surface-heading-3, var(--theme-surface-text-3, #0f172a))' }}>Send order to customer via WhatsApp</h3>
+            <div data-theme-navigation="true" className="flex items-center justify-between gap-3 border-b border-[var(--theme-surface-border-3,#cbd5e1)] px-4 py-3" style={{ backgroundColor: 'var(--theme-navigation, #0b1220)', color: 'var(--theme-navigation-text, #ffffff)' }}>
+              <div className="flex min-w-0 items-center gap-2">
+                <WhatsAppBrandIcon className="h-5 w-5 shrink-0 text-emerald-400" />
+                <h3 id="order-whatsapp-share-title" data-theme-foreground="navigation" className="truncate text-sm font-black sm:text-base">Send order to customer via WhatsApp</h3>
               </div>
               <button
                 type="button"
                 onClick={() => { setShowWhatsAppSharePopup(false); setWhatsappShareUrl(null); }}
-                className="rounded-lg p-1.5 text-rose-700 hover:bg-rose-50 hover:text-rose-900"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-700 text-white shadow-sm transition-colors hover:bg-rose-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 aria-label="Close WhatsApp share"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="space-y-3 p-4" style={{ color: 'var(--theme-surface-body-2, var(--theme-surface-text-2, #334155))' }}>
-              <p className="text-xs">The order is saved. Copy the WhatsApp message, or open the app share menu to choose where to send it.</p>
-              <button
-                type="button"
-                onClick={() => { void copyPreparedWhatsAppMessage(); }}
-                className="block min-h-28 w-full rounded-xl border border-[var(--theme-surface-border-2,#cbd5e1)] bg-[var(--theme-surface-3,#f8fafc)] p-3 text-sm font-black text-emerald-700 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+            <div data-theme-surface-level="2" className="space-y-3 p-4" style={{ color: 'var(--theme-surface-text-2, #334155)' }}>
+              <p className="text-sm">The order is saved. Review the message below, then copy or share it.</p>
+              <div
+                role="textbox"
+                aria-label="WhatsApp order message preview"
+                aria-readonly="true"
+                tabIndex={0}
+                className="max-h-[45vh] min-h-28 overflow-y-auto whitespace-pre-wrap break-words rounded-xl border p-3 text-sm leading-relaxed"
+                style={{
+                  backgroundColor: 'var(--theme-input, #f8fafc)',
+                  color: 'var(--theme-input-text, #0f172a)',
+                  borderColor: 'var(--theme-input-border, #94a3b8)'
+                }}
               >
-                Copy Text
-              </button>
-              <div className="flex justify-end gap-2">
+                {preparedWhatsAppMessage || 'The prepared WhatsApp message is unavailable.'}
+              </div>
+              <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
-                  onClick={() => { setShowWhatsAppSharePopup(false); setWhatsappShareUrl(null); }}
-                  className="rounded-xl bg-rose-50 px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100"
+                  onClick={() => { void copyPreparedWhatsAppMessage(); }}
+                  className="inline-flex h-11 min-w-0 w-full items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+                  data-theme-button="primary"
                 >
-                  Close
+                  <Copy className="h-4 w-4 shrink-0" />
+                  <span>Copy Text</span>
                 </button>
                 <button
                   type="button"
@@ -1687,10 +1707,10 @@ duction Notes */}
                       }
                     });
                   }}
-                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white hover:bg-emerald-500"
+                  className="inline-flex h-11 min-w-0 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-emerald-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
                 >
-                  <WhatsAppBrandIcon className="h-4 w-4" />
-                  Share via apps
+                  <WhatsAppBrandIcon className="h-4 w-4 shrink-0" />
+                  <span className="truncate">Share via apps</span>
                 </button>
               </div>
             </div>
