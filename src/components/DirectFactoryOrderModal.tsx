@@ -6,8 +6,10 @@ import {
   formatUniversalItemLine,
   DEFAULT_UNITS,
   normalizeShortUnit,
+  ORDER_SUPPLY_TYPES,
   sanitizeIntegerQuantityInput,
-  blockNonIntegerQuantityKeys
+  blockNonIntegerQuantityKeys,
+  SupplyType
 } from '../utils/universalOrderItemUtils';
 import { 
   Factory, 
@@ -37,7 +39,7 @@ import OrderItemSuggestionInput from './common/OrderItemSuggestionInput';
 export interface DirectOrderItem {
   id: string;
   productName: string;
-  supplyType: 'Finish' | 'Housing';
+  supplyType: SupplyType;
   quantity: number | string;
   unit: string;
 }
@@ -633,10 +635,11 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
                     value={item.supplyType || 'Finish'}
                     onChange={(e) => handleItemChange(idx, 'supplyType', e.target.value)}
                     aria-label={`Order line ${idx + 1} supply type`}
-                    className="order-line-control w-24 shrink-0 rounded-xl border px-2 text-xs font-bold"
+                    className="order-line-control w-32 shrink-0 rounded-xl border px-2 text-xs font-bold uppercase tracking-wide"
                   >
-                    <option value="Finish">Finish</option>
-                    <option value="Housing">Housing</option>
+                    {ORDER_SUPPLY_TYPES.map(option => (
+                      <option key={option} value={option}>{option}</option>
+                    ))}
                   </select>
                   <div className="flex-1 min-w-0">
                     <OrderItemSuggestionInput supplyType={item.supplyType || 'Finish'} value={item.productName || ''} onChange={(value) => handleItemChange(idx, 'productName', value)} placeholder={`Order Line ${idx + 1}: Description / specifications...`} className="relative w-full" />

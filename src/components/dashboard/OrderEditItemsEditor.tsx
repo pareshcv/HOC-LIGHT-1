@@ -5,7 +5,10 @@ import {
   blockNonIntegerQuantityKeys,
   getOrderUnitOptions,
   normalizeShortUnit,
-  sanitizeIntegerQuantityInput
+  ORDER_SUPPLY_TYPES,
+  sanitizeIntegerQuantityInput,
+  stripSupplyTypePrefix,
+  tryNormalizeSupplyType
 } from '../../utils/universalOrderItemUtils';
 
 type Props = {
@@ -19,21 +22,23 @@ type Props = {
 };
 
 const supplyTypeOf = (item: any): string => {
-  const value = String(item.supplyType || item.itemType || item.supplyPrefix || item.variant || '').toLowerCase();
-  if (value.includes('housing')) return 'Housing';
-  if (value.includes('skd')) return 'SKD';
-  if (value.includes('finish')) return 'Finish';
-  return '';
+  const direct =
+    tryNormalizeSupplyType(item.supplyType) ||
+    tryNormalizeSupplyType(item.itemType) ||
+    tryNormalizeSupplyType(item.supplyPrefix);
+  if (direct) return direct;
+  const variant = String(item.variant || '').trim();
+  const leading = variant.match(/^(Chip\s*(?:&|and|_)\s*PCB|Extra\s*Item|Extra|Housing|Finish(?:ed)?|SKD|Strip|SMPS|Driver)\s*[·•|:-]/i);
+  if (leading) return tryNormalizeSupplyType(leading[1]) || '';
+  return tryNormalizeSupplyType(variant) || '';
 };
 
 const lineDescriptionOf = (item: any): string => {
-  const stripSupplyPrefix = (value: unknown) =>
-    String(value || '').trim().replace(/^(?:finish(?:ed)?|complete|skd|housing)\s*[·•|:-]?\s*/i, '').trim();
   const rawPrimary = item.description !== undefined && item.description !== null && String(item.description).length > 0
     ? String(item.description)
     : String(item.customName || item.productName || item.name || '');
   const primary = rawPrimary.trim();
-  const variant = stripSupplyPrefix(item.variant);
+  const variant = stripSupplyTypePrefix(item.variant);
   if (!primary) return variant;
   if (!variant || variant.toLowerCase() === primary.toLowerCase() || primary.toLowerCase().includes(variant.toLowerCase())) return rawPrimary;
   return `${rawPrimary.trimEnd()} · ${variant}`;
@@ -122,7 +127,7 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
       <div data-theme-surface-level="2" className="w-full min-w-0 rounded-xl border overflow-visible">
         <div className="hidden sm:flex items-center gap-1.5 px-2 py-1.5 text-[10px] font-bold uppercase tracking-wide opacity-70">
           <div className="w-8 text-center shrink-0">#</div>
-          <div className="w-28 shrink-0">Supply Type</div>
+          <div className="w-32 shrink-0">Supply Type</div>
           <div className="flex-1 min-w-0">Item Name / Technical Specification</div>
           <div className="w-16 text-center shrink-0">Qty</div>
           <div className="w-[4.75rem] text-center shrink-0">Unit</div>
@@ -148,30 +153,29 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
                   <div className="flex justify-center sm:w-8 sm:shrink-0">
                     <span className="order-edit-row-number w-6 h-6 rounded-lg font-mono font-bold text-xs inline-flex items-center justify-center">{index + 1}</span>
                   </div>
-                  <div className="w-full min-w-0 sm:w-28 sm:shrink-0">
+                  <div className="w-full min-w-0 sm:w-32 sm:shrink-0">
                     <select
                       aria-label={`Item ${index + 1} supply type`}
                       value={supplyType}
                       onChange={event => updateSupplyType(index, event.target.value)}
                       disabled={rejected}
-                      className={`order-line-control w-full pl-3 pr-7 py-1.5 rounded-xl text-xs uppercase tracking-wider border cursor-pointer transition-colors ${
-                        supplyType === 'Housing'
-                          ? 'font-black focus:ring-1 focus:ring-amber-500'
-                          : supplyType === 'Finish'
+                      className={`order-line-control w-full pl-2.5 pr-6 py-1.5 rounded-xl text-xs uppercase tracking-wide border cursor-pointer transition-colors ${
+                        supplyType
                           ? 'font-black focus:ring-1 focus:ring-amber-500'
                           : 'font-semibold focus:ring-1 focus:ring-amber-500'
                       }`}
                     >
                       <option value="">Select</option>
-                      <option value="Finish">Finish</option>
-                      <option value="Housing">Housing</option>
+                      {ORDER_SUPPLY_TYPES.map(option => (
+                        <option key={option} value={option}>{option}</option>
+                      ))}
                       {supplyType === 'SKD' && <option value="SKD" disabled>SKD (existing line)</option>}
                     </select>
                   </div>
                 </div>
                 <div className="w-full min-w-0 sm:contents">
                   <OrderItemSuggestionInput
-                    supplyType={supplyType || 'Finish'}
+                    supplyType={supplyType}
                     value={description}
                     onChange={value => updateDescription(index, value)}
                     placeholder="Item Name / Technical Specification"

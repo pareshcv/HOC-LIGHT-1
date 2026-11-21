@@ -2,7 +2,7 @@ import { getApprovedPiLinePrice } from '../../utils/accountingProvenance';
 import React from 'react';
 import { calculateItemQuantities } from '../../utils/orderQuantityUtils';
 import { MatrixScrollContainer } from '../common/MatrixScrollContainer';
-import { formatOrderItemLine, formatQuantityUnit, parseToUniversalItem } from '../../utils/universalOrderItemUtils';
+import { formatOrderItemLine, formatQuantityUnit, getSupplyTypeBadgeKey, parseToUniversalItem } from '../../utils/universalOrderItemUtils';
 
 export interface OrderItemMatrixTableProps {
   items: any[];
@@ -164,7 +164,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                             Pending
                           </span>
                         ) : (
-                          <span data-order-supply-type={isHousing ? 'housing' : isSkd ? 'skd' : 'finish'} data-theme-foreground="fixed" className={`order-supply-badge inline-block px-2 py-px text-[9px] md:text-[10px] font-black uppercase rounded-full tracking-wide ${
+                          <span data-order-supply-type={getSupplyTypeBadgeKey(supplyTypeTag)} data-theme-foreground="fixed" className={`order-supply-badge inline-block px-2 py-px text-[9px] md:text-[10px] font-black uppercase rounded-full tracking-wide ${
                             isHousing
                               ? 'bg-purple-100 text-purple-900 border border-purple-300'
                               : isSkd

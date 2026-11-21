@@ -1,6 +1,17 @@
-export type SupplyType = 'Finish' | 'SKD' | 'Housing';
+export const ORDER_SUPPLY_TYPES = [
+  'Housing',
+  'Finish',
+  'Strip',
+  'SMPS',
+  'Chip & PCB',
+  'Driver',
+  'Extra Item'
+] as const;
 
-export const SUPPLY_TYPES: SupplyType[] = ['Finish', 'SKD', 'Housing'];
+export type OrderSupplyType = typeof ORDER_SUPPLY_TYPES[number];
+export type SupplyType = OrderSupplyType | 'SKD';
+
+export const SUPPLY_TYPES: SupplyType[] = [...ORDER_SUPPLY_TYPES, 'SKD'];
 
 export const DEFAULT_UNITS = [
   'Pcs',
@@ -45,19 +56,94 @@ export function getOrderUnitOptions(currentUnit?: string): string[] {
 }
 
 /**
- * Normalizes any supply type to 'Finish' | 'SKD' | 'Housing'.
- * Strictly removes the word 'Complete' and normalizes:
- * - 'Complete' / 'Full Finish' / 'Finished' -> 'Finish'
- * - 'Complete SKD' / 'SKD' -> 'SKD'
- * - 'Housing' / 'Housing Only' -> 'Housing'
+ * Attempts to normalize any supply type string to one of the 7 divisions or legacy 'SKD'.
+ * Returns null when blank or unrecognized.
+ */
+export function tryNormalizeSupplyType(type?: unknown): SupplyType | null {
+  if (!type) return null;
+  const t = String(type)
+    .normalize('NFKC')
+    .trim()
+    .toLowerCase()
+    .replace(/[_/]+/g, ' ')
+    .replace(/\s+/g, ' ');
+  if (!t) return null;
+  if (t === 'skd' || t === 'complete skd' || /\bskd\b/.test(t)) return 'SKD';
+  if (t === 'housing' || t === 'house' || t === 'housing only' || /\bhousing\b/.test(t)) return 'Housing';
+  if (t === 'strip' || t === 'strips' || t === 'led strip' || t === 'led strips') return 'Strip';
+  if (t === 'smps' || t === 'power supply') return 'SMPS';
+  if (
+    t === 'chip & pcb' ||
+    t === 'chip and pcb' ||
+    t === 'chip pcb' ||
+    t === 'chip&pcb' ||
+    t === 'chip' ||
+    t === 'pcb'
+  ) {
+    return 'Chip & PCB';
+  }
+  if (t === 'driver' || t === 'drivers') return 'Driver';
+  if (t === 'extra item' || t === 'extra items' || t === 'extra' || t === 'extras') return 'Extra Item';
+  if (t === 'finish' || t === 'finished' || t === 'finishing' || t === 'complete' || t === 'full finish' || /\bfinish\b/.test(t)) {
+    return 'Finish';
+  }
+  return null;
+}
+
+/**
+ * Normalizes any supply type to one of the 7 divisions or legacy 'SKD' (defaults to 'Finish').
  */
 export function normalizeSupplyType(type?: string): SupplyType {
-  if (!type) return 'Finish';
-  const t = type.trim().toLowerCase();
-  if (t === 'skd' || t.includes('skd')) return 'SKD';
-  if (t === 'housing' || t.includes('housing')) return 'Housing';
-  // All finished variants (including legacy 'complete', 'finish', 'finished', etc.) normalize to 'Finish'
-  return 'Finish';
+  return tryNormalizeSupplyType(type) || 'Finish';
+}
+
+/**
+ * Returns a clean CSS data-attribute token for supply type badges.
+ */
+export function getSupplyTypeBadgeKey(type?: unknown): string {
+  const normalized = tryNormalizeSupplyType(type) || 'Finish';
+  switch (normalized) {
+    case 'Housing':
+      return 'housing';
+    case 'Finish':
+      return 'finish';
+    case 'Strip':
+      return 'strip';
+    case 'SMPS':
+      return 'smps';
+    case 'Chip & PCB':
+      return 'chip-pcb';
+    case 'Driver':
+      return 'driver';
+    case 'Extra Item':
+      return 'extra-item';
+    case 'SKD':
+      return 'skd';
+  }
+}
+
+/**
+ * Removes an explicit leading supply-type prefix (e.g. "Finish · ", "Chip & PCB · ",
+ * "Strip · ", or duplicated "Strip STRIP ...") while keeping real item names like
+ * "STRIP ECO 12V..." or "SMPS 12V 3 amp 36W" intact.
+ */
+export function stripSupplyTypePrefix(value: unknown): string {
+  let text = String(value || '').trim();
+  if (!text) return '';
+  // Explicit delimiter-separated prefixes for any division
+  text = text.replace(
+    /^(?:Complete\s+|Full\s+)?(?:Chip\s*(?:&|and|_)\s*PCB|Extra\s*Item|Extra|Housing(?:\s+Only)?|Finish(?:ed)?|Complete|SKD|Strip|SMPS|Driver)\s*[·•|:-]\s*/i,
+    ''
+  ).trim();
+  // Duplicated prefix for Strip / SMPS (e.g. "Strip STRIP ECO..." -> "STRIP ECO...")
+  text = text.replace(/^Strip\s+(?=STRIP\b)/i, '').trim();
+  text = text.replace(/^SMPS\s+(?=SMPS\b)/i, '').trim();
+  // Space-separated prefixes for non-product-leading divisions
+  text = text.replace(
+    /^(?:Complete\s+|Full\s+)?(?:Chip\s*(?:&|and|_)\s*PCB|Extra\s*Item|Housing(?:\s+Only)?|Finish(?:ed)?|Complete|SKD)\s+/i,
+    ''
+  ).trim();
+  return text;
 }
 
 export interface UniversalOrderItem {
@@ -139,25 +225,35 @@ export function parseToUniversalItem(item: any): UniversalOrderItem {
     };
   }
 
-  // Determine supply type with robust contextual detection
-  let rawSupply = item.supplyType || item.supply_type || item.supplyPrefix || 
+  // Determine supply type with robust contextual detection across all 7 divisions + legacy SKD
+  let rawSupply: string | undefined =
+    tryNormalizeSupplyType(item.supplyType) ||
+    tryNormalizeSupplyType(item.supply_type) ||
+    tryNormalizeSupplyType(item.supplyPrefix) ||
+    tryNormalizeSupplyType(item.itemType) ||
     (item.supplyMode === 'skd' ? 'SKD' : item.supplyMode === 'housing' ? 'Housing' : (item.supplyMode === 'finished' || item.supplyMode === 'finish' ? 'Finish' : undefined)) ||
-    (item.itemType?.toLowerCase() === 'housing' ? 'Housing' : item.itemType?.toLowerCase() === 'skd' ? 'SKD' : undefined) ||
-    (item.orderType?.toLowerCase() === 'housing' ? 'Housing' : undefined);
+    tryNormalizeSupplyType(item.orderType) ||
+    undefined;
 
   if (!rawSupply) {
-    if (item.modelNumber === 'Housing' || item.modelNumber?.toLowerCase().includes('housing')) rawSupply = 'Housing';
-    else if (item.modelNumber === 'SKD' || item.modelNumber?.toLowerCase().includes('skd')) rawSupply = 'SKD';
-    else if (item.modelNumber === 'Finish') rawSupply = 'Finish';
-    else {
-      // Check contextual strings across variant, description, productName, name, selectedVariant
-      const textToCheck = [item.variant, item.description, item.productName, item.name, item.selectedVariant, item.configSummary].filter(Boolean).join(' ');
-      if (/\b(?:Housing)\b/i.test(textToCheck)) {
-        rawSupply = 'Housing';
-      } else if (/\b(?:SKD)\b/i.test(textToCheck)) {
-        rawSupply = 'SKD';
+    const modelSupply = tryNormalizeSupplyType(item.modelNumber);
+    if (modelSupply) {
+      rawSupply = modelSupply;
+    } else {
+      // Check explicit prefixed variant or contextual strings
+      const leadingVariant = String(item.variant || item.orderLine || '').trim();
+      const leadingMatch = leadingVariant.match(/^(Chip\s*(?:&|and|_)\s*PCB|Extra\s*Item|Extra|Housing|Finish(?:ed)?|SKD|Strip|SMPS|Driver)\s*[·•|:-]/i);
+      if (leadingMatch) {
+        rawSupply = tryNormalizeSupplyType(leadingMatch[1]) || 'Finish';
       } else {
-        rawSupply = 'Finish';
+        const textToCheck = [item.variant, item.description, item.productName, item.name, item.selectedVariant, item.configSummary].filter(Boolean).join(' ');
+        if (/\b(?:Housing)\b/i.test(textToCheck)) {
+          rawSupply = 'Housing';
+        } else if (/\b(?:SKD)\b/i.test(textToCheck)) {
+          rawSupply = 'SKD';
+        } else {
+          rawSupply = 'Finish';
+        }
       }
     }
   }
@@ -171,9 +267,7 @@ export function parseToUniversalItem(item: any): UniversalOrderItem {
     item.categoryId === 'custom-factory-order' ||
     item.categoryName?.toLowerCase().includes('custom') ||
     item.modelNumber === 'Custom' ||
-    item.modelNumber === 'Finish' ||
-    item.modelNumber === 'SKD' ||
-    item.modelNumber === 'Housing' ||
+    Boolean(tryNormalizeSupplyType(item.modelNumber)) ||
     // Legacy direct-order records used this sentinel as modelNumber even though
     // the actual model/specification is stored in productName/description.
     item.modelNumber?.toUpperCase() === 'HOC-DIRECT' ||
@@ -189,12 +283,11 @@ export function parseToUniversalItem(item: any): UniversalOrderItem {
   if (isCustom) {
     let customName = (item.customName || item.productName || item.name || item.description || item.variant || '').trim();
     // Strip leading supply prefixes, custom model noise, and trailing supply suffixes
-    customName = customName
-      .replace(/^(?:Finish|SKD|Housing|Complete)\s*[·•|-]?\s*/i, '')
+    customName = stripSupplyTypePrefix(customName)
       .replace(/^Model\s+custom-[\w-]+\s*[·•|-]?\s*/i, '')
       .replace(/^CUSTOM-FACTORY-ORDER\s*[·•|-]?\s*/i, '')
       .replace(/^HOC-DIRECT\s*[·•|-]?\s*/i, '')
-      .replace(/\s*[·•|-]?\s*(?:Finish|SKD|Housing|Complete)$/i, '')
+      .replace(/\s*[·•|-]\s*(?:Finish|SKD|Housing|Complete|Strip|SMPS|Chip\s*&\s*PCB|Driver|Extra\s*Item)$/i, '')
       .trim();
     if (!customName) customName = 'Custom Luminaire Specification';
 
@@ -211,8 +304,9 @@ export function parseToUniversalItem(item: any): UniversalOrderItem {
   // Standard Catalog item. Treat a customer mobile or supply sentinel as invalid
   // display metadata, without modifying the original persisted record.
   const rawModel = String(item.modelNumber || item.model || item.productModel || '').trim();
-  const sanitizedModel = rawModel.replace(/^Model\s+/i, '').replace(/^(?:Finish|SKD|Housing)\s+/i, '').trim();
-  const isInvalidModel = /^(?:Finish|SKD|Housing|Custom)$/i.test(sanitizedModel) ||
+  const sanitizedModel = stripSupplyTypePrefix(rawModel.replace(/^Model\s+/i, '')).trim();
+  const isInvalidModel = Boolean(tryNormalizeSupplyType(sanitizedModel)) ||
+    /^Custom$/i.test(sanitizedModel) ||
     isPhoneLikeModel(sanitizedModel);
   const cleanModel = !isInvalidModel && sanitizedModel ? sanitizedModel : 'HOC-ITEM';
 
@@ -317,14 +411,12 @@ export function formatUniversalItemLine(
 
   if (u.isCustom) {
     // Format B: [Supply Type] [Custom Name / Technical Spec] [Quantity][Unit]
-    let spec = (u.customName || 'Custom Luminaire Specification').trim();
-    spec = spec.replace(new RegExp(`^(?:${supply}|Finish|SKD|Housing|Complete|Custom)\\s*[·•|-]?\\s*`, 'i'), '').trim();
+    let spec = stripSupplyTypePrefix(u.customName || 'Custom Luminaire Specification').replace(/^Custom\s*[·•|-]?\s*/i, '').trim();
     if (!spec) spec = 'Custom Luminaire Specification';
     parts.push(spec);
   } else {
     // Format A: [Supply Type] [Model] [Watts] [Shape] [Body] [Reflector] [CCT] [Driver] [Quantity][Unit]
-    let cleanModel = (u.modelNumber || '').trim();
-    cleanModel = cleanModel.replace(new RegExp(`^(?:${supply}|Finish|SKD|Housing)\\s*`, 'i'), '').trim();
+    let cleanModel = stripSupplyTypePrefix(u.modelNumber || '').trim();
     if (cleanModel) parts.push(cleanModel);
     if (u.wattage) parts.push(u.wattage);
     if (u.shape) parts.push(u.shape);
@@ -350,14 +442,14 @@ export function formatUniversalItemLine(
 export function formatOrderItemLine(item: any, options?: { includeSupplyType?: boolean }): string {
   const u = parseToUniversalItem(item);
   const variant = String(item?.variant || '').trim();
-  const meaningful = variant && !/^(standard|default|finish(?:ed)?|complete|skd|housing)$/i.test(variant);
+  const meaningful = variant && !/^(standard|default)$/i.test(variant) && !tryNormalizeSupplyType(variant);
   // Older editors saved the entire corrected line in variant, without updating parsed attributes.
   const fullVariant = meaningful && (u.isCustom || u.modelNumber === 'HOC-ITEM' ||
-    /^(?:finish(?:ed)?|complete|skd|housing)\b/i.test(variant) || /^\d+\s/.test(variant) ||
+    /^(?:finish(?:ed)?|complete|skd|housing|strip|smps|chip\s*(?:&|and|_)\s*pcb|driver|extra(?:\s+item)?)\b/i.test(variant) || /^\d+\s/.test(variant) ||
     Boolean(u.modelNumber && variant.toLowerCase().includes(u.modelNumber.toLowerCase())));
   const saved = String(item?.orderLine || (fullVariant ? variant : '')).trim();
   if (!saved) return formatUniversalItemLine(item, { includeQuantity: false, ...options });
-  const withoutSupply = saved.replace(/^(?:finish(?:ed)?|complete|skd|housing)\b\s*[·•|:-]?\s*/i, '').trim();
+  const withoutSupply = stripSupplyTypePrefix(saved);
   return options?.includeSupplyType === false ? withoutSupply : `${u.supplyType || 'Finish'} ${withoutSupply}`;
 }
 
@@ -373,7 +465,7 @@ export function editedOrderItemLine(previous: any, update: any): string | undefi
     if (variant && !/^(standard|default)$/i.test(variant)) {
       const u = parseToUniversalItem(merged);
       const full = u.isCustom || u.modelNumber === 'HOC-ITEM' || /^\d+\s/.test(variant) ||
-        /^(?:finish(?:ed)?|complete|skd|housing)\b/i.test(variant) ||
+        /^(?:finish(?:ed)?|complete|skd|housing|strip|smps|chip\s*(?:&|and|_)\s*pcb|driver|extra(?:\s+item)?)\b/i.test(variant) ||
         Boolean(u.modelNumber && variant.toLowerCase().includes(u.modelNumber.toLowerCase()));
       return full ? variant : `${u.modelNumber} ${variant}`;
     }
@@ -480,14 +572,19 @@ export function parseUniversalItemLine(line: string): Partial<UniversalOrderItem
     text = text.substring(0, text.length - qtyUnitMatch[0].length).trim();
   }
 
-  // Extract leading or embedded supply type (Finish, SKD, Housing)
+  // Extract leading or embedded supply type across all 7 divisions + legacy SKD
   let supplyType: SupplyType = 'Finish';
-  const supplyMatch = text.match(/^(?:Complete\s+|Full\s+)?(Finish|SKD|Housing)(?:\s+Only)?\b/i);
+  const supplyMatch = text.match(/^(?:Complete\s+|Full\s+)?(Chip\s*(?:&|and|_)\s*PCB|Extra\s*Item|Extra|Finish(?:ed)?|SKD|Housing(?:\s+Only)?|Strip|SMPS|Driver)\b/i);
   if (supplyMatch) {
     supplyType = normalizeSupplyType(supplyMatch[1]);
-    text = text.substring(supplyMatch[0].length).trim();
-    // Clean any separators like ":", "-", "·", "•", "|" after the supply prefix
-    text = text.replace(/^[\s·•|:,-]+/, '').trim();
+    const restAfter = text.substring(supplyMatch[0].length);
+    // Keep "STRIP ..." or "SMPS ..." inside text if not followed by explicit delimiter or duplicated
+    const isSelfNamedProduct = /^(?:Strip|SMPS)$/i.test(supplyMatch[1]);
+    const hasExplicitDelimiter = /^\s*[·•|:-]/.test(restAfter);
+    const isDuplicated = isSelfNamedProduct && new RegExp(`^\\s+${supplyMatch[1]}\\b`, 'i').test(restAfter);
+    if (!isSelfNamedProduct || hasExplicitDelimiter || isDuplicated) {
+      text = restAfter.trim().replace(/^[\s·•|:,-]+/, '').trim();
+    }
   } else {
     // If not at the very start, check if Housing or SKD is in the line
     if (/\b(?:Housing)\b/i.test(text)) {

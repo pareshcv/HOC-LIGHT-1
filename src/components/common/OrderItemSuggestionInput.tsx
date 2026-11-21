@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus } from 'lucide-react';
+import { ORDER_SUPPLY_TYPES, SupplyType, tryNormalizeSupplyType } from '../../utils/universalOrderItemUtils';
 
-type SuggestionType = 'Finish' | 'Housing' | 'SKD';
+type SuggestionType = SupplyType;
 
 type Suggestion = {
   value: string;
@@ -34,13 +35,8 @@ type Props = {
   ariaLabel?: string;
 };
 
-const normalizeType = (value?: string | null): SuggestionType | null => {
-  const normalized = String(value || '').trim().toLowerCase();
-  if (['finish', 'finished', 'finishing'].includes(normalized)) return 'Finish';
-  if (normalized === 'housing' || normalized === 'house') return 'Housing';
-  if (normalized === 'skd') return 'SKD';
-  return null;
-};
+const normalizeType = (value?: string | null): SuggestionType | null =>
+  tryNormalizeSupplyType(value);
 
 const normalizeText = (value: string) =>
   value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('en');
@@ -64,14 +60,15 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const prefixMatch = value.trim().match(/^(finish(?:ed)?|housing|skd)\b/i);
+  const prefixMatch = value.trim().match(/^(chip\s*(?:&|and|_)\s*pcb|extra\s*item|finish(?:ed)?|housing|skd|strip|smps|driver)\s*[·•|:-]\s*/i)
+    || value.trim().match(/^(chip\s*(?:&|and|_)\s*pcb|extra\s*item|finish(?:ed)?|housing|skd)\b/i);
   const resolvedType = normalizeType(supplyType) || normalizeType(prefixMatch?.[1]);
   const query = (searchValue ?? (prefixMatch
     ? value.trim().slice(prefixMatch[0].length).replace(/^[\s·•|:,-]+/, '')
     : value)).trim();
   const typesToSearch: SuggestionType[] = resolvedType
     ? [resolvedType]
-    : autoDetectSupplyType ? ['Finish', 'Housing'] : [];
+    : autoDetectSupplyType ? [...ORDER_SUPPLY_TYPES] : [];
 
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [focused, setFocused] = useState(false);
@@ -233,7 +230,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
       if (!response.ok || !data.success) throw new Error(data.error || 'Could not add suggestion.');
       setSuggestions(current => current.some(item => item.supplyType === resolvedType && normalizeText(item.value) === normalizeText(query))
         ? current
-        : [{ supplyType: resolvedType, value: query }, ...current].slice(0, 12));
+        : [{ supplyType: resolvedType, value: query }, ...current].slice(0, 25));
       setJustAdded(true);
       window.setTimeout(() => setJustAdded(false), 1800);
     } catch (error: any) {
@@ -373,7 +370,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
         onClick={() => setFocused(true)}
         onKeyDown={handleInputKeyDown}
         placeholder={placeholder || (supplyType ? 'Item description / specifications...' : 'Select supply type first')}
-        title={!resolvedType && !autoDetectSupplyType ? 'Select Finish or Housing to unlock this field' : undefined}
+        title={!resolvedType && !autoDetectSupplyType ? 'Select a Supply Type to unlock suggestions' : undefined}
         autoComplete="off"
         role="combobox"
         aria-label={ariaLabel}

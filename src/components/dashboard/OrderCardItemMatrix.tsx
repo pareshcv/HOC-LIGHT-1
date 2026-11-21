@@ -1,5 +1,10 @@
 import React, { useState } from 'react';
-import { formatOrderItemLine, getCleanOrderInstructionEntries } from '../../utils/universalOrderItemUtils';
+import {
+  formatOrderItemLine,
+  getCleanOrderInstructionEntries,
+  getSupplyTypeBadgeKey,
+  tryNormalizeSupplyType
+} from '../../utils/universalOrderItemUtils';
 import { getInstructionStageShortLabel, getOrderInstructionHistory } from '../../utils/instructionHistoryUtils';
 
 export interface OrderCardItemMatrixProps {
@@ -72,9 +77,11 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
               </tr>
             ) : items.map((item: any, index: number) => {
               const rejected = Boolean(item?.isRejected || item?.status === 'rejected' || item?.rejected);
-              const supplyType = item?.itemType || item?.supplyType ||
-                (String(item?.modelNumber || '').toUpperCase() === 'SKD' ? 'SKD' :
-                  String(item?.modelNumber || '').toUpperCase() === 'HOUSING' ? 'Housing' : 'Finish');
+              const supplyType =
+                tryNormalizeSupplyType(item?.supplyType) ||
+                tryNormalizeSupplyType(item?.itemType) ||
+                tryNormalizeSupplyType(item?.modelNumber) ||
+                'Finish';
               const itemLine = formatOrderItemLine(item) || item?.productName || item?.description || item?.modelNumber || 'Order item';
               const note = String(item?.notes || item?.instructions || '').trim();
               const fullLine = note ? `${itemLine} · Note: ${note}` : itemLine;
@@ -87,7 +94,7 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
                 >
                   <td className="whitespace-nowrap px-1 py-1.5 text-right font-mono text-[13px] font-bold text-slate-500">#{index + 1}</td>
                   <td className="whitespace-nowrap px-1.5 py-1.5 font-semibold">
-                    <span data-order-supply-type={String(supplyType).trim().toLowerCase().startsWith('finish') ? 'finish' : String(supplyType).trim().toLowerCase()} data-theme-foreground="fixed" className="order-supply-badge mr-1.5 inline-block rounded-full px-1.5 py-px align-middle text-[9px] font-black uppercase tracking-wide">{supplyType}</span>
+                    <span data-order-supply-type={getSupplyTypeBadgeKey(supplyType)} data-theme-foreground="fixed" className="order-supply-badge mr-1.5 inline-block rounded-full px-1.5 py-px align-middle text-[9px] font-black uppercase tracking-wide">{supplyType}</span>
                     <span
                       className={`align-middle ${rejected ? 'line-through decoration-rose-300 text-rose-50' : 'text-slate-900'}`}
                       style={{ fontSize: `${descriptionFontSize}px` }}

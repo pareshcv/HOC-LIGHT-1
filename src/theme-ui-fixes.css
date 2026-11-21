@@ -375,8 +375,8 @@ html[data-theme-preset] body #root#root :is([data-theme-metric="order"],[data-th
   -webkit-text-fill-color:#000000 !important;
 }
 
-/* Supply badges (Finish / Housing / SKD) strictly retain oval capsule shape, 75% compact size, fixed fills, black outline, and #000000 black text across all 15 themes. */
-html[data-theme-preset] body #root#root :is([data-order-supply-type="finish"],[data-order-supply-type="finished"],[data-order-supply-type="housing"],[data-order-supply-type="skd"]) {
+/* Supply badges (all 7 divisions + legacy SKD) strictly retain oval capsule shape, compact size, fixed light fills, black outline, and #000000 black text across all 15 themes. */
+html[data-theme-preset] body #root#root :is([data-order-supply-type="finish"],[data-order-supply-type="finished"],[data-order-supply-type="housing"],[data-order-supply-type="strip"],[data-order-supply-type="smps"],[data-order-supply-type="chip-pcb"],[data-order-supply-type="driver"],[data-order-supply-type="extra-item"],[data-order-supply-type="skd"]) {
   border-radius: 9999px !important;
   padding: 0.08rem 0.48rem !important;
   font-size: 9px !important;
@@ -388,8 +388,13 @@ html[data-theme-preset] body #root#root :is([data-order-supply-type="finish"],[d
 }
 html[data-theme-preset] body #root#root :is([data-order-supply-type="finish"],[data-order-supply-type="finished"]) { background-color:#FFE082 !important; }
 html[data-theme-preset] body #root#root [data-order-supply-type="housing"] { background-color:#D8B4E2 !important; }
+html[data-theme-preset] body #root#root [data-order-supply-type="strip"] { background-color:#B2EBF2 !important; }
+html[data-theme-preset] body #root#root [data-order-supply-type="smps"] { background-color:#C8E6C9 !important; }
+html[data-theme-preset] body #root#root [data-order-supply-type="chip-pcb"] { background-color:#BBDEFB !important; }
+html[data-theme-preset] body #root#root [data-order-supply-type="driver"] { background-color:#FFCCBC !important; }
+html[data-theme-preset] body #root#root [data-order-supply-type="extra-item"] { background-color:#E0E7FF !important; }
 html[data-theme-preset] body #root#root [data-order-supply-type="skd"] { background-color:#0589D1 !important; }
-html[data-theme-preset] body #root#root :is([data-order-supply-type="finish"],[data-order-supply-type="finished"],[data-order-supply-type="housing"],[data-order-supply-type="skd"]) * { color:#000000 !important; -webkit-text-fill-color:#000000 !important; }
+html[data-theme-preset] body #root#root :is([data-order-supply-type="finish"],[data-order-supply-type="finished"],[data-order-supply-type="housing"],[data-order-supply-type="strip"],[data-order-supply-type="smps"],[data-order-supply-type="chip-pcb"],[data-order-supply-type="driver"],[data-order-supply-type="extra-item"],[data-order-supply-type="skd"]) * { color:#000000 !important; -webkit-text-fill-color:#000000 !important; }
 
 /* Total Quantities Summary row keeps fixed neutral gray fill and #000000 black text while metric cells keep their own colors. */
 html[data-theme-preset] body #root#root [data-theme-order-total-row] { background-color:#D1D5DB !important; background-image:none !important; color:#000000 !important; -webkit-text-fill-color:#000000 !important; border-color:#9CA3AF !important; }

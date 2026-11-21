@@ -68,7 +68,11 @@ import {
   loadOrderListWindow,
   backfillOrderListColumns
 } from './mysqlAdapter';
-import { normalizeOrderSuggestionType } from './orderItemSuggestionUtils';
+import {
+  isEditableOrderSuggestionCategory,
+  normalizeOrderSuggestionType,
+  ORDER_SUGGESTION_CATEGORIES
+} from './orderItemSuggestionUtils';
 import { addDeletedRecordIds, filterDeletedRecords, addDeletedCustomerIds } from './customerDeletionUtils';
 import { INVALID_LOGIN_MESSAGE } from '../src/utils/authMessages';
 import { sanitizeCustomerOrderNestedFinancials } from './customerOrderSanitizer';
@@ -2331,8 +2335,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
 
   router.get('/crm/admin/order-item-suggestions', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const supplyType = normalizeOrderSuggestionType(req.query.supplyType);
-    if (!supplyType || (supplyType !== 'Finish' && supplyType !== 'Housing')) {
-      return res.status(400).json({ error: 'Choose Finish or Housing.' });
+    if (!supplyType || !isEditableOrderSuggestionCategory(supplyType)) {
+      return res.status(400).json({ error: `Choose a valid supply type (${ORDER_SUGGESTION_CATEGORIES.join(', ')}).` });
     }
     try {
       const suggestions = await listOrderItemSuggestions(supplyType);
@@ -2345,8 +2349,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
 
   router.put('/crm/admin/order-item-suggestions', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const supplyType = normalizeOrderSuggestionType(req.body?.supplyType);
-    if (!supplyType || (supplyType !== 'Finish' && supplyType !== 'Housing')) {
-      return res.status(400).json({ error: 'Choose Finish or Housing.' });
+    if (!supplyType || !isEditableOrderSuggestionCategory(supplyType)) {
+      return res.status(400).json({ error: `Choose a valid supply type (${ORDER_SUGGESTION_CATEGORIES.join(', ')}).` });
     }
     if (!Array.isArray(req.body?.items) || req.body.items.length > 10000) {
       return res.status(400).json({ error: 'Upload a list containing at most 10,000 suggestions.' });
@@ -2372,7 +2376,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       return res.json({ success: true, ...result });
     } catch (error: any) {
       const message = String(error?.message || '');
-      const validationError = /must be|duplicate|appears more than once|does not belong|at most|invalid|only Finish/i.test(message);
+      const validationError = /must be|duplicate|appears more than once|does not belong|at most|invalid|only Finish|valid suggestion division/i.test(message);
       if (validationError) return res.status(400).json({ error: message });
       console.error('[Admin order item suggestions] Replace failed:', error?.message || error);
       return res.status(503).json({ error: 'Suggestion list could not be updated. Please try again.' });

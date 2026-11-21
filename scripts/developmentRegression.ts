@@ -225,14 +225,14 @@ export const developmentTests = [
     assert.equal(calculateItemQuantities({ quantity: 10, isRejected: true, issuedQuantity: 9 }).deliverableQty, 0);
     const items = [{ id: 'zero', modelNumber: 'LED', quantity: 0, quotedPrice: 0, unitPrice: 0, totalPrice: 0 }];
     const html = renderToStaticMarkup(React.createElement(OrderItemMatrixTable, { items, showQuotedPrice: true, selection: { checked: [true], onToggle: () => {}, onToggleAll: () => {} } }));
-    assert(html.includes('₹0')); assert(html.includes('0 PCS')); assert(html.includes('Verify item 1')); assert(html.includes('checked=""'));
+    assert(html.includes('₹0')); assert(html.includes('0 Pcs')); assert(html.includes('Verify item 1')); assert(html.includes('checked=""'));
     const enquiry = renderToStaticMarkup(React.createElement(EnquiryItemTable, { items }));
     const custom = renderToStaticMarkup(React.createElement(EnquiryItemTable, { items: [{ isCustom: true, description: 'Custom linear panel 12W', variant: '12W', quantity: 1 }] }));
     assert.equal((custom.match(/linear panel 12W/g) || []).length, 1);
     const approved = { verified: true, isCurrentApproved: true, revisionNumber: 1, linePrices: [{ itemId: 'zero', specification: 'Finish LED', unitPrice: 0, quantity: 1, amount: 0 }] };
     const priced = renderToStaticMarkup(React.createElement(OrderItemMatrixTable, { items, showApprovedPrices: true, approvedPi: approved }));
     assert(priced.includes('Approved PI Rate')); assert(priced.includes('₹0 / 1'));
-    assert(enquiry.includes('₹0')); assert(enquiry.includes('0PCS')); assert.equal((enquiry.match(/<tr/g) || []).length, 2);
+    assert(enquiry.includes('₹0')); assert(enquiry.includes('0 Pcs')); assert.equal((enquiry.match(/<tr/g) || []).length, 2);
   }},
   { name: 'development: date validation, IST boundaries, closed/invalid follow-up filtering', run: () => {
     assert(isValidFollowupDate('2028-02-29'));

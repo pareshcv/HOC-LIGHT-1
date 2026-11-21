@@ -99,10 +99,13 @@ import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import {
   DEFAULT_UNITS as CANONICAL_ORDER_UNITS,
   normalizeSupplyType,
+  tryNormalizeSupplyType,
+  stripSupplyTypePrefix,
   normalizeShortUnit,
   getOrderUnitOptions,
   sanitizeIntegerQuantityInput,
   blockNonIntegerQuantityKeys,
+  ORDER_SUPPLY_TYPES,
   SupplyType,
   formatUniversalItemLine,
   parseUniversalItemLine,
@@ -175,9 +178,10 @@ export const parseInquiryItemsFromText = (
   const items: any[] = [];
   if (!rawMsg) {
     if (fallbackModel && fallbackModel !== 'GENERAL') {
-      const isCustom = fallbackModel === 'Finish' || fallbackModel === 'SKD' || fallbackModel === 'Housing' || fallbackModel.toUpperCase().startsWith('CUSTOM-');
+      const parsedFallbackSupply = tryNormalizeSupplyType(fallbackModel);
+      const isCustom = Boolean(parsedFallbackSupply) || fallbackModel.toUpperCase().startsWith('CUSTOM-');
       const unitMatch = fallbackVariant?.match(/\b(\d+)\s*(Mtrs|Mtr|Meter|Meters|Kgs|Kg|Ft|Gms|Sets|Set|Kits|Kit|Boxes|Box|Rolls|Roll|Pcs|Pieces)\b/i);
-      const resolvedSupply = fallbackModel === 'Housing' ? 'Housing' : (fallbackModel === 'SKD' ? 'SKD' : 'Finish');
+      const resolvedSupply = parsedFallbackSupply || 'Finish';
       return [{
         id: `item-1`,
         isCustom,
@@ -248,16 +252,11 @@ export const parseInquiryItemsFromText = (
 
     content = content.replace(/[\s·•|,-]+$/, '').trim();
 
-    let itemType = 'Finish';
-    if (/^(?:Complete\s+SKD|SKD)\b/i.test(content)) {
-      itemType = 'SKD';
-      content = content.replace(/^(?:Complete\s+SKD|SKD)\s*[·•|:-]?\s*/i, '').trim();
-    } else if (/^Finish\b/i.test(content)) {
-      itemType = 'Finish';
-      content = content.replace(/^Finish\s*[·•|:-]?\s*/i, '').trim();
-    } else if (/^Housing\b/i.test(content)) {
-      itemType = 'Housing';
-      content = content.replace(/^Housing\s*[·•|:-]?\s*/i, '').trim();
+    let itemType: SupplyType = 'Finish';
+    const prefixTypeMatch = content.match(/^(?:Complete\s+|Full\s+)?(Chip\s*(?:&|and|_)\s*PCB|Extra\s*Item|Extra|Finish(?:ed)?|SKD|Housing(?:\s+Only)?|Strip|SMPS|Driver)\b/i);
+    if (prefixTypeMatch) {
+      itemType = normalizeSupplyType(prefixTypeMatch[1]);
+      content = stripSupplyTypePrefix(content);
     } else if (/\b(?:Housing)\b/i.test(content)) {
       itemType = 'Housing';
     } else if (/\b(?:SKD)\b/i.test(content)) {
@@ -324,9 +323,10 @@ export const parseInquiryItemsFromText = (
   if (items.length > 0) return items;
 
   if (fallbackModel && fallbackModel !== 'GENERAL') {
-    const isCustom = fallbackModel === 'Finish' || fallbackModel === 'SKD' || fallbackModel === 'Housing' || fallbackModel.toUpperCase().startsWith('CUSTOM-');
+    const parsedFallbackSupply = tryNormalizeSupplyType(fallbackModel);
+    const isCustom = Boolean(parsedFallbackSupply) || fallbackModel.toUpperCase().startsWith('CUSTOM-');
     const unitMatch = fallbackVariant?.match(/\b(\d+)\s*(Mtrs|Mtr|Meter|Meters|Kgs|Kg|Ft|Gms|Sets|Set|Kits|Kit|Boxes|Box|Rolls|Roll|Pcs|Pieces)\b/i);
-    const resolvedSupply = fallbackModel === 'Housing' ? 'Housing' : (fallbackModel === 'SKD' ? 'SKD' : 'Finish');
+    const resolvedSupply = parsedFallbackSupply || 'Finish';
     return [{
       id: `item-1`,
       isCustom,
@@ -2644,13 +2644,12 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                               <OrderItemSuggestionInput
                                                 value={editItemFullString}
                                                 autoDetectSupplyType
-                                                searchValue={editItemFullString.replace(/^(?:Finish|Finished|Housing|SKD)\s+/i, '').replace(/^\S+\s+/, '')}
+                                                searchValue={stripSupplyTypePrefix(editItemFullString)}
                                                 onChange={setEditItemFullString}
                                                 onSelectSuggestion={(value, type) => {
-                                                  const model = editItemFullString.match(/^(?:Finish|Finished|Housing|SKD)\s+(\S+)/i)?.[1];
-                                                  setEditItemFullString(`${type}${model ? ` ${model}` : ''} ${value}`);
+                                                  setEditItemFullString(`${type} ${value}`);
                                                 }}
-                                                placeholder="Finish 102 12W Round White RoseGold 3000K Philips"
+                                                placeholder="Finish 209 12W WH G.BK 3K"
                                                 className="relative w-full"
                                               />
                                             </div>
@@ -4297,26 +4296,16 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 <label className="block text-xs font-bold text-slate-800 mb-1">
                   Supply Type *
                 </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['Housing', 'SKD', 'Finish'] as const).map(st => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => setNewItemSupplyType(st)}
-                      className={`py-2 px-3 rounded-xl text-xs font-black uppercase border cursor-pointer transition-all ${
-                        newItemSupplyType === st
-                          ? st === 'Housing'
-                            ? 'bg-amber-500 text-slate-950 border-amber-600 shadow-xs'
-                            : st === 'SKD'
-                            ? 'bg-blue-600 text-white border-blue-700 shadow-xs'
-                            : 'bg-emerald-600 text-white border-emerald-700 shadow-xs'
-                          : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'
-                      }`}
-                    >
-                      {st}
-                    </button>
+                <select
+                  aria-label="New inquiry item supply type"
+                  value={newItemSupplyType}
+                  onChange={(e) => setNewItemSupplyType(normalizeSupplyType(e.target.value))}
+                  className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500 font-black uppercase tracking-wide text-slate-900 cursor-pointer"
+                >
+                  {ORDER_SUPPLY_TYPES.map(st => (
+                    <option key={st} value={st}>{st}</option>
                   ))}
-                </div>
+                </select>
               </div>
 
               <div>

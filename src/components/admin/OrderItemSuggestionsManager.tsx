@@ -1,8 +1,19 @@
 import React, { useRef, useState } from 'react';
 import { Download, RefreshCw, Upload } from 'lucide-react';
+import { ORDER_SUPPLY_TYPES, OrderSupplyType, tryNormalizeSupplyType } from '../../utils/universalOrderItemUtils';
 
-type SuggestionType = 'Finish' | 'Housing';
+type SuggestionType = OrderSupplyType;
 type ImportRow = { id?: string; supplyType: SuggestionType; value: string };
+
+const FILE_SLUG_BY_CATEGORY: Record<SuggestionType, string> = {
+  Housing: 'housing',
+  Finish: 'finish',
+  Strip: 'strip',
+  SMPS: 'smps',
+  'Chip & PCB': 'chip-pcb',
+  Driver: 'driver',
+  'Extra Item': 'extra-item'
+};
 
 const csvCell = (value: unknown) => {
   const text = String(value ?? '');
@@ -53,18 +64,18 @@ const normalized = (value: string) =>
   value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('en');
 
 export const OrderItemSuggestionsManager: React.FC = () => {
+  const [selectedCategory, setSelectedCategory] = useState<SuggestionType>('Housing');
   const [busyAction, setBusyAction] = useState('');
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(false);
-  const finishFileRef = useRef<HTMLInputElement>(null);
-  const housingFileRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const downloadCsv = async (supplyType: SuggestionType) => {
     setBusyAction(`download-${supplyType}`);
     setMessage('');
     setIsError(false);
     try {
-      const response = await fetch(`/api/crm/admin/order-item-suggestions?supplyType=${supplyType}`);
+      const response = await fetch(`/api/crm/admin/order-item-suggestions?supplyType=${encodeURIComponent(supplyType)}`);
       const data = await response.json();
       if (!response.ok || !Array.isArray(data.suggestions)) {
         throw new Error(data.error || `Could not download the ${supplyType} list.`);
@@ -77,7 +88,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `${supplyType.toLowerCase()}-order-suggestions.csv`;
+      link.download = `${FILE_SLUG_BY_CATEGORY[supplyType]}-order-suggestions.csv`;
       link.click();
       URL.revokeObjectURL(url);
       setMessage(`${supplyType} suggestions CSV downloaded.`);
@@ -105,7 +116,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
       if (!parsed.length) throw new Error('The CSV file is empty.');
       const header = parsed[0].map(value => value.trim().toLowerCase());
       if (header.join('|') !== 'id|supply_type|suggestion_text') {
-        throw new Error('Use the downloaded CSV format: id, supply_type, suggestion_text.');
+        throw new Error('Use the CSV format: id, supply_type, suggestion_text.');
       }
       if (parsed.length - 1 > 10000) throw new Error('The file can contain up to 10,000 suggestions.');
 
@@ -121,12 +132,12 @@ export const OrderItemSuggestionsManager: React.FC = () => {
         }
         const [rawId, rawType, rawValue] = values;
         const id = rawId.trim();
-        const type = rawType.trim().toLowerCase();
+        const normalizedRowType = tryNormalizeSupplyType(rawType);
         const value = rawValue.normalize('NFKC').trim().replace(/\s+/g, ' ');
         if (id && !/^\d+$/.test(id)) issues.push(`Row ${rowNumber}: ID must be a number or blank for a new suggestion.`);
         if (id && seenIds.has(id)) issues.push(`Row ${rowNumber}: ID ${id} appears more than once.`);
-        if (!['finish', 'housing'].includes(type) || type !== supplyType.toLowerCase()) {
-          issues.push(`Row ${rowNumber}: supply_type must be ${supplyType}.`);
+        if (normalizedRowType !== supplyType) {
+          issues.push(`Row ${rowNumber}: supply_type must match ${supplyType}.`);
         }
         if (value.length < 2 || value.length > 255) issues.push(`Row ${rowNumber}: suggestion text must be 2–255 characters.`);
         const key = normalized(value);
@@ -134,7 +145,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
         if (id) seenIds.add(id);
         if (key) seenValues.add(key);
         if (id && !/^\d+$/.test(id)) return;
-        if (!['finish', 'housing'].includes(type) || type !== supplyType.toLowerCase()) return;
+        if (normalizedRowType !== supplyType) return;
         if (value.length < 2 || value.length > 255 || !key) return;
         items.push({ ...(id ? { id } : {}), supplyType, value });
       });
@@ -170,36 +181,67 @@ export const OrderItemSuggestionsManager: React.FC = () => {
   };
 
   const busy = Boolean(busyAction);
-  const buttonClass = 'flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border px-3 py-3 text-center text-xs font-bold transition-colors disabled:cursor-wait disabled:opacity-60 sm:min-h-11';
+  const buttonClass = 'flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-center text-xs font-bold transition-colors disabled:cursor-wait disabled:opacity-60 cursor-pointer';
 
   return (
     <section id="order-item-suggestion-settings" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-3">
       <div>
-        <h2 className="text-base font-black text-slate-900">Order Description Suggestions</h2>
-        <p className="mt-1 text-[11px] text-slate-600">Download a category CSV, edit it in Excel, then upload it to replace that category's list.</p>
+        <h2 className="text-base font-black text-slate-900">Order Description Suggestions (7 Divisions)</h2>
+        <p className="mt-1 text-[11px] text-slate-600">Select a division CSV to download, edit in Excel, or upload to replace that division's list.</p>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <button type="button" onClick={() => void downloadCsv('Finish')} disabled={busy} className={`${buttonClass} border-blue-200 bg-blue-700 text-white hover:bg-blue-800`}>
-          {busyAction === 'download-Finish' ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4 shrink-0" />}
-          <span>Download Finish Suggestions</span>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <select
+          aria-label="Order suggestion division"
+          value={selectedCategory}
+          disabled={busy}
+          onChange={(event) => {
+            setSelectedCategory(event.target.value as SuggestionType);
+            setMessage('');
+            setIsError(false);
+          }}
+          className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-black uppercase tracking-wide text-slate-900 cursor-pointer"
+        >
+          {ORDER_SUPPLY_TYPES.map(category => (
+            <option key={category} value={category}>{category}</option>
+          ))}
+        </select>
+
+        <button
+          type="button"
+          onClick={() => void downloadCsv(selectedCategory)}
+          disabled={busy}
+          data-theme-button="primary"
+          className={`${buttonClass} border-blue-200 bg-blue-700 text-white hover:bg-blue-800`}
+        >
+          {busyAction === `download-${selectedCategory}` ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4 shrink-0" />}
+          <span>Download {selectedCategory} CSV</span>
         </button>
-        <button type="button" onClick={() => void downloadCsv('Housing')} disabled={busy} className={`${buttonClass} border-blue-200 bg-blue-700 text-white hover:bg-blue-800`}>
-          {busyAction === 'download-Housing' ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4 shrink-0" />}
-          <span>Download Housing Suggestions</span>
-        </button>
-        <button type="button" onClick={() => { setMessage(''); setIsError(false); finishFileRef.current?.click(); }} disabled={busy} className={`${buttonClass} border-amber-300 bg-amber-400 text-slate-950 hover:bg-amber-500`}>
-          {busyAction === 'upload-Finish' ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4 shrink-0" />}
-          <span>Update Finish Suggestions</span>
-        </button>
-        <button type="button" onClick={() => { setMessage(''); setIsError(false); housingFileRef.current?.click(); }} disabled={busy} className={`${buttonClass} border-amber-300 bg-amber-400 text-slate-950 hover:bg-amber-500`}>
-          {busyAction === 'upload-Housing' ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4 shrink-0" />}
-          <span>Update Housing Suggestions</span>
+
+        <button
+          type="button"
+          onClick={() => { setMessage(''); setIsError(false); fileInputRef.current?.click(); }}
+          disabled={busy}
+          data-theme-button="warning"
+          className={`${buttonClass} border-amber-300 bg-amber-400 text-slate-950 hover:bg-amber-500`}
+        >
+          {busyAction === `upload-${selectedCategory}` ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4 shrink-0" />}
+          <span>Update {selectedCategory} CSV</span>
         </button>
       </div>
 
-      <input ref={finishFileRef} type="file" accept=".csv,text/csv" className="hidden" aria-label="Choose updated Finish suggestions CSV" onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; void uploadCsv('Finish', file); }} />
-      <input ref={housingFileRef} type="file" accept=".csv,text/csv" className="hidden" aria-label="Choose updated Housing suggestions CSV" onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; void uploadCsv('Housing', file); }} />
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".csv,text/csv"
+        className="hidden"
+        aria-label={`Choose updated ${selectedCategory} suggestions CSV`}
+        onChange={event => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = '';
+          void uploadCsv(selectedCategory, file);
+        }}
+      />
 
       {message && <p role={isError ? 'alert' : 'status'} className={`text-[11px] font-semibold ${isError ? 'text-rose-700' : 'text-emerald-700'}`}>{message}</p>}
     </section>

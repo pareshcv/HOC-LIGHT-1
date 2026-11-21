@@ -1,7 +1,15 @@
 import mysql from 'mysql2/promise';
 import { createHash } from 'node:crypto';
 import { ORDER_ITEM_SUGGESTION_SEED } from './orderItemSuggestionSeed';
-import { normalizeOrderSuggestionType, normalizeOrderSuggestionValue, OrderSuggestionType } from './orderItemSuggestionUtils';
+import {
+  isEditableOrderSuggestionCategory,
+  normalizeOrderSuggestionType,
+  normalizeOrderSuggestionValue,
+  ORDER_SUGGESTION_CATEGORIES,
+  OrderSuggestionCategory,
+  OrderSuggestionType,
+  searchSuggestionCandidates
+} from './orderItemSuggestionUtils';
 import { filterDeletedCustomerRecords, filterDeletedRecords } from './customerDeletionUtils';
 import {
   cloneSnapshotForPersistence,
@@ -527,35 +535,52 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
 
-    // Import the supplied catalogues once. MySQL remains the live source of truth
-    // after this idempotent bootstrap, so later additions are never reseeded over.
-    for (const [supplyType, suggestions] of Object.entries(ORDER_ITEM_SUGGESTION_SEED) as [OrderSuggestionType, readonly string[]][]) {
-      const importKey = `order-suggestions-${supplyType.toLowerCase()}-v1`;
-      const [existingImport]: any = await connection.execute(
-        'SELECT import_key FROM hoc_order_item_suggestion_imports WHERE import_key = ? LIMIT 1',
-        [importKey]
-      );
-      if (existingImport.length) continue;
-
-      const batchSize = 200;
-      for (let offset = 0; offset < suggestions.length; offset += batchSize) {
-        const batch = suggestions.slice(offset, offset + batchSize);
-        const tuples = batch.map(() => '(?, ?, ?, \'catalogue-import\', NULL)').join(', ');
-        const values = batch.flatMap(value => [
-          supplyType,
-          value.slice(0, 255),
-          normalizeOrderSuggestionValue(value).slice(0, 255)
-        ]);
+    // One-time idempotent migration for the 7-division catalogue split
+    // (Housing, Finish, Strip, SMPS, Chip & PCB, Driver, Extra Item).
+    // Once recorded in hoc_order_item_suggestion_imports, MySQL stays the live source of truth.
+    const migrationKey = 'order-suggestions-7divisions-v2';
+    const [existingMigration]: any = await connection.execute(
+      'SELECT import_key FROM hoc_order_item_suggestion_imports WHERE import_key = ? LIMIT 1',
+      [migrationKey]
+    );
+    if (!existingMigration.length) {
+      await connection.beginTransaction();
+      try {
+        const placeholders = ORDER_SUGGESTION_CATEGORIES.map(() => '?').join(', ');
         await connection.execute(
-          `INSERT IGNORE INTO hoc_order_item_suggestions (supply_type, suggestion_value, normalized_value, source, created_by) VALUES ${tuples}`,
-          values
+          `DELETE FROM hoc_order_item_suggestions WHERE supply_type IN (${placeholders})`,
+          [...ORDER_SUGGESTION_CATEGORIES]
         );
+        let totalImported = 0;
+        const batchSize = 200;
+        for (const supplyType of ORDER_SUGGESTION_CATEGORIES) {
+          const suggestions = ORDER_ITEM_SUGGESTION_SEED[supplyType];
+          for (let offset = 0; offset < suggestions.length; offset += batchSize) {
+            const batch = suggestions.slice(offset, offset + batchSize);
+            const tuples = batch.map(() => '(?, ?, ?, \'catalogue-import\', NULL)').join(', ');
+            const values = batch.flatMap(value => [
+              supplyType,
+              value.slice(0, 255),
+              normalizeOrderSuggestionValue(value).slice(0, 255)
+            ]);
+            await connection.execute(
+              `INSERT IGNORE INTO hoc_order_item_suggestions (supply_type, suggestion_value, normalized_value, source, created_by) VALUES ${tuples}`,
+              values
+            );
+          }
+          totalImported += suggestions.length;
+        }
+        await connection.execute(
+          'INSERT IGNORE INTO hoc_order_item_suggestion_imports (import_key, imported_count) VALUES (?, ?)',
+          [migrationKey, totalImported]
+        );
+        await connection.commit();
+        suggestionListCache.clear();
+        console.log(`[Hostinger MySQL] Imported ${totalImported} order-item suggestions across ${ORDER_SUGGESTION_CATEGORIES.length} divisions.`);
+      } catch (migrationError) {
+        await connection.rollback();
+        throw migrationError;
       }
-      await connection.execute(
-        'INSERT IGNORE INTO hoc_order_item_suggestion_imports (import_key, imported_count) VALUES (?, ?)',
-        [importKey, suggestions.length]
-      );
-      console.log(`[Hostinger MySQL] Imported ${suggestions.length} ${supplyType} order-item suggestions.`);
     }
 
       connection.release();
@@ -598,10 +623,39 @@ export function getMySQLStatusInfo() {
 }
 
 const inMemorySuggestions: Record<OrderSuggestionType, Set<string>> = {
-  Finish: new Set(ORDER_ITEM_SUGGESTION_SEED.Finish),
   Housing: new Set(ORDER_ITEM_SUGGESTION_SEED.Housing),
+  Finish: new Set(ORDER_ITEM_SUGGESTION_SEED.Finish),
+  Strip: new Set(ORDER_ITEM_SUGGESTION_SEED.Strip),
+  SMPS: new Set(ORDER_ITEM_SUGGESTION_SEED.SMPS),
+  'Chip & PCB': new Set(ORDER_ITEM_SUGGESTION_SEED['Chip & PCB']),
+  Driver: new Set(ORDER_ITEM_SUGGESTION_SEED.Driver),
+  'Extra Item': new Set(ORDER_ITEM_SUGGESTION_SEED['Extra Item']),
   SKD: new Set(ORDER_ITEM_SUGGESTION_SEED.Housing)
 };
+
+const SUGGESTION_CACHE_TTL_MS = 30_000;
+const suggestionListCache = new Map<OrderSuggestionType, { loadedAt: number; values: string[] }>();
+
+async function loadSuggestionValuesForSearch(
+  currentPool: mysql.Pool,
+  supplyType: OrderSuggestionType
+): Promise<string[]> {
+  const effectiveType: OrderSuggestionCategory = supplyType === 'SKD' ? 'Housing' : supplyType;
+  const cached = suggestionListCache.get(effectiveType);
+  if (cached && Date.now() - cached.loadedAt < SUGGESTION_CACHE_TTL_MS) {
+    return cached.values;
+  }
+  const [rows]: any = await currentPool.execute(
+    `SELECT suggestion_value
+       FROM hoc_order_item_suggestions
+      WHERE supply_type = ?
+      ORDER BY id ASC`,
+    [effectiveType]
+  );
+  const values = rows.map((row: any) => String(row.suggestion_value || '')).filter(Boolean);
+  suggestionListCache.set(effectiveType, { loadedAt: Date.now(), values });
+  return values;
+}
 
 export async function searchOrderItemSuggestions(supplyTypeValue: unknown, queryValue: unknown): Promise<string[]> {
   const supplyType = normalizeOrderSuggestionType(supplyTypeValue);
@@ -611,26 +665,10 @@ export async function searchOrderItemSuggestions(supplyTypeValue: unknown, query
   const currentPool = await initMySQLPool();
   if (!currentPool) {
     const list = Array.from(inMemorySuggestions[supplyType] || []);
-    const matching = list.filter(item => normalizeOrderSuggestionValue(item).includes(query));
-    matching.sort((a, b) => {
-      const aPrefix = normalizeOrderSuggestionValue(a).startsWith(query) ? 1 : 0;
-      const bPrefix = normalizeOrderSuggestionValue(b).startsWith(query) ? 1 : 0;
-      if (aPrefix !== bPrefix) return bPrefix - aPrefix;
-      return a.localeCompare(b);
-    });
-    return matching.slice(0, 12);
+    return searchSuggestionCandidates(list, queryValue, 25);
   }
-  const likeQuery = `%${query.replace(/[\\%_]/g, '\\$&')}%`;
-  const prefixQuery = `${query.replace(/[\\%_]/g, '\\$&')}%`;
-  const [rows]: any = await currentPool.execute(
-    `SELECT suggestion_value
-       FROM hoc_order_item_suggestions
-      WHERE supply_type = ? AND normalized_value LIKE ?
-      ORDER BY (normalized_value LIKE ?) DESC, suggestion_value ASC
-      LIMIT 12`,
-    [supplyType, likeQuery, prefixQuery]
-  );
-  return rows.map((row: any) => String(row.suggestion_value || '')).filter(Boolean);
+  const candidates = await loadSuggestionValuesForSearch(currentPool, supplyType);
+  return searchSuggestionCandidates(candidates, queryValue, 25);
 }
 
 export async function listOrderItemSuggestions(supplyTypeValue: unknown): Promise<Array<{ id: string; supplyType: OrderSuggestionType; value: string }>> {
@@ -658,8 +696,8 @@ export async function replaceOrderItemSuggestions(
   createdBy = ''
 ): Promise<{ total: number; created: number; updated: number; removed: number }> {
   const supplyType = normalizeOrderSuggestionType(supplyTypeValue);
-  if (!supplyType || (supplyType !== 'Finish' && supplyType !== 'Housing')) {
-    throw new Error('Only Finish and Housing suggestion lists can be replaced.');
+  if (!supplyType || !isEditableOrderSuggestionCategory(supplyType)) {
+    throw new Error(`Choose a valid suggestion division (${ORDER_SUGGESTION_CATEGORIES.join(', ')}).`);
   }
   if (!Array.isArray(entries) || entries.length > 10000) throw new Error('Import must contain at most 10,000 rows.');
 
@@ -730,6 +768,7 @@ export async function replaceOrderItemSuggestions(
     }
     await connection.commit();
     inMemorySuggestions[supplyType] = new Set(Array.from(normalizedEntries.values(), item => item.value));
+    suggestionListCache.delete(supplyType);
     return { total: normalizedEntries.size, created, updated, removed };
   } catch (error) {
     await connection.rollback();
@@ -773,6 +812,9 @@ export async function saveOrderItemSuggestions(
     `INSERT IGNORE INTO hoc_order_item_suggestions (supply_type, suggestion_value, normalized_value, source, created_by) VALUES ${tuples}`,
     values
   );
+  for (const row of rows) {
+    suggestionListCache.delete(row.supplyType);
+  }
   return { created: Number(result?.affectedRows || 0), accepted: rows.length };
 }
 

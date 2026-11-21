@@ -29,9 +29,11 @@ import {
   formatUniversalItemLine,
   normalizeSupplyType,
   normalizeShortUnit,
+  ORDER_SUPPLY_TYPES,
   SUPPLY_TYPES,
   DEFAULT_UNITS,
   SupplyType,
+  tryNormalizeSupplyType,
   sanitizeIntegerQuantityInput,
   blockNonIntegerQuantityKeys
 } from '../utils/universalOrderItemUtils';
@@ -259,7 +261,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
     setOrderRows(prev => prev.map(row => {
       if (row.id !== id) return row;
       if (field === 'supplyType') {
-        const supplyType: SupplyType | '' = value === 'Finish' || value === 'Housing' ? value : '';
+        const parsedType = tryNormalizeSupplyType(value);
+        const supplyType: SupplyType | '' = parsedType && (ORDER_SUPPLY_TYPES as readonly string[]).includes(parsedType) ? parsedType : '';
         // Descriptions and autocomplete entries are specific to the chosen supply type.
         return { ...row, supplyType, description: row.supplyType === supplyType ? row.description : '' };
       }
@@ -398,8 +401,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
       setErrorMessage('Please enter at least one order line with item name or specification details.');
       return false;
     }
-    if (validRows.some(row => row.supplyType !== 'Finish' && row.supplyType !== 'Housing')) {
-      setErrorMessage('Please choose Finish or Housing for each item.');
+    if (validRows.some(row => !row.supplyType || !(ORDER_SUPPLY_TYPES as readonly string[]).includes(row.supplyType))) {
+      setErrorMessage('Please choose a Supply Type for each item.');
       return false;
     }
 
@@ -1105,7 +1108,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                 {/* Table Header */}
                 <div className="hidden sm:flex items-center gap-1.5 px-2 text-[10px] font-bold text-slate-500 uppercase tracking-wide">
                   <div className="w-8 shrink-0 text-center">#</div>
-                  <div className="w-28 shrink-0">Supply Type</div>
+                  <div className="w-32 shrink-0">Supply Type</div>
                   <div className="flex-1 min-w-0 whitespace-nowrap">Item Name / Technical Specification</div>
                   <div className="w-16 shrink-0 text-center">Qty</div>
                   <div className="w-[4.75rem] shrink-0 text-center">Unit</div>
@@ -1129,21 +1132,24 @@ export const CustomOrderFloatingModal: React.FC = () => {
                           </span>
                         </div>
 
-                        <div className="w-full min-w-0 sm:w-28 sm:shrink-0">
+                        <div className="w-full min-w-0 sm:w-32 sm:shrink-0">
                           <select
                             value={row.supplyType || ''}
                             onChange={(e) => handleRowChange(row.id, 'supplyType', e.target.value)}
-                            className={`order-line-control w-full pl-3 pr-7 py-1.5 rounded-xl text-xs uppercase tracking-wider border cursor-pointer transition-colors ${
+                            className={`order-line-control w-full pl-2.5 pr-6 py-1.5 rounded-xl text-xs uppercase tracking-wide border cursor-pointer transition-colors ${
                               row.supplyType === 'Housing'
                                 ? 'bg-amber-50 text-amber-950 border-amber-300 font-black focus:ring-1 focus:ring-amber-500'
                                 : row.supplyType === 'Finish'
                                 ? 'bg-emerald-50 text-emerald-950 border-emerald-300 font-black focus:ring-1 focus:ring-amber-500'
+                                : row.supplyType
+                                ? 'bg-sky-50 text-sky-950 border-sky-300 font-black focus:ring-1 focus:ring-amber-500'
                                 : 'bg-white text-slate-600 border-slate-300 font-semibold focus:ring-1 focus:ring-amber-500'
                             }`}
                           >
                             <option value="">Select</option>
-                            <option value="Finish">Finish</option>
-                            <option value="Housing">Housing</option>
+                            {ORDER_SUPPLY_TYPES.map(option => (
+                              <option key={option} value={option}>{option}</option>
+                            ))}
                           </select>
                         </div>
 

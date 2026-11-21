@@ -4,7 +4,9 @@ import { EnquiryRecord, OrderItem } from '../types';
 import {
   getCleanOrderInstructions,
   SupplyType,
+  ORDER_SUPPLY_TYPES,
   normalizeSupplyType,
+  tryNormalizeSupplyType,
   normalizeShortUnit,
   getOrderUnitOptions,
   sanitizeIntegerQuantityInput,
@@ -72,16 +74,17 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
     if (sourceItems && sourceItems.length > 0) {
       return sourceItems.map((it: any) => {
         let resolvedSupply: SupplyType = 'Finish';
-        const rawSupply = it.supplyType || it.supply_type || it.supplyPrefix || 
+        const rawSupply =
+          tryNormalizeSupplyType(it.supplyType) ||
+          tryNormalizeSupplyType(it.supply_type) ||
+          tryNormalizeSupplyType(it.supplyPrefix) ||
           (it.supplyMode === 'skd' ? 'SKD' : it.supplyMode === 'housing' ? 'Housing' : (it.supplyMode === 'finished' || it.supplyMode === 'finish' ? 'Finish' : undefined)) ||
-          it.itemType;
-        
+          tryNormalizeSupplyType(it.itemType);
+
         if (rawSupply) {
-          resolvedSupply = normalizeSupplyType(rawSupply);
-        } else if (it.modelNumber === 'Housing') {
-          resolvedSupply = 'Housing';
-        } else if (it.modelNumber === 'SKD') {
-          resolvedSupply = 'SKD';
+          resolvedSupply = rawSupply;
+        } else if (tryNormalizeSupplyType(it.modelNumber)) {
+          resolvedSupply = tryNormalizeSupplyType(it.modelNumber)!;
         } else {
           const textToCheck = [it.variant, it.description, it.productName, it.name, it.modelNumber, enquiry.selectedVariant, enquiry.message].filter(Boolean).join(' ');
           if (/\b(?:Housing)\b/i.test(textToCheck)) {
@@ -202,7 +205,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
     try {
       const payload = {
         items: items.map(it => {
-          const supply = it.supplyType || (it.modelNumber === 'Housing' ? 'Housing' : (it.modelNumber === 'SKD' ? 'SKD' : 'Finish'));
+          const supply = tryNormalizeSupplyType(it.supplyType) || tryNormalizeSupplyType(it.itemType) || tryNormalizeSupplyType(it.modelNumber) || 'Finish';
           const parsedQty = parseInt(String(it.quantity ?? ''), 10);
           return {
             ...it,
@@ -341,34 +344,23 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
                       <span className="px-2 py-0.5 bg-gray-200 text-gray-700 text-xs font-bold rounded">
                         Item #{idx + 1}
                       </span>
-                      {/* Supply Type Selector: Housing / SKD / Finish */}
-                      <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
-                        {(['Housing', 'SKD', 'Finish'] as const).map(sType => {
-                          const isSel = (item.supplyType || 'Housing') === sType;
-                          return (
-                            <button
-                              key={sType}
-                              type="button"
-                              disabled={item.isRejected}
-                              onClick={() => {
-                                handleUpdateItem(idx, 'supplyType', sType);
-                                handleUpdateItem(idx, 'itemType', sType);
-                              }}
-                              className={`px-2 py-0.5 rounded text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer ${
-                                isSel
-                                  ? sType === 'Housing'
-                                    ? 'bg-amber-500 text-slate-950 shadow-xs'
-                                    : sType === 'SKD'
-                                    ? 'bg-blue-600 text-white shadow-xs'
-                                    : 'bg-emerald-600 text-white shadow-xs'
-                                  : 'text-slate-600 hover:text-slate-900'
-                              }`}
-                            >
-                              {sType}
-                            </button>
-                          );
-                        })}
-                      </div>
+                      {/* Supply Type Selector across all 7 divisions */}
+                      <select
+                        aria-label={`Item ${idx + 1} supply type`}
+                        disabled={item.isRejected}
+                        value={normalizeSupplyType(item.supplyType || item.itemType || 'Finish')}
+                        onChange={(e) => {
+                          const selectedType = normalizeSupplyType(e.target.value);
+                          handleUpdateItem(idx, 'supplyType', selectedType);
+                          handleUpdateItem(idx, 'itemType', selectedType);
+                        }}
+                        className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-[11px] font-black uppercase tracking-wide text-slate-900 focus:ring-1 focus:ring-emerald-500 cursor-pointer disabled:opacity-60"
+                      >
+                        {ORDER_SUPPLY_TYPES.map(sType => (
+                          <option key={sType} value={sType}>{sType}</option>
+                        ))}
+                        {item.supplyType === 'SKD' && <option value="SKD" disabled>SKD (existing line)</option>}
+                      </select>
                       {item.quotedPrice && (
                         <span className="px-2 py-0.5 bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-mono font-bold rounded">
                           Quoted Ref: ₹{item.quotedPrice}

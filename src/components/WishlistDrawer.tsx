@@ -353,23 +353,16 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({ onOpenProduct })
 
   const getSupplyBadge = (prefix?: string, mode?: string, fullItem?: any) => {
     const supplyType = normalizeSupplyType(fullItem?.supplyType || fullItem?.supply_type || prefix || (mode === 'skd' ? 'SKD' : mode === 'housing' ? 'Housing' : (mode === 'finished' || mode === 'finish' ? 'Finish' : undefined)) || fullItem?.itemType || 'Finish');
-    if (supplyType === 'SKD') {
-      return (
-        <span className="px-2 py-0.5 bg-blue-50 text-blue-800 border border-blue-200 font-bold text-[10px] rounded-md uppercase tracking-wider">
-          SKD
-        </span>
-      );
-    }
-    if (supplyType === 'Housing') {
-      return (
-        <span className="px-2 py-0.5 bg-amber-50 text-amber-900 border border-amber-300 font-bold text-[10px] rounded-md uppercase tracking-wider">
-          Housing
-        </span>
-      );
-    }
+    const styleClass = supplyType === 'SKD'
+      ? 'bg-blue-50 text-blue-800 border-blue-200'
+      : supplyType === 'Housing'
+      ? 'bg-amber-50 text-amber-900 border-amber-300'
+      : supplyType === 'Finish'
+      ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
+      : 'bg-sky-50 text-sky-900 border-sky-300';
     return (
-      <span className="px-2 py-0.5 bg-emerald-50 text-emerald-900 border border-emerald-300 font-bold text-[10px] rounded-md uppercase tracking-wider">
-        Finish
+      <span className={`px-2 py-0.5 ${styleClass} border font-bold text-[10px] rounded-md uppercase tracking-wider`}>
+        {supplyType}
       </span>
     );
   };

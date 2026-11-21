@@ -14,7 +14,7 @@ import { addDeletedRecordIds, filterDeletedRecords } from '../server/customerDel
 import { cloneSnapshotForPersistence, mergeRelationalRecords, mergeRelationalSettings } from '../server/persistenceUtils';
 import { collectDeletedOrderIdsFromAuditLogs } from '../server/mysqlAdapter';
 import { ORDER_ITEM_SUGGESTION_SEED } from '../server/orderItemSuggestionSeed';
-import { normalizeOrderSuggestionType, normalizeOrderSuggestionValue } from '../server/orderItemSuggestionUtils';
+import { normalizeOrderSuggestionType, normalizeOrderSuggestionValue, searchSuggestionCandidates } from '../server/orderItemSuggestionUtils';
 import { formatUniversalItemLine, getAlternatingOrderCardClass, isOrderCancelled } from '../src/utils/universalOrderItemUtils';
 import { getOrderStatusDistribution, getOrderStatusPresentation } from '../src/utils/crmOrderStatusUtils';
 import { isPreviousDeploymentMarker, resolveHostingerDeploymentId, resolveHostingerPersistentUploadsDir } from '../server/uploadStorageUtils';
@@ -954,17 +954,23 @@ const tests: Test[] = [
     }
   },
   {
-    name: 'suggestions normalize supply type and values',
+    name: 'suggestions normalize all 7 supply types and values',
     run: () => {
       assert.equal(normalizeOrderSuggestionType('Finished'), 'Finish');
       assert.equal(normalizeOrderSuggestionType('skd'), 'SKD');
       assert.equal(normalizeOrderSuggestionType('HOUSING'), 'Housing');
+      assert.equal(normalizeOrderSuggestionType('STRIP'), 'Strip');
+      assert.equal(normalizeOrderSuggestionType('smps'), 'SMPS');
+      assert.equal(normalizeOrderSuggestionType('CHIP_PCB'), 'Chip & PCB');
+      assert.equal(normalizeOrderSuggestionType('chip and pcb'), 'Chip & PCB');
+      assert.equal(normalizeOrderSuggestionType('DRIVER'), 'Driver');
+      assert.equal(normalizeOrderSuggestionType('EXTRA'), 'Extra Item');
       assert.equal(normalizeOrderSuggestionType('unknown'), null);
       assert.equal(normalizeOrderSuggestionValue('  101   8W RD WH 3K  '), '101 8w rd wh 3k');
     }
   },
   {
-    name: 'suggestion catalogues contain non-empty, unique normalized entries',
+    name: 'suggestion catalogues across all 7 divisions contain non-empty, unique entries and support out-of-order search',
     run: () => {
       for (const [type, entries] of Object.entries(ORDER_ITEM_SUGGESTION_SEED)) {
         assert(entries.length > 0, `${type} must contain suggestions`);
@@ -972,8 +978,22 @@ const tests: Test[] = [
         assert(values.every(Boolean), `${type} cannot contain blank suggestions`);
         assert.equal(new Set(values).size, values.length, `${type} entries must be unique`);
       }
-      assert.equal(ORDER_ITEM_SUGGESTION_SEED.Finish.length, 1589);
-      assert.equal(ORDER_ITEM_SUGGESTION_SEED.Housing.length, 488);
+      assert.equal(ORDER_ITEM_SUGGESTION_SEED.Housing.length, 251);
+      assert.equal(ORDER_ITEM_SUGGESTION_SEED.Finish.length, 1526);
+      assert.equal(ORDER_ITEM_SUGGESTION_SEED.Strip.length, 50);
+      assert.equal(ORDER_ITEM_SUGGESTION_SEED.SMPS.length, 17);
+      assert.equal(ORDER_ITEM_SUGGESTION_SEED['Chip & PCB'].length, 172);
+      assert.equal(ORDER_ITEM_SUGGESTION_SEED.Driver.length, 44);
+      assert.equal(ORDER_ITEM_SUGGESTION_SEED['Extra Item'].length, 38);
+
+      const housingMatches = searchSuggestionCandidates(ORDER_ITEM_SUGGESTION_SEED.Housing, '209 bk');
+      assert(housingMatches.some(m => m.includes('209') && m.includes('BK')), 'skipping wattage still finds 209 BK housing');
+
+      const tunableMatches = searchSuggestionCandidates(ORDER_ITEM_SUGGESTION_SEED.Finish, '209 12w tunable');
+      assert(tunableMatches.some(m => m === '209 12W BK G.BK D&T PRM'), 'tunable alias finds D&T PRM variants');
+
+      const reversedOrder = searchSuggestionCandidates(ORDER_ITEM_SUGGESTION_SEED.Finish, '3in1 12w 209');
+      assert(reversedOrder.some(m => m.startsWith('209 12W') && m.endsWith('3in1')), 'out-of-order tokens find matching Finish variants');
     }
   },
   {
@@ -982,7 +1002,7 @@ const tests: Test[] = [
       productName: '503 20W BK 4K LPF', description: '503 20W BK 4K LPF',
       variant: 'Finish · 503 20W BK 4K LPF', modelNumber: 'HOC-DIRECT',
       supplyType: 'Finish', quantity: 50, unit: 'PCS'
-    }), 'Finish 503 20W BK 4K LPF 50PCS')
+    }), 'Finish 503 20W BK 4K LPF 50Pcs')
   },
   {
     name: 'both cancelled spellings and approved cancellation flags are terminal',
