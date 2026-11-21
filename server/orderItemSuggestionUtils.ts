@@ -377,14 +377,93 @@ function hasRepeatedBlackVariant(queryTokens: string[], candidate: string): bool
     (candidateTokens.includes('gbk') || candidateTokens.includes('mbk'));
 }
 
-function findExactColorTemperatureAnchor(queryTokens: string[], candidates: readonly string[]): string | null {
+function findExactColorTemperatureAnchor(
+  query: string,
+  queryTokens: string[],
+  modelAnchor: string | null,
+  wattageAnchor: string | null,
+  candidates: readonly string[]
+): string | null {
   const catalogTemperatures = new Set(candidates.flatMap(value =>
     candidateCanonicalTokens(value).filter(token => /^(?:3k|4k|5k|6k)$/.test(token))
   ));
   const requestedTemperatures = new Set(queryTokens
     .map(canonicalSuggestionToken)
     .filter(token => /^(?:3k|4k|5k|6k)$/.test(token) && catalogTemperatures.has(token)));
+
+  // Also recognize a temperature inside joined input such as 20912wbkbk4k.
+  let compact = compactForSuggestionMatch(query);
+  if (modelAnchor) compact = compact.replace(modelAnchor, '');
+  if (wattageAnchor) compact = compact.replace(new RegExp(wattageAnchor + 'w?'), '');
+  for (const temperature of catalogTemperatures) {
+    if (compact.includes(temperature)) requestedTemperatures.add(temperature);
+  }
   return requestedTemperatures.size === 1 ? Array.from(requestedTemperatures)[0] : null;
+}
+
+function tokenizeCompactRemainder(value: string, candidates: readonly string[]): string[] | null {
+  const compact = compactForSuggestionMatch(value);
+  if (!compact) return [];
+
+  const vocabulary = new Set<string>();
+  for (const alias of TOKEN_ALIAS_MAP.keys()) {
+    const token = compactForSuggestionMatch(alias);
+    if (token.length >= 2) vocabulary.add(token);
+  }
+  for (const candidate of candidates) {
+    for (const token of candidateTokens(candidate)) {
+      const compactToken = compactForSuggestionMatch(token);
+      if (compactToken.length >= 2) vocabulary.add(compactToken);
+      const canonical = canonicalSuggestionToken(token);
+      if (canonical.length >= 2) vocabulary.add(canonical);
+    }
+  }
+
+  const words = Array.from(vocabulary).sort((a, b) => b.length - a.length || a.localeCompare(b));
+  const memo = new Map<number, string[] | null>();
+  const splitAt = (index: number): string[] | null => {
+    if (index === compact.length) return [];
+    if (memo.has(index)) return memo.get(index) || null;
+    for (const word of words) {
+      if (!compact.startsWith(word, index)) continue;
+      const rest = splitAt(index + word.length);
+      if (rest) {
+        const result = [word, ...rest];
+        memo.set(index, result);
+        return result;
+      }
+    }
+    memo.set(index, null);
+    return null;
+  };
+  return splitAt(0);
+}
+
+function buildCompactQueryTokens(
+  query: string,
+  modelAnchor: string | null,
+  wattageAnchor: string | null,
+  colorTemperatureAnchor: string | null,
+  candidates: readonly string[]
+): string[] | null {
+  let compact = compactForSuggestionMatch(query);
+  const anchors: string[] = [];
+  if (modelAnchor && compact.includes(modelAnchor)) {
+    compact = compact.replace(modelAnchor, '');
+    anchors.push(modelAnchor);
+  }
+  if (wattageAnchor) {
+    const wattToken = `${wattageAnchor}w`;
+    const before = compact;
+    compact = compact.replace(wattToken, '').replace(wattageAnchor, '');
+    if (compact !== before) anchors.push(wattToken);
+  }
+  if (colorTemperatureAnchor && compact.includes(colorTemperatureAnchor)) {
+    compact = compact.replace(colorTemperatureAnchor, '');
+    anchors.push(colorTemperatureAnchor);
+  }
+  const remainder = tokenizeCompactRemainder(compact, candidates);
+  return remainder ? [...anchors, ...remainder] : null;
 }
 
 function findExactModelAnchor(query: string, queryTokens: string[], candidates: readonly string[]): string | null {
@@ -444,13 +523,19 @@ export function searchSuggestionCandidates(
   const queryTokens = processedQuery.split(/\s+/).map(token => token.trim()).filter(Boolean);
   const modelAnchor = findExactModelAnchor(processedQuery, queryTokens, candidates);
   const wattageAnchor = findExactWattageAnchor(processedQuery, queryTokens, modelAnchor, candidates);
-  const colorTemperatureAnchor = findExactColorTemperatureAnchor(queryTokens, candidates);
+  const colorTemperatureAnchor = findExactColorTemperatureAnchor(
+    processedQuery, queryTokens, modelAnchor, wattageAnchor, candidates
+  );
+  const compactQueryTokens = buildCompactQueryTokens(
+    processedQuery, modelAnchor, wattageAnchor, colorTemperatureAnchor, candidates
+  );
+  const matchingQueryTokens = compactQueryTokens || queryTokens;
   const anchoredCandidates = candidates.filter(value => {
     if (modelAnchor && candidateModelId(value) !== modelAnchor) return false;
     if (wattageAnchor && !candidateWattages(value).has(wattageAnchor)) return false;
     if (colorTemperatureAnchor &&
         !candidateCanonicalTokens(value).includes(colorTemperatureAnchor)) return false;
-    if (!hasRepeatedBlackVariant(queryTokens, value)) return false;
+    if (!hasRepeatedBlackVariant(matchingQueryTokens, value)) return false;
     return true;
   });
   const scored: Array<{ value: string; score: number; coverage: number; exact: number; editCost: number }> = [];
@@ -459,9 +544,9 @@ export function searchSuggestionCandidates(
     const value = String(candidateValue || '').trim();
     if (!value) continue;
     const words = candidateTokens(value);
-    const assignment = bestDistinctTokenAssignment(queryTokens, words);
+    const assignment = bestDistinctTokenAssignment(matchingQueryTokens, words);
     const compact = compactUnorderedMatch(processedQuery, words);
-    const queryCount = Math.max(1, queryTokens.length);
+    const queryCount = Math.max(1, matchingQueryTokens.length);
     const tokenCoverage = assignment.matched / queryCount;
     const compactCoverage = compact.matched / Math.max(1, words.filter(word => canonicalSuggestionToken(word).length >= 2).length);
     const exactNormalized = compactForSuggestionMatch(processedQuery) === compactForSuggestionMatch(value);
@@ -472,7 +557,8 @@ export function searchSuggestionCandidates(
     // With separated words, every typed token must map to a distinct catalog
     // token. This prevents BK BK from falling through to BK CP / BK WH simply
     // because the first BK matched. Joined input still uses compact matching.
-    const allSeparatedTokensMatched = queryTokens.length <= 1 || assignment.matched === queryTokens.length;
+    const canRequireEveryToken = Boolean(compactQueryTokens) || queryTokens.length > 1;
+    const allSeparatedTokensMatched = !canRequireEveryToken || assignment.matched === matchingQueryTokens.length;
     if (allSeparatedTokensMatched &&
         coverage >= 0.34 &&
         (assignment.matched > 0 || compact.matched > 0)) {
