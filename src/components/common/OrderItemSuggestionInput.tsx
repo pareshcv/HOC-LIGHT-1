@@ -191,7 +191,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
             ? data.suggestions.map((item: unknown) => ({ value: String(item), supplyType: type }))
             : [];
         }));
-        if (!controller.signal.aborted) setSuggestions(results.flat().slice(0, 10));
+        if (!controller.signal.aborted) setSuggestions(results.flat());
       } catch (error: any) {
         if (error?.name !== 'AbortError') setSuggestions([]);
       }
