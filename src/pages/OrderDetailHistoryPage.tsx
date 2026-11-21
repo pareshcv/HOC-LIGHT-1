@@ -305,9 +305,13 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
   // Calculate items summary (Active non-rejected items only)
   const activeItems = (order.items || []).filter(it => !it.isRejected && it.status !== 'rejected' && !(it as any).rejected);
-  const orderSupplyTypes: string[] = Array.from(new Set(activeItems.map(item => parseToUniversalItem(item).supplyType).filter(Boolean)));
+  const orderSupplyTypes: string[] = Array.from(new Set(activeItems
+    .map(item => parseToUniversalItem(item).supplyType)
+    .filter(Boolean)
+    .map(supplyType => supplyType === 'SKD' ? 'Strip' : supplyType)));
   if (!orderSupplyTypes.length) {
-    orderSupplyTypes.push(tryNormalizeSupplyType(order.orderType) || (order.orderType === 'SKD' ? 'SKD' : 'Finish'));
+    const fallbackSupplyType = tryNormalizeSupplyType(order.orderType) || (order.orderType === 'SKD' ? 'SKD' : 'Finish');
+    orderSupplyTypes.push(fallbackSupplyType === 'SKD' ? 'Strip' : fallbackSupplyType);
   }
 
   // Determine if SKD / Housing or Finished
