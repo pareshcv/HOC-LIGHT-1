@@ -102,7 +102,7 @@ export const UniversalOrderFilterBar: React.FC<UniversalOrderFilterBarProps> = (
 
         {/* Due Days Dropdown */}
         {showDueDays && onDueDaysChange && (
-          <div data-theme-dropdown-shell="true" className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs shrink-0">
+          <div data-theme-dropdown-shell="true" data-theme-due-days-filter="true" className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs shrink-0">
             <Clock className="w-3.5 h-3.5 text-slate-500 shrink-0 hidden sm:inline" />
             <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap hidden md:inline">Due:</span>
             <select
