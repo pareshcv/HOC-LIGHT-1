@@ -665,10 +665,10 @@ export async function searchOrderItemSuggestions(supplyTypeValue: unknown, query
   const currentPool = await initMySQLPool();
   if (!currentPool) {
     const list = Array.from(inMemorySuggestions[supplyType] || []);
-    return searchSuggestionCandidates(list, queryValue, 25);
+    return searchSuggestionCandidates(list, queryValue);
   }
   const candidates = await loadSuggestionValuesForSearch(currentPool, supplyType);
-  return searchSuggestionCandidates(candidates, queryValue, 25);
+  return searchSuggestionCandidates(candidates, queryValue);
 }
 
 export async function listOrderItemSuggestions(supplyTypeValue: unknown): Promise<Array<{ id: string; supplyType: OrderSuggestionType; value: string }>> {
