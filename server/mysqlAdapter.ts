@@ -583,6 +583,25 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
       }
     }
 
+    // One-time user-requested cleanup of the oversized legacy suggestion catalogue.
+    // The original seed-import marker remains intact, so empty lists stay empty until a fresh CSV is uploaded.
+    const legacySuggestionResetKey = 'order-suggestions-reset-before-csv-v1';
+    const [existingReset]: any = await connection.execute(
+      'SELECT import_key FROM hoc_order_item_suggestion_imports WHERE import_key = ? LIMIT 1',
+      [legacySuggestionResetKey]
+    );
+    if (!existingReset.length) {
+      await connection.query('TRUNCATE TABLE hoc_order_item_suggestions');
+      await connection.execute(
+        'INSERT IGNORE INTO hoc_order_item_suggestion_imports (import_key, imported_count) VALUES (?, 0)',
+        [legacySuggestionResetKey]
+      );
+      for (const supplyType of ORDER_SUGGESTION_CATEGORIES) inMemorySuggestions[supplyType].clear();
+      inMemorySuggestions.SKD.clear();
+      suggestionListCache.clear();
+      console.log('[Hostinger MySQL] Cleared legacy order-item suggestions and restarted suggestion IDs.');
+    }
+
       connection.release();
       pool = tempPool;
       lastErrorMsg = null;
@@ -623,14 +642,14 @@ export function getMySQLStatusInfo() {
 }
 
 const inMemorySuggestions: Record<OrderSuggestionType, Set<string>> = {
-  Housing: new Set(ORDER_ITEM_SUGGESTION_SEED.Housing),
-  Finish: new Set(ORDER_ITEM_SUGGESTION_SEED.Finish),
-  Strip: new Set(ORDER_ITEM_SUGGESTION_SEED.Strip),
-  SMPS: new Set(ORDER_ITEM_SUGGESTION_SEED.SMPS),
-  'Chip & PCB': new Set(ORDER_ITEM_SUGGESTION_SEED['Chip & PCB']),
-  Driver: new Set(ORDER_ITEM_SUGGESTION_SEED.Driver),
-  'Extra Item': new Set(ORDER_ITEM_SUGGESTION_SEED['Extra Item']),
-  SKD: new Set(ORDER_ITEM_SUGGESTION_SEED.Housing)
+  Housing: new Set(),
+  Finish: new Set(),
+  Strip: new Set(),
+  SMPS: new Set(),
+  'Chip & PCB': new Set(),
+  Driver: new Set(),
+  'Extra Item': new Set(),
+  SKD: new Set()
 };
 
 const SUGGESTION_CACHE_TTL_MS = 30_000;
@@ -776,6 +795,26 @@ export async function replaceOrderItemSuggestions(
   } finally {
     connection.release();
   }
+}
+
+/** Permanently clear all seven editable suggestion divisions and restart generated IDs. */
+export async function clearAllOrderItemSuggestions(): Promise<{ removed: number }> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool) throw new Error('MySQL is unavailable.');
+  const [countRows]: any = await currentPool.execute(
+    'SELECT COUNT(*) AS total FROM hoc_order_item_suggestions'
+  );
+  const removed = Number(countRows?.[0]?.total || 0);
+
+  // TRUNCATE clears the suggestion-only table and resets its AUTO_INCREMENT counter.
+  await currentPool.execute('TRUNCATE TABLE hoc_order_item_suggestions');
+
+  for (const supplyType of ORDER_SUGGESTION_CATEGORIES) {
+    inMemorySuggestions[supplyType].clear();
+  }
+  inMemorySuggestions.SKD.clear();
+  suggestionListCache.clear();
+  return { removed };
 }
 
 export async function saveOrderItemSuggestions(
