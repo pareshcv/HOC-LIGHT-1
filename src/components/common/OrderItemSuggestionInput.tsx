@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus } from 'lucide-react';
-import { ORDER_SUPPLY_TYPES, SupplyType, tryNormalizeSupplyType } from '../../utils/universalOrderItemUtils';
+import { ORDER_SUPPLY_TYPES, SupplyType, resolveOrderItemSuggestionInput, tryNormalizeSupplyType } from '../../utils/universalOrderItemUtils';
 
 type SuggestionType = SupplyType;
 
@@ -64,12 +64,9 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const prefixMatch = value.trim().match(/^(chip\s*(?:&|and|_)\s*pcb|extra\s*item|finish(?:ed)?|housing|skd|strip|smps|driver)\s*[·•|:-]\s*/i)
-    || value.trim().match(/^(chip\s*(?:&|and|_)\s*pcb|extra\s*item|finish(?:ed)?|housing|skd)\b/i);
-  const resolvedType = normalizeType(supplyType) || normalizeType(prefixMatch?.[1]);
-  const query = (searchValue ?? (prefixMatch
-    ? value.trim().slice(prefixMatch[0].length).replace(/^[\s·•|:,-]+/, '')
-    : value)).trim();
+  const resolvedInput = resolveOrderItemSuggestionInput(value, supplyType);
+  const resolvedType = normalizeType(supplyType) || normalizeType(resolvedInput.prefixType);
+  const query = (searchValue ?? resolvedInput.query).trim();
   const typesToSearch: SuggestionType[] = resolvedType
     ? [resolvedType]
     : autoDetectSupplyType ? [...ORDER_SUPPLY_TYPES] : [];

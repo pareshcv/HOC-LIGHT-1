@@ -13,6 +13,36 @@ export type SupplyType = OrderSupplyType | 'SKD';
 
 export const SUPPLY_TYPES: SupplyType[] = [...ORDER_SUPPLY_TYPES, 'SKD'];
 
+export type OrderItemSuggestionInputResolution = {
+  prefixType: string | null;
+  query: string;
+};
+
+/**
+ * Removes only an explicitly delimited supply-type prefix, and only when it
+ * agrees with the selected supply type. Plain "Finish ..." text can be a real
+ * description in another category such as Driver.
+ */
+export function resolveOrderItemSuggestionInput(
+  value: unknown,
+  explicitSupplyType?: unknown
+): OrderItemSuggestionInputResolution {
+  const normalized = String(value ?? '').trim();
+  const match = normalized.match(/^(chip\s*(?:&|and|_)\s*pcb|extra\s*item|finish(?:ed)?|housing|skd|strip|smps|driver)\s*[·•|:-]\s*/i);
+  if (!match) return { prefixType: null, query: normalized };
+
+  const prefixType = match[1];
+  const explicitType = tryNormalizeSupplyType(explicitSupplyType);
+  const parsedPrefixType = tryNormalizeSupplyType(prefixType);
+  const mayStripPrefix = !explicitType || explicitType === parsedPrefixType;
+  return {
+    prefixType,
+    query: mayStripPrefix
+      ? normalized.slice(match[0].length).replace(/^[\s·•|:,-]+/, '')
+      : normalized
+  };
+}
+
 export const DEFAULT_UNITS = [
   'Pcs',
   'Mtr',
@@ -202,7 +232,7 @@ function cleanAttr(val?: string, stripWord?: string): string | undefined {
     str = str.split(/[\/,]/)[0].trim();
   }
   if (stripWord) {
-    str = str.replace(new RegExp(`\\b${stripWord}\\b`, 'gi'), '').trim();
+    str = str.replace(new RegExp(`\b${stripWord}\b`, 'gi'), '').trim();
   }
   // Strip Housing notices
   str = str.replace(/Housing Only\s*\(Without LED\/Driver\)/gi, '')
@@ -334,7 +364,7 @@ export function parseToUniversalItem(item: any): UniversalOrderItem {
     const shapesList = ['Square', 'Round', 'Rectangle', 'Panel', 'Linear', 'Cylinder'];
     if (!parsedShape) {
       for (const s of shapesList) {
-        if (new RegExp(`\\b${s}\\b`, 'i').test(rawText)) {
+        if (new RegExp(`\b${s}\b`, 'i').test(rawText)) {
           parsedShape = s;
           break;
         }
@@ -344,7 +374,7 @@ export function parseToUniversalItem(item: any): UniversalOrderItem {
     const driversList = ['HPF', 'LPF', 'Philips', 'BAG', 'Osram', 'Non-Isolated', 'Isolated'];
     if (!parsedDriver) {
       for (const d of driversList) {
-        if (new RegExp(`\\b${d}\\b`, 'i').test(rawText)) {
+        if (new RegExp(`\b${d}\b`, 'i').test(rawText)) {
           parsedDriver = d;
           break;
         }
@@ -354,7 +384,7 @@ export function parseToUniversalItem(item: any): UniversalOrderItem {
     const cctList = ['3000K', '4000K', '5000K', '6000K', '6500K', '3K', '4K', '5K', '6K', '3-in-1', 'RGB'];
     if (!parsedCct) {
       for (const c of cctList) {
-        if (new RegExp(`\\b${c}\\b`, 'i').test(rawText)) {
+        if (new RegExp(`\b${c}\b`, 'i').test(rawText)) {
           parsedCct = c;
           break;
         }
@@ -581,7 +611,7 @@ export function parseUniversalItemLine(line: string): Partial<UniversalOrderItem
     // Keep "STRIP ..." or "SMPS ..." inside text if not followed by explicit delimiter or duplicated
     const isSelfNamedProduct = /^(?:Strip|SMPS)$/i.test(supplyMatch[1]);
     const hasExplicitDelimiter = /^\s*[·•|:-]/.test(restAfter);
-    const isDuplicated = isSelfNamedProduct && new RegExp(`^\\s+${supplyMatch[1]}\\b`, 'i').test(restAfter);
+    const isDuplicated = isSelfNamedProduct && new RegExp(`^\s+${supplyMatch[1]}\b`, 'i').test(restAfter);
     if (!isSelfNamedProduct || hasExplicitDelimiter || isDuplicated) {
       text = restAfter.trim().replace(/^[\s·•|:,-]+/, '').trim();
     }
