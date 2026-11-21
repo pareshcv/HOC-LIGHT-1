@@ -496,12 +496,24 @@ function findExactWattageAnchor(
   candidates: readonly string[]
 ): string | null {
   const direct = new Set<string>();
-  const wattPattern = /(\d{1,3}(?:\.\d+)?)\s*w(?:att|atts)?/gi;
+  let compactQuery = compactForSuggestionMatch(query);
+  if (modelAnchor) {
+    const modelAt = compactQuery.indexOf(modelAnchor);
+    if (modelAt >= 0) {
+      compactQuery = compactQuery.slice(0, modelAt) + compactQuery.slice(modelAt + modelAnchor.length);
+    }
+  }
+
+  // Parse wattage after removing the recognized model code. This avoids
+  // reading the trailing model digits in joined input like 20912W as 912W.
+  const wattPattern = /(\d{1,3})w(?:att|atts)?/g;
   let match: RegExpExecArray | null;
-  while ((match = wattPattern.exec(query)) !== null) direct.add(match[1]);
+  while ((match = wattPattern.exec(compactQuery)) !== null) direct.add(match[1]);
 
   const allCandidateWatts = new Set(candidates.flatMap(value => Array.from(candidateWattages(value))));
   if (direct.size === 0) {
+    const joinedBareNumber = compactQuery.match(/^\d{1,3}$/)?.[0];
+    if (joinedBareNumber && allCandidateWatts.has(joinedBareNumber)) direct.add(joinedBareNumber);
     for (const token of queryTokens) {
       const compact = compactForSuggestionMatch(token);
       if (!/^\d{1,3}(?:\.\d+)?$/.test(compact) || compact === modelAnchor) continue;
