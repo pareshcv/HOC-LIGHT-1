@@ -230,7 +230,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
       if (!response.ok || !data.success) throw new Error(data.error || 'Could not add suggestion.');
       setSuggestions(current => current.some(item => item.supplyType === resolvedType && normalizeText(item.value) === normalizeText(query))
         ? current
-        : [{ supplyType: resolvedType, value: query }, ...current].slice(0, 25));
+        : [{ supplyType: resolvedType, value: query }, ...current]);
       setJustAdded(true);
       window.setTimeout(() => setJustAdded(false), 1800);
     } catch (error: any) {
