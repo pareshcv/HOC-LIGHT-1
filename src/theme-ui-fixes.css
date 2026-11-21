@@ -375,20 +375,23 @@ html[data-theme-preset] body #root#root :is([data-theme-metric="order"],[data-th
   -webkit-text-fill-color:#000000 !important;
 }
 
-/* Supply badges use one fixed seven-category palette across all themes and dashboards. Legacy SKD records share the Strip badge. */
+/* Supply badges share the same compact fixed style across all themes and dashboards. Legacy SKD records share the Strip badge. */
 html[data-theme-preset] body #root#root :is([data-order-supply-type="finish"],[data-order-supply-type="finished"],[data-order-supply-type="housing"],[data-order-supply-type="strip"],[data-order-supply-type="smps"],[data-order-supply-type="chip-pcb"],[data-order-supply-type="driver"],[data-order-supply-type="extra-item"]) {
-  border-radius: 9999px !important;
-  padding: 0.08rem 0.48rem !important;
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0.04rem 0.28rem !important;
   font-size: 9px !important;
   line-height: 1.15 !important;
-  border: 1.5px solid #000000 !important;
+  border-radius: 9999px !important;
+  border: 1px solid #000000 !important;
   color: #000000 !important;
   -webkit-text-fill-color: #000000 !important;
   background-image: none !important;
 }
 html[data-theme-preset] body #root#root :is([data-order-supply-type="finish"],[data-order-supply-type="finished"]) { background-color:#FFE082 !important; }
 html[data-theme-preset] body #root#root [data-order-supply-type="housing"] { background-color:#D8B4E2 !important; }
-html[data-theme-preset] body #root#root [data-order-supply-type="strip"] { background-color:#0589D1 !important; }
+html[data-theme-preset] body #root#root [data-order-supply-type="strip"] { background-color:#B2EBF2 !important; }
 html[data-theme-preset] body #root#root [data-order-supply-type="smps"] { background-color:#C8E6C9 !important; }
 html[data-theme-preset] body #root#root [data-order-supply-type="chip-pcb"] { background-color:#BBDEFB !important; }
 html[data-theme-preset] body #root#root [data-order-supply-type="driver"] { background-color:#FFCCBC !important; }
