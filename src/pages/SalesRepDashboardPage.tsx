@@ -658,6 +658,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     };
     setIsSavingOrderEdit(true);
     setEditingOrder(null);
+    reportBackgroundAction({ kind: 'info', title: 'Saving order update', message: 'The update is being saved in the background. You can continue working; a result message will appear when it finishes.' });
     void (async () => {
       try {
         const res = await fetch(endpoint, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
