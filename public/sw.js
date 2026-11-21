@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hoc-light-pwa-v8';
+const CACHE_NAME = 'hoc-light-pwa-v9';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
@@ -101,25 +101,38 @@ self.addEventListener('push', (event) => {
     }
   }
 
-  const notifId = data.metadata?.orderId || data.metadata?.masterOrderId || data.metadata?.enquiryId || `hoc-notif-${Date.now()}`;
+  const metadata = data.metadata || {};
+  const notificationId = String(data.id || metadata.id || `hoc-notif-${Date.now()}`);
+  const eventKey = String(metadata.eventKey || '');
+  const notificationTag = eventKey || notificationId;
   const options = {
     body: data.body || 'New notification update',
     icon: '/icons/icon-192.png',
     badge: '/favicon-32x32.png',
-    tag: notifId,
-    renotify: true,
+    tag: notificationTag,
+    renotify: false,
     vibrate: [200, 100, 200],
     requireInteraction: true,
     data: {
       url: data.url || '/',
-      metadata: data.metadata || {},
-      id: data.id || notifId
+      metadata,
+      id: notificationId,
+      eventKey
     }
   };
 
-  event.waitUntil(
-    self.registration.showNotification(data.title || 'HOC Lighting', options)
-  );
+  event.waitUntil((async () => {
+    try {
+      const existing = await self.registration.getNotifications();
+      if (existing.some(notification =>
+        notification.data?.id === notificationId
+        || (eventKey && notification.data?.eventKey === eventKey)
+      )) return;
+    } catch {
+      // Push delivery still works if the browser cannot enumerate notices.
+    }
+    await self.registration.showNotification(data.title || 'HOC Lighting', options);
+  })());
 });
 
 self.addEventListener('notificationclick', (event) => {
