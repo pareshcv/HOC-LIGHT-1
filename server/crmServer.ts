@@ -64,6 +64,7 @@ import {
   saveOrderItemSuggestions,
   listOrderItemSuggestions,
   replaceOrderItemSuggestions,
+  clearAllOrderItemSuggestions,
   logAdminAuditAction,
   loadOrderListWindow,
   backfillOrderListColumns
@@ -2387,6 +2388,25 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       if (validationError) return res.status(400).json({ error: message });
       console.error('[Admin order item suggestions] Replace failed:', error?.message || error);
       return res.status(503).json({ error: 'Suggestion list could not be updated. Please try again.' });
+    }
+  });
+
+  router.delete('/crm/admin/order-item-suggestions', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+    const user = (req as any).user || {};
+    const actor = String(user.name || user.identifier || user.userId || 'Admin');
+    try {
+      const result = await clearAllOrderItemSuggestions();
+      await logAdminAuditAction(
+        actor,
+        'CLEAR_ALL_ORDER_ITEM_SUGGESTIONS',
+        'ORDER_ITEM_SUGGESTION_LIST',
+        'ALL_DIVISIONS',
+        result
+      );
+      return res.json({ success: true, ...result });
+    } catch (error: any) {
+      console.error('[Admin order item suggestions] Clear all failed:', error?.message || error);
+      return res.status(503).json({ error: 'Suggestion lists could not be cleared. Please try again.' });
     }
   });
 
