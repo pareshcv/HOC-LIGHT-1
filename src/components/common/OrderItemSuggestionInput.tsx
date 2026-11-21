@@ -26,6 +26,7 @@ type Props = {
   searchValue?: string;
   onSelectSuggestion?: (value: string, supplyType: SuggestionType) => void;
   onEnterAfterSelect?: () => void;
+  orderField?: string;
   autoDetectSupplyType?: boolean;
   includeSupplyTypeOnSelect?: boolean;
   disabled?: boolean;
@@ -49,6 +50,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   searchValue,
   onSelectSuggestion,
   onEnterAfterSelect,
+  orderField,
   autoDetectSupplyType = false,
   includeSupplyTypeOnSelect = false,
   disabled = false,
@@ -363,6 +365,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
     <div ref={containerRef} className={className || 'relative flex-1 min-w-0'}>
       <input
         ref={inputRef}
+        data-order-field={orderField}
         type="text"
         value={value}
         required={required}
