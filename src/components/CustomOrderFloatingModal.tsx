@@ -387,14 +387,16 @@ export const CustomOrderFloatingModal: React.FC = () => {
     setIsSelectingCustomer(false);
     setShowSlaPriorityPopup(false);
     setWhatsappShareUrl(null);
+    setBackgroundSubmissionMessage(null);
     setErrorMessage(null);
+    setSendWhatsapp(false);
+    setSelectedRepId('');
     setSubmittingAction(null);
   };
 
   const clearOrderForm = () => {
     if (loading) return;
     resetForm();
-    setSendWhatsapp(false);
     setSelectedRepId(salesReps[0]?.id || '');
   };
 
