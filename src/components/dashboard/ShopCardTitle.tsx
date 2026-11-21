@@ -31,7 +31,10 @@ export const ShopCardTitle: React.FC<ShopCardTitleProps> = ({
 
   const titleClasses = doubleSize
     ? 'text-2xl sm:text-3xl md:text-4xl font-black text-slate-950 tracking-tight leading-tight'
-    : 'text-sm sm:text-base font-black text-slate-900 tracking-tight leading-snug truncate';
+    : 'h-8 max-h-8 min-w-0 max-w-full flex-1 overflow-hidden text-sm sm:h-9 sm:max-h-9 sm:text-base font-black text-slate-900 tracking-tight leading-tight line-clamp-2 break-words';
+  const titleFontSize = !doubleSize
+    ? (displayName.length > 42 ? '12px' : displayName.length > 29 ? '13px' : undefined)
+    : undefined;
 
   return (
     <div className={`flex items-center gap-2 sm:gap-3 min-w-0 ${className}`}>
@@ -60,7 +63,7 @@ export const ShopCardTitle: React.FC<ShopCardTitleProps> = ({
       {/* Shop Name Title, Contact Person & City */}
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 flex-wrap">
-          <h3 className={titleClasses}>
+          <h3 className={titleClasses} style={titleFontSize ? { fontSize: titleFontSize } : undefined}>
             {displayName}
           </h3>
           {showContact && (
