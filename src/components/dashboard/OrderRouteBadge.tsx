@@ -14,8 +14,11 @@ export const getOrderRouteBadgeKind = (order?: OrderRouteLike | null): OrderRout
   const source = String(order.orderSource || '').toUpperCase();
   const type = String(order.orderType || '').toUpperCase();
 
-  if (division === 'RAW_MATERIAL' || source === 'DIRECT_SKD' || type === 'SKD') return 'skd';
-  if (division === 'PRODUCTION_LINE' || source === 'PRODUCTION') return 'production';
+  if (division === 'PRODUCTION_LINE') return 'production';
+  if (division === 'RAW_MATERIAL') return 'skd';
+  if (source === 'PRODUCTION') return 'production';
+  if (source === 'DIRECT_SKD') return 'skd';
+  if (type === 'SKD') return 'skd';
   return null;
 };
 
