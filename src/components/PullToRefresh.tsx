@@ -28,6 +28,10 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
   const holdProgressIntervalRef = useRef<number | null>(null);
 
   useEffect(() => {
+    const rootOverscroll = document.documentElement.style.overscrollBehaviorY;
+    const bodyOverscroll = document.body.style.overscrollBehaviorY;
+    document.documentElement.style.overscrollBehaviorY = 'contain';
+    document.body.style.overscrollBehaviorY = 'contain';
     let restoreObserver: MutationObserver | null = null;
     let restoreInterval: number | null = null;
     let restoreTimeout: number | null = null;
@@ -191,15 +195,17 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
 
     const onTouchCancel = () => resetPull();
 
-    document.addEventListener('touchstart', onTouchStart, { passive: true });
-    document.addEventListener('touchmove', onTouchMove, { passive: false });
-    document.addEventListener('touchend', onTouchEnd, { passive: true });
-    document.addEventListener('touchcancel', onTouchCancel, { passive: true });
+    document.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
+    document.addEventListener('touchmove', onTouchMove, { capture: true, passive: false });
+    document.addEventListener('touchend', onTouchEnd, { capture: true, passive: true });
+    document.addEventListener('touchcancel', onTouchCancel, { capture: true, passive: true });
     return () => {
-      document.removeEventListener('touchstart', onTouchStart);
-      document.removeEventListener('touchmove', onTouchMove);
-      document.removeEventListener('touchend', onTouchEnd);
-      document.removeEventListener('touchcancel', onTouchCancel);
+      document.removeEventListener('touchstart', onTouchStart, true);
+      document.removeEventListener('touchmove', onTouchMove, true);
+      document.removeEventListener('touchend', onTouchEnd, true);
+      document.removeEventListener('touchcancel', onTouchCancel, true);
+      document.documentElement.style.overscrollBehaviorY = rootOverscroll;
+      document.body.style.overscrollBehaviorY = bodyOverscroll;
       restoreObserver?.disconnect();
       if (restoreInterval !== null) window.clearInterval(restoreInterval);
       if (restoreTimeout !== null) window.clearTimeout(restoreTimeout);
