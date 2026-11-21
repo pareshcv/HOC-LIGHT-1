@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { X } from 'lucide-react';
 import { reportMonthOptions } from '../../utils/reportMonth';
 
 type MonthCount = { month: string; count: number; completedCount?: number };
@@ -98,7 +99,7 @@ export const MonthlyOrderReport: React.FC<{ salesRepId?: string; onOpenOrder?: (
 
   return (
     <>
-      <label data-month-select-shell="true" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-bold text-slate-700 shadow-3xs" aria-label="Select completed order month">
+      <label data-month-select-shell="true" className="inline-flex w-[10.75rem] shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-bold text-slate-700 shadow-3xs sm:w-[15rem]" aria-label="Select completed order month">
         <span className="hidden sm:inline">Completed:</span>
         <select
           aria-label="Select completed order month"
@@ -111,7 +112,7 @@ export const MonthlyOrderReport: React.FC<{ salesRepId?: string; onOpenOrder?: (
             }
           }}
           disabled={loading || months.length === 0}
-          className="max-w-32 cursor-pointer bg-transparent text-xs font-black text-slate-900 outline-none disabled:opacity-60"
+          className="min-w-0 max-w-none flex-1 cursor-pointer bg-transparent text-xs font-black text-slate-900 outline-none disabled:opacity-60"
         >
           <option value="" disabled>{loading ? 'Loading…' : months.length === 0 ? 'No months' : 'Month'}</option>
           {months.filter(item => Number(item.completedCount || 0) > 0).map(item => (
@@ -125,12 +126,12 @@ export const MonthlyOrderReport: React.FC<{ salesRepId?: string; onOpenOrder?: (
       {selectedMonth && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-3 sm:p-6" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="monthly-orders-title" data-theme-surface-level="2" className="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-            <header className="flex items-start justify-between gap-3 border-b border-slate-200 p-4">
+            <header data-theme-navigation="true" className="flex items-start justify-between gap-3 border-b border-slate-200 p-4" style={{ backgroundColor: 'var(--theme-navigation, #142b50)', color: 'var(--theme-navigation-text, #ffffff)' }}>
               <div>
-                <h2 id="monthly-orders-title" className="text-base font-black text-slate-900">{monthLongLabel(selectedMonth.month)} Completed Orders</h2>
-                <p className="text-xs text-slate-500">{Number(selectedMonth.completedCount || 0).toLocaleString('en-IN')} completed · {records.length.toLocaleString('en-IN')} loaded</p>
+                <h2 id="monthly-orders-title" data-theme-foreground="navigation" className="text-base font-black">{monthLongLabel(selectedMonth.month)} Completed Orders</h2>
+                <p className="text-xs text-white/80">{Number(selectedMonth.completedCount || 0).toLocaleString('en-IN')} completed · {records.length.toLocaleString('en-IN')} loaded</p>
               </div>
-              <button type="button" onClick={close} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50">Close</button>
+              <button type="button" onClick={close} aria-label="Close completed orders" data-theme-button="danger" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-rose-900 bg-rose-700 text-white shadow-sm transition-colors hover:bg-rose-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700"><X className="h-4 w-4" /></button>
             </header>
             <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
               {error && <p role="alert" className="mb-3 rounded-lg bg-rose-50 p-3 text-xs font-semibold text-rose-700">{error}</p>}
@@ -138,7 +139,7 @@ export const MonthlyOrderReport: React.FC<{ salesRepId?: string; onOpenOrder?: (
                 <div className="space-y-2">
                   {records.map(order => (
                     <article key={order.id} data-theme-surface-level="3" className="grid gap-1 rounded-xl border border-slate-200 p-3 text-xs sm:grid-cols-[1.2fr_1.4fr_1fr_1fr] sm:items-center">
-                      <strong className="break-all"><button type="button" onClick={() => { const orderId = String(order.id); setSelectedMonth(null); if (onOpenOrder) onOpenOrder(orderId); else window.location.hash = `order-detail/${orderId}`; }} className="text-left font-black text-[var(--theme-link)] underline decoration-current underline-offset-2" title="Open order timeline and history">{order.masterOrderId || order.orderNumber || order.id}</button></strong>
+                      <strong className="break-all"><button type="button" onClick={() => { const orderId = String(order.id); setSelectedMonth(null); if (onOpenOrder) onOpenOrder(orderId); else window.location.hash = `order-detail/${orderId}`; }} data-order-report-id="true" data-theme-foreground="fixed" className="inline-flex max-w-full items-center rounded-full border border-slate-300 bg-slate-100 px-2.5 py-1 text-left font-mono text-[12px] font-black leading-tight text-slate-950 no-underline transition-colors hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2" title="Open order timeline and history">{order.masterOrderId || order.orderNumber || order.id}</button></strong>
                       <span className="font-semibold text-slate-700">{order.customerShopName || order.shopName || order.customerName || 'Customer not recorded'}</span>
                       <span className="text-slate-600">{orderDate(order)}</span>
                       <span className="text-slate-600">{order.factoryStage || order.orderStatus || order.billingStatus || 'Completed'}</span>
