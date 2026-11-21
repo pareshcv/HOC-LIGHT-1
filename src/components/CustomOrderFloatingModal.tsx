@@ -1233,7 +1233,9 @@ export const CustomOrderFloatingModal: React.FC = () => {
                             data-order-field="supply"
                             value={row.supplyType || ''}
                             onChange={(e) => handleRowChange(row.id, 'supplyType', e.target.value)}
-                            onKeyDown={(event) => handleOrderLineEnter(event, row.id, 'description')}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter') focusOrderFieldNextFrame(row.id, 'description');
+                            }}
                             className={`order-line-control w-full pl-2.5 pr-6 py-1.5 rounded-xl text-xs uppercase tracking-wide border cursor-pointer transition-colors ${
                               row.supplyType === 'Housing'
                                 ? 'bg-amber-50 text-amber-950 border-amber-300 font-black focus:ring-1 focus:ring-amber-500'
@@ -1272,6 +1274,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                           value={row.description}
                           onChange={value => handleRowChange(row.id, 'description', value)}
                           onEnterAfterSelect={() => focusOrderField(row.id, 'quantity')}
+                          orderField="description"
                         />
                       </div>
 
@@ -1305,8 +1308,6 @@ export const CustomOrderFloatingModal: React.FC = () => {
                             onChange={(e) => handleRowChange(row.id, 'unit', e.target.value)}
                             onKeyDown={(event) => {
                               if (event.key !== 'Enter') return;
-                              event.preventDefault();
-                              event.stopPropagation();
                               const nextRow = orderRows[idx + 1];
                               if (nextRow) {
                                 focusOrderFieldNextFrame(nextRow.id, 'supply');
