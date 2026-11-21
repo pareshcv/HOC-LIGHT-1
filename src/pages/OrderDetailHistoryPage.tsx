@@ -7,7 +7,7 @@ import { OrderRecord, OrderAuditTrailItem, OrderApprovalRequest } from '../types
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { getOrderUrgencyInfo, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge } from '../utils/urgencyUtils';
-import { formatOrderItemLine, getSupplyTypeBadgeKey, isOrderCancelled, parseToUniversalItem, tryNormalizeSupplyType } from '../utils/universalOrderItemUtils';
+import { formatOrderItemLine, getSupplyTypeBadgeKey, isOrderCancelled, parseToUniversalItem, stripSupplyTypePrefix } from '../utils/universalOrderItemUtils';
 import { formatInstructionByline, getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
@@ -305,14 +305,11 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
   // Calculate items summary (Active non-rejected items only)
   const activeItems = (order.items || []).filter(it => !it.isRejected && it.status !== 'rejected' && !(it as any).rejected);
-  const orderSupplyTypes: string[] = Array.from(new Set(activeItems
-    .map(item => parseToUniversalItem(item).supplyType)
-    .filter(Boolean)
-    .map(supplyType => supplyType === 'SKD' ? 'Strip' : supplyType)));
-  if (!orderSupplyTypes.length) {
-    const fallbackSupplyType = tryNormalizeSupplyType(order.orderType) || (order.orderType === 'SKD' ? 'SKD' : 'Finish');
-    orderSupplyTypes.push(fallbackSupplyType === 'SKD' ? 'Strip' : fallbackSupplyType);
-  }
+  const orderLineType = String(order.orderType || '').toUpperCase() === 'HOUSING' || (
+    !order.orderType &&
+    activeItems.length > 0 &&
+    activeItems.every(item => parseToUniversalItem(item).supplyType === 'Housing')
+  ) ? 'Housing' : 'Finish';
 
   // Determine if SKD / Housing or Finished
   const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD' || (order.items && order.items.some(i => i.itemType === 'SKD' || i.modelNumber === 'SKD'));
@@ -508,13 +505,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 </button>
 
                 {/* 2. Order Type Tag: Finish (Red) vs SKD (Blue) */}
-                <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-                  {orderSupplyTypes.map(supplyType => (
-                    <span key={supplyType} data-order-supply-type={getSupplyTypeBadgeKey(supplyType)} data-theme-foreground="fixed" className="order-supply-badge text-[10px] sm:text-[11px] font-black uppercase px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full tracking-wider  whitespace-nowrap">
-                      {supplyType}
-                    </span>
-                  ))}
-                </div>
+                <span data-order-supply-type={getSupplyTypeBadgeKey(orderLineType)} data-order-history-line-type="true" data-theme-foreground="fixed" className="order-supply-badge inline-flex shrink-0 items-center justify-center whitespace-nowrap font-black uppercase tracking-wide">{orderLineType}</span>
 
                 {/* 3. Timeline Tag */}
                 {(() => {
@@ -711,13 +702,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
               {/* 5. Finish / SKD Tag & Days Left status tag (Larger) */}
               <div className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-                <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-                  {orderSupplyTypes.map(supplyType => (
-                    <span key={supplyType} data-order-supply-type={getSupplyTypeBadgeKey(supplyType)} data-theme-foreground="fixed" className="order-supply-badge text-[11px] lg:text-xs font-black uppercase px-3 py-1.5 rounded-full tracking-wider shadow-2xs whitespace-nowrap">
-                      {supplyType}
-                    </span>
-                  ))}
-                </div>
+                <span data-order-supply-type={getSupplyTypeBadgeKey(orderLineType)} data-order-history-line-type="true" data-theme-foreground="fixed" className="order-supply-badge inline-flex shrink-0 items-center justify-center whitespace-nowrap font-black uppercase tracking-wide">{orderLineType}</span>
 
                 {(() => {
                   const mBadge = getMobileCircleDaysBadge(order);
@@ -1410,6 +1395,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               <tbody className="divide-y divide-slate-200">
                 {(order.items || []).map((it, idx) => {
                   const { ordQty, readyQty, issuedQty, deliverableQty: itemDeliverableQty, isRej } = calculateItemQuantities(it, isSkd);
+                  const parsedItem = parseToUniversalItem(it);
+                  const supplyTypeTag = parsedItem.supplyType === 'SKD' ? 'Strip' : parsedItem.supplyType || 'Finish';
 
                   return (
                     <tr 
@@ -1420,7 +1407,10 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                     >
                       <td className="p-2.5 text-center font-mono font-bold text-slate-400">{idx + 1}</td>
                       <td className="p-2.5 pr-3 min-w-[180px] sm:min-w-[220px] text-slate-700 whitespace-nowrap">
-                        <span data-order-specification>{formatOrderItemLine(it)}</span>
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <span data-order-supply-type={getSupplyTypeBadgeKey(supplyTypeTag)} data-theme-foreground="fixed" className="order-supply-badge inline-flex shrink-0 items-center rounded-full align-middle text-[9px] font-black uppercase tracking-wide">{supplyTypeTag}</span>
+                          <span data-order-specification className="min-w-0">{stripSupplyTypePrefix(formatOrderItemLine(it, { includeSupplyType: false }))}</span>
+                        </div>
                         {it.notes && <span className="text-[10px] text-slate-500 block mt-0.5 italic">Note: {it.notes}</span>}
                       </td>
                       <td className="p-2.5 text-center whitespace-nowrap">
