@@ -10,6 +10,8 @@ const REFRESH_THRESHOLD = 76;
 const MAX_PULL_DISTANCE = 132;
 const RELOAD_DELAY_MS = 140;
 const HOLD_TO_REFRESH_MS = 1000;
+const HOLD_STABILITY_MS = 160;
+const HOLD_MOVEMENT_SLOP_PX = 3;
 const PULL_REFRESH_RESTORE_KEY = 'hoc_pull_refresh_restore_v1';
 
 /** App-wide pull-to-refresh that reloads the current route and restores its scroll position. */
@@ -24,6 +26,8 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
   const lastRefreshAtRef = useRef(0);
   const reloadTimerRef = useRef<number | null>(null);
   const holdTimerRef = useRef<number | null>(null);
+  const holdQuietTimerRef = useRef<number | null>(null);
+  const holdCandidateDistanceRef = useRef(0);
   const holdStartedAtRef = useRef<number | null>(null);
   const holdProgressIntervalRef = useRef<number | null>(null);
 
@@ -80,15 +84,49 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
       return true;
     };
 
+    const clearHoldTimers = () => {
+      if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+      if (holdQuietTimerRef.current !== null) window.clearTimeout(holdQuietTimerRef.current);
+      holdQuietTimerRef.current = null;
+      if (holdProgressIntervalRef.current !== null) window.clearInterval(holdProgressIntervalRef.current);
+      holdProgressIntervalRef.current = null;
+      holdStartedAtRef.current = null;
+    };
+
+    const startHoldCountdown = () => {
+      if (startYRef.current === null || !pullClaimedRef.current || pullDistanceRef.current < REFRESH_THRESHOLD || refreshingRef.current) return;
+      holdCandidateDistanceRef.current = pullDistanceRef.current;
+      holdStartedAtRef.current = Date.now();
+      setHoldProgress(0);
+      holdProgressIntervalRef.current = window.setInterval(() => {
+        const startedAt = holdStartedAtRef.current;
+        if (startedAt === null) return;
+        setHoldProgress(Math.min(1, (Date.now() - startedAt) / HOLD_TO_REFRESH_MS));
+      }, 40);
+      holdTimerRef.current = window.setTimeout(() => {
+        if (startYRef.current !== null && pullClaimedRef.current
+          && pullDistanceRef.current >= REFRESH_THRESHOLD
+          && Math.abs(pullDistanceRef.current - holdCandidateDistanceRef.current) < HOLD_MOVEMENT_SLOP_PX) {
+          beginRefresh();
+        }
+      }, HOLD_TO_REFRESH_MS);
+    };
+
+    const scheduleHoldAfterStablePull = () => {
+      if (holdQuietTimerRef.current !== null) window.clearTimeout(holdQuietTimerRef.current);
+      holdCandidateDistanceRef.current = pullDistanceRef.current;
+      holdQuietTimerRef.current = window.setTimeout(() => {
+        holdQuietTimerRef.current = null;
+        startHoldCountdown();
+      }, HOLD_STABILITY_MS);
+    };
+
     const resetPull = () => {
       startYRef.current = null;
       pullDistanceRef.current = 0;
       pullClaimedRef.current = false;
-      holdStartedAtRef.current = null;
-      if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
-      holdTimerRef.current = null;
-      if (holdProgressIntervalRef.current !== null) window.clearInterval(holdProgressIntervalRef.current);
-      holdProgressIntervalRef.current = null;
+      clearHoldTimers();
       setHoldProgress(0);
       setPullDistance(0);
     };
@@ -98,11 +136,7 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
       refreshingRef.current = true;
       lastRefreshAtRef.current = Date.now();
       startYRef.current = null;
-      holdStartedAtRef.current = null;
-      if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
-      holdTimerRef.current = null;
-      if (holdProgressIntervalRef.current !== null) window.clearInterval(holdProgressIntervalRef.current);
-      holdProgressIntervalRef.current = null;
+      clearHoldTimers();
       setHoldProgress(1);
       pullDistanceRef.current = 0;
       setPullDistance(0);
@@ -122,6 +156,7 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
 
     let startX = 0;
     const onTouchStart = (event: TouchEvent) => {
+      clearHoldTimers();
       pullClaimedRef.current = false;
       pullDistanceRef.current = 0;
       setHoldProgress(0);
@@ -154,25 +189,22 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
         pullClaimedRef.current = true;
         event.preventDefault();
       }
+
       if (boundedDistance >= REFRESH_THRESHOLD) {
-        if (holdStartedAtRef.current === null) {
-          holdStartedAtRef.current = Date.now();
+        const pullMovedWhileHolding = Math.abs(boundedDistance - holdCandidateDistanceRef.current) >= HOLD_MOVEMENT_SLOP_PX;
+        if (holdStartedAtRef.current !== null && pullMovedWhileHolding) {
+          clearHoldTimers();
           setHoldProgress(0);
-          holdProgressIntervalRef.current = window.setInterval(() => {
-            const startedAt = holdStartedAtRef.current;
-            if (startedAt === null) return;
-            setHoldProgress(Math.min(1, (Date.now() - startedAt) / HOLD_TO_REFRESH_MS));
-          }, 40);
-          holdTimerRef.current = window.setTimeout(() => {
-            if (startYRef.current !== null && pullClaimedRef.current && pullDistanceRef.current >= REFRESH_THRESHOLD) beginRefresh();
-          }, HOLD_TO_REFRESH_MS);
+          scheduleHoldAfterStablePull();
+        } else if (holdStartedAtRef.current === null) {
+          if (holdQuietTimerRef.current === null) {
+            scheduleHoldAfterStablePull();
+          } else if (pullMovedWhileHolding) {
+            scheduleHoldAfterStablePull();
+          }
         }
       } else {
-        holdStartedAtRef.current = null;
-        if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
-        holdTimerRef.current = null;
-        if (holdProgressIntervalRef.current !== null) window.clearInterval(holdProgressIntervalRef.current);
-        holdProgressIntervalRef.current = null;
+        clearHoldTimers();
         setHoldProgress(0);
       }
     };
@@ -185,10 +217,7 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
       const distance = pullDistanceRef.current;
       const heldLongEnough = holdStartedAtRef.current !== null && Date.now() - holdStartedAtRef.current >= HOLD_TO_REFRESH_MS;
       const shouldRefresh = pullClaimedRef.current && distance >= REFRESH_THRESHOLD && heldLongEnough;
-      if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
-      holdTimerRef.current = null;
-      if (holdProgressIntervalRef.current !== null) window.clearInterval(holdProgressIntervalRef.current);
-      holdProgressIntervalRef.current = null;
+      clearHoldTimers();
       if (shouldRefresh) beginRefresh();
       else resetPull();
     };
@@ -204,6 +233,7 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
       document.removeEventListener('touchmove', onTouchMove, true);
       document.removeEventListener('touchend', onTouchEnd, true);
       document.removeEventListener('touchcancel', onTouchCancel, true);
+      clearHoldTimers();
       document.documentElement.style.overscrollBehaviorY = rootOverscroll;
       document.body.style.overscrollBehaviorY = bodyOverscroll;
       restoreObserver?.disconnect();
