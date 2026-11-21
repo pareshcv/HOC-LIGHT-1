@@ -212,11 +212,15 @@ function canonicalSuggestionToken(value: string): string {
   const raw = value.normalize('NFKC').trim().toLocaleLowerCase('en');
   const compact = compactForSuggestionMatch(raw);
   if (!compact) return '';
-  const dntAliases = new Set([
-    'dnt', 'dt', 'dim', 'dimmable', 'dimable', 'dimmible',
-    'tunable', 'tuneable', 'tunabel', 'tuneabel', 'tun'
-  ]);
-  if (dntAliases.has(compact)) return 'dnt';
+  const dntAliases = [
+    'dnt', 'dt', 'dim', 'dimmable', 'dimable', 'dimmible', 'dimeable',
+    'tunable', 'tuneable', 'tunabel', 'tuneabel', 'tunnable', 'tuneble', 'tunible', 'tun'
+  ];
+  if (dntAliases.includes(compact)) return 'dnt';
+  if (compact.length >= 3 && dntAliases.some(alias =>
+    alias.startsWith(compact) ||
+    editDistance(compact, alias) <= Math.min(2, allowedTokenEdits(compact, alias))
+  )) return 'dnt';
   if (compact === 'threeinone' || compact === '3in1' || compact === '3inone') return '3in1';
 
   const aliases = TOKEN_ALIAS_MAP.get(raw) || TOKEN_ALIAS_MAP.get(compact);
