@@ -675,24 +675,19 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
   };
 
   const getDocTypeBadge = (type?: string) => {
-    switch (type) {
-      case 'PI':
-        return { label: 'PROFORMA INVOICE', bg: 'bg-amber-500/20 text-amber-300 border-amber-500/40' };
-      case 'BILTY':
-        return { label: 'TRANSPORT BILTY / LR', bg: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40' };
-      case 'PARCEL':
-        return { label: 'PARCEL & LABEL PHOTO', bg: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' };
-      case 'INVOICE':
-        return { label: 'COMMERCIAL TAX INVOICE', bg: 'bg-blue-500/20 text-blue-300 border-blue-500/40' };
-      case 'MATERIAL_ISSUE':
-        return { label: 'MATERIAL ISSUE PHOTO', bg: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40' };
-      case 'QC':
-        return { label: 'QC INSPECTION PHOTO', bg: 'bg-purple-500/20 text-purple-300 border-purple-500/40' };
-      case 'PRODUCT':
-        return { label: 'CATALOG PRODUCT', bg: 'bg-amber-500/30 text-amber-300 border-amber-500/50' };
-      default:
-        return { label: 'OFFICIAL ASSET', bg: 'bg-slate-700 text-slate-300 border-slate-600' };
-    }
+    const labels: Record<string, string> = {
+      PI: 'PROFORMA INVOICE',
+      BILTY: 'TRANSPORT BILTY / LR',
+      PARCEL: 'PARCEL & LABEL PHOTO',
+      INVOICE: 'COMMERCIAL TAX INVOICE',
+      MATERIAL_ISSUE: 'MATERIAL ISSUE PHOTO',
+      QC: 'QC INSPECTION PHOTO',
+      PRODUCT: 'CATALOG PRODUCT'
+    };
+    return {
+      label: labels[type || ''] || 'OFFICIAL ASSET',
+      bg: 'bg-[var(--theme-surface-2)] text-[var(--theme-surface-heading-1)] border-[var(--theme-surface-border-1)]'
+    };
   };
 
   const isZoomed = scale > 1.1;
