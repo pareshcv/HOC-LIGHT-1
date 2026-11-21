@@ -675,24 +675,19 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
   };
 
   const getDocTypeBadge = (type?: string) => {
-    switch (type) {
-      case 'PI':
-        return { label: 'PROFORMA INVOICE', bg: 'bg-amber-500/20 text-amber-300 border-amber-500/40' };
-      case 'BILTY':
-        return { label: 'TRANSPORT BILTY / LR', bg: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40' };
-      case 'PARCEL':
-        return { label: 'PARCEL & LABEL PHOTO', bg: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' };
-      case 'INVOICE':
-        return { label: 'COMMERCIAL TAX INVOICE', bg: 'bg-blue-500/20 text-blue-300 border-blue-500/40' };
-      case 'MATERIAL_ISSUE':
-        return { label: 'MATERIAL ISSUE PHOTO', bg: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40' };
-      case 'QC':
-        return { label: 'QC INSPECTION PHOTO', bg: 'bg-purple-500/20 text-purple-300 border-purple-500/40' };
-      case 'PRODUCT':
-        return { label: 'CATALOG PRODUCT', bg: 'bg-amber-500/30 text-amber-300 border-amber-500/50' };
-      default:
-        return { label: 'OFFICIAL ASSET', bg: 'bg-slate-700 text-slate-300 border-slate-600' };
-    }
+    const labels: Record<string, string> = {
+      PI: 'PROFORMA INVOICE',
+      BILTY: 'TRANSPORT BILTY / LR',
+      PARCEL: 'PARCEL & LABEL PHOTO',
+      INVOICE: 'COMMERCIAL TAX INVOICE',
+      MATERIAL_ISSUE: 'MATERIAL ISSUE PHOTO',
+      QC: 'QC INSPECTION PHOTO',
+      PRODUCT: 'CATALOG PRODUCT'
+    };
+    return {
+      label: labels[type || ''] || 'OFFICIAL ASSET',
+      bg: 'bg-[var(--theme-surface-2)] text-[var(--theme-surface-heading-1)] border-[var(--theme-surface-border-1)]'
+    };
   };
 
   const isZoomed = scale > 1.1;
@@ -712,20 +707,20 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
       {/* Global In-App Universal Gallery & Document Viewer Modal */}
       {currentDocument && (
         <div 
-          className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-md flex flex-col justify-between animate-in fade-in duration-150 select-none overflow-hidden touch-none text-white"
+          className="fixed inset-0 z-[100] bg-[var(--theme-canvas)] text-[var(--theme-body)] backdrop-blur-md flex flex-col justify-between animate-in fade-in duration-150 select-none overflow-hidden touch-none" data-theme-surface-level="1"
           role="dialog"
           aria-modal="true"
           id="universal-gallery-viewer"
         >
           {/* Top Bar: Title, Badge, Counter, Zoom Controls, Close */}
-          <div className="bg-gradient-to-b from-black/90 via-black/60 to-transparent px-3 sm:px-6 py-3 border-b border-white/10 flex items-center justify-between gap-3 shrink-0 shadow-xl z-20">
+          <div className="bg-[var(--theme-surface-1)] text-[var(--theme-surface-text-1)] px-3 sm:px-6 py-3 border-b border-[var(--theme-surface-border-1)] flex items-center justify-between gap-3 shrink-0 shadow-xl z-20">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="p-2 bg-amber-500/20 text-amber-400 rounded-xl border border-amber-500/30 shrink-0">
                 {isPdf ? <FileText className="w-5 h-5" /> : <ImageIcon className="w-5 h-5" />}
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="font-extrabold text-xs sm:text-base text-white truncate max-w-[180px] sm:max-w-md">
+                  <h3 className="font-extrabold text-xs sm:text-base text-[var(--theme-surface-heading-1)] truncate max-w-[180px] sm:max-w-md">
                     {currentDocument.title}
                   </h3>
                   {currentDocument.documentType && (
@@ -740,7 +735,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                   )}
                 </div>
                 {(currentDocument.subtitle || currentDocument.customerName || currentDocument.orderNumber || currentDocument.orderId) && (
-                  <p className="text-[11px] text-slate-300 truncate mt-0.5">
+                  <p className="text-[11px] text-[var(--theme-surface-body-1)] truncate mt-0.5">
                     {currentDocument.subtitle && <span>{currentDocument.subtitle} </span>}
                     {currentDocument.customerName && <span>• Party: <strong>{currentDocument.customerName}</strong> </span>}
                     {(currentDocument.orderNumber || currentDocument.orderId) && <span>• Order #{currentDocument.orderNumber || currentDocument.orderId}</span>}
@@ -752,13 +747,13 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
             {/* Top Right Controls */}
             <div className="flex items-center gap-2 shrink-0">
               {!isPdf && (
-                <div className="flex items-center gap-1 bg-white/10 p-1 rounded-xl border border-white/10 backdrop-blur-xs">
+                <div className="flex items-center gap-1 bg-[var(--theme-surface-2)] p-1 rounded-xl border border-[var(--theme-surface-border-1)] backdrop-blur-xs">
                   <button
                     type="button"
                     onClick={zoomOut}
                     disabled={scale <= 1.05}
                     className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                      scale <= 1.05 ? 'text-white/30 cursor-not-allowed' : 'hover:bg-white/20 text-white'
+                      scale <= 1.05 ? 'text-[var(--theme-surface-text-1)]/30 cursor-not-allowed' : 'hover:bg-white/20 text-[var(--theme-surface-text-1)]'
                     }`}
                     title="Zoom Out"
                   >
@@ -777,7 +772,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                     onClick={zoomIn}
                     disabled={scale >= 3.5}
                     className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                      scale >= 3.5 ? 'text-white/30 cursor-not-allowed' : 'hover:bg-white/20 text-white'
+                      scale >= 3.5 ? 'text-[var(--theme-surface-text-1)]/30 cursor-not-allowed' : 'hover:bg-white/20 text-[var(--theme-surface-text-1)]'
                     }`}
                     title="Zoom In"
                   >
@@ -786,7 +781,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                   <button
                     type="button"
                     onClick={() => setRotation(r => (r + 90) % 360)}
-                    className="p-1.5 rounded-lg hover:bg-white/20 text-white transition-colors cursor-pointer"
+                    className="p-1.5 rounded-lg hover:bg-white/20 text-[var(--theme-surface-text-1)] transition-colors cursor-pointer"
                     title="Rotate 90°"
                   >
                     <RotateCw className="w-4 h-4" />
@@ -836,15 +831,15 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
             }}
           >
             {isPdf ? (
-              <div className="w-full h-full max-w-5xl bg-white rounded-2xl overflow-hidden shadow-2xl flex flex-col border border-slate-700">
+              <div className="w-full h-full max-w-5xl bg-white rounded-2xl overflow-hidden shadow-2xl flex flex-col border border-[var(--theme-surface-border-1)]">
                 {viewerUrl ? (
                   <iframe src={viewerUrl} className="w-full h-full flex-1" title={currentDocument.title} />
                 ) : mediaLoading ? (
-                  <div className="w-full h-full flex items-center justify-center text-slate-400"><Loader2 className="w-8 h-8 animate-spin" /></div>
+                  <div className="w-full h-full flex items-center justify-center text-[var(--theme-surface-muted-1)]"><Loader2 className="w-8 h-8 animate-spin" /></div>
                 ) : mediaError ? (
                   <div role="alert" className="w-full h-full flex items-center justify-center text-rose-600 text-sm font-semibold">Unable to load this document. Please try again.</div>
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center text-slate-400"><FileText className="w-16 h-16" /></div>
+                  <div className="w-full h-full flex items-center justify-center text-[var(--theme-surface-muted-1)]"><FileText className="w-16 h-16" /></div>
                 )}
               </div>
             ) : (
@@ -868,11 +863,11 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                     draggable={false}
                   />
                 ) : mediaLoading ? (
-                  <div className="w-48 h-48 flex items-center justify-center text-slate-400"><Loader2 className="w-8 h-8 animate-spin" /></div>
+                  <div className="w-48 h-48 flex items-center justify-center text-[var(--theme-surface-muted-1)]"><Loader2 className="w-8 h-8 animate-spin" /></div>
                 ) : mediaError ? (
-                  <div role="alert" className="max-w-sm p-4 text-center text-rose-300 bg-slate-900/80 rounded-xl">Unable to load this document. Please try again.</div>
+                  <div role="alert" className="max-w-sm p-4 text-center text-rose-300 bg-[var(--theme-surface-1)]/80 rounded-xl">Unable to load this document. Please try again.</div>
                 ) : (
-                  <div className="w-48 h-48 flex items-center justify-center text-slate-500"><FileText className="w-16 h-16" /></div>
+                  <div className="w-48 h-48 flex items-center justify-center text-[var(--theme-surface-muted-1)]"><FileText className="w-16 h-16" /></div>
                 )}
               </div>
             )}
@@ -908,7 +903,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
           </div>
 
           {/* Bottom Bar: Multi-photo Thumbnail Strip + Download + Share + Copy Link */}
-          <div className="bg-gradient-to-t from-black/95 via-black/80 to-transparent px-3 sm:px-6 py-2.5 sm:py-3 border-t border-white/10 flex flex-col gap-2 shrink-0 z-20">
+          <div className="bg-[var(--theme-surface-1)] text-[var(--theme-surface-text-1)] px-3 sm:px-6 py-2.5 sm:py-3 border-t border-[var(--theme-surface-border-1)] flex flex-col gap-2 shrink-0 z-20">
             {/* Thumbnail Navigation Strip if multiple images */}
             {imageList.length > 1 && (
               <div className="flex items-center justify-center gap-2 overflow-x-auto py-1 scrollbar-thin max-w-full mx-auto">
@@ -933,7 +928,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center bg-slate-800 text-slate-500">
+                      <div className="w-full h-full flex items-center justify-center bg-slate-800 text-[var(--theme-surface-muted-1)]">
                         <FileText className="w-4 h-4" />
                       </div>
                     )}
@@ -944,12 +939,12 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
 
             {/* Bottom Actions */}
             <div className="flex items-center justify-between gap-2.5 flex-wrap">
-              <div className="flex items-center gap-2 text-xs text-slate-300 truncate">
+              <div className="flex items-center gap-2 text-xs text-[var(--theme-surface-body-1)] truncate">
                 <span className="font-mono text-[11px] truncate max-w-[200px] sm:max-w-xs">
                   {currentDocument.fileName || currentDocument.title}
                 </span>
                 {!isPdf && (
-                  <span className="text-[10px] text-slate-400 hidden sm:inline">
+                  <span className="text-[10px] text-[var(--theme-surface-muted-1)] hidden sm:inline">
                     • Double-click or double-tap to zoom
                   </span>
                 )}
@@ -961,7 +956,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                 <button
                   type="button"
                   onClick={handleDownload}
-                  className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all shadow-md active:scale-95 border border-slate-600/70"
+                  className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-[var(--theme-surface-text-1)] rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all shadow-md active:scale-95 border border-slate-600/70"
                   title="Download high-resolution photo/document to device"
                 >
                   {downloaded ? <Check className="w-4 h-4 text-emerald-400" /> : <Download className="w-4 h-4" />}
@@ -994,23 +989,23 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
               onClick={() => setShowSendCopyModal(false)}
             >
               <div 
-                className="bg-slate-900 border border-slate-700 w-full max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden text-white animate-in slide-in-from-bottom duration-200"
+                className="bg-[var(--theme-surface-1)] border border-[var(--theme-surface-border-1)] w-full max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden text-[var(--theme-surface-text-1)] animate-in slide-in-from-bottom duration-200"
                 onClick={(e) => e.stopPropagation()}
               >
                 {/* Modal Header */}
-                <div className="p-4 sm:p-5 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
+                <div className="p-4 sm:p-5 border-b border-[var(--theme-surface-border-1)] flex items-center justify-between bg-[var(--theme-surface-2)]">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-2xl bg-blue-500/20 border border-blue-500/30 text-blue-400 flex items-center justify-center shadow-inner">
                       <Send className="w-5 h-5" />
                     </div>
                     <div>
-                      <h4 className="font-extrabold text-sm sm:text-base text-white flex items-center gap-2">
+                      <h4 className="font-extrabold text-sm sm:text-base text-[var(--theme-surface-heading-1)] flex items-center gap-2">
                         Send as Photocopy
                         <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30">
                           Drive Share
                         </span>
                       </h4>
-                      <p className="text-xs text-slate-400 truncate max-w-[240px] sm:max-w-xs">
+                      <p className="text-xs text-[var(--theme-surface-muted-1)] truncate max-w-[240px] sm:max-w-xs">
                         {currentDocument.title} {currentDocument.customerName ? `• ${currentDocument.customerName}` : ''}
                       </p>
                     </div>
@@ -1018,7 +1013,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                   <button
                     type="button"
                     onClick={() => setShowSendCopyModal(false)}
-                    className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition-colors cursor-pointer"
+                    className="p-2 text-[var(--theme-surface-muted-1)] hover:text-[var(--theme-surface-text-1)] rounded-xl hover:bg-slate-800 transition-colors cursor-pointer"
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -1054,14 +1049,14 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                       className="w-full p-3.5 bg-gradient-to-r from-blue-600/30 to-indigo-600/30 hover:from-blue-600/50 hover:to-indigo-600/50 border border-blue-500/40 rounded-2xl flex items-center justify-between gap-3 text-left transition-all group cursor-pointer"
                     >
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-md">
+                        <div className="w-10 h-10 rounded-xl bg-blue-600 text-[var(--theme-surface-text-1)] flex items-center justify-center shadow-md">
                           <Smartphone className="w-5 h-5" />
                         </div>
                         <div>
-                          <div className="text-xs font-black text-white group-hover:text-blue-200">
+                          <div className="text-xs font-black text-[var(--theme-surface-text-1)] group-hover:text-blue-200">
                             Open System Application List
                           </div>
-                          <div className="text-[11px] text-slate-400">
+                          <div className="text-[11px] text-[var(--theme-surface-muted-1)]">
                             Choose WhatsApp, Gmail, Drive, Bluetooth, or any app
                           </div>
                         </div>
@@ -1071,15 +1066,15 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                   )}
 
                   {/* Option 2: WhatsApp Direct Destination */}
-                  <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5 space-y-3">
+                  <div className="bg-slate-950/70 border border-[var(--theme-surface-border-1)] rounded-2xl p-3.5 space-y-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center">
                           <MessageCircle className="w-4 h-4" />
                         </div>
                         <div>
-                          <div className="text-xs font-bold text-white">Send Photocopy via WhatsApp</div>
-                          <div className="text-[10px] text-slate-400">Send to party or staff member directly</div>
+                          <div className="text-xs font-bold text-[var(--theme-surface-text-1)]">Send Photocopy via WhatsApp</div>
+                          <div className="text-[10px] text-[var(--theme-surface-muted-1)]">Send to party or staff member directly</div>
                         </div>
                       </div>
                     </div>
@@ -1089,7 +1084,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                         <button
                           type="button"
                           onClick={handleSendDestinationWhatsApp}
-                          className="w-full justify-center px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-md transition-all active:scale-95 shrink-0"
+                          className="w-full justify-center px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-[var(--theme-surface-text-1)] rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-md transition-all active:scale-95 shrink-0"
                         >
                           <Send className="w-3.5 h-3.5" />
                           <span>Send</span>
@@ -1101,7 +1096,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                         placeholder="Optional remarks (e.g. Please verify attached LR copy)"
                         value={customNote}
                         onChange={(e) => setCustomNote(e.target.value)}
-                        className="w-full bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-slate-600"
+                        className="w-full bg-[var(--theme-surface-1)]/80 border border-[var(--theme-surface-border-1)] rounded-xl px-3 py-1.5 text-xs text-[var(--theme-surface-text-1)] placeholder-slate-500 focus:outline-none focus:border-slate-600"
                       />
                     </div>
                   </div>
@@ -1111,16 +1106,16 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                     <button
                       type="button"
                       onClick={handleCopyImagePhotocopy}
-                      className="p-3 bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 rounded-2xl flex items-center gap-3 text-left transition-all cursor-pointer group"
+                      className="p-3 bg-slate-800/80 hover:bg-slate-700/80 border border-[var(--theme-surface-border-1)] rounded-2xl flex items-center gap-3 text-left transition-all cursor-pointer group"
                     >
                       <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center shrink-0">
                         <Copy className="w-4 h-4" />
                       </div>
                       <div>
-                        <div className="text-xs font-bold text-white group-hover:text-amber-300">
+                        <div className="text-xs font-bold text-[var(--theme-surface-text-1)] group-hover:text-amber-300">
                           Copy Photocopy
                         </div>
-                        <div className="text-[10px] text-slate-400">
+                        <div className="text-[10px] text-[var(--theme-surface-muted-1)]">
                           Paste directly with Ctrl+V
                         </div>
                       </div>
@@ -1130,16 +1125,16 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                     <button
                       type="button"
                       onClick={handleSendDestinationEmail}
-                      className="p-3 bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 rounded-2xl flex items-center gap-3 text-left transition-all cursor-pointer group"
+                      className="p-3 bg-slate-800/80 hover:bg-slate-700/80 border border-[var(--theme-surface-border-1)] rounded-2xl flex items-center gap-3 text-left transition-all cursor-pointer group"
                     >
                       <div className="w-9 h-9 rounded-xl bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 flex items-center justify-center shrink-0">
                         <Mail className="w-4 h-4" />
                       </div>
                       <div>
-                        <div className="text-xs font-bold text-white group-hover:text-indigo-300">
+                        <div className="text-xs font-bold text-[var(--theme-surface-text-1)] group-hover:text-indigo-300">
                           Send as Email
                         </div>
-                        <div className="text-[10px] text-slate-400">
+                        <div className="text-[10px] text-[var(--theme-surface-muted-1)]">
                           Open Gmail / Outlook draft
                         </div>
                       </div>
@@ -1149,16 +1144,16 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                     <button
                       type="button"
                       onClick={handlePrintPhotocopy}
-                      className="p-3 bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 rounded-2xl flex items-center gap-3 text-left transition-all cursor-pointer group"
+                      className="p-3 bg-slate-800/80 hover:bg-slate-700/80 border border-[var(--theme-surface-border-1)] rounded-2xl flex items-center gap-3 text-left transition-all cursor-pointer group"
                     >
                       <div className="w-9 h-9 rounded-xl bg-purple-500/20 text-purple-400 border border-purple-500/30 flex items-center justify-center shrink-0">
                         <Printer className="w-4 h-4" />
                       </div>
                       <div>
-                        <div className="text-xs font-bold text-white group-hover:text-purple-300">
+                        <div className="text-xs font-bold text-[var(--theme-surface-text-1)] group-hover:text-purple-300">
                           Print Photocopy
                         </div>
-                        <div className="text-[10px] text-slate-400">
+                        <div className="text-[10px] text-[var(--theme-surface-muted-1)]">
                           Instant printer hardcopy
                         </div>
                       </div>
@@ -1168,16 +1163,16 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                     <button
                       type="button"
                       onClick={handleDownload}
-                      className="p-3 bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 rounded-2xl flex items-center gap-3 text-left transition-all cursor-pointer group"
+                      className="p-3 bg-slate-800/80 hover:bg-slate-700/80 border border-[var(--theme-surface-border-1)] rounded-2xl flex items-center gap-3 text-left transition-all cursor-pointer group"
                     >
                       <div className="w-9 h-9 rounded-xl bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 flex items-center justify-center shrink-0">
                         <FolderDown className="w-4 h-4" />
                       </div>
                       <div>
-                        <div className="text-xs font-bold text-white group-hover:text-cyan-300">
+                        <div className="text-xs font-bold text-[var(--theme-surface-text-1)] group-hover:text-cyan-300">
                           Save Photocopy
                         </div>
-                        <div className="text-[10px] text-slate-400">
+                        <div className="text-[10px] text-[var(--theme-surface-muted-1)]">
                           Download high-res file
                         </div>
                       </div>
@@ -1186,8 +1181,8 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                 </div>
 
                 {/* Modal Footer */}
-                <div className="p-3.5 bg-slate-950 border-t border-slate-800 text-center">
-                  <p className="text-[11px] text-slate-400">
+                <div className="p-3.5 bg-slate-950 border-t border-[var(--theme-surface-border-1)] text-center">
+                  <p className="text-[11px] text-[var(--theme-surface-muted-1)]">
                     Works like Google Drive: sends a direct copy to any app or destination.
                   </p>
                 </div>
