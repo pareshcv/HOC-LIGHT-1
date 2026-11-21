@@ -435,7 +435,7 @@ function findExactWattageAnchor(
 export function searchSuggestionCandidates(
   candidates: readonly string[],
   rawQuery: unknown,
-  limit = 10
+  limit = Number.POSITIVE_INFINITY
 ): string[] {
   const normalizedQuery = normalizeOrderSuggestionValue(rawQuery);
   if (normalizedQuery.length < 2) return [];
@@ -453,7 +453,6 @@ export function searchSuggestionCandidates(
     if (!hasRepeatedBlackVariant(queryTokens, value)) return false;
     return true;
   });
-  const hasExactAnchors = Boolean(modelAnchor || wattageAnchor || colorTemperatureAnchor);
   const scored: Array<{ value: string; score: number; coverage: number; exact: number; editCost: number }> = [];
 
   for (const candidateValue of anchoredCandidates) {
@@ -470,9 +469,13 @@ export function searchSuggestionCandidates(
       - compact.remaining * 10 + (exactNormalized ? 500 : 0);
     const coverage = Math.max(tokenCoverage, compactCoverage);
 
-    // Keep every plausible match. If the query is too noisy for this gate, a
-    // short nearest-results fallback is applied below so users still get help.
-    if (coverage >= 0.34 && (assignment.matched > 0 || compact.matched > 0)) {
+    // With separated words, every typed token must map to a distinct catalog
+    // token. This prevents BK BK from falling through to BK CP / BK WH simply
+    // because the first BK matched. Joined input still uses compact matching.
+    const allSeparatedTokensMatched = queryTokens.length <= 1 || assignment.matched === queryTokens.length;
+    if (allSeparatedTokensMatched &&
+        coverage >= 0.34 &&
+        (assignment.matched > 0 || compact.matched > 0)) {
       scored.push({ value, score, coverage, exact: assignment.exact, editCost: -score });
     }
   }
@@ -487,20 +490,7 @@ export function searchSuggestionCandidates(
 
   if (scored.length > 0) return scored.slice(0, limit).map(entry => entry.value);
 
-  // For heavily mistyped input, still offer the closest candidates. This
-  // fallback is bounded to keep a low-confidence query from flooding the list.
-  // Keep any explicit model/wattage constraints in place even for the
-  // low-confidence fallback; never replace a clear 209/12W query with 203/2W.
-  if (hasExactAnchors) return [];
-  const compactQuery = compactForSuggestionMatch(processedQuery);
-  const fallback = candidates
-    .map(value => {
-      const candidate = compactForSuggestionMatch(String(value || ''));
-      return { value: String(value || ''), distance: editDistance(compactQuery, candidate) };
-    })
-    .filter(entry => entry.value)
-    .sort((a, b) => a.distance - b.distance || a.value.localeCompare(b.value, 'en', { numeric: true }))
-    .slice(0, Number.isFinite(limit) ? limit : 25)
-    .map(entry => entry.value);
-  return fallback.slice(0, Number.isFinite(limit) ? limit : 10);
+  // No candidate passed token-level fuzzy matching. The UI can then offer
+  // Add to suggestions instead of showing unrelated catalog rows.
+  return [];
 }
