@@ -7,7 +7,7 @@ import { OrderRecord, OrderAuditTrailItem, OrderApprovalRequest } from '../types
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { getOrderUrgencyInfo, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge } from '../utils/urgencyUtils';
-import { formatOrderItemLine, isOrderCancelled, parseToUniversalItem } from '../utils/universalOrderItemUtils';
+import { formatOrderItemLine, getSupplyTypeBadgeKey, isOrderCancelled, parseToUniversalItem, tryNormalizeSupplyType } from '../utils/universalOrderItemUtils';
 import { formatInstructionByline, getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
@@ -305,6 +305,10 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
   // Calculate items summary (Active non-rejected items only)
   const activeItems = (order.items || []).filter(it => !it.isRejected && it.status !== 'rejected' && !(it as any).rejected);
+  const orderSupplyTypes: string[] = Array.from(new Set(activeItems.map(item => parseToUniversalItem(item).supplyType).filter(Boolean)));
+  if (!orderSupplyTypes.length) {
+    orderSupplyTypes.push(tryNormalizeSupplyType(order.orderType) || (order.orderType === 'SKD' ? 'SKD' : 'Finish'));
+  }
 
   // Determine if SKD / Housing or Finished
   const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD' || (order.items && order.items.some(i => i.itemType === 'SKD' || i.modelNumber === 'SKD'));
@@ -500,14 +504,13 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 </button>
 
                 {/* 2. Order Type Tag: Finish (Red) vs SKD (Blue) */}
-                {(() => {
-                  const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD';
-                  return (
-                    <span data-order-supply-type={isSkd ? 'skd' : 'finish'} data-theme-foreground="fixed" className="order-supply-badge text-[10px] sm:text-[11px] font-black uppercase px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full tracking-wider shrink-0 whitespace-nowrap">
-                      {isSkd ? 'SKD' : 'Finish'}
+                <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+                  {orderSupplyTypes.map(supplyType => (
+                    <span key={supplyType} data-order-supply-type={getSupplyTypeBadgeKey(supplyType)} data-theme-foreground="fixed" className="order-supply-badge text-[10px] sm:text-[11px] font-black uppercase px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full tracking-wider  whitespace-nowrap">
+                      {supplyType}
                     </span>
-                  );
-                })()}
+                  ))}
+                </div>
 
                 {/* 3. Timeline Tag */}
                 {(() => {
@@ -704,14 +707,13 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
               {/* 5. Finish / SKD Tag & Days Left status tag (Larger) */}
               <div className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-                {(() => {
-                  const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD';
-                  return (
-                    <span data-order-supply-type={isSkd ? 'skd' : 'finish'} data-theme-foreground="fixed" className="order-supply-badge text-[11px] lg:text-xs font-black uppercase px-3 py-1.5 rounded-full tracking-wider shrink-0 whitespace-nowrap shadow-2xs">
-                      {isSkd ? 'SKD' : 'Finish'}
+                <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+                  {orderSupplyTypes.map(supplyType => (
+                    <span key={supplyType} data-order-supply-type={getSupplyTypeBadgeKey(supplyType)} data-theme-foreground="fixed" className="order-supply-badge text-[11px] lg:text-xs font-black uppercase px-3 py-1.5 rounded-full tracking-wider shadow-2xs whitespace-nowrap">
+                      {supplyType}
                     </span>
-                  );
-                })()}
+                  ))}
+                </div>
 
                 {(() => {
                   const mBadge = getMobileCircleDaysBadge(order);
