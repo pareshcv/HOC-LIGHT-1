@@ -357,11 +357,54 @@ function candidateModelId(value: string): string {
   return /^(?:[a-z]{1,3})?\d{3,}[a-z]?$/.test(model) ? model : '';
 }
 
+function candidateWattageRanges(value: string): Set<string> {
+  const normalized = preprocessQueryForTokenizing(normalizeOrderSuggestionValue(value));
+  const ranges = new Set<string>();
+  const pattern = /\b(\d{1,3}(?:\.\d+)?)\s*-\s*(\d{1,3}(?:\.\d+)?)\s*w\b/g;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(normalized)) !== null) {
+    ranges.add(`${match[1]}-${match[2]}`);
+  }
+  return ranges;
+}
+
 function candidateWattages(value: string): Set<string> {
-  return new Set(candidateTokens(value)
+  const watts = new Set(candidateTokens(value)
     .map(token => canonicalSuggestionToken(token))
     .filter(token => /^\d{1,3}(?:\.\d+)?w$/.test(token))
     .map(token => token.replace(/w$/, '')));
+  // A range such as 4-7W is searchable by either endpoint. The range itself
+  // remains available separately so an explicitly typed range can be exact.
+  for (const range of candidateWattageRanges(value)) {
+    const [minimum, maximum] = range.split('-');
+    watts.add(minimum);
+    watts.add(maximum);
+  }
+  return watts;
+}
+
+const EXCLUSIVE_SUGGESTION_VARIANTS: readonly (readonly string[])[] = [
+  ['finish', 'bare'],
+  ['hpf', 'lpf']
+];
+
+function matchesExplicitSuggestionVariant(
+  candidate: string,
+  queryTokens: string[],
+  candidates: readonly string[]
+): boolean {
+  const query = new Set(queryTokens.map(canonicalSuggestionToken));
+  const candidateTokens = new Set(candidateCanonicalTokens(candidate));
+  for (const group of EXCLUSIVE_SUGGESTION_VARIANTS) {
+    const requested = group.filter(variant => query.has(variant));
+    if (requested.length !== 1) continue;
+    const [variant] = requested;
+    // Apply a hard discriminator only when it is an exact catalog word. A
+    // typo such as DPF still uses fuzzy matching and can show nearby choices.
+    if (!candidates.some(value => candidateCanonicalTokens(value).includes(variant))) continue;
+    if (!candidateTokens.has(variant)) return false;
+  }
+  return true;
 }
 
 function candidateCanonicalTokens(value: string): string[] {
@@ -535,6 +578,12 @@ export function searchSuggestionCandidates(
   const queryTokens = processedQuery.split(/\s+/).map(token => token.trim()).filter(Boolean);
   const modelAnchor = findExactModelAnchor(processedQuery, queryTokens, candidates);
   const wattageAnchor = findExactWattageAnchor(processedQuery, queryTokens, modelAnchor, candidates);
+  const wattageRangeAnchors = new Set<string>();
+  const rangePattern = /\b(\d{1,3}(?:\.\d+)?)\s*-\s*(\d{1,3}(?:\.\d+)?)\s*w\b/g;
+  let rangeMatch: RegExpExecArray | null;
+  while ((rangeMatch = rangePattern.exec(processedQuery)) !== null) {
+    wattageRangeAnchors.add(`${rangeMatch[1]}-${rangeMatch[2]}`);
+  }
   const colorTemperatureAnchor = findExactColorTemperatureAnchor(
     processedQuery, queryTokens, modelAnchor, wattageAnchor, candidates
   );
@@ -545,6 +594,9 @@ export function searchSuggestionCandidates(
   const anchoredCandidates = candidates.filter(value => {
     if (modelAnchor && candidateModelId(value) !== modelAnchor) return false;
     if (wattageAnchor && !candidateWattages(value).has(wattageAnchor)) return false;
+    if (wattageRangeAnchors.size > 0 &&
+        !Array.from(wattageRangeAnchors).some(range => candidateWattageRanges(value).has(range))) return false;
+    if (!matchesExplicitSuggestionVariant(value, matchingQueryTokens, candidates)) return false;
     if (colorTemperatureAnchor &&
         !candidateCanonicalTokens(value).includes(colorTemperatureAnchor)) return false;
     if (!hasRepeatedBlackVariant(matchingQueryTokens, value)) return false;
