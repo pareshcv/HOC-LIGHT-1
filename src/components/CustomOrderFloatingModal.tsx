@@ -1033,14 +1033,17 @@ export const CustomOrderFloatingModal: React.FC = () => {
                       {selectedCustomer && !isSelectingCustomer ? (
                         <div className="p-3 bg-amber-50/70 border border-amber-300 rounded-2xl flex items-center justify-between gap-3 shadow-2xs">
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
-                              <Store className="w-4 h-4 text-amber-700 shrink-0" />
-                              <h4 className="font-extrabold text-sm text-slate-950 truncate">
-                                {selectedCustomer.shopName}
-                              </h4>
-                              <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full shrink-0">
-                                Active Client
-                              </span>
+                            <div className="flex min-w-0 items-start gap-1.5">
+                              <Store className="mt-0.5 w-4 h-4 text-amber-700 shrink-0" />
+                              <div className="min-w-0">
+                                <h4 className="font-extrabold text-sm leading-tight text-slate-950 whitespace-normal break-words [overflow-wrap:anywhere]">
+                                  {selectedCustomer.shopName}
+                                </h4>
+                                <span className="mt-1 inline-flex items-center gap-1.5 text-[10px] text-emerald-800 font-bold">
+                                  <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-500" />
+                                  Active Client
+                                </span>
+                              </div>
                             </div>
                             <div className="text-xs text-slate-600 mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5">
                               <span><strong>Contact:</strong> {selectedCustomer.fullName}</span>
