@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Store, Building2, MapPin } from 'lucide-react';
 
 export interface ShopCardTitleProps {
@@ -29,12 +29,35 @@ export const ShopCardTitle: React.FC<ShopCardTitleProps> = ({
     ? 'w-13 h-13 sm:w-16 sm:h-16 rounded-2xl'
     : 'w-8 h-8 sm:w-9 sm:h-9 rounded-xl';
 
-  const titleClasses = doubleSize
-    ? 'text-2xl sm:text-3xl md:text-4xl font-black text-slate-950 tracking-tight leading-tight'
-    : 'h-8 max-h-8 min-w-0 max-w-full flex-1 overflow-hidden text-sm sm:h-9 sm:max-h-9 sm:text-base font-black text-slate-900 tracking-tight leading-tight line-clamp-2 break-words';
-  const titleFontSize = !doubleSize
-    ? (displayName.length > 42 ? '12px' : displayName.length > 29 ? '13px' : undefined)
-    : undefined;
+  const compactTitleRef = useRef<HTMLHeadingElement | null>(null);
+  const [compactTitleFontSize, setCompactTitleFontSize] = useState<number | null>(null);
+
+  useLayoutEffect(() => {
+    if (doubleSize) return;
+    const title = compactTitleRef.current;
+    if (!title) return;
+
+    const fitTitle = () => {
+      const previousSize = title.style.fontSize;
+      title.style.fontSize = '';
+      const baseSize = Number.parseFloat(window.getComputedStyle(title).fontSize) || 16;
+      let nextSize = baseSize;
+      title.style.fontSize = `${nextSize}px`;
+
+      while ((title.scrollHeight > title.clientHeight + 1 || title.scrollWidth > title.clientWidth + 1) && nextSize > 9) {
+        nextSize = Math.max(9, nextSize - 0.5);
+        title.style.fontSize = `${nextSize}px`;
+      }
+
+      title.style.fontSize = previousSize;
+      setCompactTitleFontSize(nextSize < baseSize ? nextSize : null);
+    };
+
+    fitTitle();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fitTitle) : null;
+    observer?.observe(title);
+    return () => observer?.disconnect();
+  }, [displayName, doubleSize]);
 
   return (
     <div className={`flex items-center gap-2 sm:gap-3 min-w-0 ${className}`}>
@@ -60,17 +83,18 @@ export const ShopCardTitle: React.FC<ShopCardTitleProps> = ({
         </div>
       )}
 
-      {/* Shop Name Title, Contact Person & City */}
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2 flex-wrap">
-          <h3 className={titleClasses} style={titleFontSize ? { fontSize: titleFontSize } : undefined}>
+      {/* Keep the compact order-card title band fixed-height; shrink or wrap the name inside it. */}
+      <div className={`min-w-0 flex-1 ${doubleSize ? '' : 'flex flex-col justify-center'}`}>
+        <div className={doubleSize ? 'flex min-w-0 items-center gap-2 flex-wrap' : 'flex h-8 sm:h-9 min-w-0 items-center gap-2'}>
+          <h3
+            ref={doubleSize ? undefined : compactTitleRef}
+            className={doubleSize
+              ? 'min-w-0 font-black text-slate-950 tracking-tight leading-tight break-words'
+              : 'h-full min-w-0 flex-1 overflow-hidden flex items-center justify-center text-sm sm:text-base font-black text-slate-900 tracking-tight leading-[1.05] text-center break-words [overflow-wrap:anywhere]'}
+            style={!doubleSize && compactTitleFontSize ? { fontSize: `${compactTitleFontSize}px` } : undefined}
+          >
             {displayName}
           </h3>
-          {showContact && (
-            <span className="text-xs font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md shrink-0">
-              Contact: {contactPerson}
-            </span>
-          )}
           {city && (
             <span className={`inline-flex items-center gap-1 font-bold text-slate-700 bg-slate-100 border border-slate-200 shrink-0 ${
               doubleSize ? 'text-xs sm:text-sm px-2.5 py-1 rounded-full' : 'text-[10px] sm:text-xs px-2 py-0.5 rounded-full'
@@ -80,6 +104,11 @@ export const ShopCardTitle: React.FC<ShopCardTitleProps> = ({
             </span>
           )}
         </div>
+        {showContact && (
+          <span className="text-xs font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md shrink-0">
+            Contact: {contactPerson}
+          </span>
+        )}
         {createdByName && (
           <div className="text-[10px] text-slate-500 font-medium mt-0.5 flex items-center gap-1">
             <span>Created by:</span> <strong className="text-slate-700 font-semibold">{createdByName}</strong>

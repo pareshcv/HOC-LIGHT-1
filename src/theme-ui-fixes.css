@@ -1754,21 +1754,25 @@ html[data-theme-preset] body #root#root .order-edit-reject-button svg {
 /* Order route badges are fixed business labels, visually identical across all themes. */
 #root [data-order-route-badge] {
   min-height: 1.25rem !important;
-  border-width: 1px !important;
+  border-width: 1.5px !important;
+  border-color: #111827 !important;
+  color: #111827 !important;
+  -webkit-text-fill-color: #111827 !important;
+  font-weight: 900 !important;
   line-height: 1 !important;
   text-decoration: none !important;
 }
 #root [data-order-route-badge="skd"] {
   background: #dbeafe !important;
   background-color: #dbeafe !important;
-  color: #1e3a8a !important;
-  -webkit-text-fill-color: #1e3a8a !important;
-  border-color: #93c5fd !important;
+  color: #111827 !important;
+  -webkit-text-fill-color: #111827 !important;
+  border-color: #111827 !important;
 }
 #root [data-order-route-badge="production"] {
   background: #dcfce7 !important;
   background-color: #dcfce7 !important;
-  color: #14532d !important;
-  -webkit-text-fill-color: #14532d !important;
-  border-color: #86efac !important;
+  color: #111827 !important;
+  -webkit-text-fill-color: #111827 !important;
+  border-color: #111827 !important;
 }

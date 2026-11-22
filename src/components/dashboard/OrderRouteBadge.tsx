@@ -1,4 +1,5 @@
 import React from 'react';
+import { getSupplyTypeBadgeKey, parseToUniversalItem } from '../../utils/universalOrderItemUtils';
 
 export interface OrderRouteLike {
   factoryDivision?: string | null;
@@ -26,15 +27,50 @@ export const OrderRouteBadge: React.FC<{ order?: OrderRouteLike | null; classNam
   const kind = getOrderRouteBadgeKind(order);
   if (!kind) return null;
 
-  const label = kind === 'skd' ? 'SKD LINE' : 'PRODUCTION LINE';
+  const label = kind === 'skd' ? 'SKD LINE' : 'PRODUCTION';
   return (
     <span
       data-order-route-badge={kind}
       data-theme-foreground="fixed"
       className={`inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[9px] sm:text-[10px] font-black uppercase leading-none tracking-wide shadow-2xs ${className}`}
-      aria-label={label}
+      aria-label={kind === 'production' ? 'Production line' : label}
     >
       {label}
+    </span>
+  );
+};
+
+const SUPPLY_TYPE_ORDER = ['Finish', 'Housing', 'Strip', 'SMPS', 'Driver', 'Chip & PCB', 'Extra Item'];
+
+export const OrderSupplyTypeBadges: React.FC<{ items?: unknown[] | null; className?: string }> = ({ items, className = '' }) => {
+  const supplyTypes = Array.from(new Set(
+    (items || [])
+      .map(item => {
+        const type = String(parseToUniversalItem(item).supplyType || '').trim();
+        return type.toUpperCase() === 'SKD' ? 'Strip' : type;
+      })
+      .filter(Boolean)
+  )).sort((left, right) => {
+    const leftIndex = SUPPLY_TYPE_ORDER.indexOf(left);
+    const rightIndex = SUPPLY_TYPE_ORDER.indexOf(right);
+    return (leftIndex < 0 ? SUPPLY_TYPE_ORDER.length : leftIndex) - (rightIndex < 0 ? SUPPLY_TYPE_ORDER.length : rightIndex);
+  });
+
+  if (!supplyTypes.length) return null;
+
+  return (
+    <span data-order-supply-type-list="true" className={`inline-flex min-w-0 flex-wrap items-center gap-1 ${className}`}>
+      <span className="shrink-0 text-[8px] sm:text-[9px] font-bold uppercase tracking-wide text-slate-600">SUPPLY TYPE</span>
+      {supplyTypes.map(type => (
+        <span
+          key={type}
+          data-order-supply-type={getSupplyTypeBadgeKey(type)}
+          data-theme-foreground="fixed"
+          className="order-supply-badge inline-flex shrink-0 items-center rounded-full px-2 py-px text-[9px] sm:text-[10px] font-black uppercase leading-none tracking-wide"
+        >
+          {type}
+        </span>
+      ))}
     </span>
   );
 };
