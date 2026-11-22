@@ -25,7 +25,7 @@ export const ShopCardTitle: React.FC<ShopCardTitleProps> = ({
   const displayName = (!isGenericShop ? rawShop : (contactPerson?.trim() || rawShop)) || 'Trade Buyer Shop';
   const showContact = Boolean(contactPerson?.trim() && contactPerson.trim().toLowerCase() !== displayName.toLowerCase());
 
-  const logoClasses = doubleSize 
+  const logoClasses = doubleSize
     ? 'w-13 h-13 sm:w-16 sm:h-16 rounded-2xl'
     : 'w-8 h-8 sm:w-9 sm:h-9 rounded-xl';
 
@@ -60,8 +60,7 @@ export const ShopCardTitle: React.FC<ShopCardTitleProps> = ({
   }, [displayName, doubleSize, city]);
 
   return (
-    <div className={`flex items-center gap-2 sm:gap-3 min-w-0 ${className}`}>
-      {/* Shop Logo Image or Storefront Avatar Icon */}
+    <div className={`flex min-w-0 items-center gap-1 ${className}`}>
       {shopLogoUrl ? (
         <div className={`${logoClasses} bg-slate-100 border border-slate-200 overflow-hidden shrink-0 shadow-2xs flex items-center justify-center`}>
           <img
@@ -69,7 +68,6 @@ export const ShopCardTitle: React.FC<ShopCardTitleProps> = ({
             alt={displayName}
             className="w-full h-full object-cover"
             onError={(e) => {
-              // Fallback on image load error
               e.currentTarget.style.display = 'none';
               if (e.currentTarget.parentElement) {
                 e.currentTarget.parentElement.classList.add('bg-amber-500', 'text-slate-950');
@@ -83,73 +81,37 @@ export const ShopCardTitle: React.FC<ShopCardTitleProps> = ({
         </div>
       )}
 
-      {/* Mobile keeps the city badge directly after the full party name; desktop retains its existing right-aligned city layout. */}
-      {doubleSize ? (
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-2 flex-wrap">
-            <h3 className="min-w-0 font-black text-slate-950 tracking-tight leading-tight break-words">
-              {displayName}
-            </h3>
-            {city && (
-              <span className="inline-flex items-center gap-1 font-bold text-slate-700 bg-slate-100 border border-slate-200 shrink-0 text-xs sm:text-sm px-2.5 py-1 rounded-full">
-                <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                <span>{city}</span>
-              </span>
-            )}
-          </div>
-          {showContact && (
-            <span className="text-xs font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md shrink-0">
-              Contact: {contactPerson}
+      <div className="min-w-0 flex-1 flex flex-col justify-center">
+        <div className="flex min-w-0 flex-nowrap items-center gap-1">
+          <h3
+            ref={doubleSize ? undefined : compactTitleRef}
+            className={doubleSize
+              ? 'min-w-0 flex-[0_1_auto] text-left font-black text-slate-950 tracking-tight leading-tight whitespace-normal break-words [overflow-wrap:anywhere]'
+              : 'h-8 sm:h-9 min-w-0 flex-[0_1_auto] overflow-hidden flex items-center text-left font-black text-slate-900 tracking-tight leading-[1.05] whitespace-normal break-words [overflow-wrap:anywhere]'}
+            style={!doubleSize && compactTitleFontSize ? { fontSize: `${compactTitleFontSize}px` } : undefined}
+          >
+            {displayName}
+          </h3>
+          {city && (
+            <span className={`inline-flex items-center gap-1 font-bold text-slate-700 bg-slate-100 border border-slate-200 shrink-0 whitespace-nowrap ${
+              doubleSize ? 'text-xs sm:text-sm px-2.5 py-1 rounded-full' : 'text-[10px] sm:text-xs px-2 py-0.5 rounded-full'
+            }`}>
+              <MapPin className={doubleSize ? 'w-3.5 h-3.5 text-slate-500 shrink-0' : 'w-3 h-3 text-slate-400 shrink-0'} />
+              <span>{city}</span>
             </span>
           )}
-          {createdByName && (
-            <div className="text-[10px] text-slate-500 font-medium mt-0.5 flex items-center gap-1">
-              <span>Created by:</span> <strong className="text-slate-700 font-semibold">{createdByName}</strong>
-            </div>
-          )}
         </div>
-      ) : (
-        <div className="min-w-0 flex-1 flex flex-col justify-center">
-          <div className="flex h-8 sm:h-9 md:hidden min-w-0 items-center justify-center">
-            <h3
-              ref={compactTitleRef}
-              className="h-full w-full min-w-0 overflow-hidden flex items-center justify-center text-sm sm:text-base font-black text-slate-900 tracking-tight leading-[1.05] text-center break-words"
-              style={compactTitleFontSize ? { fontSize: `${compactTitleFontSize}px` } : undefined}
-            >
-              <span className="max-w-full [overflow-wrap:anywhere]">
-                {displayName}
-                {city && (
-                  <span className="inline-flex align-middle items-center gap-1 ml-1 font-bold text-slate-700 bg-slate-100 border border-slate-200 whitespace-nowrap text-[10px] sm:text-xs px-2 py-0.5 rounded-full">
-                    <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
-                    <span>{city}</span>
-                  </span>
-                )}
-              </span>
-            </h3>
+        {showContact && (
+          <span className="text-xs font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md shrink-0">
+            Contact: {contactPerson}
+          </span>
+        )}
+        {createdByName && (
+          <div className="text-[10px] text-slate-500 font-medium mt-0.5 flex items-center gap-1">
+            <span>Created by:</span> <strong className="text-slate-700 font-semibold">{createdByName}</strong>
           </div>
-          <div className="hidden md:flex md:h-9 min-w-0 items-center gap-2">
-            <h3 className="h-full min-w-0 flex-1 overflow-hidden flex items-center justify-center text-sm sm:text-base font-black text-slate-900 tracking-tight leading-[1.05] text-center break-words [overflow-wrap:anywhere]">
-              {displayName}
-            </h3>
-            {city && (
-              <span className="inline-flex items-center gap-1 font-bold text-slate-700 bg-slate-100 border border-slate-200 shrink-0 text-[10px] sm:text-xs px-2 py-0.5 rounded-full">
-                <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
-                <span>{city}</span>
-              </span>
-            )}
-          </div>
-          {showContact && (
-            <span className="text-xs font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md shrink-0">
-              Contact: {contactPerson}
-            </span>
-          )}
-          {createdByName && (
-            <div className="text-[10px] text-slate-500 font-medium mt-0.5 flex items-center gap-1">
-              <span>Created by:</span> <strong className="text-slate-700 font-semibold">{createdByName}</strong>
-            </div>
-          )}
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 };
