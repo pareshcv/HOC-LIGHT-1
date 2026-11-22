@@ -45,7 +45,10 @@ const SUPPLY_TYPE_ORDER = ['Finish', 'Housing', 'Strip', 'SMPS', 'Driver', 'Chip
 export const OrderSupplyTypeBadges: React.FC<{ items?: unknown[] | null; className?: string }> = ({ items, className = '' }) => {
   const supplyTypes = Array.from(new Set(
     (items || [])
-      .map(item => String(parseToUniversalItem(item).supplyType || '').trim())
+      .map(item => {
+        const type = String(parseToUniversalItem(item).supplyType || '').trim();
+        return type.toUpperCase() === 'SKD' ? 'Strip' : type;
+      })
       .filter(Boolean)
   )).sort((left, right) => {
     const leftIndex = SUPPLY_TYPE_ORDER.indexOf(left);
