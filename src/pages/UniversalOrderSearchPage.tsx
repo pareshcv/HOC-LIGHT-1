@@ -530,13 +530,13 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                   data-theme-order-card="true"
                   data-order-id={ord.masterOrderId || ord.id}
                   data-order-edit-actor={(ord as any).isModifiedBySalesRep ? 'sales' : (ord as any).isModifiedByAdmin ? 'admin' : undefined}
-                  className={`rounded-2xl border hover:border-amber-400 shadow-sm hover:shadow-md transition-all p-2.5 sm:p-5 space-y-2 sm:space-y-3.5 ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}
+                  className={`rounded-2xl border hover:border-amber-400 shadow-sm hover:shadow-md transition-all p-2.5 sm:p-5 space-y-0.5 sm:space-y-3.5 ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}
                 >
                   {/* Compact mobile header: order ID, current status, and small timestamp. */}
-                  <div className="flex flex-wrap sm:hidden min-w-0 items-center gap-1 border-b border-slate-100 pb-2">
+                  <div className="flex flex-wrap sm:hidden min-w-0 items-center gap-1 border-b border-slate-100 pb-1">
                     <button
                       onClick={() => handleCopy(ord.masterOrderId || ord.id, 'Order ID')}
-                      className={`shrink-0 whitespace-nowrap rounded-lg bg-slate-950 px-1.5 py-1 font-mono text-[9px] font-black text-amber-400 ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}
+                      className={`shrink-0 whitespace-nowrap rounded-lg bg-slate-950 px-2 py-1 font-mono text-[10px] font-black text-amber-400 ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}
                       title="Click to copy Master Order ID"
                     >
                       {ord.masterOrderId || `#${ord.id}`}
@@ -660,7 +660,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                   </div>
 
                   {/* Compact mobile customer, representative, quantity, and history action rows. */}
-                  <div className="sm:hidden space-y-1.5 text-[11px]">
+                  <div className="sm:hidden space-y-0.5 text-[11px]">
                     <ShopCardTitle
                       shopName={shopDisplayName}
                       city={ord.customerCity || (ord as any).city}

@@ -225,11 +225,11 @@ export const AdminEnquiriesPage: React.FC = () => {
               data-enquiry-id={enq.id}
               data-theme-order-card="true"
               aria-label={`WhatsApp enquiry ${enq.id}`}
-              className={`w-full min-w-0 max-w-full rounded-xl p-2.5 border shadow-2xs hover:border-amber-400 transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-2 ${getAlternatingOrderCardClass(enqIndex)}`}
+              className={`w-full min-w-0 max-w-full rounded-xl p-2 md:p-2.5 border shadow-2xs hover:border-amber-400 transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-1 md:gap-2 ${getAlternatingOrderCardClass(enqIndex)}`}
             >
               {/* Client and Product Info */}
-              <div className="space-y-1.5 min-w-0 w-full max-w-full md:w-auto flex-1">
-                <div className="flex flex-wrap items-center gap-2">
+              <div className="space-y-0.5 md:space-y-1.5 min-w-0 w-full max-w-full md:w-auto flex-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 md:gap-2">
                   <span className="text-xs font-bold text-slate-900">
                     {enq.customerShopName || enq.shopName || enq.companyName || enq.customerName || enq.createdByName || 'B2B Client'}
                   </span>
@@ -277,14 +277,14 @@ export const AdminEnquiriesPage: React.FC = () => {
                   </div>
                 )}
 
-                <div className="text-[10px] text-slate-400 flex flex-wrap items-center gap-3 pt-1 break-words">
+                <div className="text-[10px] text-slate-400 flex flex-wrap items-center gap-2 md:gap-3 pt-0.5 md:pt-1 break-words">
                   <span>Logged: {new Date(enq.createdAt).toLocaleString()}</span>
                   <span>Source: {enq.source || 'Website'}</span>
                 </div>
               </div>
 
               {/* Status and Action Buttons */}
-              <div className="flex flex-nowrap items-center gap-1.5 shrink-0 w-full md:w-auto justify-end pt-2 md:pt-0 border-t md:border-t-0 border-slate-100">
+              <div className="flex flex-nowrap items-center gap-1.5 shrink-0 w-full md:w-auto justify-end pt-1 md:pt-0 border-t md:border-t-0 border-slate-100">
                 {enq.customerPhone && (
                   <a
                     href={`https://wa.me/${enq.customerPhone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Hello ${enq.customerName || 'Sir/Madam'}, thank you for your enquiry regarding ${enq.modelNumber} on HOC Lighting Solution.`)}`}

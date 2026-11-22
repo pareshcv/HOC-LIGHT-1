@@ -2465,12 +2465,9 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
               <div className="flex items-center gap-2 min-w-0">
                 <Plus className="w-5 h-5 text-amber-400 shrink-0" />
                 <div className="min-w-0">
-                  <h3 data-theme-foreground="navigation" className="font-extrabold text-sm sm:text-base text-white truncate">
-                    Proforma Invoice (PI) - Order #{selectedOrderForPi.masterOrderId || selectedOrderForPi.id}
+                  <h3 data-theme-foreground="navigation" className="font-extrabold text-sm sm:text-base text-white">
+                    Proforma Invoice (PI)
                   </h3>
-                  <p data-theme-foreground="navigation" className="text-[11px] text-amber-300 font-mono truncate opacity-95">
-                    Client: {selectedOrderForPi.customerShopName || selectedOrderForPi.shopName || selectedOrderForPi.customerName}
-                  </p>
                 </div>
               </div>
               <button onClick={() => setSelectedOrderForPi(null)} data-theme-button="close" className="p-1.5 rounded-xl text-slate-400 hover:text-white cursor-pointer shrink-0">

@@ -9,6 +9,7 @@ export interface OrderItemMatrixTableProps {
   isSkdOrder?: boolean;
   factoryDivision?: 'PRODUCTION_LINE' | 'RAW_MATERIAL' | string;
   isAllocated?: boolean;
+  showSupplyTypeWhenUnallocated?: boolean;
   title?: string;
   showTitleHeader?: boolean;
   maxHeightClass?: string;
@@ -27,6 +28,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
   isSkdOrder = false,
   factoryDivision,
   isAllocated,
+  showSupplyTypeWhenUnallocated = false,
   title,
   showTitleHeader = true,
   maxHeightClass = '',
@@ -134,9 +136,10 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                 </tr>
               ) : (
                 processedItems.map(({ it, u, isRej, universalLine, ordQty, readyQty, reqQty, issuedQty, deliverableQty }, idx) => {
-                  const supplyTypeTag = u.supplyType || (isActuallySkd ? 'SKD' : 'Finish');
+                  const rawSupplyTypeTag = u.supplyType || (isActuallySkd ? 'SKD' : 'Finish');
+                  const supplyTypeTag = rawSupplyTypeTag === 'SKD' ? 'Strip' : rawSupplyTypeTag;
                   const isHousing = supplyTypeTag === 'Housing';
-                  const isSkd = supplyTypeTag === 'SKD';
+                  const isSkd = rawSupplyTypeTag === 'SKD';
 
                   return (
                     <tr
@@ -159,7 +162,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                         </div>
                       </td>
                       <td className="py-2 md:py-3.5 px-2 md:px-3">
-                        {!allocated ? (
+                        {!allocated && !showSupplyTypeWhenUnallocated ? (
                           <span className="inline-block px-2 md:px-2.5 py-0.5 md:py-1 text-[10px] md:text-xs font-bold rounded-full bg-amber-50 text-amber-800 border border-amber-200">
                             Pending
                           </span>
