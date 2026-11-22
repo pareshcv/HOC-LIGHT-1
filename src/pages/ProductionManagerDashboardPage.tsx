@@ -955,7 +955,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                       {/* Top & Middle: Order Info, Customer & Item Matrix */}
                       <div className="space-y-2 flex-1">
                         {/* Primary Card Title: Shop Logo + Big Shop Name */}
-                        <div className={`pb-2 border-b border-slate-100 ${!isOrderCompleted && (uInfo.isEmergency || uInfo.isTodayUrgent || (uInfo.remainingDays ?? 4) <= 1) ? 'pr-32 sm:pr-44' : ''}`}>
+                        <div className="pb-2 border-b border-slate-100">
                           <ShopCardTitle
                             shopName={order.customerShopName || order.shopName}
                             shopLogoUrl={order.shopLogoUrl || (order as any).customerPhotoUrl}

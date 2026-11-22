@@ -922,7 +922,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                   {/* Single Unified Header: Shop Title + Metadata / Status */}
                   <div className="pb-1.5 border-b border-slate-100 space-y-1">
                     {/* Primary Card Title: Shop Logo + Big Shop Name */}
-                    <div className={!isOrderCompleted && (uInfo.isEmergency || uInfo.isTodayUrgent || (uInfo.remainingDays ?? 4) <= 1) ? 'pr-32 sm:pr-44' : ''}>
+                    <div className="">
                       <ShopCardTitle
                         shopName={order.customerShopName || order.shopName}
                         shopLogoUrl={order.shopLogoUrl || (order as any).customerPhotoUrl}
