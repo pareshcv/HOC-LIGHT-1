@@ -1,6 +1,6 @@
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
-import { OrderRouteBadge, OrderSupplyTypeBadges } from '../components/dashboard/OrderRouteBadge';
+import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
@@ -948,7 +948,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                         >
                           #{masterId}
                         </button>
-                        {order.factoryDivision ? <OrderRouteBadge order={order} /> : <OrderSupplyTypeBadges items={order.items || []} />}
+                        <OrderRouteBadge order={order} />
                         {(() => {
                           const mobileBadge = getMobileCircleDaysBadge(order);
                           return (
@@ -980,7 +980,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                       >
                         #{masterId}
                       </button>
-                      {order.factoryDivision ? <OrderRouteBadge order={order} /> : <OrderSupplyTypeBadges items={order.items || []} />}
+                      <OrderRouteBadge order={order} />
                       <div className="font-mono text-xs text-slate-500 shrink-0 leading-tight flex items-center gap-1.5">
                         <span className="font-bold text-slate-700">{order.date}</span>
                         <span className="text-[10px] text-slate-400">{order.time}</span>
@@ -1007,6 +1007,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                         isSkdOrder={isSkdOrder}
                         factoryDivision={order.factoryDivision}
                         isAllocated={Boolean(order.factoryDivision)}
+                        showSupplyTypeWhenUnallocated
                         hideMatrixTitle={true}
                         headerAction={
                           <button
@@ -1420,6 +1421,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                       isSkdOrder={inspectingOrder.orderSource === 'DIRECT_SKD' || inspectingOrder.factoryDivision === 'RAW_MATERIAL'}
                       factoryDivision={inspectingOrder.factoryDivision}
                       isAllocated={Boolean(inspectingOrder.factoryDivision)}
+                      showSupplyTypeWhenUnallocated
                       showQuotedPrice
                       showTitleHeader={false}
                       maxHeightClass="max-h-96"
