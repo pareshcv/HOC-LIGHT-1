@@ -421,7 +421,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
           {/* MOBILE ONLY NAVIGATION (Strictly 3 Structured Rows - Unchanged) */}
           <div className="flex flex-col gap-2 w-full md:hidden">
             {/* ROW 1: Strictly 4 items in one row: 1. Shop Logo, 2. Shop Name, 3. City, 4. Close Button */}
-            <div className="flex items-center justify-between gap-2 sm:gap-3 w-full pb-2 border-b border-slate-100 flex-nowrap">
+            <div data-theme-navigation className="flex items-center justify-between gap-2 sm:gap-3 w-full pb-2 border-b border-slate-100 flex-nowrap">
               <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1 overflow-hidden">
                 {/* 1. Shop Logo / Photo */}
                 {(() => {
@@ -451,7 +451,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 })()}
 
                 {/* 2. Shop Name */}
-                <h2 className="text-lg sm:text-2xl font-black text-slate-950 tracking-tight leading-tight truncate shrink min-w-0">
+                <h2 data-theme-foreground="navigation" className="min-w-0 flex-1 text-[clamp(0.75rem,4vw,1.25rem)] font-black tracking-tight leading-tight line-clamp-2 break-words [overflow-wrap:anywhere]">
                   {order.customerShopName || order.shopName || 'Trade Buyer Shop'}
                 </h2>
 
@@ -514,7 +514,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               </div>
 
               {/* 4. Date and Time */}
-              <div className="flex flex-col text-right font-mono text-[9px] sm:text-[11px] leading-tight text-slate-600 shrink-0 whitespace-nowrap pl-1">
+              <div className="flex flex-col text-right font-mono text-[8px] sm:text-[9px] leading-tight text-slate-600 shrink-0 whitespace-nowrap pl-1">
                 <span className="font-extrabold text-slate-800">{order.date || 'Today'}</span>
                 {order.time && <span className="text-slate-500 font-medium">{order.time}</span>}
               </div>
