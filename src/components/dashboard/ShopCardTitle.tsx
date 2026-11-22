@@ -65,7 +65,7 @@ export const ShopCardTitle: React.FC<ShopCardTitleProps> = ({
         <div className={`${logoClasses} bg-slate-100 border border-slate-200 overflow-hidden shrink-0 shadow-2xs flex items-center justify-center`}>
           <img
             src={shopLogoUrl}
-            alt=<span className="block w-full min-w-0 [overflow-wrap:anywhere]">{displayName}</span>
+            alt={displayName}
             className="w-full h-full object-cover"
             onError={(e) => {
               e.currentTarget.style.display = 'none';
@@ -91,6 +91,14 @@ export const ShopCardTitle: React.FC<ShopCardTitleProps> = ({
             style={!doubleSize && compactTitleFontSize ? { fontSize: `${compactTitleFontSize}px` } : undefined}
           >
             {displayName}
+          <h3
+            ref={doubleSize ? undefined : compactTitleRef}
+            className={doubleSize
+              ? 'min-w-0 flex-[0_1_auto] text-left font-black text-slate-950 tracking-tight leading-tight whitespace-normal break-words [overflow-wrap:anywhere]'
+              : 'h-8 sm:h-9 min-w-0 flex-[0_1_auto] overflow-hidden flex items-center text-left font-black text-slate-900 tracking-tight leading-[1.05] whitespace-normal break-words [overflow-wrap:anywhere]'}
+            style={!doubleSize && compactTitleFontSize ? { fontSize: `${compactTitleFontSize}px` } : undefined}
+          >
+            <span className="block w-full min-w-0 [overflow-wrap:anywhere]">{displayName}</span>
           </h3>
           {city && (
             <span className={`inline-flex items-center gap-1 font-bold text-slate-700 bg-slate-100 border border-slate-200 shrink-0 whitespace-nowrap ${
