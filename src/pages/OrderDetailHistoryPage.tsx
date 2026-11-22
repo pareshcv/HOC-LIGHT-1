@@ -451,7 +451,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 })()}
 
                 {/* 2. Shop Name */}
-                <h2 data-theme-foreground="navigation" className="min-w-0 flex-1 text-[clamp(0.75rem,4vw,1.25rem)] font-black tracking-tight leading-tight line-clamp-2 break-words [overflow-wrap:anywhere]">
+                <h2 data-theme-foreground="navigation" className="min-w-0 flex-1 text-[clamp(0.75rem,4vw,1.25rem)] font-black tracking-tight leading-tight whitespace-normal break-words [overflow-wrap:anywhere]">
                   {order.customerShopName || order.shopName || 'Trade Buyer Shop'}
                 </h2>
 
