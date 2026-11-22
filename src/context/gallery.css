@@ -1,0 +1,32 @@
+@import "tailwindcss" source(none);
+@source "./DocumentViewerContext.tsx";
+
+:host {
+  color-scheme: dark;
+  color: white;
+  font-family: system-ui, sans-serif;
+  -webkit-text-fill-color: currentColor;
+}
+
+@media (max-width: 639px) {
+  .viewer-toolbar, .viewer-footer {
+    max-height: 32dvh;
+    overflow-y: auto;
+    touch-action: pan-y;
+  }
+  .viewer-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: .375rem;
+  }
+  .viewer-controls {
+    justify-content: space-between;
+  }
+  .viewer-stage {
+    container-type: size;
+    min-height: 0;
+  }
+  .viewer-stage img {
+    max-height: 100cqh;
+  }
+}

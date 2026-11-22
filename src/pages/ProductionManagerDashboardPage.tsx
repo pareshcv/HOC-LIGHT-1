@@ -49,16 +49,13 @@ import { OperationalDashboardLayout, NavItem } from '../components/dashboard/Ope
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
 import { OrderItemMatrixTable } from '../components/dashboard/OrderItemMatrixTable';
 import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
-import { compressImageFile } from '../utils/imageCompression';
+import { DispatchPhotoFields } from '../components/dashboard/DispatchPhotoFields';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { PhotoUploadModal } from '../components/dashboard/PhotoUploadModal';
-import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { sortOrdersByUrgency, getOrderUrgencyInfo, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge, DUE_DAYS_OPTIONS, filterOrdersByDueDays } from '../utils/urgencyUtils';
 import { UrgentStamp } from '../components/dashboard/UrgentStamp';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
-import { AuthenticatedMediaImage } from '../components/common/AuthenticatedMediaImage';
-import { getStaffAuthHeaders, getThumbnailMediaUrl } from '../utils/privateMedia';
 import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
 import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
 
@@ -72,7 +69,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   embeddedInAdmin = false
 }) => {
   const { memberUser, logout } = useCustomerAuth();
-  const { openDocumentViewer } = useDocumentViewer();
 
   const [activeNavTab, setActiveNavTab] = useState<string>(() => getAppNavigationSnapshotValue('hocDashboardTab', 'new_orders', ['order_search', 'new_orders', 'production_line', 'ready_stock', 'qc_queue', 'packing_dispatch', 'completed', 'all_orders'] as const));
   useNotificationCategoryRead('PRODUCTION_TEAM', getNotificationCategoryForTab('PRODUCTION_TEAM', activeNavTab));
@@ -197,6 +193,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const [dispatchOrder, setDispatchOrder] = useState<OrderRecord | null>(null);
   const [parcelPhotos, setParcelPhotos] = useState<string[]>([]);
   const [biltyPhoto, setBiltyPhoto] = useState<string>('');
+  const [dispatchPhotoBusy, setDispatchPhotoBusy] = useState(false);
   const [transporterName, setTransporterName] = useState<string>('');
   const [lrNumber, setLrNumber] = useState<string>('');
   const [isLocalDelivery, setIsLocalDelivery] = useState<boolean>(false);
@@ -1781,6 +1778,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
           ======================================================== */}
       {packingOrder && (
         <PhotoUploadModal
+          stagePhotoKind="Packing"
           isOpen={Boolean(packingOrder)}
           onClose={() => setPackingOrder(null)}
           title="Mandatory Packing Photos Verification"
@@ -1798,7 +1796,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       {dispatchOrder && (
         <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
           <div className="bg-white w-full max-w-xl my-auto rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col">
-            <div className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+            <div data-theme-navigation data-stage-dispatch-header className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-2">
                 <Truck className="w-5 h-5 text-rose-400" />
                 <div>
@@ -1806,7 +1804,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                   <p className="text-[10px] text-rose-400 font-mono">Order #{dispatchOrder.masterOrderId || dispatchOrder.id}</p>
                 </div>
               </div>
-              <button
+              <button disabled={dispatchPhotoBusy || submittingDispatch}
                 onClick={() => { setDispatchOrder(null); setTransporterName(''); setLrNumber(''); setIsLocalDelivery(false); }}
                 className="p-1 rounded-lg text-slate-400 hover:text-white cursor-pointer"
               >
@@ -1814,287 +1812,22 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
               </button>
             </div>
 
-            <div className="p-5 space-y-4 overflow-y-auto min-h-0 flex-1 touch-pan-y text-xs">
-              <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-900">
-                <strong>Delivery Verification:</strong> Upload <strong>Multiple Parcel Photos</strong> showing all packed boxes/labels. If standard transport, also upload <strong>1 Transporter Bilty / LR receipt photo</strong>.
-              </div>
-
-              {/* Local Delivery Toggle Option */}
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-3">
-                <div>
-                  <label className="text-xs font-bold text-slate-800 cursor-pointer flex items-center gap-2 select-none">
-                    <input
-                      type="checkbox"
-                      checked={isLocalDelivery}
-                      onChange={(e) => setIsLocalDelivery(e.target.checked)}
-                      className="w-4 h-4 rounded text-rose-600 focus:ring-rose-500 cursor-pointer"
-                    />
-                    <span>No Bilty Required — Local Delivery</span>
-                  </label>
-                  <p className="text-[11px] text-slate-500 mt-0.5 ml-6">
-                    {isLocalDelivery
-                      ? 'Local delivery active: Bilty / LR photo is optional. At least 1 Parcel Box photo is strictly required.'
-                      : 'Standard delivery: Both Parcel Box photo and Bilty / LR receipt photo are compulsory.'}
-                  </p>
-                </div>
-                {isLocalDelivery && (
-                  <span className="shrink-0 text-[10px] font-black bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full uppercase tracking-wider">
-                    Local Delivery
-                  </span>
-                )}
-              </div>
-
-              {/* Photo Section 1: Multiple Parcel Box Photos */}
-              <div className="space-y-2 border-b border-slate-100 pb-3">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                    <span>1. Delivery Parcel Box Photos *</span>
-                    <span className="bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full text-[10px] font-black">
-                      {parcelPhotos.length} Attached
-                    </span>
-                  </label>
-                  <span className="text-[10px] text-slate-500 font-semibold">Mandatory (Multiple Allowed)</span>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {parcelPhotos.map((url, pIdx) => (
-                    <div key={pIdx} className="relative h-28 bg-slate-900 rounded-xl overflow-hidden border border-slate-200 group">
-                      <img 
-                        src={getThumbnailMediaUrl(url) || url} loading="lazy" decoding="async" 
-                        alt={`Parcel #${pIdx + 1}`} 
-                        onClick={() => openDocumentViewer({
-                          url,
-                          images: parcelPhotos,
-                          initialIndex: pIdx,
-                          title: `Parcel Box Photo #${pIdx + 1} (${pIdx + 1}/${parcelPhotos.length})`,
-                          orderNumber: dispatchOrder.masterOrderId || dispatchOrder.id,
-                          customerName: dispatchOrder.customerShopName || dispatchOrder.customerName,
-                          documentType: 'PARCEL'
-                        })}
-                        className="w-full h-full object-cover cursor-pointer group-hover:scale-105 transition-transform" 
-                      />
-                      <span className="absolute bottom-1 left-1 bg-slate-900/85 text-emerald-300 font-mono text-[9px] font-bold px-1.5 py-0.5 rounded shadow-xs">
-                        #{pIdx + 1}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setParcelPhotos(prev => prev.filter((_, idx) => idx !== pIdx))}
-                        className="absolute top-1 right-1 bg-slate-900/90 text-white p-1 rounded-md text-xs hover:bg-rose-600 cursor-pointer shadow-xs"
-                        title="Remove photo"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </div>
-                  ))}
-
-                  <div className="h-28 border-2 border-dashed border-rose-300 rounded-xl flex flex-col items-center justify-center p-2 text-center bg-rose-50/40 gap-1.5">
-                    <span className="text-[10px] font-bold text-rose-900">+ Add Parcel Photo</span>
-                    <div className="flex gap-1 w-full">
-                      <label className="flex-1 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer">
-                        <Camera className="w-3 h-3 text-amber-400" />
-                        <span>Camera</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          multiple
-                          capture="environment"
-                          className="hidden"
-                          onChange={async (e) => {
-                            const files = Array.from(e.target.files || []);
-                            if (files.length === 0) return;
-                            const uploaded: string[] = [];
-                            for (const file of files) {
-                              try {
-                                const compressed = await compressImageFile(file);
-                                const thumbnail = await compressImageFile(file, { maxDimension: 320, quality: 0.72, targetMaxBytes: 80 * 1024 });
-                                const res = await fetch('/api/upload', {
-                                  method: 'POST',
-                                  headers: { 'Content-Type': 'application/json' },
-                                  body: JSON.stringify({ dataUrl: compressed.dataUrl, thumbnailDataUrl: thumbnail.dataUrl, name: `parcel_${Date.now()}_${Math.random().toString(36).substring(2,6)}` })
-                                });
-                                const d = await res.json();
-                                if (d.url) uploaded.push(d.url);
-                              } catch (uploadErr) {
-                                console.error('Error uploading parcel photo:', uploadErr);
-                              }
-                            }
-                            if (uploaded.length > 0) {
-                              setParcelPhotos(prev => [...prev, ...uploaded]);
-                            }
-                            e.target.value = '';
-                          }}
-                        />
-                      </label>
-                      <label className="flex-1 py-1.5 bg-white border border-rose-300 hover:bg-rose-100 text-rose-900 rounded-lg text-[10px] font-extrabold flex items-center justify-center gap-1 cursor-pointer">
-                        <FileText className="w-3 h-3 text-rose-600" />
-                        <span>Gallery</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          multiple
-                          className="hidden"
-                          onChange={async (e) => {
-                            const files = Array.from(e.target.files || []);
-                            if (files.length === 0) return;
-                            const uploaded: string[] = [];
-                            for (const file of files) {
-                              try {
-                                const compressed = await compressImageFile(file);
-                                const thumbnail = await compressImageFile(file, { maxDimension: 320, quality: 0.72, targetMaxBytes: 80 * 1024 });
-const res = await fetch('/api/upload', {
-                                  method: 'POST',
-                                  headers: { 'Content-Type': 'application/json' },
-                                  body: JSON.stringify({ dataUrl: compressed.dataUrl, thumbnailDataUrl: thumbnail.dataUrl, name: `parcel_${Date.now()}_${Math.random().toString(36).substring(2,6)}` })
-                                });
-                                const d = await res.json();
-                                if (d.url) uploaded.push(d.url);
-                              } catch (uploadErr) {
-                                console.error('Error uploading parcel photo:', uploadErr);
-                              }
-                            }
-                            if (uploaded.length > 0) {
-                              setParcelPhotos(prev => [...prev, ...uploaded]);
-                            }
-                            e.target.value = '';
-                          }}
-                        />
-                      </label>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Photo Section 2: Single Bilty Receipt Photo */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-800 flex items-center gap-1">
-                    <span>2. Transporter Bilty / LR Receipt Photo {isLocalDelivery ? '(Optional)' : '*'}</span>
-                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${isLocalDelivery ? 'text-slate-600 bg-slate-100' : 'text-amber-700 bg-amber-100 font-black'}`}>
-                      {isLocalDelivery ? 'Optional (Local Delivery)' : 'Single Photo Compulsory *'}
-                    </span>
-                  </label>
-                </div>
-
-                {biltyPhoto ? (
-                  <div className="relative w-full h-32 bg-slate-900 rounded-xl overflow-hidden border border-slate-200 group">
-                    <AuthenticatedMediaImage
-                      url={biltyPhoto}
-                      alt="Bilty Receipt"
-                      onClick={(displayUrl) => openDocumentViewer({
-                        url: displayUrl,
-                        title: 'Transport Bilty / LR Slip Photo',
-                        documentType: 'BILTY'
-                      })}
-                      className="w-full h-full object-contain cursor-pointer group-hover:scale-105 transition-transform"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setBiltyPhoto('')}
-                      className="absolute top-2 right-2 bg-slate-900/90 text-white p-1.5 rounded-lg text-xs hover:bg-rose-600 cursor-pointer flex items-center gap-1 font-bold"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                      <span>Change Bilty</span>
-                    </button>
-                  </div>
-                ) : (
-                  <div className="w-full h-28 border-2 border-dashed border-amber-300 rounded-xl flex flex-col items-center justify-center p-2 text-center bg-amber-50/30 gap-1.5">
-                    <span className="text-[10px] font-bold text-amber-900">
-                      {isLocalDelivery ? 'Upload Bilty / Local Delivery Memo (Optional)' : 'Upload Bilty / LR Photo (Compulsory)'}
-                    </span>
-                    <div className="flex gap-2 w-full max-w-xs">
-                      <label className="flex-1 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer">
-                        <Camera className="w-3.5 h-3.5 text-amber-400" />
-                        <span>Camera</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          capture="environment"
-                          className="hidden"
-                          onChange={async (e) => {
-                            const f = e.target.files?.[0];
-                            if (!f) return;
-                            try {
-                              const compressed = await compressImageFile(f);
-                              const thumbnail = await compressImageFile(f, { maxDimension: 320, quality: 0.72, targetMaxBytes: 80 * 1024 });
-                              const res = await fetch('/api/upload', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json', ...getStaffAuthHeaders() },
-                                body: JSON.stringify({ dataUrl: compressed.dataUrl, thumbnailDataUrl: thumbnail.dataUrl, name: `bilty_${Date.now()}` })
-                              });
-                              const d = await res.json();
-                              if (!res.ok || typeof d.url !== 'string' || !d.url.trim()) throw new Error(d.error || 'Bilty photo upload failed.');
-                              setBiltyPhoto(d.url);
-                            } catch (err) {
-                              console.error('Error compressing/uploading bilty:', err);
-                                alert(err instanceof Error ? err.message : 'Bilty photo upload failed. Please try again.');
-                            }
-                            e.target.value = '';
-                          }}
-                        />
-                      </label>
-                      <label className="flex-1 py-2 bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 rounded-xl text-[10px] font-extrabold flex items-center justify-center gap-1 cursor-pointer">
-                        <FileText className="w-3.5 h-3.5 text-amber-600" />
-                        <span>From Gallery</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={async (e) => {
-                            const f = e.target.files?.[0];
-                            if (!f) return;
-                            try {
-                              const compressed = await compressImageFile(f);
-                              const thumbnail = await compressImageFile(f, { maxDimension: 320, quality: 0.72, targetMaxBytes: 80 * 1024 });
-const res = await fetch('/api/upload', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ dataUrl: compressed.dataUrl, thumbnailDataUrl: thumbnail.dataUrl, name: `bilty_${Date.now()}` })
-                              });
-                              const d = await res.json();
-                              if (!res.ok || typeof d.url !== 'string' || !d.url.trim()) throw new Error(d.error || 'Bilty photo upload failed.');
-                              setBiltyPhoto(d.url);
-                            } catch (err) {
-                              console.error('Error compressing/uploading bilty:', err);
-                                alert(err instanceof Error ? err.message : 'Bilty photo upload failed. Please try again.');
-                            }
-                            e.target.value = '';
-                          }}
-                        />
-                      </label>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Transporter Details */}
-              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Transporter Name</label>
-                  <input
-                    type="text"
-                    value={transporterName}
-                    onChange={(e) => setTransporterName(e.target.value)}
-                    placeholder="Enter Transporter Name"
-                    autoComplete="off"
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-rose-500 text-slate-900 font-semibold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">LR / Bilty Number (Optional)</label>
-                  <input
-                    type="text"
-                    value={lrNumber}
-                    onChange={(e) => setLrNumber(e.target.value)}
-                    placeholder="Enter LR / Bilty Number"
-                    autoComplete="off"
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-rose-500 text-slate-900 font-mono"
-                  />
-                </div>
-              </div>
+            <div className="p-3.5 sm:p-5 space-y-4 text-xs overflow-y-auto min-h-0 flex-1 touch-pan-y">
+              <DispatchPhotoFields
+                local={isLocalDelivery} onLocalChange={setIsLocalDelivery}
+                parcels={parcelPhotos} onParcelChange={setParcelPhotos}
+                bilty={biltyPhoto} onBiltyChange={setBiltyPhoto}
+                transporter={transporterName} onTransporterChange={setTransporterName}
+                lr={lrNumber} onLrChange={setLrNumber}
+                orderNumber={dispatchOrder.masterOrderId || dispatchOrder.id}
+                customerName={dispatchOrder.customerShopName || dispatchOrder.customerName}
+                busy={dispatchPhotoBusy || submittingDispatch} onBusy={setDispatchPhotoBusy}
+              />
             </div>
 
             <div data-theme-surface-level="3" className="p-3 sm:p-4 border-t flex items-center justify-end gap-2 shrink-0">
               <button
+                disabled={dispatchPhotoBusy || submittingDispatch}
                 type="button"
                 onClick={() => {
                   setDispatchOrder(null);
@@ -2109,7 +1842,7 @@ const res = await fetch('/api/upload', {
               <button
                 type="button"
                 onClick={handleConfirmDispatch}
-                disabled={submittingDispatch || parcelPhotos.length === 0 || (!isLocalDelivery && !biltyPhoto)}
+                disabled={dispatchPhotoBusy || submittingDispatch || parcelPhotos.length === 0 || (!isLocalDelivery && !biltyPhoto)}
                 className="px-5 py-2.5 text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white rounded-xl shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
               >
                 {submittingDispatch ? 'Confirming Dispatch...' : 'Confirm Dispatch & Mark Completed'}

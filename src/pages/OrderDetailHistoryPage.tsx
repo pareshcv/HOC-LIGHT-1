@@ -1961,6 +1961,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
       {/* Replace Dispatch Photos Modal */}
       <ReplaceDispatchPhotosModal
+        stageCamera={memberRole === 'FACTORY_MANAGER'}
         isOpen={isReplacePhotosModalOpen}
         onClose={() => setIsReplacePhotosModalOpen(false)}
         order={order}
