@@ -514,7 +514,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               </div>
 
               {/* 4. Date and Time */}
-              <div className="flex flex-col text-right font-mono text-[8px] sm:text-[9px] leading-tight text-slate-600 shrink-0 whitespace-nowrap pl-1">
+              <div className="flex flex-col text-right font-mono text-[7.5px] sm:text-[9px] leading-tight text-slate-600 shrink-0 whitespace-nowrap pl-1">
                 <span className="font-extrabold text-slate-800">{order.date || 'Today'}</span>
                 {order.time && <span className="text-slate-500 font-medium">{order.time}</span>}
               </div>
