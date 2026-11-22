@@ -664,7 +664,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                     <ShopCardTitle
                       shopName={shopDisplayName}
                       city={ord.customerCity || (ord as any).city}
-                      className="!min-w-0 !gap-2"
+                      className="!min-w-0"
                     />
                     <div className="flex min-w-0 items-center gap-2 border-t border-slate-100 pt-1">
                       <div className="flex min-w-0 items-center gap-1">
