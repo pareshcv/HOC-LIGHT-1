@@ -57,7 +57,7 @@ export const ShopCardTitle: React.FC<ShopCardTitleProps> = ({
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fitTitle) : null;
     observer?.observe(title);
     return () => observer?.disconnect();
-  }, [displayName, doubleSize]);
+  }, [displayName, doubleSize, city]);
 
   return (
     <div className={`flex items-center gap-2 sm:gap-3 min-w-0 ${className}`}>
