@@ -891,7 +891,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   )}
 
                   {/* Primary Card Title: Shop Logo + Big Shop Name */}
-                  <div className={`pb-2 border-b border-slate-100 ${!isOrderCompleted && (uInfo.isEmergency || uInfo.isTodayUrgent || (uInfo.remainingDays ?? 4) <= 1) ? 'pr-32 sm:pr-44' : ''}`}>
+                  <div className="pb-2 border-b border-slate-100">
                     <ShopCardTitle
                       shopName={order.customerShopName || order.shopName}
                       shopLogoUrl={order.shopLogoUrl || (order as any).customerPhotoUrl}
