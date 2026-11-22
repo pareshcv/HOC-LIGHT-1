@@ -2409,10 +2409,10 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                       <div 
                         key={inq.id} 
                         id={`enquiry-card-${inq.id}`}
-                        className={`${getAlternatingOrderCardClass(inquiryIndex)} hover:bg-slate-100 rounded-2xl p-2.5 sm:p-3.5 shadow-xs transition-colors space-y-2`}
+                        className={`${getAlternatingOrderCardClass(inquiryIndex)} hover:bg-slate-100 rounded-2xl p-2 sm:p-3.5 shadow-xs transition-colors space-y-1 md:space-y-2`}
                       >
                         {/* Primary Card Title: Shop Logo + Shop Name (or Customer Name for Walk-in) + City */}
-                        <div className="pb-1.5 border-b border-slate-300">
+                        <div className="pb-1 md:pb-1.5 border-b border-slate-300">
                           <ShopCardTitle
                             shopName={inq.customerShopName || inq.shopName || inq.companyName || inq.customerName || inq.visitorName || 'Trade Buyer Shop'}
                             shopLogoUrl={(inq as any).shopLogoUrl || (inq as any).customerPhotoUrl}
@@ -2421,7 +2421,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                         </div>
 
                         {/* 1. SECOND ROW: [New round badge] -> [Short Inquiry ID Badge #EN...] -> [WhatsApp Icon] -> [Call Icon] -> [Stage Dropdown] -> [Matrix] */}
-                        <div className="flex items-center gap-1.5 flex-wrap pb-1.5 border-b border-slate-300">
+                        <div className="flex items-center gap-1 md:gap-1.5 flex-wrap pb-1 md:pb-1.5 border-b border-slate-300">
                           {/* Small round green "New" badge / button */}
                           {isNewInquiry && (
                             <button
