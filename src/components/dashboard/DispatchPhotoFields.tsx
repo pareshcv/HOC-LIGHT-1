@@ -22,7 +22,7 @@ export function DispatchPhotoFields(props: Props) {
   const { openDocumentViewer } = useDocumentViewer();
   function preview(url: string, index: number, parcel: boolean) {
     const label = parcel ? 'Parcel Box Photo' : 'LR Receipt Photo';
-    return <div key={url + index} className="relative shrink-0" style={{ flexBasis: 'calc((100% - 1.5rem) / 5)' }}>
+    return <div key={label + url + index} className="relative min-w-0">
       <AuthenticatedMediaImage url={url} alt={label} className="aspect-[3/4] w-full rounded-lg object-contain"
         onClick={() => openDocumentViewer({ url, images: parcel ? props.parcels : [url], initialIndex: index,
           title: label, orderNumber: props.orderNumber, customerName: props.customerName, documentType: parcel ? 'PARCEL' : 'BILTY' })} />
@@ -54,7 +54,8 @@ export function DispatchPhotoFields(props: Props) {
     </div>
     <div ref={setPreviewHost} className="empty:hidden" />
     {(props.parcels.length > 0 || props.bilty) && (
-      <div aria-label="Dispatch photos" className="flex w-full min-w-0 flex-nowrap gap-1.5 overflow-x-auto pb-1">
+      <div aria-label="Dispatch photos" className="grid w-full min-w-0 grid-flow-col gap-1.5 overflow-x-auto pb-1"
+        style={{ gridAutoColumns: 'calc((100% - 1.5rem) / 5)' }}>
         {props.parcels.map((url, i) => preview(url, i, true))}
         {props.bilty && preview(props.bilty, 0, false)}
       </div>
