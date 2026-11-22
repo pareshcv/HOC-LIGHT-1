@@ -120,9 +120,12 @@ export const ProformaInvoiceMatrixView: React.FC<ProformaInvoiceMatrixViewProps>
             <span className="text-[10px] text-slate-400 uppercase font-extrabold block tracking-wider mb-0.5">
               Created / Date
             </span>
-            <span className="text-slate-800 font-mono text-[11px] block font-semibold flex items-center gap-1">
-              <Calendar className="w-3 h-3 text-slate-400 shrink-0" />
-              <span>{date || 'Today'} {time || ''}</span>
+            <span className="text-slate-800 font-mono text-[11px] block font-semibold flex items-start gap-1">
+              <Calendar className="w-3 h-3 text-slate-400 shrink-0 mt-0.5" />
+              <span className="flex min-w-0 flex-col leading-tight">
+                <span>{date || 'Today'}</span>
+                {time && <span className="whitespace-nowrap">{time}</span>}
+              </span>
             </span>
           </div>
         </div>
