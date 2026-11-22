@@ -90,7 +90,7 @@ export const ShopCardTitle: React.FC<ShopCardTitleProps> = ({
               : 'h-8 sm:h-9 min-w-0 flex-[0_1_auto] overflow-hidden flex items-center text-left font-black text-slate-900 tracking-tight leading-[1.05] whitespace-normal break-words [overflow-wrap:anywhere]'}
             style={!doubleSize && compactTitleFontSize ? { fontSize: `${compactTitleFontSize}px` } : undefined}
           >
-            <span className="block w-full min-w-0 [overflow-wrap:anywhere]">{displayName}</span>
+            <span className="block min-w-0 [overflow-wrap:anywhere]">{displayName}</span>
           </h3>
           {city && (
             <span className={`inline-flex items-center gap-1 font-bold text-slate-700 bg-slate-100 border border-slate-200 shrink-0 whitespace-nowrap ${
