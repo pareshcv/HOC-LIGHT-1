@@ -194,8 +194,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const [parcelPhotos, setParcelPhotos] = useState<string[]>([]);
   const [biltyPhoto, setBiltyPhoto] = useState<string>('');
   const [dispatchPhotoBusy, setDispatchPhotoBusy] = useState(false);
-  const [transporterName, setTransporterName] = useState<string>('');
-  const [lrNumber, setLrNumber] = useState<string>('');
   const [isLocalDelivery, setIsLocalDelivery] = useState<boolean>(false);
   const [submittingDispatch, setSubmittingDispatch] = useState<boolean>(false);
 
@@ -751,9 +749,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         body: JSON.stringify({
           parcelPhotoUrl: parcelPhotos[0],
           parcelPhotoUrls: parcelPhotos,
-          biltyPhotoUrl: biltyPhoto || '',
-          transporterName: transporterName.trim(),
-          lrNumber: lrNumber.trim(),
+          biltyPhotoUrl: isLocalDelivery ? '' : biltyPhoto,
           isLocalDelivery,
           noBiltyRequired: isLocalDelivery,
           notes: isLocalDelivery ? 'Local delivery dispatch' : 'Production parcel dispatched to logistics transporter',
@@ -769,8 +765,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       setDispatchOrder(null);
       setParcelPhotos([]);
       setBiltyPhoto('');
-      setTransporterName('');
-      setLrNumber('');
       setIsLocalDelivery(false);
       await fetchOrders();
     } catch (err: any) {
@@ -1167,8 +1161,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                                 setDispatchOrder(order);
                                 setParcelPhotos([]);
                                 setBiltyPhoto('');
-                                setTransporterName('');
-                                setLrNumber('');
                                 setIsLocalDelivery(false);
                               }}
                               className="px-3 sm:px-3.5 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
@@ -1804,8 +1796,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                   <p className="text-[10px] text-rose-400 font-mono">Order #{dispatchOrder.masterOrderId || dispatchOrder.id}</p>
                 </div>
               </div>
-              <button disabled={dispatchPhotoBusy || submittingDispatch}
-                onClick={() => { setDispatchOrder(null); setTransporterName(''); setLrNumber(''); setIsLocalDelivery(false); }}
+              <button disabled={submittingDispatch}
+                onClick={() => { setDispatchOrder(null); setIsLocalDelivery(false); }}
                 className="p-1 rounded-lg text-slate-400 hover:text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -1817,8 +1809,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 local={isLocalDelivery} onLocalChange={setIsLocalDelivery}
                 parcels={parcelPhotos} onParcelChange={setParcelPhotos}
                 bilty={biltyPhoto} onBiltyChange={setBiltyPhoto}
-                transporter={transporterName} onTransporterChange={setTransporterName}
-                lr={lrNumber} onLrChange={setLrNumber}
                 orderNumber={dispatchOrder.masterOrderId || dispatchOrder.id}
                 customerName={dispatchOrder.customerShopName || dispatchOrder.customerName}
                 busy={dispatchPhotoBusy || submittingDispatch} onBusy={setDispatchPhotoBusy}
@@ -1827,12 +1817,10 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
             <div data-theme-surface-level="3" className="p-3 sm:p-4 border-t flex items-center justify-end gap-2 shrink-0">
               <button
-                disabled={dispatchPhotoBusy || submittingDispatch}
+                disabled={submittingDispatch}
                 type="button"
                 onClick={() => {
                   setDispatchOrder(null);
-                  setTransporterName('');
-                  setLrNumber('');
                   setIsLocalDelivery(false);
                 }}
                 data-theme-button="secondary" className="px-4 py-2 text-xs font-bold rounded-xl cursor-pointer"

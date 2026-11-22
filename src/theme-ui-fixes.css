@@ -1814,3 +1814,24 @@ html[data-theme-preset] body #root#root [data-camera-zoom] button {
   color: white !important;
   -webkit-text-fill-color: white !important;
 }
+
+html[data-theme-preset="white-grey-master"] body #root#root [data-stage-packing-header] :is(p, svg) {
+  color: var(--theme-navigation-text, #fff) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #fff) !important;
+}
+html[data-theme-preset] body #root#root button[data-stage-action="capture"] {
+  background: var(--theme-button, #334155) !important;
+  color: var(--theme-button-text, white) !important;
+  -webkit-text-fill-color: var(--theme-button-text, white) !important;
+}
+html[data-theme-preset] body #root#root button[data-stage-action="gallery"],
+html[data-theme-preset] body #root#root [data-stage-local-delivery] {
+  background: var(--theme-surface-3, #e2e8f0) !important;
+  border-color: var(--theme-surface-border-3, #64748b) !important;
+  color: var(--theme-surface-text-3, #172033) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-3, #172033) !important;
+}
+html[data-theme-preset] body #root#root [data-camera-zoom] > span {
+  color: white !important;
+  -webkit-text-fill-color: white !important;
+}

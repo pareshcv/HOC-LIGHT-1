@@ -150,7 +150,7 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
             <RefreshCw className="w-5 h-5 text-amber-400" />
             <h3 className="font-bold text-sm sm:text-base">Replace Completed Order Photos</h3>
           </div>
-          <button type="button" disabled={stageCamera && (uploadingBilty || uploadingParcels)} onClick={onClose} className="text-slate-400 hover:text-white p-1">
+          <button type="button" disabled={submitting} onClick={onClose} className="text-slate-400 hover:text-white p-1">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -265,7 +265,7 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
           <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2 shrink-0">
             <button
               type="button"
-              disabled={stageCamera && (uploadingBilty || uploadingParcels)} onClick={onClose}
+              disabled={submitting} onClick={onClose}
               className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs"
             >
               Cancel

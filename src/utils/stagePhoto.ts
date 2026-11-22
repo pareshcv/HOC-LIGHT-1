@@ -1,7 +1,15 @@
 const WIDTH = 1800;
 const HEIGHT = 2400;
 
-export function frameStagePhoto(source: HTMLVideoElement | HTMLImageElement, zoom = 1) {
+// Destination rectangle in fractions of the 3:4 frame, shared by preview and JPEG.
+export function stagePhotoRect(width: number, height: number, zoom: number, x: number, y: number) {
+  const scale = Math.max(WIDTH / width, HEIGHT / height) * zoom;
+  const w = width * scale / WIDTH;
+  const h = height * scale / HEIGHT;
+  return { w, h, left: (1 - w) * x, top: (1 - h) * y };
+}
+
+export function frameStagePhoto(source: HTMLVideoElement | HTMLImageElement, zoom = 1, x = 0.5, y = 0.5) {
   const live = source instanceof HTMLVideoElement;
   const width = live ? source.videoWidth : source.naturalWidth;
   const height = live ? source.videoHeight : source.naturalHeight;
@@ -11,15 +19,12 @@ export function frameStagePhoto(source: HTMLVideoElement | HTMLImageElement, zoo
   canvas.height = HEIGHT;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Unable to prepare photo.');
-  // Match the live object-cover preview. Fit imported receipts without clipping text.
-  const fit = live ? Math.max(WIDTH / width, HEIGHT / height) * zoom : Math.min(WIDTH / width, HEIGHT / height);
-  const w = width * fit;
-  const h = height * fit;
+  const rect = stagePhotoRect(width, height, zoom, x, y);
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
   ctx.imageSmoothingQuality = 'high';
   ctx.filter = 'contrast(1.03)';
-  ctx.drawImage(source, (WIDTH - w) / 2, (HEIGHT - h) / 2, w, h);
+  ctx.drawImage(source, rect.left * WIDTH, rect.top * HEIGHT, rect.w * WIDTH, rect.h * HEIGHT);
   return canvas;
 }
 

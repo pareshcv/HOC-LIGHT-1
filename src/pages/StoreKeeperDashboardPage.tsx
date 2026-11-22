@@ -195,8 +195,6 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   const [parcelPhotos, setParcelPhotos] = useState<string[]>([]);
   const [biltyPhoto, setBiltyPhoto] = useState<string>('');
   const [dispatchPhotoBusy, setDispatchPhotoBusy] = useState(false);
-  const [transporterName, setTransporterName] = useState<string>('');
-  const [lrNumber, setLrNumber] = useState<string>('');
   const [isLocalDelivery, setIsLocalDelivery] = useState<boolean>(false);
   const [submittingDispatch, setSubmittingDispatch] = useState<boolean>(false);
 
@@ -687,9 +685,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
         body: JSON.stringify({
           parcelPhotoUrl: parcelPhotos[0],
           parcelPhotoUrls: parcelPhotos,
-          biltyPhotoUrl: biltyPhoto || '',
-          transporterName: transporterName.trim(),
-          lrNumber: lrNumber.trim(),
+          biltyPhotoUrl: isLocalDelivery ? '' : biltyPhoto,
           isLocalDelivery,
           noBiltyRequired: isLocalDelivery,
           notes: isLocalDelivery ? 'Local delivery dispatch' : 'Handed to logistics transporter',
@@ -705,8 +701,6 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       setDispatchOrder(null);
       setParcelPhotos([]);
       setBiltyPhoto('');
-      setTransporterName('');
-      setLrNumber('');
       setIsLocalDelivery(false);
       await fetchOrders();
     } catch (err: any) {
@@ -1082,8 +1076,6 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                             setDispatchOrder(order);
                             setParcelPhotos([]);
                             setBiltyPhoto('');
-                            setTransporterName('');
-                            setLrNumber('');
                             setIsLocalDelivery(false);
                           }}
                           className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-xl shadow-xs cursor-pointer flex items-center gap-1 active:scale-95 transition-all"
@@ -1447,7 +1439,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                 <Truck className="w-5 h-5 text-amber-400" />
                 <h3 className="font-bold text-sm">Dispatch & Bilty: #{dispatchOrder.masterOrderId || dispatchOrder.id}</h3>
               </div>
-              <button disabled={dispatchPhotoBusy || submittingDispatch} onClick={() => { setDispatchOrder(null); setTransporterName(''); setLrNumber(''); setIsLocalDelivery(false); }} className="text-slate-400 hover:text-white p-1 cursor-pointer">
+              <button disabled={submittingDispatch} onClick={() => { setDispatchOrder(null); setIsLocalDelivery(false); }} className="text-slate-400 hover:text-white p-1 cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1457,8 +1449,6 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                 local={isLocalDelivery} onLocalChange={setIsLocalDelivery}
                 parcels={parcelPhotos} onParcelChange={setParcelPhotos}
                 bilty={biltyPhoto} onBiltyChange={setBiltyPhoto}
-                transporter={transporterName} onTransporterChange={setTransporterName}
-                lr={lrNumber} onLrChange={setLrNumber}
                 orderNumber={dispatchOrder.masterOrderId || dispatchOrder.id}
                 customerName={dispatchOrder.customerShopName || dispatchOrder.customerName}
                 busy={dispatchPhotoBusy || submittingDispatch} onBusy={setDispatchPhotoBusy}
@@ -1467,12 +1457,10 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
             <div className="bg-slate-50 p-3.5 sm:p-4 border-t border-slate-200 flex items-center justify-end gap-2 shrink-0">
               <button
-                disabled={dispatchPhotoBusy || submittingDispatch}
+                disabled={submittingDispatch}
                 type="button"
                 onClick={() => {
                   setDispatchOrder(null);
-                  setTransporterName('');
-                  setLrNumber('');
                   setIsLocalDelivery(false);
                 }}
                 className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-200 rounded-xl cursor-pointer"
