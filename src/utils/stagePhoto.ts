@@ -18,6 +18,7 @@ export function frameStagePhoto(source: HTMLVideoElement | HTMLImageElement, zoo
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
   ctx.imageSmoothingQuality = 'high';
+  ctx.filter = 'contrast(1.03)';
   ctx.drawImage(source, (WIDTH - w) / 2, (HEIGHT - h) / 2, w, h);
   return canvas;
 }

@@ -29,7 +29,7 @@ export function StagePhotoPicker({ kind, multiple, disabled, onBusy, onPhoto }: 
       try {
         if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera unavailable. Open this page over HTTPS or choose Gallery.');
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 2400 }, height: { ideal: 2400 } },
+          video: { facingMode: { exact: 'environment' }, width: { ideal: 2400 }, height: { ideal: 2400 } },
           audio: false
         });
         if (cancelled || !video.current) {
@@ -60,12 +60,14 @@ export function StagePhotoPicker({ kind, multiple, disabled, onBusy, onPhoto }: 
     setError('');
     setSaving(true);
     onBusy(true);
+    const prefix = kind === 'Parcel' ? 'parcel' : kind === 'Bilty' ? 'bilty' : 'doc';
     async function upload(canvas: HTMLCanvasElement) {
+      const name = prefix + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
       const response = await fetch('/api/upload', {
         method: 'POST',
         signal: controller.signal,
         headers: { 'Content-Type': 'application/json', ...getStaffAuthHeaders() },
-        body: JSON.stringify({ ...encodeStagePhoto(canvas), name: (kind === 'Parcel' ? 'parcel_' : kind === 'Bilty' ? 'bilty_' : 'doc_') + Date.now() + '_' + Math.random().toString(36).slice(2, 8) })
+        body: JSON.stringify({ ...encodeStagePhoto(canvas), name })
       });
       const result = await response.json();
       if (!response.ok || !result.url) throw new Error(result.error || 'Photo upload failed.');
@@ -87,7 +89,6 @@ export function StagePhotoPicker({ kind, multiple, disabled, onBusy, onPhoto }: 
         }
       } else if (video.current) {
         await upload(frameStagePhoto(video.current, zoom));
-        setCamera(false);
       }
     } catch (err) {
       if (!controller.signal.aborted) setError(err instanceof Error ? err.message : 'Could not upload photo.');
