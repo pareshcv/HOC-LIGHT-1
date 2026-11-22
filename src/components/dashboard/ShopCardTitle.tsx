@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { Store, Building2, MapPin } from 'lucide-react';
+import { Store, MapPin } from 'lucide-react';
 
 export interface ShopCardTitleProps {
   shopName?: string;
@@ -65,7 +65,7 @@ export const ShopCardTitle: React.FC<ShopCardTitleProps> = ({
         <div className={`${logoClasses} bg-slate-100 border border-slate-200 overflow-hidden shrink-0 shadow-2xs flex items-center justify-center`}>
           <img
             src={shopLogoUrl}
-            alt={displayName}
+            alt=<span className="block w-full min-w-0 [overflow-wrap:anywhere]">{displayName}</span>
             className="w-full h-full object-cover"
             onError={(e) => {
               e.currentTarget.style.display = 'none';
