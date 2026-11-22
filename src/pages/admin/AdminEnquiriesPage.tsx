@@ -231,9 +231,9 @@ export const AdminEnquiriesPage: React.FC = () => {
               <div className="space-y-0.5 md:space-y-1.5 min-w-0 w-full max-w-full md:w-auto flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 md:gap-2">
                   <span className="text-xs font-bold text-slate-900">
-                    {enq.customerShopName || enq.shopName || enq.companyName || enq.customerName || enq.createdByName || 'B2B Client'}
+                    {enq.customerShopName || enq.shopName || enq.companyName || (enq.customerName && !['b2b client', 'direct b2b buyer'].includes(enq.customerName.trim().toLowerCase()) ? enq.customerName : null) || enq.createdByName || 'Enquiry'}
                   </span>
-                  {enq.customerName && (enq.customerShopName || enq.shopName || enq.companyName) && enq.customerName.toLowerCase() !== (enq.customerShopName || enq.shopName || enq.companyName)?.toLowerCase() && (
+                  {enq.customerName && !['b2b client', 'direct b2b buyer'].includes(enq.customerName.trim().toLowerCase()) && (enq.customerShopName || enq.shopName || enq.companyName) && enq.customerName.toLowerCase() !== (enq.customerShopName || enq.shopName || enq.companyName)?.toLowerCase() && (
                     <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-semibold">
                       Contact: {enq.customerName}
                     </span>
