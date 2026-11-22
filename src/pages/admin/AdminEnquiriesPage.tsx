@@ -218,7 +218,14 @@ export const AdminEnquiriesPage: React.FC = () => {
         </div>
       ) : (
         <div className="space-y-3">
-          {filteredEnquiries.map((enq, enqIndex) => (
+          {filteredEnquiries.map((enq, enqIndex) => {
+            const genericNames = ['b2b client', 'direct b2b buyer'];
+            const shopName = [enq.customerShopName, enq.shopName, enq.companyName].find(name => name?.trim() && !genericNames.includes(name.trim().toLowerCase()));
+            const customerName = enq.customerName?.trim() || '';
+            const hasRealCustomerName = Boolean(customerName && !genericNames.includes(customerName.toLowerCase()));
+            const displayName = shopName || (hasRealCustomerName ? customerName : '') || enq.createdByName || 'Enquiry';
+            const showContactName = Boolean(shopName && hasRealCustomerName && customerName.toLowerCase() !== shopName.toLowerCase());
+            return (
             <div
               key={enq.id}
               id={`enquiry-card-${enq.id}`}
@@ -231,9 +238,9 @@ export const AdminEnquiriesPage: React.FC = () => {
               <div className="space-y-0.5 md:space-y-1.5 min-w-0 w-full max-w-full md:w-auto flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 md:gap-2">
                   <span className="text-xs font-bold text-slate-900">
-                    {enq.customerShopName || enq.shopName || enq.companyName || (enq.customerName && !['b2b client', 'direct b2b buyer'].includes(enq.customerName.trim().toLowerCase()) ? enq.customerName : null) || enq.createdByName || 'Enquiry'}
+                    {displayName}
                   </span>
-                  {enq.customerName && !['b2b client', 'direct b2b buyer'].includes(enq.customerName.trim().toLowerCase()) && (enq.customerShopName || enq.shopName || enq.companyName) && enq.customerName.toLowerCase() !== (enq.customerShopName || enq.shopName || enq.companyName)?.toLowerCase() && (
+                  {showContactName && (
                     <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-semibold">
                       Contact: {enq.customerName}
                     </span>
@@ -327,7 +334,8 @@ export const AdminEnquiriesPage: React.FC = () => {
                 </button>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
       {pageHasMore && <button type="button" onClick={() => { void loadEnquiryPage(true); }} disabled={loadingPage} className="mx-auto block rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 disabled:opacity-60">{loadingPage ? 'Loading…' : 'Load next 50 inquiries'}</button>}
