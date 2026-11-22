@@ -150,7 +150,6 @@ export const ShopCardTitle: React.FC<ShopCardTitleProps> = ({
           )}
         </div>
       )}
-      </div>
     </div>
   );
 };
