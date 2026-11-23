@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import type { ItemTaxPercentage } from '../utils/orderItemTax';
 import OrderItemSuggestionInput from './common/OrderItemSuggestionInput';
 import { shareWhatsAppUrl } from '../utils/universalShare';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
@@ -64,7 +65,7 @@ export interface OrderLineItem {
   quantity: string;
   unit: string;
   quotedPrice?: string;
-  taxPercentage?: 5 | 18 | null;
+  taxPercentage?: ItemTaxPercentage | null;
 }
 
 export const CustomOrderFloatingModal: React.FC = () => {
@@ -558,7 +559,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
     try {
       const validRows = orderRows.filter(r => r.description.trim().length > 0);
-      if (validRows.some(row => row.taxPercentage !== 5 && row.taxPercentage !== 18)) {
+      if (validRows.some(row => ![0, 5, 12, 18, 28].includes(Number(row.taxPercentage)))) {
         setErrorMessage('Select a tax percentage for each custom item before continuing.');
         crmSubmitLockRef.current = false;
         return;
@@ -1335,7 +1336,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                             orderField="description"
                           />
                           <div className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-lg border px-2 text-[11px]" aria-label={"Tax percentage for item " + (idx + 1)}>
-                            <span className="opacity-70">Tax</span><strong>{row.taxPercentage ? row.taxPercentage + "%" : "—"}</strong>
+                            <span className="opacity-70">Tax</span><strong>{row.taxPercentage != null ? row.taxPercentage + "%" : "—"}</strong>
                           </div>
                         </div>
                       </div>
