@@ -1335,11 +1335,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
                         />
                       </div>
 
-                      <div className="mt-1 w-28">
-                        <label className="sr-only" htmlFor={`order-tax-${row.id}`}>Tax percentage for item {idx + 1}</label>
-                        <select id={`order-tax-${row.id}`} value={row.taxPercentage ?? ''} onChange={event => handleRowChange(row.id, 'taxPercentage', event.target.value ? Number(event.target.value) : null)} className="order-line-control w-full rounded-xl border px-2 py-1 text-xs" aria-label={`Tax percentage for item ${idx + 1}`}>
-                          <option value="">Select tax %</option><option value="5">5%</option><option value="18">18%</option>
-                        </select>
+                      <div className="mt-1 inline-flex min-h-7 items-center gap-1 rounded-lg border px-2 text-[11px]" aria-label={"Tax percentage for item " + (idx + 1)}>
+                        <span className="opacity-70">Tax</span><strong>{row.taxPercentage ? row.taxPercentage + "%" : "—"}</strong>
                       </div>
 
                       {/* Compact Controls: Quantity & Unit */}
