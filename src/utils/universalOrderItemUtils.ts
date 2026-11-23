@@ -86,10 +86,10 @@ export function getOrderUnitOptions(currentUnit?: string): string[] {
 }
 
 /**
- * Attempts to normalize any supply type string to one of the 7 divisions or legacy 'SKD'.
- * Returns null when blank or unrecognized.
+ * Normalizes standard aliases and explicit custom supply types.
+ * Pass false when checking free text for a known supply type.
  */
-export function tryNormalizeSupplyType(type?: unknown): SupplyType | null {
+export function tryNormalizeSupplyType(type?: unknown, allowCustom = true): SupplyType | null {
   if (!type) return null;
   const t = String(type)
     .normalize('NFKC')
@@ -117,7 +117,7 @@ export function tryNormalizeSupplyType(type?: unknown): SupplyType | null {
   if (t === 'finish' || t === 'finished' || t === 'finishing' || t === 'complete' || t === 'full finish' || /\bfinish\b/.test(t)) {
     return 'Finish';
   }
-  if (/^[\p{L}\p{N}][\p{L}\p{N} &-]{1,63}$/u.test(t)) return t.replace(/\b\p{L}/gu, letter => letter.toUpperCase()) as SupplyType;
+  if (allowCustom && /^[\p{L}\p{N}][\p{L}\p{N} &-]{1,63}$/u.test(t)) return t.replace(/\b\p{L}/gu, letter => letter.toUpperCase()) as SupplyType;
   return null;
 }
 
@@ -268,7 +268,7 @@ export function parseToUniversalItem(item: any): UniversalOrderItem {
     undefined;
 
   if (!rawSupply) {
-    const modelSupply = tryNormalizeSupplyType(item.modelNumber);
+    const modelSupply = tryNormalizeSupplyType(item.modelNumber, false);
     if (modelSupply) {
       rawSupply = modelSupply;
     } else {
@@ -299,7 +299,7 @@ export function parseToUniversalItem(item: any): UniversalOrderItem {
     item.categoryId === 'custom-factory-order' ||
     item.categoryName?.toLowerCase().includes('custom') ||
     item.modelNumber === 'Custom' ||
-    Boolean(tryNormalizeSupplyType(item.modelNumber)) ||
+    Boolean(tryNormalizeSupplyType(item.modelNumber, false)) ||
     // Legacy direct-order records used this sentinel as modelNumber even though
     // the actual model/specification is stored in productName/description.
     item.modelNumber?.toUpperCase() === 'HOC-DIRECT' ||
@@ -337,7 +337,7 @@ export function parseToUniversalItem(item: any): UniversalOrderItem {
   // display metadata, without modifying the original persisted record.
   const rawModel = String(item.modelNumber || item.model || item.productModel || '').trim();
   const sanitizedModel = stripSupplyTypePrefix(rawModel.replace(/^Model\s+/i, '')).trim();
-  const isInvalidModel = Boolean(tryNormalizeSupplyType(sanitizedModel)) ||
+  const isInvalidModel = Boolean(tryNormalizeSupplyType(sanitizedModel, false)) ||
     /^Custom$/i.test(sanitizedModel) ||
     isPhoneLikeModel(sanitizedModel);
   const cleanModel = !isInvalidModel && sanitizedModel ? sanitizedModel : 'HOC-ITEM';
@@ -474,7 +474,7 @@ export function formatUniversalItemLine(
 export function formatOrderItemLine(item: any, options?: { includeSupplyType?: boolean }): string {
   const u = parseToUniversalItem(item);
   const variant = String(item?.variant || '').trim();
-  const meaningful = variant && !/^(standard|default)$/i.test(variant) && !tryNormalizeSupplyType(variant);
+  const meaningful = variant && !/^(standard|default)$/i.test(variant) && !tryNormalizeSupplyType(variant, false);
   // Older editors saved the entire corrected line in variant, without updating parsed attributes.
   const fullVariant = meaningful && (u.isCustom || u.modelNumber === 'HOC-ITEM' ||
     /^(?:finish(?:ed)?|complete|skd|housing|strip|smps|chip\s*(?:&|and|_)\s*pcb|driver|extra(?:\s+item)?)\b/i.test(variant) || /^\d+\s/.test(variant) ||
