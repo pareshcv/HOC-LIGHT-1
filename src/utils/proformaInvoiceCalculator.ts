@@ -13,7 +13,7 @@ export interface PiLineInput {
   description: string;
   quantity: number;
   unitRate: number;
-  gstRate: 5 | 18;
+  gstRate: ItemTaxPercentage;
   taxMode: PiTaxMode;
 }
 
@@ -81,7 +81,7 @@ export function calculatePi(
   const computed = lines.map((line): PiLineResult => {
     requireMoney(line.quantity, 'quantity');
     requireMoney(line.unitRate, 'unit rate');
-    if (line.gstRate !== 5 && line.gstRate !== 18) throw new Error('Unsupported tax percentage');
+    if (![0, 5, 12, 18, 28].includes(line.gstRate)) throw new Error('Unsupported tax percentage');
     if (line.taxMode !== 'inclusive' && line.taxMode !== 'exclusive') throw new Error('Unsupported tax mode');
 
     const enteredAmount = roundPaise(line.quantity * line.unitRate);
