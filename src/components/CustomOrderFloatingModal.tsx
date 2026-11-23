@@ -979,9 +979,9 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
       {/* 2. IDENTICAL FORM MODAL (ACCESSED BOTH FROM FLOATING BUTTON & CART DRAWER) */}
       {isOpen && (
-        <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/85 backdrop-blur-md overscroll-contain overflow-y-auto animate-in fade-in duration-150">
+        <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-1 sm:p-4 pt-14 sm:pt-4 bg-slate-950/85 backdrop-blur-md overscroll-contain overflow-y-auto animate-in fade-in duration-150">
           <div 
-            data-theme-surface-level="2" className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full lg:w-[70vw] lg:max-w-[45rem] overflow-hidden border border-slate-200 max-h-[calc(100dvh-4.5rem)] sm:max-h-[96vh] my-auto sm:my-0 flex flex-col"
+            data-theme-surface-level="2" className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-[calc(100vw-8px)] lg:w-[70vw] lg:max-w-[45rem] overflow-hidden border border-slate-200 max-h-[calc(100dvh-4.5rem)] sm:max-h-[96vh] my-auto sm:my-0 flex flex-col"
             onClick={(e) => e.stopPropagation()}
             id="custom-order-modal"
           >
