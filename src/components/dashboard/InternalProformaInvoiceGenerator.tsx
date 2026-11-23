@@ -224,7 +224,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
       <span>Bank Amount: {asMoney(totals.bankPayableTotal)}</span><span>Cash Amount: {asMoney(totals.cashPayableTotal)}</span>
       <span>PI and order value for billing check: {asMoney(totals.billingComparableTotal)}</span>
     </div>}
-    {error && <p role="alert" className="text-xs text-red-600">{error}</p>
+    {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
     <button type="button" disabled={working} onClick={() => void saveImage()} className="rounded-lg bg-amber-600 px-4 py-2 text-white font-bold disabled:opacity-50">{working ? 'Generating…' : 'Generate PI Image & Attach'}</button>
   </section>;
 };
