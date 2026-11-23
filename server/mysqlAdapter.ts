@@ -538,6 +538,17 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
     const [customFieldsColumn]: any = await connection.execute("SHOW COLUMNS FROM hoc_order_item_suggestions LIKE 'custom_fields_json'");
     if (!customFieldsColumn.length) await connection.query('ALTER TABLE hoc_order_item_suggestions ADD COLUMN custom_fields_json LONGTEXT NULL');
     await connection.query(`
+      CREATE TABLE IF NOT EXISTS hoc_order_item_suggestion_supply_types (
+        supply_type VARCHAR(64) NOT NULL PRIMARY KEY,
+        position INT UNSIGNED NOT NULL DEFAULT 1000,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
+    for (const [position, supplyType] of ORDER_SUGGESTION_CATEGORIES.entries()) {
+      await connection.execute('INSERT IGNORE INTO hoc_order_item_suggestion_supply_types (supply_type, position) VALUES (?, ?)', [supplyType, position]);
+    }
+
+    await connection.query(`
       CREATE TABLE IF NOT EXISTS hoc_order_item_suggestion_columns (
         column_key VARCHAR(64) NOT NULL PRIMARY KEY,
         label VARCHAR(120) NOT NULL,
@@ -877,6 +888,46 @@ export async function replaceOrderItemSuggestions(
   } finally {
     connection.release();
   }
+}
+
+export async function listOrderItemSuggestionCategories(): Promise<string[]> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool) throw new Error('MySQL is unavailable.');
+  const [rows]: any = await currentPool.execute('SELECT supply_type FROM hoc_order_item_suggestion_supply_types ORDER BY position, supply_type');
+  return rows.map((row: any) => String(row.supply_type));
+}
+
+export async function addOrderItemSuggestionCategory(value: unknown): Promise<string[]> {
+  const supplyType = String(value ?? '').normalize('NFKC').trim().replace(/\\s+/g, ' ');
+  const normalized = normalizeOrderSuggestionType(supplyType);
+  if (!normalized || normalized === 'SKD' || supplyType.length > 64 || !isEditableOrderSuggestionCategory(normalized)) {
+    throw new Error('Supply type must contain 2–64 letters or numbers.');
+  }
+  const currentPool = await initMySQLPool();
+  if (!currentPool) throw new Error('MySQL is unavailable.');
+  await currentPool.execute('INSERT INTO hoc_order_item_suggestion_supply_types (supply_type, position) VALUES (?, 1000)', [normalized]);
+  return listOrderItemSuggestionCategories();
+}
+
+export async function deleteOrderItemSuggestionCategory(value: unknown): Promise<string[]> {
+  const supplyType = normalizeOrderSuggestionType(value);
+  if (!supplyType || supplyType === 'SKD') throw new Error('Choose a valid supply type.');
+  const currentPool = await initMySQLPool();
+  if (!currentPool) throw new Error('MySQL is unavailable.');
+  const connection = await currentPool.getConnection();
+  try {
+    await connection.beginTransaction();
+    await connection.execute('DELETE FROM hoc_order_item_suggestions WHERE supply_type = ?', [supplyType]);
+    await connection.execute('DELETE FROM hoc_order_item_suggestion_supply_types WHERE supply_type = ?', [supplyType]);
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+  suggestionListCache.delete(supplyType as OrderSuggestionType);
+  return listOrderItemSuggestionCategories();
 }
 
 export async function listOrderItemSuggestionColumns(): Promise<Array<{ key: string; label: string; position: number }>> {
