@@ -1323,20 +1323,21 @@ export const CustomOrderFloatingModal: React.FC = () => {
                       </div>
 
                       {/* 3. Item Name / Technical Specification */}
-                      <div className="w-full min-w-0 sm:contents">
-                        <OrderItemSuggestionInput
-                          supplyType={row.supplyType}
-                          value={row.description}
-                          onChange={value => handleRowChange(row.id, 'description', value)}
-                          taxPercentage={row.taxPercentage}
-                          onTaxPercentageChange={value => handleRowChange(row.id, 'taxPercentage', value)}
-                          onEnterAfterSelect={() => focusOrderField(row.id, 'quantity')}
-                          orderField="description"
-                        />
-                      </div>
-
-                      <div className="mt-1 inline-flex min-h-7 items-center gap-1 rounded-lg border px-2 text-[11px]" aria-label={"Tax percentage for item " + (idx + 1)}>
-                        <span className="opacity-70">Tax</span><strong>{row.taxPercentage ? row.taxPercentage + "%" : "—"}</strong>
+                      <div className="flex w-full min-w-0 items-center gap-2 sm:contents">
+                        <div className="flex min-w-0 flex-1 items-center gap-2 sm:contents">
+                          <OrderItemSuggestionInput
+                            supplyType={row.supplyType}
+                            value={row.description}
+                            onChange={value => handleRowChange(row.id, 'description', value)}
+                            taxPercentage={row.taxPercentage}
+                            onTaxPercentageChange={value => handleRowChange(row.id, 'taxPercentage', value)}
+                            onEnterAfterSelect={() => focusOrderField(row.id, 'quantity')}
+                            orderField="description"
+                          />
+                          <div className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-lg border px-2 text-[11px]" aria-label={"Tax percentage for item " + (idx + 1)}>
+                            <span className="opacity-70">Tax</span><strong>{row.taxPercentage ? row.taxPercentage + "%" : "—"}</strong>
+                          </div>
+                        </div>
                       </div>
 
                       {/* Compact Controls: Quantity & Unit */}
