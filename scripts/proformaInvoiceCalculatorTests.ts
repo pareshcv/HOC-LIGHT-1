@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { calculatePi, type PiLineInput } from '../src/utils/proformaInvoiceCalculator';
 import { searchSuggestionCandidates } from '../server/orderItemSuggestionUtils';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage } from '../src/utils/orderItemTax';
+import { calculateSplitBillingProgress, compareFinalInvoiceToPi } from '../src/utils/billingReconciliation';
 
 assert.deepEqual(
   searchSuggestionCandidates(['COB BOX', 'DOB BOX', '12W COB BOX'], '12W COB BOX', 5)[0],
@@ -19,6 +20,20 @@ assert.equal(getDefaultItemTaxPercentage('COB Light'), 18);
 assert.equal(getDefaultItemTaxPercentage('Downlight'), 18);
 assert.equal(parseItemTaxPercentage('5'), 5);
 assert.equal(parseItemTaxPercentage(19), null);
+
+const splitPending = calculateSplitBillingProgress([
+  { quantity: 3, invoiceAmount: 300, status: 'billed' }
+], 10);
+assert.deepEqual(splitPending, { billedQuantity: 3, totalInvoiceAmount: 300, complete: false });
+const splitComplete = calculateSplitBillingProgress([
+  { quantity: 3, invoiceAmount: 300, status: 'billed' },
+  { quantity: 7, invoiceAmount: 720, status: 'billed' },
+  { quantity: 2, invoiceAmount: 200, status: 'pending' }
+], 10);
+assert.deepEqual(splitComplete, { billedQuantity: 10, totalInvoiceAmount: 1020, complete: true });
+assert.deepEqual(compareFinalInvoiceToPi(1020, 1021.25), {
+  expected: 1020, actual: 1021.25, difference: 1.25, matched: false
+});
 
 const mixedLines: PiLineInput[] = [
   { id: '1', description: 'Box', quantity: 500, unitRate: 10, gstRate: 5, taxMode: 'exclusive' },

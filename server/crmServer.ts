@@ -6,6 +6,7 @@ import { auditDateTime, auditDepartment } from '../src/utils/orderAuditUtils';
 import { getYearMonth, isItemInSelectedMonth } from '../src/utils/pipelineDateUtils';
 import { getOrderPartyDisplayName } from '../src/utils/orderNotificationUtils';
 import { isAccountingBillingPendingOrder } from '../src/utils/accountingBillingQueue';
+import { calculateSplitBillingProgress, compareFinalInvoiceToPi } from '../src/utils/billingReconciliation';
 import { hasDuplicateInquiryRecord } from '../src/utils/inquiryDuplicateUtils';
 import { deleteFromR2ByKey, isR2Url } from './r2Storage';
 import { resolveHostingerPersistentUploadsDir } from './uploadStorageUtils';
@@ -11244,16 +11245,13 @@ const oldName = order.responsibleMemberName || 'unassigned';
         createdAt: new Date().toISOString()
       };
       order.deliveryParts.push(newPart);
-      splitBilledQuantity = order.deliveryParts
-        .filter(part => part.status === 'billed' || part.status === 'dispatched')
-        .reduce((sum, part) => sum + Math.max(0, Number(part.quantity) || 0), 0);
-      splitInvoiceAmount = Math.round(order.deliveryParts
-        .filter(part => part.status === 'billed' || part.status === 'dispatched')
-        .reduce((sum, part) => sum + Math.max(0, Number(part.invoiceAmount) || 0), 0) * 100) / 100;
       splitTargetQuantity = Math.max(0, Number(order.totalDeliverableQty) || (order.items || [])
         .filter((item: any) => !item.isRejected && item.status !== 'rejected')
         .reduce((sum: number, item: any) => sum + Math.max(0, Number(item.acceptedQuantity ?? item.quantity) || 0), 0));
-      splitDeliveryComplete = splitTargetQuantity > 0 && splitBilledQuantity >= splitTargetQuantity;
+      const splitProgress = calculateSplitBillingProgress(order.deliveryParts, splitTargetQuantity);
+      splitBilledQuantity = splitProgress.billedQuantity;
+      splitInvoiceAmount = splitProgress.totalInvoiceAmount;
+      splitDeliveryComplete = splitProgress.complete;
       (order as any).billingReconciliationProgress = {
         pending: !splitDeliveryComplete, billedQuantity: splitBilledQuantity,
         totalQuantity: splitTargetQuantity, cumulativeInvoiceAmount: splitInvoiceAmount,
@@ -11278,10 +11276,11 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const piBreakdown = (order as any).piPaymentBreakdown;
     let billingReconciliation: any;
     if ((!splitDelivery || splitDeliveryComplete) && piBreakdown && Number.isFinite(Number(piBreakdown.billingComparableTotal))) {
-      const expected = Math.round(Number(piBreakdown.billingComparableTotal) * 100) / 100;
-      const finalInvoiceAmount = splitDelivery ? splitInvoiceAmount : cleanAmount;
-      const difference = Math.round((finalInvoiceAmount - expected) * 100) / 100;
-      billingReconciliation = { expectedPiAmount: expected, finalInvoiceAmount, difference, matched: Math.abs(difference) < 0.01, checkedAt: new Date().toISOString(), invoiceNumber: splitDelivery ? order.deliveryParts.filter(part => part.status === 'billed' || part.status === 'dispatched').map(part => part.invoiceNumber).join(', ') : invoiceNumber.trim(), splitDelivery, billedQuantity: splitDelivery ? splitBilledQuantity : undefined, totalQuantity: splitDelivery ? splitTargetQuantity : undefined };
+      const reconciliation = compareFinalInvoiceToPi(
+        Number(piBreakdown.billingComparableTotal),
+        splitDelivery ? splitInvoiceAmount : cleanAmount
+      );
+      billingReconciliation = { expectedPiAmount: reconciliation.expected, finalInvoiceAmount: reconciliation.actual, difference: reconciliation.difference, matched: reconciliation.matched, checkedAt: new Date().toISOString(), invoiceNumber: splitDelivery ? order.deliveryParts.filter(part => part.status === 'billed' || part.status === 'dispatched').map(part => part.invoiceNumber).join(', ') : invoiceNumber.trim(), splitDelivery, billedQuantity: splitDelivery ? splitBilledQuantity : undefined, totalQuantity: splitDelivery ? splitTargetQuantity : undefined };
       (order as any).billingReconciliation = billingReconciliation;
       if (!Array.isArray((order as any).billingReconciliationHistory)) (order as any).billingReconciliationHistory = [];
       (order as any).billingReconciliationHistory.push(billingReconciliation);

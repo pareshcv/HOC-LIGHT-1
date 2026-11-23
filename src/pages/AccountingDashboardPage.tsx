@@ -2470,6 +2470,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   onFileSelect={(url, name) => {
                     setInquiryPiFile(url);
                     setInquiryPiFileName(name);
+                    setInquiryPiPaymentBreakdown(null);
                   }}
                   placeholderText="Paste copied Excel table (Ctrl+V), paste screenshot image, drop file, or choose file..."
                 />
@@ -2578,6 +2579,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   onFileSelect={(url, name) => {
                     setPiFileUrl(url);
                     setPiFileName(name);
+                    setPiPaymentBreakdown(null);
                   }}
                   placeholderText="Paste copied Excel table (Ctrl+V), paste screenshot image, drop file, or choose file..."
                 />
