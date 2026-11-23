@@ -197,7 +197,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
       setError('At least one active item is required to convert to order.');
       return;
     }
-    if (activeItems.some(item => item.taxPercentage !== 5 && item.taxPercentage !== 18)) {
+    if (activeItems.some(item => ![0, 5, 12, 18, 28].includes(Number(item.taxPercentage)))) {
       setError('Select a tax percentage for every active inquiry item before conversion.');
       return;
     }
@@ -432,7 +432,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
                     <div className="space-y-1">
                       <label className="text-xs text-gray-600 font-medium">Tax %</label>
                       <div aria-label={"Tax percentage for inquiry line " + (idx + 1)} className={"flex min-h-9 items-center rounded-xl border px-3 text-xs " + (item.isRejected ? "opacity-50" : "")}>
-                        <strong>{item.taxPercentage ? item.taxPercentage + "%" : "—"}</strong><span className="ml-1 text-gray-500">from suggestion</span>
+                        <strong>{item.taxPercentage != null ? item.taxPercentage + "%" : "—"}</strong><span className="ml-1 text-gray-500">from suggestion</span>
                       </div>
                     </div>
                     <div className="space-y-1">
