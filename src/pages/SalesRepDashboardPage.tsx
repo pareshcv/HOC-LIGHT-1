@@ -2762,7 +2762,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                               </label>
                                               <label className="flex items-center gap-2 text-[11px] font-bold text-emerald-800">
                                                 <input type="checkbox" checked={generateInquiryPiHere} onChange={event => { setGenerateInquiryPiHere(event.target.checked); if (event.target.checked) setNeedChangeInquiryPi(true); }} className="h-4 w-4 rounded border-slate-400 text-emerald-600" />
-                                                Generate here
+                                                Change PI here
                                               </label>
                                             </div>
                                           </>
@@ -4634,7 +4634,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 </label>
                 <label className="flex items-center gap-2 text-xs font-bold text-emerald-800">
                   <input type="checkbox" checked={generatePiHere} onChange={event => { setGeneratePiHere(event.target.checked); if (event.target.checked) setNeedChangeInPi(true); }} className="h-4 w-4 rounded border-slate-400 text-emerald-600" />
-                  Generate here
+                  Change PI here
                 </label>
               </div>
 
