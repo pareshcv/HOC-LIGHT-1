@@ -72,6 +72,9 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
+  const taxButtonRef = useRef<HTMLButtonElement | null>(null);
+  const taxDropdownRef = useRef<HTMLDivElement | null>(null);
+  const dismissedByOutsideRef = useRef(false);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const resolvedInput = resolveOrderItemSuggestionInput(value, supplyType);
   const resolvedType = normalizeType(supplyType) || normalizeType(resolvedInput.prefixType);
@@ -89,6 +92,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   const [addError, setAddError] = useState('');
   const [newSuggestionTax, setNewSuggestionTax] = useState('');
   const [taxMenuOpen, setTaxMenuOpen] = useState(false);
+  const [taxDropdownPos, setTaxDropdownPos] = useState<DropdownPosition | null>(null);
   const gstRates: ItemTaxPercentage[] = [0, 5, 12, 18, 28];
 
   const exactMatch = suggestions.some(item => normalizeText(item.value) === normalizeText(query));
@@ -166,13 +170,19 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
       if (!target) return;
       const inContainer = Boolean(containerRef.current?.contains(target));
       const inDropdown = Boolean(dropdownRef.current?.contains(target));
-      if (!inContainer && !inDropdown) {
+      const inTaxButton = Boolean(taxButtonRef.current?.contains(target));
+      const inTaxDropdown = Boolean(taxDropdownRef.current?.contains(target));
+      if (!inContainer && !inDropdown && !inTaxButton && !inTaxDropdown) {
+        dismissedByOutsideRef.current = true;
         setFocused(false);
+        setTaxMenuOpen(false);
       }
     };
     const handleKeyDownGlobal = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        dismissedByOutsideRef.current = true;
         setFocused(false);
+        setTaxMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handlePointerDownOutside, true);
@@ -318,6 +328,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
     }
 
     if (event.key === 'Backspace' || event.key === 'Delete' || event.key.length === 1) {
+      dismissedByOutsideRef.current = false;
       setFocused(true);
     }
   };
@@ -415,12 +426,13 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
           onChange(event.target.value);
           setNewSuggestionTax('');
           onTaxPercentageChange?.(null);
+          dismissedByOutsideRef.current = false;
           setFocused(true);
           setJustAdded(false);
           setAddError('');
         }}
-        onFocus={() => setFocused(true)}
-        onClick={() => setFocused(true)}
+        onFocus={() => { if (!dismissedByOutsideRef.current) setFocused(true); }}
+        onClick={() => { if (!dismissedByOutsideRef.current) setFocused(true); }}
         onKeyDown={handleInputKeyDown}
         placeholder={placeholder || (supplyType ? 'Item description / specifications...' : 'Select supply type first')}
         title={!resolvedType && !autoDetectSupplyType ? 'Select a Supply Type to unlock suggestions' : undefined}
