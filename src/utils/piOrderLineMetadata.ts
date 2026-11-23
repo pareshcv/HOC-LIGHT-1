@@ -1,19 +1,15 @@
+import type { ItemTaxPercentage } from './orderItemTax';
 /** Business-configured tax selection for order-entry lines.
  * A supplied tax rate is metadata, not proof of tax classification.
  * Never infer 5% from COB/DOB/driver descriptions.
  */
-export type OrderLineTaxRate = 5 | 18;
+export type OrderLineTaxRate = ItemTaxPercentage;
 export const DEFAULT_ORDER_LINE_TAX_RATE: OrderLineTaxRate = 18;
-export const ORDER_LINE_TAX_OPTIONS = [5, 18] as const;
-export function parseOrderLineTaxRate(value: unknown, supplyType?: string): OrderLineTaxRate {
-  if (value === 5 || value === '5') {
-    if (String(supplyType || '').trim().toLowerCase() !== 'other items') {
-      throw new Error('5% selection is restricted to Other Items');
-    }
-    return 5;
-  }
-  if (value === 18 || value === '18') return 18;
-  throw new Error('A 5% or 18% tax selection is required for each new order line');
+export const ORDER_LINE_TAX_OPTIONS = [0, 5, 12, 18, 28] as const;
+export function parseOrderLineTaxRate(value: unknown, _supplyType?: string): OrderLineTaxRate {
+  const rate = Number(value);
+  if (ORDER_LINE_TAX_OPTIONS.includes(rate as OrderLineTaxRate)) return rate as OrderLineTaxRate;
+  throw new Error('Choose a valid GST slab: 0%, 5%, 12%, 18%, or 28%.');
 }
 export interface PiAuditIdentity {
   userId: string;
