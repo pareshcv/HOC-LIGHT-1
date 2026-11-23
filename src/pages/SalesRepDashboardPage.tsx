@@ -8,6 +8,7 @@ import { reportBackgroundAction } from '../components/BackgroundActionNotice';
 import OrderItemSuggestionInput from '../components/common/OrderItemSuggestionInput';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
+import { useOrderSupplyTypes } from '../utils/useOrderSupplyTypes';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { Customer, EnquiryRecord, OrderRecord, EnquiryStatus } from '../types';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Legend } from 'recharts';
@@ -377,6 +378,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   embeddedInAdmin,
   isSalesHead = false
 }) => {
+  const orderSupplyTypes = useOrderSupplyTypes();
   const { salesRepUser: authRepUser, logout } = useCustomerAuth();
   const salesRepUser = overrideSalesRep || authRepUser;
   const { openDocumentViewer } = useDocumentViewer();
@@ -4353,7 +4355,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                   onChange={(e) => setNewItemSupplyType(normalizeSupplyType(e.target.value))}
                   className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500 font-black uppercase tracking-wide text-slate-900 cursor-pointer"
                 >
-                  {ORDER_SUPPLY_TYPES.map(st => (
+                  {orderSupplyTypes.map(st => (
                     <option key={st} value={st}>{st}</option>
                   ))}
                 </select>
