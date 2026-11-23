@@ -3319,7 +3319,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                             `Bank Amount: ₹${Number(rev.paymentBreakdown.bankAmount || 0).toFixed(2)}`,
                             `Cash Amount: ₹${Number(rev.paymentBreakdown.cashAmount || 0).toFixed(2)}`,
                             `Total Amount: ₹${Number(rev.paymentBreakdown.totalAmount || 0).toFixed(2)}`
-                          ].join('\\n') : undefined,
+                          ].join('\n') : undefined,
                           documentType: 'PI'
                         })}
                         className="text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1 cursor-pointer transition-colors text-xs"
@@ -3954,7 +3954,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                             `Bank Amount: ₹${Number(revision.paymentBreakdown.bankAmount || 0).toFixed(2)}`,
                             `Cash Amount: ₹${Number(revision.paymentBreakdown.cashAmount || 0).toFixed(2)}`,
                             `Total Amount: ₹${Number(revision.paymentBreakdown.totalAmount || 0).toFixed(2)}`
-                          ].join('\\n') : undefined,
+                          ].join('\n') : undefined,
                           documentType: 'PI'
                         })}
                         className="text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1 cursor-pointer transition-colors text-xs"
