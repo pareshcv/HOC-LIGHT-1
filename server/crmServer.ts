@@ -2500,6 +2500,11 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     }
   });
 
+  router.get('/crm/order-item-suggestion-types', requireRoles(...suggestionRoles), async (_req: Request, res: Response) => {
+    try { return res.json({ supplyTypes: await listOrderItemSuggestionCategories() }); }
+    catch (error: any) { return res.status(500).json({ error: error?.message || 'Could not load supply types.' }); }
+  });
+
   // Shared, supply-type-specific autocomplete for custom order line descriptions.
   router.get('/crm/order-item-suggestions', requireRoles(...suggestionRoles), async (req: Request, res: Response) => {
     const supplyType = normalizeOrderSuggestionType(req.query.supplyType);
