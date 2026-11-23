@@ -730,7 +730,7 @@ const SUGGESTION_CACHE_TTL_MS = 30_000;
 type CachedSuggestion = { value: string; taxPercentage: ItemTaxPercentage };
 const suggestionListCache = new Map<OrderSuggestionType, { loadedAt: number; values: CachedSuggestion[] }>();
 
-function suggestionSupplyTypeAliases(supplyType: OrderSuggestionType): string[] {
+function suggestionSupplyTypeAliases(supplyType: string): string[] {
   return supplyType === 'Extra Item'
     ? ['Extra Item', 'Extra Items', 'Extra', 'Extras', 'Other Item', 'Other Items', 'Other', 'Others', 'Misc', 'Miscellaneous']
     : [supplyType];
