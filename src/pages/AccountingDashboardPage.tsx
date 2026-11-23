@@ -253,6 +253,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [inquiryPiNotes, setInquiryPiNotes] = useState<string>('');
   const [inquiryPiSubmitting, setInquiryPiSubmitting] = useState<boolean>(false);
   const [inquiryPiSuccess, setInquiryPiSuccess] = useState<string>('');
+  const [inquiryPiPaymentBreakdown, setInquiryPiPaymentBreakdown] = useState<Record<string, number | string> | null>(null);
 
   // Tab 2: Order PI Creation State
   const [selectedOrderForPi, setSelectedOrderForPi] = useState<OrderRecord | null>(null);
@@ -875,6 +876,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           fileUrl: inquiryPiFile,
           fileName: inquiryPiFileName || 'Estimate_PI.pdf',
           notes: inquiryPiNotes,
+          paymentBreakdown: inquiryPiPaymentBreakdown || undefined,
           accountantName: memberUser?.name || 'Mehul Mehta (Accounts Manager)'
         })
       });
@@ -886,6 +888,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           setInquiryPiFile('');
           setInquiryPiFileName('');
           setInquiryPiNotes('');
+          setInquiryPiPaymentBreakdown(null);
+          setPiInitialSnapshot(null);
           setInquiryPiSuccess('');
           loadData();
         }, 1200);
@@ -1920,6 +1924,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                               <button
                                 type="button"
                                 onClick={() => {
+                                  setPiInitialSnapshot(null);
+                                  setInquiryPiPaymentBreakdown(null);
                                   setSelectedInquiryForPi(inq);
                                   setInquiryPiFile('');
                                   setInquiryPiFileName('');
@@ -2445,14 +2451,15 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 )}
 
                 <InternalProformaInvoiceGenerator
-                  key={selectedInquiryForPi.id}
+                  key={`${selectedInquiryForPi.id}-${piInitialSnapshot?.revisionSourceId || 'new'}`}
                   referenceId={String(selectedInquiryForPi.id)}
+                  initialSnapshot={piInitialSnapshot}
                   party={selectedInquiryForPi.customerShopName || selectedInquiryForPi.companyName || selectedInquiryForPi.customerName || ''}
                   mobile={selectedInquiryForPi.customerMobile || selectedInquiryForPi.customerPhone}
                   customerState={String((selectedInquiryForPi as any).customerState || (selectedInquiryForPi as any).state || (selectedInquiryForPi as any).address || '')}
                   customerCity={String((selectedInquiryForPi as any).city || '')}
                   items={selectedInquiryForPi.inquiryItems || []}
-                  onGenerated={(image, filename) => { setInquiryPiFile(image); setInquiryPiFileName(filename); }}
+                  onGenerated={(image, filename, breakdown) => { setInquiryPiFile(image); setInquiryPiFileName(filename); setInquiryPiPaymentBreakdown(breakdown || null); }}
                 />
                 <RichWhatsAppPasteBox
                   label="Upload Estimate PI Document (PDF / Scan / Excel Paste)"
@@ -3912,6 +3919,19 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   <p className="text-xs text-slate-700"><strong>Status:</strong> {revision.status.replace(/_/g, ' ')}</p>
                   {revision.notes && <p className="text-xs text-slate-700"><strong>Terms:</strong> {revision.notes}</p>}
                   {revision.rejectionReason && <p className="text-xs text-rose-700"><strong>Revision note:</strong> {revision.rejectionReason}</p>}
+                  {revision.snapshot && (
+                    <button type="button" onClick={() => {
+                      setPiInitialSnapshot({ ...revision.snapshot, revisionSourceId: revision.id });
+                      setInquiryPiPaymentBreakdown(null);
+                      setSelectedInquiryForPi(viewingInquiryRevision);
+                      setInquiryPiFile('');
+                      setInquiryPiFileName('');
+                      setInquiryPiNotes(revision.notes || '');
+                      setViewingInquiryRevision(null);
+                    }} className="text-xs font-bold text-indigo-700 hover:text-indigo-900 underline">
+                      Edit as new revision
+                    </button>
+                  )}
                   <div className="flex items-center justify-between gap-2 pt-1 text-[11px] text-slate-500">
                     <span>Issued by: {revision.issuedBy || 'Accounting'}</span>
                     {revision.fileUrl && (

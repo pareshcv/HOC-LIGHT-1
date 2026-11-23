@@ -594,6 +594,11 @@ export interface InquiryPiHistoryRecord {
   rejectedAt?: string;
   rejectedBy?: string;
   rejectionReason?: string;
+  previousRevisionId?: string;
+  createdById?: string;
+  createdByRole?: string;
+  snapshot?: Record<string, any>;
+  paymentBreakdown?: Record<string, any>;
 }
 
 export interface InquiryTimelineEvent {

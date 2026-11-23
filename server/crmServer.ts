@@ -5597,7 +5597,7 @@ identifier, password } = req.body;
   const handleAttachInquiryPi = (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { fileUrl, fileName, notes, accountantName = 'Accountant' } = req.body;
+    const { fileUrl, fileName, notes, paymentBreakdown, accountantName = 'Accountant' } = req.body;
 
     const enquiry = (db.enquiries || []).find(e => e.id === id);
     if (!enquiry) {
@@ -5608,7 +5608,29 @@ identifier, password } = req.body;
     enquiry.inquiryPiStatus = 'GENERATED';
     const issuedAt = new Date().toISOString();
     const history = getInquiryPiHistory(enquiry);
-    const revision: any = { id: `inquiry-pi-${enquiry.id}-${Date.now()}`, fileUrl: fileUrl || '', fileName: fileName || 'Proforma_Invoice_Estimate.pdf', notes: notes || '', issuedAt, issuedBy: accountantName, status: 'GENERATED' };
+    const actor = (req as any).user || {};
+    let snapshot: Record<string, any> | undefined;
+    let cleanBreakdown: Record<string, any> | undefined;
+    if (paymentBreakdown && typeof paymentBreakdown === 'object') {
+      cleanBreakdown = Object.fromEntries(['paymentMode', 'bankPercent', 'bankAmount', 'cashAmount', 'totalAmount', 'billingComparableTotal', 'transportationAmount', 'cashRoundOff']
+        .filter(key => paymentBreakdown[key] !== undefined && Number.isFinite(Number(paymentBreakdown[key])))
+        .map(key => [key, Number(paymentBreakdown[key])]));
+      if (typeof paymentBreakdown.paymentMode === 'string') cleanBreakdown.paymentMode = paymentBreakdown.paymentMode;
+      if (typeof paymentBreakdown.generatorSnapshot === 'string' && paymentBreakdown.generatorSnapshot.length <= 100000) {
+        try {
+          const parsed = JSON.parse(paymentBreakdown.generatorSnapshot);
+          if (parsed && typeof parsed === 'object' && Array.isArray(parsed.lines)) snapshot = parsed;
+        } catch { /* Ignore malformed optional snapshot data. */ }
+      }
+    }
+    const revision: any = {
+      id: `inquiry-pi-${enquiry.id}-${Date.now()}`, previousRevisionId: history.length ? history[history.length - 1].id : undefined,
+      createdById: String(actor.id || actor.userId || actor.memberId || ''),
+      createdByRole: String(actor.role || 'ACCOUNTING'),
+      snapshot, paymentBreakdown: cleanBreakdown,
+      fileUrl: fileUrl || '', fileName: fileName || 'Proforma_Invoice_Estimate.pdf',
+      notes: notes || '', issuedAt, issuedBy: accountantName, status: 'GENERATED'
+    };
     history.push(revision);
     enquiry.inquiryPiHistory = history;
     appendInquiryTimelineEvent(enquiry, 'INQUIRY_PI_GENERATED', 'Inquiry Estimate PI issued', `Estimate PI ${revision.fileName} uploaded by ${accountantName}.`, accountantName, 'ACCOUNTING', { inquiryPiId: revision.id, fileUrl: revision.fileUrl });
