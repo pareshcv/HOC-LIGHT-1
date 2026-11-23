@@ -136,7 +136,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
     if (!label?.trim()) return;
     setBusyAction('save-columns');
     try {
-      const response = await fetch('/api/crm/admin/order-item-suggestion-columns', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ columns: customColumns.concat({ label: label.trim() }) }) });
+      const response = await fetch('/api/crm/admin/order-item-suggestion-columns', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ columns: customColumns.concat({ key: 'custom_' + Date.now(), label: label.trim(), position: customColumns.length }) }) });
       const data = await response.json();
       if (!response.ok || !Array.isArray(data.columns)) throw new Error(data.error || 'Could not add column.');
       setCustomColumns(data.columns); setMessage('New column added for all supply types.'); setIsError(false);
