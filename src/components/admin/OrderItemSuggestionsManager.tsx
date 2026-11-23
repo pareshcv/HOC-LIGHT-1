@@ -256,6 +256,18 @@ export const OrderItemSuggestionsManager: React.FC = () => {
           className="col-span-2 lg:col-span-1 h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-black uppercase tracking-wide text-slate-900 cursor-pointer">
           {supplyTypes.map(category => <option key={category} value={category}>{category}</option>)}
         </select>
+        <button type="button" onClick={() => {
+          setBusyAction('load'); setMessage(''); setIsError(false);
+          fetch(`/api/crm/admin/order-item-suggestions?supplyType=${encodeURIComponent(selectedCategory)}`)
+            .then(async response => { const data = await response.json(); if (!response.ok || !Array.isArray(data.suggestions)) throw new Error(data.error || 'Could not load suggestions.');
+              setManagedRows(data.suggestions.map((item: any) => ({ id: String(item.id), supplyType: selectedCategory, value: String(item.value || ''), taxPercentage: parseItemTaxPercentage(item.taxPercentage) ?? getDefaultItemTaxPercentage(item.value), parentHousingId: item.parentHousingId, customFields: item.customFields || {} }))); setLoadedCategory(selectedCategory);
+            }).catch((error: any) => { setMessage(error?.message || 'Could not load suggestions.'); setIsError(true); }).finally(() => setBusyAction(''));
+        }} disabled={busy} className={`${buttonClass} border-slate-300 bg-slate-100 text-slate-900 hover:bg-slate-200`}><ListFilter className="h-4 w-4"/><span>Load</span></button>
+        <button type="button" onClick={() => void saveManagedRows()} disabled={busy} className={`${buttonClass} border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800`}><Save className="h-4 w-4"/><span>Save</span></button>
+        <button type="button" onClick={() => void downloadCsv(selectedCategory)} disabled={busy} className={`${buttonClass} col-span-2 lg:col-span-1 border-blue-200 bg-blue-700 text-white hover:bg-blue-800`}><Download className="h-4 w-4"/><span>Download CSV</span></button>
+        <button type="button" onClick={() => { setMessage(''); setIsError(false); fileInputRef.current?.click(); }} disabled={busy} className={`${buttonClass} col-span-2 lg:col-span-1 border-amber-300 bg-amber-400 text-slate-950 hover:bg-amber-500`}><Upload className="h-4 w-4"/><span>Upload CSV</span></button>
+      </div>
+      <div className="flex flex-wrap gap-2">
         <button type="button" onClick={async () => {
           const supplyType = window.prompt('New supply type name:')?.trim();
           if (!supplyType) return;
@@ -281,16 +293,6 @@ export const OrderItemSuggestionsManager: React.FC = () => {
           } catch (error: any) { setMessage(error?.message || 'Could not delete supply type.'); setIsError(true); }
           finally { setBusyAction(''); }
         }} disabled={busy || supplyTypes.length <= 1} className="h-9 rounded-lg border border-rose-300 px-3 text-xs font-bold text-rose-700"><Trash2 className="mr-1 inline h-3.5 w-3.5"/>Delete supply type</button>
-        <button type="button" onClick={() => {
-          setBusyAction('load'); setMessage(''); setIsError(false);
-          fetch(`/api/crm/admin/order-item-suggestions?supplyType=${encodeURIComponent(selectedCategory)}`)
-            .then(async response => { const data = await response.json(); if (!response.ok || !Array.isArray(data.suggestions)) throw new Error(data.error || 'Could not load suggestions.');
-              setManagedRows(data.suggestions.map((item: any) => ({ id: String(item.id), supplyType: selectedCategory, value: String(item.value || ''), taxPercentage: parseItemTaxPercentage(item.taxPercentage) ?? getDefaultItemTaxPercentage(item.value), parentHousingId: item.parentHousingId, customFields: item.customFields || {} }))); setLoadedCategory(selectedCategory);
-            }).catch((error: any) => { setMessage(error?.message || 'Could not load suggestions.'); setIsError(true); }).finally(() => setBusyAction(''));
-        }} disabled={busy} className={`${buttonClass} border-slate-300 bg-slate-100 text-slate-900 hover:bg-slate-200`}><ListFilter className="h-4 w-4"/><span>Load</span></button>
-        <button type="button" onClick={() => void saveManagedRows()} disabled={busy} className={`${buttonClass} border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800`}><Save className="h-4 w-4"/><span>Save</span></button>
-        <button type="button" onClick={() => void downloadCsv(selectedCategory)} disabled={busy} className={`${buttonClass} col-span-2 lg:col-span-1 border-blue-200 bg-blue-700 text-white hover:bg-blue-800`}><Download className="h-4 w-4"/><span>Download CSV</span></button>
-        <button type="button" onClick={() => { setMessage(''); setIsError(false); fileInputRef.current?.click(); }} disabled={busy} className={`${buttonClass} col-span-2 lg:col-span-1 border-amber-300 bg-amber-400 text-slate-950 hover:bg-amber-500`}><Upload className="h-4 w-4"/><span>Upload CSV</span></button>
       </div>
 
       <input
