@@ -1,4 +1,5 @@
 import React from 'react';
+import { useOrderSupplyTypes } from '../../utils/useOrderSupplyTypes';
 import OrderItemSuggestionInput from '../common/OrderItemSuggestionInput';
 import { Ban, Plus, RotateCcw } from 'lucide-react';
 import {
@@ -47,6 +48,7 @@ const lineDescriptionOf = (item: any): string => {
 export const OrderEditItemsEditor: React.FC<Props> = ({
   items, onItemsChange, showPriceFields, onShowPriceFieldsChange, title = 'Order Line Items', showPriceToggle = true, showSummary = true
 }) => {
+  const orderSupplyTypes = useOrderSupplyTypes();
   const update = (index: number, patch: Record<string, unknown>) => {
     onItemsChange(previous => previous.map((item, row) => row === index ? { ...item, ...patch } : item));
   };
@@ -166,7 +168,7 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
                       }`}
                     >
                       <option value="">Select</option>
-                      {ORDER_SUPPLY_TYPES.map(option => (
+                      {orderSupplyTypes.map(option => (
                         <option key={option} value={option}>{option}</option>
                       ))}
                       {supplyType === 'SKD' && <option value="SKD" disabled>SKD (existing line)</option>}
