@@ -5,7 +5,8 @@ import { getDefaultItemTaxPercentage, parseItemTaxPercentage } from '../../utils
 
 type SuggestionType = OrderSupplyType;
 type ImportRow = { id?: string; supplyType: SuggestionType; value: string; taxPercentage: 5 | 18 };
-type ManagedRow = { id?: string; supplyType: SuggestionType; value: string; taxPercentage: 5 | 18 };
+type ManagedRow = { id?: string; supplyType: SuggestionType; value: string; taxPercentage: 5 | 18; parentHousingId?: string; customFields: Record<string, string> };
+type CustomColumn = { key: string; label: string; position: number };
 
 const FILE_SLUG_BY_CATEGORY: Record<SuggestionType, string> = {
   Housing: 'housing',
@@ -71,6 +72,8 @@ export const OrderItemSuggestionsManager: React.FC = () => {
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(false);
   const [managedRows, setManagedRows] = useState<ManagedRow[]>([]);
+  const [customColumns, setCustomColumns] = useState<CustomColumn[]>([]);
+  const [housingRows, setHousingRows] = useState<Array<{id: string; value: string}>>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -84,7 +87,9 @@ export const OrderItemSuggestionsManager: React.FC = () => {
           id: String(item.id),
           supplyType: selectedCategory,
           value: String(item.value || ''),
-          taxPercentage: item.taxPercentage === 5 ? 5 : 18
+          taxPercentage: item.taxPercentage === 5 ? 5 : 18,
+          parentHousingId: item.parentHousingId,
+          customFields: item.customFields || {}
         })));
       })
       .catch((error: any) => {
@@ -100,7 +105,9 @@ export const OrderItemSuggestionsManager: React.FC = () => {
       const response = await fetch('/api/crm/admin/order-item-suggestions', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ supplyType: selectedCategory, items: managedRows.map(row => ({
-          ...(row.id ? { id: row.id } : {}), value: row.value, taxPercentage: row.taxPercentage
+          ...(row.id ? { id: row.id } : {}), value: row.value, taxPercentage: row.taxPercentage,
+          parentHousingId: row.parentHousingId,
+          customFields: row.customFields
         })) })
       });
       const data = await response.json();
@@ -109,9 +116,31 @@ export const OrderItemSuggestionsManager: React.FC = () => {
       const refresh = await fetch(`/api/crm/admin/order-item-suggestions?supplyType=${encodeURIComponent(selectedCategory)}`);
       const refreshed = await refresh.json();
       if (refresh.ok && Array.isArray(refreshed.suggestions)) setManagedRows(refreshed.suggestions.map((item: any) => ({
-        id: String(item.id), supplyType: selectedCategory, value: String(item.value || ''), taxPercentage: item.taxPercentage === 5 ? 5 : 18
+        id: String(item.id), supplyType: selectedCategory, value: String(item.value || ''), taxPercentage: item.taxPercentage === 5 ? 5 : 18,
+        parentHousingId: item.parentHousingId,
+        customFields: item.customFields || {}
       })));
     } catch (error: any) { setMessage(error?.message || 'Could not save suggestions.'); setIsError(true); }
+    finally { setBusyAction(''); }
+  };
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/crm/admin/order-item-suggestion-columns').then(response => response.json()).then(data => { if (active && Array.isArray(data.columns)) setCustomColumns(data.columns); }).catch(() => {});
+    if (selectedCategory === 'Finish') fetch('/api/crm/admin/order-item-suggestions?supplyType=Housing').then(response => response.json()).then(data => { if (active && Array.isArray(data.suggestions)) setHousingRows(data.suggestions.map((row: any) => ({ id: String(row.id), value: String(row.value || '') }))); }).catch(() => {});
+    return () => { active = false; };
+  }, [selectedCategory]);
+
+  const addCustomColumn = async () => {
+    const label = window.prompt('Name the new column. It will be available for all supply types.');
+    if (!label?.trim()) return;
+    setBusyAction('save-columns');
+    try {
+      const response = await fetch('/api/crm/admin/order-item-suggestion-columns', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ columns: customColumns.concat({ label: label.trim() }) }) });
+      const data = await response.json();
+      if (!response.ok || !Array.isArray(data.columns)) throw new Error(data.error || 'Could not add column.');
+      setCustomColumns(data.columns); setMessage('New column added for all supply types.'); setIsError(false);
+    } catch (error: any) { setMessage(error?.message || 'Could not add column.'); setIsError(true); }
     finally { setBusyAction(''); }
   };
 
@@ -362,7 +391,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
           <thead className="bg-slate-100 text-slate-800"><tr>
             <th className="border px-2 py-2">ID</th><th className="border px-2 py-2">Supply Type</th>
             <th className="border px-2 py-2">Item Description</th><th className="border px-2 py-2">Tax %</th>
-            <th className="border px-2 py-2">Parent Housing</th>
+            <th className="border px-2 py-2">Parent Housing</th>{customColumns.map(column => <th key={column.key} className="border px-2 py-2">{column.label}</th>)}
           </tr></thead>
           <tbody>{managedRows.map((row, index) => (
             <tr key={row.id || `new-${index}`}>
@@ -370,12 +399,14 @@ export const OrderItemSuggestionsManager: React.FC = () => {
               <td className="border px-2 py-1.5">{selectedCategory}</td>
               <td className="border px-2 py-1.5"><input aria-label={`Description for ${selectedCategory} row ${index + 1}`} value={row.value} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, value: event.target.value } : item))} className="w-full rounded-md border px-2 py-1" /></td>
               <td className="border px-2 py-1.5"><select aria-label={`Tax percentage for ${row.value || 'new item'}`} value={row.taxPercentage} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, taxPercentage: Number(event.target.value) === 5 ? 5 : 18 } : item))} className="rounded-md border bg-white px-2 py-1"><option value="18">18%</option><option value="5">5%</option></select></td>
-              <td className="border px-2 py-1.5">{selectedCategory === 'Finish' ? <select aria-label={`Parent housing for ${row.value || 'item'}`} className="w-full rounded-md border bg-white px-2 py-1"><option value="">Not linked</option></select> : '—'}</td>
+              <td className="border px-2 py-1.5">{selectedCategory === 'Finish' ? <select aria-label={`Parent housing for ${row.value || 'item'}`} value={row.parentHousingId || ''} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, parentHousingId: event.target.value || undefined } : item))} className="w-full rounded-md border bg-white px-2 py-1"><option value="">Not linked</option>{housingRows.map(housing => <option key={housing.id} value={housing.id}>{housing.value}</option>)}</select> : '—'}</td>
+              {customColumns.map(column => <td key={column.key} className="border px-2 py-1.5"><input aria-label={column.label + ' for ' + (row.value || 'new item')} value={row.customFields?.[column.key] || ''} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, customFields: { ...(item.customFields || {}), [column.key]: event.target.value } } : item))} className="w-full rounded-md border px-2 py-1" /></td>)}
             </tr>
           ))}</tbody>
         </table>
         <div className="flex flex-wrap gap-2 border-t bg-slate-50 p-2">
-          <button type="button" disabled={busy} onClick={() => setManagedRows(rows => [...rows, { supplyType: selectedCategory, value: '', taxPercentage: 18 }])} className="rounded-lg border px-3 py-2 text-xs font-bold">Add row</button>
+          <button type="button" disabled={busy} onClick={() => setManagedRows(rows => [...rows, { supplyType: selectedCategory, value: '', taxPercentage: 18, customFields: {} }])} className="rounded-lg border px-3 py-2 text-xs font-bold">Add row</button>
+          <button type="button" disabled={busy} onClick={() => void addCustomColumn()} className="rounded-lg border px-3 py-2 text-xs font-bold">Add new column</button>
           <button type="button" disabled={busy} onClick={() => void saveManagedRows()} className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white">Save to database</button>
         </div>
       </div>
