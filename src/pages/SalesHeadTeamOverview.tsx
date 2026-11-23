@@ -669,8 +669,8 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
             </label>
           </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-200 px-4 py-2 text-xs font-bold">
-            <label className="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={needChangeInPi} onChange={event => { setNeedChangeInPi(event.target.checked); if (!event.target.checked) setGeneratePiHere(false); }} className="h-4 w-4"/>Need to change in PI</label>
-            <label className="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={generatePiHere} onChange={event => { setGeneratePiHere(event.target.checked); if (event.target.checked) setNeedChangeInPi(true); }} className="h-4 w-4"/>Change PI here</label>
+            <label className="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={needChangeInPi} onChange={event => { setNeedChangeInPi(event.target.checked); if (!event.target.checked) setGeneratePiHere(false); }} className="h-4 w-4"/>Need to Change in Proforma Invoice</label>
+            <label className="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={generatePiHere} onChange={event => { setGeneratePiHere(event.target.checked); if (event.target.checked) setNeedChangeInPi(true); }} className="h-4 w-4"/>Generate PI Here</label>
           </div>
           <footer className="flex justify-end gap-2 border-t border-slate-200 p-4">
             <button type="button" data-theme-button="cancel" onClick={() => setEditingOrder(null)} className="rounded-lg border px-4 py-2 text-xs font-bold">Cancel</button>
