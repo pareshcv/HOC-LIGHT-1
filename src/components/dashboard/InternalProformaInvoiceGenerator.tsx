@@ -206,22 +206,22 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
       ))}
     </div>
     <div ref={previewScrollRef} className="overflow-x-auto touch-pan-x">
-      <div ref={previewRef} className="w-[760px] min-w-[760px] box-border p-3 text-sm font-sans border border-black" style={{ backgroundColor: '#ffffff', color: '#000000' }}>
+      <div ref={previewRef} className="w-[760px] min-w-[760px] box-border px-3 pt-3 pb-[2px] text-sm font-sans border border-black" style={{ backgroundColor: '#ffffff', color: '#000000' }}>
         <h2 className="text-center font-bold text-xl mb-5">PROFORMA INVOICE</h2>
         <div className="flex justify-between gap-6 mb-4">
           <span><strong>Party:</strong> <strong style={{ fontSize: '1.2em' }}>{party}</strong><br/><strong>Mobile:</strong> {mobile || '-'}</span>
           <span className="text-right"><strong>Order:</strong> {referenceId}<br/><strong>Date:</strong> {new Date().toLocaleDateString('en-IN')}</span>
         </div>
         <table className="w-full border-collapse border border-black text-left table-fixed" style={{ backgroundColor: '#ffffff', color: '#000000' }}>
-          <colgroup><col style={{ width: '7%' }}/><col style={{ width: '43%' }}/><col style={{ width: '12%' }}/><col style={{ width: '14%' }}/><col style={{ width: '12%' }}/><col style={{ width: '12%' }}/></colgroup>
-          <thead><tr>{['Sr.', 'Item Description', 'Qty', 'Rate', 'Tax', 'Amount'].map(title => <th key={title} className="border border-black p-2" style={{ backgroundColor: '#dedede', color: '#000000', fontSize: '1.125rem', fontWeight: 800 }}>{title}</th>)}</tr></thead>
+          <colgroup><col style={{ width: '5%' }}/><col style={{ width: '46%' }}/><col style={{ width: '8%' }}/><col style={{ width: '14%' }}/><col style={{ width: '9%' }}/><col style={{ width: '18%' }}/></colgroup>
+          <thead><tr>{['Sr.', 'Item Description', 'Qty', 'Rate', 'Tax', 'Amount'].map(title => <th key={title} className="border border-black px-1 py-0.5" style={{ backgroundColor: '#dedede', color: '#000000', fontSize: '1rem', fontWeight: 800 }}>{title}</th>)}</tr></thead>
           <tbody style={{ backgroundColor: '#ffffff' }}>{invoiceTotals?.lines.map((line, index) => <tr key={line.id + '-' + index}>
             <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{index + 1}</td>
             <td className="border border-black px-1 py-0.5 break-words" style={{ backgroundColor: '#ffffff' }}>{line.description}</td>
-            <td className="border border-black px-2 py-1" style={{ backgroundColor: '#ffffff' }}>{line.quantity}</td>
-            <td className="border border-black px-2 py-1" style={{ backgroundColor: '#ffffff' }}>{asMoney(line.taxMode === 'inclusive' && line.quantity > 0 ? line.bankBaseAmount / line.quantity : line.bankUnitRate)}</td>
-            <td className="border border-black px-2 py-1" style={{ backgroundColor: '#ffffff' }}>{line.gstRate}%</td>
-            <td className="border border-black px-2 py-1" style={{ backgroundColor: '#ffffff' }}>{asMoney(line.bankBaseAmount)}</td>
+            <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{line.quantity}</td>
+            <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{asMoney(line.taxMode === 'inclusive' && line.quantity > 0 ? line.bankBaseAmount / line.quantity : line.bankUnitRate)}</td>
+            <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{line.gstRate}%</td>
+            <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{asMoney(line.bankBaseAmount)}</td>
           </tr>)}</tbody>
         </table>
         <div className={`mt-2 pt-0 ${hasBankPayment && bankDetails ? 'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2' : 'flex justify-end'}`}>
