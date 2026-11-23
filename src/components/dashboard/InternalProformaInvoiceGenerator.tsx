@@ -217,12 +217,12 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
           <colgroup><col style={{ width: '7%' }}/><col style={{ width: '43%' }}/><col style={{ width: '12%' }}/><col style={{ width: '14%' }}/><col style={{ width: '12%' }}/><col style={{ width: '12%' }}/></colgroup>
           <thead><tr>{['Sr.', 'Item Description', 'Qty', 'Rate', 'Tax', 'Amount'].map(title => <th key={title} className="border border-black p-2" style={{ backgroundColor: '#dedede', color: '#000000', fontSize: '1.125rem', fontWeight: 800 }}>{title}</th>)}</tr></thead>
           <tbody style={{ backgroundColor: '#ffffff' }}>{invoiceTotals?.lines.map((line, index) => <tr key={line.id + '-' + index}>
-            <td className="border border-black px-2 py-1.5" style={{ backgroundColor: '#ffffff' }}>{index + 1}</td>
-            <td className="border border-black px-2 py-1.5 break-words" style={{ backgroundColor: '#ffffff' }}>{line.description}</td>
-            <td className="border border-black px-2 py-1.5" style={{ backgroundColor: '#ffffff' }}>{line.quantity}</td>
-            <td className="border border-black px-2 py-1.5" style={{ backgroundColor: '#ffffff' }}>{asMoney(line.taxMode === 'inclusive' && line.quantity > 0 ? line.bankBaseAmount / line.quantity : line.bankUnitRate)}</td>
-            <td className="border border-black px-2 py-1.5" style={{ backgroundColor: '#ffffff' }}>{line.gstRate}%</td>
-            <td className="border border-black px-2 py-1.5" style={{ backgroundColor: '#ffffff' }}>{asMoney(line.bankBaseAmount)}</td>
+            <td className="border border-black px-2 py-1" style={{ backgroundColor: '#ffffff' }}>{index + 1}</td>
+            <td className="border border-black px-2 py-1 break-words" style={{ backgroundColor: '#ffffff' }}>{line.description}</td>
+            <td className="border border-black px-2 py-1" style={{ backgroundColor: '#ffffff' }}>{line.quantity}</td>
+            <td className="border border-black px-2 py-1" style={{ backgroundColor: '#ffffff' }}>{asMoney(line.taxMode === 'inclusive' && line.quantity > 0 ? line.bankBaseAmount / line.quantity : line.bankUnitRate)}</td>
+            <td className="border border-black px-2 py-1" style={{ backgroundColor: '#ffffff' }}>{line.gstRate}%</td>
+            <td className="border border-black px-2 py-1" style={{ backgroundColor: '#ffffff' }}>{asMoney(line.bankBaseAmount)}</td>
           </tr>)}</tbody>
         </table>
         <div className={`mt-4 border-t border-black pt-3 ${hasBankPayment && bankDetails ? 'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4' : 'flex justify-end'}`}>
