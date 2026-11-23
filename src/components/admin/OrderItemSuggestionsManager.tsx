@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Download, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { Download, RefreshCw, Upload, Save, ListFilter } from 'lucide-react';
 import { ORDER_SUPPLY_TYPES, OrderSupplyType, tryNormalizeSupplyType } from '../../utils/universalOrderItemUtils';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage } from '../../utils/orderItemTax';
 
@@ -76,30 +76,10 @@ export const OrderItemSuggestionsManager: React.FC = () => {
   const [housingRows, setHousingRows] = useState<Array<{id: string; value: string}>>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    let active = true;
-    setBusyAction('load');
-    fetch(`/api/crm/admin/order-item-suggestions?supplyType=${encodeURIComponent(selectedCategory)}`)
-      .then(async response => {
-        const data = await response.json();
-        if (!response.ok || !Array.isArray(data.suggestions)) throw new Error(data.error || 'Could not load suggestions.');
-        if (active) setManagedRows(data.suggestions.map((item: any) => ({
-          id: String(item.id),
-          supplyType: selectedCategory,
-          value: String(item.value || ''),
-          taxPercentage: item.taxPercentage === 5 ? 5 : 18,
-          parentHousingId: item.parentHousingId,
-          customFields: item.customFields || {}
-        })));
-      })
-      .catch((error: any) => {
-        if (active) { setMessage(error?.message || 'Could not load suggestions.'); setIsError(true); }
-      })
-      .finally(() => { if (active) setBusyAction(''); });
-    return () => { active = false; };
-  }, [selectedCategory]);
+  const [loadedCategory, setLoadedCategory] = useState<SuggestionType | null>(null);
 
   const saveManagedRows = async () => {
+    if (loadedCategory !== selectedCategory) { setMessage('Load this supply type before saving.'); setIsError(true); return; }
     setBusyAction('save-rows'); setMessage(''); setIsError(false);
     try {
       const response = await fetch('/api/crm/admin/order-item-suggestions', {
@@ -168,47 +148,6 @@ export const OrderItemSuggestionsManager: React.FC = () => {
       setMessage(`${supplyType} suggestions CSV downloaded.`);
     } catch (error: any) {
       setMessage(error?.message || `Could not download the ${supplyType} list.`);
-      setIsError(true);
-    } finally {
-      setBusyAction('');
-    }
-  };
-
-  const clearSelectedDivision = async () => {
-    const supplyType = selectedCategory;
-    if (!window.confirm(`Remove every ${supplyType} suggestion? Other divisions will remain unchanged.`)) return;
-    setBusyAction(`clear-${supplyType}`);
-    setMessage('');
-    setIsError(false);
-    try {
-      const response = await fetch('/api/crm/admin/order-item-suggestions', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ supplyType, items: [] })
-      });
-      const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || `Could not clear the ${supplyType} list.`);
-      setMessage(`${supplyType} suggestions cleared. ${data.removed || 0} rows removed.`);
-    } catch (error: any) {
-      setMessage(error?.message || `Could not clear the ${supplyType} list.`);
-      setIsError(true);
-    } finally {
-      setBusyAction('');
-    }
-  };
-
-  const clearAllDivisions = async () => {
-    if (!window.confirm('Permanently remove all suggestions from all 7 divisions and restart suggestion numbering at 1?')) return;
-    setBusyAction('clear-all');
-    setMessage('');
-    setIsError(false);
-    try {
-      const response = await fetch('/api/crm/admin/order-item-suggestions', { method: 'DELETE' });
-      const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Could not clear all suggestion lists.');
-      setMessage(`All 7 divisions cleared. ${data.removed || 0} rows removed; new suggestions will start at ID 1.`);
-    } catch (error: any) {
-      setMessage(error?.message || 'Could not clear all suggestion lists.');
       setIsError(true);
     } finally {
       setBusyAction('');
@@ -303,72 +242,28 @@ export const OrderItemSuggestionsManager: React.FC = () => {
   const buttonClass = 'flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-center text-xs font-bold transition-colors disabled:cursor-wait disabled:opacity-60 cursor-pointer';
 
   return (
-    <section id="order-item-suggestion-settings" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-3">
+    <section id="order-item-suggestion-settings" className="flex h-full min-h-0 flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 shadow-sm">
       <div>
         <h2 className="text-base font-black text-slate-900">Item Suggestion Tax Settings (7 Supply Types)</h2>
         <p className="mt-1 text-[11px] text-slate-600">Edit each suggestion and its tax percentage here. New suggestions default to 18%; set special 5% items manually, then save to the database.</p>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-[minmax(210px,1.8fr)_repeat(4,minmax(0,1fr))]">
-        <select
-          aria-label="Order suggestion division"
-          value={selectedCategory}
-          disabled={busy}
-          onChange={(event) => {
-            setSelectedCategory(event.target.value as SuggestionType);
-            setMessage('');
-            setIsError(false);
-          }}
-          className="col-span-2 h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-black uppercase tracking-wide text-slate-900 cursor-pointer lg:col-span-1"
-        >
-          {ORDER_SUPPLY_TYPES.map(category => (
-            <option key={category} value={category}>{category}</option>
-          ))}
+      <div className="grid grid-cols-4 gap-2 lg:grid-cols-[minmax(220px,1.6fr)_repeat(4,minmax(125px,1fr))]">
+        <select aria-label="Order suggestion division" value={selectedCategory} disabled={busy}
+          onChange={event => { setSelectedCategory(event.target.value as SuggestionType); setManagedRows([]); setLoadedCategory(null); setMessage(''); setIsError(false); }}
+          className="col-span-2 lg:col-span-1 h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-black uppercase tracking-wide text-slate-900 cursor-pointer">
+          {ORDER_SUPPLY_TYPES.map(category => <option key={category} value={category}>{category}</option>)}
         </select>
-
-        <button
-          type="button"
-          onClick={() => void downloadCsv(selectedCategory)}
-          disabled={busy}
-          data-theme-button="primary"
-          className={`${buttonClass} border-blue-200 bg-blue-700 text-white hover:bg-blue-800`}
-        >
-          {busyAction === `download-${selectedCategory}` ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4 shrink-0" />}
-          <span>Download {selectedCategory} CSV</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => { setMessage(''); setIsError(false); fileInputRef.current?.click(); }}
-          disabled={busy}
-          data-theme-button="warning"
-          className={`${buttonClass} border-amber-300 bg-amber-400 text-slate-950 hover:bg-amber-500`}
-        >
-          {busyAction === `upload-${selectedCategory}` ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4 shrink-0" />}
-          <span>Update {selectedCategory} CSV</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => void clearSelectedDivision()}
-          disabled={busy}
-          data-theme-button="danger"
-          className={`${buttonClass} border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100`}
-        >
-          {busyAction === `clear-${selectedCategory}` ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4 shrink-0" />}
-          <span>Clear {selectedCategory}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => void clearAllDivisions()}
-          disabled={busy}
-          data-theme-button="danger"
-          className={`${buttonClass} border-red-300 bg-red-50 text-red-700 hover:bg-red-100`}
-        >
-          {busyAction === 'clear-all' ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-          <span>Clear All 7 Divisions</span>
-        </button>
+        <button type="button" onClick={() => {
+          setBusyAction('load'); setMessage(''); setIsError(false);
+          fetch(`/api/crm/admin/order-item-suggestions?supplyType=${encodeURIComponent(selectedCategory)}`)
+            .then(async response => { const data = await response.json(); if (!response.ok || !Array.isArray(data.suggestions)) throw new Error(data.error || 'Could not load suggestions.');
+              setManagedRows(data.suggestions.map((item: any) => ({ id: String(item.id), supplyType: selectedCategory, value: String(item.value || ''), taxPercentage: item.taxPercentage === 5 ? 5 : 18, parentHousingId: item.parentHousingId, customFields: item.customFields || {} }))); setLoadedCategory(selectedCategory);
+            }).catch((error: any) => { setMessage(error?.message || 'Could not load suggestions.'); setIsError(true); }).finally(() => setBusyAction(''));
+        }} disabled={busy} className={`${buttonClass} border-slate-300 bg-slate-100 text-slate-900 hover:bg-slate-200`}><ListFilter className="h-4 w-4"/><span>Load</span></button>
+        <button type="button" onClick={() => void saveManagedRows()} disabled={busy} className={`${buttonClass} border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800`}><Save className="h-4 w-4"/><span>Save</span></button>
+        <button type="button" onClick={() => void downloadCsv(selectedCategory)} disabled={busy} className={`${buttonClass} border-blue-200 bg-blue-700 text-white hover:bg-blue-800`}><Download className="h-4 w-4"/><span>Download CSV</span></button>
+        <button type="button" onClick={() => { setMessage(''); setIsError(false); fileInputRef.current?.click(); }} disabled={busy} className={`${buttonClass} border-amber-300 bg-amber-400 text-slate-950 hover:bg-amber-500`}><Upload className="h-4 w-4"/><span>Upload CSV</span></button>
       </div>
 
       <input
@@ -386,8 +281,8 @@ export const OrderItemSuggestionsManager: React.FC = () => {
 
 
 
-      <div className="overflow-x-auto rounded-xl border border-slate-300">
-        <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+      <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-slate-300">
+        <table className="w-full min-w-[720px] border-collapse text-left text-xs">
           <thead className="bg-slate-100 text-slate-800"><tr>
             <th className="border px-2 py-2">ID</th><th className="border px-2 py-2">Supply Type</th>
             <th className="border px-2 py-2">Item Description</th><th className="border px-2 py-2">Tax %</th>
@@ -407,7 +302,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
         <div className="flex flex-wrap gap-2 border-t bg-slate-50 p-2">
           <button type="button" disabled={busy} onClick={() => setManagedRows(rows => [...rows, { supplyType: selectedCategory, value: '', taxPercentage: 18, customFields: {} }])} className="rounded-lg border px-3 py-2 text-xs font-bold">Add row</button>
           <button type="button" disabled={busy} onClick={() => void addCustomColumn()} className="rounded-lg border px-3 py-2 text-xs font-bold">Add new column</button>
-          <button type="button" disabled={busy} onClick={() => void saveManagedRows()} className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white">Save to database</button>
+
         </div>
       </div>
 
