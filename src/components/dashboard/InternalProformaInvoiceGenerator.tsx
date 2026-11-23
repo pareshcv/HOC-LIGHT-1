@@ -151,7 +151,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
             <th className="p-1 align-bottom">Rate</th>
             <th className="p-1">
               <label className="flex flex-col gap-1">Tax %
-                <select aria-label="Apply tax percentage to all lines" className="rounded border p-2 text-slate-900 bg-white" value={sharedTaxRate}
+                <select aria-label="Apply tax percentage to all lines" className="h-6 rounded border px-1.5 py-0.5 text-[11px] text-slate-900 bg-white" value={sharedTaxRate}
                   onChange={event => setLines(current => current.map(line => ({ ...line, gstRate: Number(event.target.value) as 5 | 18 })))}>
                   <option value="" disabled>Mixed</option><option value="18">18%</option><option value="5">5%</option>
                 </select>
@@ -159,7 +159,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
             </th>
             <th className="p-1">
               <label className="flex flex-col gap-1">Mode
-                <select aria-label="Apply tax mode to all lines" className="rounded border p-2 text-slate-900 bg-white" value={sharedTaxMode}
+                <select aria-label="Apply tax mode to all lines" className="h-6 rounded border px-1.5 py-0.5 text-[11px] text-slate-900 bg-white" value={sharedTaxMode}
                   onChange={event => setLines(current => current.map(line => ({ ...line, taxMode: event.target.value as PiLineInput['taxMode'] })))}>
                   <option value="" disabled>Mixed</option><option value="exclusive">Excluding</option><option value="inclusive">Including</option>
                 </select>
@@ -168,32 +168,32 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
           </tr>
         </thead>
         <tbody>{lines.map((line, index) => <tr key={line.id + '-' + index}>
-          <td className="p-1"><input aria-label="Item" className="w-52 rounded border p-2 text-slate-900 bg-white" value={line.description} onChange={event => updateLine(index, { description: event.target.value })}/></td>
-          <td className="p-1"><input aria-label="Quantity" type="number" min="0" className="w-20 rounded border p-2 text-slate-900 bg-white" value={line.quantity || ''} onChange={event => updateLine(index, { quantity: event.target.value === '' ? 0 : Number(event.target.value) })}/></td>
-          <td className="p-1"><input aria-label="Rate" type="number" min="0" step="0.01" className="w-24 rounded border p-2 text-slate-900 bg-white" value={line.unitRate || ''} onChange={event => updateLine(index, { unitRate: event.target.value === '' ? 0 : Number(event.target.value) })}/></td>
-          <td className="p-1"><select aria-label="Tax percentage" className="rounded border p-2 text-slate-900 bg-white" value={line.gstRate} onChange={event => updateLine(index, { gstRate: Number(event.target.value) as 5 | 18 })}><option value={18}>18%</option><option value={5}>5%</option></select></td>
-          <td className="p-1"><select aria-label="Tax mode" className="rounded border p-2 text-slate-900 bg-white" value={line.taxMode} onChange={event => updateLine(index, { taxMode: event.target.value as PiLineInput['taxMode'] })}><option value="exclusive">Excluding</option><option value="inclusive">Including</option></select></td>
+          <td className="p-0.5"><input aria-label="Item" className="h-6 w-52 rounded border px-2 py-0.5 text-[11px] text-slate-900 bg-white" value={line.description} onChange={event => updateLine(index, { description: event.target.value })}/></td>
+          <td className="p-0.5"><input aria-label="Quantity" type="number" min="0" className="h-6 w-20 rounded border px-2 py-0.5 text-[11px] text-slate-900 bg-white" value={line.quantity || ''} onChange={event => updateLine(index, { quantity: event.target.value === '' ? 0 : Number(event.target.value) })}/></td>
+          <td className="p-0.5"><input aria-label="Rate" type="number" min="0" step="0.01" className="h-6 w-24 rounded border px-2 py-0.5 text-[11px] text-slate-900 bg-white" value={line.unitRate || ''} onChange={event => updateLine(index, { unitRate: event.target.value === '' ? 0 : Number(event.target.value) })}/></td>
+          <td className="p-0.5"><select aria-label="Tax percentage" className="h-6 rounded border px-1.5 py-0.5 text-[11px] text-slate-900 bg-white" value={line.gstRate} onChange={event => updateLine(index, { gstRate: Number(event.target.value) as 5 | 18 })}><option value={18}>18%</option><option value={5}>5%</option></select></td>
+          <td className="p-0.5"><select aria-label="Tax mode" className="h-6 rounded border px-1.5 py-0.5 text-[11px] text-slate-900 bg-white" value={line.taxMode} onChange={event => updateLine(index, { taxMode: event.target.value as PiLineInput['taxMode'] })}><option value="exclusive">Excluding</option><option value="inclusive">Including</option></select></td>
         </tr>)}</tbody>
       </table>
     </div>
-    <div className="flex flex-wrap gap-2 items-center text-xs">
-      <label>Payment <select className="rounded border bg-white text-slate-900 p-2" value={paymentMode} onChange={event => setPaymentMode(event.target.value as PiPaymentMode)}><option value="cash">Cash</option><option value="bank">Bank</option><option value="split">Bank / Cash Split</option></select></label>
-      {paymentMode === 'split' && <label>Bank % <input className="w-20 rounded border bg-white text-slate-900 p-2" type="number" min="0" max="100" value={bankPercent || ''} onChange={event => setBankPercent(event.target.value === '' ? 0 : Number(event.target.value))}/></label>}
-      <label className="inline-flex items-center gap-2 rounded-md border px-2 py-1">
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      <label className="inline-flex shrink-0 items-center gap-1.5">Payment <select className="h-7 rounded border bg-white px-2 text-[11px] text-slate-900" value={paymentMode} onChange={event => setPaymentMode(event.target.value as PiPaymentMode)}><option value="cash">Cash</option><option value="bank">Bank</option><option value="split">Bank / Cash Split</option></select></label>
+      <label className="inline-flex min-w-0 flex-1 items-center gap-1.5 rounded-md border px-2 py-1">
         <input aria-label="Force to Generate full value PI" type="checkbox" checked={forceGenerate} onChange={event => setForceGenerate(event.target.checked)} />
-        <span>Force to Generate (full item value + tax on PI)</span>
+        <span className="truncate"><span className="sm:hidden">Force to Generate</span><span className="hidden sm:inline">Force to Generate (full item value + tax on PI)</span></span>
       </label>
+      {paymentMode === 'split' && <label className="inline-flex items-center gap-1.5">Bank % <input className="h-7 w-20 rounded border bg-white px-2 text-[11px] text-slate-900" type="number" min="0" max="100" value={bankPercent || ''} onChange={event => setBankPercent(event.target.value === '' ? 0 : Number(event.target.value))}/></label>}
       {forceGenerate && <span className="basis-full text-[11px] text-slate-600">The PI image shows the full value. The payment split and billing record keep the original calculated amounts.</span>}
     </div>
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+    <div className="grid grid-cols-6 sm:grid-cols-5 gap-1.5 text-[11px]">
       {([
-        { label: 'Transportation Charges', value: transportation, update: (value: string) => setTransportation(value === '' ? 0 : Number(value)), signed: false },
+        { label: 'Delivery Charge', value: transportation, update: (value: string) => setTransportation(value === '' ? 0 : Number(value)), signed: false },
         { label: 'Round Off (+ / -)', value: roundOff, update: (value: string) => setRoundOff(sanitizeSignedMoneyDraft(value)), signed: true },
+        { label: 'C. Round Off (+ / -)', value: cashRoundOff, update: (value: string) => setCashRoundOff(sanitizeSignedMoneyDraft(value)), signed: true },
         { label: 'Add Old Bank Amount', value: oldBankAmount, update: (value: string) => setOldBankAmount(value === '' ? 0 : Number(value)), signed: false },
-        { label: 'Add Old Cash Amount', value: oldCashAmount, update: (value: string) => setOldCashAmount(value === '' ? 0 : Number(value)), signed: false },
-        { label: 'Cash Round Off (+ / -)', value: cashRoundOff, update: (value: string) => setCashRoundOff(sanitizeSignedMoneyDraft(value)), signed: true }
-      ] as Array<{ label: string; value: string | number; update: (value: string) => void; signed: boolean }>).map(({ label, value, update, signed }) => (
-        <label key={label} className="flex flex-col gap-1">{label}
+        { label: 'Add Old Cash Amount', value: oldCashAmount, update: (value: string) => setOldCashAmount(value === '' ? 0 : Number(value)), signed: false }
+      ] as Array<{ label: string; value: string | number; update: (value: string) => void; signed: boolean }>).map(({ label, value, update, signed }, fieldIndex) => (
+        <label key={label} className={`flex min-w-0 flex-col gap-0.5 ${fieldIndex < 3 ? 'col-span-2 sm:col-span-1' : 'col-span-3 sm:col-span-1'}`}>{label}
           <input
             type={signed ? 'text' : 'number'}
             inputMode="decimal"
@@ -201,7 +201,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
             min={signed || label === 'Transportation Charges' ? undefined : 0}
             value={String(value || '')}
             onChange={event => update(signed ? event.target.value : event.target.value === '' ? '' : event.target.value)}
-            className="w-full rounded border p-2 bg-white text-slate-900"
+            className="h-7 w-full rounded border px-2 py-0.5 bg-white text-slate-900"
           />
         </label>
       ))}
@@ -210,19 +210,19 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
       <div ref={previewRef} className="w-[760px] min-w-[760px] box-border p-6 text-sm font-sans border border-black" style={{ backgroundColor: '#ffffff', color: '#000000' }}>
         <h2 className="text-center font-bold text-xl mb-5">PROFORMA INVOICE</h2>
         <div className="flex justify-between gap-6 mb-4">
-          <span><strong>Party:</strong> <strong style={{ fontSize: '1.1em' }}>{party}</strong><br/><strong>Mobile:</strong> {mobile || '-'}</span>
+          <span><strong>Party:</strong> <strong style={{ fontSize: '1.2em' }}>{party}</strong><br/><strong>Mobile:</strong> {mobile || '-'}</span>
           <span className="text-right"><strong>Order:</strong> {referenceId}<br/><strong>Date:</strong> {new Date().toLocaleDateString('en-IN')}</span>
         </div>
         <table className="w-full border-collapse border border-black text-left table-fixed" style={{ backgroundColor: '#ffffff', color: '#000000' }}>
           <colgroup><col style={{ width: '7%' }}/><col style={{ width: '43%' }}/><col style={{ width: '12%' }}/><col style={{ width: '14%' }}/><col style={{ width: '12%' }}/><col style={{ width: '12%' }}/></colgroup>
-          <thead><tr>{['Sr.', 'Item Description', 'Qty', 'Rate', 'Tax', 'Amount'].map(title => <th key={title} className="border border-black p-2" style={{ backgroundColor: '#f1f1f1', color: '#000000', fontSize: '1rem', fontWeight: 700 }}>{title}</th>)}</tr></thead>
+          <thead><tr>{['Sr.', 'Item Description', 'Qty', 'Rate', 'Tax', 'Amount'].map(title => <th key={title} className="border border-black p-2" style={{ backgroundColor: '#dedede', color: '#000000', fontSize: '1.125rem', fontWeight: 800 }}>{title}</th>)}</tr></thead>
           <tbody style={{ backgroundColor: '#ffffff' }}>{invoiceTotals?.lines.map((line, index) => <tr key={line.id + '-' + index}>
-            <td className="border border-black p-2" style={{ backgroundColor: '#ffffff' }}>{index + 1}</td>
-            <td className="border border-black p-2 break-words" style={{ backgroundColor: '#ffffff' }}>{line.description}</td>
-            <td className="border border-black p-2" style={{ backgroundColor: '#ffffff' }}>{line.quantity}</td>
-            <td className="border border-black p-2" style={{ backgroundColor: '#ffffff' }}>{asMoney(line.taxMode === 'inclusive' && line.quantity > 0 ? line.bankBaseAmount / line.quantity : line.bankUnitRate)}</td>
-            <td className="border border-black p-2" style={{ backgroundColor: '#ffffff' }}>{line.gstRate}%</td>
-            <td className="border border-black p-2" style={{ backgroundColor: '#ffffff' }}>{asMoney(line.bankBaseAmount)}</td>
+            <td className="border border-black px-2 py-1.5" style={{ backgroundColor: '#ffffff' }}>{index + 1}</td>
+            <td className="border border-black px-2 py-1.5 break-words" style={{ backgroundColor: '#ffffff' }}>{line.description}</td>
+            <td className="border border-black px-2 py-1.5" style={{ backgroundColor: '#ffffff' }}>{line.quantity}</td>
+            <td className="border border-black px-2 py-1.5" style={{ backgroundColor: '#ffffff' }}>{asMoney(line.taxMode === 'inclusive' && line.quantity > 0 ? line.bankBaseAmount / line.quantity : line.bankUnitRate)}</td>
+            <td className="border border-black px-2 py-1.5" style={{ backgroundColor: '#ffffff' }}>{line.gstRate}%</td>
+            <td className="border border-black px-2 py-1.5" style={{ backgroundColor: '#ffffff' }}>{asMoney(line.bankBaseAmount)}</td>
           </tr>)}</tbody>
         </table>
         <div className={`mt-4 border-t border-black pt-3 ${hasBankPayment && bankDetails ? 'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4' : 'flex justify-end'}`}>
@@ -237,11 +237,11 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
             </div>
           )}
           {hasBankPayment && bankDetails?.qrCodeUrl && (
-            <img crossOrigin="anonymous" src={bankDetails.qrCodeUrl} alt="Bank payment QR code" className="h-24 w-24 justify-self-center object-contain border border-black p-1"/>
+            <img crossOrigin="anonymous" src={bankDetails.qrCodeUrl} alt="Bank payment QR code" className="h-32 w-32 justify-self-center object-contain border border-black p-0.5"/>
           )}
           <div className={`space-y-1 text-right ${hasBankPayment && bankDetails ? 'min-w-0' : 'min-w-64'}`}>
             {(invoiceTotals?.transportationBase || 0) > 0 && <div>Transportation: {asMoney(invoiceTotals?.transportationBase || 0)}</div>}
-            <div>Taxable Amount: {asMoney((invoiceTotals?.bankBaseTotal || 0) + (paymentMode === 'cash' ? 0 : (invoiceTotals?.transportationBase || 0)))}</div>
+            <div>Taxable Amount: {asMoney((invoiceTotals?.bankBaseTotal || 0) + (paymentMode === 'cash' && !forceGenerate ? 0 : (invoiceTotals?.transportationBase || 0)))}</div>
             {invoiceIncludesTax && <div>{isGujaratParty(customerState, customerCity) ? 'CGST' : 'IGST'}: {asMoney(isGujaratParty(customerState, customerCity) ? (invoiceTotals?.gstTotal || 0) / 2 : invoiceTotals?.gstTotal || 0)}</div>}
             {invoiceIncludesTax && isGujaratParty(customerState, customerCity) && <div>SGST: {asMoney((invoiceTotals?.gstTotal || 0) / 2)}</div>}
             {(invoiceTotals?.roundOff || 0) !== 0 && <div>Round Off: {asMoney(invoiceTotals?.roundOff || 0)}</div>}
