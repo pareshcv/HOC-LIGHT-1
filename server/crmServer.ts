@@ -5521,7 +5521,7 @@ identifier, password } = req.body;
   router.put('/crm/enquiries/:id/items', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { items, newItem, orderInstructions, shareInstructions } = req.body;
+    const { items, newItem, orderInstructions, shareInstructions, needChangeInPi, generatePiHere, updatedBy } = req.body;
 
     const enquiry = (db.enquiries || []).find(e => e.id === id);
     if (!enquiry) {
@@ -5565,7 +5565,35 @@ identifier, password } = req.body;
       enquiry.shareInstructions = shareInstructions ? String(shareInstructions).trim() : undefined;
     }
 
-    logAudit(db, 'Sales Representative', 'sales_rep', 'ADMIN_ACTION', `Updated item rows and rejection statuses on inquiry ${id}`, getClientIp(req));
+    if (needChangeInPi || generatePiHere) {
+      enquiry.inquiryPiRequired = true;
+      if (generatePiHere) {
+        enquiry.inquiryPiStatus = 'PENDING';
+      } else {
+        enquiry.inquiryPiStatus = 'PENDING';
+        appendInquiryTimelineEvent(
+          enquiry,
+          'INQUIRY_PI_REVISION_REQUESTED',
+          'Estimate PI change requested',
+          `A Proforma Invoice revision was requested after inquiry edits by ${updatedBy || 'Sales Representative'}.`,
+          updatedBy || 'Sales Representative',
+          String((req as any).user?.role || 'SALES_REPRESENTATIVE').toUpperCase()
+        );
+        if (!db.notifications) db.notifications = [];
+        db.notifications.unshift({
+          id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          recipientRole: 'ACCOUNTING',
+          title: 'Inquiry PI Change Requested',
+          message: `Inquiry #${id} was edited. Please create a revised Estimate PI.`,
+          type: 'pi',
+          enquiryId: id,
+          read: false,
+          createdAt: new Date().toISOString()
+        });
+      }
+    }
+
+    logAudit(db, updatedBy || 'Sales Representative', String((req as any).user?.role || 'SALES_REPRESENTATIVE').toLowerCase(), 'ADMIN_ACTION', `Updated item rows and rejection statuses on inquiry ${id}`, getClientIp(req));
     saveDatabase(db);
     return res.json({ success: true, enquiry });
   });
@@ -5672,8 +5700,10 @@ identifier, password } = req.body;
         id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
         recipientId: enquiry.salesRepId,
         recipientRole: 'SALES_REPRESENTATIVE',
-        title: `Estimate PI Ready for Inquiry #${enquiry.id}`,
-        message: `Accounting generated Estimate PI for ${clientName}. File: ${fileName || 'PI.pdf'}. Ready to share on WhatsApp!`,
+        title: generateHere ? `Approved Estimate PI Ready for Inquiry #${enquiry.id}` : `Estimate PI Ready for Inquiry #${enquiry.id}`,
+        message: generateHere
+          ? `${actor.name || accountantName} generated and approved Estimate PI for ${clientName}. File: ${fileName || 'PI.pdf'}. Ready to share on WhatsApp!`
+          : `Accounting generated Estimate PI for ${clientName}. File: ${fileName || 'PI.pdf'}. Ready to share on WhatsApp!`,
         type: 'pi',
         enquiryId: enquiry.id,
         whatsappUrl,
@@ -7893,6 +7923,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     order.piRevisions.push(newRevision);
     appendWorkflowInstruction(order, accountingMessage, 'ORDER_PI', 'Order PI instructions', newRevision.createdBy, generateHere ? actorRole : 'ACCOUNTING');
     appendWorkflowInstruction(order, changeReason, 'ORDER_PI_REVISION', 'Order PI revision reason', newRevision.createdBy, generateHere ? actorRole : 'ACCOUNTING');
+    order.piRequired = true;
     order.piStatus = generateHere ? 'PI_APPROVED' : 'PI_VERIFICATION_PENDING';
     order.piRejectionReason = undefined;
     if (generateHere) {
@@ -7927,10 +7958,10 @@ const oldName = order.responsibleMemberName || 'unassigned';
     appendOrderAudit(
       order,
       'PI_CREATED',
-      `PI Revision #${newRevision.revisionNumber} Uploaded`,
-      `Accounting posted PI Revision #${newRevision.revisionNumber}. Message: "${newRevision.accountingMessage}"`,
+      generateHere ? `PI Revision #${newRevision.revisionNumber} generated and approved` : `PI Revision #${newRevision.revisionNumber} Uploaded`,
+      generateHere ? 'PI was generated and approved by its creator.' : `Accounting posted PI Revision #${newRevision.revisionNumber}. Message: "${newRevision.accountingMessage}"`,
       newRevision.createdBy,
-      'ACCOUNTING',
+      generateHere ? actorRole : 'ACCOUNTING',
       { revisionNumber: newRevision.revisionNumber, piFileUrl }
     );
     logAudit(db, newRevision.createdBy, generateHere ? actorRole.toLowerCase() : 'accounting', generateHere ? 'PI_GENERATED_AND_APPROVED' : 'PI_CREATED', `Created PI Revision #${newRevision.revisionNumber} for Order #${order.id}`, getClientIp(req));
