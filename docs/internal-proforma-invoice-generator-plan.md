@@ -48,3 +48,13 @@ The requested bank-only GST calculation cannot be represented as a tax-compliant
 - Added shared calculator (full line tax and bank/cash allocation).
 - Added explicit line-tax selection validator, PI revision record types and share caption helper.
 - **Not yet wired** into order-entry forms, server persistence, Accounting modal, image generator, approval or revision endpoints. No tests or build run.
+
+## Payment calculation UI review (2026-11-23)
+- Screenshot showed ₹25,600 base, 50% bank and 50% cash with incorrect equal payable amounts.
+- Commercial estimate: bank base ₹12,800, cash base ₹12,800; bank-portion rate calculation ₹1,979 (₹2,500 × 5% + ₹10,300 × 18%), bank payable ₹14,779, cash payable ₹12,800, combined ₹27,579.
+- Added Transportation Charges before adjustments: 18% added to bank mode and split bank side; cash-only transportation is entered as the final cash amount without an additional tax uplift.
+- Added signed Round Off, Old Bank Amount, Old Cash Amount; all displayed with two decimals.
+- For bank-only and split, round off applies to bank; cash-only applies to cash.
+- Bank/cash figures included in generated image and accompanying share caption.
+- Taxable liability cannot be inferred from payment medium: the above is a commercial split estimate, not verified GST treatment.
+- Pending: browser/device verification, image attachment persistence, approval/revision integration, suggestion tax master, and build/tests.
