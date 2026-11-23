@@ -245,7 +245,7 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
               No matching running models found.
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="max-w-full overflow-x-auto touch-auto">
               <table className="w-full min-w-[480px] text-left text-xs border-collapse">
                 <thead>
                   <tr className="bg-slate-100 text-slate-700 font-bold uppercase text-[10px] border-b border-slate-200">
@@ -262,9 +262,9 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
                     <tr className="hover:bg-slate-50 transition-colors">
                       <td className="py-2.5 px-3 text-center font-mono text-slate-400">#{idx + 1}</td>
                       <td className="py-2.5 px-3 font-mono font-bold text-slate-900">
-                        <span data-order-supply-type={getSupplyTypeBadgeKey(m.supplyType)} data-theme-foreground="fixed" className="order-supply-badge inline-block rounded-full px-2 py-0.5 text-[10px] font-black uppercase">{m.supplyType === 'Driver' ? 'Bare driver' : m.supplyType}</span>
+                        <span data-order-supply-type={getSupplyTypeBadgeKey(m.supplyType)} data-theme-foreground="fixed" className="order-supply-badge inline-block rounded-full px-2 py-0.5 text-[10px] font-black uppercase">{m.supplyType}</span>
                       </td>
-                      <td className="py-2.5 px-3 text-slate-800 font-semibold">
+                      <td className="whitespace-nowrap py-2.5 px-3 text-slate-800 font-semibold">
                         {m.productName}
                       </td>
                       <td className="py-2.5 px-3 text-center">
