@@ -39,6 +39,7 @@ import {
   blockNonIntegerQuantityKeys
 } from '../utils/universalOrderItemUtils';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import { GenerateHerePIFlow, type GenerateHerePiTarget } from './dashboard/GenerateHerePIFlow';
 
 const getWhatsAppMessageFromUrl = (url: string | null): string => {
   if (!url) return '';
@@ -226,6 +227,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
   // Inquiry PI Checkbox & Instructions
   const [inquiryPiRequired, setInquiryPiRequired] = useState(false);
+  const [generatePiHere, setGeneratePiHere] = useState(false);
+  const [piFlowTarget, setPiFlowTarget] = useState<GenerateHerePiTarget | null>(null);
   const [inquiryPiInstructions, setInquiryPiInstructions] = useState('');
 
   // Sales Rep Selection (for Admin)
@@ -254,6 +257,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
         if (typeof saved.unregisteredCity === 'string') setUnregisteredCity(saved.unregisteredCity);
         if (typeof saved.unregisteredAddress === 'string') setUnregisteredAddress(saved.unregisteredAddress);
         if (typeof saved.inquiryPiRequired === 'boolean') setInquiryPiRequired(saved.inquiryPiRequired);
+        if (typeof saved.generatePiHere === 'boolean') setGeneratePiHere(saved.generatePiHere);
         if (typeof saved.inquiryPiInstructions === 'string') setInquiryPiInstructions(saved.inquiryPiInstructions);
         if (typeof saved.selectedRepId === 'string') setSelectedRepId(saved.selectedRepId);
         if (saved.isOpen === true) setIsOpen(true);
@@ -595,8 +599,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
           : (isRepLoggedIn ? salesRepUser?.name : (adminUser?.name || 'Administrator')),
         status: 'pending',
         shareInstructions: shareInstructions.trim() || undefined,
-        inquiryPiRequired,
-        inquiryPiInstructions: inquiryPiRequired ? inquiryPiInstructions.trim() : undefined,
+        inquiryPiRequired: inquiryPiRequired || generatePiHere,
+        inquiryPiInstructions: inquiryPiRequired || generatePiHere ? inquiryPiInstructions.trim() : undefined,
         deliveryTimeline: Number(deliveryTimeline),
         emergencyProduction: Boolean(emergencyProduction)
       };
@@ -664,6 +668,21 @@ export const CustomOrderFloatingModal: React.FC = () => {
       }
 
       void rememberOrderSuggestions(validRows);
+
+      if (generatePiHere && data.enquiry?.id) {
+        setBackgroundSubmissionMessage(null);
+        setIsOpen(false);
+        setPiFlowTarget({
+          kind: 'inquiry',
+          id: String(data.enquiry.id),
+          referenceId: String(data.enquiry.id),
+          party: data.enquiry.customerShopName || data.enquiry.customerName || payload.customerShopName || payload.customerName || '',
+          mobile: data.enquiry.customerMobile || data.enquiry.customerPhone || payload.customerMobile,
+          customerCity: data.enquiry.city || payload.city || '',
+          items: data.enquiry.inquiryItems || structuredItems
+        });
+        return;
+      }
 
       if (openWhatsApp) {
         const enquiryId = data.enquiry?.id || data.id || 'Created';
@@ -766,9 +785,9 @@ export const CustomOrderFloatingModal: React.FC = () => {
           ? (repObj?.mobile || '')
           : (repObj?.mobile || selectedCustomer?.assignedSalesRepMobile || ''),
         items: orderItems,
-        makePi: inquiryPiRequired,
-        piRequired: inquiryPiRequired,
-        piInstructions: inquiryPiRequired ? inquiryPiInstructions.trim() : undefined,
+        makePi: inquiryPiRequired || generatePiHere,
+        piRequired: inquiryPiRequired || generatePiHere,
+        piInstructions: inquiryPiRequired || generatePiHere ? inquiryPiInstructions.trim() : undefined,
         factoryInstructions: shareInstructions.trim() || undefined,
         shareInstructions: shareInstructions.trim() || undefined,
         notes: shareInstructions.trim() || undefined,
@@ -814,6 +833,21 @@ export const CustomOrderFloatingModal: React.FC = () => {
       if (!data.idempotentReplay) {
         void rememberOrderSuggestions(validRows);
         window.dispatchEvent(new CustomEvent('order-created', { detail: data.order }));
+      }
+
+      if (generatePiHere && data.order?.id) {
+        setBackgroundSubmissionMessage(null);
+        setIsOpen(false);
+        setPiFlowTarget({
+          kind: 'order',
+          id: String(data.order.id),
+          referenceId: String(data.order.masterOrderId || data.order.id),
+          party: data.order.customerShopName || data.order.customerName || targetShop,
+          mobile: data.order.customerMobile || targetMobile,
+          customerCity: data.order.customerCity || data.order.city || targetCity,
+          items: data.order.items || orderItems
+        });
+        return;
       }
 
       const digits = targetMobile.replace(/\D/g, '');
@@ -1441,18 +1475,32 @@ duction Notes */}
 
                     {/* Commercial Estimate PI Checkbox */}
                     <div data-theme-order-proforma className="h-full p-3 bg-blue-50/80 border border-blue-200 rounded-2xl flex flex-col gap-2 shadow-2xs">
-                      <label className="flex items-center gap-2.5 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={inquiryPiRequired}
-                          onChange={(e) => setInquiryPiRequired(e.target.checked)}
-                          className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 cursor-pointer"
-                        />
-                        <span className="text-xs font-bold text-blue-950 flex items-center gap-1.5">
-                          <FileText className="w-3.5 h-3.5 text-blue-600" />
-                          Request Proforma Invoice
-                        </span>
-                      </label>
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <label className="flex items-center gap-2.5 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={inquiryPiRequired}
+                            onChange={(e) => setInquiryPiRequired(e.target.checked)}
+                            className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 cursor-pointer"
+                          />
+                          <span className="text-xs font-bold text-blue-950 flex items-center gap-1.5">
+                            <FileText className="w-3.5 h-3.5 text-blue-600" />
+                            Request Proforma Invoice
+                          </span>
+                        </label>
+                        <label className="flex items-center gap-2.5 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={generatePiHere}
+                            onChange={(event) => {
+                              setGeneratePiHere(event.target.checked);
+                              if (event.target.checked) setInquiryPiRequired(true);
+                            }}
+                            className="h-4 w-4 rounded border-slate-300 text-emerald-600"
+                          />
+                          <span className="text-xs font-bold text-emerald-900">Generate here</span>
+                        </label>
+                      </div>
                       {inquiryPiRequired && (
                         <input
                           type="text"
@@ -1735,6 +1783,13 @@ duction Notes */}
             </div>
           </div>
         </div>
+      )}
+      {piFlowTarget && (
+        <GenerateHerePIFlow
+          target={piFlowTarget}
+          actorName={memberUser?.name || salesRepUser?.name || adminUser?.name || currentUser?.fullName || 'Order Creator'}
+          onDismiss={() => setPiFlowTarget(null)}
+        />
       )}
     </>
   );
