@@ -672,6 +672,7 @@ export function searchSuggestionCandidates(
         compact.matched / Math.max(1, words.filter(word => canonicalSuggestionToken(word).length >= 2).length)
       );
       if (coverage < 0.34 || (assignment.matched === 0 && compact.matched === 0)) continue;
+      if (!matchesExplicitSuggestionVariant(value, queryTokens, candidates)) continue;
       ranked.push({
         value, coverage, strict: false,
         score: assignment.score + compact.score + assignment.exact * 24 - compact.remaining * 10 - 42
