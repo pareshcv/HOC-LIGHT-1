@@ -225,7 +225,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
             <td className="border border-black px-2 py-1" style={{ backgroundColor: '#ffffff' }}>{asMoney(line.bankBaseAmount)}</td>
           </tr>)}</tbody>
         </table>
-        <div className={`mt-4 border-t border-black pt-3 ${hasBankPayment && bankDetails ? 'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4' : 'flex justify-end'}`}>
+        <div className={`mt-2 pt-0 ${hasBankPayment && bankDetails ? 'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4' : 'flex justify-end'}`}>
           {hasBankPayment && bankDetails && (
             <div className="min-w-0 space-y-1 text-xs">
               <strong>Bank Payment Details</strong>
@@ -237,7 +237,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
             </div>
           )}
           {hasBankPayment && bankDetails?.qrCodeUrl && (
-            <img crossOrigin="anonymous" src={bankDetails.qrCodeUrl} alt="Bank payment QR code" className="h-32 w-32 justify-self-center object-contain border border-black p-0.5"/>
+            <img crossOrigin="anonymous" src={bankDetails.qrCodeUrl} alt="Bank payment QR code" className="h-48 w-48 justify-self-center object-contain border border-black p-0.5"/>
           )}
           <div className={`space-y-1 text-right ${hasBankPayment && bankDetails ? 'min-w-0' : 'min-w-64'}`}>
             {(invoiceTotals?.transportationBase || 0) > 0 && <div>Transportation: {asMoney(invoiceTotals?.transportationBase || 0)}</div>}
