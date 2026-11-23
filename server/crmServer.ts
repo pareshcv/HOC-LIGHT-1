@@ -11290,7 +11290,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
           db.notifications.unshift({
             id: `billing-mismatch-${Date.now()}-${recipientRole}`, recipientRole,
             title: 'PI and Final Billing Amount Mismatch',
-            message: `Order #${order.masterOrderId || order.id}: PI/order value ₹${expected.toFixed(2)} (old outstanding excluded; transportation included) differs from final bill ₹${cleanAmount.toFixed(2)} by ₹${difference.toFixed(2)}.`,
+            message: `Order #${order.masterOrderId || order.id}: PI/order value ₹${billingReconciliation.expectedPiAmount.toFixed(2)} (old outstanding excluded; transportation included) differs from final bill ₹${billingReconciliation.finalInvoiceAmount.toFixed(2)} by ₹${billingReconciliation.difference.toFixed(2)}.`,
             type: 'billing', masterOrderId: order.masterOrderId || order.id, read: false, createdAt: new Date().toISOString()
           } as any);
         }
