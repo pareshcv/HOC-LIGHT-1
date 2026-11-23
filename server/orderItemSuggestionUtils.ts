@@ -39,7 +39,7 @@ export function normalizeOrderSuggestionType(value: unknown): OrderSuggestionTyp
     'pcb'
   ].includes(normalized)) return 'Chip & PCB';
   if (['driver', 'drivers'].includes(normalized)) return 'Driver';
-  if (['extra item', 'extra items', 'extra', 'extras'].includes(normalized)) return 'Extra Item';
+  if (['extra item', 'extra items', 'extra', 'extras', 'other item', 'other items', 'other', 'others', 'misc', 'miscellaneous'].includes(normalized)) return 'Extra Item';
   if (['skd', 'complete skd'].includes(normalized)) return 'SKD';
   return null;
 }
