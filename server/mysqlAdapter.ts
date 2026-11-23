@@ -518,7 +518,7 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
     await connection.query(`
       CREATE TABLE IF NOT EXISTS hoc_order_item_suggestions (
         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-        supply_type VARCHAR(20) NOT NULL,
+        supply_type VARCHAR(64) NOT NULL,
         suggestion_value VARCHAR(255) NOT NULL,
         normalized_value VARCHAR(255) NOT NULL,
         tax_percentage TINYINT UNSIGNED NOT NULL DEFAULT 18,
@@ -529,6 +529,10 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
         INDEX idx_hoc_order_suggestion_search (supply_type, normalized_value)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
+    const [supplyTypeColumnRows]: any = await connection.execute("SHOW COLUMNS FROM hoc_order_item_suggestions LIKE 'supply_type'");
+    if (supplyTypeColumnRows.length && !String(supplyTypeColumnRows[0].Type || '').toLowerCase().includes('varchar(64)')) {
+      await connection.query('ALTER TABLE hoc_order_item_suggestions MODIFY supply_type VARCHAR(64) NOT NULL');
+    }
     const [taxColumnRows]: any = await connection.execute("SHOW COLUMNS FROM hoc_order_item_suggestions LIKE 'tax_percentage'");
     if (!taxColumnRows.length) {
       await connection.query('ALTER TABLE hoc_order_item_suggestions ADD COLUMN tax_percentage TINYINT UNSIGNED NOT NULL DEFAULT 18');
@@ -914,6 +918,8 @@ export async function deleteOrderItemSuggestionCategory(value: unknown): Promise
   if (!supplyType || supplyType === 'SKD') throw new Error('Choose a valid supply type.');
   const currentPool = await initMySQLPool();
   if (!currentPool) throw new Error('MySQL is unavailable.');
+  const [categoryRows]: any = await currentPool.execute('SELECT supply_type FROM hoc_order_item_suggestion_supply_types');
+  if (categoryRows.length <= 1) throw new Error('At least one supply type must remain.');
   const connection = await currentPool.getConnection();
   try {
     await connection.beginTransaction();
