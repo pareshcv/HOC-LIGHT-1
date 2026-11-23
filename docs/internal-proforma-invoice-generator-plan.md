@@ -29,3 +29,22 @@
 
 ## Status
 Initial draft PR: shared calculation module added. UI, export, persistence, approval integration and automated tests are **not implemented yet**. Do not merge until implemented and reviewed.
+
+## Clarified user requirements (2026-11-23)
+- All seven existing supply types: default and required 18% per newly added order line.
+- Only explicit empty packaging boxes entered in Other Items may be assigned 5%; do not treat driver enclosures as boxes.
+- Tax selection is mandatory at the point of adding a new Other Items row; persist on the order line and propagate through sales, accounting, history and PI revisions.
+- Payment split is a percentage entered per line. Preserve both bank and cash allocations for image sharing.
+- Order PI and Inquiry PI should both support generation and immutable revision history.
+- Every revision should preserve its own generated image, editor snapshot, actor name, dashboard role, timestamp and parent revision reference.
+- Reopening a revision starts a new editable draft; do not mutate prior images or historical records.
+- Customer-facing document should resemble the supplied minimal Excel example: plain PROFORMA INVOICE heading, party, mobile, payment, item/qty/rate/amount and totals; no branding or internal instructions.
+- Preserve manual upload and sales approval routes.
+
+## Critical boundary
+The requested bank-only GST calculation cannot be represented as a tax-compliant invoice merely because the remainder is collected in cash. Do not implement tax suppression on the cash portion. Keep bank/cash commercial payment allocation separate from the GST liability; an accountant can verify any genuinely non-taxable items before invoice issue.
+
+## Implementation progress
+- Added shared calculator (full line tax and bank/cash allocation).
+- Added explicit line-tax selection validator, PI revision record types and share caption helper.
+- **Not yet wired** into order-entry forms, server persistence, Accounting modal, image generator, approval or revision endpoints. No tests or build run.
