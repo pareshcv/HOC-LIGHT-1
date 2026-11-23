@@ -85,7 +85,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   const [saving, setSaving] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
   const [addError, setAddError] = useState('');
-  const [newSuggestionTax, setNewSuggestionTax] = useState<5 | 18 | null>(null);
+  const [newSuggestionTax, setNewSuggestionTax] = useState('');
 
   const exactMatch = suggestions.some(item => normalizeText(item.value) === normalizeText(query));
   const canShowAdd = Boolean(resolvedType) && !exactMatch && !justAdded;
@@ -241,21 +241,21 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   };
 
   const addSuggestion = async () => {
-    if (!resolvedType || query.length < 2 || saving || exactMatch || (newSuggestionTax !== 5 && newSuggestionTax !== 18)) return;
+    if (!resolvedType || query.length < 2 || saving || exactMatch || (newSuggestionTax !== '5' && newSuggestionTax !== '18')) return;
     setSaving(true);
     setAddError('');
     try {
       const response = await fetch('/api/crm/order-item-suggestions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ supplyType: resolvedType, value: query, taxPercentage: newSuggestionTax, source: 'manual' })
+        body: JSON.stringify({ supplyType: resolvedType, value: query, taxPercentage: Number(newSuggestionTax), source: 'manual' })
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Could not add suggestion.');
       setSuggestions(current => current.some(item => item.supplyType === resolvedType && normalizeText(item.value) === normalizeText(query))
         ? current
-        : [{ supplyType: resolvedType, value: query, taxPercentage: newSuggestionTax as 5 | 18 }, ...current]);
-      onTaxPercentageChange?.(newSuggestionTax);
+        : [{ supplyType: resolvedType, value: query, taxPercentage: Number(newSuggestionTax) as 5 | 18 }, ...current]);
+      onTaxPercentageChange?.(Number(newSuggestionTax) as 5 | 18);
       setJustAdded(true);
       window.setTimeout(() => setJustAdded(false), 1800);
     } catch (error: any) {
@@ -363,18 +363,18 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
             <div className="mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 border-t px-2.5 py-2">
               <label className="min-w-0 text-[10px] font-semibold">
                 <span className="mb-1 block">Tax Percentage</span>
-                <select
+                <input
                   aria-label="Tax percentage for new suggestion"
-                  value={newSuggestionTax ?? ''}
-                  onChange={event => {
-                    const next = event.target.value === '5' ? 5 : event.target.value === '18' ? 18 : null;
-                    setNewSuggestionTax(next);
-                  }}
+                  type="text"
+                  inputMode="numeric"
+                  pattern="5|18"
+                  maxLength={2}
+                  placeholder="5 or 18"
+                  value={newSuggestionTax}
+                  onChange={event => setNewSuggestionTax(event.target.value.replace(/[^0-9]/g, '').slice(0, 2))}
                   onMouseDown={event => event.stopPropagation()}
                   className="w-full rounded-md border bg-white px-2 py-1.5 text-xs"
-                >
-                  <option value="">Select tax %</option><option value="5">5%</option><option value="18">18%</option>
-                </select>
+                />
               </label>
               <button
                 ref={el => { optionRefs.current[suggestions.length] = el; }}
@@ -383,7 +383,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
                 aria-selected={activeIndex === suggestions.length}
                 data-suggestion-add="true"
                 data-active={activeIndex === suggestions.length ? 'true' : 'false'}
-                disabled={saving || (newSuggestionTax !== 5 && newSuggestionTax !== 18)}
+                disabled={saving || (newSuggestionTax !== '5' && newSuggestionTax !== '18')}
                 onMouseEnter={() => setActiveIndex(suggestions.length)}
                 onMouseDown={event => event.preventDefault()}
                 onClick={() => void addSuggestion()}
@@ -410,7 +410,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
         disabled={disabled}
         onChange={event => {
           onChange(event.target.value);
-          setNewSuggestionTax(null);
+          setNewSuggestionTax('');
           onTaxPercentageChange?.(null);
           setFocused(true);
           setJustAdded(false);
