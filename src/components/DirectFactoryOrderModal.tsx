@@ -664,9 +664,9 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
                       <option key={option} value={option}>{option}</option>
                     ))}
                   </select>
-                  <div className="flex-1 min-w-0">
-                    <OrderItemSuggestionInput supplyType={item.supplyType || 'Finish'} value={item.productName || ''} onChange={(value) => handleItemChange(idx, 'productName', value)} taxPercentage={item.taxPercentage} onTaxPercentageChange={value => handleItemChange(idx, 'taxPercentage', value)} placeholder={`Order Line ${idx + 1}: Description / specifications...`} className="relative w-full" />
-                    <div className="mt-1 inline-flex min-h-7 items-center gap-1 rounded-lg border px-2 text-[11px]" aria-label={"Tax percentage for order line " + (idx + 1)}>
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <OrderItemSuggestionInput supplyType={item.supplyType || 'Finish'} value={item.productName || ''} onChange={(value) => handleItemChange(idx, 'productName', value)} taxPercentage={item.taxPercentage} onTaxPercentageChange={value => handleItemChange(idx, 'taxPercentage', value)} placeholder={`Order Line ${idx + 1}: Description / specifications...`} className="relative min-w-0 flex-1" />
+                    <div className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-lg border px-2 text-[11px]" aria-label={"Tax percentage for order line " + (idx + 1)}>
                       <span className="opacity-70">Tax</span><strong>{item.taxPercentage ? item.taxPercentage + "%" : "—"}</strong>
                     </div>
                   </div>
