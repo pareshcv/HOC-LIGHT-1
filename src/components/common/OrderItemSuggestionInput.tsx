@@ -28,7 +28,7 @@ type Props = {
   searchValue?: string;
   onSelectSuggestion?: (value: string, supplyType: SuggestionType, taxPercentage: 5 | 18) => void;
   taxPercentage?: 5 | 18 | null;
-  onTaxPercentageChange?: (value: 5 | 18) => void;
+  onTaxPercentageChange?: (value: 5 | 18 | null) => void;
   onEnterAfterSelect?: () => void;
   orderField?: string;
   autoDetectSupplyType?: boolean;
@@ -85,6 +85,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   const [saving, setSaving] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
   const [addError, setAddError] = useState('');
+  const [newSuggestionTax, setNewSuggestionTax] = useState<5 | 18 | null>(null);
 
   const exactMatch = suggestions.some(item => normalizeText(item.value) === normalizeText(query));
   const canShowAdd = Boolean(resolvedType) && !exactMatch && !justAdded;
@@ -240,20 +241,21 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   };
 
   const addSuggestion = async () => {
-    if (!resolvedType || query.length < 2 || saving || exactMatch || (taxPercentage !== 5 && taxPercentage !== 18)) return;
+    if (!resolvedType || query.length < 2 || saving || exactMatch || (newSuggestionTax !== 5 && newSuggestionTax !== 18)) return;
     setSaving(true);
     setAddError('');
     try {
       const response = await fetch('/api/crm/order-item-suggestions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ supplyType: resolvedType, value: query, taxPercentage, source: 'manual' })
+        body: JSON.stringify({ supplyType: resolvedType, value: query, taxPercentage: newSuggestionTax, source: 'manual' })
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Could not add suggestion.');
       setSuggestions(current => current.some(item => item.supplyType === resolvedType && normalizeText(item.value) === normalizeText(query))
         ? current
-        : [{ supplyType: resolvedType, value: query, taxPercentage: taxPercentage as 5 | 18 }, ...current]);
+        : [{ supplyType: resolvedType, value: query, taxPercentage: newSuggestionTax as 5 | 18 }, ...current]);
+      onTaxPercentageChange?.(newSuggestionTax);
       setJustAdded(true);
       window.setTimeout(() => setJustAdded(false), 1800);
     } catch (error: any) {
@@ -358,22 +360,39 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
             );
           })}
           {canShowAdd && (
-            <button
-              ref={el => { optionRefs.current[suggestions.length] = el; }}
-              type="button"
-              role="option"
-              aria-selected={activeIndex === suggestions.length}
-              data-suggestion-add="true"
-              data-active={activeIndex === suggestions.length ? 'true' : 'false'}
-              disabled={saving || (taxPercentage !== 5 && taxPercentage !== 18)}
-              onMouseEnter={() => setActiveIndex(suggestions.length)}
-              onMouseDown={event => event.preventDefault()}
-              onClick={() => void addSuggestion()}
-              className="mt-1 flex w-full items-center gap-1 rounded-lg border-t px-2.5 py-2 text-left text-[11px] font-bold transition-colors disabled:opacity-50 cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5 shrink-0" />
-              <span>{saving ? 'Adding…' : (taxPercentage === 5 || taxPercentage === 18) ? 'Add to suggestions' : 'Select tax % first'}</span>
-            </button>
+            <div className="mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 border-t px-2.5 py-2">
+              <label className="min-w-0 text-[10px] font-semibold">
+                <span className="mb-1 block">Tax Percentage</span>
+                <select
+                  aria-label="Tax percentage for new suggestion"
+                  value={newSuggestionTax ?? ''}
+                  onChange={event => {
+                    const next = event.target.value === '5' ? 5 : event.target.value === '18' ? 18 : null;
+                    setNewSuggestionTax(next);
+                  }}
+                  onMouseDown={event => event.stopPropagation()}
+                  className="w-full rounded-md border bg-white px-2 py-1.5 text-xs"
+                >
+                  <option value="">Select tax %</option><option value="5">5%</option><option value="18">18%</option>
+                </select>
+              </label>
+              <button
+                ref={el => { optionRefs.current[suggestions.length] = el; }}
+                type="button"
+                role="option"
+                aria-selected={activeIndex === suggestions.length}
+                data-suggestion-add="true"
+                data-active={activeIndex === suggestions.length ? 'true' : 'false'}
+                disabled={saving || (newSuggestionTax !== 5 && newSuggestionTax !== 18)}
+                onMouseEnter={() => setActiveIndex(suggestions.length)}
+                onMouseDown={event => event.preventDefault()}
+                onClick={() => void addSuggestion()}
+                className="flex items-center gap-1 rounded-lg border px-2.5 py-2 text-left text-[11px] font-bold transition-colors disabled:opacity-50"
+              >
+                <Plus className="h-3.5 w-3.5 shrink-0" />
+                <span>{saving ? 'Adding…' : 'Add to suggestions'}</span>
+              </button>
+            </div>
           )}
         </div>,
         document.body
@@ -391,6 +410,8 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
         disabled={disabled}
         onChange={event => {
           onChange(event.target.value);
+          setNewSuggestionTax(null);
+          onTaxPercentageChange?.(null);
           setFocused(true);
           setJustAdded(false);
           setAddError('');
