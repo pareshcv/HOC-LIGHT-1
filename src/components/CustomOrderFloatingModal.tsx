@@ -559,7 +559,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
     try {
       const validRows = orderRows.filter(r => r.description.trim().length > 0);
-      if (validRows.some(row => ![0, 5, 12, 18, 28].includes(Number(row.taxPercentage)))) {
+      if (validRows.some(row => row.taxPercentage == null || ![0, 5, 12, 18, 28].includes(Number(row.taxPercentage)))) {
         setErrorMessage('Select a tax percentage for each custom item before continuing.');
         crmSubmitLockRef.current = false;
         return;
