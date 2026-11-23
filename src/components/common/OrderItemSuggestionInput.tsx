@@ -1,4 +1,4 @@
-import { getDefaultItemTaxPercentage, type ItemTaxPercentage } from '../../utils/orderItemTax';
+import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../../utils/orderItemTax';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus } from 'lucide-react';
@@ -207,7 +207,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
             ? data.suggestions.map((item: any) => ({
                 value: String(typeof item === 'string' ? item : item?.value || ''),
                 supplyType: type,
-                taxPercentage: Number(typeof item === 'string' ? getDefaultItemTaxPercentage(item) : item?.taxPercentage) === 5 ? 5 : 18
+                taxPercentage: parseItemTaxPercentage(item?.taxPercentage) ?? getDefaultItemTaxPercentage(item?.value || item)
               })).filter(item => item.value)
             : [];
           if (suggestionResponseCache.size >= 200) {
