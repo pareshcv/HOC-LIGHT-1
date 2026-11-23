@@ -35,6 +35,7 @@ import {
 
 import { WhatsAppToggleCheckbox } from './common/WhatsAppToggleCheckbox';
 import OrderItemSuggestionInput from './common/OrderItemSuggestionInput';
+import { GenerateHerePIFlow, type GenerateHerePiTarget } from './dashboard/GenerateHerePIFlow';
 
 export interface DirectOrderItem {
   id: string;
@@ -89,6 +90,8 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
 
   // Production and Commercial Settings
   const [makePi, setMakePi] = useState(false);
+  const [generatePiHere, setGeneratePiHere] = useState(false);
+  const [piFlowTarget, setPiFlowTarget] = useState<GenerateHerePiTarget | null>(null);
   const [piInstructions, setPiInstructions] = useState('');
   const [factoryInstructions, setFactoryInstructions] = useState('');
   const [readyStockQty, setReadyStockQty] = useState<number>(0);
@@ -308,9 +311,10 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
           unit: normalizeShortUnit(it.unit),
           taxPercentage: it.taxPercentage
         })),
-        makePi,
-        piRequired: makePi,
-        piInstructions: makePi ? piInstructions.trim() : undefined,
+        makePi: makePi || generatePiHere,
+        piRequired: makePi || generatePiHere,
+        generatePiHere,
+        piInstructions: makePi || generatePiHere ? piInstructions.trim() : undefined,
         factoryInstructions: factoryInstructions.trim(),
         notes: factoryInstructions.trim(),
         readyStockQty: Number(readyStockQty) || 0,
@@ -334,6 +338,17 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
         setErrorMessage(data.error || 'Failed to place direct factory order.');
       } else {
         setSuccessMessage(`Order #${data.order?.id || 'Created'} successfully placed!`);
+        if (generatePiHere && data.order?.id) {
+          setPiFlowTarget({
+            kind: 'order',
+            id: String(data.order.id),
+            referenceId: String(data.order.masterOrderId || data.order.id),
+            party: data.order.customerShopName || data.order.customerName || finalShopName,
+            mobile: data.order.customerMobile || finalMobile,
+            customerCity: data.order.customerCity || data.order.city || finalCity,
+            items: data.order.items || payload.items
+          });
+        }
         const whatsappUrl = sendWhatsapp
           ? data.whatsappUrl || buildFactoryOrderWhatsAppUrl(data.order || {
               id: data.order?.id,
@@ -348,7 +363,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
         // Notify pipeline components
         window.dispatchEvent(new CustomEvent('order-created', { detail: data.order }));
         // Keep the successful order visible until the user shares or closes it.
-        if (!whatsappUrl) {
+        if (!whatsappUrl && !generatePiHere) {
           setTimeout(() => {
             onClose();
           }, 1500);
@@ -361,7 +376,8 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150">
+    <>
+      <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150">
       <div 
         className="bg-white rounded-3xl shadow-2xl max-w-3xl w-full my-auto sm:my-0 overflow-hidden border border-slate-200 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
@@ -807,17 +823,29 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
               label="Send WhatsApp Notification"
             />
 
-            <label className="flex items-start gap-2.5 p-3 bg-white rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-100 transition-colors">
-              <input
-                type="checkbox"
-                checked={makePi}
-                onChange={(e) => setMakePi(e.target.checked)}
-                className="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
-              />
-              <div>
-                <div className="font-bold text-slate-900">Require Proforma Invoice (PI) from Accounting</div>
-              </div>
-            </label>
+            <div className="flex flex-wrap gap-3 p-3 bg-white rounded-xl border border-slate-200">
+              <label className="flex items-center gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={makePi}
+                  onChange={(e) => setMakePi(e.target.checked)}
+                  className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
+                />
+                <span className="font-bold text-slate-900">Require Proforma Invoice (PI) from Accounting</span>
+              </label>
+              <label className="flex items-center gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={generatePiHere}
+                  onChange={(e) => {
+                    setGeneratePiHere(e.target.checked);
+                    if (e.target.checked) setMakePi(true);
+                  }}
+                  className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
+                />
+                <span className="font-bold text-emerald-800">Generate here</span>
+              </label>
+            </div>
 
             {makePi && (
               <div>
@@ -864,6 +892,13 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
           </div>
         </form>
       </div>
-    </div>
+      {piFlowTarget && (
+        <GenerateHerePIFlow
+          target={piFlowTarget}
+          actorName={salesRepUser?.name || (isAdmin ? 'Administrator' : 'Order Creator')}
+          onDismiss={() => setPiFlowTarget(null)}
+        />
+      )}
+    </>
   );
 };
