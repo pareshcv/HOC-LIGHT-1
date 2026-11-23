@@ -11494,9 +11494,6 @@ const oldName = order.responsibleMemberName || 'unassigned';
   // ==========================================
   // MODIFICATION & CANCELLATION REQUESTS CENTER
   // ==========================================
-  const getOrderRequestKey = (order: any, requestType: string) =>
-    `${order.masterOrderId || order.id}::${String(requestType || '').toUpperCase()}`;
-
   const requestCreatedAt = (request: any, field: 'createdAt' | 'requestedAt') => {
     const timestamp = Date.parse(String(request?.[field] || ''));
     return Number.isFinite(timestamp) ? timestamp : Number.MAX_SAFE_INTEGER;
@@ -11584,7 +11581,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     for (const type of types) {
       const matches = [...db.approvalRequests, ...order.approvalHistory, order.pendingApproval]
         .filter((request: any) => matchesType(request) && String(request.type || '').toUpperCase() === type);
-      const unique = Array.from(new Map(matches.map((request: any) => [request.id, request])).values());
+      const unique = uniqueRequestsById(matches);
       unique.sort((a: any, b: any) =>
         requestCreatedAt(a, 'requestedAt') - requestCreatedAt(b, 'requestedAt') ||
         String(a.id).localeCompare(String(b.id))
