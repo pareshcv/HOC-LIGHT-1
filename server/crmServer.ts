@@ -2500,7 +2500,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
   router.post('/crm/order-item-suggestions', requireRoles(...suggestionRoles), async (req: Request, res: Response) => {
     const rawEntries = Array.isArray(req.body?.items)
       ? req.body.items.slice(0, 50)
-      : [{ supplyType: req.body?.supplyType, value: req.body?.value }];
+      : [{ supplyType: req.body?.supplyType, value: req.body?.value, taxPercentage: req.body?.taxPercentage }];
     const source = req.body?.source === 'order' ? 'order' : 'manual';
     const items = rawEntries.map((item: any) => ({
       supplyType: normalizeOrderSuggestionType(item?.supplyType),
