@@ -207,37 +207,27 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
       ))}
     </div>
     <div ref={previewScrollRef} className="overflow-x-auto touch-pan-x">
-      <div ref={previewRef} className="w-[760px] min-w-[760px] box-border bg-white text-black p-6 text-sm font-sans border border-black">
+      <div ref={previewRef} className="w-[760px] min-w-[760px] box-border p-6 text-sm font-sans border border-black" style={{ backgroundColor: '#ffffff', color: '#000000' }}>
         <h2 className="text-center font-bold text-xl mb-5">PROFORMA INVOICE</h2>
         <div className="flex justify-between gap-6 mb-4">
-          <span><strong>Party:</strong> {party}<br/><strong>Mobile:</strong> {mobile || '-'}</span>
+          <span><strong>Party:</strong> <strong style={{ fontSize: '1.1em' }}>{party}</strong><br/><strong>Mobile:</strong> {mobile || '-'}</span>
           <span className="text-right"><strong>Order:</strong> {referenceId}<br/><strong>Date:</strong> {new Date().toLocaleDateString('en-IN')}</span>
         </div>
-        <table className="w-full border-collapse border border-black text-left table-fixed">
+        <table className="w-full border-collapse border border-black text-left table-fixed" style={{ backgroundColor: '#ffffff', color: '#000000' }}>
           <colgroup><col style={{ width: '7%' }}/><col style={{ width: '43%' }}/><col style={{ width: '12%' }}/><col style={{ width: '14%' }}/><col style={{ width: '12%' }}/><col style={{ width: '12%' }}/></colgroup>
-          <thead><tr>{['Sr.', 'Item Description', 'Qty', 'Rate', 'Tax', 'Amount'].map(title => <th key={title} className="border border-black p-2">{title}</th>)}</tr></thead>
-          <tbody>{invoiceTotals?.lines.map((line, index) => <tr key={line.id + '-' + index}>
-            <td className="border border-black p-2">{index + 1}</td>
-            <td className="border border-black p-2 break-words">{line.description}</td>
-            <td className="border border-black p-2">{line.quantity}</td>
-            <td className="border border-black p-2">{asMoney(line.taxMode === 'inclusive' && line.quantity > 0 ? line.bankBaseAmount / line.quantity : line.bankUnitRate)}</td>
-            <td className="border border-black p-2">{line.gstRate}%</td>
-            <td className="border border-black p-2">{asMoney(line.bankBaseAmount)}</td>
+          <thead><tr>{['Sr.', 'Item Description', 'Qty', 'Rate', 'Tax', 'Amount'].map(title => <th key={title} className="border border-black p-2" style={{ backgroundColor: '#f1f1f1', color: '#000000', fontSize: '1rem', fontWeight: 700 }}>{title}</th>)}</tr></thead>
+          <tbody style={{ backgroundColor: '#ffffff' }}>{invoiceTotals?.lines.map((line, index) => <tr key={line.id + '-' + index}>
+            <td className="border border-black p-2" style={{ backgroundColor: '#ffffff' }}>{index + 1}</td>
+            <td className="border border-black p-2 break-words" style={{ backgroundColor: '#ffffff' }}>{line.description}</td>
+            <td className="border border-black p-2" style={{ backgroundColor: '#ffffff' }}>{line.quantity}</td>
+            <td className="border border-black p-2" style={{ backgroundColor: '#ffffff' }}>{asMoney(line.taxMode === 'inclusive' && line.quantity > 0 ? line.bankBaseAmount / line.quantity : line.bankUnitRate)}</td>
+            <td className="border border-black p-2" style={{ backgroundColor: '#ffffff' }}>{line.gstRate}%</td>
+            <td className="border border-black p-2" style={{ backgroundColor: '#ffffff' }}>{asMoney(line.bankBaseAmount)}</td>
           </tr>)}</tbody>
         </table>
-        <div className="mt-4 flex justify-end">
-          <div className="min-w-64 border-t border-black pt-2 text-right space-y-1">
-            {(invoiceTotals?.transportationBase || 0) > 0 && <div>Transportation: {asMoney(invoiceTotals?.transportationBase || 0)}</div>}
-            <div>Taxable Amount: {asMoney((invoiceTotals?.bankBaseTotal || 0) + (paymentMode === 'cash' ? 0 : (invoiceTotals?.transportationBase || 0)))}</div>
-            {invoiceIncludesTax && <div>{isGujaratParty(customerState, customerCity) ? 'CGST' : 'IGST'}: {asMoney(isGujaratParty(customerState, customerCity) ? (invoiceTotals?.gstTotal || 0) / 2 : invoiceTotals?.gstTotal || 0)}</div>}
-            {invoiceIncludesTax && isGujaratParty(customerState, customerCity) && <div>SGST: {asMoney((invoiceTotals?.gstTotal || 0) / 2)}</div>}
-            {(invoiceTotals?.roundOff || 0) !== 0 && <div>Round Off: {asMoney(invoiceTotals?.roundOff || 0)}</div>}
-            <strong>Total Amount: {asMoney(invoiceTotals?.bankPayableTotal || 0)}</strong>
-          </div>
-        </div>
-        {hasBankPayment && bankDetails && (
-          <div className="mt-6 flex items-end justify-between gap-6 border-t border-black pt-4">
-            <div className="space-y-1">
+        <div className={`mt-4 border-t border-black pt-3 ${hasBankPayment && bankDetails ? 'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4' : 'flex justify-end'}`}>
+          {hasBankPayment && bankDetails && (
+            <div className="min-w-0 space-y-1 text-xs">
               <strong>Bank Payment Details</strong>
               <div>{bankDetails.accountHolder}</div>
               <div>{bankDetails.bankName} · {bankDetails.branch}</div>
@@ -245,9 +235,19 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
               <div>IFSC: {bankDetails.ifsc}</div>
               <div>{bankDetails.bankAddress}</div>
             </div>
-            {bankDetails.qrCodeUrl && <img crossOrigin="anonymous" src={bankDetails.qrCodeUrl} alt="Bank payment QR code" className="h-36 w-36 object-contain border border-black p-1"/>}
+          )}
+          {hasBankPayment && bankDetails?.qrCodeUrl && (
+            <img crossOrigin="anonymous" src={bankDetails.qrCodeUrl} alt="Bank payment QR code" className="h-24 w-24 justify-self-center object-contain border border-black p-1"/>
+          )}
+          <div className={`space-y-1 text-right ${hasBankPayment && bankDetails ? 'min-w-0' : 'min-w-64'}`}>
+            {(invoiceTotals?.transportationBase || 0) > 0 && <div>Transportation: {asMoney(invoiceTotals?.transportationBase || 0)}</div>}
+            <div>Taxable Amount: {asMoney((invoiceTotals?.bankBaseTotal || 0) + (paymentMode === 'cash' ? 0 : (invoiceTotals?.transportationBase || 0)))}</div>
+            {invoiceIncludesTax && <div>{isGujaratParty(customerState, customerCity) ? 'CGST' : 'IGST'}: {asMoney(isGujaratParty(customerState, customerCity) ? (invoiceTotals?.gstTotal || 0) / 2 : invoiceTotals?.gstTotal || 0)}</div>}
+            {invoiceIncludesTax && isGujaratParty(customerState, customerCity) && <div>SGST: {asMoney((invoiceTotals?.gstTotal || 0) / 2)}</div>}
+            {(invoiceTotals?.roundOff || 0) !== 0 && <div>Round Off: {asMoney(invoiceTotals?.roundOff || 0)}</div>}
+            <strong style={{ fontSize: '1.25rem', fontWeight: 700 }}>Total Amount: {asMoney(invoiceTotals?.bankPayableTotal || 0)}</strong>
           </div>
-        )}
+        </div>
       </div>
     </div>
     {totals && <div className="grid grid-cols-2 gap-2 rounded-lg border p-2 text-xs font-semibold" aria-label="Internal bank and cash calculation">
