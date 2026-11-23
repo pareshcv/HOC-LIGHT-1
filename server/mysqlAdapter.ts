@@ -548,8 +548,11 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
-    for (const [position, supplyType] of ORDER_SUGGESTION_CATEGORIES.entries()) {
-      await connection.execute('INSERT IGNORE INTO hoc_order_item_suggestion_supply_types (supply_type, position) VALUES (?, ?)', [supplyType, position]);
+    const [supplyTypeCountRows]: any = await connection.execute('SELECT COUNT(*) AS total FROM hoc_order_item_suggestion_supply_types');
+    if (Number(supplyTypeCountRows[0]?.total || 0) === 0) {
+      for (const [position, supplyType] of ORDER_SUGGESTION_CATEGORIES.entries()) {
+        await connection.execute('INSERT IGNORE INTO hoc_order_item_suggestion_supply_types (supply_type, position) VALUES (?, ?)', [supplyType, position]);
+      }
     }
 
     await connection.query(`
@@ -1002,7 +1005,7 @@ export async function saveOrderItemSuggestions(
     const value = String(entry?.value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ').slice(0, 255);
     const normalized = normalizeOrderSuggestionValue(value).slice(0, 255);
     if (!supplyType || value.length < 2 || !normalized) continue;
-    const taxPercentage = parseItemTaxPercentage(entry?.taxPercentage) || getDefaultItemTaxPercentage(value);
+    const taxPercentage = parseItemTaxPercentage(entry?.taxPercentage) ?? getDefaultItemTaxPercentage(value);
     uniqueEntries.set(`${supplyType}:${normalized}`, { supplyType, value, normalized, taxPercentage });
   }
   if (!uniqueEntries.size) return { created: 0, accepted: 0 };
