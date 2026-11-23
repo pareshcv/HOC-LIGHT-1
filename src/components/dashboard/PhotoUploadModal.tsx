@@ -1,3 +1,4 @@
+import { StagePhotoPicker } from './StagePhotoPicker';
 import React, { useState, useRef, useEffect } from 'react';
 import { Camera, Image as ImageIcon, Upload, X, Check, AlertCircle, Trash2, Plus, Eye } from 'lucide-react';
 import { compressImageFile } from '../../utils/imageCompression';
@@ -9,6 +10,7 @@ export interface PhotoUploadModalProps {
   onClose: () => void;
   title: string;
   description: string;
+  stagePhotoKind?: string;
   orderNumber?: string;
   onConfirmPhoto?: (photoUrl: string) => Promise<void> | void;
   onConfirmPhotos?: (photoUrls: string[]) => Promise<void> | void;
@@ -21,6 +23,7 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
   onClose,
   title,
   description,
+  stagePhotoKind,
   orderNumber,
   onConfirmPhoto,
   onConfirmPhotos,
@@ -104,7 +107,7 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
     if (onConfirmPhotos) {
       await onConfirmPhotos(photoList);
     }
-    if (onConfirmPhoto) {
+    if (onConfirmPhoto && (!stagePhotoKind || !onConfirmPhotos)) {
       await onConfirmPhoto(photoList[0]);
     }
   };
@@ -113,7 +116,7 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
     <div data-theme-photo-modal="true" className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 pt-12 sm:pt-4">
       <div className="bg-white w-full max-w-lg rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 max-h-[calc(100dvh-3.5rem)] sm:max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
-        <div className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+        <div data-stage-packing-header={stagePhotoKind === 'Packing' || undefined} className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
           <div className="flex items-center gap-2">
             <Camera className="w-5 h-5 text-amber-400" />
             <div>
@@ -125,7 +128,7 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            disabled={submitting || uploading}
+            disabled={submitting || (!stagePhotoKind && uploading)}
             className="p-1 rounded-lg text-slate-400 hover:text-white cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -134,10 +137,15 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
 
         {/* Content */}
         <div className="p-3.5 sm:p-5 space-y-4 overflow-y-auto min-h-0 flex-1 text-xs touch-pan-y">
-          <div className="p-2.5 bg-amber-50 border border-amber-200/80 rounded-xl text-xs text-amber-900 font-medium">
+          {stagePhotoKind !== 'Packing' && <div className="p-2.5 bg-amber-50 border border-amber-200/80 rounded-xl text-xs text-amber-900 font-medium">
             {description}
-          </div>
+          </div>}
 
+          {stagePhotoKind && (allowMultiple || uploading || photoList.length === 0) && (
+            <StagePhotoPicker kind={stagePhotoKind} multiple={allowMultiple} disabled={submitting}
+              onBusy={setUploading} onPhoto={url => setPhotoList(list => [...list, url])} />
+          )}
+          {!stagePhotoKind && <>
           {/* Hidden inputs */}
           <input
             ref={cameraInputRef}
@@ -156,12 +164,13 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
             onChange={handleFilesChange}
           />
 
+          </>}
           {/* Uploaded Photos Grid */}
           {photoList.length > 0 && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-slate-800 text-xs flex items-center gap-1.5">
-                  <span>Attached Packing Photos:</span>
+                  <span>Attached {stagePhotoKind || 'Packing'} Photos:</span>
                   <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full text-[10px] font-black">
                     {photoList.length} Photo{photoList.length > 1 ? 's' : ''}
                   </span>
@@ -213,7 +222,7 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
                 ))}
 
                 {/* Add More Photos Card */}
-                {allowMultiple && (
+                {!stagePhotoKind && allowMultiple && (
                   <div className="h-32 border-2 border-dashed border-amber-300 hover:border-amber-500 rounded-2xl bg-amber-50/40 flex flex-col items-center justify-center p-2 text-center space-y-1.5">
                     <span className="text-[10px] font-bold text-amber-900">Add More Photos</span>
                     <div className="flex gap-1.5 w-full">
@@ -243,7 +252,7 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
           )}
 
           {/* Initial Empty Upload Box */}
-          {photoList.length === 0 && (
+          {!stagePhotoKind && photoList.length === 0 && (
             <div className="border-2 border-dashed border-slate-300 rounded-2xl p-6 text-center bg-slate-50 space-y-3">
               <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-100 flex items-center justify-center text-amber-600">
                 <Upload className="w-6 h-6" />
@@ -294,7 +303,7 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            disabled={submitting || uploading}
+            disabled={submitting || (!stagePhotoKind && uploading)}
             className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-200 rounded-xl cursor-pointer"
           >
             Cancel

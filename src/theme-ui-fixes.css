@@ -1776,3 +1776,62 @@ html[data-theme-preset] body #root#root .order-edit-reject-button svg {
   -webkit-text-fill-color: #111827 !important;
   border-color: #111827 !important;
 }
+/* Customer Orders status tabs in the Steel Grey preset. */
+html[data-theme-preset="white-grey-master"] body #root#root [data-theme-crm-order-tabs] > button[aria-pressed] {
+  background: #dce5ef !important;
+  color: #152232 !important;
+  -webkit-text-fill-color: #152232 !important;
+  border-color: #788da4 !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset="white-grey-master"] body #root#root [data-theme-crm-order-tabs] > button[aria-pressed="true"] {
+  background: #213248 !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  border-color: #172434 !important;
+  box-shadow: inset 0 0 0 2px #efc45b !important;
+}
+html[data-theme-preset="white-grey-master"] body #root#root [data-theme-crm-order-tabs] > button[aria-pressed] > span:first-child {
+  background: transparent !important;
+  color: inherit !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+html[data-theme-preset="white-grey-master"] body #root#root [data-theme-crm-order-tabs] > button[aria-pressed] > [data-theme-tab-count] {
+  background: #f2f6fa !important;
+  color: #162536 !important;
+  -webkit-text-fill-color: #162536 !important;
+}
+html[data-theme-preset="white-grey-master"] body #root#root [data-theme-crm-order-tabs] > button[aria-pressed="true"] > [data-theme-tab-count] {
+  background: #f7d682 !important;
+}
+html[data-theme-preset] body #root#root [data-stage-dispatch-header][data-theme-navigation] :is(p, h3) {
+  color: var(--theme-navigation-text, white) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, white) !important;
+}
+html[data-theme-preset] body #root#root [data-camera-zoom],
+html[data-theme-preset] body #root#root [data-camera-zoom] button {
+  background: rgb(0 0 0 / 48%) !important;
+  color: white !important;
+  -webkit-text-fill-color: white !important;
+}
+
+html[data-theme-preset="white-grey-master"] body #root#root [data-stage-packing-header] :is(p, svg) {
+  color: var(--theme-navigation-text, #fff) !important;
+  -webkit-text-fill-color: var(--theme-navigation-text, #fff) !important;
+}
+html[data-theme-preset] body #root#root button[data-stage-action="capture"] {
+  background: var(--theme-button, #334155) !important;
+  color: var(--theme-button-text, white) !important;
+  -webkit-text-fill-color: var(--theme-button-text, white) !important;
+}
+html[data-theme-preset] body #root#root button[data-stage-action="gallery"],
+html[data-theme-preset] body #root#root [data-stage-local-delivery] {
+  background: var(--theme-surface-3, #e2e8f0) !important;
+  border-color: var(--theme-surface-border-3, #64748b) !important;
+  color: var(--theme-surface-text-3, #172033) !important;
+  -webkit-text-fill-color: var(--theme-surface-text-3, #172033) !important;
+}
+html[data-theme-preset] body #root#root [data-camera-zoom] > span {
+  color: white !important;
+  -webkit-text-fill-color: white !important;
+}

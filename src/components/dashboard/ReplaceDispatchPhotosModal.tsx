@@ -1,3 +1,4 @@
+import { StagePhotoPicker } from './StagePhotoPicker';
 import React, { useState } from 'react';
 import { OrderRecord } from '../../types';
 import { Camera, Upload, X, AlertTriangle, Image as ImageIcon, CheckCircle2, RefreshCw } from 'lucide-react';
@@ -6,6 +7,7 @@ import { AuthenticatedMediaImage } from '../common/AuthenticatedMediaImage';
 
 interface ReplaceDispatchPhotosModalProps {
   isOpen: boolean;
+  stageCamera?: boolean;
   onClose: () => void;
   order: OrderRecord | null;
   currentUserRole?: string;
@@ -15,6 +17,7 @@ interface ReplaceDispatchPhotosModalProps {
 
 export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProps> = ({
   isOpen,
+  stageCamera = false,
   onClose,
   order,
   currentUserRole = 'FACTORY_MANAGER',
@@ -147,7 +150,7 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
             <RefreshCw className="w-5 h-5 text-amber-400" />
             <h3 className="font-bold text-sm sm:text-base">Replace Completed Order Photos</h3>
           </div>
-          <button type="button" onClick={onClose} className="text-slate-400 hover:text-white p-1">
+          <button type="button" disabled={submitting} onClick={onClose} className="text-slate-400 hover:text-white p-1">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -192,11 +195,13 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
               )}
 
               <div className="flex-1 space-y-1.5 min-w-0">
+                {stageCamera ? <StagePhotoPicker kind="Bilty" disabled={submitting || uploadingParcels} onBusy={setUploadingBilty} onPhoto={setBiltyPhotoUrl} /> : (
                 <label className="inline-flex items-center gap-1.5 px-3 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl cursor-pointer shadow-xs transition-colors text-xs">
                   <Upload className="w-4 h-4" />
                   <span>{uploadingBilty ? 'Uploading...' : 'Upload Replacement Bilty'}</span>
                   <input type="file" accept="image/*" onChange={handleBiltyFileChange} disabled={uploadingBilty} className="hidden" />
                 </label>
+                )}
                 {biltyPhotoUrl && (
                   <div className="text-[11px] text-emerald-700 font-bold flex items-center gap-1">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
@@ -225,11 +230,13 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
               )}
 
               <div className="flex items-center gap-2 flex-wrap">
+                {stageCamera ? <StagePhotoPicker kind="Parcel" multiple disabled={submitting || uploadingBilty} onBusy={setUploadingParcels} onPhoto={url => setParcelPhotoUrls(list => [...list, url])} /> : (
                 <label className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl cursor-pointer shadow-xs transition-colors text-xs">
                   <Camera className="w-4 h-4 text-amber-400" />
                   <span>{uploadingParcels ? 'Uploading...' : 'Upload Replacement Parcel Photo(s)'}</span>
                   <input type="file" accept="image/*" multiple onChange={handleParcelFilesChange} disabled={uploadingParcels} className="hidden" />
                 </label>
+                )}
                 {parcelPhotoUrls.length > 0 && (
                   <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
                     {parcelPhotoUrls.length} Replacement Parcel Photo(s) Added
@@ -258,7 +265,7 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
           <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2 shrink-0">
             <button
               type="button"
-              onClick={onClose}
+              disabled={submitting} onClick={onClose}
               className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs"
             >
               Cancel
