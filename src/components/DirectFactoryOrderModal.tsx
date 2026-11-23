@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import type { ItemTaxPercentage } from '../utils/orderItemTax';
 import { shareWhatsAppUrl } from '../utils/universalShare';
 import { Customer, SalesRepresentative, OrderItem } from '../types';
 import { buildFactoryOrderWhatsAppUrl } from '../utils/factoryOrderWhatsApp';
@@ -43,7 +44,7 @@ export interface DirectOrderItem {
   supplyType: SupplyType;
   quantity: number | string;
   unit: string;
-  taxPercentage?: 5 | 18 | null;
+  taxPercentage?: ItemTaxPercentage | null;
 }
 
 const DIRECT_ORDER_CUSTOMER_CACHE_MS = 5 * 60 * 1000;
@@ -275,7 +276,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
     }
 
     for (const it of validItems) {
-      if (it.taxPercentage !== 5 && it.taxPercentage !== 18) {
+      if (![0, 5, 12, 18, 28].includes(Number(it.taxPercentage))) {
         setErrorMessage(`Select the tax percentage for "${it.productName}".`);
         return;
       }
@@ -667,7 +668,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
                   <div className="flex min-w-0 flex-1 items-center gap-2">
                     <OrderItemSuggestionInput supplyType={item.supplyType || 'Finish'} value={item.productName || ''} onChange={(value) => handleItemChange(idx, 'productName', value)} taxPercentage={item.taxPercentage} onTaxPercentageChange={value => handleItemChange(idx, 'taxPercentage', value)} placeholder={`Order Line ${idx + 1}: Description / specifications...`} className="relative min-w-0 flex-1" />
                     <div className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-lg border px-2 text-[11px]" aria-label={"Tax percentage for order line " + (idx + 1)}>
-                      <span className="opacity-70">Tax</span><strong>{item.taxPercentage ? item.taxPercentage + "%" : "—"}</strong>
+                      <span className="opacity-70">Tax</span><strong>{item.taxPercentage != null ? item.taxPercentage + "%" : "—"}</strong>
                     </div>
                   </div>
 
