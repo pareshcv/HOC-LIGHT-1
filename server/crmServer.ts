@@ -5612,9 +5612,7 @@ identifier, password } = req.body;
 
     if (needChangeInPi || generatePiHere) {
       enquiry.inquiryPiRequired = true;
-      if (generatePiHere) {
-        enquiry.inquiryPiStatus = 'PENDING';
-      } else {
+      if (needChangeInPi && !generatePiHere) {
         enquiry.inquiryPiStatus = 'PENDING';
         appendInquiryTimelineEvent(
           enquiry,
