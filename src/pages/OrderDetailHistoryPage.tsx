@@ -1281,6 +1281,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                       ? (idx < cancelledStageIndex ? (m.done ? 'completed' : 'bounced') : 'cancelled')
                       : m.done
                       ? 'completed'
+                      : m.notApplicable
+                      ? 'bounced'
                       : idx === activeMilestoneIndex
                       ? 'active'
                       : idx < furthestReachedIndex
@@ -1330,7 +1332,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                               : 'bg-[#7a7a7a] text-white'
                           }`}
                         >
-                          {stageState === 'completed' || stageState === 'active' ? (
+                          {stageState === 'completed' || stageState === 'active' || stageState === 'pending' ? (
                             <Check className="w-4 h-4 stroke-[3] text-white" />
                           ) : (
                             <X className="w-3.5 h-3.5 stroke-[3] text-white" />
