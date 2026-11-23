@@ -1,9 +1,9 @@
-export type ItemTaxPercentage = 5 | 18;
+export type ItemTaxPercentage = 0 | 5 | 12 | 18 | 28;
 
 /** Accept only the tax rates supported by the item suggestion master. */
 export function parseItemTaxPercentage(value: unknown): ItemTaxPercentage | null {
   const rate = Number(value);
-  return rate === 5 || rate === 18 ? rate : null;
+  return rate === 0 || rate === 5 || rate === 12 || rate === 18 || rate === 28 ? rate as ItemTaxPercentage : null;
 }
 
 /**
