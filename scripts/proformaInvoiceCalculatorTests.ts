@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { calculatePi, PiLineInput } from '../src/utils/proformaInvoiceCalculator';
+
+const mixedLines: PiLineInput[] = [
+  { id: '1', description: 'Box', quantity: 500, unitRate: 10, gstRate: 5, taxMode: 'exclusive' },
+  { id: '2', description: 'Item 2', quantity: 100, unitRate: 30, gstRate: 18, taxMode: 'exclusive' },
+  { id: '3', description: 'Item 3', quantity: 200, unitRate: 38, gstRate: 18, taxMode: 'exclusive' },
+  { id: '4', description: 'Item 4', quantity: 200, unitRate: 50, gstRate: 18, taxMode: 'exclusive' },
+];
+
+const split = calculatePi(mixedLines, 'split', 50);
+assert.equal(split.taxableTotal, 25_600);
+assert.equal(split.bankBaseTotal, 12_800);
+assert.equal(split.cashBaseTotal, 12_800);
+assert.equal(split.gstTotal, 1_979);
+assert.equal(split.bankPayableTotal, 14_779);
+assert.equal(split.cashPayableTotal, 12_800);
+assert.equal(split.grandTotal, 27_579);
+
+const bankTransport = calculatePi([], 'bank', 100, { transportation: 100 });
+assert.equal(bankTransport.transportationTax, 18);
+assert.equal(bankTransport.bankPayableTotal, 118);
+assert.equal(bankTransport.grandTotal, 118);
+
+const splitTransport = calculatePi([], 'split', 50, { transportation: 100 });
+assert.equal(splitTransport.transportationTax, 18);
+assert.equal(splitTransport.bankPayableTotal, 118);
+assert.equal(splitTransport.cashPayableTotal, 0);
+
+const cashTransport = calculatePi([], 'cash', 0, { transportation: 120 });
+assert.equal(cashTransport.transportationTax, 0);
+assert.equal(cashTransport.cashPayableTotal, 120);
+
+const adjustments = calculatePi(
+  [{ id: 'x', description: 'Test', quantity: 1, unitRate: 100, gstRate: 18, taxMode: 'exclusive' }],
+  'split',
+  50,
+  { roundOff: 2.25, oldBankAmount: 10.5, oldCashAmount: 20.75 },
+);
+assert.equal(adjustments.bankPayableTotal, 71.75);
+assert.equal(adjustments.cashPayableTotal, 70.75);
+assert.equal(adjustments.grandTotal, 142.5);
+
+assert.throws(() => calculatePi(mixedLines, 'split', 101), /Bank percentage/);
+assert.throws(() => calculatePi(mixedLines, 'unknown' as never, 50), /Unsupported payment mode/);
+
+console.log('PI calculator regression checks passed.');
