@@ -3908,11 +3908,11 @@ span className={`record-status-badge ${rep.status === 'active' ? 'record-status-
             <div className="mx-3 mb-2 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border p-2.5 text-xs font-semibold">
               <label className="inline-flex cursor-pointer items-center gap-2">
                 <input type="checkbox" checked={needChangeInPi} onChange={event => { setNeedChangeInPi(event.target.checked); if (!event.target.checked) setGeneratePiHere(false); }} className="h-4 w-4 accent-slate-800" />
-                <span>Need to change in PI</span>
+                <span>Need to Change in Proforma Invoice</span>
               </label>
               <label className="inline-flex cursor-pointer items-center gap-2">
                 <input type="checkbox" checked={generatePiHere} disabled={!needChangeInPi} onChange={event => setGeneratePiHere(event.target.checked)} className="h-4 w-4 accent-slate-800 disabled:opacity-50" />
-                <span>Change PI here</span>
+                <span>Generate PI Here</span>
               </label>
             </div>
 
