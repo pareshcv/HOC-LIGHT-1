@@ -6820,6 +6820,71 @@ const oldName = order.responsibleMemberName || 'unassigned';
         }
       }
     }
+    // Consolidate duplicate pending requests already stored by older clients.
+    // Also collapse repeated approved cancellation copies once the order is terminal.
+    for (const order of db.orders || []) {
+      if (deduplicatePendingOrderRequests(db, order)) repairedApprovalState = true;
+      if (deduplicatePendingApprovalRequests(db, order)) repairedApprovalState = true;
+
+      const isCancelled = String(order.orderStatus || '').toLowerCase() === 'cancelled' ||
+        String(order.cancellationStatus || '').toUpperCase() === 'APPROVED';
+      if (!isCancelled) continue;
+
+      const orderKey = order.masterOrderId || order.id;
+      const approvedGateDuplicates = [
+        ...(order.approvalHistory || []),
+        ...(db.approvalRequests || []).filter((request: any) =>
+          (request.orderId === order.id || request.masterOrderId === orderKey) &&
+          request.type === 'CANCEL' && request.status === 'APPROVED'
+        )
+      ];
+      const gateCopies = uniqueRequestsById(approvedGateDuplicates)
+        .sort((a: any, b: any) =>
+          requestCreatedAt(a, 'requestedAt') - requestCreatedAt(b, 'requestedAt') ||
+          String(a.id).localeCompare(String(b.id))
+        );
+      if (gateCopies.length > 1) {
+        const keepId = gateCopies[0].id;
+        const beforeHistory = (order.approvalHistory || []).length;
+        const beforeGlobal = (db.approvalRequests || []).length;
+        order.approvalHistory = (order.approvalHistory || []).filter((request: any) =>
+          !(request.type === 'CANCEL' && request.status === 'APPROVED' && request.id !== keepId)
+        );
+        db.approvalRequests = (db.approvalRequests || []).filter((request: any) =>
+          !((request.orderId === order.id || request.masterOrderId === orderKey) &&
+            request.type === 'CANCEL' && request.status === 'APPROVED' && request.id !== keepId)
+        );
+        repairedApprovalState ||= beforeHistory !== order.approvalHistory.length || beforeGlobal !== db.approvalRequests.length;
+      }
+
+      const approvedRequestDuplicates = [
+        ...(order.modificationRequests || []),
+        ...(db.orderRequests || []).filter((request: any) =>
+          String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
+          String(request.requestType || '').toUpperCase() === 'CANCELLATION' && request.status === 'APPROVED'
+        )
+      ];
+      const requestCopies = uniqueRequestsById(approvedRequestDuplicates)
+        .sort((a: any, b: any) =>
+          requestCreatedAt(a, 'createdAt') - requestCreatedAt(b, 'createdAt') ||
+          String(a.id).localeCompare(String(b.id))
+        );
+      if (requestCopies.length > 1) {
+        const keepId = requestCopies[0].id;
+        const beforeHistory = (order.modificationRequests || []).length;
+        const beforeGlobal = (db.orderRequests || []).length;
+        order.modificationRequests = (order.modificationRequests || []).filter((request: any) =>
+          !(String(request.requestType || '').toUpperCase() === 'CANCELLATION' &&
+            request.status === 'APPROVED' && request.id !== keepId)
+        );
+        db.orderRequests = (db.orderRequests || []).filter((request: any) =>
+          !(String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
+            String(request.requestType || '').toUpperCase() === 'CANCELLATION' &&
+            request.status === 'APPROVED' && request.id !== keepId)
+        );
+        repairedApprovalState ||= beforeHistory !== order.modificationRequests.length || beforeGlobal !== db.orderRequests.length;
+      }
+    }
     if (repairedApprovalState) saveDatabase(db);
 
     let filtered = [...(db.orders || [])];
@@ -11429,6 +11494,128 @@ const oldName = order.responsibleMemberName || 'unassigned';
   // ==========================================
   // MODIFICATION & CANCELLATION REQUESTS CENTER
   // ==========================================
+  const getOrderRequestKey = (order: any, requestType: string) =>
+    `${order.masterOrderId || order.id}::${String(requestType || '').toUpperCase()}`;
+
+  const requestCreatedAt = (request: any, field: 'createdAt' | 'requestedAt') => {
+    const timestamp = Date.parse(String(request?.[field] || ''));
+    return Number.isFinite(timestamp) ? timestamp : Number.MAX_SAFE_INTEGER;
+  };
+
+  const uniqueRequestsById = (requests: any[]) => {
+    const unique: any[] = [];
+    for (const request of requests) {
+      if (request && !unique.some(existing => existing.id === request.id)) unique.push(request);
+    }
+    return unique;
+  };
+
+  // Keep one pending request per order and request type in the two serialized stores.
+  // The oldest request remains canonical so its original reason and audit identity survive.
+  const deduplicatePendingOrderRequests = (db: any, order: any, requestType?: string) => {
+    let changed = false;
+    const orderKey = order.masterOrderId || order.id;
+    if (!Array.isArray(order.modificationRequests)) order.modificationRequests = [];
+    if (!Array.isArray(db.orderRequests)) db.orderRequests = [];
+    const types = new Set(
+      [...db.orderRequests, ...order.modificationRequests]
+        .filter((request: any) =>
+          request?.status === 'PENDING' &&
+          String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
+          (!requestType || String(request.requestType || '').toUpperCase() === requestType.toUpperCase())
+        )
+        .map((request: any) => String(request.requestType || '').toUpperCase())
+    );
+
+    for (const type of types) {
+      const matches = [...db.orderRequests, ...order.modificationRequests].filter((request: any) =>
+        request?.status === 'PENDING' &&
+        String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
+        String(request.requestType || '').toUpperCase() === type
+      );
+      const unique = uniqueRequestsById(matches);
+      unique.sort((a: any, b: any) =>
+        requestCreatedAt(a, 'createdAt') - requestCreatedAt(b, 'createdAt') ||
+        String(a.id).localeCompare(String(b.id))
+      );
+      const canonical = unique[0];
+      if (!canonical) continue;
+      const duplicateIds = new Set(unique.slice(1).map((request: any) => request.id));
+      if (!duplicateIds.size) continue;
+
+      const beforeGlobal = db.orderRequests.length;
+      const beforeOrder = order.modificationRequests.length;
+      db.orderRequests = db.orderRequests.filter((request: any) =>
+        !(request?.status === 'PENDING' &&
+          String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
+          String(request.requestType || '').toUpperCase() === type &&
+          request.id !== canonical.id)
+      );
+      order.modificationRequests = order.modificationRequests.filter((request: any) =>
+        !(request?.status === 'PENDING' &&
+          String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
+          String(request.requestType || '').toUpperCase() === type &&
+          request.id !== canonical.id)
+      );
+      changed ||= beforeGlobal !== db.orderRequests.length || beforeOrder !== order.modificationRequests.length;
+    }
+    return changed;
+  };
+
+  // Admin gate requests are copied to pendingApproval, order.approvalHistory and
+  // db.approvalRequests. Reconcile those copies around the oldest pending request.
+  const deduplicatePendingApprovalRequests = (db: any, order: any, requestType?: string) => {
+    let changed = false;
+    const orderKey = order.masterOrderId || order.id;
+    if (!Array.isArray(order.approvalHistory)) order.approvalHistory = [];
+    if (!Array.isArray(db.approvalRequests)) db.approvalRequests = [];
+    const belongsToOrder = (request: any) =>
+      String(request?.orderId || '') === String(order.id) ||
+      String(request?.masterOrderId || '') === String(orderKey);
+    const matchesType = (request: any) =>
+      request?.status === 'PENDING' && belongsToOrder(request) &&
+      (!requestType || String(request.type || '').toUpperCase() === requestType.toUpperCase());
+    const types = new Set(
+      [...db.approvalRequests, ...order.approvalHistory, order.pendingApproval]
+        .filter(matchesType)
+        .map((request: any) => String(request.type || '').toUpperCase())
+    );
+
+    for (const type of types) {
+      const matches = [...db.approvalRequests, ...order.approvalHistory, order.pendingApproval]
+        .filter((request: any) => matchesType(request) && String(request.type || '').toUpperCase() === type);
+      const unique = Array.from(new Map(matches.map((request: any) => [request.id, request])).values());
+      unique.sort((a: any, b: any) =>
+        requestCreatedAt(a, 'requestedAt') - requestCreatedAt(b, 'requestedAt') ||
+        String(a.id).localeCompare(String(b.id))
+      );
+      const canonical = unique[0];
+      if (!canonical) continue;
+      const duplicateIds = new Set(unique.slice(1).map((request: any) => request.id));
+      if (duplicateIds.size) {
+        const beforeGlobal = db.approvalRequests.length;
+        const beforeHistory = order.approvalHistory.length;
+        db.approvalRequests = db.approvalRequests.filter((request: any) =>
+          !(matchesType(request) && String(request.type || '').toUpperCase() === type && request.id !== canonical.id)
+        );
+        order.approvalHistory = order.approvalHistory.filter((request: any) =>
+          !(matchesType(request) && String(request.type || '').toUpperCase() === type && request.id !== canonical.id)
+        );
+        if (order.pendingApproval && matchesType(order.pendingApproval) &&
+            String(order.pendingApproval.type || '').toUpperCase() === type &&
+            order.pendingApproval.id !== canonical.id) {
+          order.pendingApproval = { ...canonical };
+        }
+        changed ||= beforeGlobal !== db.approvalRequests.length || beforeHistory !== order.approvalHistory.length;
+        if (order.pendingApproval?.id !== canonical.id && order.pendingApproval?.type?.toUpperCase() === type) {
+          order.pendingApproval = { ...canonical };
+          changed = true;
+        }
+      }
+    }
+    return changed;
+  };
+
   // Submit Request (Customer or Factory Manager)
   router.post('/orders/:id/requests', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
@@ -11453,6 +11640,22 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
     if (!order.modificationRequests) order.modificationRequests = [];
     if (!db.orderRequests) db.orderRequests = [];
+
+    const pendingRequestCleanup = deduplicatePendingOrderRequests(db, order, String(requestType));
+    const orderKey = order.masterOrderId || order.id;
+    const existingPendingRequest = [...db.orderRequests, ...order.modificationRequests].find((request: any) =>
+      request?.status === 'PENDING' &&
+      String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
+      String(request.requestType || '').toUpperCase() === String(requestType).toUpperCase()
+    );
+    if (existingPendingRequest) {
+      if (pendingRequestCleanup) saveDatabase(db);
+      return res.status(409).json({
+        success: false,
+        error: 'Request already submitted. Please wait for Admin approval.',
+        request: existingPendingRequest
+      });
+    }
 
     const newRequest: OrderRequestRecord = {
       id: `req-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -11607,6 +11810,11 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
     const db = ensureCrmDataInitialized(getDatabase());
     const { status, type } = req.query;
+    let repairedRequests = false;
+    for (const order of db.orders || []) {
+      if (deduplicatePendingOrderRequests(db, order)) repairedRequests = true;
+    }
+    if (repairedRequests) saveDatabase(db);
 
     let requests = [...(db.orderRequests || [])];
     if (status && typeof status === 'string') {
@@ -13652,6 +13860,27 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
 
     const reqType = type as 'PARTIAL_ACCEPT' | 'REJECT' | 'CANCEL';
+    const approvalRequestCleanup = deduplicatePendingApprovalRequests(db, order, reqType);
+    const orderKey = order.masterOrderId || order.id;
+    const existingPendingApproval = [
+      ...(order.pendingApproval ? [order.pendingApproval] : []),
+      ...(order.approvalHistory || []),
+      ...(db.approvalRequests || [])
+    ].find((request: any) =>
+      request?.status === 'PENDING' &&
+      String(request.type || '').toUpperCase() === reqType &&
+      (String(request.orderId || '') === String(order.id) ||
+       String(request.masterOrderId || '') === String(orderKey))
+    );
+    if (existingPendingApproval) {
+      if (approvalRequestCleanup) saveDatabase(db);
+      return res.status(409).json({
+        success: false,
+        error: 'Request already submitted. Please wait for Admin approval.',
+        approvalRequest: existingPendingApproval
+      });
+    }
+
     const statusMap: Record<string, 'PENDING_PARTIAL' | 'PENDING_REJECTION' | 'PENDING_CANCELLATION'> = {
       'PARTIAL_ACCEPT': 'PENDING_PARTIAL',
       'REJECT': 'PENDING_REJECTION',
@@ -13942,6 +14171,11 @@ const oldName = order.responsibleMemberName || 'unassigned';
   // Get All Approval Requests for Admin Approval Center
   router.get('/admin/approval-requests', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
+    let repaired = false;
+    for (const order of db.orders || []) {
+      if (deduplicatePendingApprovalRequests(db, order)) repaired = true;
+    }
+    if (repaired) saveDatabase(db);
     const requests = db.approvalRequests || [];
     return res.json(requests);
   });
