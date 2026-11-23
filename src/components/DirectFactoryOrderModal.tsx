@@ -276,7 +276,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
     }
 
     for (const it of validItems) {
-      if (![0, 5, 12, 18, 28].includes(Number(it.taxPercentage))) {
+      if (it.taxPercentage == null || ![0, 5, 12, 18, 28].includes(Number(it.taxPercentage))) {
         setErrorMessage(`Select the tax percentage for "${it.productName}".`);
         return;
       }
