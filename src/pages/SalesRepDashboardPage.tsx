@@ -181,7 +181,7 @@ export const parseInquiryItemsFromText = (
   const items: any[] = [];
   if (!rawMsg) {
     if (fallbackModel && fallbackModel !== 'GENERAL') {
-      const parsedFallbackSupply = tryNormalizeSupplyType(fallbackModel);
+      const parsedFallbackSupply = tryNormalizeSupplyType(fallbackModel, false);
       const isCustom = Boolean(parsedFallbackSupply) || fallbackModel.toUpperCase().startsWith('CUSTOM-');
       const unitMatch = fallbackVariant?.match(/\b(\d+)\s*(Mtrs|Mtr|Meter|Meters|Kgs|Kg|Ft|Gms|Sets|Set|Kits|Kit|Boxes|Box|Rolls|Roll|Pcs|Pieces)\b/i);
       const resolvedSupply = parsedFallbackSupply || 'Finish';
@@ -326,7 +326,7 @@ export const parseInquiryItemsFromText = (
   if (items.length > 0) return items;
 
   if (fallbackModel && fallbackModel !== 'GENERAL') {
-    const parsedFallbackSupply = tryNormalizeSupplyType(fallbackModel);
+    const parsedFallbackSupply = tryNormalizeSupplyType(fallbackModel, false);
     const isCustom = Boolean(parsedFallbackSupply) || fallbackModel.toUpperCase().startsWith('CUSTOM-');
     const unitMatch = fallbackVariant?.match(/\b(\d+)\s*(Mtrs|Mtr|Meter|Meters|Kgs|Kg|Ft|Gms|Sets|Set|Kits|Kit|Boxes|Box|Rolls|Roll|Pcs|Pieces)\b/i);
     const resolvedSupply = parsedFallbackSupply || 'Finish';
@@ -2760,11 +2760,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                             <div className="basis-full flex flex-wrap gap-x-5 gap-y-2 border-t border-amber-200 pt-2">
                                               <label className="flex items-center gap-2 text-[11px] font-bold text-slate-800">
                                                 <input type="checkbox" checked={needChangeInquiryPi} onChange={event => { setNeedChangeInquiryPi(event.target.checked); if (!event.target.checked) setGenerateInquiryPiHere(false); }} className="h-4 w-4 rounded border-slate-400 text-amber-600" />
-                                                Need to change in PI
+                                                Need to Change in Proforma Invoice
                                               </label>
                                               <label className="flex items-center gap-2 text-[11px] font-bold text-emerald-800">
                                                 <input type="checkbox" checked={generateInquiryPiHere} onChange={event => { setGenerateInquiryPiHere(event.target.checked); if (event.target.checked) setNeedChangeInquiryPi(true); }} className="h-4 w-4 rounded border-slate-400 text-emerald-600" />
-                                                Change PI here
+                                                Generate PI Here
                                               </label>
                                             </div>
                                           </>
@@ -4644,8 +4644,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-200 pt-2 text-xs font-bold">
-                <label className="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={needChangeInPi} onChange={event => { setNeedChangeInPi(event.target.checked); if (!event.target.checked) setGeneratePiHere(false); }} className="h-4 w-4" />Need to change in PI</label>
-                <label className="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={generatePiHere} onChange={event => { setGeneratePiHere(event.target.checked); if (event.target.checked) setNeedChangeInPi(true); }} className="h-4 w-4" />Change PI here</label>
+                <label className="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={needChangeInPi} onChange={event => { setNeedChangeInPi(event.target.checked); if (!event.target.checked) setGeneratePiHere(false); }} className="h-4 w-4" />Need to Change in Proforma Invoice</label>
+                <label className="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={generatePiHere} onChange={event => { setGeneratePiHere(event.target.checked); if (event.target.checked) setNeedChangeInPi(true); }} className="h-4 w-4" />Generate PI Here</label>
               </div>
 
               {/* Footer */}
