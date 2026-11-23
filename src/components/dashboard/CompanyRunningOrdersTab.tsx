@@ -17,6 +17,7 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
     distinctModelsCount: number;
     runningOrders: any[];
     completedOrders: any[];
+    modelFinishes?: { model: string; colors: string[] }[];
     consolidatedModels: any[];
   } | null>(null);
 
@@ -59,7 +60,7 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
     return () => controller.abort();
   }, [completedHours, refresh]);
 
-  const families = useMemo(() => stockPlanningFamilies([...(data?.runningOrders || []), ...(data?.completedOrders || [])]), [data]);
+  const families = useMemo(() => stockPlanningFamilies([...(data?.runningOrders || []), ...(data?.completedOrders || [])], data?.modelFinishes), [data]);
   const query = search.trim().toLowerCase();
   const filteredModels = families.filter(family =>
     !query || [family.productName, family.supplyType].some(value => value.toLowerCase().includes(query)) ||
@@ -260,7 +261,7 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
                     <tr className="hover:bg-slate-50 transition-colors">
                       <td className="py-2.5 px-3 text-center font-mono text-slate-400">#{idx + 1}</td>
                       <td className="py-2.5 px-3 font-mono font-bold text-slate-900">
-                        <span data-order-supply-type={getSupplyTypeBadgeKey(m.supplyType)} data-theme-foreground="fixed" className="order-supply-badge inline-block rounded-full px-2 py-0.5 text-[10px] font-black uppercase">{m.supplyType}</span>
+                        <span data-order-supply-type={getSupplyTypeBadgeKey(m.supplyType)} data-theme-foreground="fixed" className="order-supply-badge inline-block rounded-full px-2 py-0.5 text-[10px] font-black uppercase">{m.supplyType === 'Driver' ? 'Bare driver' : m.supplyType}</span>
                       </td>
                       <td className="py-2.5 px-3 text-slate-800 font-semibold">
                         {m.productName}
@@ -276,10 +277,10 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
                     </tr>
                     {expandedFamily === m.key && <tr><td colSpan={5} className="p-3">
                       <ul className="space-y-2">
-                        {m.lines.map(({ order, item, kind }, index) => (
+                        {m.lines.map(({ order, item, kind, detail }, index) => (
                           <li key={order.id + '-' + index} className="rounded-lg border p-2">
                             <strong>#{order.masterOrderId || order.id} · {order.customerShopName}</strong>
-                            <div>{kind} · {[item.productName, item.variant, item.wattage, item.bodyColor, item.reflectorColor, item.cct, item.driverType].filter(Boolean).join(' · ')} · {item.quantity} {m.unit}</div>
+                            <div>{(m.supplyType === 'Housing' || m.supplyType === 'Driver') && kind + ' · '}{detail} · {item.quantity} {m.unit}</div>
                           </li>
                         ))}
                       </ul>

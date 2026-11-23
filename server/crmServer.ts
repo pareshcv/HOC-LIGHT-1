@@ -6688,6 +6688,12 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
       return res.json({
         success: true,
+        modelFinishes: (db.products || []).filter(product => product.modelNumber).map(product => ({
+          model: product.modelNumber,
+          colors: [product.bodyColor, product.reflectorColor, ...(product.availableBodyColors || []),
+            ...(product.availableReflectorColors || []), ...(product.variants || []).map(variant => variant.color)]
+            .filter((color): color is string => typeof color === 'string' && Boolean(color.trim()))
+        })),
         totalRunningOrders: runningOrders.length,
         totalRunningUnits,
         distinctModelsCount,
