@@ -95,6 +95,7 @@ import { getAppNavigationSnapshotValue, isAppNavigationState, pushAppNavigationS
 import { UserAvatar } from '../components/common/UserAvatar';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
 import { OrderEditItemsEditor } from '../components/dashboard/OrderEditItemsEditor';
+import { GenerateHerePIFlow, type GenerateHerePiTarget } from '../components/dashboard/GenerateHerePIFlow';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import {
@@ -588,6 +589,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [editOrderInstructions, setEditOrderInstructions] = useState<string>('');
   const [isSavingOrderEdit, setIsSavingOrderEdit] = useState<boolean>(false);
   const [orderEditError, setOrderEditError] = useState<string>('');
+  const [needChangeInPi, setNeedChangeInPi] = useState(false);
+  const [generatePiHere, setGeneratePiHere] = useState(false);
+  const [piFlowTarget, setPiFlowTarget] = useState<GenerateHerePiTarget | null>(null);
 
   const isPendingFactoryAcceptance = (ord: OrderRecord): boolean => {
     return !ord.factoryDivision && 
@@ -617,6 +621,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     setShowPriceFields(orderItems.some((item: any) => item.quotedPrice !== undefined && item.quotedPrice !== null && item.quotedPrice !== ''));
     setEditOrderItems(orderItems);
     setEditOrderInstructions(getCleanOrderInstructions(ord) || '');
+    setNeedChangeInPi(false);
+    setGeneratePiHere(false);
     setOrderEditError('');
   };
 
@@ -647,14 +653,18 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       items: sanitizedItems,
       customerId: editCustomerId === '__current__' ? undefined : editCustomerId,
       updatedBy: salesRepUser?.name || 'Sales Rep',
-      isSalesRep: true
+      isSalesRep: true,
+      needChangeInPi: needChangeInPi || generatePiHere,
+      generatePiHere
     } : {
       items: sanitizedItems,
       customerId: editCustomerId === '__current__' ? undefined : editCustomerId,
       factoryInstructions: editOrderInstructions.trim() || undefined,
       shareInstructions: editOrderInstructions.trim() || undefined,
       notes: editOrderInstructions.trim() || undefined,
-      updatedBy: salesRepUser?.name || 'Sales Rep'
+      updatedBy: salesRepUser?.name || 'Sales Rep',
+      needChangeInPi: needChangeInPi || generatePiHere,
+      generatePiHere
     };
     setIsSavingOrderEdit(true);
     setEditingOrder(null);
@@ -665,6 +675,17 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         const data = await res.json();
         if (!res.ok || !data.success) throw new Error(data.error || 'Failed to update order.');
         reportBackgroundAction({ kind: 'success', title: 'Order updated', message: `Order #${orderToSave.masterOrderId || orderToSave.id} was saved successfully.` });
+        if (generatePiHere) {
+          setPiFlowTarget({
+            kind: 'order',
+            id: String(orderToSave.id),
+            referenceId: String(orderToSave.masterOrderId || orderToSave.id),
+            party: orderToSave.customerShopName || orderToSave.customerName || '',
+            mobile: orderToSave.customerMobile || orderToSave.customerPhone,
+            customerCity: orderToSave.customerCity || orderToSave.city || '',
+            items: sanitizedItems
+          });
+        }
         loadRepData(false);
       } catch (err: any) {
         reportBackgroundAction({ kind: 'error', title: 'Order update failed', message: err.message || 'The order could not be saved. Reopen the order and retry.' });
@@ -4574,6 +4595,16 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               </div>
 
               <OrderEditItemsEditor items={editOrderItems} onItemsChange={setEditOrderItems} showPriceFields={showPriceFields} onShowPriceFieldsChange={setShowPriceFields} />
+              <div className="grid gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 sm:grid-cols-2">
+                <label className="flex items-center gap-2 text-xs font-bold text-slate-800">
+                  <input type="checkbox" checked={needChangeInPi} onChange={event => setNeedChangeInPi(event.target.checked)} className="h-4 w-4 rounded border-slate-400 text-amber-600" />
+                  Need to change in PI
+                </label>
+                <label className="flex items-center gap-2 text-xs font-bold text-emerald-800">
+                  <input type="checkbox" checked={generatePiHere} onChange={event => { setGeneratePiHere(event.target.checked); if (event.target.checked) setNeedChangeInPi(true); }} className="h-4 w-4 rounded border-slate-400 text-emerald-600" />
+                  Generate here
+                </label>
+              </div>
 
               {/* Instructions */}
               <div>
@@ -4635,6 +4666,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
       {/* Floating Place Custom Order Modal for Sales Representative */}
       <CustomOrderFloatingModal />
+      {piFlowTarget && (
+        <GenerateHerePIFlow
+          target={piFlowTarget}
+          actorName={salesRepUser?.name || 'Sales Representative'}
+          onComplete={() => loadRepData(false)}
+          onDismiss={() => setPiFlowTarget(null)}
+        />
+      )}
       <NotificationCenter />
       </div>
     </div>
