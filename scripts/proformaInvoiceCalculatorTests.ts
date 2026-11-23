@@ -56,9 +56,15 @@ assert.equal(cashForceDocument.gstTotal, 90);
 assert.equal(cashForceDocument.bankPayableTotal, 590);
 assert.equal(calculatePiForDocument(forceExample, 'split', 50, {}, false).grandTotal, 545);
 
+const forceCashTransportRecord = calculatePi(forceExample, 'cash', 0, { transportation: 100 });
 const forceCashTransport = calculatePiForDocument(forceExample, 'cash', 0, { transportation: 100 }, true);
-assert.equal(forceCashTransport.transportationTax, 0);
-assert.equal(forceCashTransport.bankPayableTotal, 690);
+assert.equal(forceCashTransportRecord.cashPayableTotal, 600);
+assert.equal(forceCashTransport.transportationBase, 100);
+assert.equal(forceCashTransport.transportationTax, 18);
+assert.equal(forceCashTransport.gstTotal, 108);
+assert.equal(forceCashTransport.bankBaseTotal, 500);
+assert.equal(forceCashTransport.billingComparableTotal, 600);
+assert.equal(forceCashTransport.bankPayableTotal, 708);
 
 const splitPending = calculateSplitBillingProgress([
   { quantity: 3, invoiceAmount: 300, status: 'billed' }
