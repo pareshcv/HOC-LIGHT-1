@@ -65,6 +65,8 @@ import {
   saveOrderItemSuggestions,
   listOrderItemSuggestions,
   replaceOrderItemSuggestions,
+  listOrderItemSuggestionColumns,
+  replaceOrderItemSuggestionColumns,
   clearAllOrderItemSuggestions,
   logAdminAuditAction,
   loadOrderListWindow,
@@ -2391,6 +2393,23 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     'STORE_KEEPER_WAREHOUSE', 'PRODUCTION_TEAM', 'ACCOUNTING', 'customer'
   ];
 
+  router.get('/crm/admin/order-item-suggestion-columns', requireRoles('MAIN_ADMIN', 'ADMIN'), async (_req: Request, res: Response) => {
+    try { return res.json({ columns: await listOrderItemSuggestionColumns() }); }
+    catch (error: any) { console.error('[Admin suggestion columns] Load failed:', error?.message || error); return res.status(503).json({ error: 'Suggestion columns are temporarily unavailable.' }); }
+  });
+
+  router.put('/crm/admin/order-item-suggestion-columns', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+    try {
+      const columns = await replaceOrderItemSuggestionColumns(Array.isArray(req.body?.columns) ? req.body.columns : []);
+      return res.json({ success: true, columns });
+    } catch (error: any) {
+      const message = String(error?.message || '');
+      if (/custom columns|needs a name|valid/i.test(message)) return res.status(400).json({ error: message });
+      console.error('[Admin suggestion columns] Save failed:', error?.message || error);
+      return res.status(503).json({ error: 'Suggestion columns could not be saved.' });
+    }
+  });
+
   router.get('/crm/admin/order-item-suggestions', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const supplyType = normalizeOrderSuggestionType(req.query.supplyType);
     if (!supplyType || !isEditableOrderSuggestionCategory(supplyType)) {
@@ -2417,7 +2436,9 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     const items = req.body.items.map((item: any) => ({
       id: item?.id === undefined || item?.id === null || String(item.id).trim() === '' ? undefined : String(item.id).trim(),
       value: String(item?.value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' '),
-      taxPercentage: item?.taxPercentage
+      taxPercentage: item?.taxPercentage,
+      parentHousingId: item?.parentHousingId,
+      customFields: item?.customFields
     }));
     try {
       const result = await replaceOrderItemSuggestions(
