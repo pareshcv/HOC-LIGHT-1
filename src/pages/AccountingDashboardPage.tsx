@@ -1,4 +1,5 @@
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
+import { CompanyRunningOrdersTab } from '../components/dashboard/CompanyRunningOrdersTab';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import { getApprovedPi } from '../utils/accountingProvenance';
@@ -137,7 +138,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const { openDocumentViewer } = useDocumentViewer();
 
   const [activeNavTab, setActiveNavTabState] = useState<string>(() => {
-    const savedTab = getAppNavigationSnapshotValue('hocDashboardTab', initialNavTab, ['order_search', 'inquiry_pi', 'order_pi', 'inquiry_pi_revisions', 'pi_revisions', 'stock_jv', 'finished_stock_change', 'pcb_mount_pending', 'jv_history', 'finished_stock_history', 'pcb_mount_history', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'proforma_invoice', 'stock_journal', 'billing_stage', 'delivery_stage', 'mounting_pcb'] as const);
+    const savedTab = getAppNavigationSnapshotValue('hocDashboardTab', initialNavTab, ['company_running_orders', 'order_search', 'inquiry_pi', 'order_pi', 'inquiry_pi_revisions', 'pi_revisions', 'stock_jv', 'finished_stock_change', 'pcb_mount_pending', 'jv_history', 'finished_stock_history', 'pcb_mount_history', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'proforma_invoice', 'stock_journal', 'billing_stage', 'delivery_stage', 'mounting_pcb'] as const);
     return savedTab === 'delivery_dispatch' || savedTab === 'delivery_stage' ? 'delivery_without_bill' : savedTab === 'proforma_invoice' ? 'inquiry_pi' : savedTab === 'stock_journal' ? 'stock_jv' : savedTab === 'billing_stage' ? 'billing' : savedTab;
   });
   const setActiveNavTab = (tab: string) => {
@@ -161,7 +162,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   useEffect(() => {
     const restoreTab = (event: PopStateEvent) => {
       if (!isAppNavigationState(event.state) || typeof event.state.hocDashboardTab !== 'string') return;
-      const allowed = ['order_search', 'inquiry_pi', 'order_pi', 'inquiry_pi_revisions', 'pi_revisions', 'stock_jv', 'finished_stock_change', 'pcb_mount_pending', 'jv_history', 'finished_stock_history', 'pcb_mount_history', 'mounting_pcb', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'proforma_invoice', 'stock_journal', 'billing_stage', 'delivery_stage'];
+      const allowed = ['company_running_orders', 'order_search', 'inquiry_pi', 'order_pi', 'inquiry_pi_revisions', 'pi_revisions', 'stock_jv', 'finished_stock_change', 'pcb_mount_pending', 'jv_history', 'finished_stock_history', 'pcb_mount_history', 'mounting_pcb', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'proforma_invoice', 'stock_journal', 'billing_stage', 'delivery_stage'];
       if (allowed.includes(event.state.hocDashboardTab)) setActiveNavTabState(event.state.hocDashboardTab === 'delivery_dispatch' ? 'delivery_without_bill' : defaultAccountingTab(event.state.hocDashboardTab));
     };
     window.addEventListener('popstate', restoreTab);
@@ -798,6 +799,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     { id: 'stock_journal', label: 'Stock Journal', icon: Boxes, badge: stockJournalPendingCount || undefined },
     { id: 'billing_stage', label: 'Billing', icon: DollarSign, badge: accountingOrderCounts.billingPending || undefined },
     { id: 'delivery_stage', label: 'Delivery & Dispatch', icon: Truck, badge: accountingOrderCounts.dispatch || undefined },
+    { id: 'company_running_orders', label: 'Company Running Orders', icon: Boxes },
     { id: 'manage_customers', label: 'Manage Customers', icon: User },
     { id: 'mounting_pcb', label: 'Mounting PCB Records', icon: Layers, badge: pendingPcbReturnCount ? `${pendingPcbReturnCount} Pending Action${pendingPcbReturnCount === 1 ? '' : 's'}` : undefined }
   ];
@@ -1277,6 +1279,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           staffRole="ACCOUNTING"
           staffName={memberUser?.name || 'Accounting'}
         />
+      ) : activeNavTab === 'company_running_orders' ? (
+        <CompanyRunningOrdersTab />
       ) : activeNavTab === 'manage_customers' ? (
         <AccountingCustomerManagementPage />
       ) : activeNavTab === 'mounting_pcb' ? (
