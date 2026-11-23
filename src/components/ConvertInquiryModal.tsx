@@ -354,17 +354,17 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
               </button>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-2">
               {items.map((item, idx) => (
                 <div 
                   key={idx} 
-                  className={`p-4 rounded-xl border transition-all ${
+                  className={`p-3 rounded-xl border transition-all ${
                     item.isRejected 
                       ? 'bg-gray-100 border-gray-300 opacity-60' 
                       : 'bg-white border-gray-200 shadow-sm hover:border-emerald-300'
                   }`}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2 border-b border-gray-100">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2 pb-1.5 border-b border-gray-100">
                     <div className="flex items-center gap-2">
                       <span className="px-2 py-0.5 bg-gray-200 text-gray-700 text-xs font-bold rounded">
                         Item #{idx + 1}
