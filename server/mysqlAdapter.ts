@@ -533,6 +533,19 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
     if (!taxColumnRows.length) {
       await connection.query('ALTER TABLE hoc_order_item_suggestions ADD COLUMN tax_percentage TINYINT UNSIGNED NOT NULL DEFAULT 18');
     }
+    const [parentHousingColumn]: any = await connection.execute("SHOW COLUMNS FROM hoc_order_item_suggestions LIKE 'parent_housing_id'");
+    if (!parentHousingColumn.length) await connection.query('ALTER TABLE hoc_order_item_suggestions ADD COLUMN parent_housing_id BIGINT UNSIGNED NULL');
+    const [customFieldsColumn]: any = await connection.execute("SHOW COLUMNS FROM hoc_order_item_suggestions LIKE 'custom_fields_json'");
+    if (!customFieldsColumn.length) await connection.query('ALTER TABLE hoc_order_item_suggestions ADD COLUMN custom_fields_json LONGTEXT NULL');
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS hoc_order_item_suggestion_columns (
+        column_key VARCHAR(64) NOT NULL PRIMARY KEY,
+        label VARCHAR(120) NOT NULL,
+        position INT UNSIGNED NOT NULL DEFAULT 0,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
+
 
     await connection.query(`
       CREATE TABLE IF NOT EXISTS hoc_order_item_suggestion_imports (
@@ -541,6 +554,8 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
         imported_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
+
+
 
     const taxBackfillKey = 'order-item-tax-percentage-v1';
     const [taxBackfillDone]: any = await connection.execute(
@@ -562,6 +577,16 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
         await connection.rollback();
         throw error;
       }
+    }
+
+    const suggestionTaxResetKey = 'order-item-tax-default-18-v2';
+    const [suggestionTaxResetDone]: any = await connection.execute(
+      'SELECT import_key FROM hoc_order_item_suggestion_imports WHERE import_key = ? LIMIT 1',
+      [suggestionTaxResetKey]
+    );
+    if (!suggestionTaxResetDone.length) {
+      await connection.execute('UPDATE hoc_order_item_suggestions SET tax_percentage = 18');
+      await connection.execute('INSERT INTO hoc_order_item_suggestion_imports (import_key, imported_count) VALUES (?, ?)', [suggestionTaxResetKey, 0]);
     }
 
     // One-time idempotent migration for the 7-division catalogue split
@@ -724,29 +749,33 @@ export async function searchOrderItemSuggestions(supplyTypeValue: unknown, query
   }));
 }
 
-export async function listOrderItemSuggestions(supplyTypeValue: unknown): Promise<Array<{ id: string; supplyType: OrderSuggestionType; value: string; taxPercentage: ItemTaxPercentage }>> {
+export async function listOrderItemSuggestions(supplyTypeValue: unknown): Promise<Array<{ id: string; supplyType: OrderSuggestionType; value: string; taxPercentage: ItemTaxPercentage; parentHousingId?: string; customFields: Record<string, string> }>> {
   const supplyType = normalizeOrderSuggestionType(supplyTypeValue);
   if (!supplyType) throw new Error('Invalid suggestion supply type.');
   const currentPool = await initMySQLPool();
   if (!currentPool) throw new Error('MySQL is unavailable.');
   const [rows]: any = await currentPool.execute(
-    `SELECT id, supply_type, suggestion_value, tax_percentage
+    `SELECT id, supply_type, suggestion_value, tax_percentage, parent_housing_id, custom_fields_json
        FROM hoc_order_item_suggestions
       WHERE supply_type = ?
       ORDER BY id ASC`,
     [supplyType]
   );
-  return rows.map((row: any) => ({
-    id: String(row.id),
-    supplyType,
-    value: String(row.suggestion_value || ''),
-    taxPercentage: parseItemTaxPercentage(row.tax_percentage) || getDefaultItemTaxPercentage(row.suggestion_value)
-  }));
+  return rows.map((row: any) => {
+    let customFields: Record<string, string> = {};
+    try { customFields = row.custom_fields_json ? JSON.parse(String(row.custom_fields_json)) : {}; } catch {}
+    return {
+      id: String(row.id), supplyType, value: String(row.suggestion_value || ''),
+      taxPercentage: parseItemTaxPercentage(row.tax_percentage) || 18,
+      ...(row.parent_housing_id ? { parentHousingId: String(row.parent_housing_id) } : {}),
+      customFields
+    };
+  });
 }
 
 export async function replaceOrderItemSuggestions(
   supplyTypeValue: unknown,
-  entries: Array<{ id?: unknown; value: unknown; taxPercentage?: unknown }>,
+  entries: Array<{ id?: unknown; value: unknown; taxPercentage?: unknown; parentHousingId?: unknown; customFields?: unknown }>,
   createdBy = ''
 ): Promise<{ total: number; created: number; updated: number; removed: number }> {
   const supplyType = normalizeOrderSuggestionType(supplyTypeValue);
@@ -755,7 +784,7 @@ export async function replaceOrderItemSuggestions(
   }
   if (!Array.isArray(entries) || entries.length > 10000) throw new Error('Import must contain at most 10,000 rows.');
 
-  const normalizedEntries = new Map<string, { id?: string; value: string; normalized: string; taxPercentage: ItemTaxPercentage }>();
+  const normalizedEntries = new Map<string, { id?: string; value: string; normalized: string; taxPercentage: ItemTaxPercentage; parentHousingId?: string; customFields: Record<string, string> }>();
   const seenIds = new Set<string>();
   for (const entry of entries) {
     const value = String(entry?.value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ');
@@ -770,8 +799,11 @@ export async function replaceOrderItemSuggestions(
     if (entry?.taxPercentage !== undefined && entry?.taxPercentage !== null && parsedTaxPercentage === null) {
       throw new Error('Tax percentage must be either 5 or 18.');
     }
-    const taxPercentage = parsedTaxPercentage || getDefaultItemTaxPercentage(value);
-    normalizedEntries.set(normalized, { ...(rawId ? { id: rawId } : {}), value, normalized, taxPercentage });
+    const taxPercentage = parsedTaxPercentage || 18;
+    const parentHousingId = String(entry?.parentHousingId || '').trim();
+    const rawFields = entry?.customFields && typeof entry.customFields === 'object' ? entry.customFields as Record<string, unknown> : {};
+    const customFields = Object.fromEntries(Object.entries(rawFields).slice(0, 30).map(([key, field]) => [key.slice(0, 64), String(field ?? '').slice(0, 500)]));
+    normalizedEntries.set(normalized, { ...(rawId ? { id: rawId } : {}), value, normalized, taxPercentage, ...(parentHousingId ? { parentHousingId } : {}), customFields });
   }
 
   const currentPool = await initMySQLPool();
@@ -812,17 +844,17 @@ export async function replaceOrderItemSuggestions(
         if (old.value !== entry.value || old.normalized !== entry.normalized || old.taxPercentage !== entry.taxPercentage) updated++;
         await connection.execute(
           `INSERT INTO hoc_order_item_suggestions
-             (id, supply_type, suggestion_value, normalized_value, tax_percentage, source, created_by)
-           VALUES (?, ?, ?, ?, ?, 'manual', ?)`,
-          [entry.id, supplyType, entry.value, entry.normalized, entry.taxPercentage, createdBy.slice(0, 255) || null]
+             (id, supply_type, suggestion_value, normalized_value, tax_percentage, parent_housing_id, custom_fields_json, source, created_by)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 'manual', ?)`,
+          [entry.id, supplyType, entry.value, entry.normalized, entry.taxPercentage, entry.parentHousingId || null, JSON.stringify(entry.customFields), createdBy.slice(0, 255) || null]
         );
       } else {
         created++;
         await connection.execute(
           `INSERT INTO hoc_order_item_suggestions
-             (supply_type, suggestion_value, normalized_value, tax_percentage, source, created_by)
-           VALUES (?, ?, ?, ?, 'manual', ?)`,
-          [supplyType, entry.value, entry.normalized, entry.taxPercentage, createdBy.slice(0, 255) || null]
+             (supply_type, suggestion_value, normalized_value, tax_percentage, parent_housing_id, custom_fields_json, source, created_by)
+           VALUES (?, ?, ?, ?, ?, ?, 'manual', ?)`,
+          [supplyType, entry.value, entry.normalized, entry.taxPercentage, entry.parentHousingId || null, JSON.stringify(entry.customFields), createdBy.slice(0, 255) || null]
         );
       }
     }
@@ -836,6 +868,41 @@ export async function replaceOrderItemSuggestions(
   } finally {
     connection.release();
   }
+}
+
+export async function listOrderItemSuggestionColumns(): Promise<Array<{ key: string; label: string; position: number }>> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool) throw new Error('MySQL is unavailable.');
+  const [rows]: any = await currentPool.execute('SELECT column_key, label, position FROM hoc_order_item_suggestion_columns ORDER BY position, column_key');
+  return rows.map((row: any) => ({ key: String(row.column_key), label: String(row.label), position: Number(row.position || 0) }));
+}
+
+export async function replaceOrderItemSuggestionColumns(entries: Array<{ key?: unknown; label: unknown }>): Promise<Array<{ key: string; label: string; position: number }>> {
+  if (!Array.isArray(entries) || entries.length > 30) throw new Error('Add up to 30 custom columns.');
+  const currentPool = await initMySQLPool();
+  if (!currentPool) throw new Error('MySQL is unavailable.');
+  const normalized = new Map<string, string>();
+  for (const entry of entries) {
+    const label = String(entry?.label || '').trim().slice(0, 120);
+    if (!label) continue;
+    const key = String(entry?.key || label.toLocaleLowerCase('en').normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')).slice(0, 64);
+    if (!key) throw new Error('Each custom column needs a name.');
+    normalized.set(key, label);
+  }
+  const connection = await currentPool.getConnection();
+  try {
+    await connection.beginTransaction();
+    await connection.execute('DELETE FROM hoc_order_item_suggestion_columns');
+    let position = 0;
+    for (const [key, label] of normalized) {
+      await connection.execute('INSERT INTO hoc_order_item_suggestion_columns (column_key, label, position) VALUES (?, ?, ?)', [key, label, position++]);
+    }
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally { connection.release(); }
+  return listOrderItemSuggestionColumns();
 }
 
 /** Permanently clear all seven editable suggestion divisions and restart generated IDs. */
