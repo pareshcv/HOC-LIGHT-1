@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { calculatePi, PiLineInput } from '../src/utils/proformaInvoiceCalculator';
+import { calculatePi, type PiLineInput } from '../src/utils/proformaInvoiceCalculator';
 
 const mixedLines: PiLineInput[] = [
   { id: '1', description: 'Box', quantity: 500, unitRate: 10, gstRate: 5, taxMode: 'exclusive' },
@@ -13,9 +13,22 @@ assert.equal(split.taxableTotal, 25_600);
 assert.equal(split.bankBaseTotal, 12_800);
 assert.equal(split.cashBaseTotal, 12_800);
 assert.equal(split.gstTotal, 1_979);
+assert.equal(split.lines[0].bankUnitRate, 5);
+assert.equal(split.lines[0].bankInvoiceAmount, 2_625);
 assert.equal(split.bankPayableTotal, 14_779);
 assert.equal(split.cashPayableTotal, 12_800);
 assert.equal(split.grandTotal, 27_579);
+
+const inclusiveSplit = calculatePi(
+  [{ id: 'incl', description: 'Inclusive item', quantity: 100, unitRate: 10, gstRate: 18, taxMode: 'inclusive' }],
+  'split',
+  50,
+);
+assert.equal(inclusiveSplit.lines[0].bankUnitRate, 5);
+assert.equal(inclusiveSplit.lines[0].bankInvoiceAmount, 500);
+assert.equal(inclusiveSplit.gstTotal, 76.27);
+assert.equal(inclusiveSplit.bankPayableTotal, 500);
+assert.equal(inclusiveSplit.cashPayableTotal, 500);
 
 const bankTransport = calculatePi([], 'bank', 100, { transportation: 100 });
 assert.equal(bankTransport.transportationTax, 18);

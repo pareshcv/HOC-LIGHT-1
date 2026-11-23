@@ -1,13 +1,13 @@
 /**
- * Proforma invoice calculation primitives.
+ * PI commercial calculator.
  *
- * Payment allocation is not a GST exemption. GST is computed on the full
- * taxable line value; the resulting payable amount can then be allocated
- * across bank/cash according to the selected collection percentage.
- * Rates are explicitly supplied per line after HSN verification.
+ * The bank percentage scales each entered unit rate before the PI is built.
+ * The cash-side balance is retained for internal reconciliation only; it is
+ * not rendered into the customer-facing PI.
  */
 export type PiTaxMode = 'inclusive' | 'exclusive';
 export type PiPaymentMode = 'cash' | 'bank' | 'split';
+
 export interface PiLineInput {
   id: string;
   description: string;
@@ -16,14 +16,20 @@ export interface PiLineInput {
   gstRate: 5 | 18;
   taxMode: PiTaxMode;
 }
+
 export interface PiLineResult extends PiLineInput {
   enteredAmount: number;
   taxableAmount: number;
   gstAmount: number;
   payableAmount: number;
+  bankUnitRate: number;
   bankBaseAmount: number;
+  bankTaxAmount: number;
+  bankInvoiceAmount: number;
+  cashUnitRate: number;
   cashBaseAmount: number;
 }
+
 export interface PiCalculation {
   lines: PiLineResult[];
   taxableTotal: number;
@@ -40,10 +46,7 @@ export interface PiCalculation {
   oldCashAmount: number;
   grandTotal: number;
 }
-const roundPaise = (amount: number) => Math.round((amount + Number.EPSILON) * 100) / 100;
-function requireMoney(value: number, field: string) {
-  if (!Number.isFinite(value) || value < 0) throw new Error(`Invalid ${field}`);
-}
+
 export interface PiAdjustments {
   transportation?: number;
   roundOff?: number;
@@ -51,21 +54,33 @@ export interface PiAdjustments {
   oldCashAmount?: number;
 }
 
-export function calculatePi(lines: PiLineInput[], paymentMode: PiPaymentMode, bankPercent = 100, adjustments: PiAdjustments = {}): PiCalculation {
+const roundPaise = (amount: number) => Math.round((amount + Number.EPSILON) * 100) / 100;
+
+function requireMoney(value: number, field: string) {
+  if (!Number.isFinite(value) || value < 0) throw new Error(`Invalid ${field}`);
+}
+
+export function calculatePi(
+  lines: PiLineInput[],
+  paymentMode: PiPaymentMode,
+  bankPercent = 100,
+  adjustments: PiAdjustments = {},
+): PiCalculation {
+  if (!Array.isArray(lines)) throw new Error('PI lines must be an array');
   if (!['cash', 'bank', 'split'].includes(paymentMode)) {
     throw new Error('Unsupported payment mode');
   }
   if (!Number.isFinite(bankPercent) || bankPercent < 0 || bankPercent > 100) {
     throw new Error('Bank percentage must be between 0 and 100');
   }
+
   const bankFraction = paymentMode === 'cash' ? 0 : paymentMode === 'bank' ? 1 : bankPercent / 100;
   const computed = lines.map((line): PiLineResult => {
     requireMoney(line.quantity, 'quantity');
     requireMoney(line.unitRate, 'unit rate');
-    if (line.gstRate !== 5 && line.gstRate !== 18) throw new Error('Unsupported GST rate');
-    if (line.taxMode !== 'inclusive' && line.taxMode !== 'exclusive') {
-      throw new Error('Unsupported tax mode');
-    }
+    if (line.gstRate !== 5 && line.gstRate !== 18) throw new Error('Unsupported tax percentage');
+    if (line.taxMode !== 'inclusive' && line.taxMode !== 'exclusive') throw new Error('Unsupported tax mode');
+
     const enteredAmount = roundPaise(line.quantity * line.unitRate);
     const taxableAmount = line.taxMode === 'inclusive'
       ? roundPaise(enteredAmount / (1 + line.gstRate / 100))
@@ -74,40 +89,87 @@ export function calculatePi(lines: PiLineInput[], paymentMode: PiPaymentMode, ba
       ? roundPaise(enteredAmount - taxableAmount)
       : roundPaise(taxableAmount * line.gstRate / 100);
     const payableAmount = roundPaise(taxableAmount + gstAmount);
-    const bankBaseAmount = roundPaise(taxableAmount * bankFraction);
-    const cashBaseAmount = roundPaise(taxableAmount - bankBaseAmount);
-    return { ...line, enteredAmount, taxableAmount, gstAmount, payableAmount, bankBaseAmount, cashBaseAmount };
+
+    // The percentage changes the PI unit rate itself. For inclusive-tax
+    // prices, the scaled rate already contains tax; for exclusive prices,
+    // apply the configured percentage to the scaled taxable portion.
+    const bankUnitRate = roundPaise(line.unitRate * bankFraction);
+    const bankEnteredAmount = roundPaise(line.quantity * bankUnitRate);
+    const bankBaseAmount = line.taxMode === 'inclusive'
+      ? roundPaise(bankEnteredAmount / (1 + line.gstRate / 100))
+      : bankEnteredAmount;
+    const bankTaxAmount = line.taxMode === 'inclusive'
+      ? roundPaise(bankEnteredAmount - bankBaseAmount)
+      : roundPaise(bankBaseAmount * line.gstRate / 100);
+    const bankInvoiceAmount = line.taxMode === 'inclusive'
+      ? bankEnteredAmount
+      : roundPaise(bankBaseAmount + bankTaxAmount);
+    const cashUnitRate = roundPaise(line.unitRate - bankUnitRate);
+    const cashEnteredAmount = roundPaise(enteredAmount - bankEnteredAmount);
+    // Keep inclusive cash price as the entered gross amount for hidden internal reconciliation.
+    const cashBaseAmount = cashEnteredAmount;
+
+    return {
+      ...line,
+      enteredAmount,
+      taxableAmount,
+      gstAmount,
+      payableAmount,
+      bankUnitRate,
+      bankBaseAmount,
+      bankTaxAmount,
+      bankInvoiceAmount,
+      cashUnitRate,
+      cashBaseAmount,
+    };
   });
-  const sum = (key: keyof Pick<PiLineResult, 'taxableAmount' | 'gstAmount' | 'payableAmount' | 'bankBaseAmount' | 'cashBaseAmount'>) =>
+
+  const sum = (key: keyof Pick<PiLineResult, 'taxableAmount' | 'bankBaseAmount' | 'cashBaseAmount' | 'bankTaxAmount'>) =>
     roundPaise(computed.reduce((total, line) => total + line[key], 0));
   const taxableTotal = sum('taxableAmount');
-  const fraction = bankFraction;
+  const bankBaseTotal = sum('bankBaseAmount');
+  const cashBaseTotal = sum('cashBaseAmount');
+  const lineBankTax = sum('bankTaxAmount');
   const transportationBase = roundPaise(adjustments.transportation ?? 0);
   const roundOff = roundPaise(adjustments.roundOff ?? 0);
   const oldBankAmount = roundPaise(adjustments.oldBankAmount ?? 0);
   const oldCashAmount = roundPaise(adjustments.oldCashAmount ?? 0);
-  for (const [key, value] of Object.entries({ transportationBase, oldBankAmount, oldCashAmount })) requireMoney(value, key);
+
+  for (const [key, value] of Object.entries({ transportationBase, oldBankAmount, oldCashAmount })) {
+    requireMoney(value, key);
+  }
   if (!Number.isFinite(roundOff)) throw new Error('Invalid round off');
-  // Commercial payment estimate. The cash portion must not be represented as
-  // legally GST-exempt merely because it is paid in cash.
-  // Sum the rounded line allocations so the totals always reconcile exactly
-  // with the amounts shown for each item.
-  const bankBaseTotal = sum('bankBaseAmount');
-  const cashBaseTotal = sum('cashBaseAmount');
-  const lineBankTax = roundPaise(computed.reduce((total, line) =>
-    total + roundPaise(line.bankBaseAmount * line.gstRate / 100), 0));
+
+  // This is a bank-side commercial estimate, not a tax classification by
+  // payment method. Cash-side amounts remain separate and are never put on PI.
   const transportationTax = paymentMode === 'cash' ? 0 : roundPaise(transportationBase * 0.18);
   const gstTotal = roundPaise(lineBankTax + transportationTax);
-  const bankPayableTotal = roundPaise(bankBaseTotal + lineBankTax
-    + (paymentMode === 'cash' ? 0 : transportationBase + transportationTax)
-    + oldBankAmount + (paymentMode === 'cash' ? 0 : roundOff));
-  const cashPayableTotal = roundPaise(cashBaseTotal + oldCashAmount
-    + (paymentMode === 'cash' ? transportationBase + roundOff : 0));
-  const payableTotal = roundPaise(taxableTotal + gstTotal + transportationBase);
+  const bankPayableTotal = roundPaise(
+    computed.reduce((total, line) => total + line.bankInvoiceAmount, 0)
+      + (paymentMode === 'cash' ? 0 : transportationBase + transportationTax)
+      + oldBankAmount
+      + (paymentMode === 'cash' ? 0 : roundOff),
+  );
+  const cashPayableTotal = roundPaise(
+    cashBaseTotal + oldCashAmount
+      + (paymentMode === 'cash' ? transportationBase + roundOff : 0),
+  );
+  const payableTotal = roundPaise(bankPayableTotal + cashPayableTotal);
+
   return {
-    lines: computed, taxableTotal, gstTotal, payableTotal,
-    bankBaseTotal, cashBaseTotal, bankPayableTotal, cashPayableTotal,
-    transportationBase, transportationTax, roundOff, oldBankAmount, oldCashAmount,
-    grandTotal: roundPaise(bankPayableTotal + cashPayableTotal)
+    lines: computed,
+    taxableTotal,
+    gstTotal,
+    payableTotal,
+    bankBaseTotal,
+    cashBaseTotal,
+    bankPayableTotal,
+    cashPayableTotal,
+    transportationBase,
+    transportationTax,
+    roundOff,
+    oldBankAmount,
+    oldCashAmount,
+    grandTotal: roundPaise(bankPayableTotal + cashPayableTotal),
   };
 }

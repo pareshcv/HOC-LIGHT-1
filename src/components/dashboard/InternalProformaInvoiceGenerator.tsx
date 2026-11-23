@@ -1,7 +1,16 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { toPng } from 'html-to-image';
-import { calculatePi, PiLineInput, PiPaymentMode } from '../../utils/proformaInvoiceCalculator';
-import { makePiShareCaption } from '../../utils/piOrderLineMetadata';
+import { calculatePi, type PiLineInput, type PiPaymentMode } from '../../utils/proformaInvoiceCalculator';
+
+type BankDetails = {
+  accountHolder: string;
+  bankName: string;
+  accountNumber: string;
+  ifsc: string;
+  bankAddress: string;
+  branch: string;
+  qrCodeUrl: string;
+};
 
 type Props = {
   referenceId: string;
@@ -10,66 +19,134 @@ type Props = {
   items: any[];
   onGenerated: (image: string, filename: string) => void;
 };
+
 const asMoney = (n: number) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const initialLines = (items: any[]): PiLineInput[] => items.filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected).map((item, index) => ({
-  id: String(item.id || index),
-  description: String(item.productName || item.modelNumber || item.description || item.itemName || 'Item'),
-  quantity: Number(item.quantity || 0),
-  unitRate: Number(item.quotedPrice ?? item.rate ?? item.unitRate ?? item.price ?? 0),
-  gstRate: Number(item.gstRate ?? item.taxPercent) === 5 ? 5 : 18,
-  taxMode: 'exclusive'
-}));
+const initialLines = (items: any[]): PiLineInput[] => items
+  .filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected)
+  .map((item, index) => ({
+    id: String(item.id || index),
+    description: String(item.productName || item.modelNumber || item.description || item.itemName || 'Item'),
+    quantity: Number(item.quantity || 0),
+    unitRate: Number(item.quotedPrice ?? item.rate ?? item.unitRate ?? item.price ?? 0) || 0,
+    gstRate: Number(item.gstRate ?? item.taxPercent) === 5 ? 5 : 18,
+    taxMode: item.taxMode === 'inclusive' ? 'inclusive' : 'exclusive',
+  }));
+
 export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId, party, mobile, items, onGenerated }) => {
   const [lines, setLines] = useState<PiLineInput[]>(() => initialLines(items));
   const [paymentMode, setPaymentMode] = useState<PiPaymentMode>('bank');
   const [bankPercent, setBankPercent] = useState(50);
-  const [bankDetails, setBankDetails] = useState('');
   const [transportation, setTransportation] = useState(0);
   const [roundOff, setRoundOff] = useState(0);
   const [oldBankAmount, setOldBankAmount] = useState(0);
   const [oldCashAmount, setOldCashAmount] = useState(0);
+  const [bankDetails, setBankDetails] = useState<BankDetails | null>(null);
   const [error, setError] = useState('');
   const [working, setWorking] = useState(false);
   const previewRef = useRef<HTMLDivElement>(null);
+  const previewScrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/accounting/bank-details')
+      .then(response => response.ok ? response.json() : null)
+      .then(data => { if (active) setBankDetails(data?.bankDetails || null); })
+      .catch(() => { if (active) setBankDetails(null); });
+    return () => { active = false; };
+  }, []);
+
   const totals = useMemo(() => {
-    try { return calculatePi(lines, paymentMode, bankPercent, { transportation, roundOff, oldBankAmount, oldCashAmount }); }
-    catch { return null; }
+    try {
+      return calculatePi(lines, paymentMode, bankPercent, { transportation, roundOff, oldBankAmount, oldCashAmount });
+    } catch {
+      return null;
+    }
   }, [lines, paymentMode, bankPercent, transportation, roundOff, oldBankAmount, oldCashAmount]);
+
   const updateLine = (index: number, patch: Partial<PiLineInput>) =>
     setLines(current => current.map((line, i) => i === index ? { ...line, ...patch } : line));
+  const allTaxRatesMatch = lines.length > 0 && lines.every(line => line.gstRate === lines[0].gstRate);
+  const sharedTaxRate = allTaxRatesMatch ? String(lines[0].gstRate) : '';
+  const allTaxModesMatch = lines.length > 0 && lines.every(line => line.taxMode === lines[0].taxMode);
+  const sharedTaxMode = allTaxModesMatch ? lines[0].taxMode : '';
+  const fullBankPayment = paymentMode === 'bank' || (paymentMode === 'split' && bankPercent === 100);
+
   const saveImage = async () => {
-    if (!previewRef.current || !totals || lines.length === 0 || lines.some(l => l.quantity <= 0 || l.unitRate <= 0)) {
-      setError('Enter valid quantities and rates for every line before generating PI.');
+    if (!previewRef.current || !totals || lines.length === 0 || lines.some(line => line.quantity <= 0 || line.unitRate <= 0)) {
+      setError('Enter a quantity and rate for every item before generating the PI.');
       return;
     }
-    setWorking(true); setError('');
+    if (fullBankPayment && (!bankDetails?.accountHolder || !bankDetails?.accountNumber || !bankDetails?.ifsc || !bankDetails?.bankName || !bankDetails?.branch || !bankDetails?.bankAddress || !bankDetails?.qrCodeUrl)) {
+      setError('Add the Accounting bank details before generating a 100% bank-payment PI.');
+      return;
+    }
+
+    setWorking(true);
+    setError('');
     try {
-      const image = await toPng(previewRef.current, { backgroundColor: '#ffffff', pixelRatio: 2 });
+      if (previewScrollRef.current) previewScrollRef.current.scrollLeft = 0;
+      const image = await toPng(previewRef.current, { backgroundColor: '#ffffff', pixelRatio: 2, cacheBust: true });
       const filename = `PI-${referenceId.replace(/[^a-zA-Z0-9-]/g, '-')}.png`;
-      onGenerated(image, filename);
+      const uploadResponse = await fetch('/api/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dataUrl: image, name: filename }),
+      });
+      const uploadData = await uploadResponse.json();
+      if (!uploadResponse.ok || !uploadData.url) {
+        throw new Error(uploadData.error || 'PI image upload failed.');
+      }
+      onGenerated(uploadData.url, filename);
       const anchor = document.createElement('a');
-      anchor.href = image; anchor.download = filename; anchor.click();
-    } catch (e) { setError('Could not generate the PI image. Please retry.'); }
-    finally { setWorking(false); }
+      anchor.href = image;
+      anchor.download = filename;
+      anchor.click();
+    } catch {
+      setError('Could not generate the complete PI image. Please check the bank QR image and retry.');
+    } finally {
+      setWorking(false);
+    }
   };
+
   return <section className="space-y-3 rounded-xl border p-3" data-theme-surface-level="3">
     <h4 className="text-sm font-bold">Generate PI – Editable Lines</h4>
     <div className="overflow-x-auto touch-pan-x">
-      <table className="min-w-[560px] w-full text-xs text-left">
-        <thead><tr><th className="p-1">Item</th><th className="p-1">Qty</th><th className="p-1">Rate</th><th className="p-1">Tax %</th><th className="p-1">Mode</th></tr></thead>
+      <table className="min-w-[760px] w-full text-xs text-left">
+        <thead>
+          <tr>
+            <th className="p-1 align-bottom">Item</th>
+            <th className="p-1 align-bottom">Qty</th>
+            <th className="p-1 align-bottom">Rate</th>
+            <th className="p-1">
+              <label className="flex flex-col gap-1">Tax %
+                <select aria-label="Apply tax percentage to all lines" className="rounded border p-2 text-slate-900 bg-white" value={sharedTaxRate}
+                  onChange={event => setLines(current => current.map(line => ({ ...line, gstRate: Number(event.target.value) as 5 | 18 })))}>
+                  <option value="" disabled>Mixed</option><option value="18">18%</option><option value="5">5%</option>
+                </select>
+              </label>
+            </th>
+            <th className="p-1">
+              <label className="flex flex-col gap-1">Mode
+                <select aria-label="Apply tax mode to all lines" className="rounded border p-2 text-slate-900 bg-white" value={sharedTaxMode}
+                  onChange={event => setLines(current => current.map(line => ({ ...line, taxMode: event.target.value as PiLineInput['taxMode'] })))}>
+                  <option value="" disabled>Mixed</option><option value="exclusive">Excluding</option><option value="inclusive">Including</option>
+                </select>
+              </label>
+            </th>
+          </tr>
+        </thead>
         <tbody>{lines.map((line, index) => <tr key={line.id + '-' + index}>
-          <td className="p-1"><input aria-label="Item" className="w-44 rounded border p-2 text-slate-900 bg-white" value={line.description} onChange={e => updateLine(index, { description: e.target.value })}/></td>
-          <td className="p-1"><input aria-label="Quantity" type="number" min="0" className="w-20 rounded border p-2 text-slate-900 bg-white" value={line.quantity} onChange={e => updateLine(index, { quantity: Number(e.target.value) })}/></td>
-          <td className="p-1"><input aria-label="Rate" type="number" min="0" step="0.01" className="w-24 rounded border p-2 text-slate-900 bg-white" value={line.unitRate} onChange={e => updateLine(index, { unitRate: Number(e.target.value) })}/></td>
-          <td className="p-1"><select aria-label="Tax percentage" className="rounded border p-2 text-slate-900 bg-white" value={line.gstRate} onChange={e => updateLine(index, { gstRate: Number(e.target.value) as 5 | 18 })}><option value={18}>18%</option><option value={5}>5%</option></select></td>
-          <td className="p-1"><select aria-label="Tax mode" className="rounded border p-2 text-slate-900 bg-white" value={line.taxMode} onChange={e => updateLine(index, { taxMode: e.target.value as PiLineInput['taxMode'] })}><option value="exclusive">Extra</option><option value="inclusive">Included</option></select></td>
+          <td className="p-1"><input aria-label="Item" className="w-52 rounded border p-2 text-slate-900 bg-white" value={line.description} onChange={event => updateLine(index, { description: event.target.value })}/></td>
+          <td className="p-1"><input aria-label="Quantity" type="number" min="0" className="w-20 rounded border p-2 text-slate-900 bg-white" value={line.quantity || ''} onChange={event => updateLine(index, { quantity: event.target.value === '' ? 0 : Number(event.target.value) })}/></td>
+          <td className="p-1"><input aria-label="Rate" type="number" min="0" step="0.01" className="w-24 rounded border p-2 text-slate-900 bg-white" value={line.unitRate || ''} onChange={event => updateLine(index, { unitRate: event.target.value === '' ? 0 : Number(event.target.value) })}/></td>
+          <td className="p-1"><select aria-label="Tax percentage" className="rounded border p-2 text-slate-900 bg-white" value={line.gstRate} onChange={event => updateLine(index, { gstRate: Number(event.target.value) as 5 | 18 })}><option value={18}>18%</option><option value={5}>5%</option></select></td>
+          <td className="p-1"><select aria-label="Tax mode" className="rounded border p-2 text-slate-900 bg-white" value={line.taxMode} onChange={event => updateLine(index, { taxMode: event.target.value as PiLineInput['taxMode'] })}><option value="exclusive">Excluding</option><option value="inclusive">Including</option></select></td>
         </tr>)}</tbody>
       </table>
     </div>
     <div className="flex flex-wrap gap-2 items-center text-xs">
-      <label>Payment <select className="rounded border bg-white text-slate-900 p-2" value={paymentMode} onChange={e => setPaymentMode(e.target.value as PiPaymentMode)}><option value="cash">Cash</option><option value="bank">Bank</option><option value="split">Bank / Cash Split</option></select></label>
-      {paymentMode === 'split' && <label>Bank % <input className="w-20 rounded border bg-white text-slate-900 p-2" type="number" min="0" max="100" value={bankPercent} onChange={e => setBankPercent(Number(e.target.value))}/></label>}
-      {paymentMode !== 'cash' && <label>Bank Details <input className="rounded border bg-white text-slate-900 p-2" value={bankDetails} onChange={e => setBankDetails(e.target.value)} placeholder="Bank / account / IFSC"/></label>}
+      <label>Payment <select className="rounded border bg-white text-slate-900 p-2" value={paymentMode} onChange={event => setPaymentMode(event.target.value as PiPaymentMode)}><option value="cash">Cash</option><option value="bank">Bank</option><option value="split">Bank / Cash Split</option></select></label>
+      {paymentMode === 'split' && <label>Bank % <input className="w-20 rounded border bg-white text-slate-900 p-2" type="number" min="0" max="100" value={bankPercent || ''} onChange={event => setBankPercent(event.target.value === '' ? 0 : Number(event.target.value))}/></label>}
     </div>
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
       {([
@@ -80,37 +157,50 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
       ] as const).map(([label, value, setter]) => (
         <label key={label} className="flex flex-col gap-1">{label}
           <input type="number" step="0.01" min={label.startsWith('Round') ? undefined : 0}
-            value={value} onChange={e => setter(Number(e.target.value))}
+            value={value || ''} onChange={event => setter(event.target.value === '' ? 0 : Number(event.target.value))}
             className="w-full rounded border p-2 bg-white text-slate-900" />
         </label>
       ))}
     </div>
-    <div className="overflow-x-auto">
-      <div ref={previewRef} className="min-w-[550px] bg-white text-black p-5 text-xs font-sans border border-slate-300">
-        <h2 className="text-center font-bold text-lg mb-4">PROFORMA INVOICE</h2>
-        <div className="flex justify-between mb-3"><span><strong>Party:</strong> {party}<br/><strong>Mobile:</strong> {mobile || '-'}</span><span><strong>Order:</strong> {referenceId}<br/><strong>Date:</strong> {new Date().toLocaleDateString('en-IN')}</span></div>
-        <table className="w-full border-collapse border border-black text-left">
-          <thead><tr>{['Sr.','Item Description','Qty','Rate','Tax','Amount'].map(x => <th key={x} className="border border-black p-1">{x}</th>)}</tr></thead>
-          <tbody>{totals?.lines.map((line,i) => <tr key={i}><td className="border border-black p-1">{i+1}</td><td className="border border-black p-1">{line.description}</td><td className="border border-black p-1">{line.quantity}</td><td className="border border-black p-1">{asMoney(line.unitRate)}</td><td className="border border-black p-1">{line.gstRate}%</td><td className="border border-black p-1">{asMoney(line.enteredAmount)}</td></tr>)}</tbody>
-        </table>
-        <div className="text-right mt-3 space-y-1">
-          <div>Items Total: {asMoney(totals?.taxableTotal || 0)}</div>
-          <div>Bank Base: {asMoney(totals?.bankBaseTotal || 0)}</div>
-          <div>Cash Base: {asMoney(totals?.cashBaseTotal || 0)}</div>
-          <div>Transportation: {asMoney(totals?.transportationBase || 0)}</div>
-          <div>Transportation Tax: {asMoney(totals?.transportationTax || 0)}</div>
-          <div>Calculated Bank-Portion Tax: {asMoney(totals?.gstTotal || 0)}</div>
-          <div>Round Off: {asMoney(totals?.roundOff || 0)}</div>
-          <div>Old Bank: {asMoney(totals?.oldBankAmount || 0)}</div>
-          <div>Old Cash: {asMoney(totals?.oldCashAmount || 0)}</div>
-          <div>Bank Amount: {asMoney(totals?.bankPayableTotal || 0)}</div>
-          <div>Cash Amount: {asMoney(totals?.cashPayableTotal || 0)}</div>
-          <div className="font-bold">Grand Total: {asMoney(totals?.grandTotal || 0)}</div>
+    <div ref={previewScrollRef} className="overflow-x-auto touch-pan-x">
+      <div ref={previewRef} className="w-[760px] min-w-[760px] box-border bg-white text-black p-6 text-sm font-sans border border-black">
+        <h2 className="text-center font-bold text-xl mb-5">PROFORMA INVOICE</h2>
+        <div className="flex justify-between gap-6 mb-4">
+          <span><strong>Party:</strong> {party}<br/><strong>Mobile:</strong> {mobile || '-'}</span>
+          <span className="text-right"><strong>Order:</strong> {referenceId}<br/><strong>Date:</strong> {new Date().toLocaleDateString('en-IN')}</span>
         </div>
-        {paymentMode !== 'cash' && bankDetails && <p className="mt-2">Bank Details: {bankDetails}</p>}
+        <table className="w-full border-collapse border border-black text-left table-fixed">
+          <colgroup><col style={{ width: '7%' }}/><col style={{ width: '43%' }}/><col style={{ width: '12%' }}/><col style={{ width: '14%' }}/><col style={{ width: '12%' }}/><col style={{ width: '12%' }}/></colgroup>
+          <thead><tr>{['Sr.', 'Item Description', 'Qty', 'Rate', 'Tax', 'Amount'].map(title => <th key={title} className="border border-black p-2">{title}</th>)}</tr></thead>
+          <tbody>{totals?.lines.map((line, index) => <tr key={line.id + '-' + index}>
+            <td className="border border-black p-2">{index + 1}</td>
+            <td className="border border-black p-2 break-words">{line.description}</td>
+            <td className="border border-black p-2">{line.quantity}</td>
+            <td className="border border-black p-2">{asMoney(line.bankUnitRate)}</td>
+            <td className="border border-black p-2">{line.gstRate}% {line.taxMode === 'inclusive' ? 'Included' : 'Extra'}</td>
+            <td className="border border-black p-2">{asMoney(line.bankInvoiceAmount)}</td>
+          </tr>)}</tbody>
+        </table>
+        <div className="mt-4 flex justify-end">
+          <div className="min-w-64 border-t border-black pt-2 text-right">
+            <strong>Total Amount: {asMoney(totals?.bankPayableTotal || 0)}</strong>
+          </div>
+        </div>
+        {fullBankPayment && bankDetails && (
+          <div className="mt-6 flex items-end justify-between gap-6 border-t border-black pt-4">
+            <div className="space-y-1">
+              <strong>Bank Payment Details</strong>
+              <div>{bankDetails.accountHolder}</div>
+              <div>{bankDetails.bankName} · {bankDetails.branch}</div>
+              <div>Account No: {bankDetails.accountNumber}</div>
+              <div>IFSC: {bankDetails.ifsc}</div>
+              <div>{bankDetails.bankAddress}</div>
+            </div>
+            {bankDetails.qrCodeUrl && <img crossOrigin="anonymous" src={bankDetails.qrCodeUrl} alt="Bank payment QR code" className="h-36 w-36 object-contain border border-black p-1"/>}
+          </div>
+        )}
       </div>
     </div>
-    {totals && <p className="text-xs font-semibold whitespace-pre-line">{makePiShareCaption(totals.bankPayableTotal, totals.cashPayableTotal)}</p>}
     {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
     <button type="button" disabled={working} onClick={() => void saveImage()} className="rounded-lg bg-amber-600 px-4 py-2 text-white font-bold disabled:opacity-50">{working ? 'Generating…' : 'Generate PI Image & Attach'}</button>
   </section>;

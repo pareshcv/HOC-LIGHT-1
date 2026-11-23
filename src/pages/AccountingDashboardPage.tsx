@@ -1,4 +1,5 @@
 import { InternalProformaInvoiceGenerator } from '../components/dashboard/InternalProformaInvoiceGenerator';
+import { AccountingBankDetailsSettings } from '../components/dashboard/AccountingBankDetailsSettings';
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { CompanyRunningOrdersTab } from '../components/dashboard/CompanyRunningOrdersTab';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
@@ -1273,6 +1274,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           <button onClick={() => setIncomingBanner(null)} className="text-white bg-emerald-700 px-2 py-1 rounded-lg text-sm">Dismiss</button>
         </div>
       )}
+      {activeNavTab !== 'order_search' && <AccountingBankDetailsSettings />}
       {activeNavTab === 'order_search' ? (
         <UniversalOrderSearchPage
           setCurrentView={setCurrentView}

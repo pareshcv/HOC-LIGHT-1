@@ -130,6 +130,17 @@ export interface ExtendedDatabase {
   products: any[];
   categories: any[];
   settings: any;
+  accountingBankDetails?: {
+    accountHolder: string;
+    bankName: string;
+    accountNumber: string;
+    ifsc: string;
+    bankAddress: string;
+    branch: string;
+    qrCodeUrl: string;
+    updatedAt?: string;
+    updatedBy?: string;
+  };
   enquiries: EnquiryRecord[];
   admin: {
     email: string;
@@ -1948,6 +1959,8 @@ export function createCrmRouter(
   // write is allowed, otherwise defaults can replace the persisted snapshot.
 
   const router = Router();
+
+
 function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title: string, description: string, actorName?: string, actorRole?: string, metadata?: Record<string, unknown>, timestamp = new Date().toISOString()) {
   if (!Array.isArray(enquiry.timelineEvents)) enquiry.timelineEvents = [];
   enquiry.timelineEvents.push({
@@ -1988,6 +2001,42 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     (req as any).user = { ...(req as any).user, name: identity.actorName };
     return orderAuditContext.run(identity, next);
   });
+  router.get('/accounting/bank-details', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    return res.json({ bankDetails: db.accountingBankDetails || null });
+  });
+
+  router.put('/accounting/bank-details', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const input = req.body?.bankDetails || {};
+    const fields = ['accountHolder', 'bankName', 'accountNumber', 'ifsc', 'bankAddress', 'branch', 'qrCodeUrl'] as const;
+    const bankDetails: any = {};
+    for (const field of fields) {
+      const value = String(input[field] ?? '').trim();
+      if (value.length > 500) {
+        return res.status(400).json({ error: `${field} must be 500 characters or fewer.` });
+      }
+      bankDetails[field] = value;
+    }
+
+    if (!bankDetails.accountHolder || !bankDetails.bankName || !bankDetails.accountNumber || !bankDetails.ifsc || !bankDetails.branch || !bankDetails.bankAddress || !bankDetails.qrCodeUrl) {
+      return res.status(400).json({ error: 'Complete all bank fields and upload the bank QR code before saving.' });
+    }
+    if (bankDetails.qrCodeUrl && !((bankDetails.qrCodeUrl.startsWith('/') && !bankDetails.qrCodeUrl.startsWith('//')) || /^https:\/\//i.test(bankDetails.qrCodeUrl))) {
+      return res.status(400).json({ error: 'QR code must be an uploaded same-site or HTTPS image.' });
+    }
+
+    const user = (req as any).user || {};
+    db.accountingBankDetails = {
+      ...bankDetails,
+      updatedAt: new Date().toISOString(),
+      updatedBy: String(user.name || user.userId || 'Accounting').slice(0, 120),
+    };
+    saveDatabase(db);
+    return res.json({ success: true, bankDetails: db.accountingBankDetails });
+  });
+
+
   const vapidPublicKey = process.env.VAPID_PUBLIC_KEY || 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYPE5NjhYo';
   const vapidPrivateKey = process.env.VAPID_PRIVATE_KEY || 'A2m9s873h4b983hbf9837fb938f7b9837fb9387fb93';
   try {
