@@ -199,7 +199,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
       setError('At least one active item is required to convert to order.');
       return;
     }
-    if (activeItems.some(item => ![0, 5, 12, 18, 28].includes(Number(item.taxPercentage)))) {
+    if (activeItems.some(item => item.taxPercentage == null || ![0, 5, 12, 18, 28].includes(Number(item.taxPercentage)))) {
       setError('Select a tax percentage for every active inquiry item before conversion.');
       return;
     }
