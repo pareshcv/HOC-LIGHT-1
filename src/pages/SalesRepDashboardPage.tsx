@@ -4629,17 +4629,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               </div>
 
               <OrderEditItemsEditor items={editOrderItems} onItemsChange={setEditOrderItems} showPriceFields={showPriceFields} onShowPriceFieldsChange={setShowPriceFields} />
-              <div className="grid gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 sm:grid-cols-2">
-                <label className="flex items-center gap-2 text-xs font-bold text-slate-800">
-                  <input type="checkbox" checked={needChangeInPi} onChange={event => { setNeedChangeInPi(event.target.checked); if (!event.target.checked) setGeneratePiHere(false); }} className="h-4 w-4 rounded border-slate-400 text-amber-600" />
-                  Need to change in PI
-                </label>
-                <label className="flex items-center gap-2 text-xs font-bold text-emerald-800">
-                  <input type="checkbox" checked={generatePiHere} onChange={event => { setGeneratePiHere(event.target.checked); if (event.target.checked) setNeedChangeInPi(true); }} className="h-4 w-4 rounded border-slate-400 text-emerald-600" />
-                  Change PI here
-                </label>
-              </div>
-
               {/* Instructions */}
               <div>
                 <label className="font-extrabold text-slate-900 text-xs block mb-1">
@@ -4652,6 +4641,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                   placeholder="Add specific packaging, dispatch dates, or custom remarks..."
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-slate-800 font-medium focus:bg-white focus:ring-1 focus:ring-amber-500 outline-none text-xs"
                 />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-200 pt-2 text-xs font-bold">
+                <label className="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={needChangeInPi} onChange={event => { setNeedChangeInPi(event.target.checked); if (!event.target.checked) setGeneratePiHere(false); }} className="h-4 w-4" />Need to change in PI</label>
+                <label className="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={generatePiHere} onChange={event => { setGeneratePiHere(event.target.checked); if (event.target.checked) setNeedChangeInPi(true); }} className="h-4 w-4" />Change PI here</label>
               </div>
 
               {/* Footer */}
