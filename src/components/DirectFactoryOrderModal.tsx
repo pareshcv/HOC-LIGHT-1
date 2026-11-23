@@ -892,6 +892,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
           </div>
         </form>
       </div>
+      </div>
       {piFlowTarget && (
         <GenerateHerePIFlow
           target={piFlowTarget}
