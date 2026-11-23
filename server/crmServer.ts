@@ -6503,8 +6503,12 @@ const oldName = order.responsibleMemberName || 'unassigned';
     (req: Request, res: Response) => {
       const db = ensureCrmDataInitialized(getDatabase());
 
-      // Filter active running orders:
-      // Exclude: completed, cancelled, archived
+      const hours = Number(req.query.completedHours || 0);
+      if (![0, 12, 24, 168].includes(hours)) {
+        return res.status(400).json({ error: 'Invalid completed order window.' });
+      }
+      const now = Date.now();
+      const recentCompleted: typeof db.orders = [];
       const activeRunningOrders = (db.orders || []).filter((o: any) => {
         if (o.archivedAt || o.isArchived) return false;
 
@@ -6520,18 +6524,14 @@ const oldName = order.responsibleMemberName || 'unassigned';
           Boolean(o.isRejected);
         if (isRejected) return false;
 
-        const isCompleted =
-          o.factoryStage === 'completed' ||
-          o.orderStatus === 'completed' ||
-          o.status === 'completed' ||
-          Boolean(o.isCompleted);
-        if (isCompleted) return false;
-
-        // Exclude fully fulfilled / dispatched + delivered
-        if (String(o.orderStatus || '').toLowerCase() === 'dispatched' && String(o.factoryStage || '').toLowerCase() === 'delivered') return false;
-        if (o.isBilled && o.isDispatched && (o.isDelivered || String(o.factoryStage || '').toLowerCase() === 'delivered')) return false;
-
-        return true;
+        const statuses = [o.factoryStage, o.orderStatus, o.status].map(value => String(value || '').toLowerCase());
+        const completed = statuses.includes('completed') || o.isCompleted ||
+          (statuses.includes('delivered') && statuses.includes('dispatched')) ||
+          (o.isBilled && o.isDispatched && (o.isDelivered || statuses.includes('delivered')));
+        if (!completed) return true;
+        const finishedAt = Date.parse(o.completedAt || o.completionDate || o.deliveredAt || o.dispatchedAt || '');
+        if (hours && finishedAt >= now - hours * 3600000 && finishedAt <= now) recentCompleted.push(o);
+        return false;
       });
 
       // Track consolidated model demand across running orders (grouped by model & exact specifications)
@@ -6553,10 +6553,10 @@ const oldName = order.responsibleMemberName || 'unassigned';
         variants: Set<string>;
       }>();
 
-      const runningOrders = activeRunningOrders.map((o: any) => {
+      const projectOrder = (o: any, completed: boolean) => {
         const orderId = String(o.id || '');
         const masterOrderId = String(o.masterOrderId || o.id || '');
-        const stage = String(o.factoryStage || o.orderStatus || 'new_order');
+        const stage = completed ? 'completed' : String(o.factoryStage || o.orderStatus || 'new_order');
         const salesRepName = String(o.salesRepName || o.createdByName || o.salesPerson || 'Sales Team');
 
         const activeItems = (o.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected' && !it.rejected);
@@ -6580,6 +6580,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
           if (!isRej) {
             const mapKey = [
               modelNum.toUpperCase(),
+              prodName.toUpperCase(),
               supplyType.toUpperCase(),
               wattage.toUpperCase(),
               cct.toUpperCase(),
@@ -6653,11 +6654,16 @@ const oldName = order.responsibleMemberName || 'unassigned';
           deliveryTimeline: o.deliveryTimeline,
           emergencyProduction: Boolean(o.emergencyProduction),
           totalRunningQty: totalRunningQty || Number(o.totalOrderedQty) || 0,
+          customerId: o.customerId || undefined,
           customerShopName: o.customerShopName || o.shopName || undefined,
           customerCity: o.customerCity || o.city || undefined,
           items: sanitizedItems
         };
-      });
+      };
+      const runningOrders = activeRunningOrders.map(order => projectOrder(order, false));
+      const distinctModelsCount = modelMap.size;
+      const totalRunningUnits = Array.from(modelMap.values()).reduce((sum, model) => sum + model.totalRunningQty, 0);
+      const completedOrders = recentCompleted.map(order => projectOrder(order, true));
 
       // Convert modelMap to list
       const consolidatedModels = Array.from(modelMap.values()).map(m => ({
@@ -6678,13 +6684,20 @@ const oldName = order.responsibleMemberName || 'unassigned';
         variants: Array.from(m.variants)
       })).sort((a, b) => b.totalRunningQty - a.totalRunningQty);
 
-      const totalRunningUnits = consolidatedModels.reduce((acc, m) => acc + m.totalRunningQty, 0);
+
 
       return res.json({
         success: true,
+        modelFinishes: (db.products || []).filter(product => product.modelNumber).map(product => ({
+          model: product.modelNumber,
+          colors: [product.bodyColor, product.reflectorColor, ...(product.availableBodyColors || []),
+            ...(product.availableReflectorColors || []), ...(product.variants || []).map(variant => variant.color)]
+            .filter((color): color is string => typeof color === 'string' && Boolean(color.trim()))
+        })),
         totalRunningOrders: runningOrders.length,
         totalRunningUnits,
-        distinctModelsCount: consolidatedModels.length,
+        distinctModelsCount,
+        completedOrders,
         runningOrders,
         consolidatedModels
       });

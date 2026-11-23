@@ -1,3 +1,4 @@
+import { stockPlanningFamilies } from '../src/utils/stockPlanningFamilies';
 import { orderAuditContext, resolveOrderAuditIdentity } from '../server/orderAuditContext';
 import { isAccountingBillingPendingOrder } from '../src/utils/accountingBillingQueue';
 import { auditDateTime, auditDepartment, formatAuditTimestamp } from '../src/utils/orderAuditUtils';
@@ -24,6 +25,42 @@ import { getStableOrderItemId } from '../server/persistenceUtils';
 import { buildFactoryOrderWhatsAppUrl } from '../src/utils/factoryOrderWhatsApp';
 
 export const developmentTests = [
+  { name: 'Stock planning names and order counts follow physical stock families', run: () => {
+    const line = (productName: string, supplyType: string) => ({
+      productName, supplyType, variant: supplyType + ' · ' + productName, quantity: 2
+    });
+    const rows = [
+      line('8-24W 300MA HPF Driver', 'Driver'), line('8-24W 300MA HPF finish Driver', 'Driver'),
+      line('SMPS 24V 2.5 amp 60W', 'Finish'), line('12V 240LED premium 4K', 'Strip'),
+      line('Consile 208 12W WH WH', 'Housing'), line('Consil 208 12w wh wh 4K', 'Finish'),
+      line('Consil 208 7W WH BK', 'Housing')
+    ];
+    const grouped = stockPlanningFamilies(rows.map((item, i) => ({ id: String(i), items: [item] })));
+    assert.equal(grouped.length, 5);
+    const driver = grouped.find(f => f.supplyType === 'Driver')!;
+    assert.equal(driver.productName, '8-24W 300MA HPF');
+    assert.equal(driver.orderIds.size, 2);
+    assert.equal(driver.quantity, 4);
+    assert.deepEqual(driver.lines.map(l => [l.kind, l.detail]), [
+      ['Bare driver', driver.productName], ['Finish driver', driver.productName]
+    ]);
+    assert.equal(grouped.find(f => f.supplyType === 'SMPS')?.productName, 'SMPS 24V 2.5 AMP 60W');
+    assert.equal(grouped.find(f => f.supplyType === 'Strip')?.productName, '12V 240LED PREMIUM 4K');
+    const finishCount = (model: string, finishes: string[], labels: string[]) => stockPlanningFamilies([
+      { id: 'order', items: labels.map(label => line(model + ' 12W BK ' + label, 'Housing')) }
+    ], [{ model, colors: finishes }]).length;
+    for (const watts of [12, 18]) {
+      const base = '213 ' + watts + 'W BK ';
+      const families = stockPlanningFamilies([{ id: 'order', items: [
+        line(base + 'BK', 'Housing'), line(base + 'G.BK 4K', 'Finish')
+      ] }], [{ model: '213', colors: ['Gun Black'] }]);
+      assert.deepEqual(families.map(family => family.productName), [base + 'GBK']);
+    }
+    assert.equal(finishCount('213', [], ['BK', 'G.BK']), 1);
+    assert.equal(finishCount('210', ['Gun Black'], ['BK', 'GBK']), 1);
+    assert.equal(finishCount('211', ['Matte Black'], ['BK', 'M.BK']), 1);
+    for (const model of ['209', '214']) assert.equal(finishCount(model, [], ['BK', 'M.BK', 'G.BK']), 3);
+  }},
   { name: 'Factory order WhatsApp message exactly matches the direct order form format', run: () => {
     const url = buildFactoryOrderWhatsAppUrl({
       id: 'HOC-123',
