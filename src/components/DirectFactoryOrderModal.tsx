@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import type { ItemTaxPercentage } from '../utils/orderItemTax';
+import { useOrderSupplyTypes } from '../utils/useOrderSupplyTypes';
 import { shareWhatsAppUrl } from '../utils/universalShare';
 import { Customer, SalesRepresentative, OrderItem } from '../types';
 import { buildFactoryOrderWhatsAppUrl } from '../utils/factoryOrderWhatsApp';
@@ -63,6 +64,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
   salesRepUser,
   isAdmin = false
 }) => {
+  const orderSupplyTypes = useOrderSupplyTypes();
   // WhatsApp Notification Toggle State
   const [sendWhatsapp, setSendWhatsapp] = useState(true);
   const [whatsappFallbackUrl, setWhatsappFallbackUrl] = useState('');
@@ -661,7 +663,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
                     aria-label={`Order line ${idx + 1} supply type`}
                     className="order-line-control w-32 shrink-0 rounded-xl border px-2 text-xs font-bold uppercase tracking-wide"
                   >
-                    {ORDER_SUPPLY_TYPES.map(option => (
+                    {orderSupplyTypes.map(option => (
                       <option key={option} value={option}>{option}</option>
                     ))}
                   </select>
