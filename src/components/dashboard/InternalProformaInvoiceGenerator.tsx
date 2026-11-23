@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { toPng } from 'html-to-image';
-import { calculatePi, type PiLineInput, type PiPaymentMode } from '../../utils/proformaInvoiceCalculator';
+import { calculatePi, calculatePiForDocument, type PiLineInput, type PiPaymentMode } from '../../utils/proformaInvoiceCalculator';
 import { parseSignedMoneyDraft, sanitizeSignedMoneyDraft } from '../../utils/signedMoneyInput';
 
 type BankDetails = {
@@ -43,6 +43,7 @@ const isGujaratParty = (state: string, city: string) =>
 export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId, party, mobile, customerState = '', customerCity = '', items, initialSnapshot, onGenerated }) => {
   const [lines, setLines] = useState<PiLineInput[]>(() => Array.isArray(initialSnapshot?.lines) ? initialSnapshot.lines as PiLineInput[] : initialLines(items));
   const [paymentMode, setPaymentMode] = useState<PiPaymentMode>(() => initialSnapshot?.paymentMode || 'bank');
+  const [forceGenerate, setForceGenerate] = useState(() => initialSnapshot?.forceGenerate === true || Number(initialSnapshot?.forceGenerate) === 1);
   const [bankPercent, setBankPercent] = useState(Number(initialSnapshot?.bankPercent ?? 50));
   const [transportation, setTransportation] = useState(Number(initialSnapshot?.transportation ?? 0));
   const [roundOff, setRoundOff] = useState(() => Number(initialSnapshot?.roundOff) ? String(initialSnapshot?.roundOff) : '');
@@ -76,21 +77,32 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
     }
   }, [lines, paymentMode, bankPercent, transportation, roundOff, roundOffAmount, oldBankAmount, oldCashAmount, cashRoundOff, cashRoundOffAmount]);
 
+  const invoiceTotals = useMemo(() => {
+    try {
+      return calculatePiForDocument(lines, paymentMode, bankPercent, {
+        transportation, roundOff: roundOffAmount, oldBankAmount, oldCashAmount, cashRoundOff: cashRoundOffAmount
+      }, forceGenerate);
+    } catch {
+      return null;
+    }
+  }, [lines, paymentMode, bankPercent, transportation, roundOff, roundOffAmount, oldBankAmount, oldCashAmount, cashRoundOff, cashRoundOffAmount, forceGenerate]);
+
   const updateLine = (index: number, patch: Partial<PiLineInput>) =>
     setLines(current => current.map((line, i) => i === index ? { ...line, ...patch } : line));
   const allTaxRatesMatch = lines.length > 0 && lines.every(line => line.gstRate === lines[0].gstRate);
   const sharedTaxRate = allTaxRatesMatch ? String(lines[0].gstRate) : '';
   const allTaxModesMatch = lines.length > 0 && lines.every(line => line.taxMode === lines[0].taxMode);
   const sharedTaxMode = allTaxModesMatch ? lines[0].taxMode : '';
-  const fullBankPayment = paymentMode === 'bank' || (paymentMode === 'split' && bankPercent === 100);
+  const hasBankPayment = paymentMode === 'bank' || (paymentMode === 'split' && bankPercent > 0);
+  const invoiceIncludesTax = paymentMode !== 'cash' || forceGenerate;
 
   const saveImage = async () => {
-    if (!previewRef.current || !totals || lines.length === 0 || lines.some(line => line.quantity <= 0 || line.unitRate <= 0)) {
+    if (!previewRef.current || !totals || !invoiceTotals || lines.length === 0 || lines.some(line => line.quantity <= 0 || line.unitRate <= 0)) {
       setError('Enter a quantity and rate for every item before generating the PI.');
       return;
     }
-    if (fullBankPayment && (!bankDetails?.accountHolder || !bankDetails?.accountNumber || !bankDetails?.ifsc || !bankDetails?.bankName || !bankDetails?.branch || !bankDetails?.bankAddress || !bankDetails?.qrCodeUrl)) {
-      setError('Add the Accounting bank details before generating a 100% bank-payment PI.');
+    if (hasBankPayment && (!bankDetails?.accountHolder || !bankDetails?.accountNumber || !bankDetails?.ifsc || !bankDetails?.bankName || !bankDetails?.branch || !bankDetails?.bankAddress || !bankDetails?.qrCodeUrl)) {
+      setError('Add the Accounting bank details before generating a PI that includes a bank payment.');
       return;
     }
 
@@ -112,12 +124,13 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
       onGenerated(uploadData.url, filename, {
         paymentMode, bankPercent: paymentMode === 'bank' ? 100 : paymentMode === 'cash' ? 0 : bankPercent,
         bankAmount: totals.bankPayableTotal, cashAmount: totals.cashPayableTotal,
-        totalAmount: totals.grandTotal, billingComparableTotal: totals.billingComparableTotal,
+        totalAmount: totals.grandTotal, piDisplayTotal: invoiceTotals.bankPayableTotal, billingComparableTotal: totals.billingComparableTotal,
+        forceGenerate: forceGenerate ? 1 : 0,
         transportationAmount: totals.transportationBase + totals.transportationTax,
         cashRoundOff: totals.cashRoundOff,
         generatorSnapshot: JSON.stringify({
           lines, paymentMode, bankPercent, transportation, roundOff: roundOffAmount,
-          oldBankAmount, oldCashAmount, cashRoundOff: cashRoundOffAmount, totals
+          oldBankAmount, oldCashAmount, cashRoundOff: cashRoundOffAmount, forceGenerate, totals, invoiceTotals
         })
       });
     } catch {
@@ -166,6 +179,11 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
     <div className="flex flex-wrap gap-2 items-center text-xs">
       <label>Payment <select className="rounded border bg-white text-slate-900 p-2" value={paymentMode} onChange={event => setPaymentMode(event.target.value as PiPaymentMode)}><option value="cash">Cash</option><option value="bank">Bank</option><option value="split">Bank / Cash Split</option></select></label>
       {paymentMode === 'split' && <label>Bank % <input className="w-20 rounded border bg-white text-slate-900 p-2" type="number" min="0" max="100" value={bankPercent || ''} onChange={event => setBankPercent(event.target.value === '' ? 0 : Number(event.target.value))}/></label>}
+      <label className="inline-flex items-center gap-2 rounded-md border px-2 py-1">
+        <input aria-label="Force to Generate full value PI" type="checkbox" checked={forceGenerate} onChange={event => setForceGenerate(event.target.checked)} />
+        <span>Force to Generate (full item value + tax on PI)</span>
+      </label>
+      {forceGenerate && <span className="basis-full text-[11px] text-slate-600">The PI image shows the full value. The payment split and billing record keep the original calculated amounts.</span>}
     </div>
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
       {([
@@ -198,7 +216,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
         <table className="w-full border-collapse border border-black text-left table-fixed">
           <colgroup><col style={{ width: '7%' }}/><col style={{ width: '43%' }}/><col style={{ width: '12%' }}/><col style={{ width: '14%' }}/><col style={{ width: '12%' }}/><col style={{ width: '12%' }}/></colgroup>
           <thead><tr>{['Sr.', 'Item Description', 'Qty', 'Rate', 'Tax', 'Amount'].map(title => <th key={title} className="border border-black p-2">{title}</th>)}</tr></thead>
-          <tbody>{totals?.lines.map((line, index) => <tr key={line.id + '-' + index}>
+          <tbody>{invoiceTotals?.lines.map((line, index) => <tr key={line.id + '-' + index}>
             <td className="border border-black p-2">{index + 1}</td>
             <td className="border border-black p-2 break-words">{line.description}</td>
             <td className="border border-black p-2">{line.quantity}</td>
@@ -209,15 +227,15 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
         </table>
         <div className="mt-4 flex justify-end">
           <div className="min-w-64 border-t border-black pt-2 text-right space-y-1">
-            {(totals?.transportationBase || 0) > 0 && <div>Transportation: {asMoney(totals?.transportationBase || 0)}</div>}
-            <div>Taxable Amount: {asMoney((totals?.bankBaseTotal || 0) + (paymentMode === 'cash' ? 0 : (totals?.transportationBase || 0)))}</div>
-            {paymentMode !== 'cash' && <div>{isGujaratParty(customerState, customerCity) ? 'CGST' : 'IGST'}: {asMoney(isGujaratParty(customerState, customerCity) ? (totals?.gstTotal || 0) / 2 : totals?.gstTotal || 0)}</div>}
-            {paymentMode !== 'cash' && isGujaratParty(customerState, customerCity) && <div>SGST: {asMoney((totals?.gstTotal || 0) / 2)}</div>}
-            {(totals?.roundOff || 0) !== 0 && <div>Round Off: {asMoney(totals?.roundOff || 0)}</div>}
-            <strong>Total Amount: {asMoney(totals?.bankPayableTotal || 0)}</strong>
+            {(invoiceTotals?.transportationBase || 0) > 0 && <div>Transportation: {asMoney(invoiceTotals?.transportationBase || 0)}</div>}
+            <div>Taxable Amount: {asMoney((invoiceTotals?.bankBaseTotal || 0) + (paymentMode === 'cash' ? 0 : (invoiceTotals?.transportationBase || 0)))}</div>
+            {invoiceIncludesTax && <div>{isGujaratParty(customerState, customerCity) ? 'CGST' : 'IGST'}: {asMoney(isGujaratParty(customerState, customerCity) ? (invoiceTotals?.gstTotal || 0) / 2 : invoiceTotals?.gstTotal || 0)}</div>}
+            {invoiceIncludesTax && isGujaratParty(customerState, customerCity) && <div>SGST: {asMoney((invoiceTotals?.gstTotal || 0) / 2)}</div>}
+            {(invoiceTotals?.roundOff || 0) !== 0 && <div>Round Off: {asMoney(invoiceTotals?.roundOff || 0)}</div>}
+            <strong>Total Amount: {asMoney(invoiceTotals?.bankPayableTotal || 0)}</strong>
           </div>
         </div>
-        {fullBankPayment && bankDetails && (
+        {hasBankPayment && bankDetails && (
           <div className="mt-6 flex items-end justify-between gap-6 border-t border-black pt-4">
             <div className="space-y-1">
               <strong>Bank Payment Details</strong>

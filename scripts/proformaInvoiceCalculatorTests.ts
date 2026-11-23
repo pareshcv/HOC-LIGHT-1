@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { calculatePi, type PiLineInput } from '../src/utils/proformaInvoiceCalculator';
+import { calculatePi, calculatePiForDocument, type PiLineInput } from '../src/utils/proformaInvoiceCalculator';
 import { searchSuggestionCandidates } from '../server/orderItemSuggestionUtils';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage } from '../src/utils/orderItemTax';
 import { calculateSplitBillingProgress, compareFinalInvoiceToPi } from '../src/utils/billingReconciliation';
@@ -36,6 +36,29 @@ assert.equal(
 assert.equal(formatPiSplitShareMessage({ paymentMode: 'split', bankAmount: 1232, cashAmount: 0, totalAmount: 1232 }), undefined);
 assert.equal(formatPiSplitShareMessage({ paymentMode: 'bank', bankAmount: 1232, cashAmount: 0, totalAmount: 1232 }), undefined);
 assert.equal(formatPiSplitShareMessage({ paymentMode: 'cash', bankAmount: 0, cashAmount: 417, totalAmount: 417 }), undefined);
+
+
+const forceExample = [{ id: 'force', description: 'Test item', quantity: 10, unitRate: 50, gstRate: 18 as const, taxMode: 'exclusive' as const }];
+const splitForceRecord = calculatePi(forceExample, 'split', 50);
+const splitForceDocument = calculatePiForDocument(forceExample, 'split', 50, {}, true);
+assert.equal(splitForceRecord.bankPayableTotal, 295);
+assert.equal(splitForceRecord.cashPayableTotal, 250);
+assert.equal(splitForceRecord.billingComparableTotal, 545);
+assert.equal(splitForceDocument.bankBaseTotal, 500);
+assert.equal(splitForceDocument.gstTotal, 90);
+assert.equal(splitForceDocument.bankPayableTotal, 590);
+assert.equal(splitForceDocument.grandTotal, 590);
+const cashForceRecord = calculatePi(forceExample, 'cash', 0);
+const cashForceDocument = calculatePiForDocument(forceExample, 'cash', 0, {}, true);
+assert.equal(cashForceRecord.cashPayableTotal, 500);
+assert.equal(cashForceRecord.billingComparableTotal, 500);
+assert.equal(cashForceDocument.gstTotal, 90);
+assert.equal(cashForceDocument.bankPayableTotal, 590);
+assert.equal(calculatePiForDocument(forceExample, 'split', 50, {}, false).grandTotal, 545);
+
+const forceCashTransport = calculatePiForDocument(forceExample, 'cash', 0, { transportation: 100 }, true);
+assert.equal(forceCashTransport.transportationTax, 0);
+assert.equal(forceCashTransport.bankPayableTotal, 690);
 
 const splitPending = calculateSplitBillingProgress([
   { quantity: 3, invoiceAmount: 300, status: 'billed' }

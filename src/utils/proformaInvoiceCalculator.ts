@@ -182,3 +182,37 @@ export function calculatePi(
     grandTotal: roundPaise(bankPayableTotal + cashPayableTotal),
   };
 }
+
+/**
+ * Calculates the customer-facing PI presentation separately from payment and
+ * billing records. Force mode shows the full item value and its full tax on
+ * the document while the original payment-mode calculation remains the
+ * authoritative internal record.
+ */
+export function calculatePiForDocument(
+  lines: PiLineInput[],
+  paymentMode: PiPaymentMode,
+  bankPercent = 100,
+  adjustments: PiAdjustments = {},
+  forceFullValue = false,
+): PiCalculation {
+  if (forceFullValue && paymentMode === 'cash') {
+    const cashTransport = roundPaise(adjustments.transportation ?? 0);
+    const fullItems = calculatePi(lines, 'bank', 100, { ...adjustments, transportation: 0 });
+    const documentAmount = roundPaise(fullItems.bankPayableTotal + cashTransport);
+    return {
+      ...fullItems,
+      transportationBase: cashTransport,
+      transportationTax: 0,
+      bankPayableTotal: documentAmount,
+      cashPayableTotal: 0,
+      payableTotal: documentAmount,
+      billingComparableTotal: documentAmount,
+      grandTotal: documentAmount,
+    };
+  }
+  if (forceFullValue && paymentMode === 'split') {
+    return calculatePi(lines, 'bank', 100, adjustments);
+  }
+  return calculatePi(lines, paymentMode, bankPercent, adjustments);
+}
