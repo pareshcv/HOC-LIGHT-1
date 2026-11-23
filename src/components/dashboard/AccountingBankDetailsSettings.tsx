@@ -109,11 +109,12 @@ export const AccountingBankDetailsSettings: React.FC = () => {
     ['bankAddress', 'Bank address', true],
   ];
 
-  return <details className="mb-3 rounded-2xl border border-slate-200 bg-white shadow-xs" data-theme-surface-level="2">
-    <summary className="cursor-pointer list-none px-4 py-3 font-bold text-sm">
-      Bank Details &amp; QR Settings <span className="ml-1 text-xs font-medium text-slate-500">(used only for 100% bank-payment PIs)</span>
-    </summary>
-    <form onSubmit={save} className="border-t border-slate-200 p-4 space-y-3">
+  return <section className="rounded-2xl border border-slate-200 bg-white shadow-xs" data-theme-surface-level="2">
+    <div className="border-b border-slate-200 px-4 py-3">
+      <h3 className="font-bold text-sm">Bank Details &amp; QR Settings</h3>
+      <p className="mt-1 text-xs text-slate-500">Used only on 100% bank-payment PIs.</p>
+    </div>
+    <form onSubmit={save} className="p-4 space-y-3">
       {loading ? <p className="text-xs text-slate-500">Loading saved bank details…</p> : (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -140,5 +141,5 @@ export const AccountingBankDetailsSettings: React.FC = () => {
         </>
       )}
     </form>
-  </details>;
+  </section>;
 };

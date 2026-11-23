@@ -1,5 +1,6 @@
 import { InternalProformaInvoiceGenerator } from '../components/dashboard/InternalProformaInvoiceGenerator';
 import { AccountingBankDetailsSettings } from '../components/dashboard/AccountingBankDetailsSettings';
+import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfileSettingsSection';
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { CompanyRunningOrdersTab } from '../components/dashboard/CompanyRunningOrdersTab';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
@@ -140,7 +141,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const { openDocumentViewer } = useDocumentViewer();
 
   const [activeNavTab, setActiveNavTabState] = useState<string>(() => {
-    const savedTab = getAppNavigationSnapshotValue('hocDashboardTab', initialNavTab, ['company_running_orders', 'order_search', 'inquiry_pi', 'order_pi', 'inquiry_pi_revisions', 'pi_revisions', 'stock_jv', 'finished_stock_change', 'pcb_mount_pending', 'jv_history', 'finished_stock_history', 'pcb_mount_history', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'proforma_invoice', 'stock_journal', 'billing_stage', 'delivery_stage', 'mounting_pcb'] as const);
+    const savedTab = getAppNavigationSnapshotValue('hocDashboardTab', initialNavTab, ['company_running_orders', 'order_search', 'inquiry_pi', 'order_pi', 'inquiry_pi_revisions', 'pi_revisions', 'stock_jv', 'finished_stock_change', 'pcb_mount_pending', 'jv_history', 'finished_stock_history', 'pcb_mount_history', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'proforma_invoice', 'stock_journal', 'billing_stage', 'delivery_stage', 'mounting_pcb', 'bank_details', 'profile_settings'] as const);
     return savedTab === 'delivery_dispatch' || savedTab === 'delivery_stage' ? 'delivery_without_bill' : savedTab === 'proforma_invoice' ? 'inquiry_pi' : savedTab === 'stock_journal' ? 'stock_jv' : savedTab === 'billing_stage' ? 'billing' : savedTab;
   });
   const setActiveNavTab = (tab: string) => {
@@ -164,7 +165,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   useEffect(() => {
     const restoreTab = (event: PopStateEvent) => {
       if (!isAppNavigationState(event.state) || typeof event.state.hocDashboardTab !== 'string') return;
-      const allowed = ['company_running_orders', 'order_search', 'inquiry_pi', 'order_pi', 'inquiry_pi_revisions', 'pi_revisions', 'stock_jv', 'finished_stock_change', 'pcb_mount_pending', 'jv_history', 'finished_stock_history', 'pcb_mount_history', 'mounting_pcb', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'proforma_invoice', 'stock_journal', 'billing_stage', 'delivery_stage'];
+      const allowed = ['company_running_orders', 'order_search', 'inquiry_pi', 'order_pi', 'inquiry_pi_revisions', 'pi_revisions', 'stock_jv', 'finished_stock_change', 'pcb_mount_pending', 'jv_history', 'finished_stock_history', 'pcb_mount_history', 'mounting_pcb', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'proforma_invoice', 'stock_journal', 'billing_stage', 'delivery_stage', 'bank_details', 'profile_settings'];
       if (allowed.includes(event.state.hocDashboardTab)) setActiveNavTabState(event.state.hocDashboardTab === 'delivery_dispatch' ? 'delivery_without_bill' : defaultAccountingTab(event.state.hocDashboardTab));
     };
     window.addEventListener('popstate', restoreTab);
@@ -798,6 +799,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const navItems: NavItem[] = [
     { id: 'order_search', label: 'Universal Order Search', icon: Search },
     { id: 'proforma_invoice', label: 'Proforma Invoice', icon: FileText, badge: proformaPendingCount || undefined },
+    { id: 'bank_details', label: 'Bank Details & QR', icon: Building2 },
     { id: 'stock_journal', label: 'Stock Journal', icon: Boxes, badge: stockJournalPendingCount || undefined },
     { id: 'billing_stage', label: 'Billing', icon: DollarSign, badge: accountingOrderCounts.billingPending || undefined },
     { id: 'delivery_stage', label: 'Delivery & Dispatch', icon: Truck, badge: accountingOrderCounts.dispatch || undefined },
@@ -1266,7 +1268,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       syncing={syncing}
       embeddedInAdmin={embeddedInAdmin}
       onScanClick={() => setIsScannerOpen(true)}
-      profileCardClickable={false}
+      profileCardClickable={true}
     >
       {incomingBanner && (
         <div className="mb-4 bg-emerald-600 text-white font-bold px-4 py-3 rounded-xl shadow-lg flex items-center justify-between animate-bounce">
@@ -1274,7 +1276,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           <button onClick={() => setIncomingBanner(null)} className="text-white bg-emerald-700 px-2 py-1 rounded-lg text-sm">Dismiss</button>
         </div>
       )}
-      {activeNavTab !== 'order_search' && <AccountingBankDetailsSettings />}
       {activeNavTab === 'order_search' ? (
         <UniversalOrderSearchPage
           setCurrentView={setCurrentView}
@@ -1288,6 +1289,21 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         <AccountingCustomerManagementPage />
       ) : activeNavTab === 'mounting_pcb' ? (
         <MountingPcbTab />
+      ) : activeNavTab === 'bank_details' ? (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+            <h2 className="text-base font-bold text-slate-900">Bank Details &amp; QR Settings</h2>
+            <p className="mt-1 text-xs text-slate-600">These saved details are included in generated PI documents only when payment is 100% by bank.</p>
+          </div>
+          <AccountingBankDetailsSettings />
+        </div>
+      ) : activeNavTab === 'profile_settings' ? (
+        <div className="space-y-4">
+          <button type="button" onClick={() => setActiveNavTab('inquiry_pi')} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700">
+            Back to Accounting Dashboard
+          </button>
+          <StaffProfileSettingsSection roleName="Accounting" />
+        </div>
       ) : (
       <div className="space-y-3 sm:space-y-6">
         {/* Main Action Card with Horizontal Pipeline Tabs */}
