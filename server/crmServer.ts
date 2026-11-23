@@ -2507,7 +2507,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       value: String(item?.value ?? '').trim(),
       taxPercentage: item?.taxPercentage
     }));
-    if (items.some((item: any) => !item.supplyType || item.value.length > 255 || (source === 'manual' && ![5, 18].includes(Number(item.taxPercentage))))) {
+    if (items.some((item: any) => !item.supplyType || item.value.length > 255 || (source === 'manual' && ![0, 5, 12, 18, 28].includes(Number(item.taxPercentage))))) {
       return res.status(400).json({ error: 'Each suggestion needs a valid supply type and must be 255 characters or fewer.' });
     }
     const user = (req as any).user || {};
