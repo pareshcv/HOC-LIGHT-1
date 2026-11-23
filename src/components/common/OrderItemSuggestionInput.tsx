@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom';
 import { Plus } from 'lucide-react';
 import { ORDER_SUPPLY_TYPES, SupplyType, resolveOrderItemSuggestionInput, tryNormalizeSupplyType } from '../../utils/universalOrderItemUtils';
+import { useOrderSupplyTypes } from '../../utils/useOrderSupplyTypes';
 
 type SuggestionType = SupplyType;
 
@@ -67,6 +68,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   inputClassName = '',
   ariaLabel = 'Item description / technical specification'
 }) => {
+  const orderSupplyTypes = useOrderSupplyTypes();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
@@ -76,7 +78,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   const query = (searchValue ?? resolvedInput.query).trim();
   const typesToSearch: SuggestionType[] = resolvedType
     ? [resolvedType]
-    : autoDetectSupplyType ? [...ORDER_SUPPLY_TYPES] : [];
+     : autoDetectSupplyType ? orderSupplyTypes as SuggestionType[] : [];
 
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [focused, setFocused] = useState(false);
