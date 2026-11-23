@@ -711,6 +711,12 @@ const SUGGESTION_CACHE_TTL_MS = 30_000;
 type CachedSuggestion = { value: string; taxPercentage: ItemTaxPercentage };
 const suggestionListCache = new Map<OrderSuggestionType, { loadedAt: number; values: CachedSuggestion[] }>();
 
+function suggestionSupplyTypeAliases(supplyType: OrderSuggestionType): string[] {
+  return supplyType === 'Extra Item'
+    ? ['Extra Item', 'Extra Items', 'Extra', 'Extras', 'Other Item', 'Other Items', 'Other', 'Others', 'Misc', 'Miscellaneous']
+    : [supplyType];
+}
+
 async function loadSuggestionValuesForSearch(
   currentPool: mysql.Pool,
   supplyType: OrderSuggestionType
@@ -720,16 +726,17 @@ async function loadSuggestionValuesForSearch(
   if (cached && Date.now() - cached.loadedAt < SUGGESTION_CACHE_TTL_MS) {
     return cached.values;
   }
+  const typeAliases = suggestionSupplyTypeAliases(effectiveType);
   const [rows]: any = await currentPool.execute(
     `SELECT suggestion_value, tax_percentage
        FROM hoc_order_item_suggestions
-      WHERE supply_type = ?
+      WHERE supply_type IN (${typeAliases.map(() => '?').join(', ')})
       ORDER BY id ASC`,
-    [effectiveType]
+    typeAliases
   );
   const values: CachedSuggestion[] = rows.map((row: any) => ({
     value: String(row.suggestion_value || ''),
-    taxPercentage: parseItemTaxPercentage(row.tax_percentage) || getDefaultItemTaxPercentage(row.suggestion_value)
+    taxPercentage: parseItemTaxPercentage(row.tax_percentage) ?? getDefaultItemTaxPercentage(row.suggestion_value)
   })).filter((row: CachedSuggestion) => Boolean(row.value));
   suggestionListCache.set(effectiveType, { loadedAt: Date.now(), values });
   return values;
@@ -754,19 +761,20 @@ export async function listOrderItemSuggestions(supplyTypeValue: unknown): Promis
   if (!supplyType) throw new Error('Invalid suggestion supply type.');
   const currentPool = await initMySQLPool();
   if (!currentPool) throw new Error('MySQL is unavailable.');
+  const typeAliases = suggestionSupplyTypeAliases(supplyType);
   const [rows]: any = await currentPool.execute(
     `SELECT id, supply_type, suggestion_value, tax_percentage, parent_housing_id, custom_fields_json
        FROM hoc_order_item_suggestions
-      WHERE supply_type = ?
+      WHERE supply_type IN (${typeAliases.map(() => '?').join(', ')})
       ORDER BY id ASC`,
-    [supplyType]
+    typeAliases
   );
   return rows.map((row: any) => {
     let customFields: Record<string, string> = {};
     try { customFields = row.custom_fields_json ? JSON.parse(String(row.custom_fields_json)) : {}; } catch {}
     return {
       id: String(row.id), supplyType, value: String(row.suggestion_value || ''),
-      taxPercentage: parseItemTaxPercentage(row.tax_percentage) || 18,
+      taxPercentage: parseItemTaxPercentage(row.tax_percentage) ?? 18,
       ...(row.parent_housing_id ? { parentHousingId: String(row.parent_housing_id) } : {}),
       customFields
     };
@@ -811,18 +819,19 @@ export async function replaceOrderItemSuggestions(
   const connection = await currentPool.getConnection();
   try {
     await connection.beginTransaction();
+    const typeAliases = suggestionSupplyTypeAliases(supplyType);
     const [currentRows]: any = await connection.execute(
       `SELECT id, suggestion_value, normalized_value, tax_percentage
          FROM hoc_order_item_suggestions
-        WHERE supply_type = ?
+        WHERE supply_type IN (${typeAliases.map(() => '?').join(', ')})
         FOR UPDATE`,
-      [supplyType]
+      typeAliases
     );
     const currentById = new Map<string, { value: string; normalized: string; taxPercentage: ItemTaxPercentage }>(
       currentRows.map((row: any) => [String(row.id), {
         value: String(row.suggestion_value || ''),
         normalized: String(row.normalized_value || ''),
-        taxPercentage: parseItemTaxPercentage(row.tax_percentage) || getDefaultItemTaxPercentage(row.suggestion_value)
+        taxPercentage: parseItemTaxPercentage(row.tax_percentage) ?? getDefaultItemTaxPercentage(row.suggestion_value)
       }])
     );
 
@@ -837,7 +846,7 @@ export async function replaceOrderItemSuggestions(
     let created = 0;
     let updated = 0;
 
-    await connection.execute('DELETE FROM hoc_order_item_suggestions WHERE supply_type = ?', [supplyType]);
+    await connection.execute(`DELETE FROM hoc_order_item_suggestions WHERE supply_type IN (${typeAliases.map(() => '?').join(', ')})`, typeAliases);
     for (const entry of normalizedEntries.values()) {
       const old = entry.id ? currentById.get(entry.id) : undefined;
       if (old) {
