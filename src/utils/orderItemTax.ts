@@ -12,7 +12,9 @@ export function parseItemTaxPercentage(value: unknown): ItemTaxPercentage | null
  */
 export function getDefaultItemTaxPercentage(description: unknown): ItemTaxPercentage {
   const value = String(description ?? '').normalize('NFKC').toLocaleLowerCase('en');
-  const isPackaging = /\b(?:empty\s+)?(?:box|boxes|packaging|carton|cartons)\b/.test(value);
+  const isPackaging = /\b(?:empty\s+)?(?:box|boxes|carton|cartons)\b/.test(value) ||
+    /\bpackaging\s+(?:box|boxes|carton|cartons)\b/.test(value) ||
+    /\bempty\s+packaging\b/.test(value);
   const isMappedFamily = /\b(?:cob|dob|panel|downlight)\b/.test(value);
   const isDriverEnclosure = /\bdriver\b/.test(value) &&
     /\b(?:enclosure|dabbi|dabbis|box|boxes)\b/.test(value);
