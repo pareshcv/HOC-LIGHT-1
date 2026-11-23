@@ -1589,6 +1589,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             <button
                               onClick={() => {
                                 setSelectedOrderForPi(order);
+                                setPiPaymentBreakdown(null);
                                 setPiFileUrl('');
                                 setPiFileName('');
                                 setAccountingMessage(order.piInstructions || '');
@@ -1989,6 +1990,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                   type="button"
                                   onClick={() => {
                                     setSelectedOrderForPi(order);
+                                setPiPaymentBreakdown(null);
                                     setPiFileUrl('');
                                     setPiFileName('');
                                     setAccountingMessage(order.piInstructions || '');
@@ -3302,6 +3304,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                     const ord = viewingRevisionOrder;
                     setViewingRevisionOrder(null);
                     setSelectedOrderForPi(ord);
+                    setPiPaymentBreakdown(null);
                     setPiFileUrl('');
                     setPiFileName('');
                     setAccountingMessage(ord.piInstructions || '');
