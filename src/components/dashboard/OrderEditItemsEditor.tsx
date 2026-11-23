@@ -187,11 +187,8 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
                     ariaLabel={`Item ${index + 1} order line`}
                   />
                 </div>
-                <div className="w-24 shrink-0">
-                  <label className="sr-only" htmlFor={`order-edit-tax-${index}`}>Item {index + 1} tax percentage</label>
-                  <select id={`order-edit-tax-${index}`} aria-label={`Item ${index + 1} tax percentage`} value={item.taxPercentage ?? ''} onChange={event => update(index, { taxPercentage: event.target.value ? Number(event.target.value) : undefined })} disabled={rejected} className="order-line-control w-full rounded-xl border px-2 py-1.5 text-xs">
-                    <option value="">Tax %</option><option value="5">5%</option><option value="18">18%</option>
-                  </select>
+                <div className={"inline-flex min-h-8 w-20 shrink-0 items-center justify-center gap-1 rounded-xl border px-2 text-xs " + (rejected ? "opacity-50" : "")} aria-label={"Item " + (index + 1) + " tax percentage"}>
+                  <span className="opacity-70">Tax</span><strong>{item.taxPercentage ? item.taxPercentage + "%" : "—"}</strong>
                 </div>
                 <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap sm:shrink-0">
                   <div className="w-[4.25rem] sm:w-16 shrink-0">
