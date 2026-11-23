@@ -49,6 +49,13 @@ export const developmentTests = [
     const finishCount = (model: string, finishes: string[], labels: string[]) => stockPlanningFamilies([
       { id: 'order', items: labels.map(label => line(model + ' 12W BK ' + label, 'Housing')) }
     ], [{ model, colors: finishes }]).length;
+    for (const watts of [12, 18]) {
+      const base = '213 ' + watts + 'W BK ';
+      const families = stockPlanningFamilies([{ id: 'order', items: [
+        line(base + 'BK', 'Housing'), line(base + 'G.BK 4K', 'Finish')
+      ] }], [{ model: '213', colors: ['Gun Black'] }]);
+      assert.deepEqual(families.map(family => family.productName), [base + 'GBK']);
+    }
     assert.equal(finishCount('213', [], ['BK', 'G.BK']), 1);
     assert.equal(finishCount('210', ['Gun Black'], ['BK', 'GBK']), 1);
     assert.equal(finishCount('211', ['Matte Black'], ['BK', 'M.BK']), 1);

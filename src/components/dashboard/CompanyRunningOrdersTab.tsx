@@ -14,7 +14,6 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
   const [data, setData] = useState<{
     totalRunningOrders: number;
     totalRunningUnits: number;
-    distinctModelsCount: number;
     runningOrders: any[];
     completedOrders: any[];
     modelFinishes?: { model: string; colors: string[] }[];
@@ -66,6 +65,8 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
     !query || [family.productName, family.supplyType].some(value => value.toLowerCase().includes(query)) ||
     family.lines.some(({ order, item, kind }) => [order.masterOrderId, order.id, order.customerShopName, order.salesRepName, kind, item.productName, item.variant, item.cct, item.driverType].some(value => value?.toLowerCase().includes(query)))
   );
+
+  const modelCountLabel = `${filteredModels.length} ${filteredModels.length === 1 ? 'model' : 'models'}`;
 
   // Filtered and sorted running orders
   const filteredOrders = useMemo(() => {
@@ -206,7 +207,7 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
             <span>Active Models</span>
           </div>
           <div className="text-2xl font-black text-slate-900 font-mono">
-            {data?.distinctModelsCount ?? '—'}
+            {data ? modelCountLabel : '—'}
           </div>
         </div>
 
@@ -230,7 +231,7 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
               <h3 className="font-bold text-slate-900 text-xs sm:text-sm">Item list</h3>
             </div>
             <span className="text-xs font-mono font-bold text-slate-600 bg-white border border-slate-200 px-2 py-0.5 rounded-md">
-              {filteredModels.length} families
+              {modelCountLabel}
             </span>
           </div>
 

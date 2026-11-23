@@ -65,10 +65,14 @@ function finishOptions(catalog: ModelFinishes[]) {
 
 function housingName(name: string, model: string, options: Map<string, Set<string>>) {
   const number = name.match(/\b\d{3}\b/)?.[0];
+  if (number === '213') {
+    // The first colour is the body. Only the following reflector resolves BK to gun black.
+    return name.replace(/\b(BK|MBK|GBK|WH)(?:\s+(BK|GBK))?\b/, (_, body: string, reflector?: string) =>
+      (body === 'WH' ? 'WH' : 'BK') + (reflector ? ' GBK' : ''));
+  }
   if (number === '209' || number === '214') return name;
   const finishes = options.get(normalized(model)) || options.get(number || '');
   if (finishes?.size === 1) return name.replace(/\bBK\b/g, [...finishes][0]);
-  if (!finishes?.size && number === '213') return name.replace(/\bBK\b/g, 'GBK');
   return name;
 }
 
