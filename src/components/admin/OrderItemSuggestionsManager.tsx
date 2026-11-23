@@ -5,7 +5,7 @@ import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercen
 
 type SuggestionType = OrderSupplyType;
 type ImportRow = { id?: string; supplyType: SuggestionType; value: string; taxPercentage: ItemTaxPercentage };
-type ManagedRow = { id?: string; supplyType: SuggestionType; value: string; taxPercentage: 5 | 18; parentHousingId?: string; customFields: Record<string, string> };
+type ManagedRow = { id?: string; supplyType: SuggestionType; value: string; taxPercentage: ItemTaxPercentage; parentHousingId?: string; customFields: Record<string, string> };
 type CustomColumn = { key: string; label: string; position: number };
 
 const FILE_SLUG_BY_CATEGORY: Record<SuggestionType, string> = {
@@ -198,7 +198,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
         if (value.length < 2 || value.length > 255) issues.push(`Row ${rowNumber}: suggestion text must be 2–255 characters.`);
         const key = normalized(value);
         const taxPercentage = rawTaxPercentage === undefined ? 18 : parseItemTaxPercentage(rawTaxPercentage);
-        if (rawTaxPercentage !== undefined && !taxPercentage) issues.push(`Row ${rowNumber}: tax_percentage must be a valid GST slab (0, 5, 12, 18, or 28).`);
+        if (rawTaxPercentage !== undefined && taxPercentage === null) issues.push(`Row ${rowNumber}: tax_percentage must be a valid GST slab (0, 5, 12, 18, or 28).`);
         if (key && seenValues.has(key)) issues.push(`Row ${rowNumber}: duplicate suggestion text.`);
         if (id) seenIds.add(id);
         if (key) seenValues.add(key);
@@ -257,7 +257,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
           setBusyAction('load'); setMessage(''); setIsError(false);
           fetch(`/api/crm/admin/order-item-suggestions?supplyType=${encodeURIComponent(selectedCategory)}`)
             .then(async response => { const data = await response.json(); if (!response.ok || !Array.isArray(data.suggestions)) throw new Error(data.error || 'Could not load suggestions.');
-              setManagedRows(data.suggestions.map((item: any) => ({ id: String(item.id), supplyType: selectedCategory, value: String(item.value || ''), taxPercentage: item.taxPercentage === 5 ? 5 : 18, parentHousingId: item.parentHousingId, customFields: item.customFields || {} }))); setLoadedCategory(selectedCategory);
+              setManagedRows(data.suggestions.map((item: any) => ({ id: String(item.id), supplyType: selectedCategory, value: String(item.value || ''), taxPercentage: parseItemTaxPercentage(item.taxPercentage) ?? getDefaultItemTaxPercentage(item.value), parentHousingId: item.parentHousingId, customFields: item.customFields || {} }))); setLoadedCategory(selectedCategory);
             }).catch((error: any) => { setMessage(error?.message || 'Could not load suggestions.'); setIsError(true); }).finally(() => setBusyAction(''));
         }} disabled={busy} className={`${buttonClass} border-slate-300 bg-slate-100 text-slate-900 hover:bg-slate-200`}><ListFilter className="h-4 w-4"/><span>Load</span></button>
         <button type="button" onClick={() => void saveManagedRows()} disabled={busy} className={`${buttonClass} border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800`}><Save className="h-4 w-4"/><span>Save</span></button>
