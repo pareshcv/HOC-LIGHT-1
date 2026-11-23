@@ -806,7 +806,7 @@ export interface OrderItem {
   quantity: string | number;
   unit?: string;
   /** Item tax rate captured when the order/inquiry line is created. */
-  taxPercentage?: 5 | 18;
+  taxPercentage?: 0 | 5 | 12 | 18 | 28;
   /** Sales/Accounting reference quote; informational only, never used in totals. */
   quotedPrice?: string;
   notes?: string;
