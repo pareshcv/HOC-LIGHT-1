@@ -8,7 +8,7 @@ export const ORDER_SUPPLY_TYPES = [
   'Extra Item'
 ] as const;
 
-export type OrderSupplyType = typeof ORDER_SUPPLY_TYPES[number];
+export type OrderSupplyType = typeof ORDER_SUPPLY_TYPES[number] | (string & {});
 export type SupplyType = OrderSupplyType | 'SKD';
 
 export const SUPPLY_TYPES: SupplyType[] = [...ORDER_SUPPLY_TYPES, 'SKD'];
@@ -113,10 +113,11 @@ export function tryNormalizeSupplyType(type?: unknown): SupplyType | null {
     return 'Chip & PCB';
   }
   if (t === 'driver' || t === 'drivers') return 'Driver';
-  if (t === 'extra item' || t === 'extra items' || t === 'extra' || t === 'extras') return 'Extra Item';
+  if (t === 'extra item' || t === 'extra items' || t === 'extra' || t === 'extras' || t === 'other item' || t === 'other items' || t === 'other' || t === 'others' || t === 'misc' || t === 'miscellaneous') return 'Extra Item';
   if (t === 'finish' || t === 'finished' || t === 'finishing' || t === 'complete' || t === 'full finish' || /\bfinish\b/.test(t)) {
     return 'Finish';
   }
+  if (/^[\p{L}\p{N}][\p{L}\p{N} &-]{1,63}$/u.test(t)) return t.replace(/\b\p{L}/gu, letter => letter.toUpperCase()) as SupplyType;
   return null;
 }
 
