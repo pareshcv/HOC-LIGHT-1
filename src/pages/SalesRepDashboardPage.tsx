@@ -2759,7 +2759,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                             </div>
                                             <div className="basis-full flex flex-wrap gap-x-5 gap-y-2 border-t border-amber-200 pt-2">
                                               <label className="flex items-center gap-2 text-[11px] font-bold text-slate-800">
-                                                <input type="checkbox" checked={needChangeInquiryPi} onChange={event => setNeedChangeInquiryPi(event.target.checked)} className="h-4 w-4 rounded border-slate-400 text-amber-600" />
+                                                <input type="checkbox" checked={needChangeInquiryPi} onChange={event => { setNeedChangeInquiryPi(event.target.checked); if (!event.target.checked) setGenerateInquiryPiHere(false); }} className="h-4 w-4 rounded border-slate-400 text-amber-600" />
                                                 Need to change in PI
                                               </label>
                                               <label className="flex items-center gap-2 text-[11px] font-bold text-emerald-800">
@@ -4631,7 +4631,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               <OrderEditItemsEditor items={editOrderItems} onItemsChange={setEditOrderItems} showPriceFields={showPriceFields} onShowPriceFieldsChange={setShowPriceFields} />
               <div className="grid gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 sm:grid-cols-2">
                 <label className="flex items-center gap-2 text-xs font-bold text-slate-800">
-                  <input type="checkbox" checked={needChangeInPi} onChange={event => setNeedChangeInPi(event.target.checked)} className="h-4 w-4 rounded border-slate-400 text-amber-600" />
+                  <input type="checkbox" checked={needChangeInPi} onChange={event => { setNeedChangeInPi(event.target.checked); if (!event.target.checked) setGeneratePiHere(false); }} className="h-4 w-4 rounded border-slate-400 text-amber-600" />
                   Need to change in PI
                 </label>
                 <label className="flex items-center gap-2 text-xs font-bold text-emerald-800">
