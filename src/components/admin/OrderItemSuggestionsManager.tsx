@@ -1,14 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Download, RefreshCw, Upload, Save, ListFilter } from 'lucide-react';
+import { Download, RefreshCw, Upload, Save, ListFilter, Plus, Trash2 } from 'lucide-react';
 import { ORDER_SUPPLY_TYPES, OrderSupplyType, tryNormalizeSupplyType } from '../../utils/universalOrderItemUtils';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../../utils/orderItemTax';
+import { refreshOrderSupplyTypes } from '../../utils/useOrderSupplyTypes';
 
-type SuggestionType = OrderSupplyType;
+type SuggestionType = string;
 type ImportRow = { id?: string; supplyType: SuggestionType; value: string; taxPercentage: ItemTaxPercentage };
 type ManagedRow = { id?: string; supplyType: SuggestionType; value: string; taxPercentage: ItemTaxPercentage; parentHousingId?: string; customFields: Record<string, string> };
 type CustomColumn = { key: string; label: string; position: number };
 
-const FILE_SLUG_BY_CATEGORY: Record<SuggestionType, string> = {
+const FILE_SLUG_BY_CATEGORY: Record<string, string> = {
   Housing: 'housing',
   Finish: 'finish',
   Strip: 'strip',
@@ -68,6 +69,7 @@ const normalized = (value: string) =>
 
 export const OrderItemSuggestionsManager: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<SuggestionType>('Housing');
+  const [supplyTypes, setSupplyTypes] = useState<string[]>([...ORDER_SUPPLY_TYPES]);
   const [busyAction, setBusyAction] = useState('');
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(false);
@@ -107,6 +109,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
   useEffect(() => {
     let active = true;
     fetch('/api/crm/admin/order-item-suggestion-columns').then(response => response.json()).then(data => { if (active && Array.isArray(data.columns)) setCustomColumns(data.columns); }).catch(() => {});
+    fetch('/api/crm/admin/order-item-suggestion-types').then(response => response.json()).then(data => { if (active && Array.isArray(data.supplyTypes) && data.supplyTypes.length) { setSupplyTypes(data.supplyTypes); setSelectedCategory(current => data.supplyTypes.includes(current) ? current : data.supplyTypes[0]); } }).catch(() => {});
     if (selectedCategory === 'Finish') fetch('/api/crm/admin/order-item-suggestions?supplyType=Housing').then(response => response.json()).then(data => { if (active && Array.isArray(data.suggestions)) setHousingRows(data.suggestions.map((row: any) => ({ id: String(row.id), value: String(row.value || '') }))); }).catch(() => {});
     return () => { active = false; };
   }, [selectedCategory]);
@@ -142,7 +145,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `${FILE_SLUG_BY_CATEGORY[supplyType]}-order-suggestions.csv`;
+      link.download = `${FILE_SLUG_BY_CATEGORY[supplyType] || supplyType.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-order-suggestions.csv`;
       link.click();
       URL.revokeObjectURL(url);
       setMessage(`${supplyType} suggestions CSV downloaded.`);
@@ -251,8 +254,33 @@ export const OrderItemSuggestionsManager: React.FC = () => {
         <select aria-label="Order suggestion division" value={selectedCategory} disabled={busy}
           onChange={event => { setSelectedCategory(event.target.value as SuggestionType); setManagedRows([]); setLoadedCategory(null); setMessage(''); setIsError(false); }}
           className="col-span-2 lg:col-span-1 h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-black uppercase tracking-wide text-slate-900 cursor-pointer">
-          {ORDER_SUPPLY_TYPES.map(category => <option key={category} value={category}>{category}</option>)}
+          {supplyTypes.map(category => <option key={category} value={category}>{category}</option>)}
         </select>
+        <button type="button" onClick={async () => {
+          const supplyType = window.prompt('New supply type name:')?.trim();
+          if (!supplyType) return;
+          setBusyAction('add-type'); setMessage(''); setIsError(false);
+          try {
+            const response = await fetch('/api/crm/admin/order-item-suggestion-types', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ supplyType }) });
+            const data = await response.json();
+            if (!response.ok || !Array.isArray(data.supplyTypes)) throw new Error(data.error || 'Could not add supply type.');
+            setSupplyTypes(data.supplyTypes); setSelectedCategory(data.supplyTypes[data.supplyTypes.length - 1] || supplyType); setManagedRows([]); setLoadedCategory(null); setMessage('Supply type added.'); setIsError(false);
+            await refreshOrderSupplyTypes();
+          } catch (error: any) { setMessage(error?.message || 'Could not add supply type.'); setIsError(true); }
+          finally { setBusyAction(''); }
+        }} disabled={busy} className="h-9 rounded-lg border px-3 text-xs font-bold"><Plus className="mr-1 inline h-3.5 w-3.5"/>Add supply type</button>
+        <button type="button" onClick={async () => {
+          if (!window.confirm(`Delete ${selectedCategory} and its saved suggestions?`)) return;
+          setBusyAction('delete-type'); setMessage(''); setIsError(false);
+          try {
+            const response = await fetch('/api/crm/admin/order-item-suggestion-types', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ supplyType: selectedCategory }) });
+            const data = await response.json();
+            if (!response.ok || !Array.isArray(data.supplyTypes) || !data.supplyTypes.length) throw new Error(data.error || 'At least one supply type must remain.');
+            setSupplyTypes(data.supplyTypes); setSelectedCategory(data.supplyTypes[0]); setManagedRows([]); setLoadedCategory(null); setMessage('Supply type and its suggestions deleted.'); setIsError(false);
+            await refreshOrderSupplyTypes();
+          } catch (error: any) { setMessage(error?.message || 'Could not delete supply type.'); setIsError(true); }
+          finally { setBusyAction(''); }
+        }} disabled={busy || supplyTypes.length <= 1} className="h-9 rounded-lg border border-rose-300 px-3 text-xs font-bold text-rose-700"><Trash2 className="mr-1 inline h-3.5 w-3.5"/>Delete supply type</button>
         <button type="button" onClick={() => {
           setBusyAction('load'); setMessage(''); setIsError(false);
           fetch(`/api/crm/admin/order-item-suggestions?supplyType=${encodeURIComponent(selectedCategory)}`)
