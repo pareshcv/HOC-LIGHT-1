@@ -666,9 +666,9 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
                   </select>
                   <div className="flex-1 min-w-0">
                     <OrderItemSuggestionInput supplyType={item.supplyType || 'Finish'} value={item.productName || ''} onChange={(value) => handleItemChange(idx, 'productName', value)} taxPercentage={item.taxPercentage} onTaxPercentageChange={value => handleItemChange(idx, 'taxPercentage', value)} placeholder={`Order Line ${idx + 1}: Description / specifications...`} className="relative w-full" />
-                    <select aria-label={`Tax percentage for order line ${idx + 1}`} value={item.taxPercentage ?? ''} onChange={event => handleItemChange(idx, 'taxPercentage', event.target.value ? Number(event.target.value) : null)} className="order-line-control mt-1 w-24 rounded-xl border px-2 py-1 text-xs">
-                      <option value="">Tax %</option><option value="5">5%</option><option value="18">18%</option>
-                    </select>
+                    <div className="mt-1 inline-flex min-h-7 items-center gap-1 rounded-lg border px-2 text-[11px]" aria-label={"Tax percentage for order line " + (idx + 1)}>
+                      <span className="opacity-70">Tax</span><strong>{item.taxPercentage ? item.taxPercentage + "%" : "—"}</strong>
+                    </div>
                   </div>
 
                   {/* Compact Controls: Quantity & Unit */}
