@@ -14800,7 +14800,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
 
     const actorLabel = isRepEdit ? `Sales Representative ${editorName}` : `Admin ${editorName}`;
-    recommendPiReviewAfterChange(db, order, editorName, previousItemSnapshot);
+    if (!generatePiHere) recommendPiReviewAfterChange(db, order, editorName, previousItemSnapshot);
     if (needChangeInPi && !generatePiHere) {
       markPiRevisionPendingFromEdit(db, order, editorName, editorRole);
     }
