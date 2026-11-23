@@ -1,3 +1,4 @@
+import { InternalProformaInvoiceGenerator } from '../components/dashboard/InternalProformaInvoiceGenerator';
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { CompanyRunningOrdersTab } from '../components/dashboard/CompanyRunningOrdersTab';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
@@ -2412,6 +2413,14 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   </div>
                 )}
 
+                <InternalProformaInvoiceGenerator
+                  key={selectedInquiryForPi.id}
+                  referenceId={String(selectedInquiryForPi.id)}
+                  party={selectedInquiryForPi.customerShopName || selectedInquiryForPi.companyName || selectedInquiryForPi.customerName || ''}
+                  mobile={selectedInquiryForPi.customerMobile || selectedInquiryForPi.customerPhone}
+                  items={selectedInquiryForPi.inquiryItems || []}
+                  onGenerated={(image, filename) => { setInquiryPiFile(image); setInquiryPiFileName(filename); }}
+                />
                 <RichWhatsAppPasteBox
                   label="Upload Estimate PI Document (PDF / Scan / Excel Paste)"
                   required={true}
@@ -2509,6 +2518,14 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   </div>
                 )}
 
+                <InternalProformaInvoiceGenerator
+                  key={selectedOrderForPi.id}
+                  referenceId={selectedOrderForPi.masterOrderId || selectedOrderForPi.id}
+                  party={selectedOrderForPi.customerShopName || selectedOrderForPi.shopName || selectedOrderForPi.customerName || ''}
+                  mobile={selectedOrderForPi.customerMobile}
+                  items={selectedOrderForPi.items || []}
+                  onGenerated={(image, filename) => { setPiFileUrl(image); setPiFileName(filename); }}
+                />
                 <RichWhatsAppPasteBox
                   label="Upload Order Proforma Invoice (PDF / Scan / Excel Paste)"
                   required={true}
