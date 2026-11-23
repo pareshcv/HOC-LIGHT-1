@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Download, RefreshCw, Upload, Save, ListFilter } from 'lucide-react';
 import { ORDER_SUPPLY_TYPES, OrderSupplyType, tryNormalizeSupplyType } from '../../utils/universalOrderItemUtils';
-import { getDefaultItemTaxPercentage, parseItemTaxPercentage } from '../../utils/orderItemTax';
+import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../../utils/orderItemTax';
 
 type SuggestionType = OrderSupplyType;
-type ImportRow = { id?: string; supplyType: SuggestionType; value: string; taxPercentage: 5 | 18 };
+type ImportRow = { id?: string; supplyType: SuggestionType; value: string; taxPercentage: ItemTaxPercentage };
 type ManagedRow = { id?: string; supplyType: SuggestionType; value: string; taxPercentage: 5 | 18; parentHousingId?: string; customFields: Record<string, string> };
 type CustomColumn = { key: string; label: string; position: number };
 
@@ -96,7 +96,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
       const refresh = await fetch(`/api/crm/admin/order-item-suggestions?supplyType=${encodeURIComponent(selectedCategory)}`);
       const refreshed = await refresh.json();
       if (refresh.ok && Array.isArray(refreshed.suggestions)) setManagedRows(refreshed.suggestions.map((item: any) => ({
-        id: String(item.id), supplyType: selectedCategory, value: String(item.value || ''), taxPercentage: item.taxPercentage === 5 ? 5 : 18,
+        id: String(item.id), supplyType: selectedCategory, value: String(item.value || ''), taxPercentage: parseItemTaxPercentage(item.taxPercentage) ?? getDefaultItemTaxPercentage(item.value),
         parentHousingId: item.parentHousingId,
         customFields: item.customFields || {}
       })));
@@ -136,7 +136,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
       }
       const rows = [
         ['id', 'supply_type', 'suggestion_text', 'tax_percentage'].join(','),
-        ...data.suggestions.map((item: any) => [String(item.id), supplyType, String(item.value || ''), String(item.taxPercentage || getDefaultItemTaxPercentage(item.value))].map(csvCell).join(','))
+        ...data.suggestions.map((item: any) => [String(item.id), supplyType, String(item.value || ''), String(item.taxPercentage ?? getDefaultItemTaxPercentage(item.value))].map(csvCell).join(','))
       ];
       const blob = new Blob(['\uFEFF', rows.join('\r\n')], { type: 'text/csv;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -198,13 +198,13 @@ export const OrderItemSuggestionsManager: React.FC = () => {
         if (value.length < 2 || value.length > 255) issues.push(`Row ${rowNumber}: suggestion text must be 2–255 characters.`);
         const key = normalized(value);
         const taxPercentage = rawTaxPercentage === undefined ? 18 : parseItemTaxPercentage(rawTaxPercentage);
-        if (rawTaxPercentage !== undefined && !taxPercentage) issues.push(`Row ${rowNumber}: tax_percentage must be 5 or 18.`);
+        if (rawTaxPercentage !== undefined && !taxPercentage) issues.push(`Row ${rowNumber}: tax_percentage must be a valid GST slab (0, 5, 12, 18, or 28).`);
         if (key && seenValues.has(key)) issues.push(`Row ${rowNumber}: duplicate suggestion text.`);
         if (id) seenIds.add(id);
         if (key) seenValues.add(key);
         if (id && !/^\d+$/.test(id)) return;
         if (normalizedRowType !== supplyType) return;
-        if (value.length < 2 || value.length > 255 || !key || !taxPercentage) return;
+        if (value.length < 2 || value.length > 255 || !key || taxPercentage === null) return;
         items.push({ ...(id ? { id } : {}), supplyType, value, taxPercentage });
       });
       if (issues.length) throw new Error(issues.slice(0, 12).join(' '));
@@ -244,8 +244,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
   return (
     <section id="order-item-suggestion-settings" className="flex h-full min-h-0 flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 shadow-sm">
       <div>
-        <h2 className="text-base font-black text-slate-900">Item Suggestion Tax Settings (7 Supply Types)</h2>
-        <p className="mt-1 text-[11px] text-slate-600">Edit each suggestion and its tax percentage here. New suggestions default to 18%; set special 5% items manually, then save to the database.</p>
+        <h2 className="text-base font-black text-slate-900">Item Suggestion &amp; Tax Settings</h2>
       </div>
 
       <div className="grid grid-cols-4 gap-2 lg:grid-cols-[minmax(220px,1.6fr)_repeat(4,minmax(125px,1fr))]">
@@ -293,7 +292,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
               <td className="border px-2 py-1.5">{row.id || 'New'}</td>
               <td className="border px-2 py-1.5">{selectedCategory}</td>
               <td className="border px-2 py-1.5"><input aria-label={`Description for ${selectedCategory} row ${index + 1}`} value={row.value} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, value: event.target.value } : item))} className="w-full rounded-md border px-2 py-1" /></td>
-              <td className="border px-2 py-1.5"><select aria-label={`Tax percentage for ${row.value || 'new item'}`} value={row.taxPercentage} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, taxPercentage: Number(event.target.value) === 5 ? 5 : 18 } : item))} className="rounded-md border bg-white px-2 py-1"><option value="18">18%</option><option value="5">5%</option></select></td>
+              <td className="border px-2 py-1.5"><select aria-label={`Tax percentage for ${row.value || 'new item'}`} value={row.taxPercentage} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, taxPercentage: parseItemTaxPercentage(event.target.value) ?? 18 } : item))} className="rounded-md border bg-white px-2 py-1">{[0, 5, 12, 18, 28].map(rate => <option key={rate} value={rate}>{rate}%</option>)}</select></td>
               <td className="border px-2 py-1.5">{selectedCategory === 'Finish' ? <select aria-label={`Parent housing for ${row.value || 'item'}`} value={row.parentHousingId || ''} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, parentHousingId: event.target.value || undefined } : item))} className="w-full rounded-md border bg-white px-2 py-1"><option value="">Not linked</option>{housingRows.map(housing => <option key={housing.id} value={housing.id}>{housing.value}</option>)}</select> : '—'}</td>
               {customColumns.map(column => <td key={column.key} className="border px-2 py-1.5"><input aria-label={column.label + ' for ' + (row.value || 'new item')} value={row.customFields?.[column.key] || ''} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, customFields: { ...(item.customFields || {}), [column.key]: event.target.value } } : item))} className="w-full rounded-md border px-2 py-1" /></td>)}
             </tr>
