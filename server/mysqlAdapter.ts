@@ -825,7 +825,7 @@ export async function replaceOrderItemSuggestions(
     if (entry?.taxPercentage !== undefined && entry?.taxPercentage !== null && parsedTaxPercentage === null) {
       throw new Error('Tax percentage must be either 5 or 18.');
     }
-    const taxPercentage = parsedTaxPercentage || 18;
+    const taxPercentage = parsedTaxPercentage ?? 18;
     const parentHousingId = String(entry?.parentHousingId || '').trim();
     const rawFields = entry?.customFields && typeof entry.customFields === 'object' ? entry.customFields as Record<string, unknown> : {};
     const customFields = Object.fromEntries(Object.entries(rawFields).slice(0, 30).map(([key, field]) => [key.slice(0, 64), String(field ?? '').slice(0, 500)]));
