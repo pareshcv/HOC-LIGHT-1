@@ -67,6 +67,9 @@ import {
   replaceOrderItemSuggestions,
   listOrderItemSuggestionColumns,
   replaceOrderItemSuggestionColumns,
+  listOrderItemSuggestionCategories,
+  addOrderItemSuggestionCategory,
+  deleteOrderItemSuggestionCategory,
   clearAllOrderItemSuggestions,
   logAdminAuditAction,
   loadOrderListWindow,
@@ -2408,6 +2411,21 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       console.error('[Admin suggestion columns] Save failed:', error?.message || error);
       return res.status(503).json({ error: 'Suggestion columns could not be saved.' });
     }
+  });
+
+  router.get('/crm/admin/order-item-suggestion-types', requireRoles('MAIN_ADMIN', 'ADMIN'), async (_req: Request, res: Response) => {
+    try { return res.json({ supplyTypes: await listOrderItemSuggestionCategories() }); }
+    catch (error: any) { return res.status(500).json({ error: error?.message || 'Could not load supply types.' }); }
+  });
+
+  router.post('/crm/admin/order-item-suggestion-types', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+    try { return res.json({ supplyTypes: await addOrderItemSuggestionCategory(req.body?.supplyType) }); }
+    catch (error: any) { return res.status(400).json({ error: error?.message || 'Could not add supply type.' }); }
+  });
+
+  router.delete('/crm/admin/order-item-suggestion-types', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+    try { return res.json({ supplyTypes: await deleteOrderItemSuggestionCategory(req.body?.supplyType) }); }
+    catch (error: any) { return res.status(400).json({ error: error?.message || 'Could not delete supply type.' }); }
   });
 
   router.get('/crm/admin/order-item-suggestions', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
