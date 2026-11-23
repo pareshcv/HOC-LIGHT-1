@@ -898,7 +898,7 @@ export async function listOrderItemSuggestionCategories(): Promise<string[]> {
 }
 
 export async function addOrderItemSuggestionCategory(value: unknown): Promise<string[]> {
-  const supplyType = String(value ?? '').normalize('NFKC').trim().replace(/\\s+/g, ' ');
+  const supplyType = String(value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ');
   const normalized = normalizeOrderSuggestionType(supplyType);
   if (!normalized || normalized === 'SKD' || supplyType.length > 64 || !isEditableOrderSuggestionCategory(normalized)) {
     throw new Error('Supply type must contain 2–64 letters or numbers.');
