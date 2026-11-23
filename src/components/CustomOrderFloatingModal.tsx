@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import type { ItemTaxPercentage } from '../utils/orderItemTax';
+import { useOrderSupplyTypes } from '../utils/useOrderSupplyTypes';
 import OrderItemSuggestionInput from './common/OrderItemSuggestionInput';
 import { shareWhatsAppUrl } from '../utils/universalShare';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
@@ -69,6 +70,7 @@ export interface OrderLineItem {
 }
 
 export const CustomOrderFloatingModal: React.FC = () => {
+  const orderSupplyTypes = useOrderSupplyTypes();
   const { 
     currentUser, 
     salesRepUser, 
@@ -343,7 +345,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
       if (row.id !== id) return row;
       if (field === 'supplyType') {
         const parsedType = tryNormalizeSupplyType(value);
-        const supplyType: SupplyType | '' = parsedType && (ORDER_SUPPLY_TYPES as readonly string[]).includes(parsedType) ? parsedType : '';
+        const supplyType: SupplyType | '' = parsedType && orderSupplyTypes.includes(parsedType) ? parsedType : '';
         // Descriptions and autocomplete entries are specific to the chosen supply type.
         return { ...row, supplyType, description: row.supplyType === supplyType ? row.description : '' };
       }
@@ -513,7 +515,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
       setErrorMessage('Please enter at least one order line with item name or specification details.');
       return false;
     }
-    if (validRows.some(row => !row.supplyType || !(ORDER_SUPPLY_TYPES as readonly string[]).includes(row.supplyType))) {
+    if (validRows.some(row => !row.supplyType || !orderSupplyTypes.includes(row.supplyType))) {
       setErrorMessage('Please choose a Supply Type for each item.');
       return false;
     }
@@ -1303,7 +1305,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                             }`}
                           >
                             <option value="">Select</option>
-                            {ORDER_SUPPLY_TYPES.map(option => (
+                            {orderSupplyTypes.map(option => (
                               <option key={option} value={option}>{option}</option>
                             ))}
                           </select>
