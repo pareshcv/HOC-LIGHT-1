@@ -436,11 +436,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
                   className="flex w-full items-center justify-between rounded-md border bg-white px-2 py-1.5 text-xs text-slate-900">
                   <span>{newSuggestionTax ? `${newSuggestionTax}%` : 'Select tax %'}</span><span aria-hidden="true">⌄</span>
                 </button>
-                {taxMenuOpen && <div role="listbox" aria-label="GST tax rates" className="absolute bottom-full left-0 z-50 mb-1 max-h-40 w-full overflow-y-auto rounded-lg border bg-white p-1 shadow-xl">
-                  {gstRates.map(rate => <button key={rate} type="button" role="option" aria-selected={newSuggestionTax === String(rate)}
-                    onMouseDown={event => event.preventDefault()} onClick={() => { setNewSuggestionTax(String(rate)); setTaxMenuOpen(false); }}
-                    className={`block w-full rounded-md px-2 py-2 text-left text-xs ${newSuggestionTax === String(rate) ? 'bg-slate-800 text-white' : 'text-slate-900 hover:bg-slate-100'}`}>{rate}%</button>)}
-                </div>}
+
               </div>
               <button
                 ref={el => { optionRefs.current[suggestions.length] = el; }}
@@ -460,6 +456,34 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
               </button>
             </div>
           )}
+        </div>,
+        document.body
+      )
+    : null;
+
+  const taxDropdownPortal = taxMenuOpen && taxDropdownPos && typeof document !== 'undefined'
+    ? createPortal(
+        <div
+          ref={taxDropdownRef}
+          role="listbox"
+          aria-label="GST tax rates"
+          data-tax-dropdown="true"
+          data-placement={taxDropdownPos.placement}
+          style={{
+            position: 'fixed',
+            zIndex: 10001,
+            left: taxDropdownPos.left + 'px',
+            width: taxDropdownPos.width + 'px',
+            maxHeight: taxDropdownPos.maxHeight + 'px',
+            ...(taxDropdownPos.placement === 'above'
+              ? { bottom: taxDropdownPos.bottom + 'px' }
+              : { top: taxDropdownPos.top + 'px' })
+          }}
+          className="overflow-y-auto overscroll-contain touch-pan-y rounded-lg border bg-white p-1 shadow-2xl"
+        >
+          {gstRates.map(rate => <button key={rate} type="button" role="option" aria-selected={newSuggestionTax === String(rate)}
+            onMouseDown={event => event.preventDefault()} onClick={() => { setNewSuggestionTax(String(rate)); setTaxMenuOpen(false); }}
+            className={'block w-full rounded-md px-2 py-2 text-left text-xs ' + (newSuggestionTax === String(rate) ? 'bg-slate-800 text-white' : 'text-slate-900 hover:bg-slate-100')}>{rate}%</button>)}
         </div>,
         document.body
       )
@@ -496,6 +520,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
         className={`order-line-control w-full px-2.5 rounded-lg border text-xs focus:outline-hidden focus:ring-1 focus:ring-amber-500 font-medium disabled:cursor-not-allowed ${inputClassName}`}
       />
       {dropdownPortal}
+      {taxDropdownPortal}
       {justAdded && <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] font-semibold text-emerald-700">Added</span>}
       {addError && <span role="alert" className="absolute left-0 top-full z-[71] mt-1 rounded bg-rose-50 px-2 py-1 text-[10px] font-semibold text-rose-700">{addError}</span>}
     </div>
