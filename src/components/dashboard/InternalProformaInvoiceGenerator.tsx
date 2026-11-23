@@ -140,7 +140,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
     }
   };
 
-  return <section className="space-y-3 rounded-xl border p-3" data-theme-surface-level="3">
+  return <section className="space-y-2 rounded-xl border p-2 sm:space-y-3 sm:p-3" data-theme-surface-level="3">
     <h4 className="text-sm font-bold">Generate PI – Editable Lines</h4>
     <div className="overflow-x-auto touch-pan-x">
       <table className="min-w-[760px] w-full text-xs text-left">
@@ -176,16 +176,16 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
         </tr>)}</tbody>
       </table>
     </div>
-    <div className="flex flex-wrap items-center gap-2 text-xs">
-      <label className="inline-flex shrink-0 items-center gap-1.5">Payment <select className="h-7 rounded border bg-white px-2 text-[11px] text-slate-900" value={paymentMode} onChange={event => setPaymentMode(event.target.value as PiPaymentMode)}><option value="cash">Cash</option><option value="bank">Bank</option><option value="split">Bank / Cash Split</option></select></label>
-      <label className="inline-flex min-w-0 flex-1 items-center gap-1.5 rounded-md border px-2 py-1">
+    <div className="flex flex-nowrap items-center gap-1.5 text-[11px] sm:flex-wrap sm:gap-2 sm:text-xs">
+      <label className="inline-flex min-w-0 shrink items-center gap-1">Payment <select className="h-7 min-w-0 rounded border bg-white px-1.5 text-[10px] text-slate-900 sm:px-2 sm:text-[11px]" value={paymentMode} onChange={event => setPaymentMode(event.target.value as PiPaymentMode)}><option value="cash">Cash</option><option value="bank">Bank</option><option value="split">Bank / Cash Split</option></select></label>
+      <label className="inline-flex min-w-0 flex-1 items-center gap-1 rounded-md border px-1.5 py-1 sm:gap-1.5 sm:px-2">
         <input aria-label="Force to Generate full value PI" type="checkbox" checked={forceGenerate} onChange={event => setForceGenerate(event.target.checked)} />
         <span className="truncate"><span className="sm:hidden">Force to Generate</span><span className="hidden sm:inline">Force to Generate (full item value + tax on PI)</span></span>
       </label>
       {paymentMode === 'split' && <label className="inline-flex items-center gap-1.5">Bank % <input className="h-7 w-20 rounded border bg-white px-2 text-[11px] text-slate-900" type="number" min="0" max="100" value={bankPercent || ''} onChange={event => setBankPercent(event.target.value === '' ? 0 : Number(event.target.value))}/></label>}
       {forceGenerate && <span className="basis-full text-[11px] text-slate-600">The PI image shows the full value. The payment split and billing record keep the original calculated amounts.</span>}
     </div>
-    <div className="grid grid-cols-6 sm:grid-cols-5 gap-1.5 text-[11px]">
+    <div className="grid grid-cols-6 gap-1 rounded-lg border p-1 sm:grid-cols-5 sm:gap-1.5 sm:p-2 text-[10px] sm:text-[11px]">
       {([
         { label: 'Delivery Charge', value: transportation, update: (value: string) => setTransportation(value === '' ? 0 : Number(value)), signed: false },
         { label: 'Round Off (+ / -)', value: roundOff, update: (value: string) => setRoundOff(sanitizeSignedMoneyDraft(value)), signed: true },
@@ -201,7 +201,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
             min={signed || label === 'Transportation Charges' ? undefined : 0}
             value={String(value || '')}
             onChange={event => update(signed ? event.target.value : event.target.value === '' ? '' : event.target.value)}
-            className="h-7 w-full rounded border px-2 py-0.5 bg-white text-slate-900"
+            className="h-7 w-full rounded border px-1.5 py-0.5 bg-white text-slate-900 sm:px-2"
           />
         </label>
       ))}
