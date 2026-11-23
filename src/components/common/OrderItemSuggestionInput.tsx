@@ -95,6 +95,58 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   const [taxDropdownPos, setTaxDropdownPos] = useState<DropdownPosition | null>(null);
   const gstRates: ItemTaxPercentage[] = [0, 5, 12, 18, 28];
 
+  const updateTaxDropdownPosition = useCallback(() => {
+    const button = taxButtonRef.current;
+    if (!button) return;
+    const rect = button.getBoundingClientRect();
+    const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+    const viewportOffsetTop = window.visualViewport?.offsetTop ?? 0;
+    const viewportBottom = viewportOffsetTop + viewportHeight;
+    const maxHeight = Math.min(180, Math.max(96, viewportHeight - 24));
+    const gap = 4;
+    const openAbove = rect.bottom + gap + maxHeight > viewportBottom && rect.top - viewportOffsetTop > maxHeight + gap;
+    const viewportWidth = window.visualViewport?.width ?? window.innerWidth;
+    const width = Math.min(Math.max(rect.width, 160), viewportWidth - 16);
+    const left = Math.max(8, Math.min(rect.left, viewportWidth - width - 8));
+    setTaxDropdownPos(openAbove
+      ? { bottom: Math.max(8, viewportHeight - (rect.top - viewportOffsetTop) + gap), left, width, maxHeight, placement: 'above' }
+      : { top: rect.bottom + gap, left, width, maxHeight: Math.max(96, Math.min(maxHeight, viewportBottom - rect.bottom - gap - 8)), placement: 'below' });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!taxMenuOpen) {
+      setTaxDropdownPos(null);
+      return;
+    }
+    updateTaxDropdownPosition();
+    const handleReposition = () => updateTaxDropdownPosition();
+    window.addEventListener('scroll', handleReposition, true);
+    window.addEventListener('resize', handleReposition);
+    window.visualViewport?.addEventListener('resize', handleReposition);
+    window.visualViewport?.addEventListener('scroll', handleReposition);
+    return () => {
+      window.removeEventListener('scroll', handleReposition, true);
+      window.removeEventListener('resize', handleReposition);
+      window.visualViewport?.removeEventListener('resize', handleReposition);
+      window.visualViewport?.removeEventListener('scroll', handleReposition);
+    };
+  }, [taxMenuOpen, updateTaxDropdownPosition]);
+
+  useEffect(() => {
+    if (!taxMenuOpen) return;
+    const closeTaxMenuOutside = (event: MouseEvent | TouchEvent) => {
+      const target = event.target as Node | null;
+      if (!target || taxButtonRef.current?.contains(target) || taxDropdownRef.current?.contains(target)) return;
+      setTaxMenuOpen(false);
+    };
+    document.addEventListener('mousedown', closeTaxMenuOutside, true);
+    document.addEventListener('touchstart', closeTaxMenuOutside, true);
+    return () => {
+      document.removeEventListener('mousedown', closeTaxMenuOutside, true);
+      document.removeEventListener('touchstart', closeTaxMenuOutside, true);
+    };
+  }, [taxMenuOpen]);
+
   const exactMatch = suggestions.some(item => normalizeText(item.value) === normalizeText(query));
   const canShowAdd = Boolean(resolvedType) && !exactMatch && !justAdded;
   const showList = focused && !disabled && query.length >= 2 && (suggestions.length > 0 || canShowAdd);
@@ -378,7 +430,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
             <div className="mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 border-t px-2.5 py-2">
               <div className="relative min-w-0 text-[10px] font-semibold">
                 <span className="mb-1 block">Tax Percentage</span>
-                <button type="button" aria-label="Choose GST tax rate for new suggestion" aria-expanded={taxMenuOpen}
+                <button ref={taxButtonRef} type="button" aria-label="Choose GST tax rate for new suggestion" aria-expanded={taxMenuOpen}
                   onMouseDown={event => event.stopPropagation()}
                   onClick={() => setTaxMenuOpen(open => !open)}
                   className="flex w-full items-center justify-between rounded-md border bg-white px-2 py-1.5 text-xs text-slate-900">
