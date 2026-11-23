@@ -744,8 +744,8 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
           >
             <X className="h-5 w-5 stroke-[3]" />
           </button>
-          {/* Top Bar: Title, Badge, Counter, Zoom Controls, Close */}
-          <div className="viewer-toolbar bg-gradient-to-b from-black/90 via-black/60 to-transparent px-3 sm:px-6 pr-16 py-3 border-b border-white/10 flex items-center justify-between gap-3 shrink-0 shadow-xl z-20">
+          {/* Viewer heading and zoom controls */}
+          <div className="viewer-toolbar bg-gradient-to-b from-black/90 via-black/60 to-transparent pl-3 sm:pl-6 pr-16 py-3 border-b border-white/10 flex items-center justify-between gap-3 shrink-0 shadow-xl z-20">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="p-2 bg-amber-500/20 text-amber-400 rounded-xl border border-amber-500/30 shrink-0">
                 {isPdf ? <FileText className="w-5 h-5" /> : <ImageIcon className="w-5 h-5" />}
@@ -766,7 +766,6 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                     </span>
                   )}
                 </div>
-              
               </div>
             </div>
 
