@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Download, RefreshCw, Upload, Save, ListFilter, Plus, Trash2 } from 'lucide-react';
-import { ORDER_SUPPLY_TYPES, OrderSupplyType, tryNormalizeSupplyType } from '../../utils/universalOrderItemUtils';
+import { ORDER_SUPPLY_TYPES, tryNormalizeSupplyType } from '../../utils/universalOrderItemUtils';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../../utils/orderItemTax';
 import { refreshOrderSupplyTypes } from '../../utils/useOrderSupplyTypes';
 
@@ -276,7 +276,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
             const response = await fetch('/api/crm/admin/order-item-suggestion-types', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ supplyType }) });
             const data = await response.json();
             if (!response.ok || !Array.isArray(data.supplyTypes)) throw new Error(data.error || 'Could not add supply type.');
-            setSupplyTypes(data.supplyTypes); setSelectedCategory(data.supplyTypes[data.supplyTypes.length - 1] || supplyType); setManagedRows([]); setLoadedCategory(null); setMessage('Supply type added.'); setIsError(false);
+            setSupplyTypes(data.supplyTypes); setSelectedCategory(data.supplyTypes.find((type: string) => type.toLowerCase() === supplyType.toLowerCase()) || data.supplyTypes[data.supplyTypes.length - 1] || supplyType); setManagedRows([]); setLoadedCategory(null); setMessage('Supply type added.'); setIsError(false);
             await refreshOrderSupplyTypes();
           } catch (error: any) { setMessage(error?.message || 'Could not add supply type.'); setIsError(true); }
           finally { setBusyAction(''); }
