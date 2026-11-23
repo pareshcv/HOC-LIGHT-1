@@ -431,9 +431,9 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
                     </div>
                     <div className="space-y-1">
                       <label className="text-xs text-gray-600 font-medium">Tax %</label>
-                      <select value={item.taxPercentage ?? ''} disabled={item.isRejected} onChange={event => handleUpdateItem(idx, 'taxPercentage', event.target.value ? Number(event.target.value) : undefined)} className="w-full rounded-xl border px-3 py-2 text-xs" aria-label={`Tax percentage for inquiry line ${idx + 1}`}>
-                        <option value="">Select tax %</option><option value="5">5%</option><option value="18">18%</option>
-                      </select>
+                      <div aria-label={"Tax percentage for inquiry line " + (idx + 1)} className={"flex min-h-9 items-center rounded-xl border px-3 text-xs " + (item.isRejected ? "opacity-50" : "")}>
+                        <strong>{item.taxPercentage ? item.taxPercentage + "%" : "—"}</strong><span className="ml-1 text-gray-500">from suggestion</span>
+                      </div>
                     </div>
                     <div className="space-y-1">
                       <label className="text-xs text-gray-600 font-medium">Quantity</label>
