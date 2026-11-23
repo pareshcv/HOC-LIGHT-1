@@ -7698,7 +7698,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
   router.post('/orders/:id/pi', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { piFileUrl, accountingMessage, changeReason, createdBy } = req.body;
+    const { piFileUrl, accountingMessage, changeReason, createdBy, paymentBreakdown } = req.body;
 
     if (!piFileUrl) {
       return res.status(400).json({ error: 'PI File is required.' });
@@ -7742,6 +7742,17 @@ const oldName = order.responsibleMemberName || 'unassigned';
       changeReason
     };
 
+    const cleanBreakdown = paymentBreakdown && typeof paymentBreakdown === 'object' ? {
+      paymentMode: String(paymentBreakdown.paymentMode || ''),
+      ...Object.fromEntries(['bankPercent', 'bankAmount', 'cashAmount', 'totalAmount', 'billingComparableTotal', 'transportationAmount', 'cashRoundOff']
+        .filter(key => Number.isFinite(Number(paymentBreakdown[key])))
+        .map(key => [key, Number(paymentBreakdown[key])]))
+    } : undefined;
+    if (cleanBreakdown && Number.isFinite(Number(cleanBreakdown.billingComparableTotal))) {
+      (order as any).piPaymentBreakdown = cleanBreakdown;
+      (newRevision as any).paymentBreakdown = cleanBreakdown;
+    }
+
     order.piRevisions.push(newRevision);
     appendWorkflowInstruction(order, accountingMessage, 'ORDER_PI', 'Order PI instructions', newRevision.createdBy, 'ACCOUNTING');
     appendWorkflowInstruction(order, changeReason, 'ORDER_PI_REVISION', 'Order PI revision reason', newRevision.createdBy, 'ACCOUNTING');
@@ -7755,7 +7766,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       recipientId: order.salesRepId,
       recipientRole: 'SALES_REPRESENTATIVE',
       title: `PI Revision #${newRevision.revisionNumber} Ready for Verification`,
-      message: `Accounting prepared PI for Order #${order.masterOrderId || order.id}. Please verify amount, quantity and message.`,
+      message: `Accounting prepared PI for Order #${order.masterOrderId || order.id}. Please verify amount, quantity and message.${cleanBreakdown ? ` Bank Amount: ₹${Number(cleanBreakdown.bankAmount || 0).toFixed(2)}; Cash Amount: ₹${Number(cleanBreakdown.cashAmount || 0).toFixed(2)}.` : ''}`,
       type: 'pi',
       masterOrderId: order.masterOrderId || order.id,
       read: false,
@@ -11195,6 +11206,27 @@ const oldName = order.responsibleMemberName || 'unassigned';
     order.totalAmount = cleanAmount;
     order.invoicePdfUrl = invoicePdfUrl || undefined;
     order.billingStatus = 'BILLING_COMPLETED';
+    const piBreakdown = (order as any).piPaymentBreakdown;
+    let billingReconciliation: any;
+    if (piBreakdown && Number.isFinite(Number(piBreakdown.billingComparableTotal))) {
+      const expected = Math.round(Number(piBreakdown.billingComparableTotal) * 100) / 100;
+      const difference = Math.round((cleanAmount - expected) * 100) / 100;
+      billingReconciliation = { expectedPiAmount: expected, finalInvoiceAmount: cleanAmount, difference, matched: Math.abs(difference) < 0.01, checkedAt: new Date().toISOString(), invoiceNumber: invoiceNumber.trim() };
+      (order as any).billingReconciliation = billingReconciliation;
+      if (!Array.isArray((order as any).billingReconciliationHistory)) (order as any).billingReconciliationHistory = [];
+      (order as any).billingReconciliationHistory.push(billingReconciliation);
+      if (!billingReconciliation.matched) {
+        if (!Array.isArray(db.notifications)) db.notifications = [];
+        for (const recipientRole of ['ACCOUNTING', 'MAIN_ADMIN']) {
+          db.notifications.unshift({
+            id: `billing-mismatch-${Date.now()}-${recipientRole}`, recipientRole,
+            title: 'PI and Final Billing Amount Mismatch',
+            message: `Order #${order.masterOrderId || order.id}: PI/order value ₹${expected.toFixed(2)} (old outstanding excluded; transportation included) differs from final bill ₹${cleanAmount.toFixed(2)} by ₹${difference.toFixed(2)}.`,
+            type: 'billing', masterOrderId: order.masterOrderId || order.id, read: false, createdAt: new Date().toISOString()
+          } as any);
+        }
+      }
+    }
     (order as any).billingReviewRequired = false;
     (order as any).billingReviewRequiredAt = undefined;
     (order as any).billingReviewReason = undefined;
@@ -11223,6 +11255,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       invoiceNumber: order.invoiceNumber,
       invoiceAmount: order.invoiceAmount,
       invoicePdfUrl: order.invoicePdfUrl,
+      billingReconciliation,
       deliveryParts: order.deliveryParts,
       order
     });
@@ -11270,6 +11303,27 @@ const oldName = order.responsibleMemberName || 'unassigned';
       order.billingNotes = billingNotes;
     }
     order.billingStatus = 'BILLING_COMPLETED';
+    const piBreakdown = (order as any).piPaymentBreakdown;
+    let billingReconciliation: any;
+    if (piBreakdown && Number.isFinite(Number(piBreakdown.billingComparableTotal))) {
+      const expected = Math.round(Number(piBreakdown.billingComparableTotal) * 100) / 100;
+      const difference = Math.round((cleanAmount - expected) * 100) / 100;
+      billingReconciliation = { expectedPiAmount: expected, finalInvoiceAmount: cleanAmount, difference, matched: Math.abs(difference) < 0.01, checkedAt: new Date().toISOString(), invoiceNumber: invoiceNumber.trim() };
+      (order as any).billingReconciliation = billingReconciliation;
+      if (!Array.isArray((order as any).billingReconciliationHistory)) (order as any).billingReconciliationHistory = [];
+      (order as any).billingReconciliationHistory.push(billingReconciliation);
+      if (!billingReconciliation.matched) {
+        if (!Array.isArray(db.notifications)) db.notifications = [];
+        for (const recipientRole of ['ACCOUNTING', 'MAIN_ADMIN']) {
+          db.notifications.unshift({
+            id: `billing-mismatch-${Date.now()}-${recipientRole}`, recipientRole,
+            title: 'PI and Final Billing Amount Mismatch',
+            message: `Order #${order.masterOrderId || order.id}: PI/order value ₹${expected.toFixed(2)} (old outstanding excluded; transportation included) differs from final bill ₹${cleanAmount.toFixed(2)} by ₹${difference.toFixed(2)}.`,
+            type: 'billing', masterOrderId: order.masterOrderId || order.id, read: false, createdAt: new Date().toISOString()
+          } as any);
+        }
+      }
+    }
     (order as any).billingReviewRequired = false;
     (order as any).billingReviewRequiredAt = undefined;
     (order as any).billingReviewReason = undefined;

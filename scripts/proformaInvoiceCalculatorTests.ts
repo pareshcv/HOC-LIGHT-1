@@ -1,5 +1,12 @@
 import assert from 'node:assert/strict';
 import { calculatePi, type PiLineInput } from '../src/utils/proformaInvoiceCalculator';
+import { searchSuggestionCandidates } from '../server/orderItemSuggestionUtils';
+
+assert.deepEqual(
+  searchSuggestionCandidates(['COB BOX', 'DOB BOX', '12W COB BOX'], '12W COB BOX', 5)[0],
+  '12W COB BOX',
+);
+assert.ok(searchSuggestionCandidates(['COB BOX', 'DOB BOX', 'LED PANEL BOX'], 'BOX COB 12W', 5).includes('COB BOX'));
 
 const mixedLines: PiLineInput[] = [
   { id: '1', description: 'Box', quantity: 500, unitRate: 10, gstRate: 5, taxMode: 'exclusive' },
@@ -18,6 +25,8 @@ assert.equal(split.lines[0].bankInvoiceAmount, 2_625);
 assert.equal(split.bankPayableTotal, 14_779);
 assert.equal(split.cashPayableTotal, 12_800);
 assert.equal(split.grandTotal, 27_579);
+assert.equal(split.lines[1].bankBaseAmount, 1_500);
+assert.equal(split.billingComparableTotal, 27_579);
 
 const inclusiveSplit = calculatePi(
   [{ id: 'incl', description: 'Inclusive item', quantity: 100, unitRate: 10, gstRate: 18, taxMode: 'inclusive' }],
@@ -53,6 +62,15 @@ const adjustments = calculatePi(
 assert.equal(adjustments.bankPayableTotal, 71.75);
 assert.equal(adjustments.cashPayableTotal, 70.75);
 assert.equal(adjustments.grandTotal, 142.5);
+assert.equal(adjustments.billingComparableTotal, 111.25);
+const cashRounded = calculatePi(
+  [{ id: 'cash', description: 'Cash item', quantity: 1, unitRate: 10.25, gstRate: 18, taxMode: 'exclusive' }],
+  'split',
+  40,
+  { oldBankAmount: 100, oldCashAmount: 50, cashRoundOff: -0.25 },
+);
+assert.equal(cashRounded.cashPayableTotal, 5.9);
+assert.equal(cashRounded.billingComparableTotal, 10.74);
 
 assert.throws(() => calculatePi(mixedLines, 'split', 101), /Bank percentage/);
 assert.throws(() => calculatePi(mixedLines, 'unknown' as never, 50), /Unsupported payment mode/);

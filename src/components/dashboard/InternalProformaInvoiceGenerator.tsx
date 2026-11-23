@@ -16,8 +16,10 @@ type Props = {
   referenceId: string;
   party: string;
   mobile?: string;
+  customerState?: string;
+  customerCity?: string;
   items: any[];
-  onGenerated: (image: string, filename: string) => void;
+  onGenerated: (image: string, filename: string, paymentBreakdown?: Record<string, number | string>) => void;
 };
 
 const asMoney = (n: number) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -32,7 +34,11 @@ const initialLines = (items: any[]): PiLineInput[] => items
     taxMode: item.taxMode === 'inclusive' ? 'inclusive' : 'exclusive',
   }));
 
-export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId, party, mobile, items, onGenerated }) => {
+const GUJARAT_CITY_NAMES = ['Ahmedabad','Surat','Vadodara','Baroda','Rajkot','Bhavnagar','Jamnagar','Junagadh','Gandhinagar','Anand','Bharuch','Navsari','Valsad','Morbi','Mehsana','Surendranagar','Porbandar','Amreli','Nadiad','Vapi','Dahod','Godhra','Palanpur','Veraval','Gondal','Botad','Patan','Bardoli','Jetpur'];
+const isGujaratParty = (state: string, city: string) =>
+  /\bgujarat\b/i.test(state) || GUJARAT_CITY_NAMES.some(name => new RegExp(`\\b${name}\\b`, 'i').test(city));
+
+export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId, party, mobile, customerState = '', customerCity = '', items, onGenerated }) => {
   const [lines, setLines] = useState<PiLineInput[]>(() => initialLines(items));
   const [paymentMode, setPaymentMode] = useState<PiPaymentMode>('bank');
   const [bankPercent, setBankPercent] = useState(50);
@@ -40,6 +46,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
   const [roundOff, setRoundOff] = useState(0);
   const [oldBankAmount, setOldBankAmount] = useState(0);
   const [oldCashAmount, setOldCashAmount] = useState(0);
+  const [cashRoundOff, setCashRoundOff] = useState(0);
   const [bankDetails, setBankDetails] = useState<BankDetails | null>(null);
   const [error, setError] = useState('');
   const [working, setWorking] = useState(false);
@@ -57,11 +64,11 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
 
   const totals = useMemo(() => {
     try {
-      return calculatePi(lines, paymentMode, bankPercent, { transportation, roundOff, oldBankAmount, oldCashAmount });
+      return calculatePi(lines, paymentMode, bankPercent, { transportation, roundOff, oldBankAmount, oldCashAmount, cashRoundOff });
     } catch {
       return null;
     }
-  }, [lines, paymentMode, bankPercent, transportation, roundOff, oldBankAmount, oldCashAmount]);
+  }, [lines, paymentMode, bankPercent, transportation, roundOff, oldBankAmount, oldCashAmount, cashRoundOff]);
 
   const updateLine = (index: number, patch: Partial<PiLineInput>) =>
     setLines(current => current.map((line, i) => i === index ? { ...line, ...patch } : line));
@@ -96,7 +103,13 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
       if (!uploadResponse.ok || !uploadData.url) {
         throw new Error(uploadData.error || 'PI image upload failed.');
       }
-      onGenerated(uploadData.url, filename);
+      onGenerated(uploadData.url, filename, {
+        paymentMode, bankPercent: paymentMode === 'bank' ? 100 : paymentMode === 'cash' ? 0 : bankPercent,
+        bankAmount: totals.bankPayableTotal, cashAmount: totals.cashPayableTotal,
+        totalAmount: totals.grandTotal, billingComparableTotal: totals.billingComparableTotal,
+        transportationAmount: totals.transportationBase + totals.transportationTax,
+        cashRoundOff: totals.cashRoundOff
+      });
       const anchor = document.createElement('a');
       anchor.href = image;
       anchor.download = filename;
@@ -153,7 +166,8 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
         ['Transportation Charges', transportation, setTransportation],
         ['Round Off (+ / -)', roundOff, setRoundOff],
         ['Add Old Bank Amount', oldBankAmount, setOldBankAmount],
-        ['Add Old Cash Amount', oldCashAmount, setOldCashAmount]
+        ['Add Old Cash Amount', oldCashAmount, setOldCashAmount],
+        ['Cash Round Off (+ / -)', cashRoundOff, setCashRoundOff]
       ] as const).map(([label, value, setter]) => (
         <label key={label} className="flex flex-col gap-1">{label}
           <input type="number" step="0.01" min={label.startsWith('Round') ? undefined : 0}
@@ -177,12 +191,17 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
             <td className="border border-black p-2 break-words">{line.description}</td>
             <td className="border border-black p-2">{line.quantity}</td>
             <td className="border border-black p-2">{asMoney(line.bankUnitRate)}</td>
-            <td className="border border-black p-2">{line.gstRate}% {line.taxMode === 'inclusive' ? 'Included' : 'Extra'}</td>
-            <td className="border border-black p-2">{asMoney(line.bankInvoiceAmount)}</td>
+            <td className="border border-black p-2">{line.gstRate}%</td>
+            <td className="border border-black p-2">{asMoney(line.bankBaseAmount)}</td>
           </tr>)}</tbody>
         </table>
         <div className="mt-4 flex justify-end">
-          <div className="min-w-64 border-t border-black pt-2 text-right">
+          <div className="min-w-64 border-t border-black pt-2 text-right space-y-1">
+            {(totals?.transportationBase || 0) > 0 && <div>Transportation: {asMoney(totals?.transportationBase || 0)}</div>}
+            <div>Taxable Amount: {asMoney((totals?.bankBaseTotal || 0) + (paymentMode === 'cash' ? 0 : (totals?.transportationBase || 0)))}</div>
+            {paymentMode !== 'cash' && <div>{isGujaratParty(customerState, customerCity) ? 'CGST' : 'IGST'}: {asMoney(isGujaratParty(customerState, customerCity) ? (totals?.gstTotal || 0) / 2 : totals?.gstTotal || 0)}</div>}
+            {paymentMode !== 'cash' && isGujaratParty(customerState, customerCity) && <div>SGST: {asMoney((totals?.gstTotal || 0) / 2)}</div>}
+            {(totals?.roundOff || 0) !== 0 && <div>Round Off: {asMoney(totals?.roundOff || 0)}</div>}
             <strong>Total Amount: {asMoney(totals?.bankPayableTotal || 0)}</strong>
           </div>
         </div>
@@ -201,7 +220,11 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
         )}
       </div>
     </div>
-    {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
+    {totals && <div className="grid grid-cols-2 gap-2 rounded-lg border p-2 text-xs font-semibold" aria-label="Internal bank and cash calculation">
+      <span>Bank Amount: {asMoney(totals.bankPayableTotal)}</span><span>Cash Amount: {asMoney(totals.cashPayableTotal)}</span>
+      <span>PI and order value for billing check: {asMoney(totals.billingComparableTotal)}</span>
+    </div>}
+    {error && <p role="alert" className="text-xs text-red-600">{error}</p>
     <button type="button" disabled={working} onClick={() => void saveImage()} className="rounded-lg bg-amber-600 px-4 py-2 text-white font-bold disabled:opacity-50">{working ? 'Generating…' : 'Generate PI Image & Attach'}</button>
   </section>;
 };

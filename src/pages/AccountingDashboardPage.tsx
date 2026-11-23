@@ -258,6 +258,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [selectedOrderForPi, setSelectedOrderForPi] = useState<OrderRecord | null>(null);
   const [piFileUrl, setPiFileUrl] = useState('');
   const [piFileName, setPiFileName] = useState('');
+  const [piPaymentBreakdown, setPiPaymentBreakdown] = useState<Record<string, number | string> | null>(null);
   const [accountingMessage, setAccountingMessage] = useState('');
   const [piChangeReason, setPiChangeReason] = useState('');
   const [piSubmitting, setPiSubmitting] = useState(false);
@@ -1067,7 +1068,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           piFileUrl: piFileUrl.trim(),
           accountingMessage: accountingMessage.trim(),
           changeReason: piChangeReason.trim() || undefined,
-          createdBy: memberUser?.name || 'Mehul Mehta (Accounts Manager)'
+          createdBy: memberUser?.name || 'Mehul Mehta (Accounts Manager)',
+          paymentBreakdown: piPaymentBreakdown || undefined
         })
       });
 
@@ -2541,8 +2543,10 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   referenceId={selectedOrderForPi.masterOrderId || selectedOrderForPi.id}
                   party={selectedOrderForPi.customerShopName || selectedOrderForPi.shopName || selectedOrderForPi.customerName || ''}
                   mobile={selectedOrderForPi.customerMobile}
+                  customerState={String((selectedOrderForPi as any).customerState || (selectedOrderForPi as any).state || (selectedOrderForPi as any).customerAddress || '')}
+                  customerCity={String(selectedOrderForPi.customerCity || selectedOrderForPi.city || '')}
                   items={selectedOrderForPi.items || []}
-                  onGenerated={(image, filename) => { setPiFileUrl(image); setPiFileName(filename); }}
+                  onGenerated={(image, filename, breakdown) => { setPiFileUrl(image); setPiFileName(filename); setPiPaymentBreakdown(breakdown || null); }}
                 />
                 <RichWhatsAppPasteBox
                   label="Upload Order Proforma Invoice (PDF / Scan / Excel Paste)"

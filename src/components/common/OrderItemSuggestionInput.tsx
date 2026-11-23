@@ -42,6 +42,7 @@ const normalizeType = (value?: string | null): SuggestionType | null =>
 
 const normalizeText = (value: string) =>
   value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('en');
+const suggestionResponseCache = new Map<string, Suggestion[]>();
 
 const OrderItemSuggestionInput: React.FC<Props> = ({
   supplyType,
@@ -184,19 +185,24 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
     const timer = window.setTimeout(async () => {
       try {
         const results = await Promise.all(typesToSearch.map(async type => {
+          const cacheKey = `${type}|${normalizeText(query)}`;
+          const cached = suggestionResponseCache.get(cacheKey);
+          if (cached) return cached;
           const params = new URLSearchParams({ supplyType: type, q: query });
           const response = await fetch(`/api/crm/order-item-suggestions?${params}`, { signal: controller.signal });
           if (!response.ok) return [] as Suggestion[];
           const data = await response.json();
-          return Array.isArray(data.suggestions)
+          const found = Array.isArray(data.suggestions)
             ? data.suggestions.map((item: unknown) => ({ value: String(item), supplyType: type }))
             : [];
+          suggestionResponseCache.set(cacheKey, found);
+          return found;
         }));
         if (!controller.signal.aborted) setSuggestions(results.flat());
       } catch (error: any) {
         if (error?.name !== 'AbortError') setSuggestions([]);
       }
-    }, 150);
+    }, 90);
 
     return () => {
       window.clearTimeout(timer);

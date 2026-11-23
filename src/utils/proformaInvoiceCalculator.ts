@@ -44,6 +44,8 @@ export interface PiCalculation {
   roundOff: number;
   oldBankAmount: number;
   oldCashAmount: number;
+  cashRoundOff: number;
+  billingComparableTotal: number;
   grandTotal: number;
 }
 
@@ -52,6 +54,7 @@ export interface PiAdjustments {
   roundOff?: number;
   oldBankAmount?: number;
   oldCashAmount?: number;
+  cashRoundOff?: number;
 }
 
 const roundPaise = (amount: number) => Math.round((amount + Number.EPSILON) * 100) / 100;
@@ -134,11 +137,12 @@ export function calculatePi(
   const roundOff = roundPaise(adjustments.roundOff ?? 0);
   const oldBankAmount = roundPaise(adjustments.oldBankAmount ?? 0);
   const oldCashAmount = roundPaise(adjustments.oldCashAmount ?? 0);
+  const cashRoundOff = roundPaise(adjustments.cashRoundOff ?? 0);
 
   for (const [key, value] of Object.entries({ transportationBase, oldBankAmount, oldCashAmount })) {
     requireMoney(value, key);
   }
-  if (!Number.isFinite(roundOff)) throw new Error('Invalid round off');
+  if (!Number.isFinite(roundOff) || !Number.isFinite(cashRoundOff)) throw new Error('Invalid round off');
 
   // This is a bank-side commercial estimate, not a tax classification by
   // payment method. Cash-side amounts remain separate and are never put on PI.
@@ -151,10 +155,13 @@ export function calculatePi(
       + (paymentMode === 'cash' ? 0 : roundOff),
   );
   const cashPayableTotal = roundPaise(
-    cashBaseTotal + oldCashAmount
+    cashBaseTotal + oldCashAmount + cashRoundOff
       + (paymentMode === 'cash' ? transportationBase + roundOff : 0),
   );
   const payableTotal = roundPaise(bankPayableTotal + cashPayableTotal);
+  const billingComparableTotal = roundPaise(
+    bankPayableTotal - oldBankAmount + cashPayableTotal - oldCashAmount,
+  );
 
   return {
     lines: computed,
@@ -170,6 +177,8 @@ export function calculatePi(
     roundOff,
     oldBankAmount,
     oldCashAmount,
+    cashRoundOff,
+    billingComparableTotal,
     grandTotal: roundPaise(bankPayableTotal + cashPayableTotal),
   };
 }

@@ -649,9 +649,36 @@ export function searchSuggestionCandidates(
     a.value.localeCompare(b.value, 'en', { numeric: true })
   );
 
-  if (scored.length > 0) return scored.slice(0, limit).map(entry => entry.value);
-
-  // No candidate passed token-level fuzzy matching. The UI can then offer
-  // Add to suggestions instead of showing unrelated catalog rows.
-  return [];
+  const ranked: Array<{ value: string; score: number; coverage: number; strict: boolean }> =
+    scored.map(entry => ({ ...entry, strict: true }));
+  if (ranked.length < limit) {
+    // Fill remaining slots with close category matches when strict model or
+    // wattage anchors rejected candidates. Query tokens may appear in any order.
+    const strictValues = new Set(ranked.map(entry => normalizeOrderSuggestionValue(entry.value)));
+    for (const candidateValue of candidates) {
+      const value = String(candidateValue || '').trim();
+      if (!value || strictValues.has(normalizeOrderSuggestionValue(value))) continue;
+      const compactCandidate = normalizeOrderSuggestionValue(value).replace(/[^a-z0-9]+/g, '');
+      const hasLooseSignal = queryTokens.some(token => {
+        const compactToken = canonicalSuggestionToken(token);
+        return compactToken.length >= 3 && compactCandidate.includes(compactToken);
+      });
+      if (!hasLooseSignal) continue;
+      const words = candidateTokens(value);
+      const assignment = bestDistinctTokenAssignment(queryTokens, words);
+      const compact = compactUnorderedMatch(processedQuery, words);
+      const coverage = Math.max(
+        assignment.matched / Math.max(1, queryTokens.length),
+        compact.matched / Math.max(1, words.filter(word => canonicalSuggestionToken(word).length >= 2).length)
+      );
+      if (coverage < 0.34 || (assignment.matched === 0 && compact.matched === 0)) continue;
+      ranked.push({
+        value, coverage, strict: false,
+        score: assignment.score + compact.score + assignment.exact * 24 - compact.remaining * 10 - 42
+      });
+    }
+  }
+  ranked.sort((a, b) => Number(b.strict) - Number(a.strict) || b.score - a.score || b.coverage - a.coverage
+    || a.value.length - b.value.length || a.value.localeCompare(b.value, 'en', { numeric: true }));
+  return ranked.slice(0, limit).map(entry => entry.value);
 }
