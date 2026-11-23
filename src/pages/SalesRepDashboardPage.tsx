@@ -685,7 +685,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
             id: String(orderToSave.id),
             referenceId: String(orderToSave.masterOrderId || orderToSave.id),
             party: orderToSave.customerShopName || orderToSave.customerName || '',
-            mobile: orderToSave.customerMobile || orderToSave.customerPhone,
+            mobile: orderToSave.customerMobile,
             customerCity: orderToSave.customerCity || orderToSave.city || '',
             items: sanitizedItems
           });
