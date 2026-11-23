@@ -197,18 +197,17 @@ export function calculatePiForDocument(
   forceFullValue = false,
 ): PiCalculation {
   if (forceFullValue && paymentMode === 'cash') {
-    const cashTransport = roundPaise(adjustments.transportation ?? 0);
-    const fullItems = calculatePi(lines, 'bank', 100, { ...adjustments, transportation: 0 });
-    const documentAmount = roundPaise(fullItems.bankPayableTotal + cashTransport);
+    // The forced document represents the full taxable PI, including the
+    // delivery charge and its 18% tax. The saved cash/payment record remains
+    // based on the selected cash calculation.
+    const fullDocument = calculatePi(lines, 'bank', 100, adjustments);
+    const cashRecord = calculatePi(lines, 'cash', 0, adjustments);
     return {
-      ...fullItems,
-      transportationBase: cashTransport,
-      transportationTax: 0,
-      bankPayableTotal: documentAmount,
+      ...fullDocument,
       cashPayableTotal: 0,
-      payableTotal: documentAmount,
-      billingComparableTotal: documentAmount,
-      grandTotal: documentAmount,
+      payableTotal: fullDocument.bankPayableTotal,
+      billingComparableTotal: cashRecord.billingComparableTotal,
+      grandTotal: fullDocument.bankPayableTotal,
     };
   }
   if (forceFullValue && paymentMode === 'split') {
