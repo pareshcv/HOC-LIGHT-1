@@ -70,6 +70,7 @@ import {
   listOrderItemSuggestionCategories,
   addOrderItemSuggestionCategory,
   deleteOrderItemSuggestionCategory,
+  resolveOrderItemSuggestionType,
   clearAllOrderItemSuggestions,
   logAdminAuditAction,
   loadOrderListWindow,
@@ -2429,8 +2430,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
   });
 
   router.get('/crm/admin/order-item-suggestions', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
-    const supplyType = normalizeOrderSuggestionType(req.query.supplyType);
-    if (!supplyType || !isEditableOrderSuggestionCategory(supplyType)) {
+    const supplyType = await resolveOrderItemSuggestionType(req.query.supplyType);
+    if (!supplyType || supplyType === 'SKD') {
       return res.status(400).json({ error: `Choose a valid supply type (${ORDER_SUGGESTION_CATEGORIES.join(', ')}).` });
     }
     try {
@@ -2443,8 +2444,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
   });
 
   router.put('/crm/admin/order-item-suggestions', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
-    const supplyType = normalizeOrderSuggestionType(req.body?.supplyType);
-    if (!supplyType || !isEditableOrderSuggestionCategory(supplyType)) {
+    const supplyType = await resolveOrderItemSuggestionType(req.body?.supplyType);
+    if (!supplyType || supplyType === 'SKD') {
       return res.status(400).json({ error: `Choose a valid supply type (${ORDER_SUGGESTION_CATEGORIES.join(', ')}).` });
     }
     if (!Array.isArray(req.body?.items) || req.body.items.length > 10000) {
@@ -2507,7 +2508,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
 
   // Shared, supply-type-specific autocomplete for custom order line descriptions.
   router.get('/crm/order-item-suggestions', requireRoles(...suggestionRoles), async (req: Request, res: Response) => {
-    const supplyType = normalizeOrderSuggestionType(req.query.supplyType);
+    const supplyType = await resolveOrderItemSuggestionType(req.query.supplyType);
     const query = String(req.query.q || '').trim();
     if (!supplyType) return res.status(400).json({ error: 'Choose a valid supply type.' });
     if (query.length < 2) return res.json({ suggestions: [] });
@@ -2525,11 +2526,11 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       ? req.body.items.slice(0, 50)
       : [{ supplyType: req.body?.supplyType, value: req.body?.value, taxPercentage: req.body?.taxPercentage }];
     const source = req.body?.source === 'order' ? 'order' : 'manual';
-    const items = rawEntries.map((item: any) => ({
-      supplyType: normalizeOrderSuggestionType(item?.supplyType),
+    const items = await Promise.all(rawEntries.map(async (item: any) => ({
+      supplyType: await resolveOrderItemSuggestionType(item?.supplyType),
       value: String(item?.value ?? '').trim(),
       taxPercentage: item?.taxPercentage
-    }));
+    })));
     if (items.some((item: any) => !item.supplyType || item.value.length > 255 || (source === 'manual' && ![0, 5, 12, 18, 28].includes(Number(item.taxPercentage))))) {
       return res.status(400).json({ error: 'Each suggestion needs a valid supply type and must be 255 characters or fewer.' });
     }
