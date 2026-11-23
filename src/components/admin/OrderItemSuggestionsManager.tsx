@@ -1,10 +1,11 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Download, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { ORDER_SUPPLY_TYPES, OrderSupplyType, tryNormalizeSupplyType } from '../../utils/universalOrderItemUtils';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage } from '../../utils/orderItemTax';
 
 type SuggestionType = OrderSupplyType;
 type ImportRow = { id?: string; supplyType: SuggestionType; value: string; taxPercentage: 5 | 18 };
+type ManagedRow = { id?: string; supplyType: SuggestionType; value: string; taxPercentage: 5 | 18 };
 
 const FILE_SLUG_BY_CATEGORY: Record<SuggestionType, string> = {
   Housing: 'housing',
@@ -69,7 +70,50 @@ export const OrderItemSuggestionsManager: React.FC = () => {
   const [busyAction, setBusyAction] = useState('');
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(false);
+  const [managedRows, setManagedRows] = useState<ManagedRow[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    setBusyAction('load');
+    fetch(`/api/crm/admin/order-item-suggestions?supplyType=${encodeURIComponent(selectedCategory)}`)
+      .then(async response => {
+        const data = await response.json();
+        if (!response.ok || !Array.isArray(data.suggestions)) throw new Error(data.error || 'Could not load suggestions.');
+        if (active) setManagedRows(data.suggestions.map((item: any) => ({
+          id: String(item.id),
+          supplyType: selectedCategory,
+          value: String(item.value || ''),
+          taxPercentage: item.taxPercentage === 5 ? 5 : 18
+        })));
+      })
+      .catch((error: any) => {
+        if (active) { setMessage(error?.message || 'Could not load suggestions.'); setIsError(true); }
+      })
+      .finally(() => { if (active) setBusyAction(''); });
+    return () => { active = false; };
+  }, [selectedCategory]);
+
+  const saveManagedRows = async () => {
+    setBusyAction('save-rows'); setMessage(''); setIsError(false);
+    try {
+      const response = await fetch('/api/crm/admin/order-item-suggestions', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ supplyType: selectedCategory, items: managedRows.map(row => ({
+          ...(row.id ? { id: row.id } : {}), value: row.value, taxPercentage: row.taxPercentage
+        })) })
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Could not save suggestions.');
+      setMessage(`Database updated. ${data.total} ${selectedCategory} suggestions saved.`);
+      const refresh = await fetch(`/api/crm/admin/order-item-suggestions?supplyType=${encodeURIComponent(selectedCategory)}`);
+      const refreshed = await refresh.json();
+      if (refresh.ok && Array.isArray(refreshed.suggestions)) setManagedRows(refreshed.suggestions.map((item: any) => ({
+        id: String(item.id), supplyType: selectedCategory, value: String(item.value || ''), taxPercentage: item.taxPercentage === 5 ? 5 : 18
+      })));
+    } catch (error: any) { setMessage(error?.message || 'Could not save suggestions.'); setIsError(true); }
+    finally { setBusyAction(''); }
+  };
 
   const downloadCsv = async (supplyType: SuggestionType) => {
     setBusyAction(`download-${supplyType}`);
@@ -185,7 +229,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
         }
         if (value.length < 2 || value.length > 255) issues.push(`Row ${rowNumber}: suggestion text must be 2–255 characters.`);
         const key = normalized(value);
-        const taxPercentage = rawTaxPercentage === undefined ? getDefaultItemTaxPercentage(value) : parseItemTaxPercentage(rawTaxPercentage);
+        const taxPercentage = rawTaxPercentage === undefined ? 18 : parseItemTaxPercentage(rawTaxPercentage);
         if (rawTaxPercentage !== undefined && !taxPercentage) issues.push(`Row ${rowNumber}: tax_percentage must be 5 or 18.`);
         if (key && seenValues.has(key)) issues.push(`Row ${rowNumber}: duplicate suggestion text.`);
         if (id) seenIds.add(id);
@@ -232,8 +276,8 @@ export const OrderItemSuggestionsManager: React.FC = () => {
   return (
     <section id="order-item-suggestion-settings" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-3">
       <div>
-        <h2 className="text-base font-black text-slate-900">Order Description Suggestions (7 Divisions)</h2>
-        <p className="mt-1 text-[11px] text-slate-600">CSV includes the editable tax_percentage column (5 or 18). New item suggestions must have an explicit tax percentage; legacy three-column imports use the standard item mapping.</p>
+        <h2 className="text-base font-black text-slate-900">Item Suggestion Tax Settings (7 Supply Types)</h2>
+        <p className="mt-1 text-[11px] text-slate-600">Edit each suggestion and its tax percentage here. New suggestions default to 18%; set special 5% items manually, then save to the database.</p>
       </div>
 
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-[minmax(210px,1.8fr)_repeat(4,minmax(0,1fr))]">
@@ -312,6 +356,29 @@ export const OrderItemSuggestionsManager: React.FC = () => {
       />
 
 
+
+      <div className="overflow-x-auto rounded-xl border border-slate-300">
+        <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+          <thead className="bg-slate-100 text-slate-800"><tr>
+            <th className="border px-2 py-2">ID</th><th className="border px-2 py-2">Supply Type</th>
+            <th className="border px-2 py-2">Item Description</th><th className="border px-2 py-2">Tax %</th>
+            <th className="border px-2 py-2">Parent Housing</th>
+          </tr></thead>
+          <tbody>{managedRows.map((row, index) => (
+            <tr key={row.id || `new-${index}`}>
+              <td className="border px-2 py-1.5">{row.id || 'New'}</td>
+              <td className="border px-2 py-1.5">{selectedCategory}</td>
+              <td className="border px-2 py-1.5"><input aria-label={`Description for ${selectedCategory} row ${index + 1}`} value={row.value} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, value: event.target.value } : item))} className="w-full rounded-md border px-2 py-1" /></td>
+              <td className="border px-2 py-1.5"><select aria-label={`Tax percentage for ${row.value || 'new item'}`} value={row.taxPercentage} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, taxPercentage: Number(event.target.value) === 5 ? 5 : 18 } : item))} className="rounded-md border bg-white px-2 py-1"><option value="18">18%</option><option value="5">5%</option></select></td>
+              <td className="border px-2 py-1.5">{selectedCategory === 'Finish' ? <select aria-label={`Parent housing for ${row.value || 'item'}`} className="w-full rounded-md border bg-white px-2 py-1"><option value="">Not linked</option></select> : '—'}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+        <div className="flex flex-wrap gap-2 border-t bg-slate-50 p-2">
+          <button type="button" disabled={busy} onClick={() => setManagedRows(rows => [...rows, { supplyType: selectedCategory, value: '', taxPercentage: 18 }])} className="rounded-lg border px-3 py-2 text-xs font-bold">Add row</button>
+          <button type="button" disabled={busy} onClick={() => void saveManagedRows()} className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white">Save to database</button>
+        </div>
+      </div>
 
       {message && <p role={isError ? 'alert' : 'status'} className={`text-[11px] font-semibold ${isError ? 'text-rose-700' : 'text-emerald-700'}`}>{message}</p>}
     </section>
