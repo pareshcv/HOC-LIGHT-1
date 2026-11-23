@@ -7742,7 +7742,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       changeReason
     };
 
-    const cleanBreakdown = paymentBreakdown && typeof paymentBreakdown === 'object' ? {
+    const cleanBreakdown: Record<string, any> | undefined = paymentBreakdown && typeof paymentBreakdown === 'object' ? {
       paymentMode: String(paymentBreakdown.paymentMode || ''),
       ...Object.fromEntries(['bankPercent', 'bankAmount', 'cashAmount', 'totalAmount', 'billingComparableTotal', 'transportationAmount', 'cashRoundOff']
         .filter(key => Number.isFinite(Number(paymentBreakdown[key])))
