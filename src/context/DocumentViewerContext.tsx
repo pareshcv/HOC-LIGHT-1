@@ -733,8 +733,19 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
           aria-modal="true"
           id="universal-gallery-viewer"
         >
+          <button
+            type="button"
+            onClick={closeDocumentViewer}
+            className="absolute right-3 z-30 flex h-10 w-10 items-center justify-center rounded-xl bg-rose-600 text-white shadow-lg transition-colors hover:bg-rose-500 active:scale-95"
+            style={{ top: 'max(12px, env(safe-area-inset-top))' }}
+            title="Close Viewer"
+            aria-label="Close Viewer"
+            id="universal-viewer-close-btn"
+          >
+            <X className="h-5 w-5 stroke-[3]" />
+          </button>
           {/* Top Bar: Title, Badge, Counter, Zoom Controls, Close */}
-          <div className="viewer-toolbar bg-gradient-to-b from-black/90 via-black/60 to-transparent px-3 sm:px-6 py-3 border-b border-white/10 flex items-center justify-between gap-3 shrink-0 shadow-xl z-20">
+          <div className="viewer-toolbar bg-gradient-to-b from-black/90 via-black/60 to-transparent px-3 sm:px-6 pr-16 py-3 border-b border-white/10 flex items-center justify-between gap-3 shrink-0 shadow-xl z-20">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="p-2 bg-amber-500/20 text-amber-400 rounded-xl border border-amber-500/30 shrink-0">
                 {isPdf ? <FileText className="w-5 h-5" /> : <ImageIcon className="w-5 h-5" />}
@@ -755,19 +766,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                     </span>
                   )}
                 </div>
-                {(currentDocument.subtitle || currentDocument.customerName || currentDocument.orderNumber || currentDocument.orderId) && (
-                  <p className="text-[11px] text-slate-300 break-words [overflow-wrap:anywhere] mt-0.5">
-                    {currentDocument.subtitle && <span>{currentDocument.subtitle} </span>}
-                    {currentDocument.customerName &&
-                      !currentDocument.title.toLocaleLowerCase().includes(currentDocument.customerName.toLocaleLowerCase()) &&
-                      !String(currentDocument.subtitle || '').toLocaleLowerCase().includes(currentDocument.customerName.toLocaleLowerCase()) &&
-                      <span>• Party: <strong>{currentDocument.customerName}</strong> </span>}
-                    {(currentDocument.orderNumber || currentDocument.orderId) &&
-                      !currentDocument.title.toLocaleLowerCase().includes(String(currentDocument.orderNumber || currentDocument.orderId).toLocaleLowerCase()) &&
-                      !String(currentDocument.subtitle || '').toLocaleLowerCase().includes(String(currentDocument.orderNumber || currentDocument.orderId).toLocaleLowerCase()) &&
-                      <span>• Order #{currentDocument.orderNumber || currentDocument.orderId}</span>}
-                  </p>
-                )}
+              
               </div>
             </div>
 
@@ -826,17 +825,6 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                 </div>
               )}
 
-              {/* Close Button */}
-              <button
-                type="button"
-                onClick={closeDocumentViewer}
-                className="flex items-center gap-1 px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-black shadow-lg cursor-pointer transition-all active:scale-95"
-                title="Close Viewer"
-                id="universal-viewer-close-btn"
-              >
-                <X className="w-4 h-4 stroke-[3]" />
-                <span className="hidden sm:inline">Close</span>
-              </button>
             </div>
           </div>
 
@@ -967,16 +955,6 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
             {/* Bottom Actions */}
             <div className="flex items-center justify-between gap-2.5 flex-wrap">
               <div className="flex items-center gap-2 text-xs text-slate-300 min-w-0">
-                {currentDocument.fileName && currentDocument.fileName !== currentDocument.title && (
-                  <span className="font-mono text-[11px] [overflow-wrap:anywhere]">
-                    {currentDocument.fileName}
-                  </span>
-                )}
-                {!isPdf && (
-                  <span className="text-[10px] text-slate-400 hidden sm:inline">
-                    • Double-click or double-tap to zoom
-                  </span>
-                )}
               </div>
 
               {/* Action Buttons: Download + Send as photocopy (Google Drive Style) */}
