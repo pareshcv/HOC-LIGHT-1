@@ -1,3 +1,4 @@
+import { getDefaultItemTaxPercentage } from '../../utils/orderItemTax';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus } from 'lucide-react';
@@ -8,6 +9,7 @@ type SuggestionType = SupplyType;
 type Suggestion = {
   value: string;
   supplyType: SuggestionType;
+  taxPercentage: 5 | 18;
 };
 
 type DropdownPosition = {
@@ -24,7 +26,9 @@ type Props = {
   value: string;
   onChange: (value: string) => void;
   searchValue?: string;
-  onSelectSuggestion?: (value: string, supplyType: SuggestionType) => void;
+  onSelectSuggestion?: (value: string, supplyType: SuggestionType, taxPercentage: 5 | 18) => void;
+  taxPercentage?: 5 | 18 | null;
+  onTaxPercentageChange?: (value: 5 | 18) => void;
   onEnterAfterSelect?: () => void;
   orderField?: string;
   autoDetectSupplyType?: boolean;
@@ -50,6 +54,8 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   onChange,
   searchValue,
   onSelectSuggestion,
+  taxPercentage,
+  onTaxPercentageChange,
   onEnterAfterSelect,
   orderField,
   autoDetectSupplyType = false,
@@ -193,7 +199,11 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
           if (!response.ok) return [] as Suggestion[];
           const data = await response.json();
           const found = Array.isArray(data.suggestions)
-            ? data.suggestions.map((item: unknown) => ({ value: String(item), supplyType: type }))
+            ? data.suggestions.map((item: any) => ({
+                value: String(typeof item === 'string' ? item : item?.value || ''),
+                supplyType: type,
+                taxPercentage: Number(typeof item === 'string' ? getDefaultItemTaxPercentage(item) : item?.taxPercentage) === 5 ? 5 : 18
+              })).filter(item => item.value)
             : [];
           if (suggestionResponseCache.size >= 200) {
             const oldestKey = suggestionResponseCache.keys().next().value;
@@ -216,11 +226,13 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
 
   const selectSuggestion = (item: Suggestion) => {
     if (onSelectSuggestion) {
-      onSelectSuggestion(item.value, item.supplyType);
+      onSelectSuggestion(item.value, item.supplyType, item.taxPercentage);
+      onTaxPercentageChange?.(item.taxPercentage);
     } else if (includeSupplyTypeOnSelect) {
       onChange(`${item.supplyType} · ${item.value}`);
     } else {
       onChange(item.value);
+      onTaxPercentageChange?.(item.taxPercentage);
     }
     setFocused(false);
     setActiveIndex(-1);
@@ -228,20 +240,20 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   };
 
   const addSuggestion = async () => {
-    if (!resolvedType || query.length < 2 || saving || exactMatch) return;
+    if (!resolvedType || query.length < 2 || saving || exactMatch || (taxPercentage !== 5 && taxPercentage !== 18)) return;
     setSaving(true);
     setAddError('');
     try {
       const response = await fetch('/api/crm/order-item-suggestions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ supplyType: resolvedType, value: query, source: 'manual' })
+        body: JSON.stringify({ supplyType: resolvedType, value: query, taxPercentage, source: 'manual' })
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Could not add suggestion.');
       setSuggestions(current => current.some(item => item.supplyType === resolvedType && normalizeText(item.value) === normalizeText(query))
         ? current
-        : [{ supplyType: resolvedType, value: query }, ...current]);
+        : [{ supplyType: resolvedType, value: query, taxPercentage: taxPercentage as 5 | 18 }, ...current]);
       setJustAdded(true);
       window.setTimeout(() => setJustAdded(false), 1800);
     } catch (error: any) {
@@ -353,14 +365,14 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
               aria-selected={activeIndex === suggestions.length}
               data-suggestion-add="true"
               data-active={activeIndex === suggestions.length ? 'true' : 'false'}
-              disabled={saving}
+              disabled={saving || (taxPercentage !== 5 && taxPercentage !== 18)}
               onMouseEnter={() => setActiveIndex(suggestions.length)}
               onMouseDown={event => event.preventDefault()}
               onClick={() => void addSuggestion()}
               className="mt-1 flex w-full items-center gap-1 rounded-lg border-t px-2.5 py-2 text-left text-[11px] font-bold transition-colors disabled:opacity-50 cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5 shrink-0" />
-              <span>{saving ? 'Adding…' : 'Add to suggestions'}</span>
+              <span>{saving ? 'Adding…' : (taxPercentage === 5 || taxPercentage === 18) ? 'Add to suggestions' : 'Select tax % first'}</span>
             </button>
           )}
         </div>,

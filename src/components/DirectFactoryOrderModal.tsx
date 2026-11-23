@@ -42,6 +42,7 @@ export interface DirectOrderItem {
   supplyType: SupplyType;
   quantity: number | string;
   unit: string;
+  taxPercentage?: 5 | 18 | null;
 }
 
 const DIRECT_ORDER_CUSTOMER_CACHE_MS = 5 * 60 * 1000;
@@ -166,7 +167,8 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
         productName: '',
         supplyType: 'Finish',
         quantity: '',
-        unit: 'Pcs'
+        unit: 'Pcs',
+        taxPercentage: null
       }
     ]);
   };
@@ -270,6 +272,10 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
     }
 
     for (const it of validItems) {
+      if (it.taxPercentage !== 5 && it.taxPercentage !== 18) {
+        setErrorMessage(`Select the tax percentage for "${it.productName}".`);
+        return;
+      }
       if (!it.quantity || Number(it.quantity) <= 0) {
         setErrorMessage(`Please enter a valid positive quantity for "${it.productName}".`);
         return;
@@ -299,7 +305,8 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
           itemType: it.supplyType || 'Finish',
           isCustom: true,
           quantity: Number(it.quantity),
-          unit: normalizeShortUnit(it.unit)
+          unit: normalizeShortUnit(it.unit),
+          taxPercentage: it.taxPercentage
         })),
         makePi,
         piRequired: makePi,
@@ -642,7 +649,10 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
                     ))}
                   </select>
                   <div className="flex-1 min-w-0">
-                    <OrderItemSuggestionInput supplyType={item.supplyType || 'Finish'} value={item.productName || ''} onChange={(value) => handleItemChange(idx, 'productName', value)} placeholder={`Order Line ${idx + 1}: Description / specifications...`} className="relative w-full" />
+                    <OrderItemSuggestionInput supplyType={item.supplyType || 'Finish'} value={item.productName || ''} onChange={(value) => handleItemChange(idx, 'productName', value)} taxPercentage={item.taxPercentage} onTaxPercentageChange={value => handleItemChange(idx, 'taxPercentage', value)} placeholder={`Order Line ${idx + 1}: Description / specifications...`} className="relative w-full" />
+                    <select aria-label={`Tax percentage for order line ${idx + 1}`} value={item.taxPercentage ?? ''} onChange={event => handleItemChange(idx, 'taxPercentage', event.target.value ? Number(event.target.value) : null)} className="order-line-control mt-1 w-24 rounded-xl border px-2 py-1 text-xs">
+                      <option value="">Tax %</option><option value="5">5%</option><option value="18">18%</option>
+                    </select>
                   </div>
 
                   {/* Compact Controls: Quantity & Unit */}

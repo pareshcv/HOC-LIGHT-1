@@ -11,6 +11,7 @@ import {
   searchSuggestionCandidates
 } from './orderItemSuggestionUtils';
 import { filterDeletedCustomerRecords, filterDeletedRecords } from './customerDeletionUtils';
+import { getDefaultItemTaxPercentage, parseItemTaxPercentage, ItemTaxPercentage } from '../src/utils/orderItemTax';
 import {
   cloneSnapshotForPersistence,
   enqueueMySQLWrite,
@@ -520,6 +521,7 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
         supply_type VARCHAR(20) NOT NULL,
         suggestion_value VARCHAR(255) NOT NULL,
         normalized_value VARCHAR(255) NOT NULL,
+        tax_percentage TINYINT UNSIGNED NOT NULL DEFAULT 18,
         source VARCHAR(24) NOT NULL DEFAULT 'manual',
         created_by VARCHAR(255) NULL,
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -527,6 +529,11 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
         INDEX idx_hoc_order_suggestion_search (supply_type, normalized_value)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
+    const [taxColumnRows]: any = await connection.execute("SHOW COLUMNS FROM hoc_order_item_suggestions LIKE 'tax_percentage'");
+    if (!taxColumnRows.length) {
+      await connection.query('ALTER TABLE hoc_order_item_suggestions ADD COLUMN tax_percentage TINYINT UNSIGNED NOT NULL DEFAULT 18');
+    }
+
     await connection.query(`
       CREATE TABLE IF NOT EXISTS hoc_order_item_suggestion_imports (
         import_key VARCHAR(100) NOT NULL PRIMARY KEY,
@@ -534,6 +541,28 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
         imported_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
+
+    const taxBackfillKey = 'order-item-tax-percentage-v1';
+    const [taxBackfillDone]: any = await connection.execute(
+      'SELECT import_key FROM hoc_order_item_suggestion_imports WHERE import_key = ? LIMIT 1',
+      [taxBackfillKey]
+    );
+    if (!taxBackfillDone.length) {
+      const [suggestionRows]: any = await connection.execute('SELECT id, suggestion_value FROM hoc_order_item_suggestions');
+      await connection.beginTransaction();
+      try {
+        for (const row of suggestionRows) {
+          await connection.execute('UPDATE hoc_order_item_suggestions SET tax_percentage = ? WHERE id = ?',
+            [getDefaultItemTaxPercentage(row.suggestion_value), row.id]);
+        }
+        await connection.execute('INSERT IGNORE INTO hoc_order_item_suggestion_imports (import_key, imported_count) VALUES (?, ?)',
+          [taxBackfillKey, suggestionRows.length]);
+        await connection.commit();
+      } catch (error) {
+        await connection.rollback();
+        throw error;
+      }
+    }
 
     // One-time idempotent migration for the 7-division catalogue split
     // (Housing, Finish, Strip, SMPS, Chip & PCB, Driver, Extra Item).
@@ -557,14 +586,15 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
           const suggestions = ORDER_ITEM_SUGGESTION_SEED[supplyType];
           for (let offset = 0; offset < suggestions.length; offset += batchSize) {
             const batch = suggestions.slice(offset, offset + batchSize);
-            const tuples = batch.map(() => '(?, ?, ?, \'catalogue-import\', NULL)').join(', ');
+            const tuples = batch.map(() => '(?, ?, ?, ?, \'catalogue-import\', NULL)').join(', ');
             const values = batch.flatMap(value => [
               supplyType,
               value.slice(0, 255),
-              normalizeOrderSuggestionValue(value).slice(0, 255)
+              normalizeOrderSuggestionValue(value).slice(0, 255),
+              getDefaultItemTaxPercentage(value)
             ]);
             await connection.execute(
-              `INSERT IGNORE INTO hoc_order_item_suggestions (supply_type, suggestion_value, normalized_value, source, created_by) VALUES ${tuples}`,
+              `INSERT IGNORE INTO hoc_order_item_suggestions (supply_type, suggestion_value, normalized_value, tax_percentage, source, created_by) VALUES ${tuples}`,
               values
             );
           }
@@ -653,50 +683,54 @@ const inMemorySuggestions: Record<OrderSuggestionType, Set<string>> = {
 };
 
 const SUGGESTION_CACHE_TTL_MS = 30_000;
-const suggestionListCache = new Map<OrderSuggestionType, { loadedAt: number; values: string[] }>();
+type CachedSuggestion = { value: string; taxPercentage: ItemTaxPercentage };
+const suggestionListCache = new Map<OrderSuggestionType, { loadedAt: number; values: CachedSuggestion[] }>();
 
 async function loadSuggestionValuesForSearch(
   currentPool: mysql.Pool,
   supplyType: OrderSuggestionType
-): Promise<string[]> {
+): Promise<CachedSuggestion[]> {
   const effectiveType: OrderSuggestionCategory = supplyType === 'SKD' ? 'Housing' : supplyType;
   const cached = suggestionListCache.get(effectiveType);
   if (cached && Date.now() - cached.loadedAt < SUGGESTION_CACHE_TTL_MS) {
     return cached.values;
   }
   const [rows]: any = await currentPool.execute(
-    `SELECT suggestion_value
+    `SELECT suggestion_value, tax_percentage
        FROM hoc_order_item_suggestions
       WHERE supply_type = ?
       ORDER BY id ASC`,
     [effectiveType]
   );
-  const values = rows.map((row: any) => String(row.suggestion_value || '')).filter(Boolean);
+  const values: CachedSuggestion[] = rows.map((row: any) => ({
+    value: String(row.suggestion_value || ''),
+    taxPercentage: parseItemTaxPercentage(row.tax_percentage) || getDefaultItemTaxPercentage(row.suggestion_value)
+  })).filter((row: CachedSuggestion) => Boolean(row.value));
   suggestionListCache.set(effectiveType, { loadedAt: Date.now(), values });
   return values;
 }
 
-export async function searchOrderItemSuggestions(supplyTypeValue: unknown, queryValue: unknown): Promise<string[]> {
+export async function searchOrderItemSuggestions(supplyTypeValue: unknown, queryValue: unknown): Promise<CachedSuggestion[]> {
   const supplyType = normalizeOrderSuggestionType(supplyTypeValue);
   const query = normalizeOrderSuggestionValue(queryValue);
   if (!supplyType || query.length < 2) return [];
-
   const currentPool = await initMySQLPool();
-  if (!currentPool) {
-    const list = Array.from(inMemorySuggestions[supplyType] || []);
-    return searchSuggestionCandidates(list, queryValue, 12);
-  }
-  const candidates = await loadSuggestionValuesForSearch(currentPool, supplyType);
-  return searchSuggestionCandidates(candidates, queryValue, 12);
+  const rows: CachedSuggestion[] = currentPool
+    ? await loadSuggestionValuesForSearch(currentPool, supplyType)
+    : Array.from(inMemorySuggestions[supplyType] || []).map(value => ({ value, taxPercentage: getDefaultItemTaxPercentage(value) }));
+  const ratesByValue = new Map(rows.map(row => [normalizeOrderSuggestionValue(row.value), row.taxPercentage]));
+  return searchSuggestionCandidates(rows.map(row => row.value), queryValue, 12).map(value => ({
+    value, taxPercentage: ratesByValue.get(normalizeOrderSuggestionValue(value)) || getDefaultItemTaxPercentage(value)
+  }));
 }
 
-export async function listOrderItemSuggestions(supplyTypeValue: unknown): Promise<Array<{ id: string; supplyType: OrderSuggestionType; value: string }>> {
+export async function listOrderItemSuggestions(supplyTypeValue: unknown): Promise<Array<{ id: string; supplyType: OrderSuggestionType; value: string; taxPercentage: ItemTaxPercentage }>> {
   const supplyType = normalizeOrderSuggestionType(supplyTypeValue);
   if (!supplyType) throw new Error('Invalid suggestion supply type.');
   const currentPool = await initMySQLPool();
   if (!currentPool) throw new Error('MySQL is unavailable.');
   const [rows]: any = await currentPool.execute(
-    `SELECT id, supply_type, suggestion_value
+    `SELECT id, supply_type, suggestion_value, tax_percentage
        FROM hoc_order_item_suggestions
       WHERE supply_type = ?
       ORDER BY id ASC`,
@@ -705,13 +739,14 @@ export async function listOrderItemSuggestions(supplyTypeValue: unknown): Promis
   return rows.map((row: any) => ({
     id: String(row.id),
     supplyType,
-    value: String(row.suggestion_value || '')
+    value: String(row.suggestion_value || ''),
+    taxPercentage: parseItemTaxPercentage(row.tax_percentage) || getDefaultItemTaxPercentage(row.suggestion_value)
   }));
 }
 
 export async function replaceOrderItemSuggestions(
   supplyTypeValue: unknown,
-  entries: Array<{ id?: unknown; value: unknown }>,
+  entries: Array<{ id?: unknown; value: unknown; taxPercentage?: unknown }>,
   createdBy = ''
 ): Promise<{ total: number; created: number; updated: number; removed: number }> {
   const supplyType = normalizeOrderSuggestionType(supplyTypeValue);
@@ -720,7 +755,7 @@ export async function replaceOrderItemSuggestions(
   }
   if (!Array.isArray(entries) || entries.length > 10000) throw new Error('Import must contain at most 10,000 rows.');
 
-  const normalizedEntries = new Map<string, { id?: string; value: string; normalized: string }>();
+  const normalizedEntries = new Map<string, { id?: string; value: string; normalized: string; taxPercentage: ItemTaxPercentage }>();
   const seenIds = new Set<string>();
   for (const entry of entries) {
     const value = String(entry?.value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ');
@@ -731,7 +766,12 @@ export async function replaceOrderItemSuggestions(
     if (rawId && seenIds.has(rawId)) throw new Error('A suggestion ID appears more than once.');
     if (rawId) seenIds.add(rawId);
     if (normalizedEntries.has(normalized)) throw new Error('Duplicate suggestion text is not allowed.');
-    normalizedEntries.set(normalized, { ...(rawId ? { id: rawId } : {}), value, normalized });
+    const parsedTaxPercentage = parseItemTaxPercentage(entry?.taxPercentage);
+    if (entry?.taxPercentage !== undefined && entry?.taxPercentage !== null && parsedTaxPercentage === null) {
+      throw new Error('Tax percentage must be either 5 or 18.');
+    }
+    const taxPercentage = parsedTaxPercentage || getDefaultItemTaxPercentage(value);
+    normalizedEntries.set(normalized, { ...(rawId ? { id: rawId } : {}), value, normalized, taxPercentage });
   }
 
   const currentPool = await initMySQLPool();
@@ -740,16 +780,17 @@ export async function replaceOrderItemSuggestions(
   try {
     await connection.beginTransaction();
     const [currentRows]: any = await connection.execute(
-      `SELECT id, suggestion_value, normalized_value
+      `SELECT id, suggestion_value, normalized_value, tax_percentage
          FROM hoc_order_item_suggestions
         WHERE supply_type = ?
         FOR UPDATE`,
       [supplyType]
     );
-    const currentById = new Map<string, { value: string; normalized: string }>(
+    const currentById = new Map<string, { value: string; normalized: string; taxPercentage: ItemTaxPercentage }>(
       currentRows.map((row: any) => [String(row.id), {
         value: String(row.suggestion_value || ''),
-        normalized: String(row.normalized_value || '')
+        normalized: String(row.normalized_value || ''),
+        taxPercentage: parseItemTaxPercentage(row.tax_percentage) || getDefaultItemTaxPercentage(row.suggestion_value)
       }])
     );
 
@@ -768,20 +809,20 @@ export async function replaceOrderItemSuggestions(
     for (const entry of normalizedEntries.values()) {
       const old = entry.id ? currentById.get(entry.id) : undefined;
       if (old) {
-        if (old.value !== entry.value || old.normalized !== entry.normalized) updated++;
+        if (old.value !== entry.value || old.normalized !== entry.normalized || old.taxPercentage !== entry.taxPercentage) updated++;
         await connection.execute(
           `INSERT INTO hoc_order_item_suggestions
-             (id, supply_type, suggestion_value, normalized_value, source, created_by)
-           VALUES (?, ?, ?, ?, 'manual', ?)`,
-          [entry.id, supplyType, entry.value, entry.normalized, createdBy.slice(0, 255) || null]
+             (id, supply_type, suggestion_value, normalized_value, tax_percentage, source, created_by)
+           VALUES (?, ?, ?, ?, ?, 'manual', ?)`,
+          [entry.id, supplyType, entry.value, entry.normalized, entry.taxPercentage, createdBy.slice(0, 255) || null]
         );
       } else {
         created++;
         await connection.execute(
           `INSERT INTO hoc_order_item_suggestions
-             (supply_type, suggestion_value, normalized_value, source, created_by)
-           VALUES (?, ?, ?, 'manual', ?)`,
-          [supplyType, entry.value, entry.normalized, createdBy.slice(0, 255) || null]
+             (supply_type, suggestion_value, normalized_value, tax_percentage, source, created_by)
+           VALUES (?, ?, ?, ?, 'manual', ?)`,
+          [supplyType, entry.value, entry.normalized, entry.taxPercentage, createdBy.slice(0, 255) || null]
         );
       }
     }
@@ -818,17 +859,18 @@ export async function clearAllOrderItemSuggestions(): Promise<{ removed: number 
 }
 
 export async function saveOrderItemSuggestions(
-  entries: Array<{ supplyType: unknown; value: unknown }>,
+  entries: Array<{ supplyType: unknown; value: unknown; taxPercentage?: unknown }>,
   source: 'manual' | 'order' = 'manual',
   createdBy = ''
 ): Promise<{ created: number; accepted: number }> {
-  const uniqueEntries = new Map<string, { supplyType: OrderSuggestionType; value: string; normalized: string }>();
+  const uniqueEntries = new Map<string, { supplyType: OrderSuggestionType; value: string; normalized: string; taxPercentage: ItemTaxPercentage }>();
   for (const entry of entries) {
     const supplyType = normalizeOrderSuggestionType(entry?.supplyType);
     const value = String(entry?.value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ').slice(0, 255);
     const normalized = normalizeOrderSuggestionValue(value).slice(0, 255);
     if (!supplyType || value.length < 2 || !normalized) continue;
-    uniqueEntries.set(`${supplyType}:${normalized}`, { supplyType, value, normalized });
+    const taxPercentage = parseItemTaxPercentage(entry?.taxPercentage) || getDefaultItemTaxPercentage(value);
+    uniqueEntries.set(`${supplyType}:${normalized}`, { supplyType, value, normalized, taxPercentage });
   }
   if (!uniqueEntries.size) return { created: 0, accepted: 0 };
 
@@ -845,10 +887,10 @@ export async function saveOrderItemSuggestions(
   }
 
   const rows = Array.from(uniqueEntries.values());
-  const tuples = rows.map(() => '(?, ?, ?, ?, ?)').join(', ');
-  const values = rows.flatMap(row => [row.supplyType, row.value, row.normalized, source, createdBy.slice(0, 255) || null]);
+  const tuples = rows.map(() => '(?, ?, ?, ?, ?, ?)').join(', ');
+  const values = rows.flatMap(row => [row.supplyType, row.value, row.normalized, row.taxPercentage, source, createdBy.slice(0, 255) || null]);
   const [result]: any = await currentPool.execute(
-    `INSERT IGNORE INTO hoc_order_item_suggestions (supply_type, suggestion_value, normalized_value, source, created_by) VALUES ${tuples}`,
+    `INSERT IGNORE INTO hoc_order_item_suggestions (supply_type, suggestion_value, normalized_value, tax_percentage, source, created_by) VALUES ${tuples}`,
     values
   );
   for (const row of rows) {

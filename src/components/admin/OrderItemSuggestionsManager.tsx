@@ -1,9 +1,10 @@
 import React, { useRef, useState } from 'react';
 import { Download, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { ORDER_SUPPLY_TYPES, OrderSupplyType, tryNormalizeSupplyType } from '../../utils/universalOrderItemUtils';
+import { getDefaultItemTaxPercentage, parseItemTaxPercentage } from '../../utils/orderItemTax';
 
 type SuggestionType = OrderSupplyType;
-type ImportRow = { id?: string; supplyType: SuggestionType; value: string };
+type ImportRow = { id?: string; supplyType: SuggestionType; value: string; taxPercentage: 5 | 18 };
 
 const FILE_SLUG_BY_CATEGORY: Record<SuggestionType, string> = {
   Housing: 'housing',
@@ -81,8 +82,8 @@ export const OrderItemSuggestionsManager: React.FC = () => {
         throw new Error(data.error || `Could not download the ${supplyType} list.`);
       }
       const rows = [
-        ['id', 'supply_type', 'suggestion_text'].join(','),
-        ...data.suggestions.map((item: any) => [String(item.id), supplyType, String(item.value || '')].map(csvCell).join(','))
+        ['id', 'supply_type', 'suggestion_text', 'tax_percentage'].join(','),
+        ...data.suggestions.map((item: any) => [String(item.id), supplyType, String(item.value || ''), String(item.taxPercentage || getDefaultItemTaxPercentage(item.value))].map(csvCell).join(','))
       ];
       const blob = new Blob(['\uFEFF', rows.join('\r\n')], { type: 'text/csv;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -156,8 +157,10 @@ export const OrderItemSuggestionsManager: React.FC = () => {
       const parsed = parseCsv(await file.text());
       if (!parsed.length) throw new Error('The CSV file is empty.');
       const header = parsed[0].map(value => value.trim().toLowerCase());
-      if (header.join('|') !== 'id|supply_type|suggestion_text') {
-        throw new Error('Use the CSV format: id, supply_type, suggestion_text.');
+      const hasTaxColumn = header.join('|') === 'id|supply_type|suggestion_text|tax_percentage';
+      const legacyHeader = header.join('|') === 'id|supply_type|suggestion_text';
+      if (!hasTaxColumn && !legacyHeader) {
+        throw new Error('Use CSV columns: id, supply_type, suggestion_text, tax_percentage.');
       }
       if (parsed.length - 1 > 10000) throw new Error('The file can contain up to 10,000 suggestions.');
 
@@ -167,11 +170,11 @@ export const OrderItemSuggestionsManager: React.FC = () => {
       items = [];
       parsed.slice(1).forEach((values, index) => {
         const rowNumber = index + 2;
-        if (values.length !== 3) {
-          issues.push(`Row ${rowNumber}: expected exactly three CSV columns.`);
+        if (values.length !== (hasTaxColumn ? 4 : 3)) {
+          issues.push(`Row ${rowNumber}: expected ${hasTaxColumn ? 'four' : 'three'} CSV columns.`);
           return;
         }
-        const [rawId, rawType, rawValue] = values;
+        const [rawId, rawType, rawValue, rawTaxPercentage] = values;
         const id = rawId.trim();
         const normalizedRowType = tryNormalizeSupplyType(rawType);
         const value = rawValue.normalize('NFKC').trim().replace(/\s+/g, ' ');
@@ -182,13 +185,15 @@ export const OrderItemSuggestionsManager: React.FC = () => {
         }
         if (value.length < 2 || value.length > 255) issues.push(`Row ${rowNumber}: suggestion text must be 2–255 characters.`);
         const key = normalized(value);
+        const taxPercentage = rawTaxPercentage === undefined ? getDefaultItemTaxPercentage(value) : parseItemTaxPercentage(rawTaxPercentage);
+        if (rawTaxPercentage !== undefined && !taxPercentage) issues.push(`Row ${rowNumber}: tax_percentage must be 5 or 18.`);
         if (key && seenValues.has(key)) issues.push(`Row ${rowNumber}: duplicate suggestion text.`);
         if (id) seenIds.add(id);
         if (key) seenValues.add(key);
         if (id && !/^\d+$/.test(id)) return;
         if (normalizedRowType !== supplyType) return;
-        if (value.length < 2 || value.length > 255 || !key) return;
-        items.push({ ...(id ? { id } : {}), supplyType, value });
+        if (value.length < 2 || value.length > 255 || !key || !taxPercentage) return;
+        items.push({ ...(id ? { id } : {}), supplyType, value, taxPercentage });
       });
       if (issues.length) throw new Error(issues.slice(0, 12).join(' '));
     } catch (error: any) {
@@ -228,7 +233,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
     <section id="order-item-suggestion-settings" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-3">
       <div>
         <h2 className="text-base font-black text-slate-900">Order Description Suggestions (7 Divisions)</h2>
-        <p className="mt-1 text-[11px] text-slate-600">Select a division CSV to download, edit in Excel, or upload to replace that division's list.</p>
+        <p className="mt-1 text-[11px] text-slate-600">CSV includes the editable tax_percentage column (5 or 18). New item suggestions must have an explicit tax percentage; legacy three-column imports use the standard item mapping.</p>
       </div>
 
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-[minmax(210px,1.8fr)_repeat(4,minmax(0,1fr))]">

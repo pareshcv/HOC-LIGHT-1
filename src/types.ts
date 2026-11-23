@@ -800,6 +800,8 @@ export interface OrderItem {
   supplyPrefix?: string;
   quantity: string | number;
   unit?: string;
+  /** Item tax rate captured when the order/inquiry line is created. */
+  taxPercentage?: 5 | 18;
   /** Sales/Accounting reference quote; informational only, never used in totals. */
   quotedPrice?: string;
   notes?: string;
@@ -1218,6 +1220,13 @@ export interface PIRevision {
   isCurrentApproved: boolean;
   visibleToCustomer?: boolean;
   changeReason?: string;
+  previousRevisionId?: string;
+  createdById?: string;
+  createdByRole?: string;
+  createdDate?: string;
+  createdTime?: string;
+  snapshot?: Record<string, any>;
+  paymentBreakdown?: Record<string, any>;
 }
 
 export interface DeliveryPart {

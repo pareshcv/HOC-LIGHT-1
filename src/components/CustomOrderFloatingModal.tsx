@@ -63,6 +63,7 @@ export interface OrderLineItem {
   quantity: string;
   unit: string;
   quotedPrice?: string;
+  taxPercentage?: 5 | 18 | null;
 }
 
 export const CustomOrderFloatingModal: React.FC = () => {
@@ -383,7 +384,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
   const rememberOrderSuggestions = async (rows: OrderLineItem[]) => {
     const items = rows
       .filter(row => row.description.trim().length >= 2)
-      .map(row => ({ supplyType: row.supplyType || 'Finish', value: row.description.trim() }));
+      .map(row => ({ supplyType: row.supplyType || 'Finish', value: row.description.trim(), taxPercentage: row.taxPercentage }));
     if (!items.length) return;
     try {
       await fetch('/api/crm/order-item-suggestions', {
@@ -553,6 +554,11 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
     try {
       const validRows = orderRows.filter(r => r.description.trim().length > 0);
+      if (validRows.some(row => row.taxPercentage !== 5 && row.taxPercentage !== 18)) {
+        setErrorMessage('Select a tax percentage for each custom item before continuing.');
+        crmSubmitLockRef.current = false;
+        return;
+      }
       const structuredItems = validRows.map((r, idx) => {
         const desc = r.description.trim();
         const rawQty = parseInt(r.quantity.replace(/[^0-9]/g, ''), 10);
@@ -570,6 +576,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
           description: desc,
           quantity: parsedQty,
           unit: unit,
+          taxPercentage: r.taxPercentage,
           quotedPrice: showQuotedPrices && r.quotedPrice?.trim() ? r.quotedPrice.trim() : undefined,
           status: 'active'
         };
@@ -1287,9 +1294,18 @@ export const CustomOrderFloatingModal: React.FC = () => {
                           supplyType={row.supplyType}
                           value={row.description}
                           onChange={value => handleRowChange(row.id, 'description', value)}
+                          taxPercentage={row.taxPercentage}
+                          onTaxPercentageChange={value => handleRowChange(row.id, 'taxPercentage', value)}
                           onEnterAfterSelect={() => focusOrderField(row.id, 'quantity')}
                           orderField="description"
                         />
+                      </div>
+
+                      <div className="mt-1 w-28">
+                        <label className="sr-only" htmlFor={`order-tax-${row.id}`}>Tax percentage for item {idx + 1}</label>
+                        <select id={`order-tax-${row.id}`} value={row.taxPercentage ?? ''} onChange={event => handleRowChange(row.id, 'taxPercentage', event.target.value ? Number(event.target.value) : null)} className="order-line-control w-full rounded-xl border px-2 py-1 text-xs" aria-label={`Tax percentage for item ${idx + 1}`}>
+                          <option value="">Select tax %</option><option value="5">5%</option><option value="18">18%</option>
+                        </select>
                       </div>
 
                       {/* Compact Controls: Quantity & Unit */}

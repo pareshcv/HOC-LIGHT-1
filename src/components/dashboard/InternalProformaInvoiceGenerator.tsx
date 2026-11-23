@@ -19,6 +19,7 @@ type Props = {
   customerState?: string;
   customerCity?: string;
   items: any[];
+  initialSnapshot?: Record<string, any> | null;
   onGenerated: (image: string, filename: string, paymentBreakdown?: Record<string, number | string>) => void;
 };
 
@@ -30,7 +31,7 @@ const initialLines = (items: any[]): PiLineInput[] => items
     description: String(item.productName || item.modelNumber || item.description || item.itemName || 'Item'),
     quantity: Number(item.quantity || 0),
     unitRate: Number(item.quotedPrice ?? item.rate ?? item.unitRate ?? item.price ?? 0) || 0,
-    gstRate: Number(item.gstRate ?? item.taxPercent) === 5 ? 5 : 18,
+    gstRate: Number(item.taxPercentage ?? item.gstRate ?? item.taxPercent) === 5 ? 5 : 18,
     taxMode: item.taxMode === 'inclusive' ? 'inclusive' : 'exclusive',
   }));
 
@@ -38,15 +39,15 @@ const GUJARAT_CITY_NAMES = ['Ahmedabad','Surat','Vadodara','Baroda','Rajkot','Bh
 const isGujaratParty = (state: string, city: string) =>
   /\bgujarat\b/i.test(state) || GUJARAT_CITY_NAMES.some(name => new RegExp(`\\b${name}\\b`, 'i').test(city));
 
-export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId, party, mobile, customerState = '', customerCity = '', items, onGenerated }) => {
-  const [lines, setLines] = useState<PiLineInput[]>(() => initialLines(items));
-  const [paymentMode, setPaymentMode] = useState<PiPaymentMode>('bank');
-  const [bankPercent, setBankPercent] = useState(50);
-  const [transportation, setTransportation] = useState(0);
-  const [roundOff, setRoundOff] = useState(0);
-  const [oldBankAmount, setOldBankAmount] = useState(0);
-  const [oldCashAmount, setOldCashAmount] = useState(0);
-  const [cashRoundOff, setCashRoundOff] = useState(0);
+export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId, party, mobile, customerState = '', customerCity = '', items, initialSnapshot, onGenerated }) => {
+  const [lines, setLines] = useState<PiLineInput[]>(() => Array.isArray(initialSnapshot?.lines) ? initialSnapshot.lines as PiLineInput[] : initialLines(items));
+  const [paymentMode, setPaymentMode] = useState<PiPaymentMode>(() => initialSnapshot?.paymentMode || 'bank');
+  const [bankPercent, setBankPercent] = useState(Number(initialSnapshot?.bankPercent ?? 50));
+  const [transportation, setTransportation] = useState(Number(initialSnapshot?.transportation ?? 0));
+  const [roundOff, setRoundOff] = useState(Number(initialSnapshot?.roundOff ?? 0));
+  const [oldBankAmount, setOldBankAmount] = useState(Number(initialSnapshot?.oldBankAmount ?? 0));
+  const [oldCashAmount, setOldCashAmount] = useState(Number(initialSnapshot?.oldCashAmount ?? 0));
+  const [cashRoundOff, setCashRoundOff] = useState(Number(initialSnapshot?.cashRoundOff ?? 0));
   const [bankDetails, setBankDetails] = useState<BankDetails | null>(null);
   const [error, setError] = useState('');
   const [working, setWorking] = useState(false);
@@ -108,7 +109,11 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
         bankAmount: totals.bankPayableTotal, cashAmount: totals.cashPayableTotal,
         totalAmount: totals.grandTotal, billingComparableTotal: totals.billingComparableTotal,
         transportationAmount: totals.transportationBase + totals.transportationTax,
-        cashRoundOff: totals.cashRoundOff
+        cashRoundOff: totals.cashRoundOff,
+        generatorSnapshot: JSON.stringify({
+          lines, paymentMode, bankPercent, transportation, roundOff,
+          oldBankAmount, oldCashAmount, cashRoundOff, totals
+        })
       });
       const anchor = document.createElement('a');
       anchor.href = image;

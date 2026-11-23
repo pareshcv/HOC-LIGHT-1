@@ -2415,7 +2415,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     const user = (req as any).user || {};
     const items = req.body.items.map((item: any) => ({
       id: item?.id === undefined || item?.id === null || String(item.id).trim() === '' ? undefined : String(item.id).trim(),
-      value: String(item?.value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ')
+      value: String(item?.value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' '),
+      taxPercentage: item?.taxPercentage
     }));
     try {
       const result = await replaceOrderItemSuggestions(
@@ -2478,14 +2479,15 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     const rawEntries = Array.isArray(req.body?.items)
       ? req.body.items.slice(0, 50)
       : [{ supplyType: req.body?.supplyType, value: req.body?.value }];
+    const source = req.body?.source === 'order' ? 'order' : 'manual';
     const items = rawEntries.map((item: any) => ({
       supplyType: normalizeOrderSuggestionType(item?.supplyType),
-      value: String(item?.value ?? '').trim()
+      value: String(item?.value ?? '').trim(),
+      taxPercentage: item?.taxPercentage
     }));
-    if (items.some((item: any) => !item.supplyType || item.value.length > 255)) {
+    if (items.some((item: any) => !item.supplyType || item.value.length > 255 || (source === 'manual' && ![5, 18].includes(Number(item.taxPercentage))))) {
       return res.status(400).json({ error: 'Each suggestion needs a valid supply type and must be 255 characters or fewer.' });
     }
-    const source = req.body?.source === 'order' ? 'order' : 'manual';
     const user = (req as any).user || {};
     try {
       const result = await saveOrderItemSuggestions(items, source, String(user.name || user.identifier || user.userId || ''));
@@ -7726,14 +7728,31 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
     if (!order.piRevisions) order.piRevisions = [];
 
+    const actor = (req as any).user || {};
+    const createdAt = new Date().toISOString();
+    let generatorSnapshot: Record<string, any> | undefined;
+    if (typeof paymentBreakdown?.generatorSnapshot === 'string' && paymentBreakdown.generatorSnapshot.length <= 100000) {
+      try {
+        const parsedSnapshot = JSON.parse(paymentBreakdown.generatorSnapshot);
+        if (parsedSnapshot && typeof parsedSnapshot === 'object' && Array.isArray(parsedSnapshot.lines)) {
+          generatorSnapshot = parsedSnapshot;
+        }
+      } catch { /* malformed client snapshot is ignored; totals remain stored separately */ }
+    }
     const newRevision: PIRevision = {
       linePrices,
       id: `pi-rev-${Date.now()}-${order.piRevisions.length + 1}`,
       revisionNumber: order.piRevisions.length + 1,
+      previousRevisionId: order.piRevisions.length ? order.piRevisions[order.piRevisions.length - 1].id : undefined,
+      createdById: String(actor.id || actor.userId || actor.memberId || ''),
+      createdByRole: String(actor.role || 'ACCOUNTING'),
+      createdDate: createdAt.slice(0, 10),
+      createdTime: createdAt.slice(11, 19),
+      snapshot: generatorSnapshot,
       piFileUrl,
       accountingMessage: String(accountingMessage || '').trim(),
-      createdBy: (req as any).user?.name || 'Accounting Department',
-      createdAt: new Date().toISOString(),
+      createdBy: actor.name || 'Accounting Department',
+      createdAt,
       verified: false,
       isCurrentApproved: false,
       // Customer visibility is decided by the assigned Sales Representative
@@ -7748,6 +7767,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
         .filter(key => Number.isFinite(Number(paymentBreakdown[key])))
         .map(key => [key, Number(paymentBreakdown[key])]))
     } : undefined;
+    if (cleanBreakdown && typeof paymentBreakdown?.generatorSnapshot === 'string' && paymentBreakdown.generatorSnapshot.length <= 100000) {
+      cleanBreakdown.generatorSnapshot = paymentBreakdown.generatorSnapshot;
+    }
     if (cleanBreakdown && Number.isFinite(Number(cleanBreakdown.billingComparableTotal))) {
       (order as any).piPaymentBreakdown = cleanBreakdown;
       (newRevision as any).paymentBreakdown = cleanBreakdown;
@@ -11178,9 +11200,17 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
 
     if (!order.deliveryParts) order.deliveryParts = [];
+    const splitDelivery = Boolean(isSplitDelivery || deliveryPart);
+    let splitDeliveryComplete = true;
+    let splitInvoiceAmount = cleanAmount;
+    let splitBilledQuantity = 0;
+    let splitTargetQuantity = 0;
 
-    if (isSplitDelivery || deliveryPart) {
-      const partQty = deliveryPart?.quantity ? Number(deliveryPart.quantity) : 1;
+    if (splitDelivery) {
+      const partQty = Number(deliveryPart?.quantity ?? deliveryPart?.dispatchedQuantity ?? deliveryPart?.qty ?? 1);
+      if (!Number.isFinite(partQty) || partQty <= 0) {
+        return res.status(400).json({ error: 'Enter a valid positive quantity for this split-delivery invoice.' });
+      }
       const newPart: DeliveryPart = {
         id: `part-${Date.now()}-${order.deliveryParts.length + 1}`,
         partNumber: order.deliveryParts.length + 1,
@@ -11192,6 +11222,21 @@ const oldName = order.responsibleMemberName || 'unassigned';
         createdAt: new Date().toISOString()
       };
       order.deliveryParts.push(newPart);
+      splitBilledQuantity = order.deliveryParts
+        .filter(part => part.status === 'billed' || part.status === 'dispatched')
+        .reduce((sum, part) => sum + Math.max(0, Number(part.quantity) || 0), 0);
+      splitInvoiceAmount = Math.round(order.deliveryParts
+        .filter(part => part.status === 'billed' || part.status === 'dispatched')
+        .reduce((sum, part) => sum + Math.max(0, Number(part.invoiceAmount) || 0), 0) * 100) / 100;
+      splitTargetQuantity = Math.max(0, Number(order.totalDeliverableQty) || (order.items || [])
+        .filter((item: any) => !item.isRejected && item.status !== 'rejected')
+        .reduce((sum: number, item: any) => sum + Math.max(0, Number(item.acceptedQuantity ?? item.quantity) || 0), 0));
+      splitDeliveryComplete = splitTargetQuantity > 0 && splitBilledQuantity >= splitTargetQuantity;
+      (order as any).billingReconciliationProgress = {
+        pending: !splitDeliveryComplete, billedQuantity: splitBilledQuantity,
+        totalQuantity: splitTargetQuantity, cumulativeInvoiceAmount: splitInvoiceAmount,
+        partCount: order.deliveryParts.length, updatedAt: new Date().toISOString()
+      };
     }
 
     if (!Array.isArray(order.billingHistory)) {
@@ -11199,19 +11244,22 @@ const oldName = order.responsibleMemberName || 'unassigned';
       if (order.invoiceNumber) order.billingHistory.push({ invoiceNumber: order.invoiceNumber, invoiceAmount: order.invoiceAmount, invoicePdfUrl: order.invoicePdfUrl, approvedPiReference: null, recordedAt: order.invoiceDate || '', actorId: undefined });
     }
     order.billingHistory.push({ invoiceNumber: invoiceNumber.trim(), invoiceAmount: cleanAmount, invoicePdfUrl, approvedPiReference: approvedPiReference(order), recordedAt: new Date().toISOString(), actorId: (req as any).user?.userId });
-    order.invoiceNumber = invoiceNumber.trim();
-    order.invoiceAmount = cleanAmount;
-    order.finalInvoiceAmount = cleanAmount;
-    order.billedAmount = cleanAmount;
-    order.totalAmount = cleanAmount;
+    order.invoiceNumber = splitDelivery
+      ? order.deliveryParts.filter(part => part.status === 'billed' || part.status === 'dispatched').map(part => part.invoiceNumber).join(', ')
+      : invoiceNumber.trim();
+    order.invoiceAmount = splitDelivery ? splitInvoiceAmount : cleanAmount;
+    order.finalInvoiceAmount = !splitDelivery || splitDeliveryComplete ? order.invoiceAmount : undefined;
+    order.billedAmount = order.invoiceAmount;
+    order.totalAmount = order.invoiceAmount;
     order.invoicePdfUrl = invoicePdfUrl || undefined;
-    order.billingStatus = 'BILLING_COMPLETED';
+    order.billingStatus = !splitDelivery || splitDeliveryComplete ? 'BILLING_COMPLETED' : 'BILLING_IN_PROGRESS';
     const piBreakdown = (order as any).piPaymentBreakdown;
     let billingReconciliation: any;
-    if (!isSplitDelivery && piBreakdown && Number.isFinite(Number(piBreakdown.billingComparableTotal))) {
+    if ((!splitDelivery || splitDeliveryComplete) && piBreakdown && Number.isFinite(Number(piBreakdown.billingComparableTotal))) {
       const expected = Math.round(Number(piBreakdown.billingComparableTotal) * 100) / 100;
-      const difference = Math.round((cleanAmount - expected) * 100) / 100;
-      billingReconciliation = { expectedPiAmount: expected, finalInvoiceAmount: cleanAmount, difference, matched: Math.abs(difference) < 0.01, checkedAt: new Date().toISOString(), invoiceNumber: invoiceNumber.trim() };
+      const finalInvoiceAmount = splitDelivery ? splitInvoiceAmount : cleanAmount;
+      const difference = Math.round((finalInvoiceAmount - expected) * 100) / 100;
+      billingReconciliation = { expectedPiAmount: expected, finalInvoiceAmount, difference, matched: Math.abs(difference) < 0.01, checkedAt: new Date().toISOString(), invoiceNumber: splitDelivery ? order.deliveryParts.filter(part => part.status === 'billed' || part.status === 'dispatched').map(part => part.invoiceNumber).join(', ') : invoiceNumber.trim(), splitDelivery, billedQuantity: splitDelivery ? splitBilledQuantity : undefined, totalQuantity: splitDelivery ? splitTargetQuantity : undefined };
       (order as any).billingReconciliation = billingReconciliation;
       if (!Array.isArray((order as any).billingReconciliationHistory)) (order as any).billingReconciliationHistory = [];
       (order as any).billingReconciliationHistory.push(billingReconciliation);
@@ -11239,8 +11287,10 @@ const oldName = order.responsibleMemberName || 'unassigned';
     appendOrderAudit(
       order,
       'BILLING_COMPLETED',
-      `Commercial Tax Billing Completed (Bill #${order.invoiceNumber})`,
-      `Tax Invoice No. ${order.invoiceNumber} issued for ₹${cleanAmount.toLocaleString('en-IN')}. Billing status marked BILLING_COMPLETED.`,
+      splitDelivery && !splitDeliveryComplete ? 'Split Delivery Invoice Recorded' : `Commercial Tax Billing Completed (Bill #${order.invoiceNumber})`,
+      splitDelivery && !splitDeliveryComplete
+        ? `Split invoice ${invoiceNumber.trim()} recorded for ₹${cleanAmount.toFixed(2)}; ${splitBilledQuantity}/${splitTargetQuantity} units billed. Final PI reconciliation is pending.`
+        : `Tax Invoice No. ${order.invoiceNumber} recorded for ₹${Number(order.invoiceAmount || cleanAmount).toFixed(2)}. Billing status marked BILLING_COMPLETED.`,
       updatedBy || 'Accounting Department',
       'ACCOUNTING_TEAM',
       { invoiceNumber: order.invoiceNumber, invoiceAmount: cleanAmount, invoicePdfUrl: order.invoicePdfUrl }
@@ -11256,6 +11306,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       invoiceAmount: order.invoiceAmount,
       invoicePdfUrl: order.invoicePdfUrl,
       billingReconciliation,
+      billingReconciliationProgress: (order as any).billingReconciliationProgress,
       deliveryParts: order.deliveryParts,
       order
     });

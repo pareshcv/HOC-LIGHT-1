@@ -1,12 +1,24 @@
 import assert from 'node:assert/strict';
 import { calculatePi, type PiLineInput } from '../src/utils/proformaInvoiceCalculator';
 import { searchSuggestionCandidates } from '../server/orderItemSuggestionUtils';
+import { getDefaultItemTaxPercentage, parseItemTaxPercentage } from '../src/utils/orderItemTax';
 
 assert.deepEqual(
   searchSuggestionCandidates(['COB BOX', 'DOB BOX', '12W COB BOX'], '12W COB BOX', 5)[0],
   '12W COB BOX',
 );
 assert.ok(searchSuggestionCandidates(['COB BOX', 'DOB BOX', 'LED PANEL BOX'], 'BOX COB 12W', 5).includes('COB BOX'));
+
+assert.equal(getDefaultItemTaxPercentage('12W COB BOX'), 5);
+assert.equal(getDefaultItemTaxPercentage('DOB EMPTY PACKAGING BOX'), 5);
+assert.equal(getDefaultItemTaxPercentage('PANEL CARTON'), 5);
+assert.equal(getDefaultItemTaxPercentage('DOWNLIGHT BOX'), 5);
+assert.equal(getDefaultItemTaxPercentage('Driver Enclosure Box'), 18);
+assert.equal(getDefaultItemTaxPercentage('Driver Dabbis'), 18);
+assert.equal(getDefaultItemTaxPercentage('COB Light'), 18);
+assert.equal(getDefaultItemTaxPercentage('Downlight'), 18);
+assert.equal(parseItemTaxPercentage('5'), 5);
+assert.equal(parseItemTaxPercentage(19), null);
 
 const mixedLines: PiLineInput[] = [
   { id: '1', description: 'Box', quantity: 500, unitRate: 10, gstRate: 5, taxMode: 'exclusive' },

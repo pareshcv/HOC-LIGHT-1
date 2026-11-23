@@ -259,6 +259,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [piFileUrl, setPiFileUrl] = useState('');
   const [piFileName, setPiFileName] = useState('');
   const [piPaymentBreakdown, setPiPaymentBreakdown] = useState<Record<string, number | string> | null>(null);
+  const [piInitialSnapshot, setPiInitialSnapshot] = useState<Record<string, any> | null>(null);
   const [accountingMessage, setAccountingMessage] = useState('');
   const [piChangeReason, setPiChangeReason] = useState('');
   const [piSubmitting, setPiSubmitting] = useState(false);
@@ -1141,16 +1142,21 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     if (!res.ok || !data.success) {
         setBillingErrorMessage(data.error || 'Failed to record invoice.');
       } else {
-        setBillingSuccessMessage(data.billingReconciliation && !data.billingReconciliation.matched
-          ? `Invoice #${invoiceNumber} recorded. PI mismatch: expected ₹${Number(data.billingReconciliation.expectedPiAmount).toFixed(2)}, billed ₹${numAmt.toFixed(2)}.`
-          : `Invoice #${invoiceNumber} recorded! Order cleared for dispatch release.`);
+        setBillingSuccessMessage(data.billingReconciliationProgress?.pending
+          ? `Split invoice #${invoiceNumber} saved. Cumulative billed quantity: ${data.billingReconciliationProgress.billedQuantity}/${data.billingReconciliationProgress.totalQuantity}. PI comparison will run after the final delivery.`
+          : data.billingReconciliation && !data.billingReconciliation.matched
+            ? `Invoice #${invoiceNumber} recorded. PI mismatch: expected ₹${Number(data.billingReconciliation.expectedPiAmount).toFixed(2)}, cumulative billed ₹${Number(data.billingReconciliation.finalInvoiceAmount).toFixed(2)}.`
+            : `Invoice #${invoiceNumber} recorded! Order cleared for dispatch release.`);
         // Optimistically update order in state
         setOrders(prev => prev.map(o => o.id === selectedOrderForBilling.id ? {
           ...o,
-          billingStatus: 'BILLING_COMPLETED',
-          invoiceNumber: invoiceNumber.trim(),
-          invoiceAmount: numAmt,
-          invoicePdfUrl: invoicePdfUrl.trim() || undefined
+          billingStatus: data.billingStatus || 'BILLING_COMPLETED',
+          invoiceNumber: data.invoiceNumber || invoiceNumber.trim(),
+          invoiceAmount: Number(data.invoiceAmount ?? numAmt),
+          invoicePdfUrl: invoicePdfUrl.trim() || undefined,
+          deliveryParts: data.deliveryParts || o.deliveryParts,
+          billingReconciliationProgress: data.billingReconciliationProgress || o.billingReconciliationProgress,
+          billingReconciliation: data.billingReconciliation || o.billingReconciliation
         } : o));
 
         setTimeout(() => {
@@ -1989,6 +1995,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                 <button
                                   type="button"
                                   onClick={() => {
+                                    setPiInitialSnapshot(null);
                                     setSelectedOrderForPi(order);
                                 setPiPaymentBreakdown(null);
                                     setPiFileUrl('');
@@ -2545,8 +2552,9 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 )}
 
                 <InternalProformaInvoiceGenerator
-                  key={selectedOrderForPi.id}
+                  key={`${selectedOrderForPi.id}-${piInitialSnapshot?.revisionSourceId || 'new'}`}
                   referenceId={selectedOrderForPi.masterOrderId || selectedOrderForPi.id}
+                  initialSnapshot={piInitialSnapshot}
                   party={selectedOrderForPi.customerShopName || selectedOrderForPi.shopName || selectedOrderForPi.customerName || ''}
                   mobile={selectedOrderForPi.customerMobile}
                   customerState={String((selectedOrderForPi as any).customerState || (selectedOrderForPi as any).state || (selectedOrderForPi as any).customerAddress || '')}
@@ -3272,6 +3280,19 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   </div>
 
                   <p className="text-xs text-slate-700"><strong>Terms:</strong> {rev.accountingMessage || ''}</p>
+                  {rev.snapshot && (
+                    <button type="button" onClick={() => {
+                      setPiInitialSnapshot({ ...rev.snapshot, revisionSourceId: rev.id });
+                      setSelectedOrderForPi(viewingRevisionOrder);
+                      setPiChangeReason(`Revision based on #${rev.revisionNumber}`);
+                      setPiPaymentBreakdown(null);
+                      setPiFileUrl('');
+                      setPiFileName('');
+                      setViewingRevisionOrder(null);
+                    }} className="text-xs font-bold text-indigo-700 hover:text-indigo-900 underline">
+                      Edit as new revision
+                    </button>
+                  )}
                   {rev.changeReason && (
                     <p className="text-xs text-slate-500"><strong>Revision Reason:</strong> {rev.changeReason}</p>
                   )}

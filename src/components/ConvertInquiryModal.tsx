@@ -193,6 +193,10 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
       setError('At least one active item is required to convert to order.');
       return;
     }
+    if (activeItems.some(item => item.taxPercentage !== 5 && item.taxPercentage !== 18)) {
+      setError('Select a tax percentage for every active inquiry item before conversion.');
+      return;
+    }
     const missingQtyIndex = items.findIndex(it => !it.isRejected && (!(parseInt(String(it.quantity ?? ''), 10) >= 1)));
     if (missingQtyIndex !== -1) {
       setError(`Please enter a valid whole-number quantity (at least 1) for Item #${missingQtyIndex + 1}.`);
@@ -400,9 +404,17 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
                         value={item.productName || ''}
                         disabled={item.isRejected}
                         onChange={(value) => handleUpdateItem(idx, 'productName', value)}
+                        taxPercentage={item.taxPercentage}
+                        onTaxPercentageChange={value => handleUpdateItem(idx, 'taxPercentage', value)}
                         placeholder="Product name / model"
                         className="relative w-full"
                       />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs text-gray-600 font-medium">Tax %</label>
+                      <select value={item.taxPercentage ?? ''} disabled={item.isRejected} onChange={event => handleUpdateItem(idx, 'taxPercentage', event.target.value ? Number(event.target.value) : undefined)} className="w-full rounded-xl border px-3 py-2 text-xs" aria-label={`Tax percentage for inquiry line ${idx + 1}`}>
+                        <option value="">Select tax %</option><option value="5">5%</option><option value="18">18%</option>
+                      </select>
                     </div>
                     <div className="space-y-1">
                       <label className="text-xs text-gray-600 font-medium">Quantity</label>
