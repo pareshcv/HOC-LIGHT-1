@@ -22,6 +22,29 @@ type DropdownPosition = {
   placement: 'above' | 'below';
 };
 
+function getDropdownPosition(anchor: HTMLElement, desiredHeight: number, minWidth: number, preferAbove = false): DropdownPosition | null {
+  const rect = anchor.getBoundingClientRect();
+  const viewport = window.visualViewport;
+  const top = (viewport?.offsetTop ?? 0) + 8;
+  const left = (viewport?.offsetLeft ?? 0) + 8;
+  const bottom = top + (viewport?.height ?? window.innerHeight) - 16;
+  const right = left + (viewport?.width ?? window.innerWidth) - 16;
+  const gap = 4;
+  if (!rect.width || rect.bottom <= top || rect.top >= bottom || right <= left) return null;
+  const spaceAbove = Math.max(0, rect.top - top - gap);
+  const spaceBelow = Math.max(0, bottom - rect.bottom - gap);
+  const openAbove = preferAbove
+    ? spaceAbove >= desiredHeight || spaceAbove >= spaceBelow
+    : spaceBelow < desiredHeight && spaceAbove > spaceBelow;
+  const maxHeight = Math.min(desiredHeight, openAbove ? spaceAbove : spaceBelow);
+  if (!maxHeight) return null;
+  const width = Math.min(Math.max(rect.width, minWidth), right - left);
+  const bounds = { left: Math.min(Math.max(left, rect.left), right - width), width, maxHeight };
+  return openAbove
+    ? { ...bounds, bottom: window.innerHeight - rect.top + gap, placement: 'above' }
+    : { ...bounds, top: rect.bottom + gap, placement: 'below' };
+}
+
 type Props = {
   supplyType?: string | null;
   value: string;
@@ -97,26 +120,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
 
   const updateTaxDropdownPosition = useCallback(() => {
     const button = taxButtonRef.current;
-    if (!button) return;
-    const rect = button.getBoundingClientRect();
-    const visualViewport = window.visualViewport;
-    const viewportHeight = visualViewport?.height ?? window.innerHeight;
-    const viewportWidth = visualViewport?.width ?? window.innerWidth;
-    const viewportOffsetTop = visualViewport?.offsetTop ?? 0;
-    const viewportOffsetLeft = visualViewport?.offsetLeft ?? 0;
-    const gap = 4;
-    const spaceAbove = Math.max(0, rect.top - 8);
-    const spaceBelow = Math.max(0, viewportHeight - rect.bottom - 8);
-    const openAbove = spaceBelow < 184 && spaceAbove > spaceBelow;
-    const availableHeight = openAbove ? spaceAbove : spaceBelow;
-    const maxHeight = Math.max(72, Math.min(240, availableHeight));
-    const width = Math.min(Math.max(rect.width, 160), Math.max(120, viewportWidth - 16));
-    const left = Math.max(viewportOffsetLeft + 8, Math.min(rect.left + viewportOffsetLeft, viewportOffsetLeft + viewportWidth - width - 8));
-    const fixedTop = rect.bottom + viewportOffsetTop + gap;
-    const fixedBottom = window.innerHeight - (rect.top + viewportOffsetTop) + gap;
-    setTaxDropdownPos(openAbove
-      ? { bottom: Math.max(8, fixedBottom), left, width, maxHeight, placement: 'above' }
-      : { top: fixedTop, left, width, maxHeight, placement: 'below' });
+    setTaxDropdownPos(button ? getDropdownPosition(button, 200, 160, true) : null);
   }, []);
 
   useLayoutEffect(() => {
@@ -174,37 +178,13 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   const updateDropdownPosition = useCallback(() => {
     const inputEl = inputRef.current;
     if (!inputEl) return;
-    const rect = inputEl.getBoundingClientRect();
-    if (rect.width <= 0 || rect.bottom < 0 || rect.top > window.innerHeight) {
-      setDropdownPos(null);
-      return;
-    }
-    const viewportMargin = 10;
-    const gap = 4;
-    const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - viewportMargin);
-    const spaceAbove = Math.max(0, rect.top - viewportMargin);
     const desiredHeight = Math.min(248, Math.max(96, totalOptions * 36 + 16));
-    const openAbove = spaceBelow < desiredHeight && spaceAbove > spaceBelow;
-    const width = Math.min(Math.max(rect.width, 180), window.innerWidth - 16);
-    const left = Math.min(Math.max(8, rect.left), Math.max(8, window.innerWidth - width - 8));
-    if (openAbove) {
-      setDropdownPos({
-        bottom: Math.max(viewportMargin, window.innerHeight - rect.top + gap),
-        left,
-        width,
-        maxHeight: Math.min(248, Math.max(110, spaceAbove - gap)),
-        placement: 'above'
-      });
-    } else {
-      setDropdownPos({
-        top: rect.bottom + gap,
-        left,
-        width,
-        maxHeight: Math.min(248, Math.max(110, spaceBelow - gap)),
-        placement: 'below'
-      });
-    }
+    setDropdownPos(getDropdownPosition(inputEl, desiredHeight, 180));
   }, [totalOptions]);
+
+  useLayoutEffect(() => {
+    if (!showList || !canShowAdd) setTaxMenuOpen(false);
+  }, [showList, canShowAdd]);
 
   useLayoutEffect(() => {
     if (!showList) {
@@ -215,15 +195,19 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
     const handleReposition = () => updateDropdownPosition();
     window.addEventListener('scroll', handleReposition, true);
     window.addEventListener('resize', handleReposition);
+    window.visualViewport?.addEventListener('resize', handleReposition);
+    window.visualViewport?.addEventListener('scroll', handleReposition);
     return () => {
       window.removeEventListener('scroll', handleReposition, true);
       window.removeEventListener('resize', handleReposition);
+      window.visualViewport?.removeEventListener('resize', handleReposition);
+      window.visualViewport?.removeEventListener('scroll', handleReposition);
     };
   }, [showList, updateDropdownPosition]);
 
   useEffect(() => {
     if (!focused) return;
-    const handlePointerDownOutside = (event: MouseEvent | TouchEvent) => {
+    const handlePointerDownOutside = (event: Event) => {
       const target = event.target as Node | null;
       if (!target) return;
       const inContainer = Boolean(containerRef.current?.contains(target));
@@ -245,10 +229,12 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
     };
     document.addEventListener('mousedown', handlePointerDownOutside, true);
     document.addEventListener('touchstart', handlePointerDownOutside, true);
+    document.addEventListener('focusin', handlePointerDownOutside, true);
     document.addEventListener('keydown', handleKeyDownGlobal, true);
     return () => {
       document.removeEventListener('mousedown', handlePointerDownOutside, true);
       document.removeEventListener('touchstart', handlePointerDownOutside, true);
+      document.removeEventListener('focusin', handlePointerDownOutside, true);
       document.removeEventListener('keydown', handleKeyDownGlobal, true);
     };
   }, [focused]);
@@ -467,7 +453,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
       )
     : null;
 
-  const taxDropdownPortal = taxMenuOpen && taxDropdownPos && typeof document !== 'undefined'
+  const taxDropdownPortal = showList && canShowAdd && dropdownPos && taxMenuOpen && taxDropdownPos && typeof document !== 'undefined'
     ? createPortal(
         <div
           ref={taxDropdownRef}
@@ -507,6 +493,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
         onChange={event => {
           onChange(event.target.value);
           setNewSuggestionTax('');
+          setTaxMenuOpen(false);
           onTaxPercentageChange?.(null);
           dismissedByOutsideRef.current = false;
           setFocused(true);
