@@ -2397,8 +2397,8 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
           MODAL 1: Upload Inquiry Estimate PI
           ======================================================== */}
       {selectedInquiryForPi && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-12 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
-          <div data-theme-surface-level="2" className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[calc(100dvh-3.5rem)] sm:max-h-[92vh] flex flex-col">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-1 sm:p-4 pt-12 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
+          <div data-theme-surface-level="2" className="bg-white w-full max-w-[calc(100vw-8px)] sm:max-w-3xl rounded-xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[calc(100dvh-3.5rem)] sm:max-h-[92vh] flex flex-col">
             <div data-theme-navigation className="p-4 flex items-center justify-between border-b shrink-0">
               <div className="flex items-center gap-2 min-w-0">
                 <FileText className="w-5 h-5 text-amber-400 shrink-0" />
@@ -2416,7 +2416,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
               </button>
             </div>
 
-            <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
+            <div className="p-1.5 sm:p-5 space-y-2 sm:space-y-4 overflow-y-auto flex-1">
               {/* Production Line Aligned Master Order Item Matrix View */}
               <ProformaInvoiceMatrixView
                 title="Estimate Proforma Invoice (PI)"
