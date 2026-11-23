@@ -1,4 +1,4 @@
-import { getDefaultItemTaxPercentage } from '../../utils/orderItemTax';
+import { getDefaultItemTaxPercentage, type ItemTaxPercentage } from '../../utils/orderItemTax';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus } from 'lucide-react';
@@ -9,7 +9,7 @@ type SuggestionType = SupplyType;
 type Suggestion = {
   value: string;
   supplyType: SuggestionType;
-  taxPercentage: 5 | 18;
+  taxPercentage: ItemTaxPercentage;
 };
 
 type DropdownPosition = {
@@ -26,9 +26,9 @@ type Props = {
   value: string;
   onChange: (value: string) => void;
   searchValue?: string;
-  onSelectSuggestion?: (value: string, supplyType: SuggestionType, taxPercentage: 5 | 18) => void;
-  taxPercentage?: 5 | 18 | null;
-  onTaxPercentageChange?: (value: 5 | 18 | null) => void;
+  onSelectSuggestion?: (value: string, supplyType: SuggestionType, taxPercentage: ItemTaxPercentage) => void;
+  taxPercentage?: ItemTaxPercentage | null;
+  onTaxPercentageChange?: (value: ItemTaxPercentage | null) => void;
   onEnterAfterSelect?: () => void;
   orderField?: string;
   autoDetectSupplyType?: boolean;
@@ -86,6 +86,8 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   const [justAdded, setJustAdded] = useState(false);
   const [addError, setAddError] = useState('');
   const [newSuggestionTax, setNewSuggestionTax] = useState('');
+  const [taxMenuOpen, setTaxMenuOpen] = useState(false);
+  const gstRates: ItemTaxPercentage[] = [0, 5, 12, 18, 28];
 
   const exactMatch = suggestions.some(item => normalizeText(item.value) === normalizeText(query));
   const canShowAdd = Boolean(resolvedType) && !exactMatch && !justAdded;
@@ -241,7 +243,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   };
 
   const addSuggestion = async () => {
-    if (!resolvedType || query.length < 2 || saving || exactMatch || (newSuggestionTax !== '5' && newSuggestionTax !== '18')) return;
+    if (!resolvedType || query.length < 2 || saving || exactMatch || (!gstRates.some(rate => String(rate) === newSuggestionTax))) return;
     setSaving(true);
     setAddError('');
     try {
@@ -254,8 +256,8 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
       if (!response.ok || !data.success) throw new Error(data.error || 'Could not add suggestion.');
       setSuggestions(current => current.some(item => item.supplyType === resolvedType && normalizeText(item.value) === normalizeText(query))
         ? current
-        : [{ supplyType: resolvedType, value: query, taxPercentage: Number(newSuggestionTax) as 5 | 18 }, ...current]);
-      onTaxPercentageChange?.(Number(newSuggestionTax) as 5 | 18);
+        : [{ supplyType: resolvedType, value: query, taxPercentage: Number(newSuggestionTax) as ItemTaxPercentage }, ...current]);
+      onTaxPercentageChange?.(Number(newSuggestionTax) as ItemTaxPercentage);
       setJustAdded(true);
       window.setTimeout(() => setJustAdded(false), 1800);
     } catch (error: any) {
@@ -361,21 +363,20 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
           })}
           {canShowAdd && (
             <div className="mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 border-t px-2.5 py-2">
-              <label className="min-w-0 text-[10px] font-semibold">
+              <div className="relative min-w-0 text-[10px] font-semibold">
                 <span className="mb-1 block">Tax Percentage</span>
-                <input
-                  aria-label="Tax percentage for new suggestion"
-                  type="text"
-                  inputMode="numeric"
-                  pattern="5|18"
-                  maxLength={2}
-                  placeholder="5 or 18"
-                  value={newSuggestionTax}
-                  onChange={event => setNewSuggestionTax(event.target.value.replace(/[^0-9]/g, '').slice(0, 2))}
+                <button type="button" aria-label="Choose GST tax rate for new suggestion" aria-expanded={taxMenuOpen}
                   onMouseDown={event => event.stopPropagation()}
-                  className="w-full rounded-md border bg-white px-2 py-1.5 text-xs"
-                />
-              </label>
+                  onClick={() => setTaxMenuOpen(open => !open)}
+                  className="flex w-full items-center justify-between rounded-md border bg-white px-2 py-1.5 text-xs text-slate-900">
+                  <span>{newSuggestionTax ? `${newSuggestionTax}%` : 'Select tax %'}</span><span aria-hidden="true">⌄</span>
+                </button>
+                {taxMenuOpen && <div role="listbox" aria-label="GST tax rates" className="absolute bottom-full left-0 z-50 mb-1 max-h-40 w-full overflow-y-auto rounded-lg border bg-white p-1 shadow-xl">
+                  {gstRates.map(rate => <button key={rate} type="button" role="option" aria-selected={newSuggestionTax === String(rate)}
+                    onMouseDown={event => event.preventDefault()} onClick={() => { setNewSuggestionTax(String(rate)); setTaxMenuOpen(false); }}
+                    className={`block w-full rounded-md px-2 py-2 text-left text-xs ${newSuggestionTax === String(rate) ? 'bg-slate-800 text-white' : 'text-slate-900 hover:bg-slate-100'}`}>{rate}%</button>)}
+                </div>}
+              </div>
               <button
                 ref={el => { optionRefs.current[suggestions.length] = el; }}
                 type="button"
@@ -383,11 +384,11 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
                 aria-selected={activeIndex === suggestions.length}
                 data-suggestion-add="true"
                 data-active={activeIndex === suggestions.length ? 'true' : 'false'}
-                disabled={saving || (newSuggestionTax !== '5' && newSuggestionTax !== '18')}
+                disabled={saving || !gstRates.some(rate => String(rate) === newSuggestionTax)}
                 onMouseEnter={() => setActiveIndex(suggestions.length)}
                 onMouseDown={event => event.preventDefault()}
                 onClick={() => void addSuggestion()}
-                className="flex items-center gap-1 rounded-lg border px-2.5 py-2 text-left text-[11px] font-bold transition-colors disabled:opacity-50"
+                className={`flex items-center gap-1 rounded-lg border px-2.5 py-2 text-left text-[11px] font-bold transition-colors ${gstRates.some(rate => String(rate) === newSuggestionTax) ? 'border-slate-800 bg-slate-800 text-white hover:bg-slate-700' : 'border-slate-300 bg-slate-100 text-slate-500'} disabled:opacity-50`}
               >
                 <Plus className="h-3.5 w-3.5 shrink-0" />
                 <span>{saving ? 'Adding…' : 'Add to suggestions'}</span>
