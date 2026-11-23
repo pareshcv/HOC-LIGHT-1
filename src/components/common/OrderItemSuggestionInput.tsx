@@ -195,6 +195,10 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
           const found = Array.isArray(data.suggestions)
             ? data.suggestions.map((item: unknown) => ({ value: String(item), supplyType: type }))
             : [];
+          if (suggestionResponseCache.size >= 200) {
+            const oldestKey = suggestionResponseCache.keys().next().value;
+            if (oldestKey) suggestionResponseCache.delete(oldestKey);
+          }
           suggestionResponseCache.set(cacheKey, found);
           return found;
         }));

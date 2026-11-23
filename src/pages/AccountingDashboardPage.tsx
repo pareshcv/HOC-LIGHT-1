@@ -2440,6 +2440,8 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   referenceId={String(selectedInquiryForPi.id)}
                   party={selectedInquiryForPi.customerShopName || selectedInquiryForPi.companyName || selectedInquiryForPi.customerName || ''}
                   mobile={selectedInquiryForPi.customerMobile || selectedInquiryForPi.customerPhone}
+                  customerState={String((selectedInquiryForPi as any).customerState || (selectedInquiryForPi as any).state || (selectedInquiryForPi as any).address || '')}
+                  customerCity={String((selectedInquiryForPi as any).city || '')}
                   items={selectedInquiryForPi.inquiryItems || []}
                   onGenerated={(image, filename) => { setInquiryPiFile(image); setInquiryPiFileName(filename); }}
                 />
