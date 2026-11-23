@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useOrderSupplyTypes } from '../utils/useOrderSupplyTypes';
 import OrderItemSuggestionInput from './common/OrderItemSuggestionInput';
 import { GenerateHerePIFlow, type GenerateHerePiTarget } from './dashboard/GenerateHerePIFlow';
 import { EnquiryRecord, OrderItem } from '../types';
@@ -63,6 +64,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
   userRole = 'sales_rep',
   userName = 'Sales Representative'
 }) => {
+  const orderSupplyTypes = useOrderSupplyTypes();
   if (!isOpen || !enquiry) return null;
 
   // Parse or initialize items with complete supplyType preservation
@@ -379,7 +381,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
                         }}
                         className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-[11px] font-black uppercase tracking-wide text-slate-900 focus:ring-1 focus:ring-emerald-500 cursor-pointer disabled:opacity-60"
                       >
-                        {ORDER_SUPPLY_TYPES.map(sType => (
+                        {orderSupplyTypes.map(sType => (
                           <option key={sType} value={sType}>{sType}</option>
                         ))}
                         {item.supplyType === 'SKD' && <option value="SKD" disabled>SKD (existing line)</option>}
