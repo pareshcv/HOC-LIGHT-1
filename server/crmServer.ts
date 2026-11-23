@@ -11208,7 +11208,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     order.billingStatus = 'BILLING_COMPLETED';
     const piBreakdown = (order as any).piPaymentBreakdown;
     let billingReconciliation: any;
-    if (piBreakdown && Number.isFinite(Number(piBreakdown.billingComparableTotal))) {
+    if (!isSplitDelivery && piBreakdown && Number.isFinite(Number(piBreakdown.billingComparableTotal))) {
       const expected = Math.round(Number(piBreakdown.billingComparableTotal) * 100) / 100;
       const difference = Math.round((cleanAmount - expected) * 100) / 100;
       billingReconciliation = { expectedPiAmount: expected, finalInvoiceAmount: cleanAmount, difference, matched: Math.abs(difference) < 0.01, checkedAt: new Date().toISOString(), invoiceNumber: invoiceNumber.trim() };
@@ -11217,7 +11217,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       (order as any).billingReconciliationHistory.push(billingReconciliation);
       if (!billingReconciliation.matched) {
         if (!Array.isArray(db.notifications)) db.notifications = [];
-        for (const recipientRole of ['ACCOUNTING', 'MAIN_ADMIN']) {
+        for (const recipientRole of ['ACCOUNTING', 'MAIN_ADMIN', 'ADMIN']) {
           db.notifications.unshift({
             id: `billing-mismatch-${Date.now()}-${recipientRole}`, recipientRole,
             title: 'PI and Final Billing Amount Mismatch',

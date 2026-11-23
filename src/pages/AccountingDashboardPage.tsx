@@ -1141,7 +1141,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     if (!res.ok || !data.success) {
         setBillingErrorMessage(data.error || 'Failed to record invoice.');
       } else {
-        setBillingSuccessMessage(`Invoice #${invoiceNumber} recorded! Order cleared for dispatch release.`);
+        setBillingSuccessMessage(data.billingReconciliation && !data.billingReconciliation.matched
+          ? `Invoice #${invoiceNumber} recorded. PI mismatch: expected ₹${Number(data.billingReconciliation.expectedPiAmount).toFixed(2)}, billed ₹${numAmt.toFixed(2)}.`
+          : `Invoice #${invoiceNumber} recorded! Order cleared for dispatch release.`);
         // Optimistically update order in state
         setOrders(prev => prev.map(o => o.id === selectedOrderForBilling.id ? {
           ...o,
