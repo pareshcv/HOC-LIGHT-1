@@ -1270,13 +1270,13 @@ export const CustomOrderFloatingModal: React.FC = () => {
                 </div>
 
                 {/* Rows List */}
-                <div data-theme-order-lines className="relative space-y-2 lg:space-y-0 lg:rounded-xl lg:border lg:border-slate-200 lg:bg-slate-50 lg:divide-y lg:divide-slate-200 lg:overflow-visible">
+                <div data-theme-order-lines className="relative space-y-1.5 lg:space-y-0 lg:rounded-xl lg:border lg:border-slate-200 lg:bg-slate-50 lg:divide-y lg:divide-slate-200 lg:overflow-visible">
                   {orderRows.map((row, idx) => (
                     <div 
                       key={row.id}
                       data-order-row={row.id}
                       data-theme-order-item-row
-                      className="p-1.5 sm:p-1.5 bg-slate-50 hover:bg-amber-50/30 border border-slate-200 hover:border-amber-300 rounded-xl flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 transition-all shadow-2xs lg:bg-transparent lg:hover:bg-transparent lg:border-0 lg:hover:border-transparent lg:rounded-none lg:shadow-none"
+                      className="p-1 sm:p-1 bg-slate-50 hover:bg-amber-50/30 border border-slate-200 hover:border-amber-300 rounded-xl flex flex-col sm:flex-row items-stretch sm:items-center gap-1 transition-all shadow-2xs lg:bg-transparent lg:hover:bg-transparent lg:border-0 lg:hover:border-transparent lg:rounded-none lg:shadow-none"
                     >
                       {/* First row: item number, supply type, and delete action */}
                       <div className="grid grid-cols-[1.5rem_minmax(0,1fr)_2.5rem] items-center gap-1.5 sm:contents">
