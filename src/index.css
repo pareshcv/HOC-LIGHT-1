@@ -7082,13 +7082,13 @@ html[data-theme-preset] body #root .select-picker-option[aria-selected="true"] {
 }
 
 
-/* Keep the month selector compact and readable for a month, year, and three-digit count. */
+/* Let the month caption and caret use the entire available input surface. */
 html[data-theme-preset] body #root [data-month-select-shell="true"] > select {
   box-sizing: border-box !important;
-  flex: 0 0 5.875rem !important;
-  width: 5.875rem !important;
-  min-width: 5.875rem !important;
-  max-width: 5.875rem !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
   padding-left: 0.125rem !important;
   padding-right: 1rem !important;
   background-position: right 0.25rem center !important;
