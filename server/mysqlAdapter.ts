@@ -4,6 +4,7 @@ import { ORDER_ITEM_SUGGESTION_SEED } from './orderItemSuggestionSeed';
 import {
   isEditableOrderSuggestionCategory,
   normalizeOrderSuggestionType,
+  normalizeCustomOrderSuggestionCategory,
   normalizeOrderSuggestionValue,
   ORDER_SUGGESTION_CATEGORIES,
   OrderSuggestionCategory,
@@ -761,7 +762,7 @@ async function loadSuggestionValuesForSearch(
 }
 
 export async function searchOrderItemSuggestions(supplyTypeValue: unknown, queryValue: unknown): Promise<CachedSuggestion[]> {
-  const supplyType = normalizeOrderSuggestionType(supplyTypeValue);
+  const supplyType = await resolveOrderItemSuggestionType(supplyTypeValue);
   const query = normalizeOrderSuggestionValue(queryValue);
   if (!supplyType || query.length < 2) return [];
   const currentPool = await initMySQLPool();
@@ -775,7 +776,7 @@ export async function searchOrderItemSuggestions(supplyTypeValue: unknown, query
 }
 
 export async function listOrderItemSuggestions(supplyTypeValue: unknown): Promise<Array<{ id: string; supplyType: OrderSuggestionType; value: string; taxPercentage: ItemTaxPercentage; parentHousingId?: string; customFields: Record<string, string> }>> {
-  const supplyType = normalizeOrderSuggestionType(supplyTypeValue);
+  const supplyType = await resolveOrderItemSuggestionType(supplyTypeValue);
   if (!supplyType) throw new Error('Invalid suggestion supply type.');
   const currentPool = await initMySQLPool();
   if (!currentPool) throw new Error('MySQL is unavailable.');
@@ -804,8 +805,8 @@ export async function replaceOrderItemSuggestions(
   entries: Array<{ id?: unknown; value: unknown; taxPercentage?: unknown; parentHousingId?: unknown; customFields?: unknown }>,
   createdBy = ''
 ): Promise<{ total: number; created: number; updated: number; removed: number }> {
-  const supplyType = normalizeOrderSuggestionType(supplyTypeValue);
-  if (!supplyType || !isEditableOrderSuggestionCategory(supplyType)) {
+  const supplyType = await resolveOrderItemSuggestionType(supplyTypeValue);
+  if (!supplyType || supplyType === 'SKD') {
     throw new Error(`Choose a valid suggestion division (${ORDER_SUGGESTION_CATEGORIES.join(', ')}).`);
   }
   if (!Array.isArray(entries) || entries.length > 10000) throw new Error('Import must contain at most 10,000 rows.');
@@ -904,10 +905,20 @@ export async function listOrderItemSuggestionCategories(): Promise<string[]> {
   return rows.map((row: any) => String(row.supply_type));
 }
 
+export async function resolveOrderItemSuggestionType(value: unknown): Promise<OrderSuggestionType | null> {
+  const known = normalizeOrderSuggestionType(value);
+  if (known) return known;
+  const custom = normalizeCustomOrderSuggestionCategory(value);
+  if (!custom) return null;
+  const categories = await listOrderItemSuggestionCategories();
+  const match = categories.find(category => category.toLocaleLowerCase('en') === custom.toLocaleLowerCase('en'));
+  return (match as OrderSuggestionType | undefined) || null;
+}
+
 export async function addOrderItemSuggestionCategory(value: unknown): Promise<string[]> {
   const supplyType = String(value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ');
-  const normalized = normalizeOrderSuggestionType(supplyType);
-  if (!normalized || normalized === 'SKD' || supplyType.length > 64 || !isEditableOrderSuggestionCategory(normalized)) {
+  const normalized = normalizeOrderSuggestionType(supplyType) || normalizeCustomOrderSuggestionCategory(supplyType);
+  if (!normalized || normalized === 'SKD' || supplyType.length > 64) {
     throw new Error('Supply type must contain 2–64 letters or numbers.');
   }
   const currentPool = await initMySQLPool();
@@ -917,7 +928,7 @@ export async function addOrderItemSuggestionCategory(value: unknown): Promise<st
 }
 
 export async function deleteOrderItemSuggestionCategory(value: unknown): Promise<string[]> {
-  const supplyType = normalizeOrderSuggestionType(value);
+  const supplyType = normalizeOrderSuggestionType(value) || normalizeCustomOrderSuggestionCategory(value);
   if (!supplyType || supplyType === 'SKD') throw new Error('Choose a valid supply type.');
   const currentPool = await initMySQLPool();
   if (!currentPool) throw new Error('MySQL is unavailable.');
@@ -1002,7 +1013,7 @@ export async function saveOrderItemSuggestions(
 ): Promise<{ created: number; accepted: number }> {
   const uniqueEntries = new Map<string, { supplyType: OrderSuggestionType; value: string; normalized: string; taxPercentage: ItemTaxPercentage }>();
   for (const entry of entries) {
-    const supplyType = normalizeOrderSuggestionType(entry?.supplyType);
+    const supplyType = await resolveOrderItemSuggestionType(entry?.supplyType);
     const value = String(entry?.value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ').slice(0, 255);
     const normalized = normalizeOrderSuggestionValue(value).slice(0, 255);
     if (!supplyType || value.length < 2 || !normalized) continue;
