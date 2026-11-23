@@ -752,7 +752,7 @@ export async function searchOrderItemSuggestions(supplyTypeValue: unknown, query
     : Array.from(inMemorySuggestions[supplyType] || []).map(value => ({ value, taxPercentage: getDefaultItemTaxPercentage(value) }));
   const ratesByValue = new Map(rows.map(row => [normalizeOrderSuggestionValue(row.value), row.taxPercentage]));
   return searchSuggestionCandidates(rows.map(row => row.value), queryValue, 12).map(value => ({
-    value, taxPercentage: ratesByValue.get(normalizeOrderSuggestionValue(value)) || getDefaultItemTaxPercentage(value)
+    value, taxPercentage: ratesByValue.get(normalizeOrderSuggestionValue(value)) ?? getDefaultItemTaxPercentage(value)
   }));
 }
 
