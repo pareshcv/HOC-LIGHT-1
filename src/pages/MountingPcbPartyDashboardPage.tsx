@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, KeyRound, LogOut, RefreshCw, X } from 'lucide-react';
+import { MonthlyReportView, monthLongLabel } from '../components/dashboard/MonthlyReportView';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { compressImageFile } from '../utils/imageCompression';
 import { AuthenticatedMediaImage } from '../components/common/AuthenticatedMediaImage';
 import { MountingPcbLedgerExplorer } from '../components/dashboard/MountingPcbLedgerExplorer';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
-import { MountingPcbParty, MountingPcbSmdItem, MountingPcbStockItem, MountingPcbTransaction, getAvailableMountingPcbFinishVariants, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../utils/mountingPcbUtils';
+import { MountingPcbParty, MountingPcbSmdItem, MountingPcbStockItem, MountingPcbTransaction, getAvailableMountingPcbFinishVariants, groupMountingPcbTransactionsByVoucher, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../utils/mountingPcbUtils';
 
 type PartyDashboardData = {
   party: MountingPcbParty & { memberId?: string };
@@ -36,6 +37,43 @@ const formatDate = (value: string) => {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 };
 const currentDateInput = () => { const date = new Date(); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; };
+
+function PartyVoucherMonthReport({ data }: { data: PartyDashboardData }) {
+  const byMonth = useMemo(() => {
+    const grouped = new Map<string, ReturnType<typeof groupMountingPcbTransactionsByVoucher>>();
+    for (const voucher of groupMountingPcbTransactionsByVoucher(data.transactions)) {
+      const month = voucher.date.slice(0, 7);
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) continue;
+      const records = grouped.get(month);
+      if (records) records.push(voucher);
+      else grouped.set(month, [voucher]);
+    }
+    return grouped;
+  }, [data.transactions]);
+  const months = [...byMonth.keys()].sort().reverse().map(month => ({ month, count: byMonth.get(month)!.length }));
+  const [month, setMonth] = useState('');
+  const [open, setOpen] = useState(false);
+  const [limit, setLimit] = useState(50);
+  const records = byMonth.get(month) || [];
+  return (
+    <MonthlyReportView months={months} monthKey={month || months[0]?.month || ''} label="Vouchers"
+      onSelect={key => { setMonth(key); setLimit(50); setOpen(true); }}
+      open={open} close={() => setOpen(false)} title={month ? `${monthLongLabel(month)} PCB Vouchers` : ''}
+      summary={`${records.length.toLocaleString('en-IN')} vouchers · ${Math.min(limit, records.length).toLocaleString('en-IN')} loaded`}
+      onMore={records.length > limit ? () => setLimit(current => current + 50) : undefined}
+      moreLabel="Load next 50 vouchers">
+      <div className="space-y-2">
+        {records.slice(0, limit).map(voucher => (
+          <article key={voucher.voucherId} data-theme-surface-level="3" className="grid gap-1 rounded-xl border border-slate-200 p-3 text-xs sm:grid-cols-3 sm:items-center">
+            <strong>{voucher.voucherNo}</strong>
+            <span>{data.party.name}</span>
+            <span>{formatDate(voucher.date)}</span>
+          </article>
+        ))}
+      </div>
+    </MonthlyReportView>
+  );
+}
 
 export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: string) => void; adminPreviewPartyId?: string }> = ({ setCurrentView, adminPreviewPartyId }) => {
   const { memberUser, logout } = useCustomerAuth();
@@ -193,6 +231,7 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
       {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-800">{error}</div>}
       {loading && <div data-theme-surface-level="2" className="rounded-xl border p-8 text-center shadow-sm">Loading your PCB ledger…</div>}
       {!loading && data && <>
+        <PartyVoucherMonthReport key={data.party.id} data={data} />
         <MountingPcbLedgerExplorer transactions={data.transactions} items={data.items} smdItems={data.smdItems} parties={[data.party]} showSummaryCards showRecentHistory={false} showStatisticsTriggers={false} />
         <section data-theme-surface-level="2" className="rounded-2xl border p-4 shadow-sm sm:p-5">
           <h2 className="text-lg font-black">SMD balance by model</h2>
