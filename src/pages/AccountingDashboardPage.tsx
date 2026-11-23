@@ -3312,9 +3312,14 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                         type="button"
                         onClick={() => openDocumentViewer({
                           url: rev.piFileUrl,
-                          title: `Proforma Invoice Rev #${rev.revisionNumber} - Order #${viewingRevisionOrder.masterOrderId || viewingRevisionOrder.id}`,
-                          subtitle: rev.changeReason || `Issued by ${rev.createdBy}`,
+                          title: `Proforma Invoice Revision #${rev.revisionNumber}`,
+                          subtitle: [rev.changeReason, `Order #${viewingRevisionOrder.masterOrderId || viewingRevisionOrder.id}`, `Issued by ${rev.createdBy}`].filter(Boolean).join(' · '),
                           customerName: viewingRevisionOrder.customerShopName || viewingRevisionOrder.customerName,
+                          shareMessage: rev.paymentBreakdown ? [
+                            `Bank Amount: ₹${Number(rev.paymentBreakdown.bankAmount || 0).toFixed(2)}`,
+                            `Cash Amount: ₹${Number(rev.paymentBreakdown.cashAmount || 0).toFixed(2)}`,
+                            `Total Amount: ₹${Number(rev.paymentBreakdown.totalAmount || 0).toFixed(2)}`
+                          ].join('\\n') : undefined,
                           documentType: 'PI'
                         })}
                         className="text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1 cursor-pointer transition-colors text-xs"
@@ -3941,9 +3946,15 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                         type="button"
                         onClick={() => openDocumentViewer({
                           url: revision.fileUrl,
-                          title: `Inquiry PI Revision #${index + 1} - ${viewingInquiryRevision.customerShopName || viewingInquiryRevision.customerName || 'B2B Client'}`,
+                          title: `Inquiry PI Revision #${index + 1}`,
                           subtitle: `Inquiry #${viewingInquiryRevision.id} · Issued: ${revision.issuedAt}`,
                           customerName: viewingInquiryRevision.customerShopName || viewingInquiryRevision.customerName,
+                          fileName: revision.fileName,
+                          shareMessage: revision.paymentBreakdown ? [
+                            `Bank Amount: ₹${Number(revision.paymentBreakdown.bankAmount || 0).toFixed(2)}`,
+                            `Cash Amount: ₹${Number(revision.paymentBreakdown.cashAmount || 0).toFixed(2)}`,
+                            `Total Amount: ₹${Number(revision.paymentBreakdown.totalAmount || 0).toFixed(2)}`
+                          ].join('\\n') : undefined,
                           documentType: 'PI'
                         })}
                         className="text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1 cursor-pointer transition-colors text-xs"

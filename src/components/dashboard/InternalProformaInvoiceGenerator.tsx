@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { toPng } from 'html-to-image';
 import { calculatePi, type PiLineInput, type PiPaymentMode } from '../../utils/proformaInvoiceCalculator';
+import { parseSignedMoneyDraft, sanitizeSignedMoneyDraft } from '../../utils/signedMoneyInput';
 
 type BankDetails = {
   accountHolder: string;
@@ -44,10 +45,10 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
   const [paymentMode, setPaymentMode] = useState<PiPaymentMode>(() => initialSnapshot?.paymentMode || 'bank');
   const [bankPercent, setBankPercent] = useState(Number(initialSnapshot?.bankPercent ?? 50));
   const [transportation, setTransportation] = useState(Number(initialSnapshot?.transportation ?? 0));
-  const [roundOff, setRoundOff] = useState(Number(initialSnapshot?.roundOff ?? 0));
+  const [roundOff, setRoundOff] = useState(() => Number(initialSnapshot?.roundOff) ? String(initialSnapshot?.roundOff) : '');
   const [oldBankAmount, setOldBankAmount] = useState(Number(initialSnapshot?.oldBankAmount ?? 0));
   const [oldCashAmount, setOldCashAmount] = useState(Number(initialSnapshot?.oldCashAmount ?? 0));
-  const [cashRoundOff, setCashRoundOff] = useState(Number(initialSnapshot?.cashRoundOff ?? 0));
+  const [cashRoundOff, setCashRoundOff] = useState(() => Number(initialSnapshot?.cashRoundOff) ? String(initialSnapshot?.cashRoundOff) : '');
   const [bankDetails, setBankDetails] = useState<BankDetails | null>(null);
   const [error, setError] = useState('');
   const [working, setWorking] = useState(false);
@@ -63,13 +64,17 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
     return () => { active = false; };
   }, []);
 
+  const roundOffAmount = parseSignedMoneyDraft(roundOff);
+  const cashRoundOffAmount = parseSignedMoneyDraft(cashRoundOff);
   const totals = useMemo(() => {
     try {
-      return calculatePi(lines, paymentMode, bankPercent, { transportation, roundOff, oldBankAmount, oldCashAmount, cashRoundOff });
+      return calculatePi(lines, paymentMode, bankPercent, {
+        transportation, roundOff: roundOffAmount, oldBankAmount, oldCashAmount, cashRoundOff: cashRoundOffAmount
+      });
     } catch {
       return null;
     }
-  }, [lines, paymentMode, bankPercent, transportation, roundOff, oldBankAmount, oldCashAmount, cashRoundOff]);
+  }, [lines, paymentMode, bankPercent, transportation, roundOff, roundOffAmount, oldBankAmount, oldCashAmount, cashRoundOff, cashRoundOffAmount]);
 
   const updateLine = (index: number, patch: Partial<PiLineInput>) =>
     setLines(current => current.map((line, i) => i === index ? { ...line, ...patch } : line));
@@ -111,14 +116,10 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
         transportationAmount: totals.transportationBase + totals.transportationTax,
         cashRoundOff: totals.cashRoundOff,
         generatorSnapshot: JSON.stringify({
-          lines, paymentMode, bankPercent, transportation, roundOff,
-          oldBankAmount, oldCashAmount, cashRoundOff, totals
+          lines, paymentMode, bankPercent, transportation, roundOff: roundOffAmount,
+          oldBankAmount, oldCashAmount, cashRoundOff: cashRoundOffAmount, totals
         })
       });
-      const anchor = document.createElement('a');
-      anchor.href = image;
-      anchor.download = filename;
-      anchor.click();
     } catch {
       setError('Could not generate the complete PI image. Please check the bank QR image and retry.');
     } finally {
@@ -168,16 +169,22 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
     </div>
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
       {([
-        ['Transportation Charges', transportation, setTransportation],
-        ['Round Off (+ / -)', roundOff, setRoundOff],
-        ['Add Old Bank Amount', oldBankAmount, setOldBankAmount],
-        ['Add Old Cash Amount', oldCashAmount, setOldCashAmount],
-        ['Cash Round Off (+ / -)', cashRoundOff, setCashRoundOff]
-      ] as const).map(([label, value, setter]) => (
+        { label: 'Transportation Charges', value: transportation, update: (value: string) => setTransportation(value === '' ? 0 : Number(value)), signed: false },
+        { label: 'Round Off (+ / -)', value: roundOff, update: (value: string) => setRoundOff(sanitizeSignedMoneyDraft(value)), signed: true },
+        { label: 'Add Old Bank Amount', value: oldBankAmount, update: (value: string) => setOldBankAmount(value === '' ? 0 : Number(value)), signed: false },
+        { label: 'Add Old Cash Amount', value: oldCashAmount, update: (value: string) => setOldCashAmount(value === '' ? 0 : Number(value)), signed: false },
+        { label: 'Cash Round Off (+ / -)', value: cashRoundOff, update: (value: string) => setCashRoundOff(sanitizeSignedMoneyDraft(value)), signed: true }
+      ] as Array<{ label: string; value: string | number; update: (value: string) => void; signed: boolean }>).map(({ label, value, update, signed }) => (
         <label key={label} className="flex flex-col gap-1">{label}
-          <input type="number" step="0.01" min={label.startsWith('Round') ? undefined : 0}
-            value={value || ''} onChange={event => setter(event.target.value === '' ? 0 : Number(event.target.value))}
-            className="w-full rounded border p-2 bg-white text-slate-900" />
+          <input
+            type={signed ? 'text' : 'number'}
+            inputMode="decimal"
+            step={signed ? undefined : '0.01'}
+            min={signed || label === 'Transportation Charges' ? undefined : 0}
+            value={String(value || '')}
+            onChange={event => update(signed ? event.target.value : event.target.value === '' ? '' : event.target.value)}
+            className="w-full rounded border p-2 bg-white text-slate-900"
+          />
         </label>
       ))}
     </div>

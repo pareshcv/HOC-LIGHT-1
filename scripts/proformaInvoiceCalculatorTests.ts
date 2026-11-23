@@ -3,6 +3,7 @@ import { calculatePi, type PiLineInput } from '../src/utils/proformaInvoiceCalcu
 import { searchSuggestionCandidates } from '../server/orderItemSuggestionUtils';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage } from '../src/utils/orderItemTax';
 import { calculateSplitBillingProgress, compareFinalInvoiceToPi } from '../src/utils/billingReconciliation';
+import { parseSignedMoneyDraft, sanitizeSignedMoneyDraft } from '../src/utils/signedMoneyInput';
 
 assert.deepEqual(
   searchSuggestionCandidates(['COB BOX', 'DOB BOX', '12W COB BOX'], '12W COB BOX', 5)[0],
@@ -20,6 +21,12 @@ assert.equal(getDefaultItemTaxPercentage('COB Light'), 18);
 assert.equal(getDefaultItemTaxPercentage('Downlight'), 18);
 assert.equal(parseItemTaxPercentage('5'), 5);
 assert.equal(parseItemTaxPercentage(19), null);
+assert.equal(sanitizeSignedMoneyDraft('0.'), '0.');
+assert.equal(sanitizeSignedMoneyDraft('-0.05'), '-0.05');
+assert.equal(parseSignedMoneyDraft('0.01'), 0.01);
+assert.equal(parseSignedMoneyDraft('0.06'), 0.06);
+assert.equal(parseSignedMoneyDraft('-0.05'), -0.05);
+assert.equal(parseSignedMoneyDraft('-0.06'), -0.06);
 
 const splitPending = calculateSplitBillingProgress([
   { quantity: 3, invoiceAmount: 300, status: 'billed' }

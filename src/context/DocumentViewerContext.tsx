@@ -43,6 +43,8 @@ export interface DocumentViewerPayload {
   customerPhone?: string;
   documentType?: 'PI' | 'BILTY' | 'PARCEL' | 'INVOICE' | 'PHOTO' | 'PRODUCT' | 'MATERIAL_ISSUE' | 'QC' | 'GENERAL';
   fileName?: string;
+  /** Internal payment summary sent alongside the attached photocopy. */
+  shareMessage?: string;
 }
 
 interface DocumentViewerContextType {
@@ -544,7 +546,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
       const file = await getPhotocopyFile();
       if (!file) throw new Error('Could not prepare the document image for sharing. Please reopen it and try again.');
       if (navigator.share && navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file] });
+        await navigator.share({ files: [file], text: currentDocument.shareMessage });
         setIsPreparingCopy(false);
         return;
       }
@@ -577,7 +579,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
       setTimeout(() => setCopyFeedback(null), 4000);
       return;
     }
-    const shared = await shareContent({ files: [file] });
+    const shared = await shareContent({ title: currentDocument.title, text: currentDocument.shareMessage, files: [file] });
     setCopyFeedback(shared ? 'Share menu opened. Choose an app to send the document image.' : 'Choose an app in the share prompt to send the document image.');
     setTimeout(() => setCopyFeedback(null), 3000);
   };
@@ -756,8 +758,14 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                 {(currentDocument.subtitle || currentDocument.customerName || currentDocument.orderNumber || currentDocument.orderId) && (
                   <p className="text-[11px] text-slate-300 break-words [overflow-wrap:anywhere] mt-0.5">
                     {currentDocument.subtitle && <span>{currentDocument.subtitle} </span>}
-                    {currentDocument.customerName && <span>• Party: <strong>{currentDocument.customerName}</strong> </span>}
-                    {(currentDocument.orderNumber || currentDocument.orderId) && <span>• Order #{currentDocument.orderNumber || currentDocument.orderId}</span>}
+                    {currentDocument.customerName &&
+                      !currentDocument.title.toLocaleLowerCase().includes(currentDocument.customerName.toLocaleLowerCase()) &&
+                      !String(currentDocument.subtitle || '').toLocaleLowerCase().includes(currentDocument.customerName.toLocaleLowerCase()) &&
+                      <span>• Party: <strong>{currentDocument.customerName}</strong> </span>}
+                    {(currentDocument.orderNumber || currentDocument.orderId) &&
+                      !currentDocument.title.toLocaleLowerCase().includes(String(currentDocument.orderNumber || currentDocument.orderId).toLocaleLowerCase()) &&
+                      !String(currentDocument.subtitle || '').toLocaleLowerCase().includes(String(currentDocument.orderNumber || currentDocument.orderId).toLocaleLowerCase()) &&
+                      <span>• Order #{currentDocument.orderNumber || currentDocument.orderId}</span>}
                   </p>
                 )}
               </div>
@@ -959,9 +967,11 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
             {/* Bottom Actions */}
             <div className="flex items-center justify-between gap-2.5 flex-wrap">
               <div className="flex items-center gap-2 text-xs text-slate-300 min-w-0">
-                <span className="font-mono text-[11px] [overflow-wrap:anywhere]">
-                  {currentDocument.fileName || currentDocument.title}
-                </span>
+                {currentDocument.fileName && currentDocument.fileName !== currentDocument.title && (
+                  <span className="font-mono text-[11px] [overflow-wrap:anywhere]">
+                    {currentDocument.fileName}
+                  </span>
+                )}
                 {!isPdf && (
                   <span className="text-[10px] text-slate-400 hidden sm:inline">
                     • Double-click or double-tap to zoom
@@ -1059,7 +1069,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                         const docTitle = currentDocument.title || 'Official Document Photocopy';
                         try {
                           if (file && navigator.canShare?.({ files: [file] })) {
-                            await navigator.share({ files: [file] });
+                            await navigator.share({ files: [file], text: currentDocument.shareMessage });
                           } else {
                             setCopyFeedback('This browser cannot share the document as a file. No link was sent.');
                           }
