@@ -954,9 +954,6 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
 
             {/* Bottom Actions */}
             <div className="flex items-center justify-between gap-2.5 flex-wrap">
-              <div className="flex items-center gap-2 text-xs text-slate-300 min-w-0">
-              </div>
-
               {/* Action Buttons: Download + Send as photocopy (Google Drive Style) */}
               <div className="flex items-center gap-2.5 flex-wrap ml-auto">
                 {/* Download Button */}
