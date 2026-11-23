@@ -41,13 +41,19 @@ export function normalizeOrderSuggestionType(value: unknown): OrderSuggestionTyp
   if (['driver', 'drivers'].includes(normalized)) return 'Driver';
   if (['extra item', 'extra items', 'extra', 'extras', 'other item', 'other items', 'other', 'others', 'misc', 'miscellaneous'].includes(normalized)) return 'Extra Item';
   if (['skd', 'complete skd'].includes(normalized)) return 'SKD';
-  if (/^[\p{L}\p{N}][\p{L}\p{N} &-]{1,63}$/u.test(normalized)) return normalized.replace(/\b\p{L}/gu, letter => letter.toUpperCase()) as OrderSuggestionType;
   return null;
+}
+
+export function normalizeCustomOrderSuggestionCategory(value: unknown): string | null {
+  const raw = String(value || '').normalize('NFKC').trim().replace(/\s+/g, ' ');
+  if (normalizeOrderSuggestionType(raw) || raw.length < 2 || raw.length > 64) return null;
+  if (!/^[\p{L}\p{N}][\p{L}\p{N} &-]{1,63}$/u.test(raw)) return null;
+  return raw.replace(/\b\p{L}/gu, letter => letter.toUpperCase());
 }
 
 export function isEditableOrderSuggestionCategory(value: unknown): value is OrderSuggestionCategory {
   const normalized = normalizeOrderSuggestionType(value);
-  return Boolean(normalized && normalized !== 'SKD');
+  return Boolean(normalized && (ORDER_SUGGESTION_CATEGORIES as readonly string[]).includes(normalized));
 }
 
 export function normalizeOrderSuggestionValue(value: unknown): string {
