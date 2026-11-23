@@ -6843,16 +6843,18 @@ const oldName = order.responsibleMemberName || 'unassigned';
           requestCreatedAt(a, 'requestedAt') - requestCreatedAt(b, 'requestedAt') ||
           String(a.id).localeCompare(String(b.id))
         );
-      if (gateCopies.length > 1) {
-        const keepId = gateCopies[0].id;
+      const duplicateGateIds = new Set(gateCopies.slice(1)
+        .filter((request: any) => isDuplicateResolvedCancellation(request, gateCopies[0], 'requestedAt'))
+        .map((request: any) => request.id));
+      if (duplicateGateIds.size) {
         const beforeHistory = (order.approvalHistory || []).length;
         const beforeGlobal = (db.approvalRequests || []).length;
         order.approvalHistory = (order.approvalHistory || []).filter((request: any) =>
-          !(request.type === 'CANCEL' && request.status === 'APPROVED' && request.id !== keepId)
+          !(request.type === 'CANCEL' && request.status === 'APPROVED' && duplicateGateIds.has(request.id))
         );
         db.approvalRequests = (db.approvalRequests || []).filter((request: any) =>
           !((request.orderId === order.id || request.masterOrderId === orderKey) &&
-            request.type === 'CANCEL' && request.status === 'APPROVED' && request.id !== keepId)
+            request.type === 'CANCEL' && request.status === 'APPROVED' && duplicateGateIds.has(request.id))
         );
         repairedApprovalState ||= beforeHistory !== order.approvalHistory.length || beforeGlobal !== db.approvalRequests.length;
       }
@@ -6869,18 +6871,20 @@ const oldName = order.responsibleMemberName || 'unassigned';
           requestCreatedAt(a, 'createdAt') - requestCreatedAt(b, 'createdAt') ||
           String(a.id).localeCompare(String(b.id))
         );
-      if (requestCopies.length > 1) {
-        const keepId = requestCopies[0].id;
+      const duplicateRequestIds = new Set(requestCopies.slice(1)
+        .filter((request: any) => isDuplicateResolvedCancellation(request, requestCopies[0], 'createdAt'))
+        .map((request: any) => request.id));
+      if (duplicateRequestIds.size) {
         const beforeHistory = (order.modificationRequests || []).length;
         const beforeGlobal = (db.orderRequests || []).length;
         order.modificationRequests = (order.modificationRequests || []).filter((request: any) =>
           !(String(request.requestType || '').toUpperCase() === 'CANCELLATION' &&
-            request.status === 'APPROVED' && request.id !== keepId)
+            request.status === 'APPROVED' && duplicateRequestIds.has(request.id))
         );
         db.orderRequests = (db.orderRequests || []).filter((request: any) =>
           !(String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
             String(request.requestType || '').toUpperCase() === 'CANCELLATION' &&
-            request.status === 'APPROVED' && request.id !== keepId)
+            request.status === 'APPROVED' && duplicateRequestIds.has(request.id))
         );
         repairedApprovalState ||= beforeHistory !== order.modificationRequests.length || beforeGlobal !== db.orderRequests.length;
       }
@@ -11505,6 +11509,19 @@ const oldName = order.responsibleMemberName || 'unassigned';
       if (request && !unique.some(existing => existing.id === request.id)) unique.push(request);
     }
     return unique;
+  };
+
+  const isDuplicateResolvedCancellation = (candidate: any, canonical: any, timeField: 'createdAt' | 'requestedAt') => {
+    const candidateActor = String(candidate?.requestedBy || candidate?.requesterName || candidate?.requesterId || '').trim().toLowerCase();
+    const canonicalActor = String(canonical?.requestedBy || canonical?.requesterName || canonical?.requesterId || '').trim().toLowerCase();
+    const candidateReason = String(candidate?.reason || '').trim().replace(/\\s+/g, ' ').toLowerCase();
+    const canonicalReason = String(canonical?.reason || '').trim().replace(/\\s+/g, ' ').toLowerCase();
+    const candidateTime = Date.parse(String(candidate?.[timeField] || ''));
+    const canonicalTime = Date.parse(String(canonical?.[timeField] || ''));
+    return Boolean(candidateActor && candidateActor === canonicalActor &&
+      candidateReason && candidateReason === canonicalReason &&
+      Number.isFinite(candidateTime) && Number.isFinite(canonicalTime) &&
+      Math.abs(candidateTime - canonicalTime) <= 24 * 60 * 60 * 1000);
   };
 
   // Keep one pending request per order and request type in the two serialized stores.
