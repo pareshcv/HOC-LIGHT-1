@@ -99,18 +99,24 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
     const button = taxButtonRef.current;
     if (!button) return;
     const rect = button.getBoundingClientRect();
-    const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
-    const viewportOffsetTop = window.visualViewport?.offsetTop ?? 0;
-    const viewportBottom = viewportOffsetTop + viewportHeight;
-    const maxHeight = Math.min(180, Math.max(96, viewportHeight - 24));
+    const visualViewport = window.visualViewport;
+    const viewportHeight = visualViewport?.height ?? window.innerHeight;
+    const viewportWidth = visualViewport?.width ?? window.innerWidth;
+    const viewportOffsetTop = visualViewport?.offsetTop ?? 0;
+    const viewportOffsetLeft = visualViewport?.offsetLeft ?? 0;
     const gap = 4;
-    const openAbove = rect.bottom + gap + maxHeight > viewportBottom && rect.top - viewportOffsetTop > maxHeight + gap;
-    const viewportWidth = window.visualViewport?.width ?? window.innerWidth;
-    const width = Math.min(Math.max(rect.width, 160), viewportWidth - 16);
-    const left = Math.max(8, Math.min(rect.left, viewportWidth - width - 8));
+    const spaceAbove = Math.max(0, rect.top - 8);
+    const spaceBelow = Math.max(0, viewportHeight - rect.bottom - 8);
+    const openAbove = spaceBelow < 184 && spaceAbove > spaceBelow;
+    const availableHeight = openAbove ? spaceAbove : spaceBelow;
+    const maxHeight = Math.max(72, Math.min(240, availableHeight));
+    const width = Math.min(Math.max(rect.width, 160), Math.max(120, viewportWidth - 16));
+    const left = Math.max(viewportOffsetLeft + 8, Math.min(rect.left + viewportOffsetLeft, viewportOffsetLeft + viewportWidth - width - 8));
+    const fixedTop = rect.bottom + viewportOffsetTop + gap;
+    const fixedBottom = window.innerHeight - (rect.top + viewportOffsetTop) + gap;
     setTaxDropdownPos(openAbove
-      ? { bottom: Math.max(8, viewportHeight - (rect.top - viewportOffsetTop) + gap), left, width, maxHeight, placement: 'above' }
-      : { top: rect.bottom + gap, left, width, maxHeight: Math.max(96, Math.min(maxHeight, viewportBottom - rect.bottom - gap - 8)), placement: 'below' });
+      ? { bottom: Math.max(8, fixedBottom), left, width, maxHeight, placement: 'above' }
+      : { top: fixedTop, left, width, maxHeight, placement: 'below' });
   }, []);
 
   useLayoutEffect(() => {
