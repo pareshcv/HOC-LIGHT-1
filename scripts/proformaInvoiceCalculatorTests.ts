@@ -34,6 +34,7 @@ const inclusiveSplit = calculatePi(
   50,
 );
 assert.equal(inclusiveSplit.lines[0].bankUnitRate, 5);
+assert.equal(inclusiveSplit.lines[0].bankBaseAmount, 423.73);
 assert.equal(inclusiveSplit.lines[0].bankInvoiceAmount, 500);
 assert.equal(inclusiveSplit.gstTotal, 76.27);
 assert.equal(inclusiveSplit.bankPayableTotal, 500);

@@ -190,7 +190,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
             <td className="border border-black p-2">{index + 1}</td>
             <td className="border border-black p-2 break-words">{line.description}</td>
             <td className="border border-black p-2">{line.quantity}</td>
-            <td className="border border-black p-2">{asMoney(line.bankUnitRate)}</td>
+            <td className="border border-black p-2">{asMoney(line.taxMode === 'inclusive' && line.quantity > 0 ? line.bankBaseAmount / line.quantity : line.bankUnitRate)}</td>
             <td className="border border-black p-2">{line.gstRate}%</td>
             <td className="border border-black p-2">{asMoney(line.bankBaseAmount)}</td>
           </tr>)}</tbody>
