@@ -549,6 +549,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [editItemQuantity, setEditItemQuantity] = useState<string>('1');
   const [editItemUnit, setEditItemUnit] = useState<string>('Pcs');
   const [savingItemKey, setSavingItemKey] = useState<string | null>(null);
+  const [needChangeInquiryPi, setNeedChangeInquiryPi] = useState(false);
+  const [generateInquiryPiHere, setGenerateInquiryPiHere] = useState(false);
 
   // Customer Orders Tab Sorting & Search State (Day Wise, Process Stage, New First, Old First, Party Name)
   const [orderSortMethod, setOrderSortMethod] = useState<'day_wise' | 'stage_wise' | 'newest' | 'oldest' | 'party_name'>(() => {
@@ -569,6 +571,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   };
 
   const handleStartEditItem = (inqId: string, idx: number, item: any) => {
+    setNeedChangeInquiryPi(false);
+    setGenerateInquiryPiHere(false);
     setEditingItemKey(`${inqId}-${idx}`);
     const lineStr = formatUniversalItemLine(item, { includeIndex: false, includeQuantity: false });
     setEditItemFullString(lineStr);
@@ -729,11 +733,29 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       const res = await fetch(`/api/crm/enquiries/${inq.id}/items`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: updated })
+        body: JSON.stringify({
+          items: updated,
+          needChangeInPi: needChangeInquiryPi || generateInquiryPiHere,
+          generatePiHere: generateInquiryPiHere,
+          updatedBy: salesRepUser?.name || 'Sales Representative'
+        })
       });
       if (res.ok) {
         const data = await res.json();
-        setInquiries(prev => prev.map(e => e.id === inq.id ? { ...e, inquiryItems: updated, quantity: data.enquiry?.quantity ?? e.quantity } : e));
+        setInquiries(prev => prev.map(e => e.id === inq.id ? { ...e, inquiryItems: updated, quantity: data.enquiry?.quantity ?? e.quantity, inquiryPiRequired: data.enquiry?.inquiryPiRequired, inquiryPiStatus: data.enquiry?.inquiryPiStatus } : e));
+        if (generateInquiryPiHere) {
+          setPiFlowTarget({
+            kind: 'inquiry',
+            id: String(inq.id),
+            referenceId: String(inq.id),
+            party: inq.customerShopName || inq.customerName || '',
+            mobile: inq.customerMobile || inq.customerPhone,
+            customerCity: inq.city || '',
+            items: updated
+          });
+        }
+        setNeedChangeInquiryPi(false);
+        setGenerateInquiryPiHere(false);
         setEditingItemKey(null);
       }
     } catch (e) {
@@ -2640,7 +2662,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                     return (
                                       <div
                                         key={item.id || idx}
-                                        className={`px-2 sm:px-3 py-1.5 sm:py-2 flex items-center gap-1.5 sm:gap-2.5 transition-colors ${
+                                        className={`px-2 sm:px-3 py-1.5 sm:py-2 flex flex-wrap items-center gap-1.5 sm:gap-2.5 transition-colors ${
                                           isRejected
                                             ? 'bg-rose-50/40 text-slate-400'
                                             : isEditing
@@ -2732,6 +2754,16 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                               >
                                                 <X className="w-3.5 h-3.5" />
                                               </button>
+                                            </div>
+                                            <div className="basis-full flex flex-wrap gap-x-5 gap-y-2 border-t border-amber-200 pt-2">
+                                              <label className="flex items-center gap-2 text-[11px] font-bold text-slate-800">
+                                                <input type="checkbox" checked={needChangeInquiryPi} onChange={event => setNeedChangeInquiryPi(event.target.checked)} className="h-4 w-4 rounded border-slate-400 text-amber-600" />
+                                                Need to change in PI
+                                              </label>
+                                              <label className="flex items-center gap-2 text-[11px] font-bold text-emerald-800">
+                                                <input type="checkbox" checked={generateInquiryPiHere} onChange={event => { setGenerateInquiryPiHere(event.target.checked); if (event.target.checked) setNeedChangeInquiryPi(true); }} className="h-4 w-4 rounded border-slate-400 text-emerald-600" />
+                                                Generate here
+                                              </label>
                                             </div>
                                           </>
                                         ) : (
