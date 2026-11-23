@@ -926,7 +926,8 @@ export async function deleteOrderItemSuggestionCategory(value: unknown): Promise
   const connection = await currentPool.getConnection();
   try {
     await connection.beginTransaction();
-    await connection.execute('DELETE FROM hoc_order_item_suggestions WHERE supply_type = ?', [supplyType]);
+    const aliases = suggestionSupplyTypeAliases(supplyType);
+    await connection.execute(`DELETE FROM hoc_order_item_suggestions WHERE supply_type IN (${aliases.map(() => '?').join(', ')})`, aliases);
     await connection.execute('DELETE FROM hoc_order_item_suggestion_supply_types WHERE supply_type = ?', [supplyType]);
     await connection.commit();
   } catch (error) {
