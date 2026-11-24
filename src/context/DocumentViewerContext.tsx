@@ -1,3 +1,4 @@
+import { prepareStagePhotoDownload } from '../utils/stagePhoto';
 import { createPortal } from 'react-dom';
 import galleryStyles from './gallery.css?inline';
 import React, { createContext, useContext, useState, useRef, useCallback, useEffect, ReactNode } from 'react';
@@ -473,6 +474,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
 
   const handleDownload = async () => {
     if (!activeUrl) return;
+    const stagePhoto = !isPdf && ['PHOTO', 'PARCEL', 'BILTY', 'MATERIAL_ISSUE', 'QC'].includes(currentDocument?.documentType || '');
     let revoke: (() => void) | undefined;
     let objectUrl: string | undefined;
     try {
@@ -480,11 +482,12 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
       revoke = media.revoke;
       const response = await fetch(media.src);
       if (!response.ok) throw new Error('Unable to download the original photo.');
-      const blob = await response.blob();
+      const original = await response.blob();
+      const blob = stagePhoto ? await prepareStagePhotoDownload(original) : original;
       objectUrl = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = objectUrl;
-      const ext = isPdf ? '.pdf' : blob.type === 'image/png' ? '.png' : blob.type === 'image/webp' ? '.webp' : '.jpg';
+      const ext = isPdf ? '.pdf' : stagePhoto ? '.jpg' : blob.type === 'image/png' ? '.png' : blob.type === 'image/webp' ? '.webp' : '.jpg';
       const cleanTitle = (currentDocument?.title || 'photo').replace(/[^a-zA-Z0-9_-]/g, '_');
       link.download = `${cleanTitle}${imageList.length > 1 ? `-${currentIndex + 1}` : ''}${ext}`;
       document.body.appendChild(link);
@@ -494,7 +497,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
       setTimeout(() => setDownloaded(false), 2500);
     } catch {
       const original = getFullMediaUrl(activeUrl);
-      if (!isPrivateMediaUrl(original) && /^https?:\/\//i.test(original) && new URL(original).origin !== window.location.origin) {
+      if (!stagePhoto && !isPrivateMediaUrl(original) && /^https?:\/\//i.test(original) && new URL(original).origin !== window.location.origin) {
         window.open(original, '_blank', 'noopener,noreferrer');
       } else {
         setCopyFeedback('Could not download the original file. Please try again.');

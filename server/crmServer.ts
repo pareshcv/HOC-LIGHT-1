@@ -1,3 +1,5 @@
+import { STAGE_PHOTO_ERROR } from '../src/utils/stagePhotoDimensions';
+import { isValidStagePhotoUpload } from './stagePhotoUpload';
 import { activeSessions, AuthSession, configureLegacySessions, persistSession, findSession, listSessions, revokeSession, revokeMatchingSessions, SessionStoreUnavailable } from './sessionStore';
 export { activeSessions } from './sessionStore';
 export type { AuthSession } from './sessionStore';
@@ -12716,7 +12718,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (!photoData) {
       return res.status(400).json({ error: 'No photo data provided.' });
     }
-    // Return standard data URL or base64 URL
+    if (!isValidStagePhotoUpload(photoData)) return res.status(422).json({ error: STAGE_PHOTO_ERROR });
+    // Return the validated original JPEG.
     return res.json({
       success: true,
       photoUrl: photoData,
@@ -15409,6 +15412,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(400).json({ error: 'Shop name and area are required.' });
     }
     if (!photoUrl || !String(photoUrl).startsWith('data:image/jpeg;base64,') || !gpsLocation || !Number.isFinite(Number(gpsLocation.latitude)) || !Number.isFinite(Number(gpsLocation.longitude)) || !gpsLocation.capturedAt) return res.status(400).json({ error: 'A live GPS-stamped shop photo is required.' });
+    if (!isValidStagePhotoUpload(photoUrl)) return res.status(422).json({ error: STAGE_PHOTO_ERROR });
     const linkedContact = customerId ? updateLinkedCrmContact(db, user, customerId, { shopName, contactPerson, mobileNumber, city, state, area }) : upsertCrmContact(db, user, { shopName, contactPerson, mobileNumber, city, state, area });
     const resolvedCustomerId = customerId || linkedContact?.id || '';
     const newVisit = {
@@ -15461,6 +15465,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
       if (customer ? !canAccessSalesRecord(db, user, customer, ['assignedSalesRepId']) : !contact || !canAccessSalesRecord(db, user, contact, ['userId'])) return res.status(403).json({ error: 'Customer is outside your sales scope.' });
     }
     if (followUpDate && !isValidFollowupDate(followUpDate)) return res.status(400).json({ error: 'Invalid follow-up date.' });
+    if (photoUrl && photoUrl !== visit.photoUrl && !isValidStagePhotoUpload(photoUrl)) {
+      return res.status(422).json({ error: STAGE_PHOTO_ERROR });
+    }
     const linkedContact = customerId ? updateLinkedCrmContact(db, user, customerId, { shopName, contactPerson, mobileNumber, city, state, area }) : upsertCrmContact(db, user, { shopName, contactPerson, mobileNumber, city, state, area });
     Object.assign(visit, { customerId: customerId || linkedContact?.id || '', shopName, contactPerson: contactPerson || '', mobileNumber: mobileNumber || '', city: city || '', state: state || '', area, nearbyLocation: String(nearbyLocation || '').trim().slice(0, 120), purpose: purpose || 'Shop Visit',  response: response || 'Positive', interestStatus: interestStatus || '', orderStatus: orderStatus || '', nextVisitRequired: nextVisitRequired || '', conversationQuality: conversationQuality || '', notes: notes || '', ...(photoUrl ? { photoUrl } : {}), productInterest: productInterest || '', followUpDate: followUpDate || '', ...(gpsLocation ? { gpsLocation } : {}) });
     saveDatabase(db);

@@ -1,3 +1,4 @@
+import { isValidStagePhotoUpload } from '../server/stagePhotoUpload';
 import { developmentTests } from './developmentRegression';
 process.env.NODE_ENV = 'test';
 import fs from 'fs';
@@ -1901,6 +1902,23 @@ tests.push({
       ['finish', 'housing', 'strip', 'smps', 'driver', 'chip-pcb', 'extra-item']
     );
     assert.equal(getSupplyTypeBadgeKey('SKD'), 'strip');
+  }
+});
+
+tests.push({
+  name: 'stage photo upload checks dimensions in JPEG bytes before storage',
+  run: () => {
+    const photo = (width: number, height: number) => {
+      const jpeg = Buffer.from([
+        0xff, 0xd8, 0xff, 0xc0, 0, 11, 8, height >> 8, height & 255,
+        width >> 8, width & 255, 1, 1, 0x11, 0, 0xff, 0xd9,
+      ]);
+      return 'data:image/jpeg;base64,' + jpeg.toString('base64');
+    };
+    assert.equal(isValidStagePhotoUpload(photo(1620, 2160)), true);
+    assert.equal(isValidStagePhotoUpload(photo(800, 1067)), false);
+    assert.equal(isValidStagePhotoUpload(photo(2160, 1620)), false);
+    assert.equal(isValidStagePhotoUpload('data:image/jpeg;base64,AAAA'), false);
   }
 });
 
