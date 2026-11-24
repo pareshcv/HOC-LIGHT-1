@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { X } from 'lucide-react';
 import { AuthenticatedMediaImage } from '../common/AuthenticatedMediaImage';
 import { useDocumentViewer } from '../../context/DocumentViewerContext';
@@ -18,7 +18,6 @@ interface Props {
 }
 
 export function DispatchPhotoFields(props: Props) {
-  const [previewHost, setPreviewHost] = useState<HTMLDivElement | null>(null);
   const { openDocumentViewer } = useDocumentViewer();
   function preview(url: string, index: number, parcel: boolean) {
     const label = parcel ? 'Parcel Box Photo' : 'LR Receipt Photo';
@@ -43,16 +42,15 @@ export function DispatchPhotoFields(props: Props) {
     <div className="grid grid-cols-2 gap-2">
       <section className="min-w-0 space-y-2">
         <h4 className="text-xs font-bold">1. Parcel Box Photo</h4>
-        <StagePhotoPicker kind="Parcel" previewHost={previewHost} multiple disabled={props.busy} onBusy={props.onBusy}
+        <StagePhotoPicker kind="Parcel" multiple disabled={props.busy} onBusy={props.onBusy}
           onPhoto={url => props.onParcelChange(list => [...list, url])} />
       </section>
       <fieldset disabled={props.local} className="min-w-0 space-y-2 disabled:opacity-50">
         <h4 className="text-xs font-bold">2. LR Receipt Photo</h4>
-        <StagePhotoPicker key={String(props.local)} kind="Bilty" previewHost={previewHost}
+        <StagePhotoPicker key={String(props.local)} kind="Bilty"
           disabled={props.local || props.busy} onBusy={props.onBusy} onPhoto={props.onBiltyChange} />
       </fieldset>
     </div>
-    <div ref={setPreviewHost} className="empty:hidden" />
     {(props.parcels.length > 0 || props.bilty) && (
       <div aria-label="Dispatch photos" className="grid w-full min-w-0 grid-flow-col gap-1.5 overflow-x-auto pb-1"
         style={{ gridAutoColumns: 'calc((100% - 1.5rem) / 5)' }}>

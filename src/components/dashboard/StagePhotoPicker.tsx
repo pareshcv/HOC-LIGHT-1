@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { PhotoCaptureDialog, PhotoZoomButtons, photoFrameArea, portraitPhotoFrame } from '../common/PhotoCaptureDialog';
 import { StagePhotoCrop } from './StagePhotoCrop';
 import { getStaffAuthHeaders } from '../../utils/privateMedia';
 import { encodeStagePhoto, frameStagePhoto } from '../../utils/stagePhoto';
@@ -7,13 +7,12 @@ import { encodeStagePhoto, frameStagePhoto } from '../../utils/stagePhoto';
 interface Props {
   kind: string;
   multiple?: boolean;
-  previewHost?: HTMLDivElement | null;
   disabled?: boolean;
   onBusy: (busy: boolean) => void;
   onPhoto: (url: string) => void;
 }
 
-export function StagePhotoPicker({ kind, multiple, previewHost, disabled, onBusy, onPhoto }: Props) {
+export function StagePhotoPicker({ kind, multiple, disabled, onBusy, onPhoto }: Props) {
   const [files, setFiles] = useState<File[]>([]);
   const [frozen, setFrozen] = useState<HTMLCanvasElement | null>(null);
   const [camera, setCamera] = useState(false);
@@ -25,14 +24,16 @@ export function StagePhotoPicker({ kind, multiple, previewHost, disabled, onBusy
   const gallery = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController | null>(null);
   const ownsBusy = useRef(false);
+  const busyCallback = useRef(onBusy);
+  busyCallback.current = onBusy;
   function markBusy(value: boolean) {
     ownsBusy.current = value;
     onBusy(value);
   }
   useEffect(() => () => {
     request.current?.abort();
-    if (ownsBusy.current) onBusy(false);
-  }, [onBusy]);
+    if (ownsBusy.current) busyCallback.current(false);
+  }, []);
 
   useEffect(() => {
     if (!camera) return;
@@ -53,8 +54,8 @@ export function StagePhotoPicker({ kind, multiple, previewHost, disabled, onBusy
         await video.current.play();
       } catch (err) {
         if (!cancelled) {
-          setCamera(false);
-          markBusy(false);
+          stream?.getTracks().forEach(track => track.stop());
+          setReady(false);
           setError(err instanceof Error ? err.message : 'Camera unavailable.');
         }
       }
@@ -119,43 +120,38 @@ export function StagePhotoPicker({ kind, multiple, previewHost, disabled, onBusy
   }
 
   const button = 'rounded-lg border px-2 py-2 text-xs font-semibold';
-  const preview = <div className="w-full space-y-2">
-    {frozen ? <div>
-      <canvas width={1800} height={2400} aria-label="Captured photo" className="block aspect-[3/4] w-full rounded-xl"
-        ref={node => { node?.getContext('2d')?.drawImage(frozen, 0, 0); }} />
-      {saving ? <p role="status">Uploading…</p> : <>
-        <button type="button" className={button} onClick={() => void save(frozen)}>Retry upload</button>
-        <button type="button" className={button} onClick={dismiss}>Cancel</button>
-      </>}
-    </div> : files.length > 0 ? <StagePhotoCrop key={files.length} file={files[0]} onConfirm={save} onCancel={dismiss} /> : camera && <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-black">
-      <video ref={video} muted playsInline onLoadedData={() => setReady(true)}
-        className="absolute inset-0 h-full w-full object-cover" style={{ transform: 'scale(' + zoom + ')' }} />
-      <div className="absolute bottom-2 inset-x-0 flex flex-wrap items-center justify-center gap-2">
-        <button type="button" data-stage-action="capture" className={button} disabled={!ready} onClick={capture}>
-          Capture
-        </button>
-        <div data-camera-zoom className="flex items-center rounded-full bg-black/60 text-white backdrop-blur-sm">
-          <button type="button" aria-label="Zoom out" className="px-2 py-1" disabled={zoom <= 1 || saving} onClick={() => setZoom(z => z - 0.5)}>−</button>
-          <span className="text-xs">{zoom}×</span>
-          <button type="button" aria-label="Zoom in" className="px-2 py-1" disabled={zoom >= 3 || saving} onClick={() => setZoom(z => z + 0.5)}>+</button>
+  const open = camera || Boolean(frozen) || files.length > 0;
+  const preview = <PhotoCaptureDialog title={files.length ? kind + ' photo crop' : kind + ' photo'} onCancel={dismiss} busy={saving}>
+    {frozen ? <>
+      <div className={photoFrameArea}>
+        <canvas width={frozen.width} height={frozen.height} aria-label="Captured photo" className={portraitPhotoFrame}
+          ref={node => { node?.getContext('2d')?.drawImage(frozen, 0, 0); }} />
+      </div>
+      <footer className="flex shrink-0 justify-center gap-2">
+        {saving ? <p role="status">Uploading…</p> : <button type="button" className={button} onClick={() => void save(frozen)}>Retry upload</button>}
+      </footer>
+    </> : files.length > 0 ? <StagePhotoCrop key={files.length} file={files[0]} onConfirm={save} onCancel={dismiss} /> : <>
+      <div className={photoFrameArea}>
+        <div className={portraitPhotoFrame}>
+          <video ref={video} muted playsInline onLoadedData={() => setReady(true)}
+            className="absolute inset-0 h-full w-full object-cover" style={{ transform: 'scale(' + zoom + ')' }} />
         </div>
       </div>
-    </div>}
-    {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
-  </div>;
+      <footer className="flex shrink-0 items-center justify-center gap-3">
+        <button type="button" data-stage-action="capture" className={button} disabled={!ready} onClick={capture}>Capture</button>
+        <PhotoZoomButtons zoom={zoom} setZoom={setZoom} />
+      </footer>
+    </>}
+    {error && <p role="alert" className="shrink-0 text-center text-xs text-red-300">{error}</p>}
+  </PhotoCaptureDialog>;
   return <div className="min-w-0 space-y-2">
     <div className="flex flex-wrap gap-1">
       <button type="button" data-stage-action="capture" className={button}
-        disabled={Boolean(frozen) || files.length > 0 || (!camera && disabled) || (camera && !ready)} onClick={() => {
-          if (camera) {
-            capture();
-          } else {
-            setError(''); setReady(false); setZoom(1); markBusy(true); setCamera(true);
-          }
+        disabled={disabled || open} onClick={() => {
+          setError(''); setReady(false); setZoom(1); markBusy(true); setCamera(true);
         }}>{'Capture ' + kind + ' Photo'}</button>
-      {camera ? <button type="button" className={button} onClick={dismiss}>Close camera</button>
-        : <button type="button" data-stage-action="gallery" className={button} disabled={disabled || saving || files.length > 0 || !!frozen}
-            onClick={() => gallery.current?.click()}>Gallery</button>}
+      <button type="button" data-stage-action="gallery" className={button} disabled={disabled || open}
+        onClick={() => gallery.current?.click()}>Gallery</button>
       <input type="file" ref={gallery} hidden accept="image/*" multiple={multiple} onChange={e => {
         const selection = Array.from(e.target.files || []);
         e.target.value = '';
@@ -164,6 +160,6 @@ export function StagePhotoPicker({ kind, multiple, previewHost, disabled, onBusy
         }
       }} />
     </div>
-    {(camera || frozen || files.length > 0 || error) && (previewHost ? createPortal(preview, previewHost) : preview)}
+    {open ? preview : error && <p role="alert" className="text-xs text-red-700">{error}</p>}
   </div>;
 }

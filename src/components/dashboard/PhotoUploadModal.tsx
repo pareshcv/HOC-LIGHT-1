@@ -1,9 +1,8 @@
 import { StagePhotoPicker } from './StagePhotoPicker';
-import React, { useState, useRef, useEffect } from 'react';
-import { Camera, Image as ImageIcon, Upload, X, Check, AlertCircle, Trash2, Plus, Eye } from 'lucide-react';
-import { compressImageFile } from '../../utils/imageCompression';
+import React, { useState, useEffect } from 'react';
+import { Camera, X, Check, AlertCircle, Trash2, Eye } from 'lucide-react';
 import { useDocumentViewer } from '../../context/DocumentViewerContext';
-import { getStaffAuthHeaders, getThumbnailMediaUrl } from '../../utils/privateMedia';
+import { getThumbnailMediaUrl } from '../../utils/privateMedia';
 
 export interface PhotoUploadModalProps {
   isOpen: boolean;
@@ -34,8 +33,6 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
   const [uploading, setUploading] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
   const { openDocumentViewer } = useDocumentViewer();
-  const cameraInputRef = useRef<HTMLInputElement>(null);
-  const galleryInputRef = useRef<HTMLInputElement>(null);
 
   // Force reset state whenever the modal opens
   useEffect(() => {
@@ -43,56 +40,10 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
       setPhotoList([]);
       setError('');
       setUploading(false);
-      if (cameraInputRef.current) cameraInputRef.current.value = '';
-      if (galleryInputRef.current) galleryInputRef.current.value = '';
     }
   }, [isOpen]);
 
   if (!isOpen) return null;
-
-  const handleFilesChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    if (files.length === 0) return;
-
-    setError('');
-    setUploading(true);
-
-    try {
-      const uploadedUrls: string[] = [];
-
-      for (const file of files) {
-        // 1. Compress image to Full HD-class resolution with adaptive clarity
-        const compressed = await compressImageFile(file);
-        const thumbnail = await compressImageFile(file, { maxDimension: 320, quality: 0.72, targetMaxBytes: 80 * 1024 });
-
-        // 2. Upload full-resolution and dashboard thumbnail assets via /api/upload
-        const res = await fetch('/api/upload', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...getStaffAuthHeaders() },
-          body: JSON.stringify({
-            dataUrl: compressed.dataUrl,
-            thumbnailDataUrl: thumbnail.dataUrl,
-            name: `doc_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`
-          })
-        });
-
-        const data = await res.json();
-        if (!res.ok || typeof data.url !== 'string' || !data.url.trim()) {
-          throw new Error(data.error || 'Failed to upload photo to server');
-        }
-
-        uploadedUrls.push(data.url);
-      }
-
-      setPhotoList(prev => [...prev, ...uploadedUrls]);
-    } catch (err: any) {
-      setError(err.message || 'Error processing photo(s). Please try again.');
-    } finally {
-      setUploading(false);
-      // Reset input value so user can re-select same file if needed
-      e.target.value = '';
-    }
-  };
 
   const handleRemovePhoto = (index: number) => {
     setPhotoList(prev => prev.filter((_, idx) => idx !== index));
@@ -141,30 +92,10 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
             {description}
           </div>}
 
-          {stagePhotoKind && (allowMultiple || uploading || photoList.length === 0) && (
-            <StagePhotoPicker kind={stagePhotoKind} multiple={allowMultiple} disabled={submitting}
+          {(allowMultiple || uploading || photoList.length === 0) && (
+            <StagePhotoPicker kind={stagePhotoKind || 'Packing'} multiple={allowMultiple} disabled={submitting}
               onBusy={setUploading} onPhoto={url => setPhotoList(list => [...list, url])} />
           )}
-          {!stagePhotoKind && <>
-          {/* Hidden inputs */}
-          <input
-            ref={cameraInputRef}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            className="hidden"
-            onChange={handleFilesChange}
-          />
-          <input
-            ref={galleryInputRef}
-            type="file"
-            accept="image/*"
-            multiple={allowMultiple}
-            className="hidden"
-            onChange={handleFilesChange}
-          />
-
-          </>}
           {/* Uploaded Photos Grid */}
           {photoList.length > 0 && (
             <div className="space-y-2">
@@ -221,71 +152,6 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
                   </div>
                 ))}
 
-                {/* Add More Photos Card */}
-                {!stagePhotoKind && allowMultiple && (
-                  <div className="h-32 border-2 border-dashed border-amber-300 hover:border-amber-500 rounded-2xl bg-amber-50/40 flex flex-col items-center justify-center p-2 text-center space-y-1.5">
-                    <span className="text-[10px] font-bold text-amber-900">Add More Photos</span>
-                    <div className="flex gap-1.5 w-full">
-                      <button
-                        type="button"
-                        disabled={uploading}
-                        onClick={() => cameraInputRef.current?.click()}
-                        className="flex-1 py-1.5 bg-slate-900 text-white text-[10px] font-bold rounded-lg flex items-center justify-center gap-1 cursor-pointer"
-                      >
-                        <Camera className="w-3 h-3 text-amber-400" />
-                        <span>Camera</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={uploading}
-                        onClick={() => galleryInputRef.current?.click()}
-                        className="flex-1 py-1.5 bg-white border border-slate-300 text-slate-800 text-[10px] font-bold rounded-lg flex items-center justify-center gap-1 cursor-pointer"
-                      >
-                        <ImageIcon className="w-3 h-3 text-blue-500" />
-                        <span>Gallery</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Initial Empty Upload Box */}
-          {!stagePhotoKind && photoList.length === 0 && (
-            <div className="border-2 border-dashed border-slate-300 rounded-2xl p-6 text-center bg-slate-50 space-y-3">
-              <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-100 flex items-center justify-center text-amber-600">
-                <Upload className="w-6 h-6" />
-              </div>
-              <div>
-                <p className="text-xs font-bold text-slate-800">
-                  {uploading ? 'Compressing & uploading photo(s)...' : 'Upload Packing Photo(s)'}
-                </p>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  Capture live camera photos or select multiple images from gallery
-                </p>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
-                <button
-                  type="button"
-                  disabled={uploading}
-                  onClick={() => cameraInputRef.current?.click()}
-                  className="flex-1 py-3 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-2 cursor-pointer shadow-xs active:scale-98 transition-all"
-                >
-                  <Camera className="w-4 h-4 text-amber-400" />
-                  <span>Use Camera</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={uploading}
-                  onClick={() => galleryInputRef.current?.click()}
-                  className="flex-1 py-3 bg-blue-50 border-2 border-blue-200 hover:bg-blue-100 text-blue-900 text-xs font-extrabold rounded-xl flex items-center justify-center gap-2 cursor-pointer shadow-xs active:scale-98 transition-all"
-                >
-                  <ImageIcon className="w-4 h-4 text-blue-600" />
-                  <span>Upload from Local Gallery / Files</span>
-                </button>
               </div>
             </div>
           )}

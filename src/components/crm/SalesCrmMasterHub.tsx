@@ -1,3 +1,5 @@
+import { PhotoCaptureDialog, PhotoZoomButtons, photoFrameArea, portraitPhotoFrame } from '../common/PhotoCaptureDialog';
+import { encodePhotoJpeg, frameStagePhoto } from '../../utils/stagePhoto';
 import { indianDateKey, isClosedFollowup, matchesFollowupView } from '../../utils/followupUtils';
 import React, { useState, useEffect, useRef } from 'react';
 import * as maplibregl from 'maplibre-gl';
@@ -224,6 +226,9 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
   const [editingCallId, setEditingCallId] = useState<string | null>(null);
   const [editingVisitId, setEditingVisitId] = useState<string | null>(null);
   const [cameraError, setCameraError] = useState('');
+  const [visitCameraOpen, setVisitCameraOpen] = useState(false);
+  const [visitZoom, setVisitZoom] = useState(1);
+  const cameraSession = useRef(0);
   const [cameraReady, setCameraReady] = useState(false);
   const [photoProcessing, setPhotoProcessing] = useState(false);
   const [capturedPreviewUrl, setCapturedPreviewUrl] = useState('');
@@ -304,25 +309,45 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       const res = await fetch(editingVisitId ? `/api/crm/visits/${encodeURIComponent(editingVisitId)}` : '/api/crm/visits', { method: editingVisitId ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ ...visitForm, productInterest: visitForm.productInterestRows.filter(value => value.trim()).join('\n') }) });
       const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Failed to save shop visit.');
       setSuccessMsg(editingVisitId ? 'Shop visit updated successfully.' : 'Shop visit logged successfully.');
-      stopVisitCamera(); setShowVisitModal(false); setEditingVisitId(null);
+      closeVisitCamera(); setShowVisitModal(false); setEditingVisitId(null);
       setVisitForm(createVisitForm()); setCapturedPreviewUrl(''); setPhotoProcessing(false); void loadCrmData();
     } catch (err: any) { setError(err?.message || 'Failed to save shop visit.'); }
   };
 
   const stopVisitCamera = () => { cameraStreamRef.current?.getTracks().forEach(track => track.stop()); cameraStreamRef.current = null; setCameraReady(false); };
-  useEffect(() => () => { cameraStreamRef.current?.getTracks().forEach(track => track.stop()); }, []);
+  useEffect(() => () => {
+    cameraSession.current++;
+    cameraStreamRef.current?.getTracks().forEach(track => track.stop());
+  }, []);
+
+  const closeVisitCamera = () => {
+    cameraSession.current++;
+    stopVisitCamera();
+    setVisitCameraOpen(false);
+    setCapturedPreviewUrl('');
+  };
 
   const startVisitCamera = async () => {
     setError(''); setCameraError('');
     if (!navigator.mediaDevices?.getUserMedia || !navigator.geolocation) { setCameraError('Live camera and location are supported only in a secure browser context (HTTPS).'); return; }
+    const session = ++cameraSession.current;
+    setVisitCameraOpen(true);
+    setVisitZoom(1);
+    setCapturedPreviewUrl('');
     try {
       const position = await new Promise<GeolocationPosition>((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }));
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'user' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+      if (session !== cameraSession.current) return;
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'user' }, width: { ideal: 2160 }, height: { ideal: 1620 } }, audio: false });
+      if (session !== cameraSession.current || !cameraVideoRef.current) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
       cameraStreamRef.current?.getTracks().forEach(track => track.stop()); cameraStreamRef.current = stream;
       if (cameraVideoRef.current) { cameraVideoRef.current.srcObject = stream; await cameraVideoRef.current.play(); }
+      if (session !== cameraSession.current) return;
       const { latitude, longitude, accuracy, altitude, altitudeAccuracy } = position.coords; const capturedAt = new Date().toISOString();
       setVisitForm(prev => ({ ...prev, gpsLocation: { latitude, longitude, accuracy, altitude, altitudeAccuracy, capturedAt, mapUrl: `https://maps.google.com/?q=${latitude},${longitude}` } })); setCameraReady(true);
-    } catch (err: any) { setCameraError(err?.code === 1 ? 'Allow camera and location access to capture a shop visit.' : err?.message || 'Could not access the camera or current location.'); stopVisitCamera(); }
+    } catch (err: any) { if (session !== cameraSession.current) return; setCameraError(err?.code === 1 ? 'Allow camera and location access to capture a shop visit.' : err?.message || 'Could not access the camera or current location.'); stopVisitCamera(); }
   };
 
   const captureVisitPhoto = async () => {
@@ -330,25 +355,17 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
     if (!video || !gps || video.videoWidth === 0) { setCameraError('Wait for the live camera and location to be ready.'); return; }
 
     const capturedGps = { ...gps, capturedAt: new Date().toISOString() };
-    const targetAspect = 3 / 4;
-    let sourceX = 0, sourceY = 0, sourceWidth = video.videoWidth, sourceHeight = video.videoHeight;
-    if (sourceWidth / sourceHeight > targetAspect) {
-      sourceWidth = sourceHeight * targetAspect;
-      sourceX = (video.videoWidth - sourceWidth) / 2;
-    } else {
-      sourceHeight = sourceWidth / targetAspect;
-      sourceY = (video.videoHeight - sourceHeight) / 2;
+    let canvas: HTMLCanvasElement;
+    try {
+      canvas = frameStagePhoto(video, visitZoom);
+    } catch {
+      setCameraError('Could not prepare the captured photo.');
+      return;
     }
-    const scale = Math.min(1, 1920 / sourceHeight);
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(sourceWidth * scale));
-    canvas.height = Math.max(1, Math.round(sourceHeight * scale));
     const ctx = canvas.getContext('2d');
     if (!ctx) { setCameraError('Could not prepare the captured photo.'); return; }
-
-    // Freeze and show the selfie before any network request or map rendering begins.
-    ctx.drawImage(video, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, canvas.width, canvas.height);
-    setCapturedPreviewUrl(canvas.toDataURL('image/jpeg', 0.94));
+    ctx.filter = 'none';
+    setCapturedPreviewUrl(canvas.toDataURL('image/jpeg', 0.8));
     setPhotoProcessing(true);
     setCameraError('');
     setVisitForm(prev => ({ ...prev, gpsLocation: capturedGps, photoUrl: '' }));
@@ -413,8 +430,8 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       ctx.fillStyle = '#fff';
       ctx.font = `500 ${Math.max(5, Math.round(mapHeight * 0.035))}px sans-serif`;
       ctx.fillText(`OpenFreeMap © OpenMapTiles · © OpenStreetMap${nearbyLocation ? ' · © OSM contributors' : ''}`, mapX + 4, mapY + mapHeight - 4, mapWidth - 8);
-      setVisitForm(prev => ({ ...prev, gpsLocation: capturedGps, photoUrl: canvas.toDataURL('image/jpeg', 0.94) }));
-      setCapturedPreviewUrl('');
+      setVisitForm(prev => ({ ...prev, gpsLocation: capturedGps, photoUrl: encodePhotoJpeg(canvas) }));
+      closeVisitCamera();
       setPhotoProcessing(false);
       setCameraError('');
     } catch (err: any) {
@@ -948,24 +965,40 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
               <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
                 <div className="text-xs font-bold text-slate-700">Live shop photo with GPS stamp *</div>
                 <p className="text-[11px] text-slate-500">Use the live camera. Gallery uploads are not available. Current location, capture time, optional nearby place name, and a static map preview are embedded in one JPEG.</p>
-                {!visitForm.photoUrl && !capturedPreviewUrl && <div className={`mx-auto aspect-[3/4] w-full max-w-[360px] overflow-hidden rounded-lg bg-slate-900 ${cameraReady ? '' : 'hidden'}`}>
-                  <video ref={cameraVideoRef} autoPlay playsInline muted className="h-full w-full object-cover object-center" />
-                </div>}
-                {(visitForm.photoUrl || capturedPreviewUrl) && <div className="mx-auto aspect-[3/4] w-full max-w-[360px] overflow-hidden rounded-lg bg-slate-900">
-                  <img src={visitForm.photoUrl || capturedPreviewUrl} alt={visitForm.photoUrl ? 'Single JPEG shop visit selfie with visit details and a static map snapshot embedded in the image' : 'Captured shop visit selfie; preparing the map preview'} className="h-full w-full object-contain" />
-                </div>}
-                {photoProcessing && <p aria-live="polite" className="text-xs font-semibold text-blue-700">Photo captured. Adding the map preview and location stamp…</p>}
-                {!visitForm.photoUrl && !capturedPreviewUrl && !cameraReady && <button type="button" onClick={() => void startVisitCamera()} className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-sm hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"><Camera className="h-4 w-4" /> Attach Selfie</button>}
-                {cameraReady && !visitForm.photoUrl && !capturedPreviewUrl && <button type="button" onClick={captureVisitPhoto} className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-sm hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"><Camera className="h-4 w-4" /> Capture & Attach Selfie</button>}
+                {visitCameraOpen && <PhotoCaptureDialog title="Visit selfie" onCancel={closeVisitCamera} busy={photoProcessing}>
+                  <div className={photoFrameArea}>
+                    <div className={portraitPhotoFrame}>
+                      {capturedPreviewUrl
+                        ? <img src={capturedPreviewUrl} alt="Captured visit selfie" className="h-full w-full object-contain" />
+                        : <video ref={cameraVideoRef} autoPlay playsInline muted className="h-full w-full object-cover"
+                            style={{ transform: 'scale(' + visitZoom + ')' }} />}
+                    </div>
+                  </div>
+                  <footer className="shrink-0 text-center">
+                    {photoProcessing ? <p role="status">Adding the location stamp and map…</p> : !capturedPreviewUrl && !cameraError ? <>
+                      {!cameraReady && <p role="status" className="text-xs">Waiting for camera and location…</p>}
+                      <div className="flex items-center justify-center gap-3">
+                        <button type="button" disabled={!cameraReady} onClick={captureVisitPhoto}
+                          className="rounded-lg bg-amber-500 px-4 py-2 font-bold text-slate-950 disabled:opacity-50">Capture</button>
+                        <PhotoZoomButtons zoom={visitZoom} setZoom={setVisitZoom} />
+                      </div>
+                    </> : null}
+                    {cameraError && <p role="alert" className="text-sm text-red-300">{cameraError}</p>}
+                  </footer>
+                </PhotoCaptureDialog>}
+                {visitForm.photoUrl && <img src={visitForm.photoUrl} alt="Visit selfie with location stamp"
+                  className="max-h-48 w-full rounded-lg object-contain" />}
+                {!visitForm.photoUrl && <button type="button" onClick={() => void startVisitCamera()}
+                  className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950"><Camera className="h-4 w-4" /> Attach Selfie</button>}
                 {(visitForm.gpsLocation || visitForm.photoUrl || capturedPreviewUrl) && <div className="flex items-center justify-between gap-3 pt-1">
                   {visitForm.gpsLocation ? <a className="inline-flex text-xs font-semibold text-blue-700 underline" href={visitForm.gpsLocation.mapUrl} target="_blank" rel="noreferrer">Open Google Maps</a> : <span />}
                   {(visitForm.photoUrl || capturedPreviewUrl) && <button type="button" onClick={() => { setVisitForm(prev => ({ ...prev, photoUrl: '', gpsLocation: null, nearbyLocation: '' })); setCapturedPreviewUrl(''); setPhotoProcessing(false); setCameraError(''); }} className="ml-auto rounded-lg border border-violet-300 bg-violet-50 px-3 py-2 text-xs font-bold text-violet-800 shadow-sm">Retake live photo</button>}
                 </div>}
-                {cameraError && <p role="alert" className="text-xs font-semibold text-rose-700">{cameraError}</p>}
+                {!visitCameraOpen && cameraError && <p role="alert" className="text-xs font-semibold text-rose-700">{cameraError}</p>}
               </div>
               <div><label className="text-xs font-bold text-slate-700">Notes / Discussion</label><textarea rows={3} value={visitForm.notes} onChange={e => setVisitForm({ ...visitForm, notes: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></div>
               <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => { stopVisitCamera(); setShowVisitModal(false); setEditingVisitId(null); }} data-theme-button="danger" className="rounded-xl border border-rose-700 bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700">Cancel</button>
+                <button type="button" onClick={() => { closeVisitCamera(); setShowVisitModal(false); setEditingVisitId(null); }} data-theme-button="danger" className="rounded-xl border border-rose-700 bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700">Cancel</button>
                 <button type="submit" disabled={photoProcessing} className="rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white disabled:cursor-wait disabled:opacity-60">{photoProcessing ? 'Preparing Photo…' : editingVisitId ? 'Save Changes' : 'Save Visit'}</button>
               </div>
             </form>

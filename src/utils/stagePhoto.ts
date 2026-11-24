@@ -1,5 +1,5 @@
-const WIDTH = 1800;
-const HEIGHT = 2400;
+const WIDTH = 1620;
+const HEIGHT = 2160;
 
 // Destination rectangle in fractions of the 3:4 frame, shared by preview and JPEG.
 export function stagePhotoRect(width: number, height: number, zoom: number, x: number, y: number) {
@@ -28,13 +28,18 @@ export function frameStagePhoto(source: HTMLVideoElement | HTMLImageElement, zoo
   return canvas;
 }
 
-export function encodeStagePhoto(canvas: HTMLCanvasElement) {
-  let quality = 0.89;
+export function encodePhotoJpeg(canvas: HTMLCanvasElement) {
+  let quality = 0.9;
   let dataUrl = canvas.toDataURL('image/jpeg', quality);
-  while (dataUrl.length * 0.75 > 750 * 1024 && quality > 0.77) {
-    quality -= 0.04;
+  while (dataUrl.length * 0.75 > 300 * 1024 && quality > 0.55) {
+    quality = Math.max(0.55, quality - 0.05);
     dataUrl = canvas.toDataURL('image/jpeg', quality);
   }
+  return dataUrl;
+}
+
+export function encodeStagePhoto(canvas: HTMLCanvasElement) {
+  const dataUrl = encodePhotoJpeg(canvas);
   const preview = document.createElement('canvas');
   preview.width = 240;
   preview.height = 320;
