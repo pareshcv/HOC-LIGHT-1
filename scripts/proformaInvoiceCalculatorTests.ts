@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { calculatePi, calculatePiForDocument, type PiLineInput } from '../src/utils/proformaInvoiceCalculator';
+import { calculatePi, calculatePiForDocument, hasTaxableGeneratedPi, type PiLineInput } from '../src/utils/proformaInvoiceCalculator';
 import { searchSuggestionCandidates } from '../server/orderItemSuggestionUtils';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage } from '../src/utils/orderItemTax';
 import { calculateSplitBillingProgress, compareFinalInvoiceToPi } from '../src/utils/billingReconciliation';
@@ -46,9 +46,9 @@ assert.equal(
   formatPiSplitShareMessage({ paymentMode: 'split', bankAmount: 740, cashAmount: 417, totalAmount: 1157 }),
   'Bank Amount: ₹740.00\nCash Amount: ₹417.00\nTotal Amount: ₹1,157.00',
 );
-assert.equal(formatPiSplitShareMessage({ paymentMode: 'split', bankAmount: 1232, cashAmount: 0, totalAmount: 1232 }), undefined);
-assert.equal(formatPiSplitShareMessage({ paymentMode: 'bank', bankAmount: 1232, cashAmount: 0, totalAmount: 1232 }), undefined);
-assert.equal(formatPiSplitShareMessage({ paymentMode: 'cash', bankAmount: 0, cashAmount: 417, totalAmount: 417 }), undefined);
+assert.equal(formatPiSplitShareMessage({ paymentMode: 'split', bankAmount: 1232, cashAmount: 0, totalAmount: 1232 }), 'Bank Amount: ₹1,232.00');
+assert.equal(formatPiSplitShareMessage({ paymentMode: 'bank', bankAmount: 1232, cashAmount: 0, totalAmount: 1232 }), 'Bank Amount: ₹1,232.00');
+assert.equal(formatPiSplitShareMessage({ paymentMode: 'cash', bankAmount: 0, cashAmount: 417, totalAmount: 417 }), 'Cash Amount: ₹417.00');
 
 
 const forceExample = [{ id: 'force', description: 'Test item', quantity: 10, unitRate: 50, gstRate: 18 as const, taxMode: 'exclusive' as const }];
@@ -62,6 +62,12 @@ assert.equal(splitForceDocument.gstTotal, 90);
 assert.equal(splitForceDocument.bankPayableTotal, 590);
 assert.equal(splitForceDocument.grandTotal, 590);
 const cashForceRecord = calculatePi(forceExample, 'cash', 0);
+const cashSnapshot = { lines: forceExample, paymentMode: 'cash', bankPercent: 0 };
+assert.equal(hasTaxableGeneratedPi(JSON.stringify(cashSnapshot)), false);
+assert.equal(hasTaxableGeneratedPi(JSON.stringify({ ...cashSnapshot, forceGenerate: true })), true);
+assert.equal(hasTaxableGeneratedPi(JSON.stringify({ ...cashSnapshot, paymentMode: 'bank', bankPercent: 100 })), true);
+assert.equal(hasTaxableGeneratedPi(JSON.stringify({ ...cashSnapshot, forceGenerate: true, lines: forceExample.map(line => ({ ...line, gstRate: 0 })) })), false);
+
 const cashForceDocument = calculatePiForDocument(forceExample, 'cash', 0, {}, true);
 assert.equal(cashForceRecord.cashPayableTotal, 500);
 assert.equal(cashForceRecord.billingComparableTotal, 500);
