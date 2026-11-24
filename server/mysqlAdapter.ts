@@ -35,7 +35,8 @@ import {
   loadPersistentMySQLConfig, 
   savePersistentMySQLConfig, 
   PersistentMySQLConfig,
-  DEFAULT_HOSTINGER_CONFIG 
+  DEFAULT_HOSTINGER_CONFIG,
+  REQUIRED_TESTING_DATABASE
 } from './mysqlConfigStore';
 import { hashPassword, encryptPasswordForReveal } from './credentialService';
 
@@ -197,6 +198,17 @@ export async function testMySQLConnection(customConfig?: Partial<PersistentMySQL
     database: (customConfig?.database || base.database || DEFAULT_HOSTINGER_CONFIG.database).trim(),
     port: Number(customConfig?.port) || base.port || 3306
   };
+
+  // Never let an admin connection test send the PR preview to any database
+  // other than the isolated Testing database.
+  if (cfg.database !== REQUIRED_TESTING_DATABASE) {
+    return {
+      success: false,
+      message: 'This PR preview only allows the isolated Testing database.',
+      error: 'MYSQL_DATABASE_NOT_ALLOWED',
+      database: cfg.database || undefined
+    };
+  }
 
   const startTime = Date.now();
   let testPool: mysql.Pool | null = null;
@@ -675,12 +687,12 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
 export function getMySQLStatusInfo() {
   const config = getMySQLConfig();
   return {
-    configured: !!config,
+    configured: isMySQLConfigured(),
     connected: !!pool,
-    database: config?.database || 'u615518074_HOCLIGHT',
-    host: config?.host || '193.203.184.73',
-    port: config?.port || 3306,
-    user: config?.user || 'u615518074_admin',
+    database: config.database || null,
+    host: config.host || null,
+    port: config.port || 3306,
+    user: config.user || null,
     lastError: lastErrorMsg,
     accessDeniedIp: lastAccessDeniedIp
   };
