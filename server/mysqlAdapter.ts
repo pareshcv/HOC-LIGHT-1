@@ -576,38 +576,9 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
 
 
 
-    const taxBackfillKey = 'order-item-tax-percentage-v1';
-    const [taxBackfillDone]: any = await connection.execute(
-      'SELECT import_key FROM hoc_order_item_suggestion_imports WHERE import_key = ? LIMIT 1',
-      [taxBackfillKey]
-    );
-    if (!taxBackfillDone.length) {
-      const [suggestionRows]: any = await connection.execute('SELECT id, suggestion_value FROM hoc_order_item_suggestions');
-      await connection.beginTransaction();
-      try {
-        for (const row of suggestionRows) {
-          await connection.execute('UPDATE hoc_order_item_suggestions SET tax_percentage = ? WHERE id = ?',
-            [getDefaultItemTaxPercentage(row.suggestion_value), row.id]);
-        }
-        await connection.execute('INSERT IGNORE INTO hoc_order_item_suggestion_imports (import_key, imported_count) VALUES (?, ?)',
-          [taxBackfillKey, suggestionRows.length]);
-        await connection.commit();
-      } catch (error) {
-        await connection.rollback();
-        throw error;
-      }
-    }
-
-    const suggestionTaxResetKey = 'order-item-tax-default-18-v2';
-    const [suggestionTaxResetDone]: any = await connection.execute(
-      'SELECT import_key FROM hoc_order_item_suggestion_imports WHERE import_key = ? LIMIT 1',
-      [suggestionTaxResetKey]
-    );
-    if (!suggestionTaxResetDone.length) {
-      await connection.execute('UPDATE hoc_order_item_suggestions SET tax_percentage = 18');
-      await connection.execute('INSERT INTO hoc_order_item_suggestion_imports (import_key, imported_count) VALUES (?, ?)', [suggestionTaxResetKey, 0]);
-    }
-
+    // The column default covers legacy rows when it is added. Existing saved
+    // rates must survive deploys, including databases with no backfill marker.
+    
     // One-time idempotent migration for the 7-division catalogue split
     // (Housing, Finish, Strip, SMPS, Chip & PCB, Driver, Extra Item).
     // Once recorded in hoc_order_item_suggestion_imports, MySQL stays the live source of truth.
