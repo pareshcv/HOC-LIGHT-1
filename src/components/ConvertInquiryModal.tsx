@@ -358,13 +358,13 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
               {items.map((item, idx) => (
                 <div 
                   key={idx} 
-                  className={`p-3 rounded-xl border transition-all ${
+                  className={`p-1 sm:p-3 rounded-xl border transition-all ${
                     item.isRejected 
                       ? 'bg-gray-100 border-gray-300 opacity-60' 
                       : 'bg-white border-gray-200 shadow-sm hover:border-emerald-300'
                   }`}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2 pb-1.5 border-b border-gray-100">
+                  <div className="flex flex-wrap items-center justify-between gap-1 mb-0.5 sm:mb-2 sm:pb-1.5 sm:border-b border-gray-100">
                     <div className="flex items-center gap-2">
                       <span className="px-2 py-0.5 bg-gray-200 text-gray-700 text-xs font-bold rounded">
                         Item #{idx + 1}
@@ -417,7 +417,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-x-1.5 gap-y-0.5 md:gap-3">
                     <div className="md:col-span-2 space-y-1">
                       <label className="text-xs text-gray-600 font-medium">Product Name / Model</label>
                       <OrderItemSuggestionInput
@@ -433,7 +433,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
                     </div>
                     <div className="space-y-1">
                       <label className="text-xs text-gray-600 font-medium">Tax %</label>
-                      <div aria-label={"Tax percentage for inquiry line " + (idx + 1)} className={"flex min-h-9 items-center rounded-xl border px-3 text-xs " + (item.isRejected ? "opacity-50" : "")}>
+                      <div aria-label={"Tax percentage for inquiry line " + (idx + 1)} className={"flex min-h-7 md:min-h-9 items-center rounded-xl border px-2 md:px-3 text-xs " + (item.isRejected ? "opacity-50" : "")}>
                         <strong>{item.taxPercentage != null ? item.taxPercentage + "%" : "—"}</strong><span className="ml-1 text-gray-500">from suggestion</span>
                       </div>
                     </div>
@@ -473,7 +473,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
                         ))}
                       </select>
                     </div>
-                    <div className="md:col-span-3 space-y-1">
+                    <div className="col-span-2 md:col-span-3 space-y-1">
                       <label className="text-xs text-gray-600 font-medium">Specification Details (CCT, Driver, Cutout, Housing Color)</label>
                       <OrderItemSuggestionInput supplyType={item.supplyType || item.itemType || 'Finish'} value={item.variant || ''} disabled={item.isRejected} placeholder="e.g. 4000K Neutral White | Philips HPF Driver | White Body" onChange={(value) => handleUpdateItem(idx, 'variant', value)} className="relative w-full" />
                     </div>

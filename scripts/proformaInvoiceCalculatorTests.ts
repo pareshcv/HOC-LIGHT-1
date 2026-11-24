@@ -148,4 +148,15 @@ assert.equal(cashRounded.billingComparableTotal, 10.74);
 assert.throws(() => calculatePi(mixedLines, 'split', 101), /Bank percentage/);
 assert.throws(() => calculatePi(mixedLines, 'unknown' as never, 50), /Unsupported payment mode/);
 
+const bankRoundOffLines: PiLineInput[] = [
+  { id: 'bank-rounding', description: 'Bank rounding', quantity: 1, unitRate: 100, gstRate: 18, taxMode: 'exclusive' },
+];
+const roundedSplit = calculatePi(bankRoundOffLines, 'split', 50, { bankRoundOff: -0.09, cashRoundOff: 0.5 });
+assert.equal(roundedSplit.bankPayableTotal, 58.91);
+assert.equal(roundedSplit.cashPayableTotal, 50.5);
+assert.equal(roundedSplit.billingComparableTotal, 109.41);
+assert.equal(calculatePiForDocument(bankRoundOffLines, 'split', 50, { bankRoundOff: -0.09 }).bankPayableTotal, 59);
+assert.equal(calculatePi(bankRoundOffLines, 'cash', 0, { bankRoundOff: -0.09 }).cashPayableTotal, 100);
+assert.equal(calculatePi(bankRoundOffLines, 'split', 0, { bankRoundOff: -0.09 }).bankPayableTotal, 0);
+
 console.log('PI calculator regression checks passed.');

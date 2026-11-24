@@ -1,3 +1,5 @@
+import { isAccountingBillingPendingOrder } from '../utils/accountingBillingQueue';
+import { isAccountingStockJvPendingOrder } from '../utils/accountingStockJvQueue';
 import { auditDepartment, formatAuditTimestamp } from '../utils/orderAuditUtils';
 import React, { useState, useEffect } from 'react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
@@ -329,6 +331,12 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const isCancelled = isOrderCancelled(order);
   const isOrderCompleted = isCancelled || perfInfo.isCompleted;
 
+  const billingPending = isAccountingBillingPendingOrder(order);
+  const billingDone = !billingPending && (order.billingStatus === 'BILLING_COMPLETED' || Boolean(String(order.invoiceNumber || '').trim()));
+  const stockJvPending = isAccountingStockJvPendingOrder(order);
+  const piApplicable = order.piStatus !== 'PI_NOT_REQUIRED' && Boolean(order.piRequired || order.piFileUrl || order.piRevisions?.length);
+  const piPending = piApplicable && order.piStatus !== 'PI_APPROVED';
+
   // Pipeline milestone steps (10 Progression Stages in exact sequence)
   // Note: For SKD & Housing orders, stages 5 (Stock JV), 6 (Production Line), and 7 (QC Inspection)
   // are not required and jump directly from 4 (Store Materials) to 8 (Billing).
@@ -338,8 +346,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
       key: 'pi', 
       label: '2. PI Commercial', 
       done: order.piStatus === 'PI_APPROVED',
-      active: Boolean(order.piRequired && order.piStatus !== 'PI_NOT_REQUIRED' && (order.piStatus === 'PI_PENDING' || order.piStatus === 'PI_VERIFICATION_PENDING' || order.piStatus === 'PI_REVISION_REQUIRED')),
-      notApplicable: !order.piRequired || order.piStatus === 'PI_NOT_REQUIRED',
+      active: piPending,
+      accountingPending: piPending,
+      notApplicable: !piApplicable,
       date: order.currentApprovedPi ? formatAuditTimestamp(order.currentApprovedPi.createdAt) : undefined
     },
     { 
@@ -359,9 +368,10 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
     { 
       key: 'jv', 
       label: '5. Stock JV', 
-      done: !isSkdOrHousing && order.stockJournalStatus === 'POSTED',
-      active: !isSkdOrHousing && order.stockJournalStatus === 'PENDING' && order.materialStatus !== 'NOT_APPLICABLE',
-      notApplicable: isSkdOrHousing || order.stockJournalStatus === 'NOT_APPLICABLE'
+      done: order.stockJournalStatus === 'POSTED',
+      active: stockJvPending,
+      accountingPending: stockJvPending,
+      notApplicable: !stockJvPending && (isSkdOrHousing || order.stockJournalStatus === 'NOT_APPLICABLE')
     },
     { 
       key: 'production', 
@@ -379,9 +389,10 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
     },
     {
       key: 'billing',
-      label: (order.billingStatus === 'BILLING_COMPLETED' || Boolean(order.invoiceNumber)) ? '8. Billing Done' : '8. Billing Pending',
-      done: order.billingStatus === 'BILLING_COMPLETED' || Boolean(order.invoiceNumber),
-      active: order.billingStatus === 'BILLING_PENDING' || order.factoryStage === 'billing' || (isSkdOrHousing && (order.materialStatus === 'FULL_ISSUED' || order.materialStatus === 'PARTIAL_ISSUED') && order.billingStatus !== 'BILLING_COMPLETED' && !order.invoiceNumber),
+      label: billingDone ? '8. Billing Done' : '8. Billing Pending',
+      done: billingDone,
+      active: billingPending,
+      accountingPending: billingPending,
       notApplicable: false
     },
     { 
@@ -1278,15 +1289,13 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 <div className="inline-grid grid-flow-col auto-cols-[92px] sm:auto-cols-[104px] min-w-full">
                   {milestones.map((m, idx) => {
                     const stageState = isCancelled
-                      ? (idx < cancelledStageIndex ? (m.done ? 'completed' : 'bounced') : 'cancelled')
+                      ? (idx < cancelledStageIndex ? (m.done ? 'completed' : m.notApplicable ? 'bounced' : 'cancelled') : 'cancelled')
                       : m.done
                       ? 'completed'
                       : m.notApplicable
                       ? 'bounced'
-                      : idx === activeMilestoneIndex
+                      : m.accountingPending || idx === activeMilestoneIndex
                       ? 'active'
-                      : idx < furthestReachedIndex
-                      ? 'bounced'
                       : 'pending';
                     const nextIsCancelled = isCancelled && (idx + 1) >= cancelledStageIndex;
                     const nextStageReached = (idx + 1) <= furthestReachedIndex && !nextIsCancelled;
@@ -1319,14 +1328,14 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                         <div
                           data-timeline-stage={stageState}
                           data-timeline-part="circle"
-                          title={stageState === 'bounced' ? 'Jumped / Not Required Stage' : undefined}
+                          title={stageState === 'bounced' ? 'Not required' : stageState === 'active' ? 'Pending action' : undefined}
                           className={`relative z-10 w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
                             stageState === 'cancelled'
                               ? 'bg-rose-600 text-white shadow-md'
                               : stageState === 'completed'
                               ? 'bg-[#2fb36c] text-white shadow-sm'
                               : stageState === 'active'
-                              ? 'bg-[#2fb36c] text-white timeline-stage-active-pulse'
+                              ? 'bg-[#f59e0b] text-white motion-safe:animate-pulse'
                               : stageState === 'bounced'
                               ? 'bg-[#14532d] text-white shadow-sm'
                               : 'bg-[#7a7a7a] text-white'

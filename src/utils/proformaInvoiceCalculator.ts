@@ -46,6 +46,7 @@ export interface PiCalculation {
   oldBankAmount: number;
   oldCashAmount: number;
   cashRoundOff: number;
+  bankRoundOff: number;
   billingComparableTotal: number;
   grandTotal: number;
 }
@@ -56,6 +57,7 @@ export interface PiAdjustments {
   oldBankAmount?: number;
   oldCashAmount?: number;
   cashRoundOff?: number;
+  bankRoundOff?: number;
 }
 
 const roundPaise = (amount: number) => Math.round((amount + Number.EPSILON) * 100) / 100;
@@ -143,7 +145,8 @@ export function calculatePi(
   for (const [key, value] of Object.entries({ transportationBase, oldBankAmount, oldCashAmount })) {
     requireMoney(value, key);
   }
-  if (!Number.isFinite(roundOff) || !Number.isFinite(cashRoundOff)) throw new Error('Invalid round off');
+  const bankRoundOff = bankFraction > 0 ? roundPaise(adjustments.bankRoundOff ?? 0) : 0;
+  if (![roundOff, cashRoundOff, bankRoundOff].every(Number.isFinite)) throw new Error('Invalid round off');
 
   // This is a bank-side commercial estimate, not a tax classification by
   // payment method. Cash-side amounts remain separate and are never put on PI.
@@ -153,7 +156,8 @@ export function calculatePi(
     computed.reduce((total, line) => total + line.bankInvoiceAmount, 0)
       + (paymentMode === 'cash' ? 0 : transportationBase + transportationTax)
       + oldBankAmount
-      + (paymentMode === 'cash' ? 0 : roundOff),
+      + (paymentMode === 'cash' ? 0 : roundOff)
+      + bankRoundOff,
   );
   const cashPayableTotal = roundPaise(
     cashBaseTotal + oldCashAmount + cashRoundOff
@@ -179,6 +183,7 @@ export function calculatePi(
     oldBankAmount,
     oldCashAmount,
     cashRoundOff,
+    bankRoundOff,
     billingComparableTotal,
     grandTotal: roundPaise(bankPayableTotal + cashPayableTotal),
   };
@@ -197,11 +202,12 @@ export function calculatePiForDocument(
   adjustments: PiAdjustments = {},
   forceFullValue = false,
 ): PiCalculation {
+  const documentAdjustments = { ...adjustments, bankRoundOff: 0 };
   if (forceFullValue && paymentMode === 'cash') {
     // The forced document represents the full taxable PI, including the
     // delivery charge and its 18% tax. The saved cash/payment record remains
     // based on the selected cash calculation.
-    const fullDocument = calculatePi(lines, 'bank', 100, adjustments);
+    const fullDocument = calculatePi(lines, 'bank', 100, documentAdjustments);
     const cashRecord = calculatePi(lines, 'cash', 0, adjustments);
     return {
       ...fullDocument,
@@ -212,7 +218,7 @@ export function calculatePiForDocument(
     };
   }
   if (forceFullValue && paymentMode === 'split') {
-    return calculatePi(lines, 'bank', 100, adjustments);
+    return calculatePi(lines, 'bank', 100, documentAdjustments);
   }
-  return calculatePi(lines, paymentMode, bankPercent, adjustments);
+  return calculatePi(lines, paymentMode, bankPercent, documentAdjustments);
 }

@@ -5694,7 +5694,7 @@ identifier, password } = req.body;
     let snapshot: Record<string, any> | undefined;
     let cleanBreakdown: Record<string, any> | undefined;
     if (paymentBreakdown && typeof paymentBreakdown === 'object') {
-      cleanBreakdown = Object.fromEntries(['paymentMode', 'bankPercent', 'bankAmount', 'cashAmount', 'totalAmount', 'billingComparableTotal', 'transportationAmount', 'cashRoundOff']
+      cleanBreakdown = Object.fromEntries(['paymentMode', 'bankPercent', 'bankAmount', 'cashAmount', 'totalAmount', 'billingComparableTotal', 'transportationAmount', 'bankRoundOff', 'cashRoundOff']
         .filter(key => paymentBreakdown[key] !== undefined && Number.isFinite(Number(paymentBreakdown[key])))
         .map(key => [key, Number(paymentBreakdown[key])]));
       if (typeof paymentBreakdown.paymentMode === 'string') cleanBreakdown.paymentMode = paymentBreakdown.paymentMode;
@@ -7951,7 +7951,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
     const cleanBreakdown: Record<string, any> | undefined = paymentBreakdown && typeof paymentBreakdown === 'object' ? {
       paymentMode: String(paymentBreakdown.paymentMode || ''),
-      ...Object.fromEntries(['bankPercent', 'bankAmount', 'cashAmount', 'totalAmount', 'billingComparableTotal', 'transportationAmount', 'cashRoundOff']
+      ...Object.fromEntries(['bankPercent', 'bankAmount', 'cashAmount', 'totalAmount', 'billingComparableTotal', 'transportationAmount', 'bankRoundOff', 'cashRoundOff']
         .filter(key => Number.isFinite(Number(paymentBreakdown[key])))
         .map(key => [key, Number(paymentBreakdown[key])]))
     } : undefined;

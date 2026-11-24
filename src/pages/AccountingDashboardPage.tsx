@@ -11,6 +11,7 @@ import { getInquiryPiHistory } from '../utils/inquiryPiHistory';
 import { formatInstructionByline, getInstructionAuthor, getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
 import { stockJvItems } from '../utils/stockJvUtils';
 import React, { useState, useEffect, useRef } from 'react';
+import { isAccountingStockJvPendingOrder } from '../utils/accountingStockJvQueue';
 import { isAccountingBillingPendingOrder } from '../utils/accountingBillingQueue';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { getAppNavigationSnapshotValue, isAppNavigationState, replaceAppNavigationSnapshot } from '../utils/appNavigationHistory';
@@ -721,20 +722,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     return (o.piStatus as string) === 'PI_PENDING' || (o.piStatus as string) === 'PENDING' || !o.piStatus;
   });
 
-  const stockJvPendingOrders = allOrdersForQueues.filter(o => 
-    !isOrderCancelled(o) &&
-    o.stockJournalStatus !== 'POSTED' &&
-    o.stockJournalStatus !== 'NOT_APPLICABLE' &&
-    o.factoryDivision !== 'RAW_MATERIAL' &&
-    o.orderSource !== 'DIRECT_SKD' &&
-    (
-      o.stockJournalStatus === 'PENDING' || 
-      o.materialStatus === 'PARTIAL_ISSUED' || 
-      o.materialStatus === 'FULL_ISSUED' ||
-      o.materialStatus === 'ISSUED' ||
-      Boolean(o.materialIssuedQty)
-    )
-  );
+  const stockJvPendingOrders = allOrdersForQueues.filter(isAccountingStockJvPendingOrder);
 
   const finishedStockChangePendingOrders = allOrdersForQueues.filter(o => !isOrderCancelled(o) && o.finishedStockChangeRequest?.status === 'PENDING');
 

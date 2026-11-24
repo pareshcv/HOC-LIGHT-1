@@ -1,3 +1,4 @@
+import { parseItemTaxPercentage, type ItemTaxPercentage } from '../utils/orderItemTax';
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
@@ -112,6 +113,7 @@ import {
   SupplyType,
   formatUniversalItemLine,
   parseUniversalItemLine,
+  parseToUniversalItem,
   isOrderCancelled,
   getAlternatingOrderCardClass
 } from '../utils/universalOrderItemUtils';
@@ -548,6 +550,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   // Inline Item Row Editing State (Universal Single-String Editing)
   const [editingItemKey, setEditingItemKey] = useState<string | null>(null);
   const [editItemFullString, setEditItemFullString] = useState<string>('');
+  const [editInquirySupplyType, setEditInquirySupplyType] = useState('Finish');
+  const [editInquiryTax, setEditInquiryTax] = useState<ItemTaxPercentage | null>(null);
   const [editItemQuantity, setEditItemQuantity] = useState<string>('1');
   const [editItemUnit, setEditItemUnit] = useState<string>('Pcs');
   const [savingItemKey, setSavingItemKey] = useState<string | null>(null);
@@ -577,7 +581,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     setGenerateInquiryPiHere(false);
     setEditingItemKey(`${inqId}-${idx}`);
     const lineStr = formatUniversalItemLine(item, { includeIndex: false, includeQuantity: false });
-    setEditItemFullString(lineStr);
+    setEditItemFullString(stripSupplyTypePrefix(lineStr));
+    setEditInquirySupplyType(parseToUniversalItem(item).supplyType);
+    setEditInquiryTax(parseItemTaxPercentage(item.taxPercentage));
     const parsedQty = parseInt(String(item.quantity ?? ''), 10);
     setEditItemQuantity(Number.isFinite(parsedQty) && parsedQty >= 1 ? String(parsedQty) : '');
     setEditItemUnit(normalizeShortUnit(item.unit));
@@ -706,8 +712,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     setSavingItemKey(key);
     const updated = [...currentItems];
     const cleanFullStr = editItemFullString.trim();
-    const parsed = parseUniversalItemLine(cleanFullStr);
-    const supplyType = parsed?.supplyType ? normalizeSupplyType(parsed.supplyType) : normalizeSupplyType(updated[idx].supplyType || updated[idx].supply_type || updated[idx].supplyPrefix || (updated[idx].supplyMode === 'skd' ? 'SKD' : updated[idx].supplyMode === 'housing' ? 'Housing' : undefined) || updated[idx].itemType || 'Finish');
+    const supplyType = normalizeSupplyType(editInquirySupplyType);
+    const standardSupply = tryNormalizeSupplyType(supplyType, false);
+    const parsed = parseUniversalItemLine(standardSupply ? `${standardSupply} · ${cleanFullStr}` : cleanFullStr);
     const isCustom = parsed ? Boolean(parsed.isCustom) : Boolean(updated[idx].isCustom);
     const cleanModel = parsed?.modelNumber || (isCustom ? 'Custom' : (updated[idx].modelNumber || ''));
     const cleanDesc = parsed?.customName || cleanFullStr;
@@ -727,6 +734,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       productName: isCustom ? cleanDesc : (updated[idx].productName || cleanModel),
       variant: cleanFullStr,
       description: cleanDesc,
+      taxPercentage: editInquiryTax ?? undefined,
       quantity: Math.max(1, parseInt(editItemQuantity, 10) || 1),
       unit: normalizeShortUnit(editItemUnit.trim() || updated[idx].unit)
     };
@@ -2664,7 +2672,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                     return (
                                       <div
                                         key={item.id || idx}
-                                        className={`px-2 sm:px-3 py-1.5 sm:py-2 flex flex-wrap items-center gap-1.5 sm:gap-2.5 transition-colors ${
+                                        className={`px-2 sm:px-3 flex flex-wrap items-center transition-colors ${isEditing ? 'py-1 gap-x-1.5 gap-y-0.5' : 'py-1.5 sm:py-2 gap-1.5 sm:gap-2.5'} ${
                                           isRejected
                                             ? 'bg-rose-50/40 text-slate-400'
                                             : isEditing
@@ -2673,30 +2681,30 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                         }`}
                                       >
                                         {isEditing ? (
-                                          /* Single Row Edit Mode */
                                           <>
-                                            {/* 1. Sr No. */}
-                                            <div className="w-6 sm:w-8 shrink-0 text-center">
-                                              <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-amber-500 text-slate-950 font-mono font-bold text-[11px] sm:text-xs inline-flex items-center justify-center shadow-2xs">
-                                                {idx + 1}
-                                              </span>
+                                            <div className="flex w-full items-center gap-1.5">
+                                              <span className="shrink-0 text-center font-bold">{idx + 1}</span>
+                                              <select aria-label="Supply type" className="order-line-control min-w-0 flex-1 rounded-xl border px-2"
+                                                value={editInquirySupplyType} onChange={event => {
+                                                  setEditInquirySupplyType(event.target.value);
+                                                  setEditInquiryTax(null);
+                                                }}>
+                                                {[...new Set([...orderSupplyTypes, editInquirySupplyType])].map(type => <option key={type}>{type}</option>)}
+                                              </select>
                                             </div>
-
-                                            {/* 2. Description - Single Text Input without separate tags/dropdowns */}
-                                            <div className="flex-1 min-w-0">
+                                            <div className="flex w-full items-center gap-1.5">
                                               <OrderItemSuggestionInput
+                                                supplyType={editInquirySupplyType}
                                                 value={editItemFullString}
-                                                autoDetectSupplyType
-                                                searchValue={stripSupplyTypePrefix(editItemFullString)}
                                                 onChange={setEditItemFullString}
-                                                onSelectSuggestion={(value, type) => {
-                                                  setEditItemFullString(`${type} ${value}`);
-                                                }}
-                                                placeholder="Finish 209 12W WH G.BK 3K"
-                                                className="relative w-full"
+                                                taxPercentage={editInquiryTax}
+                                                onTaxPercentageChange={setEditInquiryTax}
+                                                placeholder="Item description / specifications"
+                                                className="relative min-w-0 flex-1"
                                               />
+                                              <span className="shrink-0 rounded-lg border px-2 py-1">Tax {editInquiryTax == null ? '—' : editInquiryTax + '%'}</span>
                                             </div>
-
+                                            <div className="flex w-full items-center gap-1.5">
                                             {/* 3. Quantity Input */}
                                             <div className="w-16 shrink-0">
                                               <input
@@ -2727,7 +2735,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                             </div>
 
                                             {/* 5. Same Row Right Buttons: Cancel, Save, Reject */}
-                                            <div className="w-20 sm:w-24 shrink-0 flex items-center justify-end gap-1">
+                                            <div className="ml-auto shrink-0 flex items-center justify-end gap-1">
                                               <button
                                                 type="button"
                                                 onClick={handleCancelEditItem}
@@ -2756,6 +2764,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                               >
                                                 <X className="w-3.5 h-3.5" />
                                               </button>
+                                            </div>
                                             </div>
                                             <div className="basis-full flex flex-wrap gap-x-5 gap-y-2 border-t border-amber-200 pt-2">
                                               <label className="flex items-center gap-2 text-[11px] font-bold text-slate-800">

@@ -637,36 +637,35 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
               {items.map((item, idx) => (
                 <div 
                   key={item.id} 
-                  data-theme-order-item-row className="p-1.5 bg-slate-50 border border-slate-200 rounded-2xl flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 hover:border-blue-300 transition-colors"
+                  data-theme-order-item-row className="p-1 sm:p-1.5 bg-slate-50 border border-slate-200 rounded-2xl flex flex-col sm:flex-row items-stretch sm:items-center gap-x-1.5 gap-y-0.5 sm:gap-y-1.5 hover:border-blue-300 transition-colors"
                 >
                   {/* Row Number */}
-                  <div className="flex items-center justify-between sm:justify-center w-full sm:w-8 shrink-0">
-                    <span className="w-6 h-6 rounded-lg bg-blue-600 text-white font-mono font-black text-xs flex items-center justify-center">
+                  <div className="flex items-center gap-1.5 sm:contents">
+                    <span className="w-6 h-6 shrink-0 rounded-lg bg-blue-600 text-white font-mono font-black text-xs flex items-center justify-center">
                       {idx + 1}
                     </span>
                     {items.length > 1 && (
                       <button
                         type="button"
                         onClick={() => handleRemoveItem(idx)}
-                        className="sm:hidden text-rose-500 hover:text-rose-700 p-1 rounded-lg hover:bg-rose-50 cursor-pointer"
+                        className="order-3 sm:hidden text-rose-500 hover:text-rose-700 p-1 rounded-lg hover:bg-rose-50 cursor-pointer"
                         title="Remove row"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
                     )}
-                  </div>
-
                   {/* Product Details & Specifications */}
                   <select
                     value={item.supplyType || 'Finish'}
                     onChange={(e) => handleItemChange(idx, 'supplyType', e.target.value)}
                     aria-label={`Order line ${idx + 1} supply type`}
-                    className="order-line-control w-32 shrink-0 rounded-xl border px-2 text-xs font-bold uppercase tracking-wide"
+                    className="order-line-control min-w-0 flex-1 sm:w-32 sm:flex-none rounded-xl border px-2 text-xs font-bold uppercase tracking-wide"
                   >
                     {orderSupplyTypes.map(option => (
                       <option key={option} value={option}>{option}</option>
                     ))}
                   </select>
+                  </div>
                   <div className="flex min-w-0 flex-1 items-center gap-2">
                     <OrderItemSuggestionInput supplyType={item.supplyType || 'Finish'} value={item.productName || ''} onChange={(value) => handleItemChange(idx, 'productName', value)} taxPercentage={item.taxPercentage} onTaxPercentageChange={value => handleItemChange(idx, 'taxPercentage', value)} placeholder={`Order Line ${idx + 1}: Description / specifications...`} className="relative min-w-0 flex-1" />
                     <div className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-lg border px-2 text-[11px]" aria-label={"Tax percentage for order line " + (idx + 1)}>
