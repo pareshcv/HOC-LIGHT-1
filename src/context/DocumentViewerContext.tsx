@@ -4,7 +4,7 @@ import React, { createContext, useContext, useState, useRef, useCallback, useEff
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { useModalHistoryBack } from '../hooks/useModalHistoryBack';
 import { shareContent } from '../utils/universalShare';
-import { loadAuthenticatedMedia } from '../utils/privateMedia';
+import { getFullMediaUrl, isPrivateMediaUrl, loadAuthenticatedMedia } from '../utils/privateMedia';
 import { 
   X, 
   Download, 
@@ -471,19 +471,41 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
     }
   };
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
     if (!activeUrl) return;
-    const link = document.createElement('a');
-    link.href = activeUrl;
-    const ext = isPdf ? '.pdf' : '.jpg';
-    const cleanTitle = (currentDocument?.title || 'photo').replace(/[^a-zA-Z0-9_-]/g, '_');
-    link.download = `${cleanTitle}${imageList.length > 1 ? `-${currentIndex + 1}` : ''}${ext}`;
-    link.target = '_blank';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    setDownloaded(true);
-    setTimeout(() => setDownloaded(false), 2500);
+    let revoke: (() => void) | undefined;
+    let objectUrl: string | undefined;
+    try {
+      const media = await loadAuthenticatedMedia(activeUrl);
+      revoke = media.revoke;
+      const response = await fetch(media.src);
+      if (!response.ok) throw new Error('Unable to download the original photo.');
+      const blob = await response.blob();
+      objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      const ext = isPdf ? '.pdf' : blob.type === 'image/png' ? '.png' : blob.type === 'image/webp' ? '.webp' : '.jpg';
+      const cleanTitle = (currentDocument?.title || 'photo').replace(/[^a-zA-Z0-9_-]/g, '_');
+      link.download = `${cleanTitle}${imageList.length > 1 ? `-${currentIndex + 1}` : ''}${ext}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setDownloaded(true);
+      setTimeout(() => setDownloaded(false), 2500);
+    } catch {
+      const original = getFullMediaUrl(activeUrl);
+      if (!isPrivateMediaUrl(original) && /^https?:\/\//i.test(original) && new URL(original).origin !== window.location.origin) {
+        window.open(original, '_blank', 'noopener,noreferrer');
+      } else {
+        setCopyFeedback('Could not download the original file. Please try again.');
+      }
+    } finally {
+      revoke?.();
+      if (objectUrl) {
+        const downloadUrl = objectUrl;
+        setTimeout(() => URL.revokeObjectURL(downloadUrl), 30_000);
+      }
+    }
   };
 
   // Helper: Convert active URL into an actual File object for sending as real photocopy

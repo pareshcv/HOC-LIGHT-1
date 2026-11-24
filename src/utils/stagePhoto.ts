@@ -29,10 +29,11 @@ export function frameStagePhoto(source: HTMLVideoElement | HTMLImageElement, zoo
 }
 
 export function encodePhotoJpeg(canvas: HTMLCanvasElement) {
-  let quality = 0.9;
+  if (canvas.width !== WIDTH || canvas.height !== HEIGHT) throw new Error('Expected a 1620 × 2160 photo.');
+  let quality = 0.96;
   let dataUrl = canvas.toDataURL('image/jpeg', quality);
-  while (dataUrl.length * 0.75 > 300 * 1024 && quality > 0.55) {
-    quality = Math.max(0.55, quality - 0.05);
+  while (dataUrl.length * 0.75 > 1400 * 1024 && quality > 0.9) {
+    quality = Math.max(0.9, quality - 0.02);
     dataUrl = canvas.toDataURL('image/jpeg', quality);
   }
   return dataUrl;

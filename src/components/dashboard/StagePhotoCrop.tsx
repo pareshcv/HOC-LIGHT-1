@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { photoFrameArea, portraitPhotoFrame } from '../common/PhotoCaptureDialog';
+import { photoFrameArea } from '../common/PhotoCaptureDialog';
 import { frameStagePhoto, stagePhotoRect } from '../../utils/stagePhoto';
 
 interface Props {
@@ -23,42 +23,50 @@ export function StagePhotoCrop({ file, onConfirm, onCancel }: Props) {
   }, [file]);
   const rect = stagePhotoRect(size.width || 3, size.height || 4, zoom, position.x, position.y);
   const clamp = (n: number) => Math.min(1, Math.max(0, n));
+  const imageRatio = size.width && size.height ? size.width / size.height : 0.75;
   return <>
     <div className={photoFrameArea}>
-    <div className={portraitPhotoFrame + " touch-none"}
-      onPointerDown={e => {
-        e.currentTarget.setPointerCapture(e.pointerId);
-        drag.current = { left: e.clientX, top: e.clientY, ...position };
-      }}
-      onPointerUp={() => { drag.current = null; }}
-      onPointerCancel={() => { drag.current = null; }}
-      onPointerMove={e => {
-        if (!drag.current) return;
-        const box = e.currentTarget.getBoundingClientRect();
-        const dx = e.clientX - drag.current.left;
-        const dy = e.clientY - drag.current.top;
-        setPosition({
-          x: rect.w > 1 ? clamp(drag.current.x - dx / ((rect.w - 1) * box.width)) : 0.5,
-          y: rect.h > 1 ? clamp(drag.current.y - dy / ((rect.h - 1) * box.height)) : 0.5
-        });
-      }}>
-      {url && <img ref={image} src={url} draggable={false} alt="Selected 3:4 crop" className="pointer-events-none absolute"
-        style={{ maxWidth: 'none', width: rect.w * 100 + '%', height: rect.h * 100 + '%', left: rect.left * 100 + '%', top: rect.top * 100 + '%' }}
-        onLoad={e => setSize({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })}
-        onError={() => setError('This photo could not be opened. Choose another image.')} />}
+      <div className="relative overflow-hidden bg-black touch-none"
+        style={{ aspectRatio: imageRatio, width: 'min(100cqw, ' + (imageRatio * 100) + 'cqh)' }}
+        onPointerDown={e => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          drag.current = { left: e.clientX, top: e.clientY, ...position };
+        }}
+        onPointerUp={() => { drag.current = null; }}
+        onPointerCancel={() => { drag.current = null; }}
+        onPointerMove={e => {
+          if (!drag.current) return;
+          const box = e.currentTarget.getBoundingClientRect();
+          const dx = e.clientX - drag.current.left;
+          const dy = e.clientY - drag.current.top;
+          setPosition({
+            x: rect.w > 1 ? clamp(drag.current.x + dx / ((1 - 1 / rect.w) * box.width)) : 0.5,
+            y: rect.h > 1 ? clamp(drag.current.y + dy / ((1 - 1 / rect.h) * box.height)) : 0.5
+          });
+        }}>
+        {url && <img ref={image} src={url} draggable={false} alt="Full photo with a 3:4 crop guide" className="pointer-events-none block h-full w-full"
+          onLoad={e => setSize({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })}
+          onError={() => setError('This photo could not be opened. Choose another image.')} />}
+        {!!size.width && <div aria-hidden="true" className="pointer-events-none absolute border-2 border-white shadow-[0_0_0_100vmax_rgba(0,0,0,0.5)]"
+          style={{ left: -100 * rect.left / rect.w + '%', top: -100 * rect.top / rect.h + '%', width: 100 / rect.w + '%', height: 100 / rect.h + '%' }}>
+          <div className="absolute inset-x-0 top-1/3 border-t border-white/50" />
+          <div className="absolute inset-x-0 top-2/3 border-t border-white/50" />
+          <div className="absolute inset-y-0 left-1/3 border-l border-white/50" />
+          <div className="absolute inset-y-0 left-2/3 border-l border-white/50" />
+        </div>}
+      </div>
     </div>
-    </div>
-    <footer className="shrink-0 space-y-1.5 text-center">
+    <footer className="shrink-0 space-y-1 px-1 text-center text-xs">
     <label className="flex items-center justify-center gap-2 text-xs">Crop zoom
       <input type="range" min="1" max="4" step="0.05" value={zoom} onChange={e => setZoom(Number(e.target.value))} />
     </label>
-    <p className="text-xs">Drag the photo to frame it.</p>
-    <button type="button" data-theme-button="primary" className="rounded-lg px-3 py-2" disabled={!size.width}
+    <p className="text-xs">Drag the crop frame to reposition it.</p>
+    <button type="button" data-theme-button="primary" className="rounded-lg px-2 py-1.5" disabled={!size.width}
       onClick={() => {
         try { if (image.current) onConfirm(frameStagePhoto(image.current, zoom, position.x, position.y)); }
         catch { setError('Could not prepare this photo. Choose another image.'); }
       }}>Crop &amp; Upload</button>
-    <button type="button" data-theme-button="danger" className="ml-2 rounded-lg border bg-red-700 px-3 py-2 text-white" onClick={onCancel}>Cancel crop</button>
+    <button type="button" data-theme-button="danger" className="ml-2 rounded-lg border bg-red-700 px-2 py-1.5 text-white" onClick={onCancel}>Cancel crop</button>
     {error && <p role="alert" className="text-sm">{error}</p>}
     </footer>
   </>;
