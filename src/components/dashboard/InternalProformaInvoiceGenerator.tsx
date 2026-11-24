@@ -59,14 +59,17 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
   const previewRef = useRef<HTMLDivElement>(null);
   const previewScrollRef = useRef<HTMLDivElement>(null);
 
+  const hasBankPayment = paymentMode === 'bank' || (paymentMode === 'split' && bankPercent > 0);
+
   useEffect(() => {
+    if (!hasBankPayment) return;
     let active = true;
     fetch('/api/accounting/bank-details')
       .then(response => response.ok ? response.json() : null)
       .then(data => { if (active) setBankDetails(data?.bankDetails || null); })
       .catch(() => { if (active) setBankDetails(null); });
     return () => { active = false; };
-  }, []);
+  }, [hasBankPayment]);
 
   const roundOffAmount = parseSignedMoneyDraft(roundOff);
   const bankRoundOffAmount = parseSignedMoneyDraft(bankRoundOff);
@@ -94,7 +97,8 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
 
   const updateLine = (index: number, patch: Partial<PiLineInput>) =>
     setLines(current => current.map((line, i) => i === index ? { ...line, ...patch } : line));
-  const hasBankPayment = paymentMode === 'bank' || (paymentMode === 'split' && bankPercent > 0);
+  const showCashDocumentValues = paymentMode === 'cash' && !forceGenerate;
+  const documentTotal = showCashDocumentValues ? invoiceTotals?.cashPayableTotal : invoiceTotals?.bankPayableTotal;
   const invoiceIncludesTax = paymentMode !== 'cash' || forceGenerate;
 
   const saveImage = async () => {
@@ -111,21 +115,29 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
     setError('');
     try {
       if (previewScrollRef.current) previewScrollRef.current.scrollLeft = 0;
+      if (hasBankPayment) {
+        const qr = previewRef.current.querySelector<HTMLImageElement>('[data-pi-bank-qr]');
+        if (!qr || !(await qr.decode().then(() => true, () => false))) {
+          setError('Could not load the bank QR image. Check the Accounting bank settings and retry.');
+          return;
+        }
+      }
       const image = await toPng(previewRef.current, { backgroundColor: '#ffffff', pixelRatio: 2, cacheBust: true });
       const filename = `PI-${referenceId.replace(/[^a-zA-Z0-9-]/g, '-')}.png`;
-      const uploadResponse = await fetch('/api/upload', {
+      const uploadResponse = await fetch('/api/upload/generated-pi', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ dataUrl: image, name: filename }),
       });
-      const uploadData = await uploadResponse.json();
-      if (!uploadResponse.ok || !uploadData.url) {
-        throw new Error(uploadData.error || 'PI image upload failed.');
+      const uploadData = await uploadResponse.json().catch(() => null);
+      if (!uploadResponse.ok || !uploadData?.url) {
+        setError(uploadData?.error || `PI image upload failed (HTTP ${uploadResponse.status}). Please retry.`);
+        return;
       }
       onGenerated(uploadData.url, filename, {
         paymentMode, bankPercent: paymentMode === 'bank' ? 100 : paymentMode === 'cash' ? 0 : bankPercent,
         bankAmount: totals.bankPayableTotal, cashAmount: totals.cashPayableTotal,
-        totalAmount: totals.grandTotal, piDisplayTotal: invoiceTotals.bankPayableTotal, billingComparableTotal: totals.billingComparableTotal,
+        totalAmount: totals.grandTotal, piDisplayTotal: documentTotal ?? 0, billingComparableTotal: totals.billingComparableTotal,
         forceGenerate: forceGenerate ? 1 : 0,
         transportationAmount: totals.transportationBase + totals.transportationTax,
         bankRoundOff: totals.bankRoundOff,
@@ -136,7 +148,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
         })
       });
     } catch {
-      setError('Could not generate the complete PI image. Please check the bank QR image and retry.');
+      setError('Could not prepare or upload the PI image. Please retry.');
     } finally {
       setWorking(false);
     }
@@ -213,9 +225,9 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
             <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{index + 1}</td>
             <td className="border border-black px-1 py-0.5 break-words" style={{ backgroundColor: '#ffffff' }}>{line.description}</td>
             <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{line.quantity}</td>
-            <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{asMoney(line.taxMode === 'inclusive' && line.quantity > 0 ? line.bankBaseAmount / line.quantity : line.bankUnitRate)}</td>
+            <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{asMoney(showCashDocumentValues ? line.cashUnitRate : line.taxMode === 'inclusive' && line.quantity > 0 ? line.bankBaseAmount / line.quantity : line.bankUnitRate)}</td>
             <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{line.gstRate}%</td>
-            <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{asMoney(line.bankBaseAmount)}</td>
+            <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{asMoney(showCashDocumentValues ? line.cashBaseAmount : line.bankBaseAmount)}</td>
           </tr>)}</tbody>
         </table>
         <div className={`mt-2 pt-0 ${hasBankPayment && bankDetails ? 'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2' : 'flex justify-end'}`}>
@@ -233,15 +245,15 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
             </div>
           )}
           {hasBankPayment && bankDetails?.qrCodeUrl && (
-            <img crossOrigin="anonymous" src={bankDetails.qrCodeUrl} alt="Bank payment QR code" className="h-40 w-40 justify-self-center self-center object-contain border border-black p-0"/>
+            <img data-pi-bank-qr crossOrigin="anonymous" src={bankDetails.qrCodeUrl} alt="Bank payment QR code" className="h-40 w-40 justify-self-center self-center object-contain border border-black p-0"/>
           )}
           <div className={`space-y-0.5 text-right ${hasBankPayment && bankDetails ? 'min-w-0' : 'min-w-64'}`}>
             {(invoiceTotals?.transportationBase || 0) > 0 && <div>Transportation: {asMoney(invoiceTotals?.transportationBase || 0)}</div>}
-            <div>Taxable Amount: {asMoney((invoiceTotals?.bankBaseTotal || 0) + (paymentMode === 'cash' && !forceGenerate ? 0 : (invoiceTotals?.transportationBase || 0)))}</div>
+            <div>Taxable Amount: {asMoney((showCashDocumentValues ? invoiceTotals?.cashBaseTotal || 0 : invoiceTotals?.bankBaseTotal || 0) + (invoiceTotals?.transportationBase || 0))}</div>
             {invoiceIncludesTax && <div>{isGujaratParty(customerState, customerCity) ? 'CGST' : 'IGST'}: {asMoney(isGujaratParty(customerState, customerCity) ? (invoiceTotals?.gstTotal || 0) / 2 : invoiceTotals?.gstTotal || 0)}</div>}
             {invoiceIncludesTax && isGujaratParty(customerState, customerCity) && <div>SGST: {asMoney((invoiceTotals?.gstTotal || 0) / 2)}</div>}
             {(invoiceTotals?.roundOff || 0) !== 0 && <div>Round Off: {asMoney(invoiceTotals?.roundOff || 0)}</div>}
-            <strong style={{ fontSize: '1.25rem', fontWeight: 700 }}>Total Amount: {asMoney(invoiceTotals?.bankPayableTotal || 0)}</strong>
+            <strong style={{ fontSize: '1.25rem', fontWeight: 700 }}>Total Amount: {asMoney(documentTotal || 0)}</strong>
           </div>
         </div>
       </div>

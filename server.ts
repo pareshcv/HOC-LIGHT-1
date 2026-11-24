@@ -2025,6 +2025,32 @@ app.post(['/api/upload', '/api/upload/image', '/api/upload/stage-photo'], requir
   }
 });
 
+// Generated PI images use the same staff roles as the order and inquiry PI flows.
+app.post('/api/upload/generated-pi', async (req: Request, res: Response) => {
+  const actor = (req as any).user;
+  if (!actor) return res.status(401).json({ error: 'Sign in again to upload the PI image.' });
+  if (!['ACCOUNTING', 'SALES_REPRESENTATIVE', 'SALES_HEAD', 'ADMIN', 'MAIN_ADMIN'].includes(String(actor.role || '').toUpperCase())) {
+    return res.status(403).json({ error: 'Your role cannot upload generated PI images.' });
+  }
+
+  const { dataUrl, name } = req.body || {};
+  const prefix = 'data:image/png;base64,';
+  const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  if (typeof dataUrl !== 'string' || !dataUrl.startsWith(prefix) ||
+      !Buffer.from(dataUrl.slice(prefix.length, prefix.length + 12), 'base64').subarray(0, 8).equals(pngSignature)) {
+    return res.status(400).json({ error: 'A generated PNG image is required.' });
+  }
+
+  try {
+    const reference = typeof name === 'string' ? name.replace(/^PI-/i, '') : '';
+    const url = await saveBase64Image(dataUrl, 'PI-' + reference.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 27));
+    return res.json({ success: true, url });
+  } catch (error) {
+    console.error('Generated PI image upload failed:', error);
+    return res.status(500).json({ error: 'Could not store the generated PI image. Please retry.' });
+  }
+});
+
 // Admin Safe Storage Diagnostic Endpoint (Requires Admin Auth)
 app.get('/api/admin/upload-storage-diagnostics', requireAdminAuth, (req: Request, res: Response) => {
   const { status } = getWritableUploadsDir();
