@@ -29,7 +29,7 @@ export const DEFAULT_HOSTINGER_CONFIG: PersistentMySQLConfig = {
   port: 3306
 };
 
-const REQUIRED_TESTING_DATABASE = 'u615518074_Testing';
+export const REQUIRED_TESTING_DATABASE = 'u615518074_Testing';
 
 function testingOnly(config: PersistentMySQLConfig): PersistentMySQLConfig {
   if (config.database !== REQUIRED_TESTING_DATABASE) {
