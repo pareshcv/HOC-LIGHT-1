@@ -1,3 +1,5 @@
+import { STAGE_PHOTO_ERROR, STAGE_PHOTO_HEIGHT, STAGE_PHOTO_WIDTH } from './src/utils/stagePhotoDimensions';
+import { isValidStagePhotoUpload } from './server/stagePhotoUpload';
 import { sessionRepository } from './server/sessionStore';
 import express, { Request, Response, NextFunction } from 'express';
 import fs from 'fs';
@@ -1965,12 +1967,16 @@ app.post('/api/mounting-pcb/party-return-photo', async (req: Request, res: Respo
 });
 
 // Standalone upload endpoint for images, WebM clips, PDFs, camera photos, Bilty receipts, and invoices (Requires Admin Auth)
-app.post(['/api/upload', '/api/upload/image'], requireAdminAuth, async (req: Request, res: Response) => {
+app.post(['/api/upload', '/api/upload/image', '/api/upload/stage-photo'], requireAdminAuth, async (req: Request, res: Response) => {
   try {
     const { image, file, dataUrl, thumbnailDataUrl, name } = req.body || {};
     const fileData = file || image || dataUrl;
     if (!fileData || typeof fileData !== 'string') {
       return res.status(400).json({ error: 'Missing file data in upload request payload.' });
+    }
+
+    if (req.path === '/api/upload/stage-photo' && !isValidStagePhotoUpload(fileData)) {
+      return res.status(422).json({ error: STAGE_PHOTO_ERROR });
     }
 
     const cleanPrefix = (name || 'upload').replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 30);
@@ -2007,6 +2013,7 @@ app.post(['/api/upload', '/api/upload/image'], requireAdminAuth, async (req: Req
     return res.json({
       success: true,
       url: savedUrl,
+      ...(req.path === '/api/upload/stage-photo' ? { width: STAGE_PHOTO_WIDTH, height: STAGE_PHOTO_HEIGHT } : {}),
       storage: isR2 ? 'cloudflare_r2' : (storageStatus.persistenceStatus === 'verified' ? 'persistent_disk' : 'local_disk'),
       isPersistent: isR2 || storageStatus.persistenceStatus === 'verified',
       warning: warningMessage,
