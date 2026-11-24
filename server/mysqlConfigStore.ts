@@ -62,7 +62,7 @@ export function loadPersistentMySQLConfig(): PersistentMySQLConfig {
 
     // Preserve support for installations that historically supplied the DB
     // host through MYSQL_PORT.
-    if (/^[0-9]{1,3}(\\.[0-9]{1,3}){3}$/.test(rawPortStr) || (rawPortStr.includes('.') && isNaN(Number(rawPortStr)))) {
+    if (/^[0-9]{1,3}(\.[0-9]{1,3}){3}$/.test(rawPortStr) || (rawPortStr.includes('.') && isNaN(Number(rawPortStr)))) {
       resolvedHost = rawPortStr;
     } else {
       const parsed = parseInt(rawPortStr, 10);
