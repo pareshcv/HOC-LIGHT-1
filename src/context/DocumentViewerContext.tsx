@@ -46,6 +46,7 @@ export interface DocumentViewerPayload {
   fileName?: string;
   /** Internal payment summary sent alongside the attached photocopy. */
   shareMessage?: string;
+  shareFile?: File;
 }
 
 interface DocumentViewerContextType {
@@ -513,6 +514,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
 
   // Helper: Convert active URL into an actual File object for sending as real photocopy
   const getPhotocopyFile = async (): Promise<File | null> => {
+    if (currentDocument?.shareFile && imageList.length <= 1) return currentDocument.shareFile;
     if (!activeUrl) return null;
     const cleanTitle = (currentDocument?.title || 'photocopy').replace(/[^a-zA-Z0-9_-]/g, '_');
     const ext = isPdf ? '.pdf' : '.jpg';
@@ -1186,6 +1188,18 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                         </div>
                       </div>
                     </button>
+
+                    {currentDocument.shareMessage && (
+                      <button type="button" className="rounded-xl border border-slate-700 p-3 text-left text-xs font-bold text-white"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(currentDocument.shareMessage || '');
+                            setCopyFeedback('Payment caption copied.');
+                          } catch {
+                            setCopyFeedback('Could not copy the payment caption.');
+                          }
+                        }}>Copy payment caption</button>
+                    )}
 
                     {/* Option 6: Save Offline File */}
                     <button

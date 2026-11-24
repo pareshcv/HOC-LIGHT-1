@@ -1,3 +1,4 @@
+import { hasTaxableGeneratedPi } from '../src/utils/proformaInvoiceCalculator';
 import { STAGE_PHOTO_ERROR } from '../src/utils/stagePhotoDimensions';
 import { isValidStagePhotoUpload } from './stagePhotoUpload';
 import { activeSessions, AuthSession, configureLegacySessions, persistSession, findSession, listSessions, revokeSession, revokeMatchingSessions, SessionStoreUnavailable } from './sessionStore';
@@ -2010,7 +2011,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     (req as any).user = { ...(req as any).user, name: identity.actorName };
     return orderAuditContext.run(identity, next);
   });
-  router.get('/accounting/bank-details', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.get('/accounting/bank-details', requireRoles('ACCOUNTING', 'SALES_REPRESENTATIVE', 'SALES_HEAD', 'ADMIN', 'MAIN_ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     return res.json({ bankDetails: db.accountingBankDetails || null });
   });
@@ -5689,6 +5690,11 @@ identifier, password } = req.body;
       return res.status(403).json({ error: 'This inquiry is assigned to a different Sales Representative.' });
     }
 
+    if ((generateHere || paymentBreakdown?.generatorSnapshot !== undefined) &&
+        !hasTaxableGeneratedPi(paymentBreakdown?.generatorSnapshot)) {
+      return res.status(422).json({ error: 'Generate a PI with GST. For cash-only payments, enable Force to Generate before saving.' });
+    }
+
     enquiry.inquiryPiRequired = true;
     enquiry.inquiryPiStatus = generateHere ? 'VERIFIED' : 'GENERATED';
     const issuedAt = new Date().toISOString();
@@ -7912,6 +7918,11 @@ const oldName = order.responsibleMemberName || 'unassigned';
         seen.add(String(item.id));
         linePrices.push({ itemId: String(item.id), specification: formatUniversalItemLine(item, { includeQuantity: false }), quantity: Number(entry.quantity), unitPrice: Number(entry.unitPrice), amount });
       }
+    }
+
+    if ((generateHere || paymentBreakdown?.generatorSnapshot !== undefined) &&
+        !hasTaxableGeneratedPi(paymentBreakdown?.generatorSnapshot)) {
+      return res.status(422).json({ error: 'Generate a PI with GST. For cash-only payments, enable Force to Generate before saving.' });
     }
 
     if (!order.piRevisions) order.piRevisions = [];

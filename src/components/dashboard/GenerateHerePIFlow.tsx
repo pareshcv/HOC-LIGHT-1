@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { InternalProformaInvoiceGenerator } from './InternalProformaInvoiceGenerator';
-import { shareWhatsAppUrl } from '../../utils/universalShare';
+import { formatPiSplitShareMessage } from '../../utils/piShareMessage';
+import { useDocumentViewer } from '../../context/DocumentViewerContext';
 
 export type GenerateHerePiTarget = {
   kind: 'order' | 'inquiry';
@@ -20,15 +21,14 @@ type Props = {
   onDismiss: () => void;
 };
 
-const money = (value: unknown) => `₹${(Number(value) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
 export const GenerateHerePIFlow: React.FC<Props> = ({ target, actorName = 'Order Creator', onComplete, onDismiss }) => {
+  const { openDocumentViewer } = useDocumentViewer();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [saved, setSaved] = useState<{ url: string; filename: string; breakdown?: Record<string, any> } | null>(null);
+  const [saved, setSaved] = useState<{ url: string; filename: string; breakdown?: Record<string, any>; photo?: File } | null>(null);
   const inFlight = useRef(false);
 
-  const attachGeneratedPi = async (url: string, filename: string, breakdown?: Record<string, any>) => {
+  const attachGeneratedPi = async (url: string, filename: string, breakdown?: Record<string, any>, photo?: File) => {
     if (inFlight.current) return;
     inFlight.current = true;
     setSaving(true);
@@ -47,7 +47,7 @@ export const GenerateHerePIFlow: React.FC<Props> = ({ target, actorName = 'Order
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Could not save and approve the generated PI.');
-      setSaved({ url, filename, breakdown });
+      setSaved({ url, filename, breakdown, photo });
       window.dispatchEvent(new CustomEvent('pi-generated-here', { detail: { target, data } }));
       onComplete?.();
     } catch (err: any) {
@@ -58,24 +58,34 @@ export const GenerateHerePIFlow: React.FC<Props> = ({ target, actorName = 'Order
     }
   };
 
-  const shareGeneratedPi = () => {
+  const openPi = () => {
     if (!saved) return;
-    const digits = String(target.mobile || '').replace(/\\D/g, '');
-    const phone = digits ? (digits.length > 10 ? digits : `91${digits}`) : '';
-    const bank = Number(saved.breakdown?.bankAmount || 0);
-    const cash = Number(saved.breakdown?.cashAmount || 0);
-    const isMixed = saved.breakdown?.paymentMode === 'split' && bank > 0 && cash > 0;
-    const text = [
-      `Proforma Invoice ${target.referenceId}`,
-      saved.url,
-      isMixed ? `Bank Amount: ${money(bank)}` : '',
-      isMixed ? `Cash Amount: ${money(cash)}` : '',
-      isMixed ? `Total Amount: ${money(Number(saved.breakdown?.totalAmount || bank + cash))}` : ''
-    ].filter(Boolean).join('\\n');
-    const url = phone
-      ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}`
-      : `https://wa.me/?text=${encodeURIComponent(text)}`;
-    void shareWhatsAppUrl(url, 'Share approved proforma invoice');
+    openDocumentViewer({
+      url: saved.url,
+      title: 'Proforma Invoice',
+      documentType: 'PI',
+      fileName: saved.filename,
+      orderNumber: target.referenceId,
+      customerName: target.party,
+      customerPhone: target.mobile,
+      shareMessage: formatPiSplitShareMessage(saved.breakdown),
+      shareFile: saved.photo,
+    });
+  };
+
+  const shareGeneratedPi = async () => {
+    if (!saved) return;
+    const files = saved.photo ? [saved.photo] : [];
+    const payload = { files, text: formatPiSplitShareMessage(saved.breakdown) };
+    if (files.length && navigator.share && navigator.canShare?.(payload)) {
+      try {
+        await navigator.share(payload);
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+      }
+    }
+    openPi();
   };
 
   return (
@@ -95,7 +105,7 @@ export const GenerateHerePIFlow: React.FC<Props> = ({ target, actorName = 'Order
             </div>
             <img src={saved.url} alt="Generated proforma invoice" className="mx-auto max-h-[60vh] max-w-full rounded border border-slate-200 object-contain" />
             <div className="flex flex-wrap justify-end gap-2">
-              <a href={saved.url} target="_blank" rel="noreferrer" className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-bold text-slate-800">Open PI</a>
+              <button type="button" onClick={openPi} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-bold text-slate-800">Open PI</button>
               <button type="button" onClick={shareGeneratedPi} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white">Share with customer</button>
               <button type="button" onClick={onDismiss} className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-bold text-white">Done</button>
             </div>
@@ -109,7 +119,7 @@ export const GenerateHerePIFlow: React.FC<Props> = ({ target, actorName = 'Order
               customerState={target.customerState}
               customerCity={target.customerCity}
               items={target.items || []}
-              onGenerated={(url, filename, breakdown) => { void attachGeneratedPi(url, filename, breakdown); }}
+              onGenerated={(url, filename, breakdown, photo) => { void attachGeneratedPi(url, filename, breakdown, photo); }}
             />
             {saving && <p className="rounded bg-amber-50 p-2 text-sm font-semibold text-amber-900">Saving PI as an approved revision…</p>}
             {error && <p role="alert" className="rounded bg-rose-50 p-2 text-sm font-semibold text-rose-800">{error}</p>}

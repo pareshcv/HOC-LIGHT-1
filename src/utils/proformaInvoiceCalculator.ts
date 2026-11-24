@@ -222,3 +222,19 @@ export function calculatePiForDocument(
   }
   return calculatePi(lines, paymentMode, bankPercent, documentAdjustments);
 }
+
+/** Validate a generated PI before workflows save or approve its revision. */
+export function hasTaxableGeneratedPi(snapshot: unknown): boolean {
+  if (typeof snapshot !== 'string' || snapshot.length > 100000) return false;
+  try {
+    const data = JSON.parse(snapshot);
+    const { lines, paymentMode, bankPercent, forceGenerate } = data;
+    const cashOnly = paymentMode === 'cash' || (paymentMode === 'split' && bankPercent === 0);
+    if ((cashOnly && forceGenerate !== true) || !Array.isArray(lines) || !lines.length ||
+        lines.some(line => !Number.isFinite(line?.quantity) || line.quantity <= 0 ||
+          !Number.isFinite(line?.unitRate) || line.unitRate <= 0)) return false;
+    return calculatePiForDocument(lines, paymentMode, bankPercent, data, forceGenerate === true).gstTotal > 0;
+  } catch {
+    return false;
+  }
+}

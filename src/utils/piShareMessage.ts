@@ -5,18 +5,17 @@ export type PiSharePaymentBreakdown = {
   totalAmount?: unknown;
 };
 
-/** Only mixed bank/cash PI payments need the separate WhatsApp summary. */
+/** Format a caption from the recorded payment amounts. */
 export function formatPiSplitShareMessage(value: PiSharePaymentBreakdown | null | undefined): string | undefined {
-  if (String(value?.paymentMode || '').toLowerCase() !== 'split') return undefined;
-  const bankAmount = Number(value?.bankAmount);
-  const cashAmount = Number(value?.cashAmount);
-  if (!Number.isFinite(bankAmount) || !Number.isFinite(cashAmount) || bankAmount <= 0 || cashAmount <= 0) return undefined;
-  const totalAmount = Number(value?.totalAmount);
-  const total = Number.isFinite(totalAmount) ? totalAmount : bankAmount + cashAmount;
+  const bank = Number(value?.bankAmount);
+  const cash = Number(value?.cashAmount);
+  const hasBank = Number.isFinite(bank) && bank > 0;
+  const hasCash = Number.isFinite(cash) && cash > 0;
+  const total = Number(value?.totalAmount);
   const money = (amount: number) => `₹${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   return [
-    `Bank Amount: ${money(bankAmount)}`,
-    `Cash Amount: ${money(cashAmount)}`,
-    `Total Amount: ${money(total)}`,
-  ].join('\n');
+    hasBank && `Bank Amount: ${money(bank)}`,
+    hasCash && `Cash Amount: ${money(cash)}`,
+    hasBank && hasCash && `Total Amount: ${money(Number.isFinite(total) && total > 0 ? total : bank + cash)}`,
+  ].filter(Boolean).join('\n') || undefined;
 }

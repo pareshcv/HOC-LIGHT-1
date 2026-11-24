@@ -22,7 +22,7 @@ type Props = {
   customerCity?: string;
   items: any[];
   initialSnapshot?: Record<string, any> | null;
-  onGenerated: (image: string, filename: string, paymentBreakdown?: Record<string, number | string>) => void;
+  onGenerated: (image: string, filename: string, paymentBreakdown?: Record<string, number | string>, photo?: File) => void;
 };
 
 const asMoney = (n: number) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -97,11 +97,15 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
 
   const updateLine = (index: number, patch: Partial<PiLineInput>) =>
     setLines(current => current.map((line, i) => i === index ? { ...line, ...patch } : line));
-  const showCashDocumentValues = paymentMode === 'cash' && !forceGenerate;
-  const documentTotal = showCashDocumentValues ? invoiceTotals?.cashPayableTotal : invoiceTotals?.bankPayableTotal;
-  const invoiceIncludesTax = paymentMode !== 'cash' || forceGenerate;
+  const needsForce = !hasBankPayment && !forceGenerate;
+  const documentTotal = invoiceTotals?.bankPayableTotal;
+  const canGenerateDocument = !needsForce && (invoiceTotals?.gstTotal ?? 0) > 0;
+  const documentBlockReason = needsForce
+    ? 'Select Force to Generate to create a PI with GST for a cash-only payment.'
+    : 'A generated PI must include GST. Check the item tax rates.';
 
   const saveImage = async () => {
+    if (!canGenerateDocument) { setError(documentBlockReason); return; }
     if (!previewRef.current || !totals || !invoiceTotals || lines.length === 0 || lines.some(line => line.quantity <= 0 || line.unitRate <= 0)) {
       setError('Enter a quantity and rate for every item before generating the PI.');
       return;
@@ -134,6 +138,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
         setError(uploadData?.error || `PI image upload failed (HTTP ${uploadResponse.status}). Please retry.`);
         return;
       }
+      const photo = new File([await (await fetch(image)).blob()], filename, { type: 'image/png' });
       onGenerated(uploadData.url, filename, {
         paymentMode, bankPercent: paymentMode === 'bank' ? 100 : paymentMode === 'cash' ? 0 : bankPercent,
         bankAmount: totals.bankPayableTotal, cashAmount: totals.cashPayableTotal,
@@ -143,10 +148,10 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
         bankRoundOff: totals.bankRoundOff,
         cashRoundOff: totals.cashRoundOff,
         generatorSnapshot: JSON.stringify({
-          lines, paymentMode, bankPercent, transportation, roundOff: roundOffAmount, needTaxChange,
+          lines: calculationLines, paymentMode, bankPercent, transportation, roundOff: roundOffAmount, needTaxChange,
           oldBankAmount, oldCashAmount, bankRoundOff: bankRoundOffAmount, cashRoundOff: cashRoundOffAmount, forceGenerate, totals, invoiceTotals
         })
-      });
+      }, photo);
     } catch {
       setError('Could not prepare or upload the PI image. Please retry.');
     } finally {
@@ -211,7 +216,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
         </label>
       ))}
     </div>
-    <div ref={previewScrollRef} className="overflow-x-auto touch-pan-x">
+    {canGenerateDocument ? <div ref={previewScrollRef} className="overflow-x-auto touch-pan-x">
       <div ref={previewRef} className="w-[760px] min-w-[760px] box-border px-3 pt-3 pb-[2px] text-sm font-sans border border-black" style={{ backgroundColor: '#ffffff', color: '#000000' }}>
         <h2 className="text-center font-bold text-xl mb-5">PROFORMA INVOICE</h2>
         <div className="flex justify-between gap-6 mb-4">
@@ -225,9 +230,9 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
             <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{index + 1}</td>
             <td className="border border-black px-1 py-0.5 break-words" style={{ backgroundColor: '#ffffff' }}>{line.description}</td>
             <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{line.quantity}</td>
-            <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{asMoney(showCashDocumentValues ? line.cashUnitRate : line.taxMode === 'inclusive' && line.quantity > 0 ? line.bankBaseAmount / line.quantity : line.bankUnitRate)}</td>
+            <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{asMoney(line.taxMode === 'inclusive' && line.quantity > 0 ? line.bankBaseAmount / line.quantity : line.bankUnitRate)}</td>
             <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{line.gstRate}%</td>
-            <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{asMoney(showCashDocumentValues ? line.cashBaseAmount : line.bankBaseAmount)}</td>
+            <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{asMoney(line.bankBaseAmount)}</td>
           </tr>)}</tbody>
         </table>
         <div className={`mt-2 pt-0 ${hasBankPayment && bankDetails ? 'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2' : 'flex justify-end'}`}>
@@ -249,20 +254,21 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
           )}
           <div className={`space-y-0.5 text-right ${hasBankPayment && bankDetails ? 'min-w-0' : 'min-w-64'}`}>
             {(invoiceTotals?.transportationBase || 0) > 0 && <div>Transportation: {asMoney(invoiceTotals?.transportationBase || 0)}</div>}
-            <div>Taxable Amount: {asMoney((showCashDocumentValues ? invoiceTotals?.cashBaseTotal || 0 : invoiceTotals?.bankBaseTotal || 0) + (invoiceTotals?.transportationBase || 0))}</div>
-            {invoiceIncludesTax && <div>{isGujaratParty(customerState, customerCity) ? 'CGST' : 'IGST'}: {asMoney(isGujaratParty(customerState, customerCity) ? (invoiceTotals?.gstTotal || 0) / 2 : invoiceTotals?.gstTotal || 0)}</div>}
-            {invoiceIncludesTax && isGujaratParty(customerState, customerCity) && <div>SGST: {asMoney((invoiceTotals?.gstTotal || 0) / 2)}</div>}
+            <div>Taxable Amount: {asMoney((invoiceTotals?.bankBaseTotal || 0) + (invoiceTotals?.transportationBase || 0))}</div>
+            <div>{isGujaratParty(customerState, customerCity) ? 'CGST' : 'IGST'}: {asMoney(isGujaratParty(customerState, customerCity) ? (invoiceTotals?.gstTotal || 0) / 2 : invoiceTotals?.gstTotal || 0)}</div>
+            {isGujaratParty(customerState, customerCity) && <div>SGST: {asMoney((invoiceTotals?.gstTotal || 0) / 2)}</div>}
             {(invoiceTotals?.roundOff || 0) !== 0 && <div>Round Off: {asMoney(invoiceTotals?.roundOff || 0)}</div>}
             <strong style={{ fontSize: '1.25rem', fontWeight: 700 }}>Total Amount: {asMoney(documentTotal || 0)}</strong>
           </div>
         </div>
       </div>
     </div>
+    : <p role="status" className="text-xs font-semibold">{documentBlockReason}</p>}
     {totals && <div className="grid grid-cols-2 gap-2 rounded-lg border p-2 text-xs font-semibold" aria-label="Internal bank and cash calculation">
       <span>Bank Amount: {asMoney(totals.bankPayableTotal)}</span><span>Cash Amount: {asMoney(totals.cashPayableTotal)}</span>
       <span>PI and order value for billing check: {asMoney(totals.billingComparableTotal)}</span>
     </div>}
     {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
-    <button type="button" disabled={working} onClick={() => void saveImage()} className="rounded-lg bg-amber-600 px-4 py-2 text-white font-bold disabled:opacity-50">{working ? 'Generating…' : 'Generate PI Image & Attach'}</button>
+    <button type="button" disabled={working || !canGenerateDocument} onClick={() => void saveImage()} className="rounded-lg bg-amber-600 px-4 py-2 text-white font-bold disabled:opacity-50">{working ? 'Generating…' : 'Generate PI Image & Attach'}</button>
   </section>;
 };
