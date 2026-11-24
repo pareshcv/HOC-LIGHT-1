@@ -1354,7 +1354,10 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
     
     // Atomic JSON file write using temporary file to prevent file corruption
     const tempFile = path.join(DB_DIR, `.hoc_db_write_${Date.now()}.tmp`);
-    fs.writeFileSync(tempFile, JSON.stringify(db), 'utf-8');
+    const startedAt = performance.now();
+    const serializedSnapshot = JSON.stringify(db);
+    const serializedAt = performance.now();
+    fs.writeFileSync(tempFile, serializedSnapshot, 'utf-8');
     fs.renameSync(tempFile, DB_FILE);
     
     // Increment real-time revision
@@ -1365,7 +1368,7 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
 
     // Save instantly to Hostinger MySQL Database if configured
     if (isMySQLConfigured()) {
-      pendingWrite = saveToMySQL('hoc_app_db', db);
+      pendingWrite = saveToMySQL('hoc_app_db', db, serializedSnapshot);
       const context = persistenceRequestContext.getStore();
       if (context) context.writePromises.push(pendingWrite);
       pendingWrite.then(success => {
@@ -1377,6 +1380,15 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
       }).catch(err => {
         console.warn('[Hostinger MySQL Real-Time] Background save error:', err?.message || err);
       });
+    }
+
+    const saveElapsedMs = performance.now() - startedAt;
+    if (saveElapsedMs >= 100) {
+      console.info('[Database Perf] Local snapshot cost', JSON.stringify({
+        snapshotBytes: Buffer.byteLength(serializedSnapshot),
+        serializeMs: Math.round(serializedAt - startedAt),
+        localAndQueueCaptureMs: Math.round(saveElapsedMs),
+      }));
     }
 
     pendingWrite.then(success => { if (success) broadcastDatabaseRevision(savedRevision, savedAt); }).catch(() => {});

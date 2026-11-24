@@ -1321,11 +1321,11 @@ export async function loadOrderListWindow(options: {
   }
 }
 
-export function saveToMySQL(key: string, value: any): Promise<boolean> {
+export function saveToMySQL(key: string, value: any, serializedSnapshot?: string): Promise<boolean> {
   let stableValue: any;
   try {
     // Capture the exact request-time snapshot before it enters the async queue.
-    stableValue = cloneSnapshotForPersistence(value);
+    stableValue = serializedSnapshot === undefined ? cloneSnapshotForPersistence(value) : JSON.parse(serializedSnapshot);
   } catch (error) {
     console.error(`[Hostinger MySQL] Refusing to queue unserializable snapshot for key "${key}".`, error);
     return Promise.resolve(false);
@@ -1346,7 +1346,8 @@ const TOMBSTONE_BATCH_SIZE = 250;
 async function persistDeletionTombstones(
   currentPool: mysql.Pool,
   ids: Iterable<string>,
-  entityType: 'customer' | 'member' | 'sales_rep' | 'order'
+  entityType: 'customer' | 'member' | 'sales_rep' | 'order',
+  existingIds: ReadonlySet<string>
 ): Promise<void> {
   const cleanIds = Array.from(new Set(Array.from(ids, id => String(id || '').trim()).filter(Boolean)));
   for (let offset = 0; offset < cleanIds.length; offset += TOMBSTONE_BATCH_SIZE) {
@@ -1372,8 +1373,10 @@ async function persistDeletionTombstones(
       );
     }
 
-    const values = batch.map(() => '(?, ?)').join(', ');
-    const parameters = batch.flatMap(id => [id, entityType]);
+    const newIds = batch.filter(id => !existingIds.has(id));
+    if (!newIds.length) continue;
+    const values = newIds.map(() => '(?, ?)').join(', ');
+    const parameters = newIds.flatMap(id => [id, entityType]);
     await currentPool.execute(
       `INSERT INTO deleted_records (id, entity_type) VALUES ${values}
        ON DUPLICATE KEY UPDATE entity_type = VALUES(entity_type), deleted_at = CURRENT_TIMESTAMP`,
@@ -1413,7 +1416,7 @@ function scheduleRelationalSnapshotSync(snapshot: any, pool: mysql.Pool): void {
       }));
     } catch (error) {
       console.error('[Hostinger MySQL] Background relational synchronization failed:', error);
-      queuedRelationalSnapshot = nextSnapshot;
+      queuedRelationalSnapshot ??= nextSnapshot;
       relationalSnapshotRetryCount = Math.min(relationalSnapshotRetryCount + 1, 6);
       relationalSnapshotSyncRunning = false;
       setTimeout(() => {
@@ -1562,10 +1565,10 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise
 
       const tombstoneStartedAt = Date.now();
       await Promise.all([
-        persistDeletionTombstones(currentPool, deletedCustomerIds, 'customer'),
-        persistDeletionTombstones(currentPool, deletedMemberIds, 'member'),
-        persistDeletionTombstones(currentPool, deletedSalesRepIds, 'sales_rep'),
-        persistDeletionTombstones(currentPool, deletedOrderIds, 'order')
+        persistDeletionTombstones(currentPool, deletedCustomerIds, 'customer', sqlDeletedIdsByType.customer),
+        persistDeletionTombstones(currentPool, deletedMemberIds, 'member', sqlDeletedIdsByType.member),
+        persistDeletionTombstones(currentPool, deletedSalesRepIds, 'sales_rep', sqlDeletedIdsByType.sales_rep),
+        persistDeletionTombstones(currentPool, deletedOrderIds, 'order', sqlDeletedIdsByType.order)
       ]);
       const tombstoneSyncMs = Date.now() - tombstoneStartedAt;
       if (tombstoneSyncMs >= 1000) {

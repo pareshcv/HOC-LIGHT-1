@@ -71,9 +71,9 @@ function setupCrossTabRefresh(): void {
         window.dispatchEvent(new CustomEvent(DATA_REVISION_EVENT, { detail: event.data.detail }));
       } else if (event.data?.type === MANUAL_REFRESH_EVENT) {
         window.dispatchEvent(new Event(MANUAL_REFRESH_EVENT));
-  broadcastAcrossTabs(MANUAL_REFRESH_EVENT);
       }
     };
+    return;
   }
   window.addEventListener('storage', event => {
     if (event.key !== 'hoc-app-data-refresh' || !event.newValue) return;
@@ -87,7 +87,9 @@ function setupCrossTabRefresh(): void {
 
 function broadcastAcrossTabs(type: string, detail?: unknown): void {
   const message = { type, detail, nonce: Date.now() + Math.random() };
-  try { refreshChannel?.postMessage(message); } catch {}
+  if (refreshChannel) {
+    try { refreshChannel.postMessage(message); return; } catch {}
+  }
   try {
     localStorage.setItem('hoc-app-data-refresh', JSON.stringify(message));
     localStorage.removeItem('hoc-app-data-refresh');
@@ -185,6 +187,7 @@ export function registerBackgroundRefresh(
 export function requestManualAppRefresh(): void {
   if (typeof window === 'undefined') return;
   window.dispatchEvent(new Event(MANUAL_REFRESH_EVENT));
+  broadcastAcrossTabs(MANUAL_REFRESH_EVENT);
 }
 
 export function publishDatabaseRevision(revision: number): void {
@@ -202,10 +205,24 @@ export function onManualAppRefresh(callback: RefreshCallback): () => void {
 
 export function onAppDataRefresh(callback: RefreshCallback): () => void {
   if (typeof window === 'undefined') return () => {};
-  window.addEventListener(DATA_REVISION_EVENT, callback as EventListener);
-  window.addEventListener(MANUAL_REFRESH_EVENT, callback as EventListener);
+  let revisionTimer: number | undefined;
+  const onRevision = (event: Event) => {
+    if (revisionTimer !== undefined) return;
+    revisionTimer = window.setTimeout(() => {
+      revisionTimer = undefined;
+      callback(event);
+    }, 100);
+  };
+  const onManual = (event: Event) => {
+    if (revisionTimer !== undefined) window.clearTimeout(revisionTimer);
+    revisionTimer = undefined;
+    callback(event);
+  };
+  window.addEventListener(DATA_REVISION_EVENT, onRevision);
+  window.addEventListener(MANUAL_REFRESH_EVENT, onManual);
   return () => {
-    window.removeEventListener(DATA_REVISION_EVENT, callback as EventListener);
-    window.removeEventListener(MANUAL_REFRESH_EVENT, callback as EventListener);
+    if (revisionTimer !== undefined) window.clearTimeout(revisionTimer);
+    window.removeEventListener(DATA_REVISION_EVENT, onRevision);
+    window.removeEventListener(MANUAL_REFRESH_EVENT, onManual);
   };
 }
