@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { photoFrameArea, portraitPhotoFrame } from '../common/PhotoCaptureDialog';
 import { frameStagePhoto, stagePhotoRect } from '../../utils/stagePhoto';
 
 interface Props {
@@ -22,8 +23,9 @@ export function StagePhotoCrop({ file, onConfirm, onCancel }: Props) {
   }, [file]);
   const rect = stagePhotoRect(size.width || 3, size.height || 4, zoom, position.x, position.y);
   const clamp = (n: number) => Math.min(1, Math.max(0, n));
-  return <div className="space-y-2">
-    <div className="relative aspect-[3/4] overflow-hidden rounded-xl bg-black touch-none"
+  return <>
+    <div className={photoFrameArea}>
+    <div className={portraitPhotoFrame + " touch-none"}
       onPointerDown={e => {
         e.currentTarget.setPointerCapture(e.pointerId);
         drag.current = { left: e.clientX, top: e.clientY, ...position };
@@ -45,7 +47,9 @@ export function StagePhotoCrop({ file, onConfirm, onCancel }: Props) {
         onLoad={e => setSize({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })}
         onError={() => setError('This photo could not be opened. Choose another image.')} />}
     </div>
-    <label className="flex items-center gap-2 text-xs">Crop zoom
+    </div>
+    <footer className="shrink-0 space-y-1.5 text-center">
+    <label className="flex items-center justify-center gap-2 text-xs">Crop zoom
       <input type="range" min="1" max="4" step="0.05" value={zoom} onChange={e => setZoom(Number(e.target.value))} />
     </label>
     <p className="text-xs">Drag the photo to frame it.</p>
@@ -54,7 +58,8 @@ export function StagePhotoCrop({ file, onConfirm, onCancel }: Props) {
         try { if (image.current) onConfirm(frameStagePhoto(image.current, zoom, position.x, position.y)); }
         catch { setError('Could not prepare this photo. Choose another image.'); }
       }}>Crop &amp; Upload</button>
-    <button type="button" className="ml-2 rounded-lg border px-3 py-2" onClick={onCancel}>Cancel crop</button>
-    {error && <p role="alert">{error}</p>}
-  </div>;
+    <button type="button" data-theme-button="danger" className="ml-2 rounded-lg border bg-red-700 px-3 py-2 text-white" onClick={onCancel}>Cancel crop</button>
+    {error && <p role="alert" className="text-sm">{error}</p>}
+    </footer>
+  </>;
 }
