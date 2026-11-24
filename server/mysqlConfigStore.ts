@@ -19,76 +19,92 @@ const getConfigDir = () => {
 const CONFIG_DIR = getConfigDir();
 const CONFIG_FILE = path.join(CONFIG_DIR, 'db_credentials.json');
 
-// Default production parameters for Hostinger MySQL
+// PR #456 is a Testing-only preview. Never fall back to the production
+// database when this preview has no explicit Testing configuration.
 export const DEFAULT_HOSTINGER_CONFIG: PersistentMySQLConfig = {
-  host: 'localhost',
-  user: 'u615518074_lacto',
+  host: '',
+  user: '',
   password: '',
-  database: 'u615518074_HOCLIGHT',
+  database: '',
   port: 3306
 };
 
+const REQUIRED_TESTING_DATABASE = 'u615518074_Testing';
+
+function testingOnly(config: PersistentMySQLConfig): PersistentMySQLConfig {
+  if (config.database !== REQUIRED_TESTING_DATABASE) {
+    console.warn('[MySQL ConfigStore] MySQL disabled: PR preview is restricted to the Testing database.');
+    return { ...DEFAULT_HOSTINGER_CONFIG };
+  }
+  return config;
+}
+
 export function loadPersistentMySQLConfig(): PersistentMySQLConfig {
-  // 1. Try reading saved persistent file
+  // Preview runtime variables take precedence over saved files. If any DB
+  // variable is present, do not fill missing pieces from another environment.
+  const hasEnvironmentConfig = Boolean(
+    process.env.MYSQL_HOST || process.env.DB_HOST ||
+    process.env.MYSQL_USER || process.env.DB_USER ||
+    process.env.MYSQL_PASSWORD || process.env.DB_PASSWORD || process.env.MYSQL_PASS ||
+    process.env.MYSQL_DATABASE || process.env.DB_NAME ||
+    process.env.MYSQL_PORT || process.env.DB_PORT
+  );
+
+  if (hasEnvironmentConfig) {
+    let rawHost = (process.env.MYSQL_HOST || process.env.DB_HOST || '').trim();
+    const rawUser = (process.env.MYSQL_USER || process.env.DB_USER || '').trim();
+    const rawPass = (process.env.MYSQL_PASSWORD || process.env.DB_PASSWORD || process.env.MYSQL_PASS || '').trim();
+    let rawDb = (process.env.MYSQL_DATABASE || process.env.DB_NAME || '').trim();
+    const rawPortStr = (process.env.MYSQL_PORT || process.env.DB_PORT || '3306').trim();
+
+    let resolvedHost = rawHost;
+    let resolvedPort = 3306;
+
+    // Preserve support for installations that historically supplied the DB
+    // host through MYSQL_PORT.
+    if (/^[0-9]{1,3}(\\.[0-9]{1,3}){3}$/.test(rawPortStr) || (rawPortStr.includes('.') && isNaN(Number(rawPortStr)))) {
+      resolvedHost = rawPortStr;
+    } else {
+      const parsed = parseInt(rawPortStr, 10);
+      if (!isNaN(parsed) && parsed > 0 && parsed <= 65535) resolvedPort = parsed;
+    }
+
+    // Preserve compatibility with a database name accidentally supplied as
+    // the host, while keeping the configured host explicit.
+    if (resolvedHost && resolvedHost.startsWith('u') && resolvedHost.includes('_') && !resolvedHost.includes('.')) {
+      if (!rawDb) rawDb = resolvedHost;
+      resolvedHost = '';
+    }
+
+    return testingOnly({
+      host: resolvedHost,
+      user: rawUser,
+      password: rawPass,
+      database: rawDb,
+      port: resolvedPort
+    });
+  }
+
+  // Saved credentials are accepted only when they explicitly target Testing.
   try {
     if (fs.existsSync(CONFIG_FILE)) {
-      const content = fs.readFileSync(CONFIG_FILE, 'utf-8');
-      const parsed = JSON.parse(content);
+      const parsed = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf-8'));
       if (parsed && typeof parsed === 'object') {
-        return {
-          host: (parsed.host || DEFAULT_HOSTINGER_CONFIG.host).trim(),
-          user: (parsed.user || DEFAULT_HOSTINGER_CONFIG.user).trim(),
-          password: parsed.password !== undefined ? parsed.password : DEFAULT_HOSTINGER_CONFIG.password,
-          database: (parsed.database || DEFAULT_HOSTINGER_CONFIG.database).trim(),
+        return testingOnly({
+          host: String(parsed.host || '').trim(),
+          user: String(parsed.user || '').trim(),
+          password: parsed.password !== undefined ? String(parsed.password) : '',
+          database: String(parsed.database || '').trim(),
           port: Number(parsed.port) || 3306,
           updatedAt: parsed.updatedAt
-        };
+        });
       }
     }
   } catch (err) {
-    console.warn('[MySQL ConfigStore] Failed to read persistent config file, checking environment/defaults:', err);
+    console.warn('[MySQL ConfigStore] Failed to read saved configuration; refusing any non-Testing fallback:', err);
   }
 
-  // 2. Read from process.env if available
-  let rawHost = (process.env.MYSQL_HOST || process.env.DB_HOST || '').trim();
-  let rawUser = (process.env.MYSQL_USER || process.env.DB_USER || '').trim();
-  let rawPass = (process.env.MYSQL_PASSWORD || process.env.DB_PASSWORD || process.env.MYSQL_PASS || '').trim();
-  let rawDb = (process.env.MYSQL_DATABASE || process.env.DB_NAME || '').trim();
-  const rawPortStr = (process.env.MYSQL_PORT || process.env.DB_PORT || '3306').trim();
-
-  let resolvedHost = rawHost;
-  let resolvedPort = 3306;
-
-  // Case A: Detect if rawPortStr has an IP address (e.g. "193.203.184.73")
-  if (/^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/.test(rawPortStr) || (rawPortStr.includes('.') && isNaN(Number(rawPortStr)))) {
-    resolvedHost = rawPortStr;
-    resolvedPort = 3306;
-  } else {
-    const parsed = parseInt(rawPortStr, 10);
-    if (!isNaN(parsed) && parsed > 0 && parsed <= 65535) {
-      resolvedPort = parsed;
-    }
-  }
-
-  // Case B: If host is a database name like "u615518074_HOCLIGHT" without dots or IPs
-  if (resolvedHost && resolvedHost.startsWith('u') && resolvedHost.includes('_') && !resolvedHost.includes('.')) {
-    if (!rawDb) rawDb = resolvedHost;
-    // Use default Hostinger IP if port was an IP, or use DEFAULT_HOSTINGER_CONFIG.host
-    resolvedHost = DEFAULT_HOSTINGER_CONFIG.host;
-  }
-
-  if (rawUser || rawDb || resolvedHost) {
-    return {
-      host: resolvedHost || DEFAULT_HOSTINGER_CONFIG.host,
-      user: rawUser || DEFAULT_HOSTINGER_CONFIG.user,
-      password: rawPass || DEFAULT_HOSTINGER_CONFIG.password,
-      database: rawDb || DEFAULT_HOSTINGER_CONFIG.database,
-      port: resolvedPort
-    };
-  }
-
-  // 3. Fallback to default Hostinger parameters
-  return { ...DEFAULT_HOSTINGER_CONFIG };
+  return testingOnly({ ...DEFAULT_HOSTINGER_CONFIG });
 }
 
 export function savePersistentMySQLConfig(config: Partial<PersistentMySQLConfig>): PersistentMySQLConfig {
@@ -107,11 +123,15 @@ export function savePersistentMySQLConfig(config: Partial<PersistentMySQLConfig>
       updatedAt: new Date().toISOString()
     };
 
+    if (updated.database !== REQUIRED_TESTING_DATABASE) {
+      throw new Error('This PR preview accepts only the isolated Testing database.');
+    }
+
     fs.writeFileSync(CONFIG_FILE, JSON.stringify(updated, null, 2), 'utf-8');
-    console.log('[MySQL ConfigStore] Successfully saved MySQL credentials to config/db_credentials.json');
+    console.log('[MySQL ConfigStore] Successfully saved Testing MySQL credentials to config/db_credentials.json');
     return updated;
   } catch (err) {
-    console.error('[MySQL ConfigStore] Error saving persistent config:', err);
+    console.error('[MySQL ConfigStore] Error saving MySQL credentials:', err);
     throw err;
   }
 }
