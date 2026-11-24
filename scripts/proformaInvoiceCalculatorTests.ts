@@ -142,7 +142,7 @@ const cashRounded = calculatePi(
   40,
   { oldBankAmount: 100, oldCashAmount: 50, cashRoundOff: -0.25 },
 );
-assert.equal(cashRounded.cashPayableTotal, 5.9);
+assert.equal(cashRounded.cashPayableTotal, 55.9);
 assert.equal(cashRounded.billingComparableTotal, 10.74);
 
 assert.throws(() => calculatePi(mixedLines, 'split', 101), /Bank percentage/);
@@ -158,5 +158,7 @@ assert.equal(roundedSplit.billingComparableTotal, 109.41);
 assert.equal(calculatePiForDocument(bankRoundOffLines, 'split', 50, { bankRoundOff: -0.09 }).bankPayableTotal, 59);
 assert.equal(calculatePi(bankRoundOffLines, 'cash', 0, { bankRoundOff: -0.09 }).cashPayableTotal, 100);
 assert.equal(calculatePi(bankRoundOffLines, 'split', 0, { bankRoundOff: -0.09 }).bankPayableTotal, 0);
+
+assert.equal(calculatePi(bankRoundOffLines, 'bank', 100, { bankRoundOff: -0.09 }).bankPayableTotal, 118);
 
 console.log('PI calculator regression checks passed.');

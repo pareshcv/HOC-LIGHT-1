@@ -654,17 +654,17 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
                         <Trash2 className="w-4 h-4" />
                       </button>
                     )}
-                  {/* Product Details & Specifications */}
-                  <select
-                    value={item.supplyType || 'Finish'}
-                    onChange={(e) => handleItemChange(idx, 'supplyType', e.target.value)}
-                    aria-label={`Order line ${idx + 1} supply type`}
-                    className="order-line-control min-w-0 flex-1 sm:w-32 sm:flex-none rounded-xl border px-2 text-xs font-bold uppercase tracking-wide"
-                  >
-                    {orderSupplyTypes.map(option => (
-                      <option key={option} value={option}>{option}</option>
-                    ))}
-                  </select>
+                    {/* Product Details & Specifications */}
+                    <select
+                      value={item.supplyType || 'Finish'}
+                      onChange={(e) => handleItemChange(idx, 'supplyType', e.target.value)}
+                      aria-label={`Order line ${idx + 1} supply type`}
+                      className="order-line-control min-w-0 flex-1 sm:w-32 sm:flex-none rounded-xl border px-2 text-xs font-bold uppercase tracking-wide"
+                    >
+                      {orderSupplyTypes.map(option => (
+                        <option key={option} value={option}>{option}</option>
+                      ))}
+                    </select>
                   </div>
                   <div className="flex min-w-0 flex-1 items-center gap-2">
                     <OrderItemSuggestionInput supplyType={item.supplyType || 'Finish'} value={item.productName || ''} onChange={(value) => handleItemChange(idx, 'productName', value)} taxPercentage={item.taxPercentage} onTaxPercentageChange={value => handleItemChange(idx, 'taxPercentage', value)} placeholder={`Order Line ${idx + 1}: Description / specifications...`} className="relative min-w-0 flex-1" />

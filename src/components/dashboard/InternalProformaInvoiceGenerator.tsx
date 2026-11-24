@@ -94,8 +94,6 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
 
   const updateLine = (index: number, patch: Partial<PiLineInput>) =>
     setLines(current => current.map((line, i) => i === index ? { ...line, ...patch } : line));
-  const allTaxModesMatch = lines.length > 0 && lines.every(line => line.taxMode === lines[0].taxMode);
-  const sharedTaxMode = allTaxModesMatch ? lines[0].taxMode : '';
   const hasBankPayment = paymentMode === 'bank' || (paymentMode === 'split' && bankPercent > 0);
   const invoiceIncludesTax = paymentMode !== 'cash' || forceGenerate;
 
@@ -157,7 +155,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
               <label className="inline-flex items-center gap-1 whitespace-nowrap"><input type="checkbox" aria-label="Edit line tax rates" checked={needTaxChange} onChange={event => setNeedTaxChange(event.target.checked)} />Tax</label>
             </th>
             <th className="w-24 p-0.5 align-middle">
-                <select aria-label="Apply tax mode to all lines" className="h-6 w-full rounded border px-1 py-0.5 text-[10px] text-slate-900 bg-white" disabled={paymentMode !== 'bank'} value={paymentMode === 'bank' ? sharedTaxMode : ''}
+                <select aria-label="Apply tax mode to all lines" className="h-6 w-full rounded border px-1 py-0.5 text-[10px] text-slate-900 bg-white" disabled={paymentMode !== 'bank'} value=""
                   onChange={event => setLines(current => current.map(line => ({ ...line, taxMode: event.target.value as PiLineInput['taxMode'] })))}>
                   <option value="" disabled>Mode</option><option value="exclusive">Excluding</option><option value="inclusive">Including</option>
                 </select>
@@ -195,7 +193,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
             min={signed ? undefined : 0}
             value={String(value || '')}
             onChange={event => update(signed ? event.target.value : event.target.value === '' ? '' : event.target.value)}
-            disabled={label === 'B. Round Off' && !hasBankPayment}
+            disabled={label === 'B. Round Off' && !(paymentMode === 'split' && hasBankPayment)}
             className="h-7 w-full min-w-0 rounded border px-1.5 py-0.5 bg-white text-slate-900 sm:px-2"
           />
         </label>

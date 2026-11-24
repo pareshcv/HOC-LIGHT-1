@@ -145,7 +145,7 @@ export function calculatePi(
   for (const [key, value] of Object.entries({ transportationBase, oldBankAmount, oldCashAmount })) {
     requireMoney(value, key);
   }
-  const bankRoundOff = bankFraction > 0 ? roundPaise(adjustments.bankRoundOff ?? 0) : 0;
+  const bankRoundOff = paymentMode === 'split' && bankFraction > 0 ? roundPaise(adjustments.bankRoundOff ?? 0) : 0;
   if (![roundOff, cashRoundOff, bankRoundOff].every(Number.isFinite)) throw new Error('Invalid round off');
 
   // This is a bank-side commercial estimate, not a tax classification by

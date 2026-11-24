@@ -2705,66 +2705,66 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                               <span className="shrink-0 rounded-lg border px-2 py-1">Tax {editInquiryTax == null ? '—' : editInquiryTax + '%'}</span>
                                             </div>
                                             <div className="flex w-full items-center gap-1.5">
-                                            {/* 3. Quantity Input */}
-                                            <div className="w-16 shrink-0">
-                                              <input
-                                                type="text"
-                                                inputMode="numeric"
-                                                pattern="[0-9]*"
-                                                autoComplete="off"
-                                                placeholder="Qty"
-                                                value={editItemQuantity}
-                                                onKeyDown={blockNonIntegerQuantityKeys}
-                                                onChange={(e) => setEditItemQuantity(sanitizeIntegerQuantityInput(e.target.value))}
-                                                className="w-full text-center px-1.5 py-1 bg-white border border-amber-300 rounded text-xs font-mono font-bold text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-amber-500"
-                                              />
-                                            </div>
+                                              {/* 3. Quantity Input */}
+                                              <div className="w-16 shrink-0">
+                                                <input
+                                                  type="text"
+                                                  inputMode="numeric"
+                                                  pattern="[0-9]*"
+                                                  autoComplete="off"
+                                                  placeholder="Qty"
+                                                  value={editItemQuantity}
+                                                  onKeyDown={blockNonIntegerQuantityKeys}
+                                                  onChange={(e) => setEditItemQuantity(sanitizeIntegerQuantityInput(e.target.value))}
+                                                  className="w-full text-center px-1.5 py-1 bg-white border border-amber-300 rounded text-xs font-mono font-bold text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-amber-500"
+                                                />
+                                              </div>
 
-                                            {/* 4. Unit Dropdown */}
-                                            <div className="w-[4.75rem] shrink-0">
-                                              <select
-                                                data-unit-select="true"
-                                                value={normalizeShortUnit(editItemUnit)}
-                                                onChange={(e) => setEditItemUnit(e.target.value)}
-                                                className="w-full px-2 py-1 bg-white border border-amber-300 rounded text-xs font-bold text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-amber-500 cursor-pointer"
-                                              >
-                                                {getOrderUnitOptions(editItemUnit).map(u => (
-                                                  <option key={u} value={u}>{u}</option>
-                                                ))}
-                                              </select>
-                                            </div>
+                                              {/* 4. Unit Dropdown */}
+                                              <div className="w-[4.75rem] shrink-0">
+                                                <select
+                                                  data-unit-select="true"
+                                                  value={normalizeShortUnit(editItemUnit)}
+                                                  onChange={(e) => setEditItemUnit(e.target.value)}
+                                                  className="w-full px-2 py-1 bg-white border border-amber-300 rounded text-xs font-bold text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-amber-500 cursor-pointer"
+                                                >
+                                                  {getOrderUnitOptions(editItemUnit).map(u => (
+                                                    <option key={u} value={u}>{u}</option>
+                                                  ))}
+                                                </select>
+                                              </div>
 
-                                            {/* 5. Same Row Right Buttons: Cancel, Save, Reject */}
-                                            <div className="ml-auto shrink-0 flex items-center justify-end gap-1">
-                                              <button
-                                                type="button"
-                                                onClick={handleCancelEditItem}
-                                                className="p-1 sm:p-1.5 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-200 cursor-pointer transition-colors"
-                                                title="Cancel Editing"
-                                              >
-                                                <X className="w-3.5 h-3.5" />
-                                              </button>
+                                              {/* 5. Same Row Right Buttons: Cancel, Save, Reject */}
+                                              <div className="ml-auto shrink-0 flex items-center justify-end gap-1">
+                                                <button
+                                                  type="button"
+                                                  onClick={handleCancelEditItem}
+                                                  className="p-1 sm:p-1.5 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-200 cursor-pointer transition-colors"
+                                                  title="Cancel Editing"
+                                                >
+                                                  <X className="w-3.5 h-3.5" />
+                                                </button>
 
-                                              <button
-                                                type="button"
-                                                onClick={() => handleSaveItemEdit(inq, idx, rawItems)}
-                                                disabled={isSaving}
-                                                className="p-1 sm:p-1.5 rounded bg-amber-500 text-slate-950 font-bold hover:bg-amber-400 cursor-pointer shadow-2xs transition-colors"
-                                                title="Save Changes"
-                                              >
-                                                {isSaving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                                              </button>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => handleSaveItemEdit(inq, idx, rawItems)}
+                                                  disabled={isSaving}
+                                                  className="p-1 sm:p-1.5 rounded bg-amber-500 text-slate-950 font-bold hover:bg-amber-400 cursor-pointer shadow-2xs transition-colors"
+                                                  title="Save Changes"
+                                                >
+                                                  {isSaving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                                                </button>
 
-                                              <button
-                                                type="button"
-                                                onClick={() => handleToggleItemReject(inq, idx, rawItems)}
-                                                disabled={isSaving}
-                                                className="p-1 sm:p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer transition-colors"
-                                                title="Reject Item"
-                                              >
-                                                <X className="w-3.5 h-3.5" />
-                                              </button>
-                                            </div>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => handleToggleItemReject(inq, idx, rawItems)}
+                                                  disabled={isSaving}
+                                                  className="p-1 sm:p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer transition-colors"
+                                                  title="Reject Item"
+                                                >
+                                                  <X className="w-3.5 h-3.5" />
+                                                </button>
+                                              </div>
                                             </div>
                                             <div className="basis-full flex flex-wrap gap-x-5 gap-y-2 border-t border-amber-200 pt-2">
                                               <label className="flex items-center gap-2 text-[11px] font-bold text-slate-800">
