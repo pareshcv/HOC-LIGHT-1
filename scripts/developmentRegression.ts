@@ -1,5 +1,6 @@
 import { stockPlanningFamilies } from '../src/utils/stockPlanningFamilies';
 import { orderAuditContext, resolveOrderAuditIdentity } from '../server/orderAuditContext';
+import { isAccountingStockJvPendingOrder } from '../src/utils/accountingStockJvQueue';
 import { isAccountingBillingPendingOrder } from '../src/utils/accountingBillingQueue';
 import { auditDateTime, auditDepartment, formatAuditTimestamp } from '../src/utils/orderAuditUtils';
 import React from 'react';
@@ -37,6 +38,13 @@ export const developmentTests = [
     ];
     const grouped = stockPlanningFamilies(rows.map((item, i) => ({ id: String(i), items: [item] })));
     assert.equal(grouped.length, 5);
+    const [extra] = stockPlanningFamilies([{ id: 'extra', items: [
+      { ...line('12W COB BOX Extra Item', 'Extra Item'), modelNumber: 'Extra Item' },
+      line('12W COB BOX', 'Extra Item'),
+    ] }]);
+    assert.equal(extra.productName, '12W COB BOX');
+    assert.equal(extra.supplyType, 'Extra Item');
+    assert.equal(extra.quantity, 4);
     const driver = grouped.find(f => f.supplyType === 'Driver')!;
     assert.equal(driver.productName, '8-24W 300MA HPF');
     assert.equal(driver.orderIds.size, 2);
@@ -93,6 +101,13 @@ export const developmentTests = [
     assert.equal(isAccountingBillingPendingOrder({ billingStatus: 'BILLING_PENDING', orderStatus: 'completed' }), true, 'pending status survives dispatch');
     assert.equal(isAccountingBillingPendingOrder({ factoryStage: 'completed', invoiceNumber: 'INV-1' }), false, 'invoiced orders leave the pending queue');
     assert.equal(isAccountingBillingPendingOrder({ factoryStage: 'qc_inspection', orderStatus: 'cancelled' }), false, 'cancelled orders stay out of the queue');
+  }},
+  { name: 'Accounting Stock JV remains actionable until posted for eligible orders', run: () => {
+    const issued = { materialStatus: 'FULL_ISSUED', factoryStage: 'dispatch' };
+    assert.equal(isAccountingStockJvPendingOrder({ ...issued, stockJournalStatus: 'PENDING' }), true);
+    assert.equal(isAccountingStockJvPendingOrder({ ...issued, stockJournalStatus: 'POSTED' }), false);
+    assert.equal(isAccountingStockJvPendingOrder({ ...issued, stockJournalStatus: 'NOT_APPLICABLE' }), false);
+    assert.equal(isAccountingStockJvPendingOrder({ ...issued, orderType: 'SKD' }), false);
   }},
   { name: 'order edit editor matches the compact order-entry field sequence', run: () => {
     const html = renderToStaticMarkup(React.createElement(OrderEditItemsEditor, {

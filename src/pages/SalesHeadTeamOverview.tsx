@@ -5,6 +5,7 @@ import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { Activity, Building2, CircleDollarSign, ClipboardList, Phone, Search, ShoppingBag, Target, Users, UserCheck, X, Pencil, Save } from 'lucide-react';
 import { UserAvatar } from '../components/common/UserAvatar';
 import { OrderEditItemsEditor } from '../components/dashboard/OrderEditItemsEditor';
+import { GenerateHerePIFlow, type GenerateHerePiTarget } from '../components/dashboard/GenerateHerePIFlow';
 import { isOrderCancelled, normalizeShortUnit } from '../utils/universalOrderItemUtils';
 import { formatShortInquiryId } from '../utils/pipelineDateUtils';
 
@@ -48,6 +49,9 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
   const [editItems, setEditItems] = useState<any[]>([]);
   const [editInstructions, setEditInstructions] = useState('');
   const [savingOrder, setSavingOrder] = useState(false);
+  const [needChangeInPi, setNeedChangeInPi] = useState(false);
+  const [generatePiHere, setGeneratePiHere] = useState(false);
+  const [piFlowTarget, setPiFlowTarget] = useState<GenerateHerePiTarget | null>(null);
 
   const loadData = useCallback(async (isSilent = false) => {
     if (!isSilent) setLoading(true);
@@ -111,6 +115,8 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
     setShowPriceFields(orderItems.some((item: any) => item.quotedPrice !== undefined && item.quotedPrice !== null && item.quotedPrice !== ''));
     setEditItems(orderItems);
     setEditInstructions(order.factoryInstructions || order.notes || '');
+    setNeedChangeInPi(false);
+    setGeneratePiHere(false);
   };
   const saveOrderEdit = async () => {
     if (!editingOrder) return;
@@ -139,7 +145,7 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
     const token = localStorage.getItem('hoc_member_token') || '';
     const pendingFactory = !orderToSave.factoryDivision && orderToSave.factoryAcceptanceStatus !== 'FULL_ACCEPTED' && ['order_confirmed', 'new_order', undefined].includes(orderToSave.factoryStage);
     const endpoint = pendingFactory ? `/api/orders/${encodeURIComponent(orderToSave.id)}/edit-pre-factory` : `/api/admin/orders/${encodeURIComponent(orderToSave.id)}/modify-items`;
-    const payload = { items: sanitizedItems, customerId: editCustomerId === '__current__' ? undefined : editCustomerId, factoryInstructions: editInstructions, notes: editInstructions, updatedBy: 'Sales Head', isSalesRep: true };
+    const payload = { items: sanitizedItems, customerId: editCustomerId === '__current__' ? undefined : editCustomerId, factoryInstructions: editInstructions, notes: editInstructions, updatedBy: 'Sales Head', isSalesRep: true, needChangeInPi: needChangeInPi || generatePiHere, generatePiHere };
     setSavingOrder(true);
     setNotice('');
     setEditingOrder(null);
@@ -150,6 +156,17 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
         const result = await response.json();
         if (!response.ok || result.success === false) throw new Error(result.error || result.message || 'Order update failed.');
         reportBackgroundAction({ kind: 'success', title: 'Order updated', message: `Order #${orderToSave.masterOrderId || orderToSave.id} was saved successfully.` });
+        if (generatePiHere) {
+          setPiFlowTarget({
+            kind: 'order',
+            id: String(orderToSave.id),
+            referenceId: String(orderToSave.masterOrderId || orderToSave.id),
+            party: orderToSave.customerShopName || orderToSave.customerName || '',
+            mobile: orderToSave.customerMobile,
+            customerCity: orderToSave.customerCity || orderToSave.city || '',
+            items: sanitizedItems
+          });
+        }
         await loadData();
       } catch (saveError: any) {
         reportBackgroundAction({ kind: 'error', title: 'Order update failed', message: saveError?.message || 'The order could not be saved. Reopen the order and retry.' });
@@ -651,6 +668,10 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
               <textarea rows={3} value={editInstructions} onChange={event => setEditInstructions(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 p-3 text-sm"/>
             </label>
           </div>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-200 px-4 py-2 text-xs font-bold">
+            <label className="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={needChangeInPi} onChange={event => { setNeedChangeInPi(event.target.checked); if (!event.target.checked) setGeneratePiHere(false); }} className="h-4 w-4"/>Need to Change in Proforma Invoice</label>
+            <label className="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={generatePiHere} onChange={event => { setGeneratePiHere(event.target.checked); if (event.target.checked) setNeedChangeInPi(true); }} className="h-4 w-4"/>Generate PI Here</label>
+          </div>
           <footer className="flex justify-end gap-2 border-t border-slate-200 p-4">
             <button type="button" data-theme-button="cancel" onClick={() => setEditingOrder(null)} className="rounded-lg border px-4 py-2 text-xs font-bold">Cancel</button>
             <button type="button" onClick={() => void saveOrderEdit()} disabled={savingOrder} className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2 text-xs font-black text-slate-950 disabled:opacity-50"><Save className="h-4 w-4"/>{savingOrder ? 'Saving…' : 'Save Changes'}</button>
@@ -658,6 +679,7 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
         </div>
       </div>
     )}
+    {piFlowTarget && <GenerateHerePIFlow target={piFlowTarget} actorName="Sales Head" onDismiss={() => setPiFlowTarget(null)} onComplete={() => { setPiFlowTarget(null); void loadData(true); }} />}
     <div className="flex items-center justify-end gap-2 pb-4 text-[11px] text-slate-400"><CircleDollarSign className="h-4 w-4" />Target amounts are shown for reference and are not recalculated from customer pricing.</div>
   </div>;
 };

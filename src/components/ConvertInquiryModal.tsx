@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import { useOrderSupplyTypes } from '../utils/useOrderSupplyTypes';
 import OrderItemSuggestionInput from './common/OrderItemSuggestionInput';
+import { GenerateHerePIFlow, type GenerateHerePiTarget } from './dashboard/GenerateHerePIFlow';
 import { EnquiryRecord, OrderItem } from '../types';
 import {
   getCleanOrderInstructions,
@@ -62,6 +64,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
   userRole = 'sales_rep',
   userName = 'Sales Representative'
 }) => {
+  const orderSupplyTypes = useOrderSupplyTypes();
   if (!isOpen || !enquiry) return null;
 
   // Parse or initialize items with complete supplyType preservation
@@ -131,6 +134,9 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
 
   const [items, setItems] = useState<EditableInquiryItem[]>(initialItems);
   const [makePi, setMakePi] = useState<boolean>(false);
+  const [generatePiHere, setGeneratePiHere] = useState(false);
+  const [piFlowTarget, setPiFlowTarget] = useState<GenerateHerePiTarget | null>(null);
+  const [pendingConvertedOrder, setPendingConvertedOrder] = useState<any | null>(null);
   const [piInstructions, setPiInstructions] = useState<string>(enquiry.inquiryPiInstructions || '');
   const [factoryInstructions, setFactoryInstructions] = useState<string>(getCleanOrderInstructions(enquiry) || '');
   const [readyStockQty, setReadyStockQty] = useState<number>(0);
@@ -193,6 +199,10 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
       setError('At least one active item is required to convert to order.');
       return;
     }
+    if (activeItems.some(item => item.taxPercentage == null || ![0, 5, 12, 18, 28].includes(Number(item.taxPercentage)))) {
+      setError('Select a tax percentage for every active inquiry item before conversion.');
+      return;
+    }
     const missingQtyIndex = items.findIndex(it => !it.isRejected && (!(parseInt(String(it.quantity ?? ''), 10) >= 1)));
     if (missingQtyIndex !== -1) {
       setError(`Please enter a valid whole-number quantity (at least 1) for Item #${missingQtyIndex + 1}.`);
@@ -221,8 +231,9 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
             rejectionReason: it.rejectionReason
           };
         }),
-        makePi,
-        piInstructions: makePi ? piInstructions : undefined,
+        makePi: makePi || generatePiHere,
+        generatePiHere,
+        piInstructions: makePi || generatePiHere ? piInstructions : undefined,
         factoryInstructions,
         shareInstructions: factoryInstructions,
         readyStockQty: Number(readyStockQty) || 0,
@@ -245,6 +256,19 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
         throw new Error(data.error || 'Failed to convert inquiry to order');
       }
 
+      if (generatePiHere && data.order?.id) {
+        setPendingConvertedOrder(data.order);
+        setPiFlowTarget({
+          kind: 'order',
+          id: String(data.order.id),
+          referenceId: String(data.order.masterOrderId || data.order.id),
+          party: data.order.customerShopName || data.order.customerName || enquiry.customerShopName || enquiry.customerName || '',
+          mobile: data.order.customerMobile || enquiry.customerMobile || enquiry.customerPhone,
+          customerCity: data.order.customerCity || data.order.city || enquiry.city || '',
+          items: data.order.items || payload.items
+        });
+        return;
+      }
       onConverted(data.order);
       onClose();
     } catch (err: any) {
@@ -255,8 +279,9 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/60 backdrop-blur-sm p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl max-w-4xl w-full shadow-2xl border border-gray-200 overflow-hidden my-auto sm:my-6 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col">
+    <>
+    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/60 backdrop-blur-sm p-1 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl max-w-[calc(100vw-8px)] sm:max-w-4xl w-full shadow-2xl border border-gray-200 overflow-hidden my-auto sm:my-6 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col">
         {/* Header */}
         <div className="px-6 py-4 bg-gradient-to-r from-emerald-600 to-teal-700 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -329,17 +354,17 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
               </button>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-2">
               {items.map((item, idx) => (
                 <div 
                   key={idx} 
-                  className={`p-4 rounded-xl border transition-all ${
+                  className={`p-1 sm:p-3 rounded-xl border transition-all ${
                     item.isRejected 
                       ? 'bg-gray-100 border-gray-300 opacity-60' 
                       : 'bg-white border-gray-200 shadow-sm hover:border-emerald-300'
                   }`}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2 border-b border-gray-100">
+                  <div className="flex flex-wrap items-center justify-between gap-1 mb-0.5 sm:mb-2 sm:pb-1.5 sm:border-b border-gray-100">
                     <div className="flex items-center gap-2">
                       <span className="px-2 py-0.5 bg-gray-200 text-gray-700 text-xs font-bold rounded">
                         Item #{idx + 1}
@@ -356,7 +381,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
                         }}
                         className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-[11px] font-black uppercase tracking-wide text-slate-900 focus:ring-1 focus:ring-emerald-500 cursor-pointer disabled:opacity-60"
                       >
-                        {ORDER_SUPPLY_TYPES.map(sType => (
+                        {orderSupplyTypes.map(sType => (
                           <option key={sType} value={sType}>{sType}</option>
                         ))}
                         {item.supplyType === 'SKD' && <option value="SKD" disabled>SKD (existing line)</option>}
@@ -392,7 +417,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-x-1.5 gap-y-0.5 md:gap-3">
                     <div className="md:col-span-2 space-y-1">
                       <label className="text-xs text-gray-600 font-medium">Product Name / Model</label>
                       <OrderItemSuggestionInput
@@ -400,9 +425,17 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
                         value={item.productName || ''}
                         disabled={item.isRejected}
                         onChange={(value) => handleUpdateItem(idx, 'productName', value)}
+                        taxPercentage={item.taxPercentage}
+                        onTaxPercentageChange={value => handleUpdateItem(idx, 'taxPercentage', value)}
                         placeholder="Product name / model"
                         className="relative w-full"
                       />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs text-gray-600 font-medium">Tax %</label>
+                      <div aria-label={"Tax percentage for inquiry line " + (idx + 1)} className={"flex min-h-7 md:min-h-9 items-center rounded-xl border px-2 md:px-3 text-xs " + (item.isRejected ? "opacity-50" : "")}>
+                        <strong>{item.taxPercentage != null ? item.taxPercentage + "%" : "—"}</strong><span className="ml-1 text-gray-500">from suggestion</span>
+                      </div>
                     </div>
                     <div className="space-y-1">
                       <label className="text-xs text-gray-600 font-medium">Quantity</label>
@@ -440,7 +473,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
                         ))}
                       </select>
                     </div>
-                    <div className="md:col-span-3 space-y-1">
+                    <div className="col-span-2 md:col-span-3 space-y-1">
                       <label className="text-xs text-gray-600 font-medium">Specification Details (CCT, Driver, Cutout, Housing Color)</label>
                       <OrderItemSuggestionInput supplyType={item.supplyType || item.itemType || 'Finish'} value={item.variant || ''} disabled={item.isRejected} placeholder="e.g. 4000K Neutral White | Philips HPF Driver | White Body" onChange={(value) => handleUpdateItem(idx, 'variant', value)} className="relative w-full" />
                     </div>
@@ -460,25 +493,37 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
           {/* Commercial Proforma Invoice (PI) Decision Panel */}
           <div className="p-4 bg-amber-50/70 border border-amber-200 rounded-xl space-y-3">
             <div className="flex items-center justify-between">
-              <label className="flex items-center gap-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={makePi}
-                  onChange={(e) => setMakePi(e.target.checked)}
-                  className="w-4 h-4 text-emerald-600 rounded border-gray-300 focus:ring-emerald-500"
-                />
-                <div>
-                  <span className="font-bold text-gray-900 text-sm flex items-center gap-2">
-                    <FileText className="w-4 h-4 text-amber-600" />
-                    Make Commercial Proforma Invoice (PI)
-                  </span>
-                  <span className="text-xs text-gray-600 block">
-                    {makePi 
-                      ? 'Route to Accounting Hub for rate verification and PI creation before final dispatch.'
-                      : 'Unchecked: Order routes directly to the Factory production queue immediately.'}
-                  </span>
-                </div>
-              </label>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={makePi}
+                    onChange={(e) => setMakePi(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 text-emerald-600 rounded border-gray-300 focus:ring-emerald-500"
+                  />
+                  <div>
+                    <span className="font-bold text-gray-900 text-sm flex items-center gap-2">
+                      <FileText className="w-4 h-4 text-amber-600" />
+                      Make Commercial Proforma Invoice (PI)
+                    </span>
+                    <span className="text-xs text-gray-600 block">
+                      {makePi ? 'Route PI to Accounting for review.' : 'Unchecked: Order routes directly to the Factory production queue.'}
+                    </span>
+                  </div>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer text-sm font-bold text-emerald-800">
+                  <input
+                    type="checkbox"
+                    checked={generatePiHere}
+                    onChange={(event) => {
+                      setGeneratePiHere(event.target.checked);
+                      if (event.target.checked) setMakePi(true);
+                    }}
+                    className="h-4 w-4 rounded border-gray-300 text-emerald-600"
+                  />
+                  Generate here
+                </label>
+              </div>
             </div>
 
             {makePi && (
@@ -627,5 +672,23 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
         </div>
       </div>
     </div>
+    {piFlowTarget && (
+      <GenerateHerePIFlow
+        target={piFlowTarget}
+        actorName={userName}
+        onComplete={() => {
+          if (pendingConvertedOrder) {
+            onConverted(pendingConvertedOrder);
+            onClose();
+          }
+        }}
+        onDismiss={() => {
+          if (pendingConvertedOrder) onConverted(pendingConvertedOrder);
+          setPiFlowTarget(null);
+          onClose();
+        }}
+      />
+    )}
+    </>
   );
 };

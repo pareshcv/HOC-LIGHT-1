@@ -1,3 +1,4 @@
+import { parseItemTaxPercentage, type ItemTaxPercentage } from '../utils/orderItemTax';
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
@@ -8,6 +9,7 @@ import { reportBackgroundAction } from '../components/BackgroundActionNotice';
 import OrderItemSuggestionInput from '../components/common/OrderItemSuggestionInput';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
+import { useOrderSupplyTypes } from '../utils/useOrderSupplyTypes';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { Customer, EnquiryRecord, OrderRecord, EnquiryStatus } from '../types';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Legend } from 'recharts';
@@ -95,6 +97,7 @@ import { getAppNavigationSnapshotValue, isAppNavigationState, pushAppNavigationS
 import { UserAvatar } from '../components/common/UserAvatar';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
 import { OrderEditItemsEditor } from '../components/dashboard/OrderEditItemsEditor';
+import { GenerateHerePIFlow, type GenerateHerePiTarget } from '../components/dashboard/GenerateHerePIFlow';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import {
@@ -110,6 +113,7 @@ import {
   SupplyType,
   formatUniversalItemLine,
   parseUniversalItemLine,
+  parseToUniversalItem,
   isOrderCancelled,
   getAlternatingOrderCardClass
 } from '../utils/universalOrderItemUtils';
@@ -179,7 +183,7 @@ export const parseInquiryItemsFromText = (
   const items: any[] = [];
   if (!rawMsg) {
     if (fallbackModel && fallbackModel !== 'GENERAL') {
-      const parsedFallbackSupply = tryNormalizeSupplyType(fallbackModel);
+      const parsedFallbackSupply = tryNormalizeSupplyType(fallbackModel, false);
       const isCustom = Boolean(parsedFallbackSupply) || fallbackModel.toUpperCase().startsWith('CUSTOM-');
       const unitMatch = fallbackVariant?.match(/\b(\d+)\s*(Mtrs|Mtr|Meter|Meters|Kgs|Kg|Ft|Gms|Sets|Set|Kits|Kit|Boxes|Box|Rolls|Roll|Pcs|Pieces)\b/i);
       const resolvedSupply = parsedFallbackSupply || 'Finish';
@@ -324,7 +328,7 @@ export const parseInquiryItemsFromText = (
   if (items.length > 0) return items;
 
   if (fallbackModel && fallbackModel !== 'GENERAL') {
-    const parsedFallbackSupply = tryNormalizeSupplyType(fallbackModel);
+    const parsedFallbackSupply = tryNormalizeSupplyType(fallbackModel, false);
     const isCustom = Boolean(parsedFallbackSupply) || fallbackModel.toUpperCase().startsWith('CUSTOM-');
     const unitMatch = fallbackVariant?.match(/\b(\d+)\s*(Mtrs|Mtr|Meter|Meters|Kgs|Kg|Ft|Gms|Sets|Set|Kits|Kit|Boxes|Box|Rolls|Roll|Pcs|Pieces)\b/i);
     const resolvedSupply = parsedFallbackSupply || 'Finish';
@@ -376,6 +380,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   embeddedInAdmin,
   isSalesHead = false
 }) => {
+  const orderSupplyTypes = useOrderSupplyTypes();
   const { salesRepUser: authRepUser, logout } = useCustomerAuth();
   const salesRepUser = overrideSalesRep || authRepUser;
   const { openDocumentViewer } = useDocumentViewer();
@@ -545,9 +550,13 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   // Inline Item Row Editing State (Universal Single-String Editing)
   const [editingItemKey, setEditingItemKey] = useState<string | null>(null);
   const [editItemFullString, setEditItemFullString] = useState<string>('');
+  const [editInquirySupplyType, setEditInquirySupplyType] = useState('Finish');
+  const [editInquiryTax, setEditInquiryTax] = useState<ItemTaxPercentage | null>(null);
   const [editItemQuantity, setEditItemQuantity] = useState<string>('1');
   const [editItemUnit, setEditItemUnit] = useState<string>('Pcs');
   const [savingItemKey, setSavingItemKey] = useState<string | null>(null);
+  const [needChangeInquiryPi, setNeedChangeInquiryPi] = useState(false);
+  const [generateInquiryPiHere, setGenerateInquiryPiHere] = useState(false);
 
   // Customer Orders Tab Sorting & Search State (Day Wise, Process Stage, New First, Old First, Party Name)
   const [orderSortMethod, setOrderSortMethod] = useState<'day_wise' | 'stage_wise' | 'newest' | 'oldest' | 'party_name'>(() => {
@@ -568,9 +577,13 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   };
 
   const handleStartEditItem = (inqId: string, idx: number, item: any) => {
+    setNeedChangeInquiryPi(false);
+    setGenerateInquiryPiHere(false);
     setEditingItemKey(`${inqId}-${idx}`);
     const lineStr = formatUniversalItemLine(item, { includeIndex: false, includeQuantity: false });
-    setEditItemFullString(lineStr);
+    setEditItemFullString(stripSupplyTypePrefix(lineStr));
+    setEditInquirySupplyType(parseToUniversalItem(item).supplyType);
+    setEditInquiryTax(parseItemTaxPercentage(item.taxPercentage));
     const parsedQty = parseInt(String(item.quantity ?? ''), 10);
     setEditItemQuantity(Number.isFinite(parsedQty) && parsedQty >= 1 ? String(parsedQty) : '');
     setEditItemUnit(normalizeShortUnit(item.unit));
@@ -588,6 +601,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [editOrderInstructions, setEditOrderInstructions] = useState<string>('');
   const [isSavingOrderEdit, setIsSavingOrderEdit] = useState<boolean>(false);
   const [orderEditError, setOrderEditError] = useState<string>('');
+  const [needChangeInPi, setNeedChangeInPi] = useState(false);
+  const [generatePiHere, setGeneratePiHere] = useState(false);
+  const [piFlowTarget, setPiFlowTarget] = useState<GenerateHerePiTarget | null>(null);
 
   const isPendingFactoryAcceptance = (ord: OrderRecord): boolean => {
     return !ord.factoryDivision && 
@@ -617,6 +633,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     setShowPriceFields(orderItems.some((item: any) => item.quotedPrice !== undefined && item.quotedPrice !== null && item.quotedPrice !== ''));
     setEditOrderItems(orderItems);
     setEditOrderInstructions(getCleanOrderInstructions(ord) || '');
+    setNeedChangeInPi(false);
+    setGeneratePiHere(false);
     setOrderEditError('');
   };
 
@@ -647,14 +665,18 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       items: sanitizedItems,
       customerId: editCustomerId === '__current__' ? undefined : editCustomerId,
       updatedBy: salesRepUser?.name || 'Sales Rep',
-      isSalesRep: true
+      isSalesRep: true,
+      needChangeInPi: needChangeInPi || generatePiHere,
+      generatePiHere
     } : {
       items: sanitizedItems,
       customerId: editCustomerId === '__current__' ? undefined : editCustomerId,
       factoryInstructions: editOrderInstructions.trim() || undefined,
       shareInstructions: editOrderInstructions.trim() || undefined,
       notes: editOrderInstructions.trim() || undefined,
-      updatedBy: salesRepUser?.name || 'Sales Rep'
+      updatedBy: salesRepUser?.name || 'Sales Rep',
+      needChangeInPi: needChangeInPi || generatePiHere,
+      generatePiHere
     };
     setIsSavingOrderEdit(true);
     setEditingOrder(null);
@@ -665,6 +687,17 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         const data = await res.json();
         if (!res.ok || !data.success) throw new Error(data.error || 'Failed to update order.');
         reportBackgroundAction({ kind: 'success', title: 'Order updated', message: `Order #${orderToSave.masterOrderId || orderToSave.id} was saved successfully.` });
+        if (generatePiHere) {
+          setPiFlowTarget({
+            kind: 'order',
+            id: String(orderToSave.id),
+            referenceId: String(orderToSave.masterOrderId || orderToSave.id),
+            party: orderToSave.customerShopName || orderToSave.customerName || '',
+            mobile: orderToSave.customerMobile,
+            customerCity: orderToSave.customerCity || orderToSave.city || '',
+            items: sanitizedItems
+          });
+        }
         loadRepData(false);
       } catch (err: any) {
         reportBackgroundAction({ kind: 'error', title: 'Order update failed', message: err.message || 'The order could not be saved. Reopen the order and retry.' });
@@ -679,8 +712,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     setSavingItemKey(key);
     const updated = [...currentItems];
     const cleanFullStr = editItemFullString.trim();
-    const parsed = parseUniversalItemLine(cleanFullStr);
-    const supplyType = parsed?.supplyType ? normalizeSupplyType(parsed.supplyType) : normalizeSupplyType(updated[idx].supplyType || updated[idx].supply_type || updated[idx].supplyPrefix || (updated[idx].supplyMode === 'skd' ? 'SKD' : updated[idx].supplyMode === 'housing' ? 'Housing' : undefined) || updated[idx].itemType || 'Finish');
+    const supplyType = normalizeSupplyType(editInquirySupplyType);
+    const standardSupply = tryNormalizeSupplyType(supplyType, false);
+    const parsed = parseUniversalItemLine(standardSupply ? `${standardSupply} · ${cleanFullStr}` : cleanFullStr);
     const isCustom = parsed ? Boolean(parsed.isCustom) : Boolean(updated[idx].isCustom);
     const cleanModel = parsed?.modelNumber || (isCustom ? 'Custom' : (updated[idx].modelNumber || ''));
     const cleanDesc = parsed?.customName || cleanFullStr;
@@ -700,6 +734,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       productName: isCustom ? cleanDesc : (updated[idx].productName || cleanModel),
       variant: cleanFullStr,
       description: cleanDesc,
+      taxPercentage: editInquiryTax ?? undefined,
       quantity: Math.max(1, parseInt(editItemQuantity, 10) || 1),
       unit: normalizeShortUnit(editItemUnit.trim() || updated[idx].unit)
     };
@@ -708,11 +743,29 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       const res = await fetch(`/api/crm/enquiries/${inq.id}/items`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: updated })
+        body: JSON.stringify({
+          items: updated,
+          needChangeInPi: needChangeInquiryPi || generateInquiryPiHere,
+          generatePiHere: generateInquiryPiHere,
+          updatedBy: salesRepUser?.name || 'Sales Representative'
+        })
       });
       if (res.ok) {
         const data = await res.json();
-        setInquiries(prev => prev.map(e => e.id === inq.id ? { ...e, inquiryItems: updated, quantity: data.enquiry?.quantity ?? e.quantity } : e));
+        setInquiries(prev => prev.map(e => e.id === inq.id ? { ...e, inquiryItems: updated, quantity: data.enquiry?.quantity ?? e.quantity, inquiryPiRequired: data.enquiry?.inquiryPiRequired, inquiryPiStatus: data.enquiry?.inquiryPiStatus } : e));
+        if (generateInquiryPiHere) {
+          setPiFlowTarget({
+            kind: 'inquiry',
+            id: String(inq.id),
+            referenceId: String(inq.id),
+            party: inq.customerShopName || inq.customerName || '',
+            mobile: inq.customerMobile || inq.customerPhone,
+            customerCity: inq.city || '',
+            items: updated
+          });
+        }
+        setNeedChangeInquiryPi(false);
+        setGenerateInquiryPiHere(false);
         setEditingItemKey(null);
       }
     } catch (e) {
@@ -2619,7 +2672,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                     return (
                                       <div
                                         key={item.id || idx}
-                                        className={`px-2 sm:px-3 py-1.5 sm:py-2 flex items-center gap-1.5 sm:gap-2.5 transition-colors ${
+                                        className={`px-2 sm:px-3 flex flex-wrap items-center transition-colors ${isEditing ? 'py-1 gap-x-1.5 gap-y-0.5' : 'py-1.5 sm:py-2 gap-1.5 sm:gap-2.5'} ${
                                           isRejected
                                             ? 'bg-rose-50/40 text-slate-400'
                                             : isEditing
@@ -2628,89 +2681,100 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                         }`}
                                       >
                                         {isEditing ? (
-                                          /* Single Row Edit Mode */
                                           <>
-                                            {/* 1. Sr No. */}
-                                            <div className="w-6 sm:w-8 shrink-0 text-center">
-                                              <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-amber-500 text-slate-950 font-mono font-bold text-[11px] sm:text-xs inline-flex items-center justify-center shadow-2xs">
-                                                {idx + 1}
-                                              </span>
-                                            </div>
-
-                                            {/* 2. Description - Single Text Input without separate tags/dropdowns */}
-                                            <div className="flex-1 min-w-0">
-                                              <OrderItemSuggestionInput
-                                                value={editItemFullString}
-                                                autoDetectSupplyType
-                                                searchValue={stripSupplyTypePrefix(editItemFullString)}
-                                                onChange={setEditItemFullString}
-                                                onSelectSuggestion={(value, type) => {
-                                                  setEditItemFullString(`${type} ${value}`);
-                                                }}
-                                                placeholder="Finish 209 12W WH G.BK 3K"
-                                                className="relative w-full"
-                                              />
-                                            </div>
-
-                                            {/* 3. Quantity Input */}
-                                            <div className="w-16 shrink-0">
-                                              <input
-                                                type="text"
-                                                inputMode="numeric"
-                                                pattern="[0-9]*"
-                                                autoComplete="off"
-                                                placeholder="Qty"
-                                                value={editItemQuantity}
-                                                onKeyDown={blockNonIntegerQuantityKeys}
-                                                onChange={(e) => setEditItemQuantity(sanitizeIntegerQuantityInput(e.target.value))}
-                                                className="w-full text-center px-1.5 py-1 bg-white border border-amber-300 rounded text-xs font-mono font-bold text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-amber-500"
-                                              />
-                                            </div>
-
-                                            {/* 4. Unit Dropdown */}
-                                            <div className="w-[4.75rem] shrink-0">
-                                              <select
-                                                data-unit-select="true"
-                                                value={normalizeShortUnit(editItemUnit)}
-                                                onChange={(e) => setEditItemUnit(e.target.value)}
-                                                className="w-full px-2 py-1 bg-white border border-amber-300 rounded text-xs font-bold text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-amber-500 cursor-pointer"
-                                              >
-                                                {getOrderUnitOptions(editItemUnit).map(u => (
-                                                  <option key={u} value={u}>{u}</option>
-                                                ))}
+                                            <div className="flex w-full items-center gap-1.5">
+                                              <span className="shrink-0 text-center font-bold">{idx + 1}</span>
+                                              <select aria-label="Supply type" className="order-line-control min-w-0 flex-1 rounded-xl border px-2"
+                                                value={editInquirySupplyType} onChange={event => {
+                                                  setEditInquirySupplyType(event.target.value);
+                                                  setEditInquiryTax(null);
+                                                }}>
+                                                {[...new Set([...orderSupplyTypes, editInquirySupplyType])].map(type => <option key={type}>{type}</option>)}
                                               </select>
                                             </div>
+                                            <div className="flex w-full items-center gap-1.5">
+                                              <OrderItemSuggestionInput
+                                                supplyType={editInquirySupplyType}
+                                                value={editItemFullString}
+                                                onChange={setEditItemFullString}
+                                                taxPercentage={editInquiryTax}
+                                                onTaxPercentageChange={setEditInquiryTax}
+                                                placeholder="Item description / specifications"
+                                                className="relative min-w-0 flex-1"
+                                              />
+                                              <span className="shrink-0 rounded-lg border px-2 py-1">Tax {editInquiryTax == null ? '—' : editInquiryTax + '%'}</span>
+                                            </div>
+                                            <div className="flex w-full items-center gap-1.5">
+                                              {/* 3. Quantity Input */}
+                                              <div className="w-16 shrink-0">
+                                                <input
+                                                  type="text"
+                                                  inputMode="numeric"
+                                                  pattern="[0-9]*"
+                                                  autoComplete="off"
+                                                  placeholder="Qty"
+                                                  value={editItemQuantity}
+                                                  onKeyDown={blockNonIntegerQuantityKeys}
+                                                  onChange={(e) => setEditItemQuantity(sanitizeIntegerQuantityInput(e.target.value))}
+                                                  className="w-full text-center px-1.5 py-1 bg-white border border-amber-300 rounded text-xs font-mono font-bold text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-amber-500"
+                                                />
+                                              </div>
 
-                                            {/* 5. Same Row Right Buttons: Cancel, Save, Reject */}
-                                            <div className="w-20 sm:w-24 shrink-0 flex items-center justify-end gap-1">
-                                              <button
-                                                type="button"
-                                                onClick={handleCancelEditItem}
-                                                className="p-1 sm:p-1.5 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-200 cursor-pointer transition-colors"
-                                                title="Cancel Editing"
-                                              >
-                                                <X className="w-3.5 h-3.5" />
-                                              </button>
+                                              {/* 4. Unit Dropdown */}
+                                              <div className="w-[4.75rem] shrink-0">
+                                                <select
+                                                  data-unit-select="true"
+                                                  value={normalizeShortUnit(editItemUnit)}
+                                                  onChange={(e) => setEditItemUnit(e.target.value)}
+                                                  className="w-full px-2 py-1 bg-white border border-amber-300 rounded text-xs font-bold text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-amber-500 cursor-pointer"
+                                                >
+                                                  {getOrderUnitOptions(editItemUnit).map(u => (
+                                                    <option key={u} value={u}>{u}</option>
+                                                  ))}
+                                                </select>
+                                              </div>
 
-                                              <button
-                                                type="button"
-                                                onClick={() => handleSaveItemEdit(inq, idx, rawItems)}
-                                                disabled={isSaving}
-                                                className="p-1 sm:p-1.5 rounded bg-amber-500 text-slate-950 font-bold hover:bg-amber-400 cursor-pointer shadow-2xs transition-colors"
-                                                title="Save Changes"
-                                              >
-                                                {isSaving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                                              </button>
+                                              {/* 5. Same Row Right Buttons: Cancel, Save, Reject */}
+                                              <div className="ml-auto shrink-0 flex items-center justify-end gap-1">
+                                                <button
+                                                  type="button"
+                                                  onClick={handleCancelEditItem}
+                                                  className="p-1 sm:p-1.5 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-200 cursor-pointer transition-colors"
+                                                  title="Cancel Editing"
+                                                >
+                                                  <X className="w-3.5 h-3.5" />
+                                                </button>
 
-                                              <button
-                                                type="button"
-                                                onClick={() => handleToggleItemReject(inq, idx, rawItems)}
-                                                disabled={isSaving}
-                                                className="p-1 sm:p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer transition-colors"
-                                                title="Reject Item"
-                                              >
-                                                <X className="w-3.5 h-3.5" />
-                                              </button>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => handleSaveItemEdit(inq, idx, rawItems)}
+                                                  disabled={isSaving}
+                                                  className="p-1 sm:p-1.5 rounded bg-amber-500 text-slate-950 font-bold hover:bg-amber-400 cursor-pointer shadow-2xs transition-colors"
+                                                  title="Save Changes"
+                                                >
+                                                  {isSaving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                                                </button>
+
+                                                <button
+                                                  type="button"
+                                                  onClick={() => handleToggleItemReject(inq, idx, rawItems)}
+                                                  disabled={isSaving}
+                                                  className="p-1 sm:p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer transition-colors"
+                                                  title="Reject Item"
+                                                >
+                                                  <X className="w-3.5 h-3.5" />
+                                                </button>
+                                              </div>
+                                            </div>
+                                            <div className="basis-full flex flex-wrap gap-x-5 gap-y-2 border-t border-amber-200 pt-2">
+                                              <label className="flex items-center gap-2 text-[11px] font-bold text-slate-800">
+                                                <input type="checkbox" checked={needChangeInquiryPi} onChange={event => { setNeedChangeInquiryPi(event.target.checked); if (!event.target.checked) setGenerateInquiryPiHere(false); }} className="h-4 w-4 rounded border-slate-400 text-amber-600" />
+                                                Need to Change in Proforma Invoice
+                                              </label>
+                                              <label className="flex items-center gap-2 text-[11px] font-bold text-emerald-800">
+                                                <input type="checkbox" checked={generateInquiryPiHere} onChange={event => { setGenerateInquiryPiHere(event.target.checked); if (event.target.checked) setNeedChangeInquiryPi(true); }} className="h-4 w-4 rounded border-slate-400 text-emerald-600" />
+                                                Generate PI Here
+                                              </label>
                                             </div>
                                           </>
                                         ) : (
@@ -4300,7 +4364,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                   onChange={(e) => setNewItemSupplyType(normalizeSupplyType(e.target.value))}
                   className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500 font-black uppercase tracking-wide text-slate-900 cursor-pointer"
                 >
-                  {ORDER_SUPPLY_TYPES.map(st => (
+                  {orderSupplyTypes.map(st => (
                     <option key={st} value={st}>{st}</option>
                   ))}
                 </select>
@@ -4574,7 +4638,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               </div>
 
               <OrderEditItemsEditor items={editOrderItems} onItemsChange={setEditOrderItems} showPriceFields={showPriceFields} onShowPriceFieldsChange={setShowPriceFields} />
-
               {/* Instructions */}
               <div>
                 <label className="font-extrabold text-slate-900 text-xs block mb-1">
@@ -4587,6 +4650,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                   placeholder="Add specific packaging, dispatch dates, or custom remarks..."
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-slate-800 font-medium focus:bg-white focus:ring-1 focus:ring-amber-500 outline-none text-xs"
                 />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-200 pt-2 text-xs font-bold">
+                <label className="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={needChangeInPi} onChange={event => { setNeedChangeInPi(event.target.checked); if (!event.target.checked) setGeneratePiHere(false); }} className="h-4 w-4" />Need to Change in Proforma Invoice</label>
+                <label className="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={generatePiHere} onChange={event => { setGeneratePiHere(event.target.checked); if (event.target.checked) setNeedChangeInPi(true); }} className="h-4 w-4" />Generate PI Here</label>
               </div>
 
               {/* Footer */}
@@ -4635,6 +4703,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
       {/* Floating Place Custom Order Modal for Sales Representative */}
       <CustomOrderFloatingModal />
+      {piFlowTarget && (
+        <GenerateHerePIFlow
+          target={piFlowTarget}
+          actorName={salesRepUser?.name || 'Sales Representative'}
+          onComplete={() => loadRepData(false)}
+          onDismiss={() => setPiFlowTarget(null)}
+        />
+      )}
       <NotificationCenter />
       </div>
     </div>

@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import type { ItemTaxPercentage } from '../utils/orderItemTax';
+import { useOrderSupplyTypes } from '../utils/useOrderSupplyTypes';
 import { shareWhatsAppUrl } from '../utils/universalShare';
 import { Customer, SalesRepresentative, OrderItem } from '../types';
 import { buildFactoryOrderWhatsAppUrl } from '../utils/factoryOrderWhatsApp';
@@ -35,6 +37,7 @@ import {
 
 import { WhatsAppToggleCheckbox } from './common/WhatsAppToggleCheckbox';
 import OrderItemSuggestionInput from './common/OrderItemSuggestionInput';
+import { GenerateHerePIFlow, type GenerateHerePiTarget } from './dashboard/GenerateHerePIFlow';
 
 export interface DirectOrderItem {
   id: string;
@@ -42,6 +45,7 @@ export interface DirectOrderItem {
   supplyType: SupplyType;
   quantity: number | string;
   unit: string;
+  taxPercentage?: ItemTaxPercentage | null;
 }
 
 const DIRECT_ORDER_CUSTOMER_CACHE_MS = 5 * 60 * 1000;
@@ -60,6 +64,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
   salesRepUser,
   isAdmin = false
 }) => {
+  const orderSupplyTypes = useOrderSupplyTypes();
   // WhatsApp Notification Toggle State
   const [sendWhatsapp, setSendWhatsapp] = useState(true);
   const [whatsappFallbackUrl, setWhatsappFallbackUrl] = useState('');
@@ -88,6 +93,8 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
 
   // Production and Commercial Settings
   const [makePi, setMakePi] = useState(false);
+  const [generatePiHere, setGeneratePiHere] = useState(false);
+  const [piFlowTarget, setPiFlowTarget] = useState<GenerateHerePiTarget | null>(null);
   const [piInstructions, setPiInstructions] = useState('');
   const [factoryInstructions, setFactoryInstructions] = useState('');
   const [readyStockQty, setReadyStockQty] = useState<number>(0);
@@ -166,7 +173,8 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
         productName: '',
         supplyType: 'Finish',
         quantity: '',
-        unit: 'Pcs'
+        unit: 'Pcs',
+        taxPercentage: null
       }
     ]);
   };
@@ -270,6 +278,10 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
     }
 
     for (const it of validItems) {
+      if (it.taxPercentage == null || ![0, 5, 12, 18, 28].includes(Number(it.taxPercentage))) {
+        setErrorMessage(`Select the tax percentage for "${it.productName}".`);
+        return;
+      }
       if (!it.quantity || Number(it.quantity) <= 0) {
         setErrorMessage(`Please enter a valid positive quantity for "${it.productName}".`);
         return;
@@ -299,11 +311,13 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
           itemType: it.supplyType || 'Finish',
           isCustom: true,
           quantity: Number(it.quantity),
-          unit: normalizeShortUnit(it.unit)
+          unit: normalizeShortUnit(it.unit),
+          taxPercentage: it.taxPercentage
         })),
-        makePi,
-        piRequired: makePi,
-        piInstructions: makePi ? piInstructions.trim() : undefined,
+        makePi: makePi || generatePiHere,
+        piRequired: makePi || generatePiHere,
+        generatePiHere,
+        piInstructions: makePi || generatePiHere ? piInstructions.trim() : undefined,
         factoryInstructions: factoryInstructions.trim(),
         notes: factoryInstructions.trim(),
         readyStockQty: Number(readyStockQty) || 0,
@@ -327,6 +341,17 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
         setErrorMessage(data.error || 'Failed to place direct factory order.');
       } else {
         setSuccessMessage(`Order #${data.order?.id || 'Created'} successfully placed!`);
+        if (generatePiHere && data.order?.id) {
+          setPiFlowTarget({
+            kind: 'order',
+            id: String(data.order.id),
+            referenceId: String(data.order.masterOrderId || data.order.id),
+            party: data.order.customerShopName || data.order.customerName || finalShopName,
+            mobile: data.order.customerMobile || finalMobile,
+            customerCity: data.order.customerCity || data.order.city || finalCity,
+            items: data.order.items || payload.items
+          });
+        }
         const whatsappUrl = sendWhatsapp
           ? data.whatsappUrl || buildFactoryOrderWhatsAppUrl(data.order || {
               id: data.order?.id,
@@ -341,7 +366,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
         // Notify pipeline components
         window.dispatchEvent(new CustomEvent('order-created', { detail: data.order }));
         // Keep the successful order visible until the user shares or closes it.
-        if (!whatsappUrl) {
+        if (!whatsappUrl && !generatePiHere) {
           setTimeout(() => {
             onClose();
           }, 1500);
@@ -354,9 +379,10 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150">
+    <>
+      <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-1 sm:p-4 pt-14 sm:pt-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150">
       <div 
-        className="bg-white rounded-3xl shadow-2xl max-w-3xl w-full my-auto sm:my-0 overflow-hidden border border-slate-200 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col"
+        className="bg-white rounded-3xl shadow-2xl max-w-[calc(100vw-8px)] sm:max-w-3xl w-full my-auto sm:my-0 overflow-hidden border border-slate-200 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
         id="direct-factory-order-modal"
       >
@@ -607,42 +633,44 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
               <div className="col-span-2 text-center">Unit</div>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               {items.map((item, idx) => (
                 <div 
                   key={item.id} 
-                  data-theme-order-item-row className="p-2 sm:p-1.5 bg-slate-50 border border-slate-200 rounded-2xl flex flex-col sm:flex-row items-stretch sm:items-center gap-2 hover:border-blue-300 transition-colors"
+                  data-theme-order-item-row className="p-1 sm:p-1.5 bg-slate-50 border border-slate-200 rounded-2xl flex flex-col sm:flex-row items-stretch sm:items-center gap-x-1.5 gap-y-0.5 sm:gap-y-1.5 hover:border-blue-300 transition-colors"
                 >
                   {/* Row Number */}
-                  <div className="flex items-center justify-between sm:justify-center w-full sm:w-8 shrink-0">
-                    <span className="w-6 h-6 rounded-lg bg-blue-600 text-white font-mono font-black text-xs flex items-center justify-center">
+                  <div className="flex items-center gap-1.5 sm:contents">
+                    <span className="w-6 h-6 shrink-0 rounded-lg bg-blue-600 text-white font-mono font-black text-xs flex items-center justify-center">
                       {idx + 1}
                     </span>
                     {items.length > 1 && (
                       <button
                         type="button"
                         onClick={() => handleRemoveItem(idx)}
-                        className="sm:hidden text-rose-500 hover:text-rose-700 p-1 rounded-lg hover:bg-rose-50 cursor-pointer"
+                        className="order-3 sm:hidden text-rose-500 hover:text-rose-700 p-1 rounded-lg hover:bg-rose-50 cursor-pointer"
                         title="Remove row"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
                     )}
+                    {/* Product Details & Specifications */}
+                    <select
+                      value={item.supplyType || 'Finish'}
+                      onChange={(e) => handleItemChange(idx, 'supplyType', e.target.value)}
+                      aria-label={`Order line ${idx + 1} supply type`}
+                      className="order-line-control min-w-0 flex-1 sm:w-32 sm:flex-none rounded-xl border px-2 text-xs font-bold uppercase tracking-wide"
+                    >
+                      {orderSupplyTypes.map(option => (
+                        <option key={option} value={option}>{option}</option>
+                      ))}
+                    </select>
                   </div>
-
-                  {/* Product Details & Specifications */}
-                  <select
-                    value={item.supplyType || 'Finish'}
-                    onChange={(e) => handleItemChange(idx, 'supplyType', e.target.value)}
-                    aria-label={`Order line ${idx + 1} supply type`}
-                    className="order-line-control w-32 shrink-0 rounded-xl border px-2 text-xs font-bold uppercase tracking-wide"
-                  >
-                    {ORDER_SUPPLY_TYPES.map(option => (
-                      <option key={option} value={option}>{option}</option>
-                    ))}
-                  </select>
-                  <div className="flex-1 min-w-0">
-                    <OrderItemSuggestionInput supplyType={item.supplyType || 'Finish'} value={item.productName || ''} onChange={(value) => handleItemChange(idx, 'productName', value)} placeholder={`Order Line ${idx + 1}: Description / specifications...`} className="relative w-full" />
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <OrderItemSuggestionInput supplyType={item.supplyType || 'Finish'} value={item.productName || ''} onChange={(value) => handleItemChange(idx, 'productName', value)} taxPercentage={item.taxPercentage} onTaxPercentageChange={value => handleItemChange(idx, 'taxPercentage', value)} placeholder={`Order Line ${idx + 1}: Description / specifications...`} className="relative min-w-0 flex-1" />
+                    <div className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-lg border px-2 text-[11px]" aria-label={"Tax percentage for order line " + (idx + 1)}>
+                      <span className="opacity-70">Tax</span><strong>{item.taxPercentage != null ? item.taxPercentage + "%" : "—"}</strong>
+                    </div>
                   </div>
 
                   {/* Compact Controls: Quantity & Unit */}
@@ -797,17 +825,29 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
               label="Send WhatsApp Notification"
             />
 
-            <label className="flex items-start gap-2.5 p-3 bg-white rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-100 transition-colors">
-              <input
-                type="checkbox"
-                checked={makePi}
-                onChange={(e) => setMakePi(e.target.checked)}
-                className="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
-              />
-              <div>
-                <div className="font-bold text-slate-900">Require Proforma Invoice (PI) from Accounting</div>
-              </div>
-            </label>
+            <div className="flex flex-wrap gap-3 p-3 bg-white rounded-xl border border-slate-200">
+              <label className="flex items-center gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={makePi}
+                  onChange={(e) => setMakePi(e.target.checked)}
+                  className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
+                />
+                <span className="font-bold text-slate-900">Require Proforma Invoice (PI) from Accounting</span>
+              </label>
+              <label className="flex items-center gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={generatePiHere}
+                  onChange={(e) => {
+                    setGeneratePiHere(e.target.checked);
+                    if (e.target.checked) setMakePi(true);
+                  }}
+                  className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
+                />
+                <span className="font-bold text-emerald-800">Generate here</span>
+              </label>
+            </div>
 
             {makePi && (
               <div>
@@ -854,6 +894,14 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
           </div>
         </form>
       </div>
-    </div>
+      </div>
+      {piFlowTarget && (
+        <GenerateHerePIFlow
+          target={piFlowTarget}
+          actorName={salesRepUser?.name || (isAdmin ? 'Administrator' : 'Order Creator')}
+          onDismiss={() => setPiFlowTarget(null)}
+        />
+      )}
+    </>
   );
 };

@@ -1,3 +1,7 @@
+import { formatPiSplitShareMessage } from '../utils/piShareMessage';
+import { InternalProformaInvoiceGenerator } from '../components/dashboard/InternalProformaInvoiceGenerator';
+import { AccountingBankDetailsSettings } from '../components/dashboard/AccountingBankDetailsSettings';
+import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfileSettingsSection';
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { CompanyRunningOrdersTab } from '../components/dashboard/CompanyRunningOrdersTab';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
@@ -7,6 +11,7 @@ import { getInquiryPiHistory } from '../utils/inquiryPiHistory';
 import { formatInstructionByline, getInstructionAuthor, getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
 import { stockJvItems } from '../utils/stockJvUtils';
 import React, { useState, useEffect, useRef } from 'react';
+import { isAccountingStockJvPendingOrder } from '../utils/accountingStockJvQueue';
 import { isAccountingBillingPendingOrder } from '../utils/accountingBillingQueue';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { getAppNavigationSnapshotValue, isAppNavigationState, replaceAppNavigationSnapshot } from '../utils/appNavigationHistory';
@@ -138,7 +143,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const { openDocumentViewer } = useDocumentViewer();
 
   const [activeNavTab, setActiveNavTabState] = useState<string>(() => {
-    const savedTab = getAppNavigationSnapshotValue('hocDashboardTab', initialNavTab, ['company_running_orders', 'order_search', 'inquiry_pi', 'order_pi', 'inquiry_pi_revisions', 'pi_revisions', 'stock_jv', 'finished_stock_change', 'pcb_mount_pending', 'jv_history', 'finished_stock_history', 'pcb_mount_history', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'proforma_invoice', 'stock_journal', 'billing_stage', 'delivery_stage', 'mounting_pcb'] as const);
+    const savedTab = getAppNavigationSnapshotValue('hocDashboardTab', initialNavTab, ['company_running_orders', 'order_search', 'inquiry_pi', 'order_pi', 'inquiry_pi_revisions', 'pi_revisions', 'stock_jv', 'finished_stock_change', 'pcb_mount_pending', 'jv_history', 'finished_stock_history', 'pcb_mount_history', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'proforma_invoice', 'stock_journal', 'billing_stage', 'delivery_stage', 'mounting_pcb', 'bank_details', 'profile_settings'] as const);
     return savedTab === 'delivery_dispatch' || savedTab === 'delivery_stage' ? 'delivery_without_bill' : savedTab === 'proforma_invoice' ? 'inquiry_pi' : savedTab === 'stock_journal' ? 'stock_jv' : savedTab === 'billing_stage' ? 'billing' : savedTab;
   });
   const setActiveNavTab = (tab: string) => {
@@ -162,7 +167,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   useEffect(() => {
     const restoreTab = (event: PopStateEvent) => {
       if (!isAppNavigationState(event.state) || typeof event.state.hocDashboardTab !== 'string') return;
-      const allowed = ['company_running_orders', 'order_search', 'inquiry_pi', 'order_pi', 'inquiry_pi_revisions', 'pi_revisions', 'stock_jv', 'finished_stock_change', 'pcb_mount_pending', 'jv_history', 'finished_stock_history', 'pcb_mount_history', 'mounting_pcb', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'proforma_invoice', 'stock_journal', 'billing_stage', 'delivery_stage'];
+      const allowed = ['company_running_orders', 'order_search', 'inquiry_pi', 'order_pi', 'inquiry_pi_revisions', 'pi_revisions', 'stock_jv', 'finished_stock_change', 'pcb_mount_pending', 'jv_history', 'finished_stock_history', 'pcb_mount_history', 'mounting_pcb', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'proforma_invoice', 'stock_journal', 'billing_stage', 'delivery_stage', 'bank_details', 'profile_settings'];
       if (allowed.includes(event.state.hocDashboardTab)) setActiveNavTabState(event.state.hocDashboardTab === 'delivery_dispatch' ? 'delivery_without_bill' : defaultAccountingTab(event.state.hocDashboardTab));
     };
     window.addEventListener('popstate', restoreTab);
@@ -250,11 +255,14 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [inquiryPiNotes, setInquiryPiNotes] = useState<string>('');
   const [inquiryPiSubmitting, setInquiryPiSubmitting] = useState<boolean>(false);
   const [inquiryPiSuccess, setInquiryPiSuccess] = useState<string>('');
+  const [inquiryPiPaymentBreakdown, setInquiryPiPaymentBreakdown] = useState<Record<string, number | string> | null>(null);
 
   // Tab 2: Order PI Creation State
   const [selectedOrderForPi, setSelectedOrderForPi] = useState<OrderRecord | null>(null);
   const [piFileUrl, setPiFileUrl] = useState('');
   const [piFileName, setPiFileName] = useState('');
+  const [piPaymentBreakdown, setPiPaymentBreakdown] = useState<Record<string, number | string> | null>(null);
+  const [piInitialSnapshot, setPiInitialSnapshot] = useState<Record<string, any> | null>(null);
   const [accountingMessage, setAccountingMessage] = useState('');
   const [piChangeReason, setPiChangeReason] = useState('');
   const [piSubmitting, setPiSubmitting] = useState(false);
@@ -714,20 +722,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     return (o.piStatus as string) === 'PI_PENDING' || (o.piStatus as string) === 'PENDING' || !o.piStatus;
   });
 
-  const stockJvPendingOrders = allOrdersForQueues.filter(o => 
-    !isOrderCancelled(o) &&
-    o.stockJournalStatus !== 'POSTED' &&
-    o.stockJournalStatus !== 'NOT_APPLICABLE' &&
-    o.factoryDivision !== 'RAW_MATERIAL' &&
-    o.orderSource !== 'DIRECT_SKD' &&
-    (
-      o.stockJournalStatus === 'PENDING' || 
-      o.materialStatus === 'PARTIAL_ISSUED' || 
-      o.materialStatus === 'FULL_ISSUED' ||
-      o.materialStatus === 'ISSUED' ||
-      Boolean(o.materialIssuedQty)
-    )
-  );
+  const stockJvPendingOrders = allOrdersForQueues.filter(isAccountingStockJvPendingOrder);
 
   const finishedStockChangePendingOrders = allOrdersForQueues.filter(o => !isOrderCancelled(o) && o.finishedStockChangeRequest?.status === 'PENDING');
 
@@ -796,6 +791,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const navItems: NavItem[] = [
     { id: 'order_search', label: 'Universal Order Search', icon: Search },
     { id: 'proforma_invoice', label: 'Proforma Invoice', icon: FileText, badge: proformaPendingCount || undefined },
+    { id: 'bank_details', label: 'Bank Details & QR', icon: Building2 },
     { id: 'stock_journal', label: 'Stock Journal', icon: Boxes, badge: stockJournalPendingCount || undefined },
     { id: 'billing_stage', label: 'Billing', icon: DollarSign, badge: accountingOrderCounts.billingPending || undefined },
     { id: 'delivery_stage', label: 'Delivery & Dispatch', icon: Truck, badge: accountingOrderCounts.dispatch || undefined },
@@ -869,6 +865,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           fileUrl: inquiryPiFile,
           fileName: inquiryPiFileName || 'Estimate_PI.pdf',
           notes: inquiryPiNotes,
+          paymentBreakdown: inquiryPiPaymentBreakdown || undefined,
           accountantName: memberUser?.name || 'Mehul Mehta (Accounts Manager)'
         })
       });
@@ -880,6 +877,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           setInquiryPiFile('');
           setInquiryPiFileName('');
           setInquiryPiNotes('');
+          setInquiryPiPaymentBreakdown(null);
+          setPiInitialSnapshot(null);
           setInquiryPiSuccess('');
           loadData();
         }, 1200);
@@ -1063,7 +1062,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           piFileUrl: piFileUrl.trim(),
           accountingMessage: accountingMessage.trim(),
           changeReason: piChangeReason.trim() || undefined,
-          createdBy: memberUser?.name || 'Mehul Mehta (Accounts Manager)'
+          createdBy: memberUser?.name || 'Mehul Mehta (Accounts Manager)',
+          paymentBreakdown: piPaymentBreakdown || undefined
         })
       });
 
@@ -1135,14 +1135,21 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     if (!res.ok || !data.success) {
         setBillingErrorMessage(data.error || 'Failed to record invoice.');
       } else {
-        setBillingSuccessMessage(`Invoice #${invoiceNumber} recorded! Order cleared for dispatch release.`);
+        setBillingSuccessMessage(data.billingReconciliationProgress?.pending
+          ? `Split invoice #${invoiceNumber} saved. Cumulative billed quantity: ${data.billingReconciliationProgress.billedQuantity}/${data.billingReconciliationProgress.totalQuantity}. PI comparison will run after the final delivery.`
+          : data.billingReconciliation && !data.billingReconciliation.matched
+            ? `Invoice #${invoiceNumber} recorded. PI mismatch: expected ₹${Number(data.billingReconciliation.expectedPiAmount).toFixed(2)}, cumulative billed ₹${Number(data.billingReconciliation.finalInvoiceAmount).toFixed(2)}.`
+            : `Invoice #${invoiceNumber} recorded! Order cleared for dispatch release.`);
         // Optimistically update order in state
         setOrders(prev => prev.map(o => o.id === selectedOrderForBilling.id ? {
           ...o,
-          billingStatus: 'BILLING_COMPLETED',
-          invoiceNumber: invoiceNumber.trim(),
-          invoiceAmount: numAmt,
-          invoicePdfUrl: invoicePdfUrl.trim() || undefined
+          billingStatus: data.billingStatus || 'BILLING_COMPLETED',
+          invoiceNumber: data.invoiceNumber || invoiceNumber.trim(),
+          invoiceAmount: Number(data.invoiceAmount ?? numAmt),
+          invoicePdfUrl: invoicePdfUrl.trim() || undefined,
+          deliveryParts: data.deliveryParts || o.deliveryParts,
+          billingReconciliationProgress: data.billingReconciliationProgress || o.billingReconciliationProgress,
+          billingReconciliation: data.billingReconciliation || o.billingReconciliation
         } : o));
 
         setTimeout(() => {
@@ -1264,7 +1271,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       syncing={syncing}
       embeddedInAdmin={embeddedInAdmin}
       onScanClick={() => setIsScannerOpen(true)}
-      profileCardClickable={false}
+      profileCardClickable={true}
     >
       {incomingBanner && (
         <div className="mb-4 bg-emerald-600 text-white font-bold px-4 py-3 rounded-xl shadow-lg flex items-center justify-between animate-bounce">
@@ -1285,6 +1292,21 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         <AccountingCustomerManagementPage />
       ) : activeNavTab === 'mounting_pcb' ? (
         <MountingPcbTab />
+      ) : activeNavTab === 'bank_details' ? (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+            <h2 className="text-base font-bold text-slate-900">Bank Details &amp; QR Settings</h2>
+            <p className="mt-1 text-xs text-slate-600">These saved details are included in generated PI documents only when payment is 100% by bank.</p>
+          </div>
+          <AccountingBankDetailsSettings />
+        </div>
+      ) : activeNavTab === 'profile_settings' ? (
+        <div className="space-y-4">
+          <button type="button" onClick={() => setActiveNavTab('inquiry_pi')} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700">
+            Back to Accounting Dashboard
+          </button>
+          <StaffProfileSettingsSection roleName="Accounting" />
+        </div>
       ) : (
       <div className="space-y-3 sm:space-y-6">
         {/* Main Action Card with Horizontal Pipeline Tabs */}
@@ -1566,6 +1588,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             <button
                               onClick={() => {
                                 setSelectedOrderForPi(order);
+                                setPiPaymentBreakdown(null);
                                 setPiFileUrl('');
                                 setPiFileName('');
                                 setAccountingMessage(order.piInstructions || '');
@@ -1890,6 +1913,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                               <button
                                 type="button"
                                 onClick={() => {
+                                  setPiInitialSnapshot(null);
+                                  setInquiryPiPaymentBreakdown(null);
                                   setSelectedInquiryForPi(inq);
                                   setInquiryPiFile('');
                                   setInquiryPiFileName('');
@@ -1965,7 +1990,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                 <button
                                   type="button"
                                   onClick={() => {
+                                    setPiInitialSnapshot(null);
                                     setSelectedOrderForPi(order);
+                                setPiPaymentBreakdown(null);
                                     setPiFileUrl('');
                                     setPiFileName('');
                                     setAccountingMessage(order.piInstructions || '');
@@ -2358,8 +2385,8 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
           MODAL 1: Upload Inquiry Estimate PI
           ======================================================== */}
       {selectedInquiryForPi && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-12 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
-          <div data-theme-surface-level="2" className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[calc(100dvh-3.5rem)] sm:max-h-[92vh] flex flex-col">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-1 sm:p-4 pt-12 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
+          <div data-theme-surface-level="2" className="bg-white w-full max-w-[calc(100vw-8px)] sm:max-w-3xl rounded-xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[calc(100dvh-3.5rem)] sm:max-h-[92vh] flex flex-col">
             <div data-theme-navigation className="p-4 flex items-center justify-between border-b shrink-0">
               <div className="flex items-center gap-2 min-w-0">
                 <FileText className="w-5 h-5 text-amber-400 shrink-0" />
@@ -2377,7 +2404,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
               </button>
             </div>
 
-            <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
+            <div className="p-1.5 sm:p-5 space-y-2 sm:space-y-4 overflow-y-auto flex-1">
               {/* Production Line Aligned Master Order Item Matrix View */}
               <ProformaInvoiceMatrixView
                 title="Estimate Proforma Invoice (PI)"
@@ -2412,6 +2439,17 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   </div>
                 )}
 
+                <InternalProformaInvoiceGenerator
+                  key={`${selectedInquiryForPi.id}-${piInitialSnapshot?.revisionSourceId || 'new'}`}
+                  referenceId={String(selectedInquiryForPi.id)}
+                  initialSnapshot={piInitialSnapshot}
+                  party={selectedInquiryForPi.customerShopName || selectedInquiryForPi.companyName || selectedInquiryForPi.customerName || ''}
+                  mobile={selectedInquiryForPi.customerMobile || selectedInquiryForPi.customerPhone}
+                  customerState={String((selectedInquiryForPi as any).customerState || (selectedInquiryForPi as any).state || (selectedInquiryForPi as any).address || '')}
+                  customerCity={String((selectedInquiryForPi as any).city || '')}
+                  items={selectedInquiryForPi.inquiryItems || []}
+                  onGenerated={(image, filename, breakdown) => { setInquiryPiFile(image); setInquiryPiFileName(filename); setInquiryPiPaymentBreakdown(breakdown || null); }}
+                />
                 <RichWhatsAppPasteBox
                   label="Upload Estimate PI Document (PDF / Scan / Excel Paste)"
                   required={true}
@@ -2421,6 +2459,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   onFileSelect={(url, name) => {
                     setInquiryPiFile(url);
                     setInquiryPiFileName(name);
+                    setInquiryPiPaymentBreakdown(null);
                   }}
                   placeholderText="Paste copied Excel table (Ctrl+V), paste screenshot image, drop file, or choose file..."
                 />
@@ -2509,6 +2548,17 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   </div>
                 )}
 
+                <InternalProformaInvoiceGenerator
+                  key={`${selectedOrderForPi.id}-${piInitialSnapshot?.revisionSourceId || 'new'}`}
+                  referenceId={selectedOrderForPi.masterOrderId || selectedOrderForPi.id}
+                  initialSnapshot={piInitialSnapshot}
+                  party={selectedOrderForPi.customerShopName || selectedOrderForPi.shopName || selectedOrderForPi.customerName || ''}
+                  mobile={selectedOrderForPi.customerMobile}
+                  customerState={String((selectedOrderForPi as any).customerState || (selectedOrderForPi as any).state || (selectedOrderForPi as any).customerAddress || '')}
+                  customerCity={String(selectedOrderForPi.customerCity || selectedOrderForPi.city || '')}
+                  items={selectedOrderForPi.items || []}
+                  onGenerated={(image, filename, breakdown) => { setPiFileUrl(image); setPiFileName(filename); setPiPaymentBreakdown(breakdown || null); }}
+                />
                 <RichWhatsAppPasteBox
                   label="Upload Order Proforma Invoice (PDF / Scan / Excel Paste)"
                   required={true}
@@ -2518,6 +2568,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   onFileSelect={(url, name) => {
                     setPiFileUrl(url);
                     setPiFileName(name);
+                    setPiPaymentBreakdown(null);
                   }}
                   placeholderText="Paste copied Excel table (Ctrl+V), paste screenshot image, drop file, or choose file..."
                 />
@@ -3227,6 +3278,19 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   </div>
 
                   <p className="text-xs text-slate-700"><strong>Terms:</strong> {rev.accountingMessage || ''}</p>
+                  {rev.snapshot && (
+                    <button type="button" onClick={() => {
+                      setPiInitialSnapshot({ ...rev.snapshot, revisionSourceId: rev.id });
+                      setSelectedOrderForPi(viewingRevisionOrder);
+                      setPiChangeReason(`Revision based on #${rev.revisionNumber}`);
+                      setPiPaymentBreakdown(null);
+                      setPiFileUrl('');
+                      setPiFileName('');
+                      setViewingRevisionOrder(null);
+                    }} className="text-xs font-bold text-indigo-700 hover:text-indigo-900 underline">
+                      Edit as new revision
+                    </button>
+                  )}
                   {rev.changeReason && (
                     <p className="text-xs text-slate-500"><strong>Revision Reason:</strong> {rev.changeReason}</p>
                   )}
@@ -3237,9 +3301,10 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                         type="button"
                         onClick={() => openDocumentViewer({
                           url: rev.piFileUrl,
-                          title: `Proforma Invoice Rev #${rev.revisionNumber} - Order #${viewingRevisionOrder.masterOrderId || viewingRevisionOrder.id}`,
-                          subtitle: rev.changeReason || `Issued by ${rev.createdBy}`,
+                          title: `Proforma Invoice Revision #${rev.revisionNumber}`,
+                          subtitle: [rev.changeReason, `Order #${viewingRevisionOrder.masterOrderId || viewingRevisionOrder.id}`, `Issued by ${rev.createdBy}`].filter(Boolean).join(' · '),
                           customerName: viewingRevisionOrder.customerShopName || viewingRevisionOrder.customerName,
+                          shareMessage: formatPiSplitShareMessage(rev.paymentBreakdown),
                           documentType: 'PI'
                         })}
                         className="text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1 cursor-pointer transition-colors text-xs"
@@ -3259,6 +3324,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                     const ord = viewingRevisionOrder;
                     setViewingRevisionOrder(null);
                     setSelectedOrderForPi(ord);
+                    setPiPaymentBreakdown(null);
                     setPiFileUrl('');
                     setPiFileName('');
                     setAccountingMessage(ord.piInstructions || '');
@@ -3845,6 +3911,19 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   <p className="text-xs text-slate-700"><strong>Status:</strong> {revision.status.replace(/_/g, ' ')}</p>
                   {revision.notes && <p className="text-xs text-slate-700"><strong>Terms:</strong> {revision.notes}</p>}
                   {revision.rejectionReason && <p className="text-xs text-rose-700"><strong>Revision note:</strong> {revision.rejectionReason}</p>}
+                  {revision.snapshot && (
+                    <button type="button" onClick={() => {
+                      setPiInitialSnapshot({ ...revision.snapshot, revisionSourceId: revision.id });
+                      setInquiryPiPaymentBreakdown(null);
+                      setSelectedInquiryForPi(viewingInquiryRevision);
+                      setInquiryPiFile('');
+                      setInquiryPiFileName('');
+                      setInquiryPiNotes(revision.notes || '');
+                      setViewingInquiryRevision(null);
+                    }} className="text-xs font-bold text-indigo-700 hover:text-indigo-900 underline">
+                      Edit as new revision
+                    </button>
+                  )}
                   <div className="flex items-center justify-between gap-2 pt-1 text-[11px] text-slate-500">
                     <span>Issued by: {revision.issuedBy || 'Accounting'}</span>
                     {revision.fileUrl && (
@@ -3852,9 +3931,11 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                         type="button"
                         onClick={() => openDocumentViewer({
                           url: revision.fileUrl,
-                          title: `Inquiry PI Revision #${index + 1} - ${viewingInquiryRevision.customerShopName || viewingInquiryRevision.customerName || 'B2B Client'}`,
+                          title: `Inquiry PI Revision #${index + 1}`,
                           subtitle: `Inquiry #${viewingInquiryRevision.id} · Issued: ${revision.issuedAt}`,
                           customerName: viewingInquiryRevision.customerShopName || viewingInquiryRevision.customerName,
+                          fileName: revision.fileName,
+                          shareMessage: formatPiSplitShareMessage(revision.paymentBreakdown),
                           documentType: 'PI'
                         })}
                         className="text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1 cursor-pointer transition-colors text-xs"

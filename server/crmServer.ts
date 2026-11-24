@@ -6,6 +6,7 @@ import { auditDateTime, auditDepartment } from '../src/utils/orderAuditUtils';
 import { getYearMonth, isItemInSelectedMonth } from '../src/utils/pipelineDateUtils';
 import { getOrderPartyDisplayName } from '../src/utils/orderNotificationUtils';
 import { isAccountingBillingPendingOrder } from '../src/utils/accountingBillingQueue';
+import { calculateSplitBillingProgress, compareFinalInvoiceToPi } from '../src/utils/billingReconciliation';
 import { hasDuplicateInquiryRecord } from '../src/utils/inquiryDuplicateUtils';
 import { deleteFromR2ByKey, isR2Url } from './r2Storage';
 import { resolveHostingerPersistentUploadsDir } from './uploadStorageUtils';
@@ -64,6 +65,12 @@ import {
   saveOrderItemSuggestions,
   listOrderItemSuggestions,
   replaceOrderItemSuggestions,
+  listOrderItemSuggestionColumns,
+  replaceOrderItemSuggestionColumns,
+  listOrderItemSuggestionCategories,
+  addOrderItemSuggestionCategory,
+  deleteOrderItemSuggestionCategory,
+  resolveOrderItemSuggestionType,
   clearAllOrderItemSuggestions,
   logAdminAuditAction,
   loadOrderListWindow,
@@ -130,6 +137,17 @@ export interface ExtendedDatabase {
   products: any[];
   categories: any[];
   settings: any;
+  accountingBankDetails?: {
+    accountHolder: string;
+    bankName: string;
+    accountNumber: string;
+    ifsc: string;
+    bankAddress: string;
+    branch: string;
+    qrCodeUrl: string;
+    updatedAt?: string;
+    updatedBy?: string;
+  };
   enquiries: EnquiryRecord[];
   admin: {
     email: string;
@@ -1948,6 +1966,8 @@ export function createCrmRouter(
   // write is allowed, otherwise defaults can replace the persisted snapshot.
 
   const router = Router();
+
+
 function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title: string, description: string, actorName?: string, actorRole?: string, metadata?: Record<string, unknown>, timestamp = new Date().toISOString()) {
   if (!Array.isArray(enquiry.timelineEvents)) enquiry.timelineEvents = [];
   enquiry.timelineEvents.push({
@@ -1988,6 +2008,42 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     (req as any).user = { ...(req as any).user, name: identity.actorName };
     return orderAuditContext.run(identity, next);
   });
+  router.get('/accounting/bank-details', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    return res.json({ bankDetails: db.accountingBankDetails || null });
+  });
+
+  router.put('/accounting/bank-details', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const input = req.body?.bankDetails || {};
+    const fields = ['accountHolder', 'bankName', 'accountNumber', 'ifsc', 'bankAddress', 'branch', 'qrCodeUrl'] as const;
+    const bankDetails: any = {};
+    for (const field of fields) {
+      const value = String(input[field] ?? '').trim();
+      if (value.length > 500) {
+        return res.status(400).json({ error: `${field} must be 500 characters or fewer.` });
+      }
+      bankDetails[field] = value;
+    }
+
+    if (!bankDetails.accountHolder || !bankDetails.bankName || !bankDetails.accountNumber || !bankDetails.ifsc || !bankDetails.branch || !bankDetails.bankAddress || !bankDetails.qrCodeUrl) {
+      return res.status(400).json({ error: 'Complete all bank fields and upload the bank QR code before saving.' });
+    }
+    if (bankDetails.qrCodeUrl && !((bankDetails.qrCodeUrl.startsWith('/') && !bankDetails.qrCodeUrl.startsWith('//')) || /^https:\/\//i.test(bankDetails.qrCodeUrl))) {
+      return res.status(400).json({ error: 'QR code must be an uploaded same-site or HTTPS image.' });
+    }
+
+    const user = (req as any).user || {};
+    db.accountingBankDetails = {
+      ...bankDetails,
+      updatedAt: new Date().toISOString(),
+      updatedBy: String(user.name || user.userId || 'Accounting').slice(0, 120),
+    };
+    saveDatabase(db);
+    return res.json({ success: true, bankDetails: db.accountingBankDetails });
+  });
+
+
   const vapidPublicKey = process.env.VAPID_PUBLIC_KEY || 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYPE5NjhYo';
   const vapidPrivateKey = process.env.VAPID_PRIVATE_KEY || 'A2m9s873h4b983hbf9837fb938f7b9837fb9387fb93';
   try {
@@ -2341,9 +2397,41 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     'STORE_KEEPER_WAREHOUSE', 'PRODUCTION_TEAM', 'ACCOUNTING', 'customer'
   ];
 
+  router.get('/crm/admin/order-item-suggestion-columns', requireRoles('MAIN_ADMIN', 'ADMIN'), async (_req: Request, res: Response) => {
+    try { return res.json({ columns: await listOrderItemSuggestionColumns() }); }
+    catch (error: any) { console.error('[Admin suggestion columns] Load failed:', error?.message || error); return res.status(503).json({ error: 'Suggestion columns are temporarily unavailable.' }); }
+  });
+
+  router.put('/crm/admin/order-item-suggestion-columns', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+    try {
+      const columns = await replaceOrderItemSuggestionColumns(Array.isArray(req.body?.columns) ? req.body.columns : []);
+      return res.json({ success: true, columns });
+    } catch (error: any) {
+      const message = String(error?.message || '');
+      if (/custom columns|needs a name|valid/i.test(message)) return res.status(400).json({ error: message });
+      console.error('[Admin suggestion columns] Save failed:', error?.message || error);
+      return res.status(503).json({ error: 'Suggestion columns could not be saved.' });
+    }
+  });
+
+  router.get('/crm/admin/order-item-suggestion-types', requireRoles('MAIN_ADMIN', 'ADMIN'), async (_req: Request, res: Response) => {
+    try { return res.json({ supplyTypes: await listOrderItemSuggestionCategories() }); }
+    catch (error: any) { return res.status(500).json({ error: error?.message || 'Could not load supply types.' }); }
+  });
+
+  router.post('/crm/admin/order-item-suggestion-types', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+    try { return res.json({ supplyTypes: await addOrderItemSuggestionCategory(req.body?.supplyType) }); }
+    catch (error: any) { return res.status(400).json({ error: error?.message || 'Could not add supply type.' }); }
+  });
+
+  router.delete('/crm/admin/order-item-suggestion-types', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+    try { return res.json({ supplyTypes: await deleteOrderItemSuggestionCategory(req.body?.supplyType) }); }
+    catch (error: any) { return res.status(400).json({ error: error?.message || 'Could not delete supply type.' }); }
+  });
+
   router.get('/crm/admin/order-item-suggestions', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
-    const supplyType = normalizeOrderSuggestionType(req.query.supplyType);
-    if (!supplyType || !isEditableOrderSuggestionCategory(supplyType)) {
+    const supplyType = await resolveOrderItemSuggestionType(req.query.supplyType);
+    if (!supplyType || supplyType === 'SKD') {
       return res.status(400).json({ error: `Choose a valid supply type (${ORDER_SUGGESTION_CATEGORIES.join(', ')}).` });
     }
     try {
@@ -2356,8 +2444,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
   });
 
   router.put('/crm/admin/order-item-suggestions', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
-    const supplyType = normalizeOrderSuggestionType(req.body?.supplyType);
-    if (!supplyType || !isEditableOrderSuggestionCategory(supplyType)) {
+    const supplyType = await resolveOrderItemSuggestionType(req.body?.supplyType);
+    if (!supplyType || supplyType === 'SKD') {
       return res.status(400).json({ error: `Choose a valid supply type (${ORDER_SUGGESTION_CATEGORIES.join(', ')}).` });
     }
     if (!Array.isArray(req.body?.items) || req.body.items.length > 10000) {
@@ -2366,7 +2454,10 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     const user = (req as any).user || {};
     const items = req.body.items.map((item: any) => ({
       id: item?.id === undefined || item?.id === null || String(item.id).trim() === '' ? undefined : String(item.id).trim(),
-      value: String(item?.value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ')
+      value: String(item?.value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' '),
+      taxPercentage: item?.taxPercentage,
+      parentHousingId: item?.parentHousingId,
+      customFields: item?.customFields
     }));
     try {
       const result = await replaceOrderItemSuggestions(
@@ -2410,9 +2501,14 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     }
   });
 
+  router.get('/crm/order-item-suggestion-types', requireRoles(...suggestionRoles), async (_req: Request, res: Response) => {
+    try { return res.json({ supplyTypes: await listOrderItemSuggestionCategories() }); }
+    catch (error: any) { return res.status(500).json({ error: error?.message || 'Could not load supply types.' }); }
+  });
+
   // Shared, supply-type-specific autocomplete for custom order line descriptions.
   router.get('/crm/order-item-suggestions', requireRoles(...suggestionRoles), async (req: Request, res: Response) => {
-    const supplyType = normalizeOrderSuggestionType(req.query.supplyType);
+    const supplyType = await resolveOrderItemSuggestionType(req.query.supplyType);
     const query = String(req.query.q || '').trim();
     if (!supplyType) return res.status(400).json({ error: 'Choose a valid supply type.' });
     if (query.length < 2) return res.json({ suggestions: [] });
@@ -2428,15 +2524,16 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
   router.post('/crm/order-item-suggestions', requireRoles(...suggestionRoles), async (req: Request, res: Response) => {
     const rawEntries = Array.isArray(req.body?.items)
       ? req.body.items.slice(0, 50)
-      : [{ supplyType: req.body?.supplyType, value: req.body?.value }];
-    const items = rawEntries.map((item: any) => ({
-      supplyType: normalizeOrderSuggestionType(item?.supplyType),
-      value: String(item?.value ?? '').trim()
-    }));
-    if (items.some((item: any) => !item.supplyType || item.value.length > 255)) {
+      : [{ supplyType: req.body?.supplyType, value: req.body?.value, taxPercentage: req.body?.taxPercentage }];
+    const source = req.body?.source === 'order' ? 'order' : 'manual';
+    const items = await Promise.all(rawEntries.map(async (item: any) => ({
+      supplyType: await resolveOrderItemSuggestionType(item?.supplyType),
+      value: String(item?.value ?? '').trim(),
+      taxPercentage: item?.taxPercentage
+    })));
+    if (items.some((item: any) => !item.supplyType || item.value.length > 255 || (source === 'manual' && ![0, 5, 12, 18, 28].includes(Number(item.taxPercentage))))) {
       return res.status(400).json({ error: 'Each suggestion needs a valid supply type and must be 255 characters or fewer.' });
     }
-    const source = req.body?.source === 'order' ? 'order' : 'manual';
     const user = (req as any).user || {};
     try {
       const result = await saveOrderItemSuggestions(items, source, String(user.name || user.identifier || user.userId || ''));
@@ -5469,7 +5566,7 @@ identifier, password } = req.body;
   router.put('/crm/enquiries/:id/items', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { items, newItem, orderInstructions, shareInstructions } = req.body;
+    const { items, newItem, orderInstructions, shareInstructions, needChangeInPi, generatePiHere, updatedBy } = req.body;
 
     const enquiry = (db.enquiries || []).find(e => e.id === id);
     if (!enquiry) {
@@ -5513,7 +5610,33 @@ identifier, password } = req.body;
       enquiry.shareInstructions = shareInstructions ? String(shareInstructions).trim() : undefined;
     }
 
-    logAudit(db, 'Sales Representative', 'sales_rep', 'ADMIN_ACTION', `Updated item rows and rejection statuses on inquiry ${id}`, getClientIp(req));
+    if (needChangeInPi || generatePiHere) {
+      enquiry.inquiryPiRequired = true;
+      if (needChangeInPi && !generatePiHere) {
+        enquiry.inquiryPiStatus = 'PENDING';
+        appendInquiryTimelineEvent(
+          enquiry,
+          'INQUIRY_PI_REVISION_REQUESTED',
+          'Estimate PI change requested',
+          `A Proforma Invoice revision was requested after inquiry edits by ${updatedBy || 'Sales Representative'}.`,
+          updatedBy || 'Sales Representative',
+          String((req as any).user?.role || 'SALES_REPRESENTATIVE').toUpperCase()
+        );
+        if (!db.notifications) db.notifications = [];
+        db.notifications.unshift({
+          id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          recipientRole: 'ACCOUNTING',
+          title: 'Inquiry PI Change Requested',
+          message: `Inquiry #${id} was edited. Please create a revised Estimate PI.`,
+          type: 'pi',
+          enquiryId: id,
+          read: false,
+          createdAt: new Date().toISOString()
+        });
+      }
+    }
+
+    logAudit(db, updatedBy || 'Sales Representative', String((req as any).user?.role || 'SALES_REPRESENTATIVE').toLowerCase(), 'ADMIN_ACTION', `Updated item rows and rejection statuses on inquiry ${id}`, getClientIp(req));
     saveDatabase(db);
     return res.json({ success: true, enquiry });
   });
@@ -5546,26 +5669,65 @@ identifier, password } = req.body;
   const handleAttachInquiryPi = (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { fileUrl, fileName, notes, accountantName = 'Accountant' } = req.body;
+    const { fileUrl, fileName, notes, paymentBreakdown, accountantName = 'Accountant' } = req.body;
+    const actor = (req as any).user || {};
+    const actorRole = String(actor.role || '').toUpperCase();
+    const generateHere = req.body.generateHere === true;
 
     const enquiry = (db.enquiries || []).find(e => e.id === id);
     if (!enquiry) {
       return res.status(404).json({ error: 'Inquiry not found.' });
     }
+    const directGenerateRoles = ['SALES_REPRESENTATIVE', 'SALES_HEAD', 'ADMIN', 'MAIN_ADMIN'];
+    if (generateHere && !directGenerateRoles.includes(actorRole)) {
+      return res.status(403).json({ error: 'Generate here is available to Sales Representative, Sales Head, or Admin.' });
+    }
+    if (generateHere && actorRole === 'SALES_REPRESENTATIVE' &&
+        String(actor.id || actor.userId || actor.memberId || '') !== String(enquiry.salesRepId || '')) {
+      return res.status(403).json({ error: 'This inquiry is assigned to a different Sales Representative.' });
+    }
 
     enquiry.inquiryPiRequired = true;
-    enquiry.inquiryPiStatus = 'GENERATED';
+    enquiry.inquiryPiStatus = generateHere ? 'VERIFIED' : 'GENERATED';
     const issuedAt = new Date().toISOString();
     const history = getInquiryPiHistory(enquiry);
-    const revision: any = { id: `inquiry-pi-${enquiry.id}-${Date.now()}`, fileUrl: fileUrl || '', fileName: fileName || 'Proforma_Invoice_Estimate.pdf', notes: notes || '', issuedAt, issuedBy: accountantName, status: 'GENERATED' };
+    let snapshot: Record<string, any> | undefined;
+    let cleanBreakdown: Record<string, any> | undefined;
+    if (paymentBreakdown && typeof paymentBreakdown === 'object') {
+      cleanBreakdown = Object.fromEntries(['paymentMode', 'bankPercent', 'bankAmount', 'cashAmount', 'totalAmount', 'billingComparableTotal', 'transportationAmount', 'bankRoundOff', 'cashRoundOff']
+        .filter(key => paymentBreakdown[key] !== undefined && Number.isFinite(Number(paymentBreakdown[key])))
+        .map(key => [key, Number(paymentBreakdown[key])]));
+      if (typeof paymentBreakdown.paymentMode === 'string') cleanBreakdown.paymentMode = paymentBreakdown.paymentMode;
+      if (typeof paymentBreakdown.generatorSnapshot === 'string' && paymentBreakdown.generatorSnapshot.length <= 100000) {
+        try {
+          const parsed = JSON.parse(paymentBreakdown.generatorSnapshot);
+          if (parsed && typeof parsed === 'object' && Array.isArray(parsed.lines)) snapshot = parsed;
+        } catch { /* Ignore malformed optional snapshot data. */ }
+      }
+    }
+    const revision: any = {
+      id: `inquiry-pi-${enquiry.id}-${Date.now()}`, previousRevisionId: history.length ? history[history.length - 1].id : undefined,
+      createdById: String(actor.id || actor.userId || actor.memberId || ''),
+      createdByRole: String(actor.role || 'ACCOUNTING'),
+      snapshot, paymentBreakdown: cleanBreakdown,
+      fileUrl: fileUrl || '', fileName: fileName || 'Proforma_Invoice_Estimate.pdf',
+      notes: notes || '', issuedAt, issuedBy: actor.name || accountantName,
+      status: generateHere ? 'VERIFIED' : 'GENERATED',
+      ...(generateHere ? { verifiedAt: issuedAt, verifiedBy: actor.name || accountantName, isCurrentApproved: true } : {})
+    };
     history.push(revision);
     enquiry.inquiryPiHistory = history;
-    appendInquiryTimelineEvent(enquiry, 'INQUIRY_PI_GENERATED', 'Inquiry Estimate PI issued', `Estimate PI ${revision.fileName} uploaded by ${accountantName}.`, accountantName, 'ACCOUNTING', { inquiryPiId: revision.id, fileUrl: revision.fileUrl });
+    appendInquiryTimelineEvent(enquiry, 'INQUIRY_PI_GENERATED', 'Inquiry Estimate PI issued', `Estimate PI ${revision.fileName} generated by ${actor.name || accountantName}.`, actor.name || accountantName, generateHere ? actorRole : 'ACCOUNTING', { inquiryPiId: revision.id, fileUrl: revision.fileUrl });
+    if (generateHere) {
+      appendInquiryTimelineEvent(enquiry, 'INQUIRY_PI_VERIFIED', 'Inquiry Estimate PI approved', `Estimate PI approved by ${actor.name || accountantName} during generation.`, actor.name || accountantName, actorRole, { inquiryPiId: revision.id });
+      enquiry.inquiryPiVerifiedAt = issuedAt;
+      enquiry.inquiryPiVerifiedBy = actor.name || accountantName;
+    }
     enquiry.inquiryPiFileUrl = fileUrl || enquiry.inquiryPiFileUrl;
     enquiry.inquiryPiFileName = fileName || 'Proforma_Invoice_Estimate.pdf';
     enquiry.inquiryPiDate = getIndianDateTime().dateStr;
     enquiry.inquiryPiNotes = notes || enquiry.inquiryPiNotes;
-    appendWorkflowInstruction(enquiry, notes, 'INQUIRY_PI', 'Inquiry PI instructions / terms', accountantName, 'ACCOUNTING', 'ENQUIRY', enquiry.id);
+    appendWorkflowInstruction(enquiry, notes, 'INQUIRY_PI', 'Inquiry PI instructions / terms', actor.name || accountantName, generateHere ? actorRole : 'ACCOUNTING', 'ENQUIRY', enquiry.id);
 
     // Notify assigned sales representative with WhatsApp sharing option
     if (enquiry.salesRepId) {
@@ -5581,8 +5743,10 @@ identifier, password } = req.body;
         id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
         recipientId: enquiry.salesRepId,
         recipientRole: 'SALES_REPRESENTATIVE',
-        title: `Estimate PI Ready for Inquiry #${enquiry.id}`,
-        message: `Accounting generated Estimate PI for ${clientName}. File: ${fileName || 'PI.pdf'}. Ready to share on WhatsApp!`,
+        title: generateHere ? `Approved Estimate PI Ready for Inquiry #${enquiry.id}` : `Estimate PI Ready for Inquiry #${enquiry.id}`,
+        message: generateHere
+          ? `${actor.name || accountantName} generated and approved Estimate PI for ${clientName}. File: ${fileName || 'PI.pdf'}. Ready to share on WhatsApp!`
+          : `Accounting generated Estimate PI for ${clientName}. File: ${fileName || 'PI.pdf'}. Ready to share on WhatsApp!`,
         type: 'pi',
         enquiryId: enquiry.id,
         whatsappUrl,
@@ -5593,9 +5757,9 @@ identifier, password } = req.body;
 
     logAudit(
       db,
-      accountantName,
-      'accounting',
-      'PI_CREATED',
+      actor.name || accountantName,
+      generateHere ? actorRole.toLowerCase() : 'accounting',
+      generateHere ? 'PI_GENERATED_AND_APPROVED' : 'PI_CREATED',
       `Estimate PI generated & attached for Inquiry ${id} (${enquiry.customerShopName || enquiry.customerName})`,
       getClientIp(req)
     );
@@ -6746,6 +6910,72 @@ const oldName = order.responsibleMemberName || 'unassigned';
         }
       }
     }
+    // Consolidate duplicate pending requests already stored by older clients.
+    // Collapse same-order duplicate approved cancellation history after the order is terminal.
+    for (const order of db.orders || []) {
+      if (deduplicatePendingCancellationRequests(db, order)) repairedApprovalState = true;
+      if (deduplicatePendingOrderRequests(db, order)) repairedApprovalState = true;
+      if (deduplicatePendingApprovalRequests(db, order)) repairedApprovalState = true;
+
+      const isCancelled = String(order.orderStatus || '').toLowerCase() === 'cancelled' ||
+        String(order.cancellationStatus || '').toUpperCase() === 'APPROVED';
+      if (!isCancelled) continue;
+
+      const orderKey = order.masterOrderId || order.id;
+      const approvedGateDuplicates = [
+        ...(order.approvalHistory || []),
+        ...(db.approvalRequests || []).filter((request: any) =>
+          (request.orderId === order.id || request.masterOrderId === orderKey) &&
+          isCancellationType(request.type) && request.status === 'APPROVED'
+        )
+      ];
+      const gateCopies = uniqueRequestsById(approvedGateDuplicates)
+        .sort((a: any, b: any) =>
+          requestCreatedAt(a, 'requestedAt') - requestCreatedAt(b, 'requestedAt') ||
+          String(a.id).localeCompare(String(b.id))
+        );
+      const duplicateGateIds = new Set(gateCopies.slice(1).map((request: any) => request.id));
+      if (duplicateGateIds.size) {
+        const beforeHistory = (order.approvalHistory || []).length;
+        const beforeGlobal = (db.approvalRequests || []).length;
+        order.approvalHistory = (order.approvalHistory || []).filter((request: any) =>
+          !(isCancellationType(request.type) && request.status === 'APPROVED' && duplicateGateIds.has(request.id))
+        );
+        db.approvalRequests = (db.approvalRequests || []).filter((request: any) =>
+          !((request.orderId === order.id || request.masterOrderId === orderKey) &&
+            isCancellationType(request.type) && request.status === 'APPROVED' && duplicateGateIds.has(request.id))
+        );
+        repairedApprovalState ||= beforeHistory !== order.approvalHistory.length || beforeGlobal !== db.approvalRequests.length;
+      }
+
+      const approvedRequestDuplicates = [
+        ...(order.modificationRequests || []),
+        ...(db.orderRequests || []).filter((request: any) =>
+          String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
+          isCancellationType(request.requestType) && request.status === 'APPROVED'
+        )
+      ];
+      const requestCopies = uniqueRequestsById(approvedRequestDuplicates)
+        .sort((a: any, b: any) =>
+          requestCreatedAt(a, 'createdAt') - requestCreatedAt(b, 'createdAt') ||
+          String(a.id).localeCompare(String(b.id))
+        );
+      const duplicateRequestIds = new Set(requestCopies.slice(1).map((request: any) => request.id));
+      if (duplicateRequestIds.size) {
+        const beforeHistory = (order.modificationRequests || []).length;
+        const beforeGlobal = (db.orderRequests || []).length;
+        order.modificationRequests = (order.modificationRequests || []).filter((request: any) =>
+          !(isCancellationType(request.requestType) &&
+            request.status === 'APPROVED' && duplicateRequestIds.has(request.id))
+        );
+        db.orderRequests = (db.orderRequests || []).filter((request: any) =>
+          !(String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
+            isCancellationType(request.requestType) &&
+            request.status === 'APPROVED' && duplicateRequestIds.has(request.id))
+        );
+        repairedApprovalState ||= beforeHistory !== order.modificationRequests.length || beforeGlobal !== db.orderRequests.length;
+      }
+    }
     if (repairedApprovalState) saveDatabase(db);
 
     let filtered = [...(db.orders || [])];
@@ -7646,10 +7876,17 @@ const oldName = order.responsibleMemberName || 'unassigned';
   // ==========================================
   // ENTERPRISE WORKFLOW: ACCOUNTING PI CREATION & REVISIONS
   // ==========================================
-  router.post('/orders/:id/pi', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.post('/orders/:id/pi', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { piFileUrl, accountingMessage, changeReason, createdBy } = req.body;
+    const { piFileUrl, accountingMessage, changeReason, createdBy, paymentBreakdown } = req.body;
+    const actor = (req as any).user || {};
+    const actorRole = String(actor.role || '').toUpperCase();
+    const generateHere = req.body.generateHere === true;
+    const directGenerateRoles = ['SALES_REPRESENTATIVE', 'SALES_HEAD', 'ADMIN', 'MAIN_ADMIN'];
+    if (!actorRole || (actorRole !== 'ACCOUNTING' && (!generateHere || !directGenerateRoles.includes(actorRole)))) {
+      return res.status(403).json({ error: 'Only Accounting can submit a PI for review. Generate here is available to Sales Representative, Sales Head, or Admin.' });
+    }
 
     if (!piFileUrl) {
       return res.status(400).json({ error: 'PI File is required.' });
@@ -7677,36 +7914,84 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
     if (!order.piRevisions) order.piRevisions = [];
 
+    const createdAt = new Date().toISOString();
+    if (generateHere && actorRole === 'SALES_REPRESENTATIVE' && !canAccessSalesRecord(db, actor, order, ['salesRepId'])) {
+      return res.status(403).json({ error: 'This order is assigned to a different Sales Representative.' });
+    }
+    let generatorSnapshot: Record<string, any> | undefined;
+    if (typeof paymentBreakdown?.generatorSnapshot === 'string' && paymentBreakdown.generatorSnapshot.length <= 100000) {
+      try {
+        const parsedSnapshot = JSON.parse(paymentBreakdown.generatorSnapshot);
+        if (parsedSnapshot && typeof parsedSnapshot === 'object' && Array.isArray(parsedSnapshot.lines)) {
+          generatorSnapshot = parsedSnapshot;
+        }
+      } catch { /* malformed client snapshot is ignored; totals remain stored separately */ }
+    }
     const newRevision: PIRevision = {
       linePrices,
       id: `pi-rev-${Date.now()}-${order.piRevisions.length + 1}`,
       revisionNumber: order.piRevisions.length + 1,
+      previousRevisionId: order.piRevisions.length ? order.piRevisions[order.piRevisions.length - 1].id : undefined,
+      createdById: String(actor.id || actor.userId || actor.memberId || ''),
+      createdByRole: String(actor.role || 'ACCOUNTING'),
+      createdDate: createdAt.slice(0, 10),
+      createdTime: createdAt.slice(11, 19),
+      snapshot: generatorSnapshot,
       piFileUrl,
       accountingMessage: String(accountingMessage || '').trim(),
-      createdBy: (req as any).user?.name || 'Accounting Department',
-      createdAt: new Date().toISOString(),
-      verified: false,
-      isCurrentApproved: false,
-      // Customer visibility is decided by the assigned Sales Representative
-      // only when approving this revision, never by Accounting at upload time.
-      visibleToCustomer: false,
+      createdBy: actor.name || (generateHere ? createdBy : 'Accounting Department') || 'Order Creator',
+      createdAt,
+      verified: generateHere,
+      verifiedBy: generateHere ? String(actor.name || createdBy || 'Order Creator') : undefined,
+      verifiedAt: generateHere ? createdAt : undefined,
+      isCurrentApproved: generateHere,
+      visibleToCustomer: generateHere,
       changeReason
     };
 
-    order.piRevisions.push(newRevision);
-    appendWorkflowInstruction(order, accountingMessage, 'ORDER_PI', 'Order PI instructions', newRevision.createdBy, 'ACCOUNTING');
-    appendWorkflowInstruction(order, changeReason, 'ORDER_PI_REVISION', 'Order PI revision reason', newRevision.createdBy, 'ACCOUNTING');
-    order.piStatus = 'PI_VERIFICATION_PENDING';
-    order.piRejectionReason = undefined;
+    const cleanBreakdown: Record<string, any> | undefined = paymentBreakdown && typeof paymentBreakdown === 'object' ? {
+      paymentMode: String(paymentBreakdown.paymentMode || ''),
+      ...Object.fromEntries(['bankPercent', 'bankAmount', 'cashAmount', 'totalAmount', 'billingComparableTotal', 'transportationAmount', 'bankRoundOff', 'cashRoundOff']
+        .filter(key => Number.isFinite(Number(paymentBreakdown[key])))
+        .map(key => [key, Number(paymentBreakdown[key])]))
+    } : undefined;
+    if (cleanBreakdown && typeof paymentBreakdown?.generatorSnapshot === 'string' && paymentBreakdown.generatorSnapshot.length <= 100000) {
+      cleanBreakdown.generatorSnapshot = paymentBreakdown.generatorSnapshot;
+    }
+    if (cleanBreakdown && Number.isFinite(Number(cleanBreakdown.billingComparableTotal))) {
+      (order as any).piPaymentBreakdown = cleanBreakdown;
+      (newRevision as any).paymentBreakdown = cleanBreakdown;
+    }
 
-    // Notify assigned sales rep
-    if (!db.notifications) db.notifications = [];
-    db.notifications.unshift({
+    order.piRevisions.push(newRevision);
+    appendWorkflowInstruction(order, accountingMessage, 'ORDER_PI', 'Order PI instructions', newRevision.createdBy, generateHere ? actorRole : 'ACCOUNTING');
+    appendWorkflowInstruction(order, changeReason, 'ORDER_PI_REVISION', 'Order PI revision reason', newRevision.createdBy, generateHere ? actorRole : 'ACCOUNTING');
+    order.piRequired = true;
+    order.piStatus = generateHere ? 'PI_APPROVED' : 'PI_VERIFICATION_PENDING';
+    order.piRejectionReason = undefined;
+    if (generateHere) {
+      order.piRevisions.forEach(revision => { if (revision.id !== newRevision.id) revision.isCurrentApproved = false; });
+      order.currentApprovedPi = newRevision;
+      notifyFactoryPiApproved(db, order);
+      appendOrderAudit(
+        order,
+        'PI_APPROVED',
+        `PI Revision #${newRevision.revisionNumber} generated and approved`,
+        'PI was generated here and approved by its creator.',
+        newRevision.createdBy,
+        actorRole,
+        { revisionNumber: newRevision.revisionNumber, piFileUrl }
+      );
+    }
+
+    // Notify assigned sales rep only when the PI needs their review.
+    if (!generateHere && !db.notifications) db.notifications = [];
+    if (!generateHere) db.notifications.unshift({
       id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       recipientId: order.salesRepId,
       recipientRole: 'SALES_REPRESENTATIVE',
       title: `PI Revision #${newRevision.revisionNumber} Ready for Verification`,
-      message: `Accounting prepared PI for Order #${order.masterOrderId || order.id}. Please verify amount, quantity and message.`,
+      message: `Accounting prepared PI for Order #${order.masterOrderId || order.id}. Please verify amount, quantity and message.${cleanBreakdown ? ` Bank Amount: ₹${Number(cleanBreakdown.bankAmount || 0).toFixed(2)}; Cash Amount: ₹${Number(cleanBreakdown.cashAmount || 0).toFixed(2)}.` : ''}`,
       type: 'pi',
       masterOrderId: order.masterOrderId || order.id,
       read: false,
@@ -7716,13 +8001,13 @@ const oldName = order.responsibleMemberName || 'unassigned';
     appendOrderAudit(
       order,
       'PI_CREATED',
-      `PI Revision #${newRevision.revisionNumber} Uploaded`,
-      `Accounting posted PI Revision #${newRevision.revisionNumber}. Message: "${newRevision.accountingMessage}"`,
+      generateHere ? `PI Revision #${newRevision.revisionNumber} generated and approved` : `PI Revision #${newRevision.revisionNumber} Uploaded`,
+      generateHere ? 'PI was generated and approved by its creator.' : `Accounting posted PI Revision #${newRevision.revisionNumber}. Message: "${newRevision.accountingMessage}"`,
       newRevision.createdBy,
-      'ACCOUNTING',
+      generateHere ? actorRole : 'ACCOUNTING',
       { revisionNumber: newRevision.revisionNumber, piFileUrl }
     );
-    logAudit(db, newRevision.createdBy, 'accounting', 'PI_CREATED', `Created PI Revision #${newRevision.revisionNumber} for Order #${order.id}`, getClientIp(req));
+    logAudit(db, newRevision.createdBy, generateHere ? actorRole.toLowerCase() : 'accounting', generateHere ? 'PI_GENERATED_AND_APPROVED' : 'PI_CREATED', `Created PI Revision #${newRevision.revisionNumber} for Order #${order.id}`, getClientIp(req));
     saveDatabase(db);
 
     return res.json({
@@ -8034,10 +8319,36 @@ const oldName = order.responsibleMemberName || 'unassigned';
   });
 
   // 0. Sales Rep / Admin: Pre-Factory Order Editing (Allowed only before Factory routes or accepts order)
+  const markPiRevisionPendingFromEdit = (db: any, order: any, actorName: string, actorRole: string) => {
+    order.piStatus = 'PI_REVISION_REQUIRED';
+    order.piReviewRecommendedAt = new Date().toISOString();
+    order.piReviewReason = 'Order was edited and the user requested a Proforma Invoice revision.';
+    if (!db.notifications) db.notifications = [];
+    db.notifications.unshift({
+      id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      recipientRole: 'ACCOUNTING',
+      title: 'PI Change Requested',
+      message: `Order #${order.masterOrderId || order.id} was edited. Please create a revised Proforma Invoice.`,
+      type: 'pi',
+      masterOrderId: order.masterOrderId || order.id,
+      read: false,
+      createdAt: new Date().toISOString()
+    });
+    appendOrderAudit(
+      order,
+      'PI_REVISION_REQUESTED',
+      'Proforma Invoice change requested',
+      `A revised PI was requested by ${actorName} after editing this order.`,
+      actorName,
+      actorRole,
+      { requestedBy: actorName }
+    );
+  };
+
   const handleEditPreFactoryOrder = (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { items, customerId, customerShopName, factoryInstructions, piInstructions, notes, deliveryTimeline, emergencyProduction, updatedBy } = req.body;
+    const { items, customerId, customerShopName, factoryInstructions, piInstructions, notes, deliveryTimeline, emergencyProduction, updatedBy, needChangeInPi, generatePiHere } = req.body;
 
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
@@ -8109,6 +8420,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
     );
 
     recommendPiReviewAfterChange(db, order, String(updatedBy || 'Sales Rep'), previousItemSnapshot);
+    if (needChangeInPi && !generatePiHere) {
+      markPiRevisionPendingFromEdit(db, order, String(updatedBy || 'Sales Rep'), 'SALES_REPRESENTATIVE');
+    }
     reopenAccountingReviewAfterOrderEdit(db, order, String(updatedBy || 'Sales Rep'), previousItemSnapshot);
     logAudit(db, updatedBy || 'Sales Rep', 'sales_rep', 'ADMIN_ACTION', `Edited pre-factory order ${id}`, getClientIp(req));
     appendWorkflowInstruction(order, factoryInstructions, 'FACTORY_ROUTING', 'Factory / delivery instructions', updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
@@ -11118,9 +11432,17 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
 
     if (!order.deliveryParts) order.deliveryParts = [];
+    const splitDelivery = Boolean(isSplitDelivery || deliveryPart);
+    let splitDeliveryComplete = true;
+    let splitInvoiceAmount = cleanAmount;
+    let splitBilledQuantity = 0;
+    let splitTargetQuantity = 0;
 
-    if (isSplitDelivery || deliveryPart) {
-      const partQty = deliveryPart?.quantity ? Number(deliveryPart.quantity) : 1;
+    if (splitDelivery) {
+      const partQty = Number(deliveryPart?.quantity ?? deliveryPart?.dispatchedQuantity ?? deliveryPart?.qty ?? 1);
+      if (!Number.isFinite(partQty) || partQty <= 0) {
+        return res.status(400).json({ error: 'Enter a valid positive quantity for this split-delivery invoice.' });
+      }
       const newPart: DeliveryPart = {
         id: `part-${Date.now()}-${order.deliveryParts.length + 1}`,
         partNumber: order.deliveryParts.length + 1,
@@ -11132,6 +11454,18 @@ const oldName = order.responsibleMemberName || 'unassigned';
         createdAt: new Date().toISOString()
       };
       order.deliveryParts.push(newPart);
+      splitTargetQuantity = Math.max(0, Number(order.totalDeliverableQty) || (order.items || [])
+        .filter((item: any) => !item.isRejected && item.status !== 'rejected')
+        .reduce((sum: number, item: any) => sum + Math.max(0, Number(item.acceptedQuantity ?? item.quantity) || 0), 0));
+      const splitProgress = calculateSplitBillingProgress(order.deliveryParts, splitTargetQuantity);
+      splitBilledQuantity = splitProgress.billedQuantity;
+      splitInvoiceAmount = splitProgress.totalInvoiceAmount;
+      splitDeliveryComplete = splitProgress.complete;
+      (order as any).billingReconciliationProgress = {
+        pending: !splitDeliveryComplete, billedQuantity: splitBilledQuantity,
+        totalQuantity: splitTargetQuantity, cumulativeInvoiceAmount: splitInvoiceAmount,
+        partCount: order.deliveryParts.length, updatedAt: new Date().toISOString()
+      };
     }
 
     if (!Array.isArray(order.billingHistory)) {
@@ -11139,13 +11473,38 @@ const oldName = order.responsibleMemberName || 'unassigned';
       if (order.invoiceNumber) order.billingHistory.push({ invoiceNumber: order.invoiceNumber, invoiceAmount: order.invoiceAmount, invoicePdfUrl: order.invoicePdfUrl, approvedPiReference: null, recordedAt: order.invoiceDate || '', actorId: undefined });
     }
     order.billingHistory.push({ invoiceNumber: invoiceNumber.trim(), invoiceAmount: cleanAmount, invoicePdfUrl, approvedPiReference: approvedPiReference(order), recordedAt: new Date().toISOString(), actorId: (req as any).user?.userId });
-    order.invoiceNumber = invoiceNumber.trim();
-    order.invoiceAmount = cleanAmount;
-    order.finalInvoiceAmount = cleanAmount;
-    order.billedAmount = cleanAmount;
-    order.totalAmount = cleanAmount;
+    order.invoiceNumber = splitDelivery
+      ? order.deliveryParts.filter(part => part.status === 'billed' || part.status === 'dispatched').map(part => part.invoiceNumber).join(', ')
+      : invoiceNumber.trim();
+    order.invoiceAmount = splitDelivery ? splitInvoiceAmount : cleanAmount;
+    order.finalInvoiceAmount = !splitDelivery || splitDeliveryComplete ? order.invoiceAmount : undefined;
+    order.billedAmount = order.invoiceAmount;
+    order.totalAmount = order.invoiceAmount;
     order.invoicePdfUrl = invoicePdfUrl || undefined;
-    order.billingStatus = 'BILLING_COMPLETED';
+    order.billingStatus = !splitDelivery || splitDeliveryComplete ? 'BILLING_COMPLETED' : 'BILLING_IN_PROGRESS';
+    const piBreakdown = (order as any).piPaymentBreakdown;
+    let billingReconciliation: any;
+    if ((!splitDelivery || splitDeliveryComplete) && piBreakdown && Number.isFinite(Number(piBreakdown.billingComparableTotal))) {
+      const reconciliation = compareFinalInvoiceToPi(
+        Number(piBreakdown.billingComparableTotal),
+        splitDelivery ? splitInvoiceAmount : cleanAmount
+      );
+      billingReconciliation = { expectedPiAmount: reconciliation.expected, finalInvoiceAmount: reconciliation.actual, difference: reconciliation.difference, matched: reconciliation.matched, checkedAt: new Date().toISOString(), invoiceNumber: splitDelivery ? order.deliveryParts.filter(part => part.status === 'billed' || part.status === 'dispatched').map(part => part.invoiceNumber).join(', ') : invoiceNumber.trim(), splitDelivery, billedQuantity: splitDelivery ? splitBilledQuantity : undefined, totalQuantity: splitDelivery ? splitTargetQuantity : undefined };
+      (order as any).billingReconciliation = billingReconciliation;
+      if (!Array.isArray((order as any).billingReconciliationHistory)) (order as any).billingReconciliationHistory = [];
+      (order as any).billingReconciliationHistory.push(billingReconciliation);
+      if (!billingReconciliation.matched) {
+        if (!Array.isArray(db.notifications)) db.notifications = [];
+        for (const recipientRole of ['ACCOUNTING', 'MAIN_ADMIN', 'ADMIN']) {
+          db.notifications.unshift({
+            id: `billing-mismatch-${Date.now()}-${recipientRole}`, recipientRole,
+            title: 'PI and Final Billing Amount Mismatch',
+            message: `Order #${order.masterOrderId || order.id}: PI/order value ₹${billingReconciliation.expectedPiAmount.toFixed(2)} (old outstanding excluded; transportation included) differs from final bill ₹${billingReconciliation.finalInvoiceAmount.toFixed(2)} by ₹${billingReconciliation.difference.toFixed(2)}.`,
+            type: 'billing', masterOrderId: order.masterOrderId || order.id, read: false, createdAt: new Date().toISOString()
+          } as any);
+        }
+      }
+    }
     (order as any).billingReviewRequired = false;
     (order as any).billingReviewRequiredAt = undefined;
     (order as any).billingReviewReason = undefined;
@@ -11158,8 +11517,10 @@ const oldName = order.responsibleMemberName || 'unassigned';
     appendOrderAudit(
       order,
       'BILLING_COMPLETED',
-      `Commercial Tax Billing Completed (Bill #${order.invoiceNumber})`,
-      `Tax Invoice No. ${order.invoiceNumber} issued for ₹${cleanAmount.toLocaleString('en-IN')}. Billing status marked BILLING_COMPLETED.`,
+      splitDelivery && !splitDeliveryComplete ? 'Split Delivery Invoice Recorded' : `Commercial Tax Billing Completed (Bill #${order.invoiceNumber})`,
+      splitDelivery && !splitDeliveryComplete
+        ? `Split invoice ${invoiceNumber.trim()} recorded for ₹${cleanAmount.toFixed(2)}; ${splitBilledQuantity}/${splitTargetQuantity} units billed. Final PI reconciliation is pending.`
+        : `Tax Invoice No. ${order.invoiceNumber} recorded for ₹${Number(order.invoiceAmount || cleanAmount).toFixed(2)}. Billing status marked BILLING_COMPLETED.`,
       updatedBy || 'Accounting Department',
       'ACCOUNTING_TEAM',
       { invoiceNumber: order.invoiceNumber, invoiceAmount: cleanAmount, invoicePdfUrl: order.invoicePdfUrl }
@@ -11174,6 +11535,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
       invoiceNumber: order.invoiceNumber,
       invoiceAmount: order.invoiceAmount,
       invoicePdfUrl: order.invoicePdfUrl,
+      billingReconciliation,
+      billingReconciliationProgress: (order as any).billingReconciliationProgress,
       deliveryParts: order.deliveryParts,
       order
     });
@@ -11221,6 +11584,27 @@ const oldName = order.responsibleMemberName || 'unassigned';
       order.billingNotes = billingNotes;
     }
     order.billingStatus = 'BILLING_COMPLETED';
+    const piBreakdown = (order as any).piPaymentBreakdown;
+    let billingReconciliation: any;
+    if (piBreakdown && Number.isFinite(Number(piBreakdown.billingComparableTotal))) {
+      const expected = Math.round(Number(piBreakdown.billingComparableTotal) * 100) / 100;
+      const difference = Math.round((cleanAmount - expected) * 100) / 100;
+      billingReconciliation = { expectedPiAmount: expected, finalInvoiceAmount: cleanAmount, difference, matched: Math.abs(difference) < 0.01, checkedAt: new Date().toISOString(), invoiceNumber: invoiceNumber.trim() };
+      (order as any).billingReconciliation = billingReconciliation;
+      if (!Array.isArray((order as any).billingReconciliationHistory)) (order as any).billingReconciliationHistory = [];
+      (order as any).billingReconciliationHistory.push(billingReconciliation);
+      if (!billingReconciliation.matched) {
+        if (!Array.isArray(db.notifications)) db.notifications = [];
+        for (const recipientRole of ['ACCOUNTING', 'MAIN_ADMIN']) {
+          db.notifications.unshift({
+            id: `billing-mismatch-${Date.now()}-${recipientRole}`, recipientRole,
+            title: 'PI and Final Billing Amount Mismatch',
+            message: `Order #${order.masterOrderId || order.id}: PI/order value ₹${expected.toFixed(2)} (old outstanding excluded; transportation included) differs from final bill ₹${cleanAmount.toFixed(2)} by ₹${difference.toFixed(2)}.`,
+            type: 'billing', masterOrderId: order.masterOrderId || order.id, read: false, createdAt: new Date().toISOString()
+          } as any);
+        }
+      }
+    }
     (order as any).billingReviewRequired = false;
     (order as any).billingReviewRequiredAt = undefined;
     (order as any).billingReviewReason = undefined;
@@ -11254,6 +11638,189 @@ const oldName = order.responsibleMemberName || 'unassigned';
   // ==========================================
   // MODIFICATION & CANCELLATION REQUESTS CENTER
   // ==========================================
+  const requestCreatedAt = (request: any, field: 'createdAt' | 'requestedAt') => {
+    const timestamp = Date.parse(String(request?.[field] || ''));
+    return Number.isFinite(timestamp) ? timestamp : Number.MAX_SAFE_INTEGER;
+  };
+
+  const uniqueRequestsById = (requests: any[]) => {
+    const unique: any[] = [];
+    for (const request of requests) {
+      if (request && !unique.some(existing => existing.id === request.id)) unique.push(request);
+    }
+    return unique;
+  };
+
+  // Keep one pending request per order and request type in the two serialized stores.
+  // The oldest request remains canonical so its original reason and audit identity survive.
+  const deduplicatePendingOrderRequests = (db: any, order: any, requestType?: string) => {
+    let changed = false;
+    const orderKey = order.masterOrderId || order.id;
+    if (!Array.isArray(order.modificationRequests)) order.modificationRequests = [];
+    if (!Array.isArray(db.orderRequests)) db.orderRequests = [];
+    const types = new Set(
+      [...db.orderRequests, ...order.modificationRequests]
+        .filter((request: any) =>
+          request?.status === 'PENDING' &&
+          String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
+          (!requestType || String(request.requestType || '').toUpperCase() === requestType.toUpperCase())
+        )
+        .map((request: any) => String(request.requestType || '').toUpperCase())
+    );
+
+    for (const type of types) {
+      const matches = [...db.orderRequests, ...order.modificationRequests].filter((request: any) =>
+        request?.status === 'PENDING' &&
+        String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
+        String(request.requestType || '').toUpperCase() === type
+      );
+      const unique = uniqueRequestsById(matches);
+      unique.sort((a: any, b: any) =>
+        requestCreatedAt(a, 'createdAt') - requestCreatedAt(b, 'createdAt') ||
+        String(a.id).localeCompare(String(b.id))
+      );
+      const canonical = unique[0];
+      if (!canonical) continue;
+      const duplicateIds = new Set(unique.slice(1).map((request: any) => request.id));
+      if (!duplicateIds.size) continue;
+
+      const beforeGlobal = db.orderRequests.length;
+      const beforeOrder = order.modificationRequests.length;
+      db.orderRequests = db.orderRequests.filter((request: any) =>
+        !(request?.status === 'PENDING' &&
+          String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
+          String(request.requestType || '').toUpperCase() === type &&
+          request.id !== canonical.id)
+      );
+      order.modificationRequests = order.modificationRequests.filter((request: any) =>
+        !(request?.status === 'PENDING' &&
+          String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
+          String(request.requestType || '').toUpperCase() === type &&
+          request.id !== canonical.id)
+      );
+      changed ||= beforeGlobal !== db.orderRequests.length || beforeOrder !== order.modificationRequests.length;
+    }
+    return changed;
+  };
+
+  // Admin gate requests are copied to pendingApproval, order.approvalHistory and
+  // db.approvalRequests. Reconcile those copies around the oldest pending request.
+  const deduplicatePendingApprovalRequests = (db: any, order: any, requestType?: string) => {
+    let changed = false;
+    const orderKey = order.masterOrderId || order.id;
+    if (!Array.isArray(order.approvalHistory)) order.approvalHistory = [];
+    if (!Array.isArray(db.approvalRequests)) db.approvalRequests = [];
+    const belongsToOrder = (request: any) =>
+      String(request?.orderId || '') === String(order.id) ||
+      String(request?.masterOrderId || '') === String(orderKey);
+    const matchesType = (request: any) =>
+      request?.status === 'PENDING' && belongsToOrder(request) &&
+      (!requestType || String(request.type || '').toUpperCase() === requestType.toUpperCase());
+    const types = new Set(
+      [...db.approvalRequests, ...order.approvalHistory, order.pendingApproval]
+        .filter(matchesType)
+        .map((request: any) => String(request.type || '').toUpperCase())
+    );
+
+    for (const type of types) {
+      const matches = [...db.approvalRequests, ...order.approvalHistory, order.pendingApproval]
+        .filter((request: any) => matchesType(request) && String(request.type || '').toUpperCase() === type);
+      const unique = uniqueRequestsById(matches);
+      unique.sort((a: any, b: any) =>
+        requestCreatedAt(a, 'requestedAt') - requestCreatedAt(b, 'requestedAt') ||
+        String(a.id).localeCompare(String(b.id))
+      );
+      const canonical = unique[0];
+      if (!canonical) continue;
+      const duplicateIds = new Set(unique.slice(1).map((request: any) => request.id));
+      if (duplicateIds.size) {
+        const beforeGlobal = db.approvalRequests.length;
+        const beforeHistory = order.approvalHistory.length;
+        db.approvalRequests = db.approvalRequests.filter((request: any) =>
+          !(matchesType(request) && String(request.type || '').toUpperCase() === type && request.id !== canonical.id)
+        );
+        order.approvalHistory = order.approvalHistory.filter((request: any) =>
+          !(matchesType(request) && String(request.type || '').toUpperCase() === type && request.id !== canonical.id)
+        );
+        if (order.pendingApproval && matchesType(order.pendingApproval) &&
+            String(order.pendingApproval.type || '').toUpperCase() === type &&
+            order.pendingApproval.id !== canonical.id) {
+          order.pendingApproval = { ...canonical };
+        }
+        changed ||= beforeGlobal !== db.approvalRequests.length || beforeHistory !== order.approvalHistory.length;
+        if (order.pendingApproval?.id !== canonical.id && order.pendingApproval?.type?.toUpperCase() === type) {
+          order.pendingApproval = { ...canonical };
+          changed = true;
+        }
+      }
+    }
+    return changed;
+  };
+
+  const isCancellationType = (value: unknown) =>
+    ['CANCEL', 'CANCELLATION', 'CANCEL_ORDER'].includes(String(value || '').trim().toUpperCase());
+
+  // A cancellation has one pending request per order across both legacy request stores.
+  // This prevents different dashboards/endpoints from creating parallel cancellation cards.
+  const deduplicatePendingCancellationRequests = (db: any, order: any) => {
+    const orderKey = order.masterOrderId || order.id;
+    if (!Array.isArray(order.modificationRequests)) order.modificationRequests = [];
+    if (!Array.isArray(db.orderRequests)) db.orderRequests = [];
+    if (!Array.isArray(order.approvalHistory)) order.approvalHistory = [];
+    if (!Array.isArray(db.approvalRequests)) db.approvalRequests = [];
+
+    const orderRequests = [...db.orderRequests, ...order.modificationRequests].filter((request: any) =>
+      request?.status === 'PENDING' &&
+      String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
+      isCancellationType(request.requestType)
+    );
+    const gateRequests = [...db.approvalRequests, ...order.approvalHistory, order.pendingApproval].filter((request: any) =>
+      request?.status === 'PENDING' &&
+      isCancellationType(request.type) &&
+      (String(request.orderId || '') === String(order.id) || String(request.masterOrderId || '') === String(orderKey))
+    );
+    const candidates = uniqueRequestsById([...orderRequests, ...gateRequests]);
+    candidates.sort((a: any, b: any) =>
+      Math.min(requestCreatedAt(a, 'createdAt'), requestCreatedAt(a, 'requestedAt')) -
+      Math.min(requestCreatedAt(b, 'createdAt'), requestCreatedAt(b, 'requestedAt')) ||
+      String(a.id).localeCompare(String(b.id))
+    );
+    const canonical = candidates[0];
+    if (!canonical || candidates.length < 2) return false;
+
+    const removedIds = new Set(candidates.slice(1).map((request: any) => request.id));
+    order.modificationRequests = order.modificationRequests.filter((request: any) => !removedIds.has(request.id));
+    db.orderRequests = db.orderRequests.filter((request: any) => !removedIds.has(request.id));
+    order.approvalHistory = order.approvalHistory.filter((request: any) => !removedIds.has(request.id));
+    db.approvalRequests = db.approvalRequests.filter((request: any) => !removedIds.has(request.id));
+
+    const canonicalIsGate = Boolean(canonical.type && isCancellationType(canonical.type));
+    if (canonicalIsGate) {
+      if (!order.approvalHistory.some((request: any) => request.id === canonical.id)) {
+        order.approvalHistory.unshift({ ...canonical });
+      }
+      if (!db.approvalRequests.some((request: any) => request.id === canonical.id)) {
+        db.approvalRequests.unshift({ ...canonical });
+      }
+      if (!order.pendingApproval || isCancellationType(order.pendingApproval.type)) {
+        order.pendingApproval = { ...canonical };
+        order.approvalPendingStatus = canonical.type === 'CANCEL' ? 'PENDING_CANCELLATION' : order.approvalPendingStatus;
+      }
+    } else {
+      if (!order.modificationRequests.some((request: any) => request.id === canonical.id)) {
+        order.modificationRequests.unshift({ ...canonical });
+      }
+      if (!db.orderRequests.some((request: any) => request.id === canonical.id)) {
+        db.orderRequests.unshift({ ...canonical });
+      }
+      if (isCancellationType(order.pendingApproval?.type) && order.pendingApproval?.status === 'PENDING') {
+        order.pendingApproval = undefined;
+        order.approvalPendingStatus = 'NONE';
+      }
+    }
+    return true;
+  };
+
   // Submit Request (Customer or Factory Manager)
   router.post('/orders/:id/requests', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
@@ -11278,6 +11845,33 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
     if (!order.modificationRequests) order.modificationRequests = [];
     if (!db.orderRequests) db.orderRequests = [];
+
+    const isCancellationRequest = isCancellationType(requestType);
+    const cancellationCleanup = isCancellationRequest ? deduplicatePendingCancellationRequests(db, order) : false;
+    const pendingRequestCleanup = deduplicatePendingOrderRequests(db, order, String(requestType));
+    const orderKey = order.masterOrderId || order.id;
+    const existingPendingRequest = [
+      ...db.orderRequests,
+      ...order.modificationRequests,
+      ...(isCancellationRequest ? (order.approvalHistory || []).filter((request: any) => isCancellationType(request.type)) : []),
+      ...(isCancellationRequest ? (db.approvalRequests || []).filter((request: any) => isCancellationType(request.type)) : []),
+      ...(isCancellationRequest && order.pendingApproval ? [order.pendingApproval] : [])
+    ].find((request: any) =>
+      request?.status === 'PENDING' &&
+      (isCancellationRequest
+        ? (isCancellationType(request.requestType || request.type) &&
+          (String(request.masterOrderId || request.orderId || '') === String(orderKey) || String(request.orderId || '') === String(order.id)))
+        : String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
+          String(request.requestType || '').toUpperCase() === String(requestType).toUpperCase())
+    );
+    if (existingPendingRequest) {
+      if (pendingRequestCleanup || cancellationCleanup) saveDatabase(db);
+      return res.status(409).json({
+        success: false,
+        error: 'Request already submitted. Please wait for Admin approval.',
+        request: existingPendingRequest
+      });
+    }
 
     const newRequest: OrderRequestRecord = {
       id: `req-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -11432,6 +12026,12 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
     const db = ensureCrmDataInitialized(getDatabase());
     const { status, type } = req.query;
+    let repairedRequests = false;
+    for (const order of db.orders || []) {
+      if (deduplicatePendingCancellationRequests(db, order)) repairedRequests = true;
+      if (deduplicatePendingOrderRequests(db, order)) repairedRequests = true;
+    }
+    if (repairedRequests) saveDatabase(db);
 
     let requests = [...(db.orderRequests || [])];
     if (status && typeof status === 'string') {
@@ -13477,6 +14077,32 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
 
     const reqType = type as 'PARTIAL_ACCEPT' | 'REJECT' | 'CANCEL';
+    const cancellationCleanup = reqType === 'CANCEL' ? deduplicatePendingCancellationRequests(db, order) : false;
+    const approvalRequestCleanup = deduplicatePendingApprovalRequests(db, order, reqType);
+    const orderKey = order.masterOrderId || order.id;
+    const existingPendingApproval = [
+      ...(order.pendingApproval ? [order.pendingApproval] : []),
+      ...(order.approvalHistory || []),
+      ...(db.approvalRequests || []),
+      ...(reqType === 'CANCEL' ? (order.modificationRequests || []).filter((request: any) => isCancellationType(request.requestType)) : []),
+      ...(reqType === 'CANCEL' ? (db.orderRequests || []).filter((request: any) => isCancellationType(request.requestType)) : [])
+    ].find((request: any) =>
+      request?.status === 'PENDING' &&
+      (reqType === 'CANCEL'
+        ? (isCancellationType(request.type || request.requestType) &&
+          (String(request.orderId || '') === String(order.id) || String(request.masterOrderId || '') === String(orderKey)))
+        : String(request.type || '').toUpperCase() === reqType &&
+          (String(request.orderId || '') === String(order.id) || String(request.masterOrderId || '') === String(orderKey)))
+    );
+    if (existingPendingApproval) {
+      if (approvalRequestCleanup || cancellationCleanup) saveDatabase(db);
+      return res.status(409).json({
+        success: false,
+        error: 'Request already submitted. Please wait for Admin approval.',
+        approvalRequest: existingPendingApproval
+      });
+    }
+
     const statusMap: Record<string, 'PENDING_PARTIAL' | 'PENDING_REJECTION' | 'PENDING_CANCELLATION'> = {
       'PARTIAL_ACCEPT': 'PENDING_PARTIAL',
       'REJECT': 'PENDING_REJECTION',
@@ -13767,6 +14393,12 @@ const oldName = order.responsibleMemberName || 'unassigned';
   // Get All Approval Requests for Admin Approval Center
   router.get('/admin/approval-requests', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
+    let repaired = false;
+    for (const order of db.orders || []) {
+      if (deduplicatePendingCancellationRequests(db, order)) repaired = true;
+      if (deduplicatePendingApprovalRequests(db, order)) repaired = true;
+    }
+    if (repaired) saveDatabase(db);
     const requests = db.approvalRequests || [];
     return res.json(requests);
   });
@@ -14010,7 +14642,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       items, customerId, customerShopName, updatedBy,
       shareInstructions, factoryInstructions, notes, piInstructions,
       customerName, customerMobile, customerCity, customerAddress, salesRepId,
-      deliveryTimeline, emergencyProduction, piRequired
+      deliveryTimeline, emergencyProduction, piRequired, needChangeInPi, generatePiHere
     } = req.body;
 
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
@@ -14168,7 +14800,10 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
 
     const actorLabel = isRepEdit ? `Sales Representative ${editorName}` : `Admin ${editorName}`;
-    recommendPiReviewAfterChange(db, order, editorName, previousItemSnapshot);
+    if (!generatePiHere) recommendPiReviewAfterChange(db, order, editorName, previousItemSnapshot);
+    if (needChangeInPi && !generatePiHere) {
+      markPiRevisionPendingFromEdit(db, order, editorName, editorRole);
+    }
     reopenAccountingReviewAfterOrderEdit(db, order, editorName, previousItemSnapshot);
     appendOrderAudit(
       order,

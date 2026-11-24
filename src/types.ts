@@ -594,6 +594,11 @@ export interface InquiryPiHistoryRecord {
   rejectedAt?: string;
   rejectedBy?: string;
   rejectionReason?: string;
+  previousRevisionId?: string;
+  createdById?: string;
+  createdByRole?: string;
+  snapshot?: Record<string, any>;
+  paymentBreakdown?: Record<string, any>;
 }
 
 export interface InquiryTimelineEvent {
@@ -800,6 +805,8 @@ export interface OrderItem {
   supplyPrefix?: string;
   quantity: string | number;
   unit?: string;
+  /** Item tax rate captured when the order/inquiry line is created. */
+  taxPercentage?: 0 | 5 | 12 | 18 | 28;
   /** Sales/Accounting reference quote; informational only, never used in totals. */
   quotedPrice?: string;
   notes?: string;
@@ -944,7 +951,9 @@ export interface OrderRecord {
   inquiryPiFileName?: string;
   factoryStage?: 'new_order' | 'order_confirmed' | 'material_skd' | 'material_requested' | 'material_issued' | 'in_production' | 'qc' | 'qc_inspection' | 'packing' | 'packed' | 'parcel_packed' | 'billing' | 'dispatch' | 'completed' | 'cancelled';
   factoryPhotos?: FactoryPhoto[];
-  billingStatus?: 'NOT_TRIGGERED' | 'BILLING_PENDING' | 'BILLING_COMPLETED';
+  billingStatus?: 'NOT_TRIGGERED' | 'BILLING_PENDING' | 'BILLING_IN_PROGRESS' | 'BILLING_COMPLETED';
+  billingReconciliationProgress?: { pending: boolean; billedQuantity: number; totalQuantity: number; cumulativeInvoiceAmount: number; partCount: number; updatedAt: string };
+  billingReconciliation?: { expectedPiAmount: number; finalInvoiceAmount: number; difference: number; matched: boolean; checkedAt: string; invoiceNumber: string; splitDelivery?: boolean; billedQuantity?: number; totalQuantity?: number };
   invoiceNumber?: string;
   isModifiedByAdmin?: boolean;
   isModifiedBySalesRep?: boolean;
@@ -1218,6 +1227,13 @@ export interface PIRevision {
   isCurrentApproved: boolean;
   visibleToCustomer?: boolean;
   changeReason?: string;
+  previousRevisionId?: string;
+  createdById?: string;
+  createdByRole?: string;
+  createdDate?: string;
+  createdTime?: string;
+  snapshot?: Record<string, any>;
+  paymentBreakdown?: Record<string, any>;
 }
 
 export interface DeliveryPart {

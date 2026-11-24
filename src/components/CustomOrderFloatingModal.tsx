@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
+import type { ItemTaxPercentage } from '../utils/orderItemTax';
+import { useOrderSupplyTypes } from '../utils/useOrderSupplyTypes';
 import OrderItemSuggestionInput from './common/OrderItemSuggestionInput';
 import { shareWhatsAppUrl } from '../utils/universalShare';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
@@ -39,6 +41,7 @@ import {
   blockNonIntegerQuantityKeys
 } from '../utils/universalOrderItemUtils';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import { GenerateHerePIFlow, type GenerateHerePiTarget } from './dashboard/GenerateHerePIFlow';
 
 const getWhatsAppMessageFromUrl = (url: string | null): string => {
   if (!url) return '';
@@ -63,9 +66,11 @@ export interface OrderLineItem {
   quantity: string;
   unit: string;
   quotedPrice?: string;
+  taxPercentage?: ItemTaxPercentage | null;
 }
 
 export const CustomOrderFloatingModal: React.FC = () => {
+  const orderSupplyTypes = useOrderSupplyTypes();
   const { 
     currentUser, 
     salesRepUser, 
@@ -225,6 +230,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
   // Inquiry PI Checkbox & Instructions
   const [inquiryPiRequired, setInquiryPiRequired] = useState(false);
+  const [generatePiHere, setGeneratePiHere] = useState(false);
+  const [piFlowTarget, setPiFlowTarget] = useState<GenerateHerePiTarget | null>(null);
   const [inquiryPiInstructions, setInquiryPiInstructions] = useState('');
 
   // Sales Rep Selection (for Admin)
@@ -253,6 +260,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
         if (typeof saved.unregisteredCity === 'string') setUnregisteredCity(saved.unregisteredCity);
         if (typeof saved.unregisteredAddress === 'string') setUnregisteredAddress(saved.unregisteredAddress);
         if (typeof saved.inquiryPiRequired === 'boolean') setInquiryPiRequired(saved.inquiryPiRequired);
+        if (typeof saved.generatePiHere === 'boolean') setGeneratePiHere(saved.generatePiHere);
         if (typeof saved.inquiryPiInstructions === 'string') setInquiryPiInstructions(saved.inquiryPiInstructions);
         if (typeof saved.selectedRepId === 'string') setSelectedRepId(saved.selectedRepId);
         if (saved.isOpen === true) setIsOpen(true);
@@ -337,7 +345,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
       if (row.id !== id) return row;
       if (field === 'supplyType') {
         const parsedType = tryNormalizeSupplyType(value);
-        const supplyType: SupplyType | '' = parsedType && (ORDER_SUPPLY_TYPES as readonly string[]).includes(parsedType) ? parsedType : '';
+        const supplyType: SupplyType | '' = parsedType && orderSupplyTypes.includes(parsedType) ? parsedType : '';
         // Descriptions and autocomplete entries are specific to the chosen supply type.
         return { ...row, supplyType, description: row.supplyType === supplyType ? row.description : '' };
       }
@@ -383,7 +391,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
   const rememberOrderSuggestions = async (rows: OrderLineItem[]) => {
     const items = rows
       .filter(row => row.description.trim().length >= 2)
-      .map(row => ({ supplyType: row.supplyType || 'Finish', value: row.description.trim() }));
+      .map(row => ({ supplyType: row.supplyType || 'Finish', value: row.description.trim(), taxPercentage: row.taxPercentage }));
     if (!items.length) return;
     try {
       await fetch('/api/crm/order-item-suggestions', {
@@ -507,7 +515,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
       setErrorMessage('Please enter at least one order line with item name or specification details.');
       return false;
     }
-    if (validRows.some(row => !row.supplyType || !(ORDER_SUPPLY_TYPES as readonly string[]).includes(row.supplyType))) {
+    if (validRows.some(row => !row.supplyType || !orderSupplyTypes.includes(row.supplyType))) {
       setErrorMessage('Please choose a Supply Type for each item.');
       return false;
     }
@@ -553,6 +561,11 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
     try {
       const validRows = orderRows.filter(r => r.description.trim().length > 0);
+      if (validRows.some(row => row.taxPercentage == null || ![0, 5, 12, 18, 28].includes(Number(row.taxPercentage)))) {
+        setErrorMessage('Select a tax percentage for each custom item before continuing.');
+        crmSubmitLockRef.current = false;
+        return;
+      }
       const structuredItems = validRows.map((r, idx) => {
         const desc = r.description.trim();
         const rawQty = parseInt(r.quantity.replace(/[^0-9]/g, ''), 10);
@@ -570,6 +583,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
           description: desc,
           quantity: parsedQty,
           unit: unit,
+          taxPercentage: r.taxPercentage,
           quotedPrice: showQuotedPrices && r.quotedPrice?.trim() ? r.quotedPrice.trim() : undefined,
           status: 'active'
         };
@@ -588,8 +602,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
           : (isRepLoggedIn ? salesRepUser?.name : (adminUser?.name || 'Administrator')),
         status: 'pending',
         shareInstructions: shareInstructions.trim() || undefined,
-        inquiryPiRequired,
-        inquiryPiInstructions: inquiryPiRequired ? inquiryPiInstructions.trim() : undefined,
+        inquiryPiRequired: inquiryPiRequired || generatePiHere,
+        inquiryPiInstructions: inquiryPiRequired || generatePiHere ? inquiryPiInstructions.trim() : undefined,
         deliveryTimeline: Number(deliveryTimeline),
         emergencyProduction: Boolean(emergencyProduction)
       };
@@ -657,6 +671,21 @@ export const CustomOrderFloatingModal: React.FC = () => {
       }
 
       void rememberOrderSuggestions(validRows);
+
+      if (generatePiHere && data.enquiry?.id) {
+        setBackgroundSubmissionMessage(null);
+        setIsOpen(false);
+        setPiFlowTarget({
+          kind: 'inquiry',
+          id: String(data.enquiry.id),
+          referenceId: String(data.enquiry.id),
+          party: data.enquiry.customerShopName || data.enquiry.customerName || payload.customerShopName || payload.customerName || '',
+          mobile: data.enquiry.customerMobile || data.enquiry.customerPhone || payload.customerMobile,
+          customerCity: data.enquiry.city || payload.city || '',
+          items: data.enquiry.inquiryItems || structuredItems
+        });
+        return;
+      }
 
       if (openWhatsApp) {
         const enquiryId = data.enquiry?.id || data.id || 'Created';
@@ -759,9 +788,9 @@ export const CustomOrderFloatingModal: React.FC = () => {
           ? (repObj?.mobile || '')
           : (repObj?.mobile || selectedCustomer?.assignedSalesRepMobile || ''),
         items: orderItems,
-        makePi: inquiryPiRequired,
-        piRequired: inquiryPiRequired,
-        piInstructions: inquiryPiRequired ? inquiryPiInstructions.trim() : undefined,
+        makePi: inquiryPiRequired || generatePiHere,
+        piRequired: inquiryPiRequired || generatePiHere,
+        piInstructions: inquiryPiRequired || generatePiHere ? inquiryPiInstructions.trim() : undefined,
         factoryInstructions: shareInstructions.trim() || undefined,
         shareInstructions: shareInstructions.trim() || undefined,
         notes: shareInstructions.trim() || undefined,
@@ -807,6 +836,21 @@ export const CustomOrderFloatingModal: React.FC = () => {
       if (!data.idempotentReplay) {
         void rememberOrderSuggestions(validRows);
         window.dispatchEvent(new CustomEvent('order-created', { detail: data.order }));
+      }
+
+      if (generatePiHere && data.order?.id) {
+        setBackgroundSubmissionMessage(null);
+        setIsOpen(false);
+        setPiFlowTarget({
+          kind: 'order',
+          id: String(data.order.id),
+          referenceId: String(data.order.masterOrderId || data.order.id),
+          party: data.order.customerShopName || data.order.customerName || targetShop,
+          mobile: data.order.customerMobile || targetMobile,
+          customerCity: data.order.customerCity || data.order.city || targetCity,
+          items: data.order.items || orderItems
+        });
+        return;
       }
 
       const digits = targetMobile.replace(/\D/g, '');
@@ -938,9 +982,9 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
       {/* 2. IDENTICAL FORM MODAL (ACCESSED BOTH FROM FLOATING BUTTON & CART DRAWER) */}
       {isOpen && (
-        <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/85 backdrop-blur-md overscroll-contain overflow-y-auto animate-in fade-in duration-150">
+        <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-1 sm:p-4 pt-14 sm:pt-4 bg-slate-950/85 backdrop-blur-md overscroll-contain overflow-y-auto animate-in fade-in duration-150">
           <div 
-            data-theme-surface-level="2" className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full lg:w-[70vw] lg:max-w-[45rem] overflow-hidden border border-slate-200 max-h-[calc(100dvh-4.5rem)] sm:max-h-[96vh] my-auto sm:my-0 flex flex-col"
+            data-theme-surface-level="2" className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-[calc(100vw-8px)] lg:w-[70vw] lg:max-w-[45rem] overflow-hidden border border-slate-200 max-h-[calc(100dvh-4.5rem)] sm:max-h-[96vh] my-auto sm:my-0 flex flex-col"
             onClick={(e) => e.stopPropagation()}
             id="custom-order-modal"
           >
@@ -1226,13 +1270,13 @@ export const CustomOrderFloatingModal: React.FC = () => {
                 </div>
 
                 {/* Rows List */}
-                <div data-theme-order-lines className="relative space-y-2 lg:space-y-0 lg:rounded-xl lg:border lg:border-slate-200 lg:bg-slate-50 lg:divide-y lg:divide-slate-200 lg:overflow-visible">
+                <div data-theme-order-lines className="relative space-y-1.5 lg:space-y-0 lg:rounded-xl lg:border lg:border-slate-200 lg:bg-slate-50 lg:divide-y lg:divide-slate-200 lg:overflow-visible">
                   {orderRows.map((row, idx) => (
                     <div 
                       key={row.id}
                       data-order-row={row.id}
                       data-theme-order-item-row
-                      className="p-1.5 sm:p-1.5 bg-slate-50 hover:bg-amber-50/30 border border-slate-200 hover:border-amber-300 rounded-xl flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 transition-all shadow-2xs lg:bg-transparent lg:hover:bg-transparent lg:border-0 lg:hover:border-transparent lg:rounded-none lg:shadow-none"
+                      className="p-1 sm:p-1 bg-slate-50 hover:bg-amber-50/30 border border-slate-200 hover:border-amber-300 rounded-xl flex flex-col sm:flex-row items-stretch sm:items-center gap-x-1 gap-y-0.5 sm:gap-y-1 transition-all shadow-2xs lg:bg-transparent lg:hover:bg-transparent lg:border-0 lg:hover:border-transparent lg:rounded-none lg:shadow-none"
                     >
                       {/* First row: item number, supply type, and delete action */}
                       <div className="grid grid-cols-[1.5rem_minmax(0,1fr)_2.5rem] items-center gap-1.5 sm:contents">
@@ -1261,7 +1305,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                             }`}
                           >
                             <option value="">Select</option>
-                            {ORDER_SUPPLY_TYPES.map(option => (
+                            {orderSupplyTypes.map(option => (
                               <option key={option} value={option}>{option}</option>
                             ))}
                           </select>
@@ -1282,14 +1326,21 @@ export const CustomOrderFloatingModal: React.FC = () => {
                       </div>
 
                       {/* 3. Item Name / Technical Specification */}
-                      <div className="w-full min-w-0 sm:contents">
-                        <OrderItemSuggestionInput
-                          supplyType={row.supplyType}
-                          value={row.description}
-                          onChange={value => handleRowChange(row.id, 'description', value)}
-                          onEnterAfterSelect={() => focusOrderField(row.id, 'quantity')}
-                          orderField="description"
-                        />
+                      <div className="flex w-full min-w-0 items-center gap-2 sm:contents">
+                        <div className="flex min-w-0 flex-1 items-center gap-2 sm:contents">
+                          <OrderItemSuggestionInput
+                            supplyType={row.supplyType}
+                            value={row.description}
+                            onChange={value => handleRowChange(row.id, 'description', value)}
+                            taxPercentage={row.taxPercentage}
+                            onTaxPercentageChange={value => handleRowChange(row.id, 'taxPercentage', value)}
+                            onEnterAfterSelect={() => focusOrderField(row.id, 'quantity')}
+                            orderField="description"
+                          />
+                          <div className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-lg border px-2 text-[11px]" aria-label={"Tax percentage for item " + (idx + 1)}>
+                            <span className="opacity-70">Tax</span><strong>{row.taxPercentage != null ? row.taxPercentage + "%" : "—"}</strong>
+                          </div>
+                        </div>
                       </div>
 
                       {/* Compact Controls: Quantity & Unit */}
@@ -1425,18 +1476,32 @@ duction Notes */}
 
                     {/* Commercial Estimate PI Checkbox */}
                     <div data-theme-order-proforma className="h-full p-3 bg-blue-50/80 border border-blue-200 rounded-2xl flex flex-col gap-2 shadow-2xs">
-                      <label className="flex items-center gap-2.5 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={inquiryPiRequired}
-                          onChange={(e) => setInquiryPiRequired(e.target.checked)}
-                          className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 cursor-pointer"
-                        />
-                        <span className="text-xs font-bold text-blue-950 flex items-center gap-1.5">
-                          <FileText className="w-3.5 h-3.5 text-blue-600" />
-                          Request Proforma Invoice
-                        </span>
-                      </label>
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <label className="flex items-center gap-2.5 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={inquiryPiRequired}
+                            onChange={(e) => setInquiryPiRequired(e.target.checked)}
+                            className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 cursor-pointer"
+                          />
+                          <span className="text-xs font-bold text-blue-950 flex items-center gap-1.5">
+                            <FileText className="w-3.5 h-3.5 text-blue-600" />
+                            Request Proforma Invoice
+                          </span>
+                        </label>
+                        <label className="flex items-center gap-2.5 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={generatePiHere}
+                            onChange={(event) => {
+                              setGeneratePiHere(event.target.checked);
+                              if (event.target.checked) setInquiryPiRequired(true);
+                            }}
+                            className="h-4 w-4 rounded border-slate-300 text-emerald-600"
+                          />
+                          <span className="text-xs font-bold text-emerald-900">Generate here</span>
+                        </label>
+                      </div>
                       {inquiryPiRequired && (
                         <input
                           type="text"
@@ -1719,6 +1784,13 @@ duction Notes */}
             </div>
           </div>
         </div>
+      )}
+      {piFlowTarget && (
+        <GenerateHerePIFlow
+          target={piFlowTarget}
+          actorName={memberUser?.name || salesRepUser?.name || adminUser?.name || currentUser?.fullName || 'Order Creator'}
+          onDismiss={() => setPiFlowTarget(null)}
+        />
       )}
     </>
   );

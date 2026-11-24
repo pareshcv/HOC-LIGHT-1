@@ -52,6 +52,7 @@ import { FollowupReminderBanner } from '../dashboard/FollowupReminderBanner';
 import { PhotoUploadInput } from '../common/PhotoUploadInput';
 import { UserAvatar } from '../common/UserAvatar';
 import { OrderEditItemsEditor } from '../dashboard/OrderEditItemsEditor';
+import { GenerateHerePIFlow, type GenerateHerePiTarget } from '../dashboard/GenerateHerePIFlow';
 import { buildXlsxWorkbook } from '../../utils/xlsxExport';
 import { currentReportMonth, currentReportTheme, formatReportMonth, reportMonthOptions } from '../../utils/reportMonth';
 type CrmDataSnapshot = {
@@ -618,8 +619,13 @@ export const CrmManagementTab: React.FC = () => {
     piRequired: false
   });
   const [isModifyingSaving, setIsModifyingSaving] = useState(false);
+  const [needChangeInPi, setNeedChangeInPi] = useState(false);
+  const [generatePiHere, setGeneratePiHere] = useState(false);
+  const [piFlowTarget, setPiFlowTarget] = useState<GenerateHerePiTarget | null>(null);
 
   const handleStartEditOrderItems = (order: OrderRecord) => {
+    setNeedChangeInPi(false);
+    setGeneratePiHere(false);
     setModifyingOrder(order);
     const matchedCustomer = customers.find(customer => customer.id === order.customerId)
       || customers.find(customer => String(customer.shopName || '').toLowerCase() === String(order.customerShopName || order.shopName || '').toLowerCase());
@@ -691,6 +697,8 @@ export const CrmManagementTab: React.FC = () => {
           items: sanitizedItems,
           customerId: modifyingCustomerId === '__current__' ? undefined : modifyingCustomerId,
           ...modifiedOrderFields,
+          needChangeInPi,
+          generatePiHere: needChangeInPi && generatePiHere,
           updatedBy: 'Admin (Master Editor)'
         })
       });
@@ -699,10 +707,22 @@ export const CrmManagementTab: React.FC = () => {
       if (!res.ok) {
         setModifyOrderError(data.error || 'Failed to modify order items.');
       } else {
+        const savedOrder = data.order || modifyingOrder;
         setModifyingOrder(null);
         setIsModifyingCustomerListOpen(false);
         setModifyOrderError('');
         loadAllCrmData();
+        if (needChangeInPi && generatePiHere) {
+          setPiFlowTarget({
+            kind: 'order',
+            id: String(savedOrder.id),
+            referenceId: String(savedOrder.masterOrderId || savedOrder.id),
+            party: String(savedOrder.customerShopName || savedOrder.shopName || savedOrder.customerName || 'Customer'),
+            mobile: String(savedOrder.customerMobile || ''),
+            customerCity: String(savedOrder.customerCity || savedOrder.city || ''),
+            items: sanitizedItems
+          });
+        }
       }
     } catch {
       setModifyOrderError('Network error saving modified order items.');
@@ -3885,6 +3905,17 @@ span className={`record-status-badge ${rep.status === 'active' ? 'record-status-
               />
             </div>
 
+            <div className="mx-3 mb-2 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border p-2.5 text-xs font-semibold">
+              <label className="inline-flex cursor-pointer items-center gap-2">
+                <input type="checkbox" checked={needChangeInPi} onChange={event => { setNeedChangeInPi(event.target.checked); if (!event.target.checked) setGeneratePiHere(false); }} className="h-4 w-4 accent-slate-800" />
+                <span>Need to Change in Proforma Invoice</span>
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-2">
+                <input type="checkbox" checked={generatePiHere} disabled={!needChangeInPi} onChange={event => setGeneratePiHere(event.target.checked)} className="h-4 w-4 accent-slate-800 disabled:opacity-50" />
+                <span>Generate PI Here</span>
+              </label>
+            </div>
+
             <div data-order-edit-actions="true" data-theme-surface-level="3" className="p-3 sm:p-4 border-t flex justify-end gap-2 shrink-0">
               <button
                 type="button"
@@ -4049,6 +4080,14 @@ span className={`record-status-badge ${rep.status === 'active' ? 'record-status-
             </div>
           </section>
         </div>
+      )}
+      {piFlowTarget && (
+        <GenerateHerePIFlow
+          target={piFlowTarget}
+          actorName="Admin"
+          onComplete={loadAllCrmData}
+          onDismiss={() => setPiFlowTarget(null)}
+        />
       )}
     </div>
   );

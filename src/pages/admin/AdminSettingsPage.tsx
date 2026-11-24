@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { DynamicBrandLogo } from '../../components/logos/DynamicBrandLogo';
 import { SectionCustomizationManager } from '../../components/admin/SectionCustomizationManager';
-import { OrderItemSuggestionsManager } from '../../components/admin/OrderItemSuggestionsManager';
 import { safeSettingsValue } from '../../utils/safeSettingsValue';
 import { ThemeController } from './ThemeController';
 import { StartupPreviewSettingsPanel } from '../../components/StartupExperience';
@@ -993,7 +992,6 @@ export const AdminSettingsPage: React.FC = () => {
       <ThemeController />
       <StartupPreviewSettingsPanel />
 
-      <OrderItemSuggestionsManager />
 
       <form onSubmit={handleSaveSettings} className="space-y-8">
         {/* Section 1: Brand Logos (HOC Light & Lacto Enterprise) */}

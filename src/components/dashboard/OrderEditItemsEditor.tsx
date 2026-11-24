@@ -1,4 +1,5 @@
 import React from 'react';
+import { useOrderSupplyTypes } from '../../utils/useOrderSupplyTypes';
 import OrderItemSuggestionInput from '../common/OrderItemSuggestionInput';
 import { Ban, Plus, RotateCcw } from 'lucide-react';
 import {
@@ -47,6 +48,7 @@ const lineDescriptionOf = (item: any): string => {
 export const OrderEditItemsEditor: React.FC<Props> = ({
   items, onItemsChange, showPriceFields, onShowPriceFieldsChange, title = 'Order Line Items', showPriceToggle = true, showSummary = true
 }) => {
+  const orderSupplyTypes = useOrderSupplyTypes();
   const update = (index: number, patch: Record<string, unknown>) => {
     onItemsChange(previous => previous.map((item, row) => row === index ? { ...item, ...patch } : item));
   };
@@ -147,7 +149,7 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
                 key={item.id || index}
                 data-rejected={rejected ? "true" : "false"}
                 data-theme-surface-level="3"
-                className={`order-edit-line-row p-1.5 border rounded-xl flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 transition-all shadow-2xs ${rejected ? 'order-edit-line-row-rejected' : ''}`}
+                className={`order-edit-line-row gap-y-0.5 p-1 sm:p-1.5 border rounded-xl flex flex-col sm:flex-row items-stretch sm:items-center gap-x-1.5 sm:gap-y-1.5 transition-all shadow-2xs ${rejected ? 'order-edit-line-row-rejected' : ''}`}
               >
                 <div className="grid grid-cols-[1.5rem_minmax(0,1fr)] items-center gap-1.5 sm:contents">
                   <div className="flex justify-center sm:w-8 sm:shrink-0">
@@ -166,24 +168,29 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
                       }`}
                     >
                       <option value="">Select</option>
-                      {ORDER_SUPPLY_TYPES.map(option => (
+                      {orderSupplyTypes.map(option => (
                         <option key={option} value={option}>{option}</option>
                       ))}
                       {supplyType === 'SKD' && <option value="SKD" disabled>SKD (existing line)</option>}
                     </select>
                   </div>
                 </div>
-                <div className="w-full min-w-0 sm:contents">
+                <div className="flex w-full min-w-0 items-center gap-2 sm:contents">
                   <OrderItemSuggestionInput
                     supplyType={supplyType}
                     value={description}
                     onChange={value => updateDescription(index, value)}
+                    taxPercentage={item.taxPercentage}
+                    onTaxPercentageChange={value => update(index, { taxPercentage: value })}
                     placeholder="Item Name / Technical Specification"
-                    className="relative w-full min-w-0 sm:flex-1"
+                    className="relative w-full min-w-0 flex-1 sm:flex-1"
                     inputClassName={rejected ? "line-through decoration-rose-600 text-rose-800" : "text-slate-900"}
                     disabled={rejected}
                     ariaLabel={`Item ${index + 1} order line`}
                   />
+                  <div className={"inline-flex min-h-7 w-[4.5rem] sm:min-h-8 shrink-0 items-center justify-center gap-1 rounded-xl border px-2 text-xs " + (rejected ? "opacity-50" : "")} aria-label={"Item " + (index + 1) + " tax percentage"}>
+                    <span className="opacity-70">Tax</span><strong>{item.taxPercentage != null ? item.taxPercentage + "%" : "—"}</strong>
+                  </div>
                 </div>
                 <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap sm:shrink-0">
                   <div className="w-[4.25rem] sm:w-16 shrink-0">
@@ -242,7 +249,7 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
                     aria-label={`${rejected ? "Restore" : "Reject"} order line ${index + 1}`}
                     title={rejected ? "Restore order line" : "Reject order line"}
                     onClick={() => toggleRejected(index)}
-                    className="order-edit-reject-button ml-auto sm:ml-0 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-rose-700 hover:bg-rose-50 hover:text-rose-800 transition-colors cursor-pointer"
+                    className="order-edit-reject-button ml-auto sm:ml-0 inline-flex h-7 w-8 shrink-0 sm:h-8 items-center justify-center rounded-lg text-rose-700 hover:bg-rose-50 hover:text-rose-800 transition-colors cursor-pointer"
                   >
                     {rejected ? <RotateCcw className="w-4 h-4" /> : <Ban className="w-4 h-4" />}
                   </button>

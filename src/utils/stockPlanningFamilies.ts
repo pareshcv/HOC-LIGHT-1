@@ -80,6 +80,10 @@ function identify(item: PlanningItem, options: Map<string, Set<string>>) {
   const name = item.productName || '';
   const model = /^(?:hoc[- ]?)?custom$/i.test(item.modelNumber || '') ? '' : item.modelNumber || '';
   const supply = item.supplyType || 'Finish';
+  if (/^extra items?$/i.test(supply.trim())) {
+    const productName = combine([model, name, item.variant], /(?:^|\s)extra items?\s*$/gi);
+    return { productName, detail: productName, supplyType: 'Extra Item', kind: 'Extra Item' };
+  }
   const fields = [model, name, item.variant];
   const physical = [item.wattage, item.bodyColor, item.reflectorColor, item.shape].filter(Boolean).join(' ');
   const driver = /driver/i.test(supply) || (!item.bodyColor && !item.reflectorColor && !/housing/i.test(supply) &&

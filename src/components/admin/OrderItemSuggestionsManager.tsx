@@ -1,11 +1,15 @@
-import React, { useRef, useState } from 'react';
-import { Download, RefreshCw, Trash2, Upload } from 'lucide-react';
-import { ORDER_SUPPLY_TYPES, OrderSupplyType, tryNormalizeSupplyType } from '../../utils/universalOrderItemUtils';
+import React, { useEffect, useRef, useState } from 'react';
+import { Download, RefreshCw, Upload, Save, ListFilter, Plus, Trash2 } from 'lucide-react';
+import { ORDER_SUPPLY_TYPES, tryNormalizeSupplyType } from '../../utils/universalOrderItemUtils';
+import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../../utils/orderItemTax';
+import { refreshOrderSupplyTypes } from '../../utils/useOrderSupplyTypes';
 
-type SuggestionType = OrderSupplyType;
-type ImportRow = { id?: string; supplyType: SuggestionType; value: string };
+type SuggestionType = string;
+type ImportRow = { id?: string; supplyType: SuggestionType; value: string; taxPercentage: ItemTaxPercentage };
+type ManagedRow = { id?: string; supplyType: SuggestionType; value: string; taxPercentage: ItemTaxPercentage; parentHousingId?: string; customFields: Record<string, string> };
+type CustomColumn = { key: string; label: string; position: number };
 
-const FILE_SLUG_BY_CATEGORY: Record<SuggestionType, string> = {
+const FILE_SLUG_BY_CATEGORY: Record<string, string> = {
   Housing: 'housing',
   Finish: 'finish',
   Strip: 'strip',
@@ -65,10 +69,63 @@ const normalized = (value: string) =>
 
 export const OrderItemSuggestionsManager: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<SuggestionType>('Housing');
+  const [supplyTypes, setSupplyTypes] = useState<string[]>([...ORDER_SUPPLY_TYPES]);
   const [busyAction, setBusyAction] = useState('');
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(false);
+  const [managedRows, setManagedRows] = useState<ManagedRow[]>([]);
+  const [customColumns, setCustomColumns] = useState<CustomColumn[]>([]);
+  const [housingRows, setHousingRows] = useState<Array<{id: string; value: string}>>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [loadedCategory, setLoadedCategory] = useState<SuggestionType | null>(null);
+
+  const saveManagedRows = async () => {
+    if (loadedCategory !== selectedCategory) { setMessage('Load this supply type before saving.'); setIsError(true); return; }
+    setBusyAction('save-rows'); setMessage(''); setIsError(false);
+    try {
+      const response = await fetch('/api/crm/admin/order-item-suggestions', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ supplyType: selectedCategory, items: managedRows.map(row => ({
+          ...(row.id ? { id: row.id } : {}), value: row.value, taxPercentage: row.taxPercentage,
+          parentHousingId: row.parentHousingId,
+          customFields: row.customFields
+        })) })
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Could not save suggestions.');
+      setMessage(`Database updated. ${data.total} ${selectedCategory} suggestions saved.`);
+      const refresh = await fetch(`/api/crm/admin/order-item-suggestions?supplyType=${encodeURIComponent(selectedCategory)}`);
+      const refreshed = await refresh.json();
+      if (refresh.ok && Array.isArray(refreshed.suggestions)) setManagedRows(refreshed.suggestions.map((item: any) => ({
+        id: String(item.id), supplyType: selectedCategory, value: String(item.value || ''), taxPercentage: parseItemTaxPercentage(item.taxPercentage) ?? getDefaultItemTaxPercentage(item.value),
+        parentHousingId: item.parentHousingId,
+        customFields: item.customFields || {}
+      })));
+    } catch (error: any) { setMessage(error?.message || 'Could not save suggestions.'); setIsError(true); }
+    finally { setBusyAction(''); }
+  };
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/crm/admin/order-item-suggestion-columns').then(response => response.json()).then(data => { if (active && Array.isArray(data.columns)) setCustomColumns(data.columns); }).catch(() => {});
+    fetch('/api/crm/admin/order-item-suggestion-types').then(response => response.json()).then(data => { if (active && Array.isArray(data.supplyTypes) && data.supplyTypes.length) { setSupplyTypes(data.supplyTypes); setSelectedCategory(current => data.supplyTypes.includes(current) ? current : data.supplyTypes[0]); } }).catch(() => {});
+    if (selectedCategory === 'Finish') fetch('/api/crm/admin/order-item-suggestions?supplyType=Housing').then(response => response.json()).then(data => { if (active && Array.isArray(data.suggestions)) setHousingRows(data.suggestions.map((row: any) => ({ id: String(row.id), value: String(row.value || '') }))); }).catch(() => {});
+    return () => { active = false; };
+  }, [selectedCategory]);
+
+  const addCustomColumn = async () => {
+    const label = window.prompt('Name the new column. It will be available for all supply types.');
+    if (!label?.trim()) return;
+    setBusyAction('save-columns');
+    try {
+      const response = await fetch('/api/crm/admin/order-item-suggestion-columns', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ columns: customColumns.concat({ key: 'custom_' + Date.now(), label: label.trim(), position: customColumns.length }) }) });
+      const data = await response.json();
+      if (!response.ok || !Array.isArray(data.columns)) throw new Error(data.error || 'Could not add column.');
+      setCustomColumns(data.columns); setMessage('New column added for all supply types.'); setIsError(false);
+    } catch (error: any) { setMessage(error?.message || 'Could not add column.'); setIsError(true); }
+    finally { setBusyAction(''); }
+  };
 
   const downloadCsv = async (supplyType: SuggestionType) => {
     setBusyAction(`download-${supplyType}`);
@@ -81,60 +138,19 @@ export const OrderItemSuggestionsManager: React.FC = () => {
         throw new Error(data.error || `Could not download the ${supplyType} list.`);
       }
       const rows = [
-        ['id', 'supply_type', 'suggestion_text'].join(','),
-        ...data.suggestions.map((item: any) => [String(item.id), supplyType, String(item.value || '')].map(csvCell).join(','))
+        ['id', 'supply_type', 'suggestion_text', 'tax_percentage'].join(','),
+        ...data.suggestions.map((item: any) => [String(item.id), supplyType, String(item.value || ''), String(item.taxPercentage ?? getDefaultItemTaxPercentage(item.value))].map(csvCell).join(','))
       ];
       const blob = new Blob(['\uFEFF', rows.join('\r\n')], { type: 'text/csv;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `${FILE_SLUG_BY_CATEGORY[supplyType]}-order-suggestions.csv`;
+      link.download = `${FILE_SLUG_BY_CATEGORY[supplyType] || supplyType.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-order-suggestions.csv`;
       link.click();
       URL.revokeObjectURL(url);
       setMessage(`${supplyType} suggestions CSV downloaded.`);
     } catch (error: any) {
       setMessage(error?.message || `Could not download the ${supplyType} list.`);
-      setIsError(true);
-    } finally {
-      setBusyAction('');
-    }
-  };
-
-  const clearSelectedDivision = async () => {
-    const supplyType = selectedCategory;
-    if (!window.confirm(`Remove every ${supplyType} suggestion? Other divisions will remain unchanged.`)) return;
-    setBusyAction(`clear-${supplyType}`);
-    setMessage('');
-    setIsError(false);
-    try {
-      const response = await fetch('/api/crm/admin/order-item-suggestions', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ supplyType, items: [] })
-      });
-      const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || `Could not clear the ${supplyType} list.`);
-      setMessage(`${supplyType} suggestions cleared. ${data.removed || 0} rows removed.`);
-    } catch (error: any) {
-      setMessage(error?.message || `Could not clear the ${supplyType} list.`);
-      setIsError(true);
-    } finally {
-      setBusyAction('');
-    }
-  };
-
-  const clearAllDivisions = async () => {
-    if (!window.confirm('Permanently remove all suggestions from all 7 divisions and restart suggestion numbering at 1?')) return;
-    setBusyAction('clear-all');
-    setMessage('');
-    setIsError(false);
-    try {
-      const response = await fetch('/api/crm/admin/order-item-suggestions', { method: 'DELETE' });
-      const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Could not clear all suggestion lists.');
-      setMessage(`All 7 divisions cleared. ${data.removed || 0} rows removed; new suggestions will start at ID 1.`);
-    } catch (error: any) {
-      setMessage(error?.message || 'Could not clear all suggestion lists.');
       setIsError(true);
     } finally {
       setBusyAction('');
@@ -156,8 +172,10 @@ export const OrderItemSuggestionsManager: React.FC = () => {
       const parsed = parseCsv(await file.text());
       if (!parsed.length) throw new Error('The CSV file is empty.');
       const header = parsed[0].map(value => value.trim().toLowerCase());
-      if (header.join('|') !== 'id|supply_type|suggestion_text') {
-        throw new Error('Use the CSV format: id, supply_type, suggestion_text.');
+      const hasTaxColumn = header.join('|') === 'id|supply_type|suggestion_text|tax_percentage';
+      const legacyHeader = header.join('|') === 'id|supply_type|suggestion_text';
+      if (!hasTaxColumn && !legacyHeader) {
+        throw new Error('Use CSV columns: id, supply_type, suggestion_text, tax_percentage.');
       }
       if (parsed.length - 1 > 10000) throw new Error('The file can contain up to 10,000 suggestions.');
 
@@ -167,11 +185,11 @@ export const OrderItemSuggestionsManager: React.FC = () => {
       items = [];
       parsed.slice(1).forEach((values, index) => {
         const rowNumber = index + 2;
-        if (values.length !== 3) {
-          issues.push(`Row ${rowNumber}: expected exactly three CSV columns.`);
+        if (values.length !== (hasTaxColumn ? 4 : 3)) {
+          issues.push(`Row ${rowNumber}: expected ${hasTaxColumn ? 'four' : 'three'} CSV columns.`);
           return;
         }
-        const [rawId, rawType, rawValue] = values;
+        const [rawId, rawType, rawValue, rawTaxPercentage] = values;
         const id = rawId.trim();
         const normalizedRowType = tryNormalizeSupplyType(rawType);
         const value = rawValue.normalize('NFKC').trim().replace(/\s+/g, ' ');
@@ -182,13 +200,15 @@ export const OrderItemSuggestionsManager: React.FC = () => {
         }
         if (value.length < 2 || value.length > 255) issues.push(`Row ${rowNumber}: suggestion text must be 2–255 characters.`);
         const key = normalized(value);
+        const taxPercentage = rawTaxPercentage === undefined ? 18 : parseItemTaxPercentage(rawTaxPercentage);
+        if (rawTaxPercentage !== undefined && taxPercentage === null) issues.push(`Row ${rowNumber}: tax_percentage must be a valid GST slab (0, 5, 12, 18, or 28).`);
         if (key && seenValues.has(key)) issues.push(`Row ${rowNumber}: duplicate suggestion text.`);
         if (id) seenIds.add(id);
         if (key) seenValues.add(key);
         if (id && !/^\d+$/.test(id)) return;
         if (normalizedRowType !== supplyType) return;
-        if (value.length < 2 || value.length > 255 || !key) return;
-        items.push({ ...(id ? { id } : {}), supplyType, value });
+        if (value.length < 2 || value.length > 255 || !key || taxPercentage === null) return;
+        items.push({ ...(id ? { id } : {}), supplyType, value, taxPercentage });
       });
       if (issues.length) throw new Error(issues.slice(0, 12).join(' '));
     } catch (error: any) {
@@ -225,72 +245,54 @@ export const OrderItemSuggestionsManager: React.FC = () => {
   const buttonClass = 'flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-center text-xs font-bold transition-colors disabled:cursor-wait disabled:opacity-60 cursor-pointer';
 
   return (
-    <section id="order-item-suggestion-settings" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-3">
+    <section id="order-item-suggestion-settings" className="flex h-full min-h-0 flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 shadow-sm">
       <div>
-        <h2 className="text-base font-black text-slate-900">Order Description Suggestions (7 Divisions)</h2>
-        <p className="mt-1 text-[11px] text-slate-600">Select a division CSV to download, edit in Excel, or upload to replace that division's list.</p>
+        <h2 className="text-base font-black text-slate-900">Item Suggestion &amp; Tax Settings</h2>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-[minmax(210px,1.8fr)_repeat(4,minmax(0,1fr))]">
-        <select
-          aria-label="Order suggestion division"
-          value={selectedCategory}
-          disabled={busy}
-          onChange={(event) => {
-            setSelectedCategory(event.target.value as SuggestionType);
-            setMessage('');
-            setIsError(false);
-          }}
-          className="col-span-2 h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-black uppercase tracking-wide text-slate-900 cursor-pointer lg:col-span-1"
-        >
-          {ORDER_SUPPLY_TYPES.map(category => (
-            <option key={category} value={category}>{category}</option>
-          ))}
+      <div className="grid grid-cols-4 gap-2 lg:grid-cols-[minmax(220px,1.6fr)_repeat(4,minmax(125px,1fr))]">
+        <select aria-label="Order suggestion division" value={selectedCategory} disabled={busy}
+          onChange={event => { setSelectedCategory(event.target.value as SuggestionType); setManagedRows([]); setLoadedCategory(null); setMessage(''); setIsError(false); }}
+          className="col-span-2 lg:col-span-1 h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-black uppercase tracking-wide text-slate-900 cursor-pointer">
+          {supplyTypes.map(category => <option key={category} value={category}>{category}</option>)}
         </select>
-
-        <button
-          type="button"
-          onClick={() => void downloadCsv(selectedCategory)}
-          disabled={busy}
-          data-theme-button="primary"
-          className={`${buttonClass} border-blue-200 bg-blue-700 text-white hover:bg-blue-800`}
-        >
-          {busyAction === `download-${selectedCategory}` ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4 shrink-0" />}
-          <span>Download {selectedCategory} CSV</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => { setMessage(''); setIsError(false); fileInputRef.current?.click(); }}
-          disabled={busy}
-          data-theme-button="warning"
-          className={`${buttonClass} border-amber-300 bg-amber-400 text-slate-950 hover:bg-amber-500`}
-        >
-          {busyAction === `upload-${selectedCategory}` ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4 shrink-0" />}
-          <span>Update {selectedCategory} CSV</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => void clearSelectedDivision()}
-          disabled={busy}
-          data-theme-button="danger"
-          className={`${buttonClass} border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100`}
-        >
-          {busyAction === `clear-${selectedCategory}` ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4 shrink-0" />}
-          <span>Clear {selectedCategory}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => void clearAllDivisions()}
-          disabled={busy}
-          data-theme-button="danger"
-          className={`${buttonClass} border-red-300 bg-red-50 text-red-700 hover:bg-red-100`}
-        >
-          {busyAction === 'clear-all' ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-          <span>Clear All 7 Divisions</span>
-        </button>
+        <button type="button" onClick={() => {
+          setBusyAction('load'); setMessage(''); setIsError(false);
+          fetch(`/api/crm/admin/order-item-suggestions?supplyType=${encodeURIComponent(selectedCategory)}`)
+            .then(async response => { const data = await response.json(); if (!response.ok || !Array.isArray(data.suggestions)) throw new Error(data.error || 'Could not load suggestions.');
+              setManagedRows(data.suggestions.map((item: any) => ({ id: String(item.id), supplyType: selectedCategory, value: String(item.value || ''), taxPercentage: parseItemTaxPercentage(item.taxPercentage) ?? getDefaultItemTaxPercentage(item.value), parentHousingId: item.parentHousingId, customFields: item.customFields || {} }))); setLoadedCategory(selectedCategory);
+            }).catch((error: any) => { setMessage(error?.message || 'Could not load suggestions.'); setIsError(true); }).finally(() => setBusyAction(''));
+        }} disabled={busy} className={`${buttonClass} border-slate-300 bg-slate-100 text-slate-900 hover:bg-slate-200`}><ListFilter className="h-4 w-4"/><span>Load</span></button>
+        <button type="button" onClick={() => void saveManagedRows()} disabled={busy} className={`${buttonClass} border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800`}><Save className="h-4 w-4"/><span>Save</span></button>
+        <button type="button" onClick={() => void downloadCsv(selectedCategory)} disabled={busy} className={`${buttonClass} col-span-2 lg:col-span-1 border-blue-200 bg-blue-700 text-white hover:bg-blue-800`}><Download className="h-4 w-4"/><span>Download CSV</span></button>
+        <button type="button" onClick={() => { setMessage(''); setIsError(false); fileInputRef.current?.click(); }} disabled={busy} className={`${buttonClass} col-span-2 lg:col-span-1 border-amber-300 bg-amber-400 text-slate-950 hover:bg-amber-500`}><Upload className="h-4 w-4"/><span>Upload CSV</span></button>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={async () => {
+          const supplyType = window.prompt('New supply type name:')?.trim();
+          if (!supplyType) return;
+          setBusyAction('add-type'); setMessage(''); setIsError(false);
+          try {
+            const response = await fetch('/api/crm/admin/order-item-suggestion-types', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ supplyType }) });
+            const data = await response.json();
+            if (!response.ok || !Array.isArray(data.supplyTypes)) throw new Error(data.error || 'Could not add supply type.');
+            setSupplyTypes(data.supplyTypes); setSelectedCategory(data.supplyTypes.find((type: string) => type.toLowerCase() === supplyType.toLowerCase()) || data.supplyTypes[data.supplyTypes.length - 1] || supplyType); setManagedRows([]); setLoadedCategory(null); setMessage('Supply type added.'); setIsError(false);
+            await refreshOrderSupplyTypes();
+          } catch (error: any) { setMessage(error?.message || 'Could not add supply type.'); setIsError(true); }
+          finally { setBusyAction(''); }
+        }} disabled={busy} className="h-9 rounded-lg border px-3 text-xs font-bold"><Plus className="mr-1 inline h-3.5 w-3.5"/>Add supply type</button>
+        <button type="button" onClick={async () => {
+          if (!window.confirm(`Delete ${selectedCategory} and its saved suggestions?`)) return;
+          setBusyAction('delete-type'); setMessage(''); setIsError(false);
+          try {
+            const response = await fetch('/api/crm/admin/order-item-suggestion-types', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ supplyType: selectedCategory }) });
+            const data = await response.json();
+            if (!response.ok || !Array.isArray(data.supplyTypes) || !data.supplyTypes.length) throw new Error(data.error || 'At least one supply type must remain.');
+            setSupplyTypes(data.supplyTypes); setSelectedCategory(data.supplyTypes[0]); setManagedRows([]); setLoadedCategory(null); setMessage('Supply type and its suggestions deleted.'); setIsError(false);
+            await refreshOrderSupplyTypes();
+          } catch (error: any) { setMessage(error?.message || 'Could not delete supply type.'); setIsError(true); }
+          finally { setBusyAction(''); }
+        }} disabled={busy || supplyTypes.length <= 1} className="h-9 rounded-lg border border-rose-300 px-3 text-xs font-bold text-rose-700"><Trash2 className="mr-1 inline h-3.5 w-3.5"/>Delete supply type</button>
       </div>
 
       <input
@@ -307,6 +309,31 @@ export const OrderItemSuggestionsManager: React.FC = () => {
       />
 
 
+
+      <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-slate-300">
+        <table className="w-full min-w-[720px] border-collapse text-left text-xs">
+          <thead className="bg-slate-100 text-slate-800"><tr>
+            <th className="border px-2 py-2">ID</th><th className="border px-2 py-2">Supply Type</th>
+            <th className="border px-2 py-2">Item Description</th><th className="border px-2 py-2">Tax %</th>
+            <th className="border px-2 py-2">Parent Housing</th>{customColumns.map(column => <th key={column.key} className="border px-2 py-2">{column.label}</th>)}
+          </tr></thead>
+          <tbody>{managedRows.map((row, index) => (
+            <tr key={row.id || `new-${index}`}>
+              <td className="border px-2 py-1.5">{row.id || 'New'}</td>
+              <td className="border px-2 py-1.5">{selectedCategory}</td>
+              <td className="border px-2 py-1.5"><input aria-label={`Description for ${selectedCategory} row ${index + 1}`} value={row.value} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, value: event.target.value } : item))} className="w-full rounded-md border px-2 py-1" /></td>
+              <td className="border px-2 py-1.5"><select aria-label={`Tax percentage for ${row.value || 'new item'}`} value={row.taxPercentage} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, taxPercentage: parseItemTaxPercentage(event.target.value) ?? 18 } : item))} className="rounded-md border bg-white px-2 py-1">{[0, 5, 12, 18, 28].map(rate => <option key={rate} value={rate}>{rate}%</option>)}</select></td>
+              <td className="border px-2 py-1.5">{selectedCategory === 'Finish' ? <select aria-label={`Parent housing for ${row.value || 'item'}`} value={row.parentHousingId || ''} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, parentHousingId: event.target.value || undefined } : item))} className="w-full rounded-md border bg-white px-2 py-1"><option value="">Not linked</option>{housingRows.map(housing => <option key={housing.id} value={housing.id}>{housing.value}</option>)}</select> : '—'}</td>
+              {customColumns.map(column => <td key={column.key} className="border px-2 py-1.5"><input aria-label={column.label + ' for ' + (row.value || 'new item')} value={row.customFields?.[column.key] || ''} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, customFields: { ...(item.customFields || {}), [column.key]: event.target.value } } : item))} className="w-full rounded-md border px-2 py-1" /></td>)}
+            </tr>
+          ))}</tbody>
+        </table>
+        <div className="flex flex-wrap gap-2 border-t bg-slate-50 p-2">
+          <button type="button" disabled={busy} onClick={() => setManagedRows(rows => [...rows, { supplyType: selectedCategory, value: '', taxPercentage: 18, customFields: {} }])} className="rounded-lg border px-3 py-2 text-xs font-bold">Add row</button>
+          <button type="button" disabled={busy} onClick={() => void addCustomColumn()} className="rounded-lg border px-3 py-2 text-xs font-bold">Add new column</button>
+
+        </div>
+      </div>
 
       {message && <p role={isError ? 'alert' : 'status'} className={`text-[11px] font-semibold ${isError ? 'text-rose-700' : 'text-emerald-700'}`}>{message}</p>}
     </section>
