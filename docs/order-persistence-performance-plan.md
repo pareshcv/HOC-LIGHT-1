@@ -60,3 +60,48 @@ Record API p50/p95/p99, DB lock and connection wait, snapshot bytes, Node event-
 4. Dashboard projections and load test results at all three tiers before expanding rollout.
 
 For each domain, document the authoritative read/write path and the rollback procedure. A rollback after SQL-only writes must preserve those commits through reconciliation or restore of a newly exported snapshot; avoid reverting to a stale pre-migration snapshot.
+
+
+## Prior diagnostic evidence and root cause
+
+The following measurements were reported in the HOC Light project diagnostics on 24 November 2026. The exact deployment/database identity for those earlier logs was not independently established in this browser session. Treat them as a historical baseline to reproduce on the isolated Testing deployment, not as a current benchmark or a live-site measurement.
+
+| Observation | Earlier diagnostic |
+|---|---:|
+| Canonical JSON snapshot in `hoc_kv_store.v` for key `hoc_app_db` | 7,995,001 bytes (about 7.63 MiB) |
+| Snapshot orders collection | 345 orders; the relational `orders` table was reported as 344 (one-record parity discrepancy to investigate before any load run) |
+| Notifications included in the snapshot | 5,001 |
+| Serialized order data | about 4.21 MB |
+| Serialized notification data | about 2.39 MB |
+| Orders + notifications share of snapshot | about 83% |
+| Persistence latency observed across operations | 1.006–10.874 s |
+| PI / QC / factory-order examples | PI 8.906 s; QC 10.887 s; factory order 5.046–6.112 s |
+| Notification mark-read example | 13.411 s, including 3.192 s waiting in the MySQL write queue |
+| Deletion/tombstone synchronization example | up to 7.328 s |
+
+The primary write path still persists the whole application document as one `LONGTEXT` value in `hoc_kv_store`. The `orders`, `order_items`, `enquiries`, `products`, `categories`, `members`, `customers`, and `settings` tables are relational mirrors/projections synchronized from that snapshot; the snapshot remains the canonical persistence source for ordinary mutations. The MySQL adapter's relational-sync collection list does not include notifications, so notification records remain embedded in the large JSON document.
+
+Consequently, a small action such as marking one notification read still serializes, queues, and writes the full application snapshot before the request can confirm durable success. The request must continue to wait for confirmed persistence; removing that wait would report success before data is durable. Snapshot-size reduction and reduced redundant synchronization are useful first steps, but they do not by themselves remove this O(total document size) write cost.
+
+The reported 345-versus-344 order count must be reconciled on a read-only Testing diagnostic before seeding or comparing 1k/2k/5k datasets. Do not use the admin Sync/Restore controls to fix it during benchmarking. No historical count, latency, or snapshot-size value above is a claim about the current Testing database.
+
+## Current PR boundary
+
+This PR contains the first low-risk reduction step: serialize the request snapshot once for the local write, avoid redundant relational-record upserts/tombstones, retain the queued relational snapshot on retry, and stop the cross-tab manual-refresh rebroadcast loop while batching adjacent revision notifications.
+
+It does **not** yet make record-level SQL the authoritative source for orders, PI, notifications, photos, audit, billing, or stock. It does not prove a speedup at 1,000, 2,000, or 5,000 orders. Full relational cutover remains gated on the phases below and on an isolated Testing MySQL benchmark.
+
+## Recommended implementation phases
+
+1. **Reproduce and instrument on Testing.** Capture snapshot bytes, JSON serialization time, local file-write time, MySQL queue wait, `hoc_kv_store` write/commit time, background relational-sync duration, and HTTP response time separately. Record the site commit and Testing DB row counts with each run. Reconcile snapshot/table counts read-only before load data is inserted.
+2. **Normalize notifications first.** Add recipient-scoped notification rows and indexed unread/time cursors. Make mark-read idempotent and update only the selected notification; preserve current authorization and unread-count behavior. Dual-read/compare against the JSON snapshot in Testing before changing the authoritative read path. Keep the full snapshot as recovery until parity and rollback evidence pass.
+3. **Move order mutations to record transactions.** Route create/edit/cancel/approve flows through per-order SQL transactions using the existing `orders` and `order_items` IDs. Write only the affected order and children; use version checks/row locks for overlapping edits and idempotency keys for retries. Keep the existing durable-success contract. Audit, PI revisions, stock journals, and photos must be durable child records or durable media references linked by stable IDs; do not place image bytes in the order payload.
+4. **Paginate role-scoped reads.** Fetch only the active page, summary counts, and stage-specific projection; load lines, PI, timeline, audit, and media on demand. Apply party/assignee/role predicates in SQL before counting or paging, and use cursor pagination and measured composite indexes.
+5. **Retire snapshot writes per domain only after cutover evidence.** For each migrated domain, verify read parity, retries, duplicate prevention, cross-account isolation, concurrent same-order behavior, and restore/rollback. Then stop writing that domain into the large snapshot. Keep a separately scheduled recovery export that cannot block a normal submit.
+6. **Fix the observed attachment route gap separately.** The Testing smoke check returned `API route not found: POST /api/crm/orders/OD2229241126_001/replace-dispatch-photos`. Align the client and server route, verify authorization and durable media storage, and only then claim photo persistence coverage. PI issuance/storage also still requires an authorized Testing Accounting account; the Admin-only attempt was rejected.
+
+## Matched benchmark gate
+
+Run the same anonymized fixture on Main Testing and the PR preview at 1,000, 2,000, and 5,000 stored orders. Keep stored-record volume separate from concurrent-session load. Use the same order/line/photo metadata distribution, roles, hardware/topology, cache state, browser profile, test duration, and action mix. Run a cold pass and a warm pass at each size, plus a separate concurrency ramp.
+
+For every pass record p50/p95/p99 for first usable dashboard data, scoped list/read, order create/edit, notification mark-read, PI workflow, and photo attachment; requests/second; queue wait; SQL query/commit and lock wait; snapshot bytes; CPU/memory/event-loop delay; 5xx/timeouts; and exact row-count/integrity deltas. Acceptance targets below are gates to validate, not performance already achieved. Do not expand rollout or merge based on the current 3 ms connection test or homepage rendering alone.
