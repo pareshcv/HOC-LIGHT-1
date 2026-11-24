@@ -220,19 +220,22 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
         </table>
         <div className={`mt-2 pt-0 ${hasBankPayment && bankDetails ? 'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2' : 'flex justify-end'}`}>
           {hasBankPayment && bankDetails && (
-            <div className="min-w-0 space-y-1 text-xs">
+            <div className="min-w-0 space-y-0.5 text-xs">
               <strong>Bank Payment Details</strong>
               <div>{bankDetails.accountHolder}</div>
-              <div>{bankDetails.bankName} · {bankDetails.branch}</div>
+              <div>
+                {bankDetails.bankName} · {bankDetails.branch.replace(/,\s*[^,]+$/, '')}
+                <br />
+                {[bankDetails.branch.match(/,\s*([^,]+)$/)?.[1], bankDetails.bankAddress].filter(Boolean).join(', ')}
+              </div>
               <div>Account No: {bankDetails.accountNumber}</div>
               <div>IFSC: {bankDetails.ifsc}</div>
-              <div>{bankDetails.bankAddress}</div>
             </div>
           )}
           {hasBankPayment && bankDetails?.qrCodeUrl && (
-            <img crossOrigin="anonymous" src={bankDetails.qrCodeUrl} alt="Bank payment QR code" className="h-48 w-48 justify-self-center self-center object-contain border border-black p-0"/>
+            <img crossOrigin="anonymous" src={bankDetails.qrCodeUrl} alt="Bank payment QR code" className="h-40 w-40 justify-self-center self-center object-contain border border-black p-0"/>
           )}
-          <div className={`space-y-1 text-right ${hasBankPayment && bankDetails ? 'min-w-0' : 'min-w-64'}`}>
+          <div className={`space-y-0.5 text-right ${hasBankPayment && bankDetails ? 'min-w-0' : 'min-w-64'}`}>
             {(invoiceTotals?.transportationBase || 0) > 0 && <div>Transportation: {asMoney(invoiceTotals?.transportationBase || 0)}</div>}
             <div>Taxable Amount: {asMoney((invoiceTotals?.bankBaseTotal || 0) + (paymentMode === 'cash' && !forceGenerate ? 0 : (invoiceTotals?.transportationBase || 0)))}</div>
             {invoiceIncludesTax && <div>{isGujaratParty(customerState, customerCity) ? 'CGST' : 'IGST'}: {asMoney(isGujaratParty(customerState, customerCity) ? (invoiceTotals?.gstTotal || 0) / 2 : invoiceTotals?.gstTotal || 0)}</div>}

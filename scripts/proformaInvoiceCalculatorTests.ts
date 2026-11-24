@@ -10,7 +10,20 @@ assert.deepEqual(
   searchSuggestionCandidates(['COB BOX', 'DOB BOX', '12W COB BOX'], '12W COB BOX', 5)[0],
   '12W COB BOX',
 );
-assert.ok(searchSuggestionCandidates(['COB BOX', 'DOB BOX', 'LED PANEL BOX'], 'BOX COB 12W', 5).includes('COB BOX'));
+assert.deepEqual(
+  searchSuggestionCandidates(['COB BOX', 'DOB BOX', '12W COB BOX'], 'BOX COB 12W', 5),
+  ['12W COB BOX'],
+);
+
+const finishSuggestions = [
+  '213 12W BK G.BK 4K', '213 12W BK G.BK 3K', '213 12W BK G.BK 5K',
+  '213 12W BK G.BK 6K', '213 12W BK CP 4K', '213 12W BK WH 4K',
+  '213 12W WH G.BK 4K', '213 18W BK G.BK 4K', '210 12W BK G.BK 4K',
+  '210 IP 12W BK G.BK 4K', '217 12W BK G.BK 4K',
+];
+for (const query of ['213 12w bk bk 4k', 'Bk 12w bk 4k 213', '213 12w bk g.bk 4k']) {
+  assert.deepEqual(searchSuggestionCandidates(finishSuggestions, query), ['213 12W BK G.BK 4K']);
+}
 
 assert.equal(getDefaultItemTaxPercentage('12W COB BOX'), 5);
 assert.equal(getDefaultItemTaxPercentage('DOB EMPTY PACKAGING BOX'), 5);
