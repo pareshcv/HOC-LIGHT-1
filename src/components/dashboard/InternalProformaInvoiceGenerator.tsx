@@ -148,7 +148,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
         bankRoundOff: totals.bankRoundOff,
         cashRoundOff: totals.cashRoundOff,
         generatorSnapshot: JSON.stringify({
-          lines, paymentMode, bankPercent, transportation, roundOff: roundOffAmount, needTaxChange,
+          lines: calculationLines, paymentMode, bankPercent, transportation, roundOff: roundOffAmount, needTaxChange,
           oldBankAmount, oldCashAmount, bankRoundOff: bankRoundOffAmount, cashRoundOff: cashRoundOffAmount, forceGenerate, totals, invoiceTotals
         })
       }, photo);
@@ -255,7 +255,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
           <div className={`space-y-0.5 text-right ${hasBankPayment && bankDetails ? 'min-w-0' : 'min-w-64'}`}>
             {(invoiceTotals?.transportationBase || 0) > 0 && <div>Transportation: {asMoney(invoiceTotals?.transportationBase || 0)}</div>}
             <div>Taxable Amount: {asMoney((invoiceTotals?.bankBaseTotal || 0) + (invoiceTotals?.transportationBase || 0))}</div>
-            {<div>{isGujaratParty(customerState, customerCity) ? 'CGST' : 'IGST'}: {asMoney(isGujaratParty(customerState, customerCity) ? (invoiceTotals?.gstTotal || 0) / 2 : invoiceTotals?.gstTotal || 0)}</div>}
+            <div>{isGujaratParty(customerState, customerCity) ? 'CGST' : 'IGST'}: {asMoney(isGujaratParty(customerState, customerCity) ? (invoiceTotals?.gstTotal || 0) / 2 : invoiceTotals?.gstTotal || 0)}</div>
             {isGujaratParty(customerState, customerCity) && <div>SGST: {asMoney((invoiceTotals?.gstTotal || 0) / 2)}</div>}
             {(invoiceTotals?.roundOff || 0) !== 0 && <div>Round Off: {asMoney(invoiceTotals?.roundOff || 0)}</div>}
             <strong style={{ fontSize: '1.25rem', fontWeight: 700 }}>Total Amount: {asMoney(documentTotal || 0)}</strong>

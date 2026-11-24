@@ -1189,6 +1189,18 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                       </div>
                     </button>
 
+                    {currentDocument.shareMessage && (
+                      <button type="button" className="rounded-xl border border-slate-700 p-3 text-left text-xs font-bold text-white"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(currentDocument.shareMessage || '');
+                            setCopyFeedback('Payment caption copied.');
+                          } catch {
+                            setCopyFeedback('Could not copy the payment caption.');
+                          }
+                        }}>Copy payment caption</button>
+                    )}
+
                     {/* Option 6: Save Offline File */}
                     <button
                       type="button"
