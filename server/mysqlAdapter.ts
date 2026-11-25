@@ -35,7 +35,6 @@ import {
   loadPersistentMySQLConfig, 
   savePersistentMySQLConfig, 
   PersistentMySQLConfig,
-  DEFAULT_HOSTINGER_CONFIG,
   REQUIRED_TESTING_DATABASE
 } from './mysqlConfigStore';
 import { hashPassword, encryptPasswordForReveal } from './credentialService';
