@@ -189,28 +189,21 @@ async function main() {
   const requestedCustomerId = String(process.env.HOC_TESTING_CUSTOMER_ID || '').trim();
   if (!token) fail('Set HOC_TESTING_AUTH_TOKEN locally; do not put credentials in chat or commit them.');
   const baseUrl = parseTestingUrl(process.env.HOC_TESTING_BASE_URL, 'HOC_TESTING_BASE_URL', false);
-  const previewUrl = process.env.HOC_TESTING_PREVIEW_URL
-    ? parseTestingUrl(process.env.HOC_TESTING_PREVIEW_URL, 'HOC_TESTING_PREVIEW_URL', true)
-    : null;
+  const previewUrl = parseTestingUrl(process.env.HOC_TESTING_PREVIEW_URL, 'HOC_TESTING_PREVIEW_URL', true);
 
   const baseDb = await requireTestingDatabase(baseUrl, token);
   const customer = await verifyTestCustomer(baseUrl, token, requestedCustomerId);
   const customerId = String(customer.id);
   const before = await getActiveOrders(baseUrl, token);
-  let previewBefore = null;
-  if (previewUrl) {
-    const previewDb = await requireTestingDatabase(previewUrl, token);
-    if (previewDb.database !== baseDb.database) fail('Main and preview do not report the same Testing database.');
-    previewBefore = await getActiveOrders(previewUrl, token);
-    if (previewBefore.length !== before.length) fail('Main and preview do not show the same pre-seed active-order count; refusing to write.');
-  }
-  const seeded = await seedToTarget(baseUrl, token, customerId, runId, target, before);
+  const previewDb = await requireTestingDatabase(previewUrl, token);
+  if (previewDb.database !== baseDb.database) fail('Main and preview do not report the same Testing database.');
+  const previewBefore = await getActiveOrders(previewUrl, token);
+  if (previewBefore.length !== before.length) fail('Main and preview do not show the same pre-seed active-order count; refusing to write.');
+  const seeded = await seedToTarget(previewUrl, token, customerId, runId, target, before);
   const deploymentResults = [await benchmarkDeployment(baseUrl, token)];
-  if (previewUrl) {
-    const previewAfter = await getActiveOrders(previewUrl, token);
-    if (previewAfter.length !== target) fail('Preview does not see the verified Testing order count after seeding.');
-    deploymentResults.push(await benchmarkDeployment(previewUrl, token));
-  }
+  const previewAfter = await getActiveOrders(previewUrl, token);
+  if (previewAfter.length !== target) fail('Preview does not see the verified Testing order count after seeding.');
+  deploymentResults.push(await benchmarkDeployment(previewUrl, token));
 
   console.log(JSON.stringify({
     runId,
@@ -220,8 +213,8 @@ async function main() {
     testCustomerVerified: true,
     testCustomerId: customer.id,
     database: TEST_DATABASE,
-    seedEndpoint: baseUrl.hostname,
-    seedingLatency: seeded.submitLatency,
+    seedEndpoint: previewUrl.hostname,
+    seeding: { created: seeded.created, durationMs: seeded.durationMs, totalActiveOrders: seeded.totalActiveOrders },
     deployments: deploymentResults,
     note: 'Seeded records are persistent fake Testing orders. This tool does not delete them.'
   }, null, 2));
