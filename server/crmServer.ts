@@ -6474,8 +6474,13 @@ identifier, password } = req.body;
       'ACCOUNTING', 'PCB_JOB_WORK_PARTY'
     ]);
     const staff = (Array.isArray(db.members) ? db.members : [])
-      .filter((member: any) => member && String(member.status || '').toLowerCase() !== 'inactive' &&
-        allowedRoles.has(String(member.role || '').toUpperCase()))
+      .filter((member: any) => {
+        const marker = `${member?.name || ''} ${member?.memberId || ''} ${member?.department || ''}`.toLowerCase();
+        const explicitlyTest = member?.isTestAccount === true || /(?:^|\\W)test(?:\\W|$)/.test(marker);
+        return member && explicitlyTest &&
+          String(member.status || '').toLowerCase() !== 'inactive' &&
+          allowedRoles.has(String(member.role || '').toUpperCase());
+      })
       .slice(0, 12);
     const testCustomers = (Array.isArray(db.customers) ? db.customers : [])
       .filter((customer: any) => {
