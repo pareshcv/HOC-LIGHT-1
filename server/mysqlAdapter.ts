@@ -133,48 +133,27 @@ export function resetMySQLPool() {
 }
 
 export function getMySQLConfig(): MySQLConfig {
-  const persistent = loadPersistentMySQLConfig();
-  
-  let resolvedHost = (persistent.host || '').trim();
-  let resolvedPort = Number(persistent.port) || 3306;
-  let rawDatabase = (persistent.database || '').trim();
-  let rawUser = (persistent.user || '').trim();
-  let rawPassword = persistent.password || '';
-
-  // Case A: Detect if host or port string is swapped
-  if (/^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/.test(String(resolvedPort))) {
-    resolvedHost = String(resolvedPort);
-    resolvedPort = 3306;
-  }
-
-  // Case B: If host has ":port" (e.g. "193.203.184.73:3306")
-  if (resolvedHost.includes(':') && !resolvedHost.includes('::')) {
-    const parts = resolvedHost.split(':');
-    resolvedHost = parts[0].trim();
-    const parsed = parseInt(parts[1].trim(), 10);
-    if (!isNaN(parsed) && parsed > 0 && parsed <= 65535) {
-      resolvedPort = parsed;
-    }
-  }
-
-  // Case C: If host is a database identifier like "u615518074_HOCLIGHT" without dots
-  if (resolvedHost && resolvedHost.startsWith('u') && resolvedHost.includes('_') && !resolvedHost.includes('.')) {
-    if (!rawDatabase) rawDatabase = resolvedHost;
-    resolvedHost = DEFAULT_HOSTINGER_CONFIG.host;
-  }
-
+  const config = loadPersistentMySQLConfig();
   return {
-    host: resolvedHost || DEFAULT_HOSTINGER_CONFIG.host,
-    user: rawUser || DEFAULT_HOSTINGER_CONFIG.user,
-    password: rawPassword !== undefined ? rawPassword : DEFAULT_HOSTINGER_CONFIG.password,
-    database: rawDatabase || DEFAULT_HOSTINGER_CONFIG.database,
-    port: resolvedPort
+    host: (config.host || '').trim(),
+    user: (config.user || '').trim(),
+    password: config.password || '',
+    database: (config.database || '').trim(),
+    port: Number(config.port) || 0
   };
 }
 
 export function isMySQLConfigured(): boolean {
   const config = getMySQLConfig();
-  return !!(config && config.database && config.user);
+  return Boolean(
+    config.host &&
+    config.user &&
+    config.password &&
+    config.database === REQUIRED_TESTING_DATABASE &&
+    Number.isInteger(config.port) &&
+    config.port! > 0 &&
+    config.port! <= 65535
+  );
 }
 
 // Live Connection Test for Admin Panel
@@ -190,14 +169,24 @@ export async function testMySQLConnection(customConfig?: Partial<PersistentMySQL
   tables?: string[];
   productCount?: number;
 }> {
-  const base = getMySQLConfig();
   const cfg = {
-    host: (customConfig?.host || base.host || DEFAULT_HOSTINGER_CONFIG.host).trim(),
-    user: (customConfig?.user || base.user || DEFAULT_HOSTINGER_CONFIG.user).trim(),
-    password: customConfig?.password !== undefined ? customConfig.password : (base.password || DEFAULT_HOSTINGER_CONFIG.password),
-    database: (customConfig?.database || base.database || DEFAULT_HOSTINGER_CONFIG.database).trim(),
-    port: Number(customConfig?.port) || base.port || 3306
+    host: String(customConfig?.host || '').trim(),
+    user: String(customConfig?.user || '').trim(),
+    password: String(customConfig?.password || ''),
+    database: String(customConfig?.database || '').trim(),
+    port: Number(customConfig?.port) || 0
   };
+
+  if (!cfg.host || !cfg.user || !cfg.password || !Number.isInteger(cfg.port) || cfg.port < 1 || cfg.port > 65535) {
+    return {
+      success: false,
+      message: 'Enter the host, port, username, password, and Testing database explicitly.',
+      error: 'MYSQL_CONFIG_INCOMPLETE',
+      database: cfg.database || undefined,
+      hostTested: cfg.host || undefined,
+      port: cfg.port || undefined
+    };
+  }
 
   // Never let an admin connection test send the PR preview to any database
   // other than the isolated Testing database.
@@ -256,19 +245,13 @@ export async function testMySQLConnection(customConfig?: Partial<PersistentMySQL
       testPool.end().catch(() => {});
     }
     const msg = err?.message || String(err);
-    let deniedIp: string | null = null;
-    const match = /@'([^']+)'/.exec(msg);
-    if (match && match[1]) {
-      deniedIp = match[1];
-    }
-
+    // MySQL's @'host' text alone does not prove a whitelist issue; errors can
+    // also reflect credentials or a server-side fallback address.
     return {
       success: false,
-      message: deniedIp
-        ? `Hostinger Whitelist Required: Add Remote IP '${deniedIp}' (or '%') in Hostinger hPanel > Databases > Remote MySQL for user '${cfg.user}'.`
-        : `Connection Failed: ${msg}`,
+      message: `Connection failed for the configured Testing host: ${msg}`,
       error: msg,
-      accessDeniedIp: deniedIp,
+      accessDeniedIp: null,
       database: cfg.database,
       hostTested: cfg.host,
       port: cfg.port
@@ -290,15 +273,15 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
   }
 
   const config = getMySQLConfig();
-  if (!config) {
-    console.log('[Hostinger MySQL] MySQL configuration environment variables not set. Falling back to local/JSON mode.');
+  if (!isMySQLConfigured()) {
+    lastErrorMsg = 'MySQL configuration is incomplete; enter explicit Testing database connection values.';
+    console.log('[Hostinger MySQL] Explicit Testing database configuration is incomplete.');
     return null;
   }
 
-  const primaryHost = (config.host || 'localhost').trim();
-  const hostsToTry = Array.from(new Set([primaryHost, 'localhost', '127.0.0.1']));
+  const targetHost = String(config.host).trim();
+  {
 
-  for (const targetHost of hostsToTry) {
     try {
       const tempPool = mysql.createPool({
         host: targetHost,
@@ -669,10 +652,7 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
       const msg = error?.message || String(error);
       lastErrorMsg = msg;
       
-      const match = /@'([^']+)'/.exec(msg);
-      if (match && match[1]) {
-        lastAccessDeniedIp = match[1];
-      }
+      lastAccessDeniedIp = null;
 
       // Store status info silently for admin UI diagnostics without emitting error strings to stdout/stderr
     }
@@ -691,7 +671,7 @@ export function getMySQLStatusInfo() {
     connected: !!pool,
     database: config.database || null,
     host: config.host || null,
-    port: config.port || 3306,
+    port: config.port,
     user: config.user || null,
     lastError: lastErrorMsg,
     accessDeniedIp: lastAccessDeniedIp
