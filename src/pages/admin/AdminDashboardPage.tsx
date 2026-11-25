@@ -2,6 +2,7 @@ import { onAppDataRefresh } from '../../utils/appDataRefresh';
 import React, { useState, useEffect } from 'react';
 import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
 import { useCatalogue } from '../../context/CatalogueContext';
+import { TestingOrderLoadPanel } from '../../components/admin/TestingOrderLoadPanel';
 import { OrderRecord } from '../../types';
 import { OrderItemMatrixTable } from '../../components/dashboard/OrderItemMatrixTable';
 import { getOrderStatusPresentation } from '../../utils/crmOrderStatusUtils';
@@ -1433,8 +1434,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           )}
         </div>
 
+        <TestingOrderLoadPanel />
       </div>
     </div>
   );
 };
-
