@@ -1354,7 +1354,10 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
     
     // Atomic JSON file write using temporary file to prevent file corruption
     const tempFile = path.join(DB_DIR, `.hoc_db_write_${Date.now()}.tmp`);
-    fs.writeFileSync(tempFile, JSON.stringify(db), 'utf-8');
+    const startedAt = performance.now();
+    const serializedSnapshot = JSON.stringify(db);
+    const serializedAt = performance.now();
+    fs.writeFileSync(tempFile, serializedSnapshot, 'utf-8');
     fs.renameSync(tempFile, DB_FILE);
     
     // Increment real-time revision
@@ -1365,7 +1368,7 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
 
     // Save instantly to Hostinger MySQL Database if configured
     if (isMySQLConfigured()) {
-      pendingWrite = saveToMySQL('hoc_app_db', db);
+      pendingWrite = saveToMySQL('hoc_app_db', db, serializedSnapshot);
       const context = persistenceRequestContext.getStore();
       if (context) context.writePromises.push(pendingWrite);
       pendingWrite.then(success => {
@@ -1377,6 +1380,15 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
       }).catch(err => {
         console.warn('[Hostinger MySQL Real-Time] Background save error:', err?.message || err);
       });
+    }
+
+    const saveElapsedMs = performance.now() - startedAt;
+    if (saveElapsedMs >= 100) {
+      console.info('[Database Perf] Local snapshot cost', JSON.stringify({
+        snapshotBytes: Buffer.byteLength(serializedSnapshot),
+        serializeMs: Math.round(serializedAt - startedAt),
+        localAndQueueCaptureMs: Math.round(saveElapsedMs),
+      }));
     }
 
     pendingWrite.then(success => { if (success) broadcastDatabaseRevision(savedRevision, savedAt); }).catch(() => {});
@@ -1547,21 +1559,52 @@ app.get('/api/admin/mysql-config', requireAdminAuth, (req: Request, res: Respons
 app.post('/api/admin/mysql-config', requireAdminAuth, async (req: Request, res: Response) => {
   try {
     const { host, user, password, database, port } = req.body || {};
-    const updated = savePersistentMySQLConfig({
-      host,
-      user,
-      password: password !== undefined ? password : loadPersistentMySQLConfig().password,
-      database,
-      port: port ? Number(port) : 3306
-    });
+    const explicitConfig = {
+      host: String(host || '').trim(),
+      user: String(user || '').trim(),
+      password: String(password || ''),
+      database: String(database || '').trim(),
+      port: Number(port)
+    };
 
+    if (!explicitConfig.host || !explicitConfig.user || !explicitConfig.password ||
+        !Number.isInteger(explicitConfig.port) || explicitConfig.port < 1 || explicitConfig.port > 65535 ||
+        explicitConfig.database !== 'u615518074_Testing') {
+      return res.status(400).json({
+        success: false,
+        error: 'Enter host, port, username, password, and exactly u615518074_Testing. No values are filled from defaults.'
+      });
+    }
+
+    // Verify the exact values entered in the form before storing them. A failed
+    // connection must not be reported as a successful save/reconnect.
+    const test = await testMySQLConnection(explicitConfig);
+    if (!test.success) {
+      return res.status(400).json({
+        success: false,
+        connected: false,
+        error: test.message,
+        status: getMySQLStatusInfo()
+      });
+    }
+
+    const updated = savePersistentMySQLConfig(explicitConfig);
     resetMySQLPool();
-    const pool = await initMySQLPool(true);
+    const activePool = await initMySQLPool(true);
     const status = getMySQLStatusInfo();
 
-    res.json({
+    if (!activePool) {
+      return res.status(503).json({
+        success: false,
+        connected: false,
+        error: status.lastError || 'The entered Testing credentials passed the one-off test but the application pool did not reconnect.',
+        status
+      });
+    }
+
+    return res.json({
       success: true,
-      connected: !!pool,
+      connected: true,
       config: {
         host: updated.host,
         user: updated.user,
@@ -1572,7 +1615,7 @@ app.post('/api/admin/mysql-config', requireAdminAuth, async (req: Request, res: 
       status
     });
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    return res.status(500).json({ success: false, connected: false, error: err.message });
   }
 });
 

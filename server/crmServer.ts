@@ -64,6 +64,7 @@ import {
   deleteEnquiryFromMySQL,
   deleteOrderFromMySQL,
   isMySQLConfigured,
+  getMySQLConfig,
   searchOrderItemSuggestions,
   saveOrderItemSuggestions,
   listOrderItemSuggestions,
@@ -6445,6 +6446,113 @@ identifier, password } = req.body;
   // ==========================================
   // 8. ORDERS SYSTEM
   // ==========================================
+
+  // PR-preview-only bulk fixture seeder. It is unavailable on production domains
+  // and refuses to run unless the connected MySQL database is the isolated Testing DB.
+  router.post('/testing/order-load/seed', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    const hostname = String(req.hostname || '').toLowerCase();
+    const hostingerPreviewHost = hostname.endsWith('.hostingersite.com');
+    const liveHost = hostname === 'hoclight.in' || hostname.endsWith('.hoclight.in') ||
+      hostname === 'hoclive.in' || hostname.endsWith('.hoclive.in');
+    if (!hostingerPreviewHost || liveHost) return res.status(404).json({ error: 'Not found.' });
+
+    const mysqlConfig = getMySQLConfig();
+    if (!isMySQLConfigured() || mysqlConfig.database !== 'u615518074_Testing') {
+      return res.status(404).json({ error: 'Not found.' });
+    }
+
+    const targetTotal = Number(req.body?.targetTotal);
+    if (![1000, 2000, 5000].includes(targetTotal)) {
+      return res.status(400).json({ error: 'targetTotal must be 1000, 2000, or 5000.' });
+    }
+    const runId = String(req.body?.runId || '').trim();
+    if (!/^[A-Za-z0-9-]{6,40}$/.test(runId)) {
+      return res.status(400).json({ error: 'A 6–40 character test run ID is required.' });
+    }
+    const customerId = String(req.body?.customerId || '').trim();
+    const db = ensureCrmDataInitialized(getDatabase());
+    const customer = (db.customers || []).find((entry: any) => String(entry.id) === customerId);
+    const customerName = String(customer?.fullName || '');
+    const customerShopName = String(customer?.shopName || '');
+    if (!customer || !`${customerName} ${customerShopName}`.toLowerCase().includes('test') ||
+        String(customer.status || '').toLowerCase() === 'inactive') {
+      return res.status(400).json({ error: 'Select an active Testing customer with “Test” in its name or shop.' });
+    }
+
+    if (!Array.isArray(db.orders)) db.orders = [];
+    const activeCount = db.orders.filter((order: any) => !order.archivedAt).length;
+    if (activeCount > targetTotal) {
+      return res.status(409).json({ error: `Already have ${activeCount} active orders; refusing to delete or reduce data.`, activeCount });
+    }
+
+    const assignedRep = (db.salesReps || []).find((rep: any) =>
+      rep.id === customer.assignedSalesRepId ||
+      normalizeMobile(rep.mobile) === normalizeMobile(customer.referenceId)
+    ) || defaultSalesReps[0];
+    const needed = targetTotal - activeCount;
+    for (let index = 0; index < needed; index += 1) {
+      const now = new Date(Date.now() + index);
+      const { dateStr, timeStr } = getIndianDateTime(now);
+      const orderId = generateEnterpriseOrderId(db, now);
+      const suffix = String(activeCount + index + 1).padStart(5, '0');
+      const loadLabel = `HOC LOAD TEST ONLY ${runId}`;
+      const itemLabel = `${runId}-${suffix}`;
+      const testOrder: OrderRecord = {
+        id: orderId,
+        masterOrderId: orderId,
+        customerId: customer.id,
+        customerName,
+        customerShopName,
+        customerMobile: customer.mobile,
+        customerCity: customer.city,
+        salesRepId: assignedRep.id,
+        salesRepName: assignedRep.name,
+        salesRepMobile: assignedRep.mobile,
+        referenceId: assignedRep.mobile,
+        items: [{
+          modelNumber: itemLabel,
+          productName: loadLabel,
+          description: loadLabel,
+          quantity: 1,
+          variant: 'TEST DATA - DO NOT PROCESS'
+        } as any],
+        totalQuantity: '1 Test Unit',
+        totalOrderedQty: 1,
+        totalDeliverableQty: 1,
+        acceptedQuantity: 1,
+        readyStockQty: 0,
+        toManufactureQty: 1,
+        orderStatus: 'pending',
+        factoryStage: 'new_order',
+        date: dateStr,
+        time: timeStr,
+        notes: `${loadLabel} - fake fixture; do not accept, manufacture, dispatch, invoice, or bill.`,
+        shareInstructions: `${loadLabel} - fake fixture; do not process.`,
+        billingStatus: 'NOT_TRIGGERED',
+        createdAt: now.toISOString(),
+        approvalPendingStatus: 'NONE',
+        deliveryTimeline: 4,
+        emergencyProduction: false,
+        dueDate: new Date(now.getTime() + 4 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+        orderAuditTrail: [],
+        stockJvRecords: [],
+        holdHistory: []
+      };
+      db.orders.unshift(testOrder);
+    }
+
+    if (needed > 0) saveDatabase(db);
+    return res.json({
+      success: true,
+      database: mysqlConfig.database,
+      runId,
+      created: needed,
+      activeOrderCount: targetTotal,
+      notificationsCreated: 0,
+      auditEventsCreated: 0,
+      note: 'Persistent fake Testing fixtures only. Do not process. No automatic deletion.'
+    });
+  });
 
   // Customer Places Order Request (Auto routed to Assigned Sales Rep)
   router.post('/orders', (req: Request, res: Response) => {
