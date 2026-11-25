@@ -19,22 +19,13 @@ const getConfigDir = () => {
 const CONFIG_DIR = getConfigDir();
 const CONFIG_FILE = path.join(CONFIG_DIR, 'db_credentials.json');
 
-// PR #456 is a Testing-only preview. Never fall back to the production
-// database when this preview has no explicit Testing configuration.
-export const DEFAULT_HOSTINGER_CONFIG: PersistentMySQLConfig = {
-  host: '',
-  user: '',
-  password: '',
-  database: '',
-  port: 0
-};
-
+// This preview is restricted to the isolated Testing database.
 export const REQUIRED_TESTING_DATABASE = 'u615518074_Testing';
 
 function testingOnly(config: PersistentMySQLConfig): PersistentMySQLConfig {
   if (config.database !== REQUIRED_TESTING_DATABASE) {
     console.warn('[MySQL ConfigStore] MySQL disabled: PR preview is restricted to the Testing database.');
-    return { ...DEFAULT_HOSTINGER_CONFIG };
+    return { host: '', user: '', password: '', database: '', port: 0 };
   }
   return config;
 }
@@ -93,7 +84,7 @@ export function loadPersistentMySQLConfig(): PersistentMySQLConfig {
   }
 
 
-  return testingOnly({ ...DEFAULT_HOSTINGER_CONFIG });
+  return testingOnly({ host: '', user: '', password: '', database: '', port: 0 });
 }
 
 export function savePersistentMySQLConfig(config: Partial<PersistentMySQLConfig>): PersistentMySQLConfig {
