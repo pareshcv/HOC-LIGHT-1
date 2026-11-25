@@ -97,13 +97,11 @@ async function request(url, token, path) {
 }
 
 async function dbStatus(url, token) {
-  const result = await request(url, token, '/api/admin/hostinger-db-status');
-  if (result.status !== 200) fail('Database guard failed for ' + url.hostname + ' (HTTP ' + result.status + ').');
-  // Re-fetch as JSON so the guard checks the reported DB name, not just HTTP success.
   const response = await fetch(new URL('/api/admin/hostinger-db-status', url), {
     headers: { ...authHeaders(token), accept: 'application/json' },
     signal: AbortSignal.timeout(TIMEOUT_MS)
   });
+  if (!response.ok) fail('Database guard failed for ' + url.hostname + ' (HTTP ' + response.status + ').');
   const data = await response.json().catch(() => null);
   if (data?.configured !== true || data?.connected !== true || data?.database !== TEST_DATABASE) {
     fail('Exact Testing database confirmation failed for ' + url.hostname + '; benchmark stopped.');
