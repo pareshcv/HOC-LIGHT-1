@@ -132,3 +132,47 @@ node scripts/testingOrderLoad.mjs --target=5000 --run-id=HOCLOAD-20261125-A
 ```
 
 The bulk fixture path measures read performance at realistic stored order counts; it does not measure individual customer-submit latency. Do not claim 1k/2k/5k results until those runs complete and preserve each JSON output with Hostinger CPU/memory and MySQL metrics.
+
+
+## Expanded workload: customer access and CRM activity
+
+The current HOCLOAD fixtures are not representative of the requested workload: each seeded order has one line, no enquiries, and no PI or stage workflow records. The current database inspection reported 5,000 snapshot orders, 0 enquiries, and 5 notifications; earlier read-only reconciliation found one snapshot line per order and stale/duplicate relational `order_items` rows. Treat the earlier 5,000-order read run as an order-list fixture only, not a full workflow benchmark. Correct and reconcile the fixture before replacing it.
+
+Code-path review at the PR head also found:
+
+- `crmCalls` and `crmVisits` are arrays embedded in the canonical application snapshot; no dedicated relational tables for these records were found in the adapter schema.
+- `GET /crm/calls` and `GET /crm/visits` filter the in-memory collections and return all accessible records without cursor pagination.
+- `POST /crm/visits` accepts a JPEG Base64 data URL as `photoUrl`, stores it on the visit record, then calls `saveDatabase()`. That path serializes and persists the entire application snapshot. The server JSON body limit is 150 MB; stage-photo validation permits an image payload up to 20 MB.
+- Therefore, photo-heavy visits can enlarge the snapshot and every later snapshot write. This is a code-path risk supported by source inspection, not yet a measured runtime bottleneck. Do not infer that every workflow hang has this single cause.
+
+### CRM data-volume model
+
+Use the user's expected operating range as the initial workload, then replace it with actual anonymized activity rates if available:
+
+| Activity | Daily assumption | Annualized at 365 days |
+| --- | ---: | ---: |
+| Sales representatives | 5–10 | — |
+| Call logs (50 per representative/day) | 250–500 | 91,250–182,500 |
+| Shop visits (15–20 per representative/day) | 75–200 | 27,375–73,000 |
+| Visit photo references/uploads | 75–200 | 27,375–73,000 |
+
+These estimates exclude follow-up rows, enquiries, edits, PI revisions, stage photos, billing and notifications. For media capacity, record actual compressed photo-size distributions and compute bytes/day from them; do not guess an image size. A Base64 data URL stored in the snapshot increases JSON/storage and request-body volume; image bytes should be measured separately from metadata.
+
+### Required fixture and scenario matrix
+
+Pair the order and line targets as 1,000 orders / 5,000 lines, 2,000 / 10,000, and 5,000 / 15,000. Use realistic line counts and item shapes, not one line per order. Add enquiry records and lifecycle states, order edits, PI revisions with line prices, billing records, and stage metadata for packing, dispatch and bilty. Each fixture must be clearly marked as test data and excluded from real workflow side effects.
+
+For stage and visit photos, use Testing-only generated valid images and keep two measurements distinct:
+
+1. **Metadata/reference load:** representative photo references on fixture records, without embedding large Base64 blobs in every order snapshot.
+2. **Upload/media load:** actual valid uploads with recorded file sizes and timings, including visit photos and PI/packing/dispatch/bilty attachments. Measure upload, object-store persistence, metadata commit and authorized reload separately. Never use public/live customer photos or production storage.
+
+Include customer-dashboard account isolation and role-scoped reads alongside CRM. Use at least 5 and then 10 separate Sales Rep identities for daily call/visit generation, plus the relevant customer, Accounting, Factory/Production and Storekeeper sessions for concurrent workflow testing. Keep each dashboard tab open during a separate multi-tab scenario. Test a 1-day page, a 30-day page, and a long-history request to expose unbounded list reads. Mix concurrent writes on distinct records with conflicts on the same order or visit; verify no cross-account visibility, lost edits, or duplicate follow-ups.
+
+For every tier, capture per-endpoint p50/p95/p99, response bytes, successful and failed requests, upload sizes and durations, JSON serialization/local-file time, MySQL queue wait/commit and lock wait, event-loop delay, process CPU/memory, and record-count/integrity deltas. Record cache-cold and cache-warm results separately. Stop a tier if errors, queue depth, latency, or integrity worsen materially; resume only after identifying the cause.
+
+### Storage decision for CRM and media
+
+Do not split the current JSON document into multiple local JSON files as the first storage change. That would still require concurrency control, recovery, indexing and multi-file consistency, while leaving list endpoints and snapshot writes unresolved. Prefer logical MySQL tables with stable IDs and indexed owner/customer/time cursors for CRM calls, CRM visits, follow-ups, notifications, orders/lines, inquiries, PI revisions and workflow-stage records. Store photo bytes in object/file storage and keep only object keys/URLs plus size, MIME type, stage, uploader, timestamp and owning record in SQL. Visit photos contain GPS-linked business data: enforce the same sales/customer authorization on upload and retrieval.
+
+Migrate one domain at a time: backfill in bounded batches, compare counts/checksums and authorized reads, dual-read or shadow-compare, switch the domain's authoritative reads/writes, then stop copying that domain into the full snapshot only after rollback and restore checks pass. Keep the recovery export off the request path. Start with CRM visits/media and notifications only if the measured profile confirms they dominate; choose migration order from actual timing and growth, not assumptions. Physical MySQL table partitioning is not an initial requirement; consider it only if query plans and measured table growth justify it.
