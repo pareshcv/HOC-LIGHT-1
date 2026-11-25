@@ -114,10 +114,10 @@ Safety gates:
 
 - Seeding accepts only the exact main Testing hostname `linear-greenyellow-jay-14.hostingersite.com`.
 - Before any write it requires the authenticated DB status to report both `connected: true` and database `u615518074_Testing`.
-- It verifies the supplied customer ID resolves to an active customer whose name or shop explicitly contains “Test”.
+- It selects the sole active customer whose name or shop explicitly contains “Test”; if multiple exist, pass the intended ID locally as `HOC_TESTING_CUSTOMER_ID`.
 - It blocks `hoclight.in` and `hoclive.in`; preview URLs are accepted only for the Hostinger `.hostingersite.com` domain and must pass the same DB identity check.
 - Each record is marked `HOC LOAD TEST ONLY` and `DO NOT PROCESS`. Orders are sequential, capped at 5,000 total active orders, with no production/dispatch/billing action and no automatic delete.
-- Keep the staff session token in a local environment variable; never commit or paste it into chat. Do not put database or login secrets in the PR.
+- Keep the staff session token in a local environment variable; never commit or paste it into chat. Set `HOC_TESTING_CUSTOMER_ID` only if more than one active Test-named customer exists. Do not put database or login secrets in the PR.
 
 Run the same load ID cumulatively on the main Testing deployment with targets 1,000, 2,000, then 5,000. The script first verifies the current active-order count and stops rather than deleting any records if a target is already exceeded. It then records sequential order-submit p50/p95 and benchmarks the same `window=initial&limit=50` and `window=summary` API reads on Main Testing and the PR preview. Since both deployments share the Testing DB, the read comparison uses the same stored dataset.
 
@@ -127,7 +127,6 @@ Example (run locally from a checked-out PR branch; values stay in the local shel
 export HOC_TESTING_BASE_URL='https://linear-greenyellow-jay-14.hostingersite.com'
 export HOC_TESTING_PREVIEW_URL='https://<current-pr-preview>.hostingersite.com'
 export HOC_TESTING_AUTH_TOKEN='<Testing staff session token>'
-export HOC_TESTING_CUSTOMER_ID='<active test customer ID>'
 node scripts/testingOrderLoad.mjs --target=1000 --run-id=HOCLOAD-20261125-A
 node scripts/testingOrderLoad.mjs --target=2000 --run-id=HOCLOAD-20261125-A
 node scripts/testingOrderLoad.mjs --target=5000 --run-id=HOCLOAD-20261125-A
