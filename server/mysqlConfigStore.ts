@@ -40,8 +40,28 @@ function testingOnly(config: PersistentMySQLConfig): PersistentMySQLConfig {
 }
 
 export function loadPersistentMySQLConfig(): PersistentMySQLConfig {
-  // Preview runtime variables take precedence over saved files. If any DB
-  // variable is present, do not fill missing pieces from another environment.
+  // A complete, explicitly saved Testing configuration is the Admin form's
+  // authoritative connection. Environment values are used only when no saved
+  // Testing configuration exists; never combine partial sources.
+  try {
+    if (fs.existsSync(CONFIG_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf-8'));
+      if (parsed && typeof parsed === 'object') {
+        const saved = testingOnly({
+          host: String(parsed.host || '').trim(),
+          user: String(parsed.user || '').trim(),
+          password: parsed.password !== undefined ? String(parsed.password) : '',
+          database: String(parsed.database || '').trim(),
+          port: Number(parsed.port) || 0,
+          updatedAt: parsed.updatedAt
+        });
+        if (saved.database === REQUIRED_TESTING_DATABASE && saved.host && saved.user && saved.password && saved.port) return saved;
+      }
+    }
+  } catch (err) {
+    console.warn('[MySQL ConfigStore] Saved Testing configuration could not be read; checking explicit environment values.', err);
+  }
+
   const hasEnvironmentConfig = Boolean(
     process.env.MYSQL_HOST || process.env.DB_HOST ||
     process.env.MYSQL_USER || process.env.DB_USER ||
@@ -72,24 +92,6 @@ export function loadPersistentMySQLConfig(): PersistentMySQLConfig {
     });
   }
 
-  // Saved credentials are accepted only when they explicitly target Testing.
-  try {
-    if (fs.existsSync(CONFIG_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf-8'));
-      if (parsed && typeof parsed === 'object') {
-        return testingOnly({
-          host: String(parsed.host || '').trim(),
-          user: String(parsed.user || '').trim(),
-          password: parsed.password !== undefined ? String(parsed.password) : '',
-          database: String(parsed.database || '').trim(),
-          port: Number(parsed.port) || 0,
-          updatedAt: parsed.updatedAt
-        });
-      }
-    }
-  } catch (err) {
-    console.warn('[MySQL ConfigStore] Failed to read saved configuration; refusing any non-Testing fallback:', err);
-  }
 
   return testingOnly({ ...DEFAULT_HOSTINGER_CONFIG });
 }
