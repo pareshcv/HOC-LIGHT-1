@@ -140,15 +140,17 @@ async function benchmarkDeployment(baseUrl, token) {
   const results = [];
   for (const [name, path] of endpoints) {
     const samples = [];
+    let warmupMs = null;
     let bytes = 0;
     for (let index = 0; index < READ_SAMPLES + 1; index += 1) {
       const start = performance.now();
       const result = await requestJson(baseUrl, token, path);
       const elapsed = performance.now() - start;
-      if (index > 0) samples.push(elapsed); // first request is warm-up
+      if (index === 0) warmupMs = Math.round(elapsed * 100) / 100;
+      else samples.push(elapsed); // first request is warm-up
       bytes = result.bytes;
     }
-    results.push({ endpoint: name, ...summarize(samples), responseBytes: bytes });
+    results.push({ endpoint: name, warmupMs, ...summarize(samples), responseBytes: bytes });
   }
   return { host: baseUrl.hostname, results };
 }
@@ -160,6 +162,7 @@ async function seedToTarget(baseUrl, token, customerId, runId, target, existingO
   const needed = target - existingOrders.length;
   const samples = [];
   let created = 0;
+  const seedingStarted = performance.now();
   for (let index = 0; index < needed; index += 1) {
     const suffix = String(existingOrders.length + index + 1).padStart(5, '0');
     const testLabel = `HOC LOAD TEST ONLY ${runId}`;
@@ -187,7 +190,8 @@ async function seedToTarget(baseUrl, token, customerId, runId, target, existingO
   }
   const after = await getActiveOrders(baseUrl, token);
   if (after.length !== target) fail(`Post-seed integrity check failed: expected ${target}, found ${after.length}. No cleanup was attempted.`);
-  return { created, totalActiveOrders: after.length, submitLatency: summarize(samples) };
+  const durationMs = Math.round((performance.now() - seedingStarted) * 100) / 100;
+  return { created, totalActiveOrders: after.length, durationMs, ordersPerSecond: created ? Math.round((created / (durationMs / 1000)) * 100) / 100 : 0, submitLatency: summarize(samples) };
 }
 
 async function main() {
