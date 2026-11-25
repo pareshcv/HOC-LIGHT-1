@@ -104,15 +104,22 @@ async function getActiveOrders(baseUrl, token) {
   return orders;
 }
 
-async function verifyTestCustomer(baseUrl, token, customerId) {
+async function verifyTestCustomer(baseUrl, token, requestedCustomerId) {
   const query = new URLSearchParams({ search: 'Test', limit: '50' });
   const { body } = await requestJson(baseUrl, token, `/api/customers?${query}`);
   const customers = Array.isArray(body) ? body : body?.records;
-  if (!Array.isArray(customers)) fail('Could not verify the supplied customer ID in the Testing customer directory.');
-  const customer = customers.find((entry) => String(entry.id) === customerId);
-  const testName = `${customer?.fullName || ''} ${customer?.shopName || ''}`.toLowerCase();
-  if (!customer || !testName.includes('test') || String(customer.status || '').toLowerCase() === 'inactive') {
-    fail('The customer ID must resolve to an active customer whose name or shop explicitly contains “Test”.');
+  if (!Array.isArray(customers)) fail('Could not verify a Testing customer in the customer directory.');
+  const activeTestCustomers = customers.filter((entry) => {
+    const testName = `${entry?.fullName || ''} ${entry?.shopName || ''}`.toLowerCase();
+    return testName.includes('test') && String(entry?.status || '').toLowerCase() !== 'inactive';
+  });
+  const customer = requestedCustomerId
+    ? activeTestCustomers.find((entry) => String(entry.id) === requestedCustomerId)
+    : activeTestCustomers.length === 1 ? activeTestCustomers[0] : null;
+  if (!customer) {
+    fail(requestedCustomerId
+      ? 'The supplied customer ID must match an active customer whose name or shop explicitly contains “Test”.'
+      : `Found ${activeTestCustomers.length} active Test-named customers; set HOC_TESTING_CUSTOMER_ID locally to select exactly one.`);
   }
   return customer;
 }
@@ -197,15 +204,16 @@ async function seedToTarget(baseUrl, token, customerId, runId, target, existingO
 async function main() {
   const { target, runId } = parseArgs();
   const token = String(process.env.HOC_TESTING_AUTH_TOKEN || '').trim();
-  const customerId = String(process.env.HOC_TESTING_CUSTOMER_ID || '').trim();
-  if (!token || !customerId) fail('Set HOC_TESTING_AUTH_TOKEN and HOC_TESTING_CUSTOMER_ID locally; do not put credentials in chat or commit them.');
+  const requestedCustomerId = String(process.env.HOC_TESTING_CUSTOMER_ID || '').trim();
+  if (!token) fail('Set HOC_TESTING_AUTH_TOKEN locally; do not put credentials in chat or commit them.');
   const baseUrl = parseTestingUrl(process.env.HOC_TESTING_BASE_URL, 'HOC_TESTING_BASE_URL', false);
   const previewUrl = process.env.HOC_TESTING_PREVIEW_URL
     ? parseTestingUrl(process.env.HOC_TESTING_PREVIEW_URL, 'HOC_TESTING_PREVIEW_URL', true)
     : null;
 
   const baseDb = await requireTestingDatabase(baseUrl, token);
-  const customer = await verifyTestCustomer(baseUrl, token, customerId);
+  const customer = await verifyTestCustomer(baseUrl, token, requestedCustomerId);
+  const customerId = String(customer.id);
   const before = await getActiveOrders(baseUrl, token);
   let previewBefore = null;
   if (previewUrl) {
