@@ -79,11 +79,13 @@ export const TestingOrderLoadPanel: React.FC = () => {
       setCurrentCount(orders.filter((order: any) => !order.archivedAt).length);
       setMessage(`Testing MySQL verified: ${TEST_DATABASE}. Ready to seed only the Test customer.`);
       setReady(true);
+      return true;
     } catch (error: any) {
       setMessage(error?.message || 'Could not verify the Testing setup.');
       setReady(false);
       setCurrentCount(null);
       setCustomer(null);
+      return false;
     }
   }, [isPreview, request]);
 
@@ -138,8 +140,7 @@ export const TestingOrderLoadPanel: React.FC = () => {
     setReport('');
     setMessage(creating ? `Creating ${creating} Testing-only fixture orders…` : 'Order count already matches; measuring reads…');
     try {
-      await refresh();
-      if (!ready) throw new Error('Testing preflight must pass before seeding.');
+      if (!(await refresh())) throw new Error('Testing preflight must pass before seeding.');
       const runId = `HOCLOAD-${new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14)}`;
       const result = await request('/api/testing/order-load/seed', {
         method: 'POST',
