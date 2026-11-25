@@ -48,7 +48,6 @@ export const TestingOrderLoadPanel: React.FC = () => {
         Authorization: `Bearer ${token}`,
         Accept: 'application/json',
         ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-        ...(init.headers || {})
       }
     });
     const body = await response.json().catch(() => ({})) as ApiResponse;
