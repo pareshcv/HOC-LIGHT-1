@@ -68,3 +68,8 @@ This is not a complete workflow benchmark and does not establish order/photo-upl
 6. Remove the Testing-only feature flag when the lab is paused or retired.
 
 Do not stage-change the existing 5,000-order seed until order-item parity is resolved. A prior integrity check recorded a mismatch between the app snapshot and MySQL.
+
+
+### Synthetic identity requirement
+
+The server selects staff only when `isTestAccount === true` or the name/member ID/department has a standalone `test` marker. It refuses the run unless 12 active, test-marked staff and 3 test-marked customers exist. Existing normal staff records are never used as impersonated workers. The current Testing member list has 12 total accounts but fewer than 12 explicitly test-marked staff, so it is expected to fail closed until dedicated synthetic role identities are provisioned. Do not relax this gate to make the ramp start.
