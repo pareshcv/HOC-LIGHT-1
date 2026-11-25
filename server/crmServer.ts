@@ -1753,7 +1753,8 @@ export async function registerSession(
   identifier: string,
   ipAddress?: string,
   userAgent?: string,
-  deviceId?: string
+  deviceId?: string,
+  expiresAt?: number | null
 ): Promise<AuthSession> {
   const session: AuthSession = {
     token,
@@ -1763,7 +1764,7 @@ export async function registerSession(
     identifier,
     createdAt: Date.now(),
     lastSeenAt: Date.now(),
-    expiresAt: null,
+    expiresAt: expiresAt ?? null,
     ipAddress,
     userAgent,
     deviceId: deviceId || undefined
@@ -6446,6 +6447,112 @@ identifier, password } = req.body;
   // ==========================================
   // 8. ORDERS SYSTEM
   // ==========================================
+
+  // Testing-only short-lived role sessions for the load lab. Access is limited
+  // to the exact Testing database, non-live Hostinger hosts, and an explicit flag.
+  router.post('/testing/load-lab/sessions', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+    const hostname = String(req.hostname || '').toLowerCase();
+    const hostingerHost = hostname.endsWith('.hostingersite.com');
+    const liveHost = hostname === 'hoclight.in' || hostname.endsWith('.hoclight.in') ||
+      hostname === 'hoclive.in' || hostname.endsWith('.hoclive.in');
+    const mysqlConfig = getMySQLConfig();
+    if (!hostingerHost || liveHost || !isMySQLConfigured() ||
+        mysqlConfig.database !== 'u615518074_Testing' ||
+        process.env.HOC_TESTING_LOAD_LAB_ENABLED !== 'true') {
+      return res.status(404).json({ error: 'Not found.' });
+    }
+
+    const runId = String(req.body?.runId || '').trim();
+    if (!/^[A-Za-z0-9-]{6,40}$/.test(runId)) {
+      return res.status(400).json({ error: 'A 6–40 character load-test run ID is required.' });
+    }
+
+    const db = ensureCrmDataInitialized(getDatabase());
+    const allowedRoles = new Set([
+      'MAIN_ADMIN', 'ADMIN', 'SALES_REPRESENTATIVE', 'SALES_HEAD',
+      'FACTORY_MANAGER', 'STORE_KEEPER_WAREHOUSE', 'PRODUCTION_TEAM',
+      'ACCOUNTING', 'PCB_JOB_WORK_PARTY'
+    ]);
+    const staff = (Array.isArray(db.members) ? db.members : [])
+      .filter((member: any) => member && String(member.status || '').toLowerCase() !== 'inactive' &&
+        allowedRoles.has(String(member.role || '').toUpperCase()))
+      .slice(0, 12);
+    const testCustomers = (Array.isArray(db.customers) ? db.customers : [])
+      .filter((customer: any) => {
+        const marker = `${customer?.fullName || ''} ${customer?.shopName || ''}`.toLowerCase();
+        return customer && String(customer.status || '').toLowerCase() !== 'inactive' &&
+          (customer.isTestAccount === true || marker.includes('test'));
+      })
+      .slice(0, 3);
+
+    if (staff.length !== 12 || testCustomers.length !== 3) {
+      return res.status(409).json({
+        error: 'Load lab requires exactly 12 active staff accounts and 3 active synthetic Test customers.',
+        staffCount: staff.length,
+        testCustomerCount: testCustomers.length
+      });
+    }
+
+    const deviceId = `HOC-LOADLAB:${runId}`;
+    await revokeMatchingSessions((session) => session.deviceId === deviceId);
+    const expiresAt = Date.now() + 20 * 60 * 1000;
+    const actors = [
+      ...staff.map((member: any, index: number) => ({
+        label: `staff-${index + 1}-${String(member.role).toLowerCase()}`,
+        userId: String(member.id),
+        role: String(member.role).toUpperCase(),
+        name: String(member.name || member.memberId || `Testing Staff ${index + 1}`),
+        identifier: String(member.memberId || member.id)
+      })),
+      ...testCustomers.map((customer: any, index: number) => ({
+        label: `customer-${index + 1}`,
+        userId: String(customer.id),
+        role: 'CUSTOMER',
+        name: String(customer.fullName || customer.shopName || `Testing Customer ${index + 1}`),
+        identifier: String(customer.username || customer.id)
+      }))
+    ];
+
+    try {
+      const workers = await Promise.all(actors.map(async (actor) => {
+        const token = generateSecureToken('loadlab');
+        await registerSession(
+          token,
+          actor.userId,
+          actor.role,
+          actor.name,
+          actor.identifier,
+          getClientIp(req),
+          String(req.headers['user-agent'] || 'Testing Load Lab'),
+          deviceId,
+          expiresAt
+        );
+        return { label: actor.label, role: actor.role, name: actor.name, token };
+      }));
+      return res.json({ success: true, runId, expiresAt, ttlSeconds: Math.floor((expiresAt - Date.now()) / 1000), workers });
+    } catch (error) {
+      await revokeMatchingSessions((session) => session.deviceId === deviceId);
+      return res.status(503).json({ error: 'Could not persist short-lived Testing load sessions.' });
+    }
+  });
+
+  router.post('/testing/load-lab/revoke', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+    const hostname = String(req.hostname || '').toLowerCase();
+    const hostingerHost = hostname.endsWith('.hostingersite.com');
+    const liveHost = hostname === 'hoclight.in' || hostname.endsWith('.hoclight.in') ||
+      hostname === 'hoclive.in' || hostname.endsWith('.hoclive.in');
+    const mysqlConfig = getMySQLConfig();
+    if (!hostingerHost || liveHost || !isMySQLConfigured() ||
+        mysqlConfig.database !== 'u615518074_Testing' ||
+        process.env.HOC_TESTING_LOAD_LAB_ENABLED !== 'true') {
+      return res.status(404).json({ error: 'Not found.' });
+    }
+    const runId = String(req.body?.runId || '').trim();
+    if (!/^[A-Za-z0-9-]{6,40}$/.test(runId)) return res.status(400).json({ error: 'Invalid load-test run ID.' });
+    const deviceId = `HOC-LOADLAB:${runId}`;
+    await revokeMatchingSessions((session) => session.deviceId === deviceId);
+    return res.json({ success: true, runId, revoked: true });
+  });
 
   // PR-preview-only bulk fixture seeder. It is unavailable on production domains
   // and refuses to run unless the connected MySQL database is the isolated Testing DB.
