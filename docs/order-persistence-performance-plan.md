@@ -105,3 +105,32 @@ It does **not** yet make record-level SQL the authoritative source for orders, P
 Run the same anonymized fixture on Main Testing and the PR preview at 1,000, 2,000, and 5,000 stored orders. Keep stored-record volume separate from concurrent-session load. Use the same order/line/photo metadata distribution, roles, hardware/topology, cache state, browser profile, test duration, and action mix. Run a cold pass and a warm pass at each size, plus a separate concurrency ramp.
 
 For every pass record p50/p95/p99 for first usable dashboard data, scoped list/read, order create/edit, notification mark-read, PI workflow, and photo attachment; requests/second; queue wait; SQL query/commit and lock wait; snapshot bytes; CPU/memory/event-loop delay; 5xx/timeouts; and exact row-count/integrity deltas. Acceptance targets below are gates to validate, not performance already achieved. Do not expand rollout or merge based on the current 3 ms connection test or homepage rendering alone.
+
+## Testing-only volume harness
+
+The companion `scripts/testingOrderLoad.mjs` is an opt-in harness; it is not a server route and does not run during deployment. It creates orders through the existing authenticated order API, so it exercises the real submit and MySQL persistence path.
+
+Safety gates:
+
+- Seeding accepts only the exact main Testing hostname `linear-greenyellow-jay-14.hostingersite.com`.
+- Before any write it requires the authenticated DB status to report both `connected: true` and database `u615518074_Testing`.
+- It verifies the supplied customer ID resolves to an active customer whose name or shop explicitly contains “Test”.
+- It blocks `hoclight.in` and `hoclive.in`; preview URLs are accepted only for the Hostinger `.hostingersite.com` domain and must pass the same DB identity check.
+- Each record is marked `HOC LOAD TEST ONLY` and `DO NOT PROCESS`. Orders are sequential, capped at 5,000 total active orders, with no production/dispatch/billing action and no automatic delete.
+- Keep the staff session token in a local environment variable; never commit or paste it into chat. Do not put database or login secrets in the PR.
+
+Run the same load ID cumulatively on the main Testing deployment with targets 1,000, 2,000, then 5,000. The script first verifies the current active-order count and stops rather than deleting any records if a target is already exceeded. It then records sequential order-submit p50/p95 and benchmarks the same `window=initial&limit=50` and `window=summary` API reads on Main Testing and the PR preview. Since both deployments share the Testing DB, the read comparison uses the same stored dataset.
+
+Example (run locally from a checked-out PR branch; values stay in the local shell):
+
+```bash
+export HOC_TESTING_BASE_URL='https://linear-greenyellow-jay-14.hostingersite.com'
+export HOC_TESTING_PREVIEW_URL='https://<current-pr-preview>.hostingersite.com'
+export HOC_TESTING_AUTH_TOKEN='<Testing staff session token>'
+export HOC_TESTING_CUSTOMER_ID='<active test customer ID>'
+node scripts/testingOrderLoad.mjs --target=1000 --run-id=HOCLOAD-20261125-A
+node scripts/testingOrderLoad.mjs --target=2000 --run-id=HOCLOAD-20261125-A
+node scripts/testingOrderLoad.mjs --target=5000 --run-id=HOCLOAD-20261125-A
+```
+
+These are persistent fake orders in Testing MySQL. Confirm the test user and that the expected staff roles are idle before starting. At each target, preserve the JSON output and separately capture Hostinger CPU/memory and MySQL metrics. Compare warm-up-excluded timings, status/error counts, response sizes, and final active-order totals. Do not call this endpoint from PR preview to seed; the script refuses preview-based writes. No 1k/2k/5k result is claimed until these runs complete.
