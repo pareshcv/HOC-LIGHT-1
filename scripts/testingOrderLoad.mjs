@@ -207,11 +207,18 @@ async function main() {
   const baseDb = await requireTestingDatabase(baseUrl, token);
   const customer = await verifyTestCustomer(baseUrl, token, customerId);
   const before = await getActiveOrders(baseUrl, token);
-  const seeded = await seedToTarget(baseUrl, token, customerId, runId, target, before);
-  const deploymentResults = [await benchmarkDeployment(baseUrl, token)];
+  let previewBefore = null;
   if (previewUrl) {
     const previewDb = await requireTestingDatabase(previewUrl, token);
     if (previewDb.database !== baseDb.database) fail('Main and preview do not report the same Testing database.');
+    previewBefore = await getActiveOrders(previewUrl, token);
+    if (previewBefore.length !== before.length) fail('Main and preview do not show the same pre-seed active-order count; refusing to write.');
+  }
+  const seeded = await seedToTarget(baseUrl, token, customerId, runId, target, before);
+  const deploymentResults = [await benchmarkDeployment(baseUrl, token)];
+  if (previewUrl) {
+    const previewAfter = await getActiveOrders(previewUrl, token);
+    if (previewAfter.length !== target) fail('Preview does not see the verified Testing order count after seeding.');
     deploymentResults.push(await benchmarkDeployment(previewUrl, token));
   }
 
