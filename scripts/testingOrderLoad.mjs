@@ -22,8 +22,6 @@ const TEST_BASE_HOST = 'linear-greenyellow-jay-14.hostingersite.com';
 const KNOWN_LIVE_HOSTS = new Set(['hoclight.in', 'www.hoclight.in', 'hoclive.in', 'www.hoclive.in']);
 const ALLOWED_TARGETS = new Set([1000, 2000, 5000]);
 const REQUEST_TIMEOUT_MS = 120_000;
-const PAUSE_EVERY_ORDERS = 20;
-const PAUSE_MS = 100;
 const READ_SAMPLES = 8;
 
 function fail(message) {
@@ -164,41 +162,25 @@ async function benchmarkDeployment(baseUrl, token) {
 
 async function seedToTarget(baseUrl, token, customerId, runId, target, existingOrders) {
   if (existingOrders.length > target) {
-    fail(`There are already ${existingOrders.length} active orders; cannot create an exact ${target}-order dataset without deleting data.`);
+    fail(`There are already ${existingOrders.length} active orders; refusing to delete or reduce data.`);
   }
-  const needed = target - existingOrders.length;
-  const samples = [];
-  let created = 0;
   const seedingStarted = performance.now();
-  for (let index = 0; index < needed; index += 1) {
-    const suffix = String(existingOrders.length + index + 1).padStart(5, '0');
-    const testLabel = `HOC LOAD TEST ONLY ${runId}`;
-    const item = {
-      modelNumber: `${runId}-${suffix}`,
-      productName: testLabel,
-      description: testLabel,
-      quantity: 1,
-      variant: 'TEST DATA - DO NOT PROCESS'
-    };
-    const payload = {
-      customerId,
-      items: [item],
-      totalQuantity: '1 Test Unit',
-      notes: `${testLabel} - fake load fixture; do not accept, manufacture, dispatch, invoice, or bill.`,
-      shareInstructions: `${testLabel} - fake load fixture; do not process.`,
-      deliveryTimeline: 4,
-      emergencyProduction: false
-    };
-    const start = performance.now();
-    await requestJson(baseUrl, token, '/api/orders', { method: 'POST', body: JSON.stringify(payload) });
-    samples.push(performance.now() - start);
-    created += 1;
-    if (created % PAUSE_EVERY_ORDERS === 0) await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
+  const { body } = await requestJson(baseUrl, token, '/api/testing/order-load/seed', {
+    method: 'POST',
+    body: JSON.stringify({ targetTotal: target, customerId, runId })
+  });
+  if (body?.success !== true || body?.database !== TEST_DATABASE || body?.activeOrderCount !== target) {
+    fail('The Testing-only seeder did not confirm the expected database and target count.');
   }
   const after = await getActiveOrders(baseUrl, token);
   if (after.length !== target) fail(`Post-seed integrity check failed: expected ${target}, found ${after.length}. No cleanup was attempted.`);
   const durationMs = Math.round((performance.now() - seedingStarted) * 100) / 100;
-  return { created, totalActiveOrders: after.length, durationMs, ordersPerSecond: created ? Math.round((created / (durationMs / 1000)) * 100) / 100 : 0, submitLatency: summarize(samples) };
+  return {
+    created: Number(body.created) || 0,
+    totalActiveOrders: after.length,
+    durationMs,
+    seedRequestMs: durationMs
+  };
 }
 
 async function main() {
