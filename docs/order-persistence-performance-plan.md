@@ -108,7 +108,7 @@ For every pass record p50/p95/p99 for first usable dashboard data, scoped list/r
 
 ## Testing-only volume harness
 
-The companion `scripts/testingOrderLoad.mjs` is an opt-in harness; it is not a server route and does not run during deployment. It creates orders through the existing authenticated order API, so it exercises the real submit and MySQL persistence path.
+The companion `scripts/testingOrderLoad.mjs` is an opt-in harness; it is not a server route and does not run during deployment. It creates orders through the existing authenticated order API, so it exercises the real submit and MySQL persistence path. That endpoint also creates its normal audit and staff notification records; load-test staff may see these notifications, and the fixture data persists in Testing MySQL.
 
 Safety gates:
 
