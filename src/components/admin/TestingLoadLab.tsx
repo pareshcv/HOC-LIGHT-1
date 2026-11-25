@@ -35,12 +35,12 @@ function makeRunId() {
 
 function endpointsFor(role: string): string[] {
   const normalized = role.toUpperCase();
-  const base = ['/api/orders?window=initial&limit=50', '/api/orders?window=summary', '/api/notifications'];
-  if (normalized === 'CUSTOMER') return ['/api/orders?window=initial&limit=50', '/api/orders?window=summary'];
-  if (normalized.includes('SALES')) return [...base, '/api/crm/enquiries', '/api/crm/calls', '/api/crm/visits'];
-  if (normalized === 'ACCOUNTING') return [...base, '/api/accounting/customer-directory'];
+  const base = ['/api/crm/enquiries'];
+  if (normalized === 'CUSTOMER') return ['/api/crm/enquiries'];
+  if (normalized.includes('SALES')) return [...base, '/api/crm/targets', '/api/crm/visits'];
+  if (normalized === 'ACCOUNTING') return base;
   if (normalized === 'MAIN_ADMIN' || normalized === 'ADMIN') {
-    return [...base, '/api/crm/enquiries', '/api/crm/calls', '/api/crm/visits', '/api/accounting/customer-directory'];
+    return [...base, '/api/crm/visits'];
   }
   return base;
 }
@@ -87,13 +87,6 @@ async function runWorker(worker: WorkerSession, stage: number, workers: number, 
     for (const endpoint of routes) {
       if (Date.now() >= until) break;
       const result = await requestWithRetry(worker, endpoint, stage, workers, onSample);
-      if (endpoint.startsWith('/api/orders?window=initial')) {
-        const rows = Array.isArray(result) ? result : Array.isArray(result?.orders) ? result.orders : [];
-        const candidate = rows.find((order: any) => order?.id && !order?.archivedAt);
-        if (candidate && Date.now() < until) {
-          await requestWithRetry(worker, `/api/orders/${encodeURIComponent(String(candidate.id))}`, stage, workers, onSample);
-        }
-      }
     }
   }
 }
@@ -194,13 +187,13 @@ export const TestingLoadLab: React.FC = () => {
   return (
     <section className="mx-auto w-full max-w-7xl space-y-5 p-4 sm:p-6" data-testid="testing-load-lab">
       <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
-        <strong>Testing-only load lab.</strong> Runs read-only API requests with 12 staff and 3 synthetic customer sessions. It refuses to start unless the server confirms the exact Testing database and the feature flag is enabled. It does not create orders, inquiries, photos, or accounting entries.
+        <strong>Testing-only baseline load lab.</strong> Runs verified read-only enquiry, visit, and sales-target GET endpoints with 12 staff and 3 synthetic customer sessions. Order and upload writes are intentionally excluded until a run-tagged fixture workflow is added. It refuses to start unless the server confirms the exact Testing database and the feature flag is enabled.
       </div>
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="text-xl font-black text-slate-900">Role load test</h1>
-            <p className="mt-1 max-w-3xl text-sm text-slate-600">The ramp is 1, 3, 5, 10, then 15 concurrent role sessions. Each stage runs for five seconds, with up to two backoff retries for network, 429, and server errors.</p>
+            <p className="mt-1 max-w-3xl text-sm text-slate-600">The ramp is 1, 3, 5, 10, then 15 concurrent role sessions. Each stage runs for five seconds, with up to two backoff retries for network, 429, and server errors. No endpoint that may write data is called.</p>
           </div>
           <button type="button" onClick={start} disabled={running} className="rounded-xl bg-blue-700 px-5 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">
             {running ? 'Running Testing load…' : 'Start read-only load'}
