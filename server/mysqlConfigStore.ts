@@ -26,7 +26,7 @@ export const DEFAULT_HOSTINGER_CONFIG: PersistentMySQLConfig = {
   user: '',
   password: '',
   database: '',
-  port: 3306
+  port: 0
 };
 
 export const REQUIRED_TESTING_DATABASE = 'u615518074_Testing';
@@ -55,26 +55,13 @@ export function loadPersistentMySQLConfig(): PersistentMySQLConfig {
     const rawUser = (process.env.MYSQL_USER || process.env.DB_USER || '').trim();
     const rawPass = (process.env.MYSQL_PASSWORD || process.env.DB_PASSWORD || process.env.MYSQL_PASS || '').trim();
     let rawDb = (process.env.MYSQL_DATABASE || process.env.DB_NAME || '').trim();
-    const rawPortStr = (process.env.MYSQL_PORT || process.env.DB_PORT || '3306').trim();
+    const rawPortStr = (process.env.MYSQL_PORT || process.env.DB_PORT || '').trim();
 
     let resolvedHost = rawHost;
-    let resolvedPort = 3306;
+    let resolvedPort = 0;
 
-    // Preserve support for installations that historically supplied the DB
-    // host through MYSQL_PORT.
-    if (/^[0-9]{1,3}(\.[0-9]{1,3}){3}$/.test(rawPortStr) || (rawPortStr.includes('.') && isNaN(Number(rawPortStr)))) {
-      resolvedHost = rawPortStr;
-    } else {
-      const parsed = parseInt(rawPortStr, 10);
-      if (!isNaN(parsed) && parsed > 0 && parsed <= 65535) resolvedPort = parsed;
-    }
-
-    // Preserve compatibility with a database name accidentally supplied as
-    // the host, while keeping the configured host explicit.
-    if (resolvedHost && resolvedHost.startsWith('u') && resolvedHost.includes('_') && !resolvedHost.includes('.')) {
-      if (!rawDb) rawDb = resolvedHost;
-      resolvedHost = '';
-    }
+    const parsedPort = Number(rawPortStr);
+    if (Number.isInteger(parsedPort) && parsedPort > 0 && parsedPort <= 65535) resolvedPort = parsedPort;
 
     return testingOnly({
       host: resolvedHost,
@@ -95,7 +82,7 @@ export function loadPersistentMySQLConfig(): PersistentMySQLConfig {
           user: String(parsed.user || '').trim(),
           password: parsed.password !== undefined ? String(parsed.password) : '',
           database: String(parsed.database || '').trim(),
-          port: Number(parsed.port) || 3306,
+          port: Number(parsed.port) || 0,
           updatedAt: parsed.updatedAt
         });
       }
@@ -119,9 +106,13 @@ export function savePersistentMySQLConfig(config: Partial<PersistentMySQLConfig>
       user: (config.user !== undefined ? config.user : current.user).trim(),
       password: config.password !== undefined ? config.password : current.password,
       database: (config.database !== undefined ? config.database : current.database).trim(),
-      port: Number(config.port) || current.port || 3306,
+      port: Number(config.port) || 0,
       updatedAt: new Date().toISOString()
     };
+
+    if (!updated.host || !updated.user || !updated.password || !updated.port) {
+      throw new Error('Host, port, username, password, and Testing database are required.');
+    }
 
     if (updated.database !== REQUIRED_TESTING_DATABASE) {
       throw new Error('This PR preview accepts only the isolated Testing database.');
