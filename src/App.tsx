@@ -60,6 +60,7 @@ import { AdminEnquiriesPage } from './pages/admin/AdminEnquiriesPage';
 import { AdminSettingsPage } from './pages/admin/AdminSettingsPage';
 import { AdminItemSuggestionTaxSettingsPage } from './pages/admin/AdminItemSuggestionTaxSettingsPage';
 import { AdminLightingSimulatorTab } from './pages/admin/AdminLightingSimulatorTab';
+import { TestingLoadLab } from './components/admin/TestingLoadLab';
 
 // Resolve hash routes before the first React paint. Otherwise a refresh starts
 // with the public homepage and only switches to the dashboard after useEffect,
@@ -181,7 +182,7 @@ function CatalogueAppContent() {
   const [activeProductSlug, setActiveProductSlug] = useState<string>('');
   const [activeOrderId, setActiveOrderId] = useState<string>('');
   const [adminDashboardPreview, setAdminDashboardPreview] = useState<{ view: string; identity: any; identityKind: 'member' | 'customer' | null } | null>(null);
-  const [adminActiveTab, setAdminActiveTab] = useState<string>(() => getAppNavigationSnapshotValue('hocAdminTab', 'dashboard', ['dashboard', 'members', 'order_requests', 'accounting_hub', 'factory_production_pipeline', 'production_manager_pipeline', 'store_keeper_pipeline', 'crm', 'order_search', 'history_cleaner', 'products', 'categories', 'enquiries', 'settings', 'item_suggestions', 'lighting_simulator', 'profile_settings', 'design_studio'] as const));
+  const [adminActiveTab, setAdminActiveTab] = useState<string>(() => getAppNavigationSnapshotValue('hocAdminTab', 'dashboard', ['dashboard', 'members', 'order_requests', 'accounting_hub', 'factory_production_pipeline', 'production_manager_pipeline', 'store_keeper_pipeline', 'crm', 'order_search', 'history_cleaner', 'products', 'categories', 'enquiries', 'settings', 'item_suggestions', 'lighting_simulator', 'profile_settings', 'design_studio', 'testing_load_lab'] as const));
   const isMainAdmin = Boolean(isAdminAuthenticated && ['SUPER_ADMIN', 'MAIN_ADMIN', 'ADMIN'].includes(String(adminUser?.role || '').toUpperCase()));
   useEffect(() => {
     const rawKey = currentView === 'admin-panel' ? `admin-${adminActiveTab}` : currentView;
@@ -683,6 +684,7 @@ function CatalogueAppContent() {
         {adminActiveTab === 'item_suggestions' && <AdminItemSuggestionTaxSettingsPage />}
         {adminActiveTab === 'lighting_simulator' && <AdminLightingSimulatorTab />}
         {adminActiveTab === 'profile_settings' && <StaffProfileSettingsSection roleName="System Administrator" />}
+        {isMainAdmin && adminActiveTab === 'testing_load_lab' && <TestingLoadLab />}
       </AdminLayout>
     );
   }
