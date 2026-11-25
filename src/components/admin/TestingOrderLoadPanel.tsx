@@ -33,6 +33,7 @@ export const TestingOrderLoadPanel: React.FC = () => {
   const [ready, setReady] = useState(false);
   const [currentCount, setCurrentCount] = useState<number | null>(null);
   const [customer, setCustomer] = useState<TestCustomer | null>(null);
+  const [customers, setCustomers] = useState<TestCustomer[]>([]);
   const [message, setMessage] = useState('Checking Testing database and test customer…');
   const [running, setRunning] = useState(false);
   const [report, setReport] = useState<string>('');
@@ -69,14 +70,13 @@ export const TestingOrderLoadPanel: React.FC = () => {
         const label = `${entry.fullName || ''} ${entry.shopName || ''}`.toLowerCase();
         return label.includes('test') && String(entry.status || '').toLowerCase() !== 'inactive';
       });
-      if (candidates.length !== 1) {
-        throw new Error(`Expected exactly one active Test-named customer; found ${candidates.length}.`);
-      }
+      if (candidates.length === 0) throw new Error('No active Test-named customer is available.');
       const orders = await request('/api/orders');
       if (!Array.isArray(orders)) throw new Error('Could not read the active order count.');
-      setCustomer(candidates[0]);
+      setCustomers(candidates);
+      setCustomer(null);
       setCurrentCount(orders.filter((order: any) => !order.archivedAt).length);
-      setMessage(`Testing MySQL verified: ${TEST_DATABASE}. Ready to seed only the Test customer.`);
+      setMessage(`Testing MySQL verified: ${TEST_DATABASE}. Select the specific Test customer for fake orders.`);
       setReady(true);
       return true;
     } catch (error: any) {
@@ -84,6 +84,7 @@ export const TestingOrderLoadPanel: React.FC = () => {
       setReady(false);
       setCurrentCount(null);
       setCustomer(null);
+      setCustomers([]);
       return false;
     }
   }, [isPreview, request]);
@@ -182,6 +183,12 @@ export const TestingOrderLoadPanel: React.FC = () => {
           </p>
           <p className="mt-1 text-xs font-semibold text-slate-700">{message}</p>
           {currentCount !== null && <p className="mt-1 text-xs text-slate-600">Current active orders: {currentCount}</p>}
+          {ready && <label className="mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-800">Test customer for fake orders:
+            <select value={customer?.id || ''} onChange={(event) => setCustomer(customers.find((entry) => entry.id === event.target.value) || null)} className="min-w-64 rounded-lg border border-slate-300 bg-white px-2 py-1.5">
+              <option value="">Select a Test customer</option>
+              {customers.map((entry) => <option key={entry.id} value={entry.id}>{entry.shopName || entry.fullName || entry.id}{entry.shopName && entry.fullName ? ` — ${entry.fullName}` : ''}</option>)}
+            </select>
+          </label>}
         </div>
         <div className="flex flex-wrap gap-2">
           {TARGETS.map((target) => (
