@@ -64,6 +64,7 @@ import {
   deleteEnquiryFromMySQL,
   deleteOrderFromMySQL,
   isMySQLConfigured,
+  getMySQLConfig,
   searchOrderItemSuggestions,
   saveOrderItemSuggestions,
   listOrderItemSuggestions,
