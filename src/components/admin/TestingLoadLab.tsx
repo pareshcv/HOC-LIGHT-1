@@ -160,7 +160,12 @@ export const TestingLoadLab: React.FC = () => {
       });
       const body = await response.json().catch(() => null);
       if (!response.ok || body?.success !== true || !Array.isArray(body.workers) || body.workers.length !== 15) {
-        throw new Error(String(body?.error || `Session setup failed (HTTP ${response.status}).`));
+        const eligibility = [
+          Number.isFinite(body?.staffCount) ? `staff ${body.staffCount}/12` : null,
+          Number.isFinite(body?.testCustomerCount) ? `test customers ${body.testCustomerCount}/3` : null
+        ].filter(Boolean).join(', ');
+        const detail = eligibility ? ` (${eligibility})` : '';
+        throw new Error(`${String(body?.error || `Session setup failed (HTTP ${response.status}).`)}${detail}`);
       }
       tokenMap.current = body.workers as WorkerSession[];
       setWorkers(body.workers.map(({ label, role, name }: WorkerSession) => ({ label, role, name })));
