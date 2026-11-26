@@ -6456,6 +6456,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       });
     }
 
+    const canViewFinancialDetails = hasOrderHistoryTimelinePermission(db, authUser);
     const orderWindowMode = String(req.query.window || '').toLowerCase();
     if (orderWindowMode === 'monthly-summary') {
       const monthlyCounts = new Map<string, { month: string; count: number; billedAmount: number; completedCount: number }>();
@@ -6771,7 +6772,6 @@ const oldName = order.responsibleMemberName || 'unassigned';
       });
       return res.json(sanitized);
     }
-    const canViewFinancialDetails = hasOrderHistoryTimelinePermission(db, authUser);
     return res.json(canViewFinancialDetails
       ? filtered
       : filtered.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
