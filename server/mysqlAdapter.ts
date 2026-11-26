@@ -1314,6 +1314,7 @@ export async function loadOrderListWindow(options: {
 
 export function saveToMySQL(key: string, value: any, serializedSnapshot?: string): Promise<boolean> {
   let stableValue: any;
+  const requestStartedAt = performance.now();
   try {
     // Capture the exact request-time snapshot before it enters the async queue.
     stableValue = serializedSnapshot === undefined ? cloneSnapshotForPersistence(value) : JSON.parse(serializedSnapshot);
@@ -1321,12 +1322,32 @@ export function saveToMySQL(key: string, value: any, serializedSnapshot?: string
     console.error(`[Hostinger MySQL] Refusing to queue unserializable snapshot for key "${key}".`, error);
     return Promise.resolve(false);
   }
-  const queuedAt = Date.now();
+  const cloneMs = performance.now() - requestStartedAt;
+  const snapshotBytes = typeof serializedSnapshot === 'string' ? Buffer.byteLength(serializedSnapshot) : null;
+  const queuedAt = performance.now();
   return enqueueMySQLWrite(async () => {
-    const queueWaitMs = Date.now() - queuedAt;
+    const queueWaitMs = performance.now() - queuedAt;
+    const persistenceStartedAt = performance.now();
     const saved = await saveToMySQLNow(key, stableValue);
-    if (queueWaitMs >= 1000) {
-      console.warn('[Hostinger MySQL Perf] Snapshot write queue wait', JSON.stringify({ key, queueWaitMs }));
+    const mysqlPersistenceMs = performance.now() - persistenceStartedAt;
+    const elapsedMs = performance.now() - requestStartedAt;
+    const testingDatabase = getMySQLConfig().database === REQUIRED_TESTING_DATABASE;
+
+    if (testingDatabase) {
+      console.info('[Testing MySQL Perf] Snapshot write stages', JSON.stringify({
+        storageKey: key === 'hoc_app_db' || key === 'database' ? 'application_snapshot' : 'other',
+        snapshotBytes,
+        cloneMs: Math.round(cloneMs),
+        queueWaitMs: Math.round(queueWaitMs),
+        mysqlPersistenceMs: Math.round(mysqlPersistenceMs),
+        elapsedMs: Math.round(elapsedMs),
+        success: saved,
+      }));
+    } else if (queueWaitMs >= 1000) {
+      console.warn('[Hostinger MySQL Perf] Snapshot write queue wait', JSON.stringify({
+        storageKey: key === 'hoc_app_db' || key === 'database' ? 'application_snapshot' : 'other',
+        queueWaitMs: Math.round(queueWaitMs),
+      }));
     }
     return saved;
   });
