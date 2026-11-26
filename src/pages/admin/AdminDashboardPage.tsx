@@ -2,7 +2,6 @@ import { onAppDataRefresh } from '../../utils/appDataRefresh';
 import React, { useState, useEffect } from 'react';
 import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
 import { useCatalogue } from '../../context/CatalogueContext';
-import { TestingOrderLoadPanel } from '../../components/admin/TestingOrderLoadPanel';
 import { OrderRecord } from '../../types';
 import { OrderItemMatrixTable } from '../../components/dashboard/OrderItemMatrixTable';
 import { getOrderStatusPresentation } from '../../utils/crmOrderStatusUtils';
@@ -164,17 +163,13 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       const res = await fetch('/api/admin/mysql-config', { headers: getAdminAuthHeaders() });
       if (res.ok) {
         const data = await res.json();
-        if (data.database === 'u615518074_Testing') {
-          setConfigForm({
-            host: String(data.host || ''),
-            port: Number(data.port) || '',
-            user: String(data.user || ''),
-            password: '',
-            database: String(data.database)
-          });
-        } else {
-          setConfigForm({ host: '', port: '', user: '', password: '', database: '' });
-        }
+        setConfigForm({
+          host: String(data.host || ''),
+          port: Number(data.port) || '',
+          user: String(data.user || ''),
+          password: '',
+          database: String(data.database || '')
+        });
         setTestResult(null);
         setTestedConfigSignature(null);
       }
@@ -186,9 +181,9 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
   const handleTestConnection = async () => {
     const payload = getConfigPayload();
-    if (!payload.host.trim() || !payload.user.trim() || !payload.password || payload.database !== 'u615518074_Testing' || !Number.isInteger(payload.port) || payload.port < 1 || payload.port > 65535) {
+    if (!payload.host.trim() || !payload.user.trim() || !payload.password || !payload.database.trim() || !Number.isInteger(payload.port) || payload.port < 1 || payload.port > 65535) {
       setTestedConfigSignature(null);
-      setTestResult({ success: false, message: 'Enter host, port, username, password, and exactly u615518074_Testing.' });
+      setTestResult({ success: false, message: 'Enter host, port, username, password, and database.' });
       return;
     }
     setTestLoading(true);
@@ -226,7 +221,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       });
       const data = await res.json();
       if (data.success && data.connected) {
-        setSyncFeedback('Testing database configuration saved and connected.');
+        setSyncFeedback('Database configuration saved and connected.');
         fetchDbStatus();
         setTimeout(() => setSyncFeedback(null), 6000);
       } else {
@@ -550,7 +545,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       required
                       value={configForm.database}
                       onChange={e => { setConfigForm({ ...configForm, database: e.target.value }); setTestResult(null); setTestedConfigSignature(null); }}
-                      placeholder="u615518074_Testing"
+                      placeholder="Enter database name"
                       className="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white font-mono text-xs focus:border-amber-400 focus:outline-hidden"
                     />
                   </div>
@@ -893,7 +888,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                           <span>MySQL Relational Records Ready For Safe Recovery</span>
                         </div>
                         <p className="text-slate-300 text-[11px] leading-relaxed">
-                          MySQL relational tables contain records not present in the JSON snapshot (e.g. <strong className="text-amber-300">HOC-LIVE-TEST-002</strong> and unsynced enquiries). You can safely restore them into the active catalogue. A backup snapshot is created automatically prior to recovery.
+                          MySQL relational tables contain records not present in the JSON snapshot (and unsynced enquiries). You can safely restore them into the active catalogue. A backup snapshot is created automatically prior to recovery.
                         </p>
                       </div>
                       <button
@@ -910,61 +905,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
                   {/* Special Verification Cards */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {/* HOC-LIVE-TEST-002 Focus Card */}
-                    <div className="p-4 bg-slate-950 rounded-xl border border-amber-900/40 space-y-2.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
-                          <Package className="w-4 h-4" />
-                          Product Verification: HOC-LIVE-TEST-002
-                        </span>
-                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                          reconciliationReport.specialVerifications?.productTest002?.status === 'MISSING_FROM_SNAPSHOT'
-                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                            : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                        }`}>
-                          {reconciliationReport.specialVerifications?.productTest002?.status}
-                        </span>
-                      </div>
-
-                      <p className="text-[11px] text-slate-300 leading-relaxed">
-                        {reconciliationReport.specialVerifications?.productTest002?.summary}
-                      </p>
-
-                      <div className="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800 text-[11px] space-y-1">
-                        <div className="flex justify-between">
-                          <span className="text-slate-400">In MySQL Relational Table:</span>
-                          <span className={reconciliationReport.specialVerifications?.productTest002?.foundInRelational ? 'text-emerald-400 font-bold' : 'text-slate-500'}>
-                            {reconciliationReport.specialVerifications?.productTest002?.foundInRelational ? 'YES (Present)' : 'NO'}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-slate-400">In hoc_kv_store (hoc_app_db):</span>
-                          <span className={reconciliationReport.specialVerifications?.productTest002?.foundInSnapshot ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold'}>
-                            {reconciliationReport.specialVerifications?.productTest002?.foundInSnapshot ? 'YES (Present)' : 'NO (Missing)'}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-slate-400">In Local Server Memory:</span>
-                          <span className={reconciliationReport.specialVerifications?.productTest002?.foundInLocalDisk ? 'text-emerald-400 font-bold' : 'text-slate-400'}>
-                            {reconciliationReport.specialVerifications?.productTest002?.foundInLocalDisk ? 'YES' : 'NO'}
-                          </span>
-                        </div>
-                      </div>
-
-                      {reconciliationReport.specialVerifications?.productTest002?.status === 'MISSING_FROM_SNAPSHOT' && (
-                        <button
-                          type="button"
-                          onClick={() => handleRecoverMissingRecords({ specificProductIds: ['HOC-LIVE-TEST-002'] })}
-                          disabled={reconcileRecoveryLoading}
-                          className="w-full mt-2 py-2 bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
-                        >
-                          <RotateCcw className={`w-3.5 h-3.5 ${reconcileRecoveryLoading ? 'animate-spin' : ''}`} />
-                          <span>{reconcileRecoveryLoading ? 'Recovering...' : 'Recover HOC-LIVE-TEST-002 Only'}</span>
-                        </button>
-                      )}
-                    </div>
-
-                    {/* Missing Enquiry Focus Card */}
+                      {/* Missing Enquiry Focus Card */}
                     <div className="p-4 bg-slate-950 rounded-xl border border-amber-900/40 space-y-2.5">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
@@ -1428,7 +1369,6 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           )}
         </div>
 
-        <TestingOrderLoadPanel />
       </div>
     </div>
   );
