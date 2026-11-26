@@ -15220,7 +15220,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
   });
 
   // Month options are derived from dates in the same records shown by each month filter.
-  router.get('/crm/month-options', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.get('/crm/month-options', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const scope = String(req.query.scope || 'crm');
@@ -15229,6 +15229,23 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const repScope = requestedRepId === 'all' ? null : salesScopeIds(db, { userId: requestedRepId, role: 'SALES_REPRESENTATIVE' });
     const inRequestedScope = (row: any, keys: string[]) => canAccessSalesRecord(db, user, row, keys)
       && (!repScope || keys.some(key => repScope.has(String(row?.[key] || ''))));
+    const actorScopeIds = Array.from(salesScopeIds(db, user));
+    const targetScopeIds = repScope
+      ? actorScopeIds.filter(id => repScope.has(id))
+      : actorScopeIds;
+    const [scopedCalls, scopedVisits, scopedFollowUps, scopedOpportunities] = await Promise.all([
+      loadScopedCrmRecords('crmCalls', targetScopeIds),
+      loadScopedCrmRecords('crmVisits', targetScopeIds),
+      loadScopedCrmRecords('crmFollowUps', targetScopeIds),
+      loadScopedCrmRecords('crmOpportunities', targetScopeIds)
+    ]);
+    const callRows = scopedCalls ?? db.crmCalls ?? [];
+    const visitRows = scopedVisits ?? db.crmVisits ?? [];
+    const followUpRows = scopedFollowUps ?? db.crmFollowUps ?? [];
+    const opportunityRows = scopedOpportunities ?? db.crmOpportunities ?? [];
+    const orderRows = ['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(String(user.role || '').toUpperCase())
+      ? await loadScopedSalesOrders(db, user, requestedRepId === 'all' ? undefined : requestedRepId)
+      : (db.orders || []);
     const monthKeys = new Set<string>();
     const addRows = (rows: any[], keys: string[], dateFields: string[]) => {
       for (const row of rows || []) {
@@ -15245,11 +15262,11 @@ const oldName = order.responsibleMemberName || 'unassigned';
       }
     };
     const dashboardScope = scope === 'sales-dashboard';
-    addRows(db.crmCalls || [], ['userId'], ['timestamp', 'createdAt', 'date']);
-    addRows(db.crmVisits || [], ['userId'], ['timestamp', 'createdAt', 'date']);
+    addRows(callRows, ['userId'], ['timestamp', 'createdAt', 'date']);
+    addRows(visitRows, ['userId'], ['timestamp', 'createdAt', 'date']);
     if (!dashboardScope) {
-      addRows(db.crmFollowUps || [], ['userId', 'assignedSalesRepId'], ['timestamp', 'createdAt', 'dueDate']);
-      addRows(db.crmOpportunities || [], ['userId'], ['createdAt', 'timestamp', 'date']);
+      addRows(followUpRows, ['userId', 'assignedSalesRepId'], ['timestamp', 'createdAt', 'dueDate']);
+      addRows(opportunityRows, ['userId'], ['createdAt', 'timestamp', 'date']);
       addRows(db.customers || [], ['assignedSalesRepId', 'salesRepId'], ['createdAt', 'dateCreated']);
     }
     addRows(db.enquiries || [], ['salesRepId', 'assignedSalesRepId'], ['createdAt', 'date', 'timestamp']);
