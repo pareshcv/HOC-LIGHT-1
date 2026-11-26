@@ -15195,13 +15195,16 @@ const oldName = order.responsibleMemberName || 'unassigned';
   });
 
   // Inactive Customer Recovery
-  router.get('/crm/inactive-customers', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.get('/crm/inactive-customers', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const days = parseInt(String(req.query.days || '60'), 10) || 60;
     const cutoffTime = Date.now() - (days * 24 * 60 * 60 * 1000);
     const actor = (req as any).user;
     const customers = (db.customers || []).filter(c => canAccessSalesRecord(db, actor, c, ['assignedSalesRepId']));
-    const orders = db.orders || [];
+    const role = String(actor?.role || '').toUpperCase();
+    const orders = ['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(role)
+      ? await loadScopedSalesOrders(db, actor)
+      : (db.orders || []);
 
     const inactive = customers.filter((cust: any) => {
       const custOrders = orders.filter((o: any) => o.customerId === cust.id);
