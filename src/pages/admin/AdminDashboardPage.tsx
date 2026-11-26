@@ -335,7 +335,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     const isSpecific = options?.specificProductIds || options?.specificEnquiryIds;
     const confirmMsg = isSpecific
       ? `Confirm recovery of selected record(s) from MySQL relational table into active catalogue? A safe pre-recovery backup snapshot will be created automatically.`
-      : `Confirm recovery of ALL missing relational records from Hostinger MySQL into active catalogue? This will safely merge products (e.g. HOC-LIVE-TEST-002) and enquiries without deleting or overwriting any existing records.`;
+      : `Confirm recovery of ALL missing relational records from Hostinger MySQL into active catalogue? This will safely merge missing products and enquiries without deleting or overwriting any existing records.`;
 
     if (!confirm(confirmMsg)) return;
 
@@ -702,7 +702,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-400 leading-relaxed">
-                      Deeply inspects MySQL relational tables (<code className="text-emerald-400">products</code>, <code className="text-emerald-400">enquiries</code>) against the <code className="text-slate-300">hoc_kv_store</code> JSON snapshot. Detects missing items like <strong className="text-amber-300">HOC-LIVE-TEST-002</strong> and unsynced enquiries with <strong>zero writes, zero mutations, and zero deletes</strong>.
+                      Deeply inspects MySQL relational tables (<code className="text-emerald-400">products</code>, <code className="text-emerald-400">enquiries</code>) against the <code className="text-slate-300">hoc_kv_store</code> JSON snapshot. Detects missing products and unsynced enquiries with <strong>zero writes, zero mutations, and zero deletes</strong>.
                     </p>
                     <button
                       type="button"
