@@ -29,7 +29,7 @@ Media records should keep durable object references and metadata. Upload, replac
 - Sales order reads use indexed representative, customer, and normalized reference-mobile ownership columns after the order-list backfill completes. The existing access checks remain in place.
 - Sales Representative and Sales Head dashboards, sales reports, month options, Customer 360, and sales Universal Order Search use the scoped sales order set.
 - Admin Universal Order Search retains all open and in-production records in the initial response, then pages completed history using a stable keyset cursor.
-- Operational queues used by production, stores, accounting, and other authorized cross-department roles retain the business visibility they require.
+- The staff `/orders` response, admin Universal Order Search, and accounting master tracking read the order domain from relational headers and entries after cutover. Operational queues retain their existing cross-department visibility.
 - If cutover is disabled, MySQL is unavailable, or a scoped SQL read fails, use the current in-memory snapshot path. Do not return partial data as if the SQL read were complete.
 
 ## 4. Writes, consistency, and rollback
