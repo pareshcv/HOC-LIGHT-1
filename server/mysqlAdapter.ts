@@ -34,8 +34,7 @@ export {
 import { 
   loadPersistentMySQLConfig, 
   savePersistentMySQLConfig, 
-  PersistentMySQLConfig,
-  REQUIRED_TESTING_DATABASE
+  PersistentMySQLConfig
 } from './mysqlConfigStore';
 import { hashPassword, encryptPasswordForReveal } from './credentialService';
 
@@ -148,7 +147,7 @@ export function isMySQLConfigured(): boolean {
     config.host &&
     config.user &&
     config.password &&
-    config.database === REQUIRED_TESTING_DATABASE &&
+    config.database &&
     Number.isInteger(config.port) &&
     config.port! > 0 &&
     config.port! <= 65535
@@ -176,25 +175,14 @@ export async function testMySQLConnection(customConfig?: Partial<PersistentMySQL
     port: Number(customConfig?.port) || 0
   };
 
-  if (!cfg.host || !cfg.user || !cfg.password || !Number.isInteger(cfg.port) || cfg.port < 1 || cfg.port > 65535) {
+  if (!cfg.host || !cfg.user || !cfg.password || !cfg.database || !Number.isInteger(cfg.port) || cfg.port < 1 || cfg.port > 65535) {
     return {
       success: false,
-      message: 'Enter the host, port, username, password, and Testing database explicitly.',
+      message: 'Enter the host, port, username, password, and database explicitly.',
       error: 'MYSQL_CONFIG_INCOMPLETE',
       database: cfg.database || undefined,
       hostTested: cfg.host || undefined,
       port: cfg.port || undefined
-    };
-  }
-
-  // Never let an admin connection test send the PR preview to any database
-  // other than the isolated Testing database.
-  if (cfg.database !== REQUIRED_TESTING_DATABASE) {
-    return {
-      success: false,
-      message: 'This PR preview only allows the isolated Testing database.',
-      error: 'MYSQL_DATABASE_NOT_ALLOWED',
-      database: cfg.database || undefined
     };
   }
 
@@ -248,7 +236,7 @@ export async function testMySQLConnection(customConfig?: Partial<PersistentMySQL
     // also reflect credentials or a server-side fallback address.
     return {
       success: false,
-      message: `Connection failed for the configured Testing host: ${msg}`,
+      message: `Connection failed for the configured MySQL host: ${msg}`,
       error: msg,
       accessDeniedIp: null,
       database: cfg.database,
@@ -273,8 +261,8 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
 
   const config = getMySQLConfig();
   if (!isMySQLConfigured()) {
-    lastErrorMsg = 'MySQL configuration is incomplete; enter explicit Testing database connection values.';
-    console.log('[Hostinger MySQL] Explicit Testing database configuration is incomplete.');
+    lastErrorMsg = 'MySQL configuration is incomplete; enter explicit database connection values.';
+    console.log('[Hostinger MySQL] Explicit MySQL configuration is incomplete.');
     return null;
   }
 
