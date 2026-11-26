@@ -570,6 +570,15 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
         applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS hoc_migration_checkpoints (
+        migration_key VARCHAR(120) NOT NULL PRIMARY KEY,
+        checkpoint_value VARCHAR(255) NOT NULL DEFAULT '',
+        status VARCHAR(24) NOT NULL DEFAULT 'pending',
+        processed_count BIGINT UNSIGNED NOT NULL DEFAULT 0,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
     const [lockRows]: any = await connection.query("SELECT GET_LOCK('hoc_schema_migrations', 10) AS acquired");
     if (Number(lockRows?.[0]?.acquired) !== 1) throw new Error('Could not acquire the schema migration lock.');
     try {
@@ -1133,32 +1142,97 @@ async function syncRelationalTables(
   }
 }
 
-let orderWindowBackfillPromise: Promise<void> | null = null;
+const ORDER_LIST_BACKFILL_KEY = 'orders_list_columns_v1';
+let orderListBackfillReady = false;
+let orderListBackfillRunning = false;
 
-/** One-time indexed-column backfill for existing JSON snapshot orders. */
-export async function backfillOrderListColumns(orders: any[]): Promise<void> {
-  if (orderWindowBackfillPromise) return orderWindowBackfillPromise;
-  orderWindowBackfillPromise = (async () => {
-    const currentPool = await initMySQLPool();
-    if (!currentPool) { orderWindowBackfillPromise = null; return; }
-    const validOrders = (Array.isArray(orders) ? orders : []).filter((order: any) => order?.id);
-    for (let start = 0; start < validOrders.length; start += 40) {
-      const batch = validOrders.slice(start, start + 40);
-      await Promise.all(batch.map(async (order: any) => {
-        const terminalStatus = getOrderTerminalStatus(order);
-        const terminalAt = getOrderTerminalAt(order, terminalStatus);
-        const orderStatus = terminalStatus || String(order.orderStatus || order.status || order.factoryStage || 'PENDING').toUpperCase();
-        await currentPool.execute(
-          'UPDATE orders SET order_status = ?, terminal_at = ?, archived_at = ? WHERE id = ?',
-          [orderStatus, terminalAt, order.archivedAt ? new Date(order.archivedAt) : null, String(order.id)]
+export function isOrderListBackfillReady(): boolean {
+  return orderListBackfillReady;
+}
+
+/**
+ * Start the order-list index backfill outside the request path. Progress is
+ * checkpointed after small primary-key batches so deploy restarts can resume.
+ */
+export async function startOrderListColumnBackfill(): Promise<void> {
+  if (orderListBackfillReady || orderListBackfillRunning) return;
+  const currentPool = await initMySQLPool();
+  if (!currentPool) return;
+
+  const [stateRows]: any = await currentPool.execute(
+    'SELECT checkpoint_value, status, processed_count FROM hoc_migration_checkpoints WHERE migration_key = ? LIMIT 1',
+    [ORDER_LIST_BACKFILL_KEY]
+  );
+  if (String(stateRows?.[0]?.status || '') === 'complete') {
+    orderListBackfillReady = true;
+    return;
+  }
+
+  orderListBackfillRunning = true;
+  void (async () => {
+    let checkpoint = String(stateRows?.[0]?.checkpoint_value || '');
+    let processedCount = Number(stateRows?.[0]?.processed_count || 0);
+    try {
+      for (;;) {
+        const [rows]: any = await currentPool.execute(
+          'SELECT id, status, order_status, archived_at, data_json, updated_at FROM orders WHERE id > ? ORDER BY id ASC LIMIT 100',
+          [checkpoint]
         );
-      }));
+        const batch = Array.isArray(rows) ? rows : [];
+        if (!batch.length) {
+          await currentPool.execute(
+            `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
+             VALUES (?, ?, 'complete', ?)
+             ON DUPLICATE KEY UPDATE status = 'complete', processed_count = VALUES(processed_count)`,
+            [ORDER_LIST_BACKFILL_KEY, checkpoint, processedCount]
+          );
+          orderListBackfillReady = true;
+          return;
+        }
+
+        for (let start = 0; start < batch.length; start += 10) {
+          const writes = batch.slice(start, start + 10).map(async (row: any) => {
+            let order: any = {
+              status: row.status,
+              orderStatus: row.order_status,
+              archivedAt: row.archived_at
+            };
+            try { order = row.data_json ? JSON.parse(String(row.data_json)) : {}; } catch {}
+            const terminalStatus = getOrderTerminalStatus(order);
+            const terminalAt = getOrderTerminalAt(order, terminalStatus);
+            const orderStatus = terminalStatus || String(order.orderStatus || order.status || order.factoryStage || 'PENDING').toUpperCase();
+            await currentPool.execute(
+              'UPDATE orders SET order_status = ?, terminal_at = ?, archived_at = ? WHERE id = ? AND updated_at = ?',
+              [orderStatus, terminalAt, order.archivedAt ? new Date(order.archivedAt) : null, String(row.id), row.updated_at]
+            );
+          });
+          await Promise.all(writes);
+        }
+
+        checkpoint = String(batch[batch.length - 1].id);
+        processedCount += batch.length;
+        await currentPool.execute(
+          `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
+           VALUES (?, ?, 'running', ?)
+           ON DUPLICATE KEY UPDATE checkpoint_value = VALUES(checkpoint_value), status = 'running', processed_count = VALUES(processed_count)`,
+          [ORDER_LIST_BACKFILL_KEY, checkpoint, processedCount]
+        );
+        await new Promise(resolve => setTimeout(resolve, 75));
+      }
+    } catch (error) {
+      console.error('[Hostinger MySQL] Order-list index backfill paused at checkpoint:', checkpoint, error);
+      try {
+        await currentPool.execute(
+          `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
+           VALUES (?, ?, 'pending', ?)
+           ON DUPLICATE KEY UPDATE checkpoint_value = VALUES(checkpoint_value), status = 'pending', processed_count = VALUES(processed_count)`,
+          [ORDER_LIST_BACKFILL_KEY, checkpoint, processedCount]
+        );
+      } catch {}
+    } finally {
+      orderListBackfillRunning = false;
     }
-  })().catch(error => {
-    orderWindowBackfillPromise = null;
-    console.error('[Hostinger MySQL] Failed backfilling order list indexes:', error);
-  });
-  return orderWindowBackfillPromise;
+  })();
 }
 
 export interface OrderListWindowResult {
@@ -1214,13 +1288,21 @@ export async function loadOrderListWindow(options: {
         }
       } catch {}
     }
-    const [resultRows]: any = cursorAt
+    const limitSql = options.window === 'older'
+      ? `SELECT id, data_json, created_at FROM orders
+         WHERE archived_at IS NULL AND order_status IN ('COMPLETED', 'CANCELLED', 'REJECTED')
+         AND (created_at < ? OR (created_at = ? AND id < ?))
+         ORDER BY created_at DESC, id DESC LIMIT ?`
+      : `SELECT id, data_json, created_at FROM orders
+         WHERE archived_at IS NULL AND order_status IN ('COMPLETED', 'CANCELLED', 'REJECTED')
+         ORDER BY created_at DESC, id DESC LIMIT ?`;
+    const [resultRows]: any = options.window === 'older' && cursorAt
       ? await currentPool.execute(
-          'SELECT id, data_json, created_at FROM orders WHERE archived_at IS NULL AND (created_at < ? OR (created_at = ? AND id < ?)) ORDER BY created_at DESC, id DESC LIMIT ?',
+          limitSql,
           [cursorAt, cursorAt, cursorId, limit + 1]
         )
       : await currentPool.execute(
-          'SELECT id, data_json, created_at FROM orders WHERE archived_at IS NULL ORDER BY created_at DESC, id DESC LIMIT ?',
+          limitSql,
           [limit + 1]
         );
     const rows = Array.isArray(resultRows) ? resultRows : [];
@@ -1230,8 +1312,18 @@ export async function loadOrderListWindow(options: {
     const nextCursor = hasMore && last?.created_at
       ? encodeURIComponent(JSON.stringify({ at: new Date(last.created_at).toISOString(), id: last.id }))
       : null;
+    const completedPage = pageRows.map((row: any) => JSON.parse(row.data_json || '{}'));
+    let pendingOrders: any[] = [];
+    if (options.window === 'initial') {
+      const [pendingRows]: any = await currentPool.execute(
+        `SELECT data_json FROM orders WHERE archived_at IS NULL
+         AND order_status NOT IN ('COMPLETED', 'CANCELLED', 'REJECTED')
+         ORDER BY created_at DESC, id DESC`
+      );
+      pendingOrders = (Array.isArray(pendingRows) ? pendingRows : []).map((row: any) => JSON.parse(row.data_json || '{}'));
+    }
     return {
-      orders: pageRows.map((row: any) => JSON.parse(row.data_json || '{}')),
+      orders: options.window === 'initial' ? [...pendingOrders, ...completedPage] : completedPage,
       totalMatches,
       statusCounts,
       factoryOrderCounts,
