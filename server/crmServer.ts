@@ -3707,7 +3707,7 @@ identifier, password } = req.body;
   });
 
   // Sales Head team overview. Restricted server-side to Sales Heads and Main Admins.
-  router.get('/sales-head/dashboard', (req: Request, res: Response) => {
+  router.get('/sales-head/dashboard', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const actor = (req as any).user;
     const actorRepId = String(actor?.userId || '').replace(/^member-/, '');
@@ -3721,7 +3721,9 @@ identifier, password } = req.body;
     }
 
     const customers = (db.customers || []).filter(c => canAccessSalesRecord(db, actor, c, ['assignedSalesRepId'])).map((customer: any) => publicCustomer(customer));
-    const reps = (db.salesReps || []).filter((rep: any) => canAccessSalesRecord(db, actor, { userId: rep.id })).map((rep: any) => {
+    const scopedRepRecords = (db.salesReps || []).filter((rep: any) => canAccessSalesRecord(db, actor, { userId: rep.id }));
+    const scopedOrderRows = isMainAdmin ? (db.orders || []) : await loadScopedSalesOrders(db, actor);
+    const reps = scopedRepRecords.map((rep: any) => {
       const member = findMemberForSalesRep(db, rep);
       const repId = String(rep.id);
       const repMobile = normalizeMobile(String(member?.mobile || rep.mobile || ''));
@@ -3735,7 +3737,7 @@ identifier, password } = req.body;
         (repMobile && normalizeMobile(String(item.referenceId || '')) === repMobile) ||
         customerIds.has(item.customerId)
       );
-      const orders = (db.orders || []).filter((item: any) =>
+      const orders = scopedOrderRows.filter((item: any) =>
         item.salesRepId === repId ||
         (repMobile && normalizeMobile(String(item.referenceId || '')) === repMobile) ||
         customerIds.has(item.customerId)
@@ -3771,7 +3773,7 @@ identifier, password } = req.body;
     });
 
     const scopedEnquiries = (db.enquiries || []).filter(e => canAccessSalesRecord(db, actor, e, ['salesRepId']));
-    const scopedOrders = (db.orders || []).filter(o => canAccessSalesRecord(db, actor, o, ['salesRepId']));
+    const scopedOrders = scopedOrderRows.filter(o => canAccessSalesRecord(db, actor, o, ['salesRepId']));
     return res.json({
       summary: {
         salesRepresentatives: reps.filter((rep: any) => rep.role === 'SALES_REPRESENTATIVE').length,
