@@ -6269,6 +6269,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     // Repair legacy cancellation approvals whose request copy remained PENDING after
     // the order itself became terminal. This keeps old records from reappearing in the queue.
     let repairedApprovalState = false;
+    if (authRole !== 'CUSTOMER') {
     for (const order of db.orders || []) {
       const cancelled = String(order.orderStatus || '').toLowerCase() === 'cancelled' ||
         String(order.cancellationStatus || '').toUpperCase() === 'APPROVED';
@@ -6365,6 +6366,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       }
     }
     if (repairedApprovalState) saveDatabase(db);
+    }
 
     const scopedCustomerOrders = authRole === 'CUSTOMER' && !repairedApprovalState
       ? await loadOrdersForCustomer(String(authUser.userId || ''))
