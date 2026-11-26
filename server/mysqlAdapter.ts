@@ -175,7 +175,7 @@ export async function testMySQLConnection(customConfig?: Partial<PersistentMySQL
     port: Number(customConfig?.port) || 0
   };
 
-  if (!cfg.host || !cfg.user || !cfg.password || !Number.isInteger(cfg.port) || cfg.port < 1 || cfg.port > 65535) {
+  if (!cfg.host || !cfg.user || !cfg.password || !cfg.database || !Number.isInteger(cfg.port) || cfg.port < 1 || cfg.port > 65535) {
     return {
       success: false,
       message: 'Enter the host, port, username, password, and database explicitly.',
