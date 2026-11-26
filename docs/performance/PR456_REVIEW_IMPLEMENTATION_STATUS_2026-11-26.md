@@ -11,6 +11,10 @@
 - Added `hoc_schema_migrations` with a migration lock, checksums, and migration version 1 for useful domain-list indexes. This migration is schema-only; it does not copy, rewrite, or delete business rows.
 - Changed the optional order-list index backfill to run in small background batches with a durable checkpoint. The indexed SQL window stays off until the backfill completes; while it runs, the existing in-memory response path remains available instead of blocking the first list request on a full-table update.
 - Added keyset paging for completed history in the admin Universal Order Search window. Initial load still includes every non-terminal order and the first completed page, matching the agreed rule that pending/in-production work remains fully visible. The separate `/orders` endpoint retains its inquiry timeline and PI-history enrichment path.
+- Added separate relational storage for order items, enquiry items, CRM calls, CRM visits, CRM contacts, prospects, opportunities, follow-ups, targets, and notifications. Order and enquiry headers no longer duplicate their entry arrays inside the corresponding relational JSON rows.
+- Added an idempotent per-domain backfill with durable checkpoints for products, categories, orders/items, enquiries/entries, members, customers, CRM activity/contact domains, notifications, and settings. Snapshot arrays remain canonical until every domain passes exact ID/entry parity; interrupted or mismatched domains do not cut over.
+- After parity succeeds, saves persist changed rows to domain tables before removing those migrated top-level arrays from the MySQL KV snapshot. Set `HOC_DOMAIN_SNAPSHOT_CUTOVER=0` to retain or restore the full KV snapshot as rollback mode. The local JSON snapshot remains full.
+- Added owner-scoped SQL reads for sales-representative call/visit history and authenticated-user notifications after cutover, with an in-memory fallback if MySQL is unavailable.
 - Removed the built-in credential encryption key. Password reveal encryption requires `CREDENTIAL_ENCRYPTION_KEY`; password hashing and login verification do not depend on that key.
 
 ## First-deployment administrator
@@ -19,11 +23,11 @@ There is no shared hardcoded administrator password. On a fresh deployment, set 
 
 ## Remaining work before the performance goal is met
 
-- The core `hoc_app_db` snapshot still participates in runtime persistence. Replacing this with per-domain repositories is not complete.
-- CRM calls, visits, notifications, order entries, and enquiry entries have not yet completed the staged relational backfill/cutover. Those still need domain tables/repositories, resumable checkpoints, source/target parity checks, and a per-domain live cutover plan.
-- The new SQL paging path only covers the admin Universal Order Search initial/older windows. Role-scoped dashboard reads, enquiry/call/visit/notification and order-entry repositories, SSE event narrowing, and measured live before/after results remain pending. The owner has directed that workflow observation happen incrementally on the live site after merge; no separate Testing DB cycle is required.
+- The base `hoc_app_db` key still stores non-migrated domains and metadata. The local JSON snapshot is intentionally full for local recovery.
+- Approval/audit histories, inventory/accounting domains, and remaining application arrays still need their own mappings and scoped repositories.
+- SQL paging covers admin Universal Order Search; role-scoped reads cover representative call/visit history and authenticated-user notifications. Other role-scoped dashboard reads, SSE event narrowing, and measured live before/after results remain pending. The owner has directed that workflow observation happen incrementally on the live site after merge; no separate Testing DB cycle is required.
 - Existing public logo/PWA assets are application chrome assets. Removing them safely requires moving all consumers to configured durable media references first; no files were deleted based on a static scan alone.
 
 ## Data safety
 
-No database connection, backfill, live deployment, or merge was performed by this code update. Per the owner’s rollout direction, the remaining observation and workflow checks will happen on the live site after merge, in small stages. The full snapshot-to-domain backfill/cutover is not included in this incremental change, and the `hoc_app_db` key is still written as a full snapshot; this PR therefore does not yet prove a general reduction in KV snapshot write load. Before any live data cutover, create/confirm a recoverable backup, require source/target parity, keep rollback available, and stop that domain if parity fails. No separate Testing DB cycle is required by this rollout plan.
+No database connection, backfill, live deployment, or merge was performed by this code update. The backfill starts after startup reconciles the KV snapshot with existing relational rows. The `hoc_app_db` key remains full until the per-domain exact-parity gate succeeds. The owner wants to observe migrated behavior on the live site after merge; no separate Testing DB cycle is required. Before rollout, confirm a recoverable backup and keep `HOC_DOMAIN_SNAPSHOT_CUTOVER=0` as the immediate snapshot rollback switch. Any domain that fails parity stays in the KV snapshot.
