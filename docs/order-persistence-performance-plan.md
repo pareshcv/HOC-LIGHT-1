@@ -34,4 +34,22 @@ Do not announce a speed percentage until the same live workload is measured befo
 
 ## Current change boundary
 
-The current Main source already contains the single-serialization snapshot path and refresh-loop improvements. This PR adds the live MYSQL_* configuration behavior and this implementation plan. Domain table migrations, backfill jobs, paginated domain APIs, and per-domain cutover remain follow-up implementation work in this same PR and are not represented as complete here.
+Main already contains the single-serialization snapshot path and refresh-loop improvements. This PR now also removes bundled business catalogue/review records, default staff/member/test-customer accounts and credential seeds, fixture-specific product behavior, and the temporary fixture-generation UI/routes/scripts. Order-item suggestions are read from and written to MySQL; startup no longer imports a hardcoded catalogue, truncates the live suggestions table, or falls back to an in-memory source of business suggestions.
+
+The PR still does **not** implement the KV-to-domain-table migration, resumable backfill, domain-scoped read/write APIs, cursor pagination across all domains, or per-domain cutover. The existing snapshot remains part of the persistence path. Do not merge or deploy this as completion of the full performance migration until those pieces, schema inventory, backup/restore, reconciliation, rollback and measured workload evidence are reviewed.
+
+## Code audit status
+
+| Work item | Status in this PR |
+|---|---|
+| Remove bundled products/categories/reviews from runtime fallback | Implemented; runtime catalogue fallback is empty and business catalogue rows must come from persistence |
+| Remove default/demo staff, member, customer accounts and default credentials | Implemented; no account is re-created from code |
+| Remove hardcoded product fixture/status/diagnostic logic | Implemented; product status now follows persisted values |
+| Stop seeding suggestions and destructive startup reset | Implemented; existing suggestion rows are preserved on startup |
+| Keep explicit suggestion edits database-backed | Implemented; writes fail clearly when MySQL is unavailable instead of silently using memory |
+| Remove temporary synthetic load-generation endpoints/UI/scripts | Implemented |
+| Convert the whole KV snapshot into normalized domain tables | Pending |
+| Backfill existing live rows and switch reads/writes one domain at a time | Pending |
+| Add measured indexes and pagination to all required domains | Pending |
+| Compare the same workload and report p50/p95/p99 and errors | Pending; no speed percentage is claimed |
+| Inspect or modify live database rows/schema | Not performed by this PR work |
