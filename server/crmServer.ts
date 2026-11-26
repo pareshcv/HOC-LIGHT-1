@@ -80,6 +80,7 @@ import {
   loadScopedCrmRecords,
   loadOrdersForCustomer,
   loadOrdersForSalesScope,
+  loadOrdersFromRelational,
   loadNotificationsForUser,
   startOrderListColumnBackfill,
   isOrderListBackfillReady
@@ -6459,6 +6460,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
       scopedOrders = await loadOrdersForSalesScope({
         salesRepIds: Array.from(salesScopeIds(db, authUser))
       });
+    } else if (!repairedApprovalState) {
+      // Staff operations dashboards read the order domain directly after cutover.
+      scopedOrders = await loadOrdersFromRelational();
     }
     let filtered = [...(scopedOrders ?? (db.orders || []))];
     if (authRole === 'CUSTOMER') {
