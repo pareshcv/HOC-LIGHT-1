@@ -13,7 +13,7 @@
 
 ## First-deployment administrator
 
-There is no shared hardcoded administrator password. On a fresh deployment, set `INITIAL_ADMIN_USERNAME` and a unique `INITIAL_ADMIN_PASSWORD` of at least 16 characters before the first application initialization. Optional identity fields are `INITIAL_ADMIN_NAME`, `INITIAL_ADMIN_EMAIL`, and `INITIAL_ADMIN_MOBILE`. The server stores only a password hash and marks the bootstrap complete so removing an administrator later does not silently recreate the account. Supply `CREDENTIAL_ENCRYPTION_KEY` from the deployment secret store to enable authorized password reveal; never commit these values to the repository.
+There is no shared hardcoded administrator password. On a fresh deployment, set `INITIAL_ADMIN_USERNAME` and a unique `INITIAL_ADMIN_PASSWORD` of at least 16 characters before the first application initialization. Optional identity fields are `INITIAL_ADMIN_NAME`, `INITIAL_ADMIN_EMAIL`, and `INITIAL_ADMIN_MOBILE`. The server stores only a password hash and marks the bootstrap complete so removing an administrator later does not silently recreate the account. Supply `CREDENTIAL_ENCRYPTION_KEY` from the deployment secret store to enable authorized password reveal; never commit these values to the repository. Previously encrypted password-reveal values created with the removed built-in key cannot be decrypted with the new deployment key; affected accounts must set a new password before reveal is available again. Login hashes are unaffected.
 
 ## Remaining work before the performance goal is met
 

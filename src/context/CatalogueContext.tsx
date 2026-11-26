@@ -40,7 +40,7 @@ interface CatalogueContextType {
   deleteEnquiry: (id: string) => Promise<boolean>;
   
   // Admin Auth
-  loginAdmin: (password: string, email?: string) => Promise<boolean>;
+  loginAdmin: (password: string, email: string) => Promise<boolean>;
   logoutAdmin: () => Promise<void>;
   updateAdminPassword: (currentPassword: string, newPassword: string, email?: string) => Promise<boolean>;
   requestResetOtp: (email?: string) => Promise<{ success: boolean; maskedMobile?: string; whatsappUrl?: string; otpCode?: string; error?: string }>;
