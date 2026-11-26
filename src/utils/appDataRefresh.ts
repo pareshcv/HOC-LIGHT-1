@@ -4,6 +4,7 @@ const DATA_REVISION_EVENT = 'hoc-database-revision';
 const MANUAL_REFRESH_EVENT = 'hoc-manual-app-refresh';
 
 type RefreshCallback = (event?: Event) => void;
+type RefreshDomain = 'orders' | 'enquiries' | 'crm' | 'notifications' | 'catalogue' | 'operations' | 'settings' | 'global';
 type BackgroundRefreshCallback = () => void | Promise<void>;
 type BackgroundRefreshTask = {
   callback: BackgroundRefreshCallback;
@@ -203,10 +204,13 @@ export function onManualAppRefresh(callback: RefreshCallback): () => void {
   return () => window.removeEventListener(MANUAL_REFRESH_EVENT, callback as EventListener);
 }
 
-export function onAppDataRefresh(callback: RefreshCallback): () => void {
+export function onAppDataRefresh(callback: RefreshCallback, interestedDomains?: RefreshDomain[]): () => void {
   if (typeof window === 'undefined') return () => {};
   let revisionTimer: number | undefined;
+  const domains = interestedDomains ? new Set(interestedDomains) : null;
   const onRevision = (event: Event) => {
+    const changed = (event as CustomEvent<{ domains?: string[] }>).detail?.domains;
+    if (domains && Array.isArray(changed) && !changed.includes('global') && !changed.some(domain => domains.has(domain as RefreshDomain))) return;
     if (revisionTimer !== undefined) return;
     revisionTimer = window.setTimeout(() => {
       revisionTimer = undefined;
