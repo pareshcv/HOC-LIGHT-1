@@ -16,6 +16,7 @@ import { createCrmRouter, authenticateToken, ensureCrmDataInitialized, registerS
 import { INVALID_LOGIN_MESSAGE } from './src/utils/authMessages';
 import { generatePwaIcons, hasCustomIconSource, syncManifestFiles, deleteCustomIconSource } from './server/pwaIconGenerator';
 import { generateProductPdf } from './server/productPdfGenerator';
+import { ensureDefaultBrochureExists } from './server/brochureGenerator';
 import { validateSceneImageDataUrl, hasEightValidSimulatorScenes } from './server/lightingSimulatorUtils';
 import { LIGHTING_SCENES } from './src/utils/lightingSimulator';
 import { isValidThemeConfig, normalizeThemeConfig } from './src/theme/themeConfig';
