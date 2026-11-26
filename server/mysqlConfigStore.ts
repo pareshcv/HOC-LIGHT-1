@@ -29,7 +29,7 @@ const emptyConfig = (): PersistentMySQLConfig => ({
 });
 
 function hasMySQLEnvironmentConfig(): boolean {
-  return MYSQL_ENV_KEYS.some(key => String(process.env[key] || '').trim() !== '');
+  return MYSQL_ENV_KEYS.some(key => process.env[key] !== undefined);
 }
 
 function loadEnvironmentConfig(): PersistentMySQLConfig | null {
