@@ -79,6 +79,7 @@ import {
   loadOrderListWindow,
   loadScopedCrmRecords,
   loadOrdersForCustomer,
+  loadOrdersForSalesScope,
   loadNotificationsForUser,
   startOrderListColumnBackfill,
   isOrderListBackfillReady
@@ -6269,7 +6270,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     // Repair legacy cancellation approvals whose request copy remained PENDING after
     // the order itself became terminal. This keeps old records from reappearing in the queue.
     let repairedApprovalState = false;
-    if (authRole !== 'CUSTOMER') {
+    if (!['CUSTOMER', 'SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(authRole)) {
     for (const order of db.orders || []) {
       const cancelled = String(order.orderStatus || '').toLowerCase() === 'cancelled' ||
         String(order.cancellationStatus || '').toUpperCase() === 'APPROVED';
@@ -6368,10 +6369,36 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (repairedApprovalState) saveDatabase(db);
     }
 
-    const scopedCustomerOrders = authRole === 'CUSTOMER' && !repairedApprovalState
-      ? await loadOrdersForCustomer(String(authUser.userId || ''))
-      : null;
-    let filtered = [...(scopedCustomerOrders ?? (db.orders || []))];
+    let scopedOrders: any[] | null = null;
+    if (authRole === 'CUSTOMER' && !repairedApprovalState) {
+      scopedOrders = await loadOrdersForCustomer(String(authUser.userId || ''));
+    } else if (authRole === 'SALES_REPRESENTATIVE' && !repairedApprovalState) {
+      const rep = db.salesReps.find((r: any) =>
+        r.id === authUser.userId ||
+        (authUser.identifier && (r.id === authUser.identifier || r.employeeId === authUser.identifier || r.mobile === authUser.identifier))
+      );
+      const repMobile = rep ? normalizeMobile(rep.mobile) : '';
+      const repId = String(rep?.id || authUser.userId || '');
+      const repIds = salesScopeIds(db, authUser);
+      if (repId) repIds.add(repId);
+      const assignedCustomerIds = (db.customers || [])
+        .filter((customer: any) =>
+          customer.assignedSalesRepId === repId ||
+          Boolean(repMobile && normalizeMobile(String(customer.referenceId || '')) === repMobile)
+        )
+        .map((customer: any) => String(customer.id || '').trim())
+        .filter(Boolean);
+      scopedOrders = await loadOrdersForSalesScope({
+        salesRepIds: Array.from(repIds),
+        customerIds: assignedCustomerIds,
+        referenceMobiles: repMobile ? [repMobile] : []
+      });
+    } else if (authRole === 'SALES_HEAD' && !repairedApprovalState) {
+      scopedOrders = await loadOrdersForSalesScope({
+        salesRepIds: Array.from(salesScopeIds(db, authUser))
+      });
+    }
+    let filtered = [...(scopedOrders ?? (db.orders || []))];
     if (authRole === 'CUSTOMER') {
       // Archived orders remain visible in a customer's own history.
       filtered = filtered.filter(o => o.customerId === authUser.userId);
