@@ -2350,18 +2350,6 @@ export interface FieldMismatch {
   snapshotValue: any;
 }
 
-export interface SpecialVerificationItem {
-  target: string;
-  foundInRelational: boolean;
-  foundInSnapshot: boolean;
-  foundInLocalDisk: boolean;
-  relationalRecord?: any;
-  snapshotRecord?: any;
-  localDiskRecord?: any;
-  status: 'IN_SYNC' | 'MISSING_FROM_SNAPSHOT' | 'MISSING_FROM_RELATIONAL' | 'NOT_FOUND_ANYWHERE';
-  summary: string;
-}
-
 export interface ReconciliationDiagnosticReport {
   timestamp: string;
   isReadOnly: true;
@@ -2403,7 +2391,6 @@ export interface ReconciliationDiagnosticReport {
     fieldMismatches: FieldMismatch[];
   };
   specialVerifications: {
-    productTest002: SpecialVerificationItem;
     missingEnquiry: {
       foundInRelational: boolean;
       foundInSnapshot: boolean;
