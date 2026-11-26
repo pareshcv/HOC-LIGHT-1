@@ -92,6 +92,7 @@ function classifyRevisionDomains(req: Request): string[] {
   if (/\/(orders?|order-)/.test(path)) return ['orders', 'notifications'];
   if (/\/(enquiries|inquiries|enquiry|inquiry)(\/|$|-)/.test(path)) return ['enquiries', 'notifications'];
   if (/\/crm\//.test(path)) return ['crm', 'notifications'];
+  if (/\\/customers?(\\/|$|-)/.test(path)) return ['crm', 'orders', 'notifications'];
   if (/\/notifications?(\/|$)/.test(path)) return ['notifications'];
   if (/\/(products?|catalogue|categories|brochure|wishlist)(\/|$|-)/.test(path)) return ['catalogue'];
   if (/\/(stock|inventory|mounting-pcb|production|packing|dispatch)(\/|$|-)/.test(path)) return ['operations', 'orders'];
