@@ -1,18 +1,6 @@
-import { Product } from '../types';
-import { productsChunk1 } from './productsChunk1';
-import { productsChunk2 } from './productsChunk2';
-import { productsChunk3 } from './productsChunk3';
+import { Product, Category } from '../types';
 
-export const initialProducts: Product[] = [
-  ...productsChunk1,
-  ...productsChunk2,
-  ...productsChunk3,
-].map(p => ({
-  ...p,
-  showShapeOption: true,
-  shape: '',
-  availableShapes: []
-}));
-
-export { initialCategories } from './categoriesData';
+// Business catalogue records are loaded from the configured database.
+export const initialProducts: Product[] = [];
+export const initialCategories: Category[] = [];
 export { initialSettings } from './defaultSettings';
