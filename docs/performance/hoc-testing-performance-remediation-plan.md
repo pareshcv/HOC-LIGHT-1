@@ -34,8 +34,9 @@ Move from a single canonical whole-application JSON document to **domain-owned r
 - Document the evidence, uncertainty, safety boundaries, and implementation sequence below.
 - Add sanitized Testing-only API timing for selected orders, enquiries, CRM, notifications, and settings routes: normalized route, role, status, server duration, and response bytes. This is end-to-end server handling time, not SQL-only query time.
 - Split snapshot persistence timing into JSON serialization/size and local file write. Measure the MySQL snapshot clone/parse cost, write-queue wait, and persistence duration separately.
+- Measure the named SQL order-summary and order-page queries on the exact Testing database, logging only query labels, elapsed time, returned row count, and success; never log SQL text or bound values.
 - Keep identifiers sanitized in reports. Do not log passwords, session tokens, customer contact details, photo contents, SQL parameters, or full request URLs.
-- This instrumentation does not yet capture SQL query count/EXPLAIN plans or pool-acquisition wait; these remain explicit follow-up measurements. Add no schema migration or destructive cleanup in this PR.
+- SQL timings currently cover the two named order-list queries only. They include pool acquisition plus execution, but do not capture query count, rows examined, EXPLAIN plans, or pool wait separately; those remain follow-up measurements. Add no schema migration or destructive cleanup in this PR.
 
 **Exit gate:** the Testing preview serves the reviewed commit against exact database u615518074_Testing; sanitized timings are visible in its runtime logs and can be correlated with the same controlled workload.
 
@@ -129,7 +130,7 @@ Workflow coverage after the integrity gate: enquiry creation; order create with 
 
 ## PR scope
 
-This PR adds the plan and guarded, sanitized Testing performance telemetry for API response duration, snapshot serialization/local write, snapshot cloning, MySQL queue wait, and persistence duration. It does not change business behavior, add database tables/indexes, mutate Testing records, or alter Production configuration. Query-level SQL timing/index/pagination work follows only after the Testing baseline and data-integrity gates.
+This PR adds the plan and guarded, sanitized Testing performance telemetry for API response duration, snapshot serialization/local write, snapshot cloning, MySQL queue wait, persistence duration, and the named order summary/page SQL queries. It does not change business behavior, add database tables/indexes, mutate Testing records, or alter Production configuration. Broader query-plan measurement and any further index/pagination changes follow only after the Testing baseline and data-integrity gates.
 
 
 ## 7. Logical table layout for the proposed domain model
