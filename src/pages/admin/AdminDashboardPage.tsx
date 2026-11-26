@@ -410,7 +410,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     void loadOrders();
     fetchDbStatus();
     loadSavedConfig();
-    const stopRefreshListener = onAppDataRefresh(() => { void loadOrders(true); });
+    const stopRefreshListener = onAppDataRefresh(() => { void loadOrders(true); }, ['orders', 'notifications']);
     const interval = window.setInterval(() => {
       void loadOrders(true);
       fetchDbStatus();
