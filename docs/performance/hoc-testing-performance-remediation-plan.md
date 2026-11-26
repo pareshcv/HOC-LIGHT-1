@@ -1,0 +1,131 @@
+# HOC Light Testing Performance & Persistence Remediation Plan
+
+**Date:** 26 November 2026  
+**Scope:** Testing deployment and the isolated `u615518074_Testing` database only.  
+**Baseline:** main commit `b68d83f28f4cd1921ef4f852f9386653c931984b` (includes merged Testing PR #459).  
+**Purpose:** turn the observed latency, queue, persistence, bundle, and data-integrity findings into a gated implementation and verification sequence. This document does not change runtime behavior or migrate production data.
+
+## 1. What the evidence says today
+
+1. **KV snapshot is still the canonical application state.** Startup reads and parses the full `hoc_app_db` snapshot into application memory. Each `saveDatabase()` serializes the whole in-memory object, writes the local snapshot, and enqueues a whole-snapshot MySQL write. This is confirmed by code review. Per-request re-download of the complete file is not established; the confirmed amplification is full-snapshot work on saves plus full-array work in some route handlers.
+2. **Normalized SQL mirrors already exist.** The application has tables including `orders` and `order_items`, but SQL is not yet the sole source of truth. Existing mirror rows do not yet prove safe authority for reads or writes.
+3. **Order / line parity is a release blocker.** The recorded read-only comparison found 5,000 snapshot orders and 5,000 snapshot lines, versus 5,000 SQL orders and 9,999 SQL `order_items`. For the 4,999 marked synthetic orders, SQL had two lines each while the snapshot had one. Three later synthetic multi-line orders raised the Testing order count to 5,003. Do not clean, reseed, or use this dataset as an integrity baseline until exact parent/line IDs and a recoverable restore are verified.
+4. **Small dashboard actions can still do large work.** Notifications and CRM routes scan/sort full in-memory arrays; a notification read receipt calls the whole-snapshot save path. Factory Manager previously issued two overlapping order-list reads; merged PR #459 removed the duplicate read, but the Factory queue still showed zero while Admin showed 5,003 orders. The cause remains open.
+5. **Other measured candidates remain open.** Settings retrieval timed out repeatedly in the browser console; the Order Approvals screen remained in a loading state; 10/15-session role ramps had enquiry errors and long tails; the built main JavaScript was about 5.33 MB. These are symptoms or candidate contributors, not yet proven causes of the freezes.
+6. **No measured before/after server attribution exists yet.** Existing browser click-to-toast durations are not server latency. We need API status, response size, server/DB timings, and a stable matched workload before ranking root causes.
+
+## 2. Target architecture
+
+Move from a single canonical whole-application JSON document to **domain-owned relational reads and writes**, one domain at a time:
+
+- `orders` stores order identity, customer, status/stage, assignment, timestamps, and indexed queue fields.
+- `order_items` stores one row per stable line ID, with a unique key on `(order_id, line_id)`; add indexes for product/order lookups only when query plans show they are needed.
+- Enquiries, CRM calls, visits, follow-ups, notifications, and user-specific notification read state get separate tables as their measured workflows are migrated.
+- Photos and other large binary media live in object storage; SQL stores object key, content type, byte size, checksum, owner/record reference, and upload timestamps. Do not put Base64 bytes in snapshot JSON or relational `data_json`.
+- Keep JSON only for bounded, genuinely flexible per-record fields during transition. Do not embed a complete collection or large media in one JSON column.
+- Add a versioned migration ledger and explicit migration runner. Migrations must be repeatable and must not execute table DDL on every application startup.
+- For any dual-write period, use a transactional outbox or another retryable, idempotent mechanism. A successful API response must not silently imply that a background mirror is current.
+- Replace whole-array dashboard reads with role-scoped, indexed, cursor-paginated SQL queries and lightweight count/summary endpoints. Keep stage and authorization filters on the server.
+
+## 3. Implementation sequence and merge gates
+
+### Phase 0 — Establish trustworthy baselines (this PR)
+
+- Document known evidence, uncertainty, safety boundaries, and the exact sequence below.
+- For each representative request, record request ID, endpoint, role, status, response bytes, total duration, DB duration/query count, pool wait, snapshot serialization duration/bytes, local file duration, and snapshot-write queue wait.
+- Keep identifiers sanitized in reports. Never log passwords, session tokens, customer contact details, or photo contents.
+- Add no schema migration, destructive cleanup, or production behavior in this planning PR.
+
+**Exit gate:** the Testing preview shows its exact commit and database identity; the runtime evidence can separate browser, server, DB, queue, and snapshot costs.
+
+### Phase 1 — Repair the data-integrity baseline (Testing only)
+
+- Produce exact snapshot order IDs and line IDs compared with SQL `orders` and `order_items`; identify missing, duplicate, and stale rows.
+- Verify a recoverable Testing backup by restoring it to an isolated target and reading back counts and checksums.
+- Trace the three 2/5/10-line smoke orders through the Factory eligibility predicates, role scope, stage/division filters, and the approvals request. Record the exact API response and persisted fields.
+- Inspect how line edits/deletes reconcile child rows. Make parent and child changes atomic; remove stale child rows only as part of an explicitly scoped order update/reset.
+- Preserve the existing 5,003 records until backup, exact synthetic-ID selection, and restore/readback gates pass.
+
+**Exit gate:** zero unexplained parent/line parity differences for the selected cohort, and the restore/readback is verified. No generic order-delete rule is weakened.
+
+### Phase 2 — Remove avoidable request and persistence work
+
+- Fix the Factory queue count/list mismatch using the verified order fields and eligibility rules; add regression coverage for the 2/5/10-line cohort.
+- Replace unbounded CRM calls/visits responses with server-side role scope, indexed filters, and cursor pagination.
+- Change notification list/read operations so one user's read state updates one indexed row; do not call `saveDatabase()` for a receipt.
+- Deduplicate settings fetches and capture its status/duration; address the approvals loading state with request-level evidence.
+- Use the existing role load lab only after validating its read paths and exact Testing guards. Keep read-only concurrency runs separate from workflow writes.
+
+**Exit gate:** each changed endpoint has before/after status, p50/p95/p99, bytes, DB query count, and correct role-visible results; no data loss or permission-scope change.
+
+### Phase 3 — Make orders and order lines authoritative in SQL
+
+- Introduce the versioned schema/migration path, stable line keys, required indexes, and idempotent backfill for orders and lines.
+- Backfill in bounded batches with checkpointing. Compare count, IDs, and checksums; report mismatches rather than overwriting either source.
+- Enable shadow SQL reads first and compare results against the current snapshot without serving them to users.
+- Switch one Testing queue/read endpoint at a time, with a feature flag and fast rollback to the prior read path.
+- Write order plus line edits transactionally. Ensure line deletion, approval changes, and stage updates preserve audit history and do not create stale mirrors.
+- Do not remove the legacy snapshot while any required domain still depends on snapshot-only fields.
+
+**Exit gate:** repeated parity checks remain exact after create/edit/approve/reject/stage workflows; rollback has been exercised; p95 improves or stays within the baseline guardrail.
+
+### Phase 4 — Migrate remaining domains and media
+
+- Migrate enquiries, CRM calls, visits, follow-ups, notifications, and session/audit data independently, prioritized by measured cost and request volume.
+- For notifications, use indexed recipient rows and per-user read timestamps; page by `(created_at, id)`.
+- Store photo bytes in object storage and keep only references/metadata in SQL. Verify upload, authorized reload, content checksum, and deletion lifecycle.
+- Retain an export/backup path and a monitored compatibility window for each domain.
+
+**Exit gate:** each domain has row-level reconciliation, authorization tests, rollback evidence, and its own load results.
+
+### Phase 5 — Retire whole-snapshot persistence
+
+- Only after all active domains are migrated, parity is stable, and restoration is proven, stop writing the full canonical snapshot on normal requests.
+- Keep a deliberately invoked, versioned export for backup/diagnostics, not as a request-time write dependency.
+- Remove legacy fallback only in a separate reviewed change after a Testing soak period.
+
+**Exit gate:** restart/recovery tests and multi-role workflows pass with SQL-backed reads/writes; snapshot export is no longer on the normal write path.
+
+### Phase 6 — Browser startup and multi-session improvements
+
+- Analyze the 5.33 MB main bundle; split dashboard routes and lazy-load heavy editors/tools where code and interaction tests allow.
+- Measure cold/warm first usable dashboard, JS download/parse/execute, and mobile performance.
+- Test 1/3/5/10/15 sessions with matching Hostinger runtime windows, pool wait, DB duration, event-loop delay, errors, and queue depth. Validate cross-tab refresh and SSE reconnect separately.
+- Do not label a browser automation timeout as a site failure without matching HTTP/runtime evidence.
+
+## 4. Benchmark and acceptance protocol
+
+For each role and dashboard, use the same Testing commit, dataset, browser conditions, and run window before and after a change. Capture:
+
+- p50 / p95 / p99 and max for each endpoint and user-visible action;
+- HTTP status/error rate, response bytes, rows examined/returned, and pagination cursor;
+- app CPU/event-loop delay, MySQL duration, pool wait/active connections, and write queue depth;
+- snapshot serialization duration/size and local-write/MySQL-commit duration until those paths are retired;
+- upload bytes and separate storage upload, metadata commit, and authorized reload timings;
+- visible dashboard readiness and table render duration, separate from browser automation protocol time;
+- record counts, order/line IDs, approval/stage state, and role authorization before and after.
+
+Workflow coverage after the integrity gate: enquiry creation; order create with 1/2/5/10 lines; edit; submit; approve/reject; stage progression across Factory, Production, Store, Accounting, and Dispatch; PI/revisions; call and visit logs; packing, parcel, and billty photo upload/reload. Use run-tagged synthetic records and idempotency checks after any timeout. Run multi-user concurrency as a separate scenario before combining workflows under load.
+
+**Acceptance rule:** zero unexplained data-parity or authorization differences; no increase in 5xx/timeouts; and a measured p95 improvement for the changed path under the same workload. Set numerical latency targets only after the valid baseline exists. Do not infer a speed gain from fewer requests or a passed build alone.
+
+## 5. Testing-to-Production parity
+
+- This PR is Testing planning only and does not touch Live code, database, settings, or data.
+- Implement and validate each phase against the Testing preview first.
+- After Testing acceptance, create the Production PR by cherry-picking the exact reviewed implementation commit(s), preserving the same diff and commit IDs where branch ancestry permits. Do not copy Testing-only flags, identities, database names, generated records, secrets, or preview host guards into Production.
+- Review environment-specific configuration separately. No Production merge or deployment is implied by Testing approval; it requires the user's explicit Production instruction.
+
+## 6. Current known open items
+
+- Exact snapshot ↔ SQL parent/line identity reconciliation and verified restore.
+- Factory queue zero-count vs Admin 5,003 count and approvals page loading state.
+- Per-layer persistence timings and MySQL pool/query evidence for the 10/15-session errors.
+- Settings request timeout and cross-tab behavior.
+- CRM, notification, real media upload, and full order-stage workflow timings.
+- Valid cold/warm order read baseline with cache policy and safe preflight.
+- Bundle route-splitting impact on first usable dashboard.
+
+## PR scope
+
+This initial PR adds the plan and acceptance gates only. It intentionally does not change runtime code or database tables. The implementation PR must follow the phases above so the Testing database is measured, recoverable, and reconciled before any authority switch or cleanup.
