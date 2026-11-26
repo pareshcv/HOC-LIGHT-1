@@ -1614,6 +1614,61 @@ export async function loadOrdersForCustomer(customerId: string): Promise<any[] |
   }
 }
 
+/** Read sales-owned orders by indexed rep, customer, and normalized mobile keys. */
+export async function loadOrdersForSalesScope(options: {
+  salesRepIds?: string[];
+  customerIds?: string[];
+  referenceMobiles?: string[];
+}): Promise<any[] | null> {
+  if (!isSnapshotDomainCutoverEnabled()) return null;
+  if (!isOrderListBackfillReady()) {
+    void startOrderListColumnBackfill();
+    return null;
+  }
+  const salesRepIds = Array.from(new Set((options.salesRepIds || []).map(id => String(id || '').trim()).filter(Boolean)));
+  const customerIds = Array.from(new Set((options.customerIds || []).map(id => String(id || '').trim()).filter(Boolean)));
+  const referenceMobiles = Array.from(new Set((options.referenceMobiles || []).map(normalizeOrderReferenceMobile).filter(Boolean)));
+  const predicates: string[] = [];
+  const parameters: unknown[] = [];
+  if (salesRepIds.length) {
+    predicates.push(`sales_rep_id IN (${salesRepIds.map(() => '?').join(', ')})`);
+    parameters.push(...salesRepIds);
+  }
+  if (customerIds.length) {
+    predicates.push(`customer_id IN (${customerIds.map(() => '?').join(', ')})`);
+    parameters.push(...customerIds);
+  }
+  if (referenceMobiles.length) {
+    predicates.push(`reference_mobile IN (${referenceMobiles.map(() => '?').join(', ')})`);
+    parameters.push(...referenceMobiles);
+  }
+  if (!predicates.length) return [];
+  const currentPool = await initMySQLPool();
+  if (!currentPool) return null;
+
+  try {
+    const [rows]: any = await currentPool.execute(
+      `SELECT id, data_json FROM orders WHERE archived_at IS NULL AND (${predicates.join(' OR ')}) ORDER BY created_at DESC, id DESC`,
+      parameters
+    );
+    const orders = (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
+      try {
+        const order = JSON.parse(String(row.data_json || 'null'));
+        if (!order || typeof order !== 'object') return [];
+        order.id = String(row.id);
+        return [order];
+      } catch {
+        return [];
+      }
+    });
+    await hydrateOrderItems(currentPool, orders);
+    return orders;
+  } catch (error) {
+    console.error('[Hostinger MySQL] Sales-scoped order read failed; using the in-memory fallback:', error);
+    return null;
+  }
+}
+
 /** Load a small terminal-history window directly from the indexed relational table. */
 export async function loadOrderListWindow(options: {
   window: 'initial' | 'older';
