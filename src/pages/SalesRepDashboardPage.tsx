@@ -1059,7 +1059,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   // Real-time polling check every 15 seconds
   useEffect(() => {
     if (!salesRepUser) return;
-    const stopRefreshListener = onAppDataRefresh(() => { void loadRepData(false); });
+    const stopRefreshListener = onAppDataRefresh(() => { void loadRepData(false); }, ['orders', 'crm', 'notifications']);
     const stopBackgroundRefresh = registerBackgroundRefresh(() => loadRepData(false), 30000);
     return () => {
       stopRefreshListener();
