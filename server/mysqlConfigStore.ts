@@ -19,38 +19,26 @@ const getConfigDir = () => {
 const CONFIG_DIR = getConfigDir();
 const CONFIG_FILE = path.join(CONFIG_DIR, 'db_credentials.json');
 
-// This preview is restricted to the isolated Testing database.
-export const REQUIRED_TESTING_DATABASE = 'u615518074_Testing';
-
-function testingOnly(config: PersistentMySQLConfig): PersistentMySQLConfig {
-  if (config.database !== REQUIRED_TESTING_DATABASE) {
-    console.warn('[MySQL ConfigStore] MySQL disabled: PR preview is restricted to the Testing database.');
-    return { host: '', user: '', password: '', database: '', port: 0 };
-  }
-  return config;
-}
-
 export function loadPersistentMySQLConfig(): PersistentMySQLConfig {
-  // A complete, explicitly saved Testing configuration is the Admin form's
-  // authoritative connection. Environment values are used only when no saved
-  // Testing configuration exists; never combine partial sources.
+  // A complete, explicitly saved MySQL configuration is authoritative.
+  // Environment values are used only when no saved configuration exists; never combine partial sources.
   try {
     if (fs.existsSync(CONFIG_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf-8'));
       if (parsed && typeof parsed === 'object') {
-        const saved = testingOnly({
+        const saved: PersistentMySQLConfig = {
           host: String(parsed.host || '').trim(),
           user: String(parsed.user || '').trim(),
           password: parsed.password !== undefined ? String(parsed.password) : '',
           database: String(parsed.database || '').trim(),
           port: Number(parsed.port) || 0,
           updatedAt: parsed.updatedAt
-        });
-        if (saved.database === REQUIRED_TESTING_DATABASE && saved.host && saved.user && saved.password && saved.port) return saved;
+        };
+        if (saved.database && saved.host && saved.user && saved.password && saved.port) return saved;
       }
     }
   } catch (err) {
-    console.warn('[MySQL ConfigStore] Saved Testing configuration could not be read; checking explicit environment values.', err);
+    console.warn('[MySQL ConfigStore] Saved MySQL configuration could not be read; checking environment values.', err);
   }
 
   const hasEnvironmentConfig = Boolean(
@@ -74,7 +62,7 @@ export function loadPersistentMySQLConfig(): PersistentMySQLConfig {
     const parsedPort = Number(rawPortStr);
     if (Number.isInteger(parsedPort) && parsedPort > 0 && parsedPort <= 65535) resolvedPort = parsedPort;
 
-    return testingOnly({
+    return {
       host: resolvedHost,
       user: rawUser,
       password: rawPass,
@@ -84,7 +72,7 @@ export function loadPersistentMySQLConfig(): PersistentMySQLConfig {
   }
 
 
-  return testingOnly({ host: '', user: '', password: '', database: '', port: 0 });
+  return { host: '', user: '', password: '', database: '', port: 0 };
 }
 
 export function savePersistentMySQLConfig(config: Partial<PersistentMySQLConfig>): PersistentMySQLConfig {
@@ -104,15 +92,11 @@ export function savePersistentMySQLConfig(config: Partial<PersistentMySQLConfig>
     };
 
     if (!updated.host || !updated.user || !updated.password || !updated.port) {
-      throw new Error('Host, port, username, password, and Testing database are required.');
-    }
-
-    if (updated.database !== REQUIRED_TESTING_DATABASE) {
-      throw new Error('This PR preview accepts only the isolated Testing database.');
+      throw new Error('Host, port, username, password, and database are required.');
     }
 
     fs.writeFileSync(CONFIG_FILE, JSON.stringify(updated, null, 2), 'utf-8');
-    console.log('[MySQL ConfigStore] Successfully saved Testing MySQL credentials to config/db_credentials.json');
+    console.log('[MySQL ConfigStore] Successfully saved MySQL credentials to config/db_credentials.json');
     return updated;
   } catch (err) {
     console.error('[MySQL ConfigStore] Error saving MySQL credentials:', err);
