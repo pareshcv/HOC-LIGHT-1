@@ -1156,19 +1156,30 @@ export function isOrderListBackfillReady(): boolean {
  */
 export async function startOrderListColumnBackfill(): Promise<void> {
   if (orderListBackfillReady || orderListBackfillRunning) return;
-  const currentPool = await initMySQLPool();
-  if (!currentPool) return;
-
-  const [stateRows]: any = await currentPool.execute(
-    'SELECT checkpoint_value, status, processed_count FROM hoc_migration_checkpoints WHERE migration_key = ? LIMIT 1',
-    [ORDER_LIST_BACKFILL_KEY]
-  );
+  orderListBackfillRunning = true;
+  let currentPool: mysql.Pool | null = null;
+  let stateRows: any;
+  try {
+    currentPool = await initMySQLPool();
+    if (!currentPool) {
+      orderListBackfillRunning = false;
+      return;
+    }
+    [stateRows] = await currentPool.execute(
+      'SELECT checkpoint_value, status, processed_count FROM hoc_migration_checkpoints WHERE migration_key = ? LIMIT 1',
+      [ORDER_LIST_BACKFILL_KEY]
+    );
+  } catch (error) {
+    orderListBackfillRunning = false;
+    console.error('[Hostinger MySQL] Unable to start order-list index backfill:', error);
+    return;
+  }
   if (String(stateRows?.[0]?.status || '') === 'complete') {
     orderListBackfillReady = true;
+    orderListBackfillRunning = false;
     return;
   }
 
-  orderListBackfillRunning = true;
   void (async () => {
     let checkpoint = String(stateRows?.[0]?.checkpoint_value || '');
     let processedCount = Number(stateRows?.[0]?.processed_count || 0);
@@ -1197,7 +1208,20 @@ export async function startOrderListColumnBackfill(): Promise<void> {
               orderStatus: row.order_status,
               archivedAt: row.archived_at
             };
-            try { order = row.data_json ? JSON.parse(String(row.data_json)) : {}; } catch {}
+            try {
+              order = row.data_json ? JSON.parse(String(row.data_json)) : {
+                status: row.order_status || row.status,
+                orderStatus: row.order_status || row.status,
+                archivedAt: row.archived_at
+              };
+            } catch {
+              // Keep legacy indexed columns authoritative when one row's JSON is malformed.
+              order = {
+                status: row.order_status || row.status,
+                orderStatus: row.order_status || row.status,
+                archivedAt: row.archived_at
+              };
+            }
             const terminalStatus = getOrderTerminalStatus(order);
             const terminalAt = getOrderTerminalAt(order, terminalStatus);
             const orderStatus = terminalStatus || String(order.orderStatus || order.status || order.factoryStage || 'PENDING').toUpperCase();
