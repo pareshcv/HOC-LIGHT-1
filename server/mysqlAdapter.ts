@@ -1427,7 +1427,7 @@ async function syncRelationalTables(
   }
 }
 
-const ORDER_LIST_BACKFILL_KEY = 'orders_list_columns_v1';
+const ORDER_LIST_BACKFILL_KEY = 'orders_list_columns_v2';
 let orderListBackfillReady = false;
 let orderListBackfillRunning = false;
 
