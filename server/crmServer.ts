@@ -6878,15 +6878,16 @@ const oldName = order.responsibleMemberName || 'unassigned';
         })));
   });
 
-  router.get('/orders/master-tracking', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.get('/orders/master-tracking', requireRoles('ACCOUNTING'), async (req: Request, res: Response) => {
     // F14: a signed-in customer must not view staff financial/audit queues.
     // Staff response shape and customer-owned /orders projections stay unchanged.
     if (String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER') {
       return res.status(403).json({ error: 'Staff operational data is not available to customer accounts.' });
     }
     const db = ensureCrmDataInitialized(getDatabase());
+    const orderRows = await loadOrdersFromRelational() ?? (db.orders || []);
 
-    const trackingList = (db.orders || []).map((o: any) => {
+    const trackingList = orderRows.map((o: any) => {
       // Calculate SLA Due-date status:
       // Day 1: Normal, Day 2: Priority, Day 3: Urgent, After 3 days: Delayed
       const placedTime = new Date(o.createdAt || o.date).getTime();
@@ -6976,7 +6977,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
         }
       }
       const db = ensureCrmDataInitialized(getDatabase());
-      let allOrders = db.orders || [];
+      let allOrders = await loadOrdersFromRelational() ?? (db.orders || []);
       if (['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(actorRole)) {
         allOrders = await loadScopedSalesOrders(db, actor);
       }
