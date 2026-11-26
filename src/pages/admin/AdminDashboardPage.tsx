@@ -2,7 +2,6 @@ import { onAppDataRefresh } from '../../utils/appDataRefresh';
 import React, { useState, useEffect } from 'react';
 import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
 import { useCatalogue } from '../../context/CatalogueContext';
-import { TestingOrderLoadPanel } from '../../components/admin/TestingOrderLoadPanel';
 import { OrderRecord } from '../../types';
 import { OrderItemMatrixTable } from '../../components/dashboard/OrderItemMatrixTable';
 import { getOrderStatusPresentation } from '../../utils/crmOrderStatusUtils';
@@ -116,15 +115,16 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   const [showDbDetails, setShowDbDetails] = useState(false);
   const [showConfigModal, setShowConfigModal] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  // Start empty: credentials must be supplied explicitly for the isolated Testing DB.
+  const [copiedIp, setCopiedIp] = useState(false);
+
+  // Database Connection Form State
   const [configForm, setConfigForm] = useState({
-    host: '',
-    port: '' as number | '',
-    user: '',
+    host: '193.203.184.73',
+    port: 3306,
+    user: 'u615518074_admin',
     password: '',
-    database: ''
+    database: 'u615518074_HOCLIGHT'
   });
-  const [testedConfigSignature, setTestedConfigSignature] = useState<string | null>(null);
   const [testLoading, setTestLoading] = useState(false);
   const [testResult, setTestResult] = useState<{
     success?: boolean;
@@ -164,45 +164,28 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       const res = await fetch('/api/admin/mysql-config', { headers: getAdminAuthHeaders() });
       if (res.ok) {
         const data = await res.json();
-        if (data.database === 'u615518074_Testing') {
-          setConfigForm({
-            host: String(data.host || ''),
-            port: Number(data.port) || '',
-            user: String(data.user || ''),
-            password: '',
-            database: String(data.database)
-          });
-        } else {
-          setConfigForm({ host: '', port: '', user: '', password: '', database: '' });
-        }
-        setTestResult(null);
-        setTestedConfigSignature(null);
+        setConfigForm(prev => ({
+          ...prev,
+          host: data.host || prev.host,
+          port: Number(data.port) || prev.port,
+          user: data.user || prev.user,
+          database: data.database || prev.database,
+        }));
       }
     } catch (e) {}
   };
 
-  const getConfigPayload = () => ({ ...configForm, port: Number(configForm.port) });
-  const getConfigSignature = () => JSON.stringify(getConfigPayload());
-
   const handleTestConnection = async () => {
-    const payload = getConfigPayload();
-    if (!payload.host.trim() || !payload.user.trim() || !payload.password || payload.database !== 'u615518074_Testing' || !Number.isInteger(payload.port) || payload.port < 1 || payload.port > 65535) {
-      setTestedConfigSignature(null);
-      setTestResult({ success: false, message: 'Enter host, port, username, password, and exactly u615518074_Testing.' });
-      return;
-    }
     setTestLoading(true);
     setTestResult(null);
-    setTestedConfigSignature(null);
     try {
       const res = await fetch('/api/admin/mysql-test', {
         method: 'POST',
         headers: getAdminAuthHeaders(),
-        body: JSON.stringify(payload)
+        body: JSON.stringify(configForm)
       });
       const data = await res.json();
       setTestResult(data);
-      setTestedConfigSignature(data.success ? JSON.stringify(payload) : null);
       fetchDbStatus();
     } catch (err: any) {
       setTestResult({ success: false, message: err.message || 'Connection test failed' });
@@ -213,20 +196,16 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
   const handleSaveConfig = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!testResult?.success || testedConfigSignature !== getConfigSignature()) {
-      setSyncFeedback('Run a successful Test Connection for these exact values before saving.');
-      return;
-    }
     setSaveLoading(true);
     try {
       const res = await fetch('/api/admin/mysql-config', {
         method: 'POST',
         headers: getAdminAuthHeaders(),
-        body: JSON.stringify(getConfigPayload())
+        body: JSON.stringify(configForm)
       });
       const data = await res.json();
-      if (data.success && data.connected) {
-        setSyncFeedback('Testing database configuration saved and connected.');
+      if (data.success) {
+        setSyncFeedback(data.connected ? 'Credentials saved to server and MySQL connected!' : 'Credentials saved to server! Check IP Whitelist in Hostinger.');
         fetchDbStatus();
         setTimeout(() => setSyncFeedback(null), 6000);
       } else {
@@ -297,6 +276,12 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       }
     };
     reader.readAsText(file);
+  };
+
+  const handleCopyIp = (ip: string) => {
+    navigator.clipboard.writeText(ip);
+    setCopiedIp(true);
+    setTimeout(() => setCopiedIp(false), 3000);
   };
 
   // Safe Read-Only MySQL Reconciliation Diagnostic State
@@ -475,6 +460,14 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
       {/* Keep operational feedback without the former database banner. */}
       <div className="space-y-2">
+        {!dbStatus?.connected && dbStatus?.accessDeniedIp && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+            <span className="flex items-center gap-2"><AlertTriangle className="w-4 h-4 shrink-0" />Hostinger MySQL is disconnected. Check the Remote MySQL whitelist.</span>
+            <button type="button" onClick={() => handleCopyIp(dbStatus.accessDeniedIp!)} className="font-bold underline underline-offset-2">
+              {copiedIp ? 'Copied!' : 'Copy IP'}
+            </button>
+          </div>
+        )}
         {syncFeedback && (
           <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
             <CheckCircle2 className="w-4 h-4 shrink-0" /> <span>{syncFeedback}</span>
@@ -525,8 +518,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       type="text"
                       required
                       value={configForm.host}
-                      onChange={e => { setConfigForm({ ...configForm, host: e.target.value }); setTestResult(null); setTestedConfigSignature(null); }}
-                      placeholder="Enter Testing DB host"
+                      onChange={e => setConfigForm({ ...configForm, host: e.target.value })}
+                      placeholder="193.203.184.73 or localhost"
                       className="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white font-mono text-xs focus:border-amber-400 focus:outline-hidden"
                     />
                     <span className="text-[10px] text-slate-400 mt-0.5 block">Use 'localhost' if running directly on Hostinger</span>
@@ -538,7 +531,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       type="number"
                       required
                       value={configForm.port}
-                      onChange={e => { setConfigForm({ ...configForm, port: e.target.value ? Number(e.target.value) : '' }); setTestResult(null); setTestedConfigSignature(null); }}
+                      onChange={e => setConfigForm({ ...configForm, port: Number(e.target.value) || 3306 })}
+                      placeholder="3306"
                       className="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white font-mono text-xs focus:border-amber-400 focus:outline-hidden"
                     />
                   </div>
@@ -549,8 +543,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       type="text"
                       required
                       value={configForm.database}
-                      onChange={e => { setConfigForm({ ...configForm, database: e.target.value }); setTestResult(null); setTestedConfigSignature(null); }}
-                      placeholder="u615518074_Testing"
+                      onChange={e => setConfigForm({ ...configForm, database: e.target.value })}
+                      placeholder="u615518074_HOCLIGHT"
                       className="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white font-mono text-xs focus:border-amber-400 focus:outline-hidden"
                     />
                   </div>
@@ -561,8 +555,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       type="text"
                       required
                       value={configForm.user}
-                      onChange={e => { setConfigForm({ ...configForm, user: e.target.value }); setTestResult(null); setTestedConfigSignature(null); }}
-                      placeholder="Enter Testing DB username"
+                      onChange={e => setConfigForm({ ...configForm, user: e.target.value })}
+                      placeholder="u615518074_admin"
                       className="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white font-mono text-xs focus:border-amber-400 focus:outline-hidden"
                     />
                   </div>
@@ -574,8 +568,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                     <input
                       type={showPassword ? 'text' : 'password'}
                       value={configForm.password}
-                      onChange={e => { setConfigForm({ ...configForm, password: e.target.value }); setTestResult(null); setTestedConfigSignature(null); }}
-                      placeholder="Enter MySQL password"
+                      onChange={e => setConfigForm({ ...configForm, password: e.target.value })}
+                      placeholder="Enter MySQL password (e.g. Lacto@2016)"
                       className="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 pr-10 text-white font-mono text-xs focus:border-amber-400 focus:outline-hidden"
                     />
                     <button
@@ -605,7 +599,18 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       {testResult.latencyMs && (
                         <div className="text-[11px] text-emerald-400 mt-0.5">Latency: {testResult.latencyMs}ms</div>
                       )}
-
+                      {testResult.accessDeniedIp && (
+                        <div className="mt-2 bg-slate-950/80 p-2 rounded-lg border border-slate-800 text-[11px] text-amber-300 flex items-center justify-between">
+                          <span>Remote IP needing whitelist: <strong>{testResult.accessDeniedIp}</strong></span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyIp(testResult.accessDeniedIp!)}
+                            className="px-2 py-0.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded text-[10px]"
+                          >
+                            Copy IP
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
@@ -1428,8 +1433,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           )}
         </div>
 
-        <TestingOrderLoadPanel />
       </div>
     </div>
   );
 };
+

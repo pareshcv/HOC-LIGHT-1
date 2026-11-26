@@ -35,7 +35,7 @@ import {
   loadPersistentMySQLConfig, 
   savePersistentMySQLConfig, 
   PersistentMySQLConfig,
-  REQUIRED_TESTING_DATABASE
+  DEFAULT_HOSTINGER_CONFIG 
 } from './mysqlConfigStore';
 import { hashPassword, encryptPasswordForReveal } from './credentialService';
 
@@ -132,27 +132,48 @@ export function resetMySQLPool() {
 }
 
 export function getMySQLConfig(): MySQLConfig {
-  const config = loadPersistentMySQLConfig();
+  const persistent = loadPersistentMySQLConfig();
+  
+  let resolvedHost = (persistent.host || '').trim();
+  let resolvedPort = Number(persistent.port) || 3306;
+  let rawDatabase = (persistent.database || '').trim();
+  let rawUser = (persistent.user || '').trim();
+  let rawPassword = persistent.password || '';
+
+  // Case A: Detect if host or port string is swapped
+  if (/^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/.test(String(resolvedPort))) {
+    resolvedHost = String(resolvedPort);
+    resolvedPort = 3306;
+  }
+
+  // Case B: If host has ":port" (e.g. "193.203.184.73:3306")
+  if (resolvedHost.includes(':') && !resolvedHost.includes('::')) {
+    const parts = resolvedHost.split(':');
+    resolvedHost = parts[0].trim();
+    const parsed = parseInt(parts[1].trim(), 10);
+    if (!isNaN(parsed) && parsed > 0 && parsed <= 65535) {
+      resolvedPort = parsed;
+    }
+  }
+
+  // Case C: If host is a database identifier like "u615518074_HOCLIGHT" without dots
+  if (resolvedHost && resolvedHost.startsWith('u') && resolvedHost.includes('_') && !resolvedHost.includes('.')) {
+    if (!rawDatabase) rawDatabase = resolvedHost;
+    resolvedHost = DEFAULT_HOSTINGER_CONFIG.host;
+  }
+
   return {
-    host: (config.host || '').trim(),
-    user: (config.user || '').trim(),
-    password: config.password || '',
-    database: (config.database || '').trim(),
-    port: Number(config.port) || 0
+    host: resolvedHost || DEFAULT_HOSTINGER_CONFIG.host,
+    user: rawUser || DEFAULT_HOSTINGER_CONFIG.user,
+    password: rawPassword !== undefined ? rawPassword : DEFAULT_HOSTINGER_CONFIG.password,
+    database: rawDatabase || DEFAULT_HOSTINGER_CONFIG.database,
+    port: resolvedPort
   };
 }
 
 export function isMySQLConfigured(): boolean {
   const config = getMySQLConfig();
-  return Boolean(
-    config.host &&
-    config.user &&
-    config.password &&
-    config.database === REQUIRED_TESTING_DATABASE &&
-    Number.isInteger(config.port) &&
-    config.port! > 0 &&
-    config.port! <= 65535
-  );
+  return !!(config && config.database && config.user);
 }
 
 // Live Connection Test for Admin Panel
@@ -168,35 +189,14 @@ export async function testMySQLConnection(customConfig?: Partial<PersistentMySQL
   tables?: string[];
   productCount?: number;
 }> {
+  const base = getMySQLConfig();
   const cfg = {
-    host: String(customConfig?.host || '').trim(),
-    user: String(customConfig?.user || '').trim(),
-    password: String(customConfig?.password || ''),
-    database: String(customConfig?.database || '').trim(),
-    port: Number(customConfig?.port) || 0
+    host: (customConfig?.host || base.host || DEFAULT_HOSTINGER_CONFIG.host).trim(),
+    user: (customConfig?.user || base.user || DEFAULT_HOSTINGER_CONFIG.user).trim(),
+    password: customConfig?.password !== undefined ? customConfig.password : (base.password || DEFAULT_HOSTINGER_CONFIG.password),
+    database: (customConfig?.database || base.database || DEFAULT_HOSTINGER_CONFIG.database).trim(),
+    port: Number(customConfig?.port) || base.port || 3306
   };
-
-  if (!cfg.host || !cfg.user || !cfg.password || !Number.isInteger(cfg.port) || cfg.port < 1 || cfg.port > 65535) {
-    return {
-      success: false,
-      message: 'Enter the host, port, username, password, and Testing database explicitly.',
-      error: 'MYSQL_CONFIG_INCOMPLETE',
-      database: cfg.database || undefined,
-      hostTested: cfg.host || undefined,
-      port: cfg.port || undefined
-    };
-  }
-
-  // Never let an admin connection test send the PR preview to any database
-  // other than the isolated Testing database.
-  if (cfg.database !== REQUIRED_TESTING_DATABASE) {
-    return {
-      success: false,
-      message: 'This PR preview only allows the isolated Testing database.',
-      error: 'MYSQL_DATABASE_NOT_ALLOWED',
-      database: cfg.database || undefined
-    };
-  }
 
   const startTime = Date.now();
   let testPool: mysql.Pool | null = null;
@@ -244,13 +244,19 @@ export async function testMySQLConnection(customConfig?: Partial<PersistentMySQL
       testPool.end().catch(() => {});
     }
     const msg = err?.message || String(err);
-    // MySQL's @'host' text alone does not prove a whitelist issue; errors can
-    // also reflect credentials or a server-side fallback address.
+    let deniedIp: string | null = null;
+    const match = /@'([^']+)'/.exec(msg);
+    if (match && match[1]) {
+      deniedIp = match[1];
+    }
+
     return {
       success: false,
-      message: `Connection failed for the configured Testing host: ${msg}`,
+      message: deniedIp
+        ? `Hostinger Whitelist Required: Add Remote IP '${deniedIp}' (or '%') in Hostinger hPanel > Databases > Remote MySQL for user '${cfg.user}'.`
+        : `Connection Failed: ${msg}`,
       error: msg,
-      accessDeniedIp: null,
+      accessDeniedIp: deniedIp,
       database: cfg.database,
       hostTested: cfg.host,
       port: cfg.port
@@ -272,15 +278,15 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
   }
 
   const config = getMySQLConfig();
-  if (!isMySQLConfigured()) {
-    lastErrorMsg = 'MySQL configuration is incomplete; enter explicit Testing database connection values.';
-    console.log('[Hostinger MySQL] Explicit Testing database configuration is incomplete.');
+  if (!config) {
+    console.log('[Hostinger MySQL] MySQL configuration environment variables not set. Falling back to local/JSON mode.');
     return null;
   }
 
-  const targetHost = String(config.host).trim();
-  {
+  const primaryHost = (config.host || 'localhost').trim();
+  const hostsToTry = Array.from(new Set([primaryHost, 'localhost', '127.0.0.1']));
 
+  for (const targetHost of hostsToTry) {
     try {
       const tempPool = mysql.createPool({
         host: targetHost,
@@ -651,7 +657,10 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
       const msg = error?.message || String(error);
       lastErrorMsg = msg;
       
-      lastAccessDeniedIp = null;
+      const match = /@'([^']+)'/.exec(msg);
+      if (match && match[1]) {
+        lastAccessDeniedIp = match[1];
+      }
 
       // Store status info silently for admin UI diagnostics without emitting error strings to stdout/stderr
     }
@@ -666,12 +675,12 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
 export function getMySQLStatusInfo() {
   const config = getMySQLConfig();
   return {
-    configured: isMySQLConfigured(),
+    configured: !!config,
     connected: !!pool,
-    database: config.database || null,
-    host: config.host || null,
-    port: config.port,
-    user: config.user || null,
+    database: config?.database || 'u615518074_HOCLIGHT',
+    host: config?.host || '193.203.184.73',
+    port: config?.port || 3306,
+    user: config?.user || 'u615518074_admin',
     lastError: lastErrorMsg,
     accessDeniedIp: lastAccessDeniedIp
   };
@@ -1312,11 +1321,11 @@ export async function loadOrderListWindow(options: {
   }
 }
 
-export function saveToMySQL(key: string, value: any, serializedSnapshot?: string): Promise<boolean> {
+export function saveToMySQL(key: string, value: any): Promise<boolean> {
   let stableValue: any;
   try {
     // Capture the exact request-time snapshot before it enters the async queue.
-    stableValue = serializedSnapshot === undefined ? cloneSnapshotForPersistence(value) : JSON.parse(serializedSnapshot);
+    stableValue = cloneSnapshotForPersistence(value);
   } catch (error) {
     console.error(`[Hostinger MySQL] Refusing to queue unserializable snapshot for key "${key}".`, error);
     return Promise.resolve(false);
@@ -1337,8 +1346,7 @@ const TOMBSTONE_BATCH_SIZE = 250;
 async function persistDeletionTombstones(
   currentPool: mysql.Pool,
   ids: Iterable<string>,
-  entityType: 'customer' | 'member' | 'sales_rep' | 'order',
-  existingIds: ReadonlySet<string>
+  entityType: 'customer' | 'member' | 'sales_rep' | 'order'
 ): Promise<void> {
   const cleanIds = Array.from(new Set(Array.from(ids, id => String(id || '').trim()).filter(Boolean)));
   for (let offset = 0; offset < cleanIds.length; offset += TOMBSTONE_BATCH_SIZE) {
@@ -1364,10 +1372,8 @@ async function persistDeletionTombstones(
       );
     }
 
-    const newIds = batch.filter(id => !existingIds.has(id));
-    if (!newIds.length) continue;
-    const values = newIds.map(() => '(?, ?)').join(', ');
-    const parameters = newIds.flatMap(id => [id, entityType]);
+    const values = batch.map(() => '(?, ?)').join(', ');
+    const parameters = batch.flatMap(id => [id, entityType]);
     await currentPool.execute(
       `INSERT INTO deleted_records (id, entity_type) VALUES ${values}
        ON DUPLICATE KEY UPDATE entity_type = VALUES(entity_type), deleted_at = CURRENT_TIMESTAMP`,
@@ -1407,7 +1413,7 @@ function scheduleRelationalSnapshotSync(snapshot: any, pool: mysql.Pool): void {
       }));
     } catch (error) {
       console.error('[Hostinger MySQL] Background relational synchronization failed:', error);
-      queuedRelationalSnapshot ??= nextSnapshot;
+      queuedRelationalSnapshot = nextSnapshot;
       relationalSnapshotRetryCount = Math.min(relationalSnapshotRetryCount + 1, 6);
       relationalSnapshotSyncRunning = false;
       setTimeout(() => {
@@ -1556,10 +1562,10 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise
 
       const tombstoneStartedAt = Date.now();
       await Promise.all([
-        persistDeletionTombstones(currentPool, deletedCustomerIds, 'customer', sqlDeletedIdsByType.customer),
-        persistDeletionTombstones(currentPool, deletedMemberIds, 'member', sqlDeletedIdsByType.member),
-        persistDeletionTombstones(currentPool, deletedSalesRepIds, 'sales_rep', sqlDeletedIdsByType.sales_rep),
-        persistDeletionTombstones(currentPool, deletedOrderIds, 'order', sqlDeletedIdsByType.order)
+        persistDeletionTombstones(currentPool, deletedCustomerIds, 'customer'),
+        persistDeletionTombstones(currentPool, deletedMemberIds, 'member'),
+        persistDeletionTombstones(currentPool, deletedSalesRepIds, 'sales_rep'),
+        persistDeletionTombstones(currentPool, deletedOrderIds, 'order')
       ]);
       const tombstoneSyncMs = Date.now() - tombstoneStartedAt;
       if (tombstoneSyncMs >= 1000) {

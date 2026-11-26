@@ -107,7 +107,7 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      const res = await fetch(`/api/orders/${encodeURIComponent(order.id)}/replace-dispatch-photos`, {
+      const res = await fetch(`/api/crm/orders/${encodeURIComponent(order.id)}/replace-dispatch-photos`, {
         method: 'POST',
         headers,
         body: JSON.stringify({
