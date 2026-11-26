@@ -14613,13 +14613,24 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json({ contacts: contacts.map((row: any) => publicCustomer(row)) });
   });
 
-  router.get('/crm/customer-360', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD'), (req: Request, res: Response) => {
+  router.get('/crm/customer-360', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
-    const actor = (req as any).user;
-    const customers = db.customers.filter(c => canAccessSalesRecord(db, actor, c, ['assignedSalesRepId']));
+    const actor = (req as any).user || {};
+    const ownerIds = Array.from(salesScopeIds(db, actor));
+    const [scopedCalls, scopedVisits, scopedOpportunities, scopedFollowUps] = await Promise.all([
+      loadScopedCrmRecords('crmCalls', ownerIds),
+      loadScopedCrmRecords('crmVisits', ownerIds),
+      loadScopedCrmRecords('crmOpportunities', ownerIds),
+      loadScopedCrmRecords('crmFollowUps', ownerIds)
+    ]);
+    const crmCalls = scopedCalls ?? db.crmCalls ?? [];
+    const crmVisits = scopedVisits ?? db.crmVisits ?? [];
+    const crmOpportunities = scopedOpportunities ?? db.crmOpportunities ?? [];
+    const crmFollowUps = scopedFollowUps ?? db.crmFollowUps ?? [];
+    const customers = (db.customers || []).filter(c => canAccessSalesRecord(db, actor, c, ['assignedSalesRepId']));
     return res.json({ customers: customers.map(c => {
       const owned = (rows: any[], keys: string[]) => rows.filter(r => r.customerId === c.id && canAccessSalesRecord(db, actor, r, keys));
-      return { customer: publicCustomer(c), orders: owned(db.orders || [], ['salesRepId']), enquiries: owned(db.enquiries || [], ['salesRepId']), calls: owned(db.crmCalls || [], ['userId']), visits: owned(db.crmVisits || [], ['userId']), opportunities: owned(db.crmOpportunities || [], ['userId']), followups: owned(db.crmFollowUps || [], ['userId']) };
+      return { customer: publicCustomer(c), orders: owned(db.orders || [], ['salesRepId']), enquiries: owned(db.enquiries || [], ['salesRepId']), calls: owned(crmCalls, ['userId']), visits: owned(crmVisits, ['userId']), opportunities: owned(crmOpportunities, ['userId']), followups: owned(crmFollowUps, ['userId']) };
     }) });
   });
 
