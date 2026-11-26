@@ -1575,7 +1575,7 @@ app.post('/api/admin/mysql-config', requireAdminAuth, async (req: Request, res: 
       return res.status(503).json({
         success: false,
         connected: false,
-        error: status.lastError || 'The entered Testing credentials passed the one-off test but the application pool did not reconnect.',
+        error: status.lastError || 'The entered MySQL credentials passed the one-off test but the application pool did not reconnect.',
         status
       });
     }
