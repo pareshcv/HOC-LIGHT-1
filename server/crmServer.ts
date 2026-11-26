@@ -1344,6 +1344,60 @@ export function createCrmRouter(
   // write is allowed, otherwise defaults can replace the persisted snapshot.
 
   const router = Router();
+  const loadScopedSalesOrders = async (db: ExtendedDatabase, actor: any, selectedRepId?: string): Promise<any[]> => {
+    const role = String(actor?.role || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
+    if (['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(role)) return db.orders || [];
+
+    const isSalesHead = role === 'SALES_HEAD';
+    const reps = (db.salesReps || []).filter((rep: any) =>
+      isSalesHead
+        ? canAccessSalesRecord(db, actor, { userId: rep.id })
+        : String(rep.id).replace(/^member-/, '') === String(selectedRepId || actor?.userId || '').replace(/^member-/, '') ||
+          Boolean(actor?.identifier && [rep.id, rep.employeeId, rep.mobile].some(value => String(value || '') === String(actor.identifier)))
+    );
+    const ids = isSalesHead
+      ? salesScopeIds(db, actor)
+      : salesScopeIds(db, {
+          ...actor,
+          role: 'SALES_REPRESENTATIVE',
+          userId: selectedRepId || reps[0]?.id || actor?.userId
+        });
+    reps.forEach((rep: any) => {
+      ids.add(String(rep.id));
+      ids.add(`member-${String(rep.id).replace(/^member-/, '')}`);
+    });
+    const repMobiles = reps.map((rep: any) => {
+      const member = findMemberForSalesRep(db, rep);
+      return normalizeMobile(String(member?.mobile || rep.mobile || ''));
+    }).filter(Boolean);
+    const customers = (db.customers || []).filter((customer: any) => {
+      if (isSalesHead) return canAccessSalesRecord(db, actor, customer, ['assignedSalesRepId']);
+      return ids.has(String(customer.assignedSalesRepId || '')) ||
+        Boolean(repMobiles.length && repMobiles.includes(normalizeMobile(String(customer.referenceId || ''))));
+    });
+    const customerIds = customers.map((customer: any) => String(customer.id || '').trim()).filter(Boolean);
+    const sqlRows = await loadOrdersForSalesScope({
+      salesRepIds: Array.from(ids),
+      customerIds,
+      referenceMobiles: repMobiles
+    });
+    if (sqlRows) return sqlRows;
+
+    const customerIdSet = new Set(customerIds);
+    if (isSalesHead) {
+      return (db.orders || []).filter((order: any) =>
+        canAccessSalesRecord(db, actor, order, ['salesRepId']) ||
+        (customerIdSet.has(String(order.customerId || '')) &&
+          reps.some((rep: any) => String(order.salesRepId || '') === String(rep.id)))
+      );
+    }
+    return (db.orders || []).filter((order: any) =>
+      ids.has(String(order.salesRepId || '')) ||
+      Boolean(repMobiles.length && repMobiles.includes(normalizeMobile(String(order.referenceId || '')))) ||
+      customerIdSet.has(String(order.customerId || ''))
+    );
+  };
+
 
 
 function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title: string, description: string, actorName?: string, actorRole?: string, metadata?: Record<string, unknown>, timestamp = new Date().toISOString()) {
