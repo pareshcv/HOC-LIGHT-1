@@ -35,7 +35,7 @@ import {
   savePersistentMySQLConfig, 
   PersistentMySQLConfig
 } from './mysqlConfigStore';
-import { hashPassword, encryptPasswordForReveal } from './credentialService';
+
 
 export interface MySQLConfig {
   host?: string;
