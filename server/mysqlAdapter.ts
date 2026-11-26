@@ -596,17 +596,6 @@ export function getMySQLStatusInfo() {
   };
 }
 
-const inMemorySuggestions: Record<OrderSuggestionType, Set<string>> = {
-  Housing: new Set(),
-  Finish: new Set(),
-  Strip: new Set(),
-  SMPS: new Set(),
-  'Chip & PCB': new Set(),
-  Driver: new Set(),
-  'Extra Item': new Set(),
-  SKD: new Set()
-};
-
 const SUGGESTION_CACHE_TTL_MS = 30_000;
 type CachedSuggestion = { value: string; taxPercentage: ItemTaxPercentage };
 const suggestionListCache = new Map<OrderSuggestionType, { loadedAt: number; values: CachedSuggestion[] }>();
@@ -767,7 +756,6 @@ export async function replaceOrderItemSuggestions(
       }
     }
     await connection.commit();
-    inMemorySuggestions[supplyType] = new Set(Array.from(normalizedEntries.values(), item => item.value));
     suggestionListCache.delete(supplyType);
     return { total: normalizedEntries.size, created, updated, removed };
   } catch (error) {
@@ -878,10 +866,6 @@ export async function clearAllOrderItemSuggestions(): Promise<{ removed: number 
   // TRUNCATE clears the suggestion-only table and resets its AUTO_INCREMENT counter.
   await currentPool.execute('TRUNCATE TABLE hoc_order_item_suggestions');
 
-  for (const supplyType of ORDER_SUGGESTION_CATEGORIES) {
-    inMemorySuggestions[supplyType].clear();
-  }
-  inMemorySuggestions.SKD.clear();
   suggestionListCache.clear();
   return { removed };
 }
@@ -903,16 +887,7 @@ export async function saveOrderItemSuggestions(
   if (!uniqueEntries.size) return { created: 0, accepted: 0 };
 
   const currentPool = await initMySQLPool();
-  if (!currentPool) {
-    let created = 0;
-    for (const row of uniqueEntries.values()) {
-      if (!inMemorySuggestions[row.supplyType].has(row.value)) {
-        inMemorySuggestions[row.supplyType].add(row.value);
-        created++;
-      }
-    }
-    return { created, accepted: uniqueEntries.size };
-  }
+  if (!currentPool) throw new Error('MySQL is unavailable.');
 
   const rows = Array.from(uniqueEntries.values());
   const tuples = rows.map(() => '(?, ?, ?, ?, ?, ?)').join(', ');
