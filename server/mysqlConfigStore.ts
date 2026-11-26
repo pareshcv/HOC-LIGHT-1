@@ -18,10 +18,9 @@ const getConfigDir = () => {
 
 const CONFIG_DIR = getConfigDir();
 const CONFIG_FILE = path.join(CONFIG_DIR, 'db_credentials.json');
-const MYSQL_ENV_KEYS = [
-  'MYSQL_HOST', 'MYSQL_PORT', 'MYSQL_USER', 'MYSQL_PASSWORD', 'MYSQL_DATABASE',
-  'DB_HOST', 'DB_PORT', 'DB_USER', 'DB_PASSWORD', 'DB_NAME', 'MYSQL_PASS'
-] as const;
+const CANONICAL_MYSQL_ENV_KEYS = ['MYSQL_HOST', 'MYSQL_PORT', 'MYSQL_USER', 'MYSQL_PASSWORD', 'MYSQL_DATABASE'] as const;
+const LEGACY_MYSQL_ENV_KEYS = ['DB_HOST', 'DB_PORT', 'DB_USER', 'DB_PASSWORD', 'DB_NAME', 'MYSQL_PASS'] as const;
+const MYSQL_ENV_KEYS = [...CANONICAL_MYSQL_ENV_KEYS, ...LEGACY_MYSQL_ENV_KEYS] as const;
 
 const emptyConfig = (): PersistentMySQLConfig => ({
   host: '',
@@ -38,13 +37,16 @@ function hasMySQLEnvironmentConfig(): boolean {
 function loadEnvironmentConfig(): PersistentMySQLConfig | null {
   if (!hasMySQLEnvironmentConfig()) return null;
 
-  const rawPort = String(process.env.MYSQL_PORT || process.env.DB_PORT || '3306').trim();
+  const useCanonical = CANONICAL_MYSQL_ENV_KEYS.some(key => process.env[key] !== undefined);
+  const rawPort = String(useCanonical ? process.env.MYSQL_PORT || '' : process.env.DB_PORT || '').trim() || '3306';
   const port = Number(rawPort);
   const config: PersistentMySQLConfig = {
-    host: String(process.env.MYSQL_HOST || process.env.DB_HOST || '').trim(),
-    user: String(process.env.MYSQL_USER || process.env.DB_USER || '').trim(),
-    password: String(process.env.MYSQL_PASSWORD ?? process.env.DB_PASSWORD ?? process.env.MYSQL_PASS ?? ''),
-    database: String(process.env.MYSQL_DATABASE || process.env.DB_NAME || '').trim(),
+    host: String(useCanonical ? process.env.MYSQL_HOST || '' : process.env.DB_HOST || '').trim(),
+    user: String(useCanonical ? process.env.MYSQL_USER || '' : process.env.DB_USER || '').trim(),
+    password: String(useCanonical
+      ? process.env.MYSQL_PASSWORD ?? process.env.MYSQL_PASS ?? ''
+      : process.env.DB_PASSWORD ?? process.env.MYSQL_PASS ?? ''),
+    database: String(useCanonical ? process.env.MYSQL_DATABASE || '' : process.env.DB_NAME || '').trim(),
     port: Number.isInteger(port) && port > 0 && port <= 65535 ? port : 0
   };
 
