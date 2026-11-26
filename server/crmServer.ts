@@ -77,6 +77,8 @@ import {
   clearAllOrderItemSuggestions,
   logAdminAuditAction,
   loadOrderListWindow,
+  loadCrmActivitiesForUser,
+  loadNotificationsForUser,
   startOrderListColumnBackfill,
   isOrderListBackfillReady
 } from './mysqlAdapter';
@@ -11744,17 +11746,20 @@ const oldName = order.responsibleMemberName || 'unassigned';
   // ==========================================
   // NOTIFICATIONS SYSTEM & 72-HOUR CLEANUP
   // ==========================================
-  router.get('/notifications', (req: Request, res: Response) => {
+  router.get('/notifications', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user;
     if (!user?.userId) return res.status(401).json({ error: 'Authentication required.' });
     const role = String(user.role || '').toUpperCase();
     const userId = String(user.userId);
+    let notificationRecords = db.notifications || [];
+    const scopedNotifications = await loadNotificationsForUser(userId, role);
+    if (scopedNotifications) notificationRecords = scopedNotifications;
 
     // 72-Hour Notification Cleanup: Automatically remove non-acknowledgment notifications older than 72 hours
     const CUTOFF_72H = Date.now() - (72 * 60 * 60 * 1000);
-    if (Array.isArray(db.notifications)) {
-      db.notifications = db.notifications.filter(n => {
+    if (Array.isArray(notificationRecords)) {
+      notificationRecords = notificationRecords.filter(n => {
         if (!n.createdAt) return true;
         const t = new Date(n.createdAt).getTime();
         if (isNaN(t)) return true;
@@ -11768,7 +11773,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       });
     }
 
-    let notifs = [...(db.notifications || [])];
+    let notifs = [...notificationRecords];
     notifs = notifs.filter(n => {
       const roleAllowed = !n.recipientRole || n.recipientRole === 'ALL' || String(n.recipientRole).toUpperCase() === role;
       const userAllowed = !n.recipientId || String(n.recipientId) === userId;
@@ -14622,11 +14627,15 @@ const oldName = order.responsibleMemberName || 'unassigned';
   });
 
   // Calling Register
-  router.get('/crm/calls', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.get('/crm/calls', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
-    const calls = db.crmCalls || [];
+    let calls = db.crmCalls || [];
+    if (role === 'SALES_REPRESENTATIVE') {
+      const scopedCalls = await loadCrmActivitiesForUser('crmCalls', String(user.userId || user.id || ''));
+      if (scopedCalls) calls = scopedCalls;
+    }
     const findLinkedContact = (call: any) => {
       const id = String(call.customerId || '');
       const shopKey = String(call.shopName || '').trim().toLowerCase();
@@ -14757,11 +14766,15 @@ const oldName = order.responsibleMemberName || 'unassigned';
   });
 
   // Shop Visit Register
-  router.get('/crm/visits', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.get('/crm/visits', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
-    const visits = db.crmVisits || [];
+    let visits = db.crmVisits || [];
+    if (role === 'SALES_REPRESENTATIVE') {
+      const scopedVisits = await loadCrmActivitiesForUser('crmVisits', String(user.userId || user.id || ''));
+      if (scopedVisits) visits = scopedVisits;
+    }
     return res.json({ visits: visits.filter((v: any) => canAccessSalesRecord(db, user, v)) });
   });
 
