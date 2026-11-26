@@ -77,7 +77,7 @@ import {
   clearAllOrderItemSuggestions,
   logAdminAuditAction,
   loadOrderListWindow,
-  loadCrmActivitiesForUser,
+  loadScopedCrmRecords,
   loadNotificationsForUser,
   startOrderListColumnBackfill,
   isOrderListBackfillReady
@@ -180,6 +180,10 @@ export interface ExtendedDatabase {
   mountingPcbTransactions?: { id: string; type: 'BARE_RECEIPT' | 'FINISHED_RECEIPT'; bareItemId: string; finishedItemId?: string; quantity: number; date: string; notes?: string; createdAt: string; createdById: string; createdByName: string; createdByRole: string }[];
   mountingPcbParties?: { id: string; name: string; personName?: string; phone?: string; memberId?: string; address?: string; photoUrl?: string; passwordHash?: string; encryptedPassword?: string; active: boolean; createdAt: string }[];
   mountingPcbJobWorkTransactions?: { id: string; voucherId: string; voucherNo: string; partyId: string; type: 'BARE_ISSUE' | 'FINISHED_RETURN' | 'BARE_RETURN' | 'SMD_ISSUE' | 'SMD_RETURN' | 'SMD_CONSUMED'; bareItemId: string; finishedItemId?: string; smdItemId?: string; quantity: number; date: string; notes?: string; createdAt: string; createdById: string; createdByName: string; createdByRole: string; updatedAt?: string; updatedById?: string; updatedByName?: string; updatedByRole?: string; deletedAt?: string; deletedById?: string; deletedByName?: string; deletedByRole?: string }[];
+  mountingPcbReturnSubmissions?: any[];
+  mountingPcbPayables?: any[];
+  mountingPcbPayments?: any[];
+  mountingPcbStockJournals?: any[];
   approvalRequests?: OrderApprovalRequest[];
   orderCounters?: Record<string, number>;
   inquiryCounters?: Record<string, number>;
@@ -14596,10 +14600,16 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return contact;
   };
 
-  router.get('/crm/contacts', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.get('/crm/contacts', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const actor = (req as any).user || {};
-    const contacts = (db.crmContacts || []).filter((row: any) => canAccessSalesRecord(db, actor, row, ['userId']));
+    const role = String(actor.role || '').toUpperCase();
+    let rows = db.crmContacts || [];
+    if (role === 'SALES_REPRESENTATIVE' || role === 'SALES_HEAD') {
+      const scopedRows = await loadScopedCrmRecords('crmContacts', Array.from(salesScopeIds(db, actor)));
+      if (scopedRows) rows = scopedRows;
+    }
+    const contacts = rows.filter((row: any) => canAccessSalesRecord(db, actor, row, ['userId', 'assignedSalesRepId']));
     return res.json({ contacts: contacts.map((row: any) => publicCustomer(row)) });
   });
 
@@ -14632,8 +14642,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
     let calls = db.crmCalls || [];
-    if (role === 'SALES_REPRESENTATIVE') {
-      const scopedCalls = await loadCrmActivitiesForUser('crmCalls', String(user.userId || user.id || ''));
+    if (role === 'SALES_REPRESENTATIVE' || role === 'SALES_HEAD') {
+      const scopedCalls = await loadScopedCrmRecords('crmCalls', Array.from(salesScopeIds(db, user)));
       if (scopedCalls) calls = scopedCalls;
     }
     const findLinkedContact = (call: any) => {
@@ -14771,8 +14781,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
     let visits = db.crmVisits || [];
-    if (role === 'SALES_REPRESENTATIVE') {
-      const scopedVisits = await loadCrmActivitiesForUser('crmVisits', String(user.userId || user.id || ''));
+    if (role === 'SALES_REPRESENTATIVE' || role === 'SALES_HEAD') {
+      const scopedVisits = await loadScopedCrmRecords('crmVisits', Array.from(salesScopeIds(db, user)));
       if (scopedVisits) visits = scopedVisits;
     }
     return res.json({ visits: visits.filter((v: any) => canAccessSalesRecord(db, user, v)) });
@@ -14862,11 +14872,15 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
 
   // Prospect Management
-  router.get('/crm/prospects', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.get('/crm/prospects', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
     let prospects = db.crmProspects || [];
+    if (role === 'SALES_REPRESENTATIVE' || role === 'SALES_HEAD') {
+      const scopedRows = await loadScopedCrmRecords('crmProspects', Array.from(salesScopeIds(db, user)));
+      if (scopedRows) prospects = scopedRows;
+    }
     prospects = prospects.filter((p: any) => canAccessSalesRecord(db, user, p));
     return res.json({ prospects });
   });
@@ -14939,11 +14953,15 @@ const oldName = order.responsibleMemberName || 'unassigned';
   });
 
   // Opportunity Pipeline
-  router.get('/crm/opportunities', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.get('/crm/opportunities', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
     let opps = db.crmOpportunities || [];
+    if (role === 'SALES_REPRESENTATIVE' || role === 'SALES_HEAD') {
+      const scopedRows = await loadScopedCrmRecords('crmOpportunities', Array.from(salesScopeIds(db, user)));
+      if (scopedRows) opps = scopedRows;
+    }
     opps = opps.filter((o: any) => canAccessSalesRecord(db, user, o));
     return res.json({ opportunities: opps });
   });
@@ -14992,11 +15010,15 @@ const oldName = order.responsibleMemberName || 'unassigned';
   });
 
   // Follow-up Center
-  router.get('/crm/followups', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.get('/crm/followups', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
     let followups = db.crmFollowUps || [];
+    if (role === 'SALES_REPRESENTATIVE' || role === 'SALES_HEAD') {
+      const scopedRows = await loadScopedCrmRecords('crmFollowUps', Array.from(salesScopeIds(db, user)));
+      if (scopedRows) followups = scopedRows;
+    }
     followups = followups.filter((f: any) => canAccessSalesRecord(db, user, f));
     return res.json({ followups });
   });
