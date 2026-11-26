@@ -705,7 +705,10 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
           continue;
         }
         for (const [tableName, indexName, createSql] of migration.statements) {
-          const [indexRows]: any = await connection.execute('SHOW INDEX FROM ?? WHERE Key_name = ?', [tableName, indexName]);
+          const [indexRows]: any = await connection.execute(
+            'SELECT INDEX_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ? LIMIT 1',
+            [tableName, indexName]
+          );
           if (!indexRows.length) await connection.query(createSql);
         }
         await connection.execute('INSERT INTO hoc_schema_migrations (version, name, checksum) VALUES (?, ?, ?)', [migration.version, migration.name, checksum]);
