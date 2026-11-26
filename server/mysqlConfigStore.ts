@@ -68,7 +68,7 @@ export function loadPersistentMySQLConfig(): PersistentMySQLConfig {
       password: rawPass,
       database: rawDb,
       port: resolvedPort
-    });
+    };
   }
 
 
