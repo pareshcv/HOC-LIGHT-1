@@ -1381,7 +1381,6 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise
               if (row.data_json) {
                 try { pObj = JSON.parse(row.data_json); } catch (e) {}
               }
-              const isHocTest002 = rId === 'prod-1792097201517' || modelNum === 'HOC-LIVE-TEST-002';
               if (!pObj) {
                 pObj = {
                   id: rId,
@@ -1391,18 +1390,14 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise
                   categoryName: row.category_name || '',
                   wattage: row.wattage || '',
                   price: Number(row.price || 0),
-                  status: isHocTest002 ? 'hidden' : (row.status || 'active'),
+                  status: row.status || 'active',
                   mainImage: row.main_image || '',
                   images: row.main_image ? [row.main_image] : [],
                   updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : new Date().toISOString()
                 };
               } else {
                 pObj.id = rId;
-                if (isHocTest002) {
-                  pObj.status = 'hidden';
-                } else if (row.status) {
-                  pObj.status = row.status;
-                }
+                if (row.status) pObj.status = row.status;
               }
               prodMap.set(rId, pObj);
               addedMissing = true;
@@ -1830,9 +1825,7 @@ export async function loadRelationalProducts(providedPool?: any): Promise<any[]>
           categoryName: row.category_name || '',
           wattage: row.wattage || '',
           price: Number(row.price || 0),
-          status: (String(row.id).toUpperCase() === 'HOC-LIVE-TEST-002' || String(row.model_number || '').toUpperCase() === 'HOC-LIVE-TEST-002')
-            ? (row.status === 'active' ? 'active' : 'hidden')
-            : (row.status || 'active'),
+          status: row.status || 'active',
           mainImage: row.main_image || '',
           images: row.main_image ? [row.main_image] : [],
           updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : new Date().toISOString()
@@ -1846,11 +1839,7 @@ export async function loadRelationalProducts(providedPool?: any): Promise<any[]>
         if (row.category_name) prod.categoryName = row.category_name;
         if (row.wattage) prod.wattage = row.wattage;
         if (row.price !== undefined && row.price !== null) prod.price = Number(row.price);
-        if (String(row.id).toUpperCase() === 'HOC-LIVE-TEST-002' || String(row.model_number || '').toUpperCase() === 'HOC-LIVE-TEST-002') {
-          prod.status = row.status === 'active' ? 'active' : 'hidden';
-        } else if (row.status) {
-          prod.status = row.status;
-        }
+        if (row.status) prod.status = row.status;
         if (row.main_image) prod.mainImage = row.main_image;
         if (row.updated_at) prod.updatedAt = new Date(row.updated_at).toISOString();
       }
@@ -2071,10 +2060,6 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
           if (deletedIds.has(pId)) {
             continue; // Tombstone active: do not resurrect
           }
-          // Ensure HOC-LIVE-TEST-002 remains hidden unless explicitly active
-          if (pId.toUpperCase() === 'HOC-LIVE-TEST-002' || String(p.modelNumber || '').toUpperCase() === 'HOC-LIVE-TEST-002') {
-            p.status = p.status === 'active' ? 'active' : 'hidden';
-          }
           mergedProductsMap.set(pId, p);
         }
       }
@@ -2085,11 +2070,6 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
       const rpId = String(rp.id).trim();
       if (deletedIds.has(rpId)) {
         continue; // Tombstone active: do not resurrect
-      }
-
-      // Preserve original visibility for test products
-      if (rpId.toUpperCase() === 'HOC-LIVE-TEST-002' || String(rp.modelNumber || '').toUpperCase() === 'HOC-LIVE-TEST-002') {
-        rp.status = rp.status === 'active' ? 'active' : 'hidden';
       }
 
       const existing = mergedProductsMap.get(rpId);
@@ -2168,13 +2148,7 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
       // Newer existing setting values are stored in this table on every save.
       settings: mergeRelationalSettings(baseDb.settings, relationalSettings, snapshotMissing),
       reviews: baseDb.reviews || [],
-      admin: baseDb.admin || { 
-        email: 'lactoenterprise2016@gmail.com', 
-        mobile: '6356771469', 
-        passwordHash: hashPassword('admin123'),
-        encryptedPassword: encryptPasswordForReveal('admin123'),
-        passwordVersion: 1
-      }
+      admin: baseDb.admin
     };
 
     // Keep incremental relational writes aligned with the actual rows read from
@@ -2282,11 +2256,6 @@ export async function recoverMissingMySQLRecords(
           continue; // Skip intentionally deleted records
         }
         await unmarkRecordAsDeleted(rpId);
-      }
-
-      // Preserve original visibility: HOC-LIVE-TEST-002 must remain hidden unless explicitly changed by Admin
-      if (rpId.toUpperCase() === 'HOC-LIVE-TEST-002' || String(rp.modelNumber || '').toUpperCase() === 'HOC-LIVE-TEST-002') {
-        rp.status = rp.status === 'active' ? 'active' : 'hidden';
       }
 
       if (!productMap.has(rpId) && (!rp.modelNumber || !productMap.has(modelKey))) {
@@ -2498,14 +2467,6 @@ export async function runMySQLReconciliationDiagnostic(localDb?: any): Promise<R
     productsDiagnostic: { inRelationalOnly: [], inSnapshotOnly: [], fieldMismatches: [] },
     enquiriesDiagnostic: { inRelationalOnly: [], inSnapshotOnly: [], fieldMismatches: [] },
     specialVerifications: {
-      productTest002: {
-        target: 'HOC-LIVE-TEST-002',
-        foundInRelational: false,
-        foundInSnapshot: false,
-        foundInLocalDisk: !!localDb?.products?.some((p: any) => p.id === 'HOC-LIVE-TEST-002' || p.modelNumber === 'HOC-LIVE-TEST-002'),
-        status: 'NOT_FOUND_ANYWHERE',
-        summary: 'Cannot verify: MySQL database pool is not connected.'
-      },
       missingEnquiry: {
         foundInRelational: false,
         foundInSnapshot: false,
@@ -2670,36 +2631,6 @@ export async function runMySQLReconciliationDiagnostic(localDb?: any): Promise<R
       }
     });
 
-    // --- SPECIAL VERIFICATION 1: Product HOC-LIVE-TEST-002 ---
-    const isTarget002 = (item: any) => {
-      if (!item) return false;
-      const id = String(item.id || '').toUpperCase();
-      const model = String(item.model_number || item.modelNumber || '').toUpperCase();
-      const name = String(item.name || '').toUpperCase();
-      return id === 'HOC-LIVE-TEST-002' || model === 'HOC-LIVE-TEST-002' || name.includes('HOC-LIVE-TEST-002');
-    };
-
-    const target002Relational = relationalProducts.find(isTarget002);
-    const target002Snapshot = snapshotProducts.find(isTarget002);
-    const target002Local = localProducts.find(isTarget002);
-
-    let target002Status: SpecialVerificationItem['status'] = 'NOT_FOUND_ANYWHERE';
-    let target002Summary = '';
-
-    if (target002Relational && target002Snapshot) {
-      target002Status = 'IN_SYNC';
-      target002Summary = 'Product HOC-LIVE-TEST-002 is present in both MySQL relational table and JSON snapshot.';
-    } else if (target002Relational && !target002Snapshot) {
-      target002Status = 'MISSING_FROM_SNAPSHOT';
-      target002Summary = `CONFIRMED ISSUE: Product HOC-LIVE-TEST-002 exists in the MySQL 'products' relational table (ID: ${target002Relational.id}, Model: ${target002Relational.model_number}), but is MISSING from hoc_kv_store ('hoc_app_db') JSON snapshot and local disk.`;
-    } else if (!target002Relational && target002Snapshot) {
-      target002Status = 'MISSING_FROM_RELATIONAL';
-      target002Summary = 'Product HOC-LIVE-TEST-002 exists in JSON snapshot but is missing from MySQL relational table.';
-    } else {
-      target002Status = 'NOT_FOUND_ANYWHERE';
-      target002Summary = 'Product HOC-LIVE-TEST-002 was not found in MySQL relational table, JSON snapshot, or local database.';
-    }
-
     // --- SPECIAL VERIFICATION 2: Missing Enquiry ---
     let enquirySummary = '';
     if (enquiriesInRelationalOnly.length > 0) {
@@ -2741,9 +2672,7 @@ export async function runMySQLReconciliationDiagnostic(localDb?: any): Promise<R
     }
 
     const safeRecommendations: string[] = [
-      'DO NOT click "Sync to MySQL Now" yet: Doing so pushes the smaller JSON snapshot (36 products) to MySQL, which could overwrite hoc_kv_store.',
       'Export a full JSON backup of the current state via Admin Dashboard before making any adjustments.',
-      'To safely reconcile HOC-LIVE-TEST-002: Read the row from MySQL "products" table (SELECT * FROM products WHERE id="HOC-LIVE-TEST-002") and non-destructively append it to the JSON catalogue.',
       'To safely reconcile the missing enquiry: Read the row from MySQL "enquiries" table and non-destructively insert it into the JSON enquiries array.',
       'Future protection: Ensure startup hydration reads from both hoc_kv_store AND relational tables, automatically merging any relational records not yet present in the snapshot.'
     ];
@@ -2789,34 +2718,6 @@ export async function runMySQLReconciliationDiagnostic(localDb?: any): Promise<R
         fieldMismatches: enquiryFieldMismatches
       },
       specialVerifications: {
-        productTest002: {
-          target: 'HOC-LIVE-TEST-002',
-          foundInRelational: !!target002Relational,
-          foundInSnapshot: !!target002Snapshot,
-          foundInLocalDisk: !!target002Local,
-          relationalRecord: target002Relational ? {
-            id: target002Relational.id,
-            modelNumber: target002Relational.model_number,
-            name: target002Relational.name,
-            status: target002Relational.status,
-            price: Number(target002Relational.price || 0),
-            updatedAt: target002Relational.updated_at
-          } : undefined,
-          snapshotRecord: target002Snapshot ? {
-            id: target002Snapshot.id,
-            modelNumber: target002Snapshot.modelNumber,
-            name: target002Snapshot.name,
-            status: target002Snapshot.status,
-            price: Number(target002Snapshot.price || target002Snapshot.mrpPrice || 0)
-          } : undefined,
-          localDiskRecord: target002Local ? {
-            id: target002Local.id,
-            modelNumber: target002Local.modelNumber,
-            name: target002Local.name
-          } : undefined,
-          status: target002Status,
-          summary: target002Summary
-        },
         missingEnquiry: {
           foundInRelational: relationalEnquiries.length > 0,
           foundInSnapshot: snapshotEnquiries.length > 0,
