@@ -16,7 +16,7 @@
 - Added SQL-scoped reads for Sales Representative and Sales Head CRM activity and sales-owned orders after backfill and cutover. Scope checks remain on returned records; SQL errors and incomplete backfill use the in-memory fallback.
 - Applied the scoped sales order set to Sales Representative and Sales Head dashboards, CRM analytics/reports, month options, and inactive-customer reports. Universal Order Search retains authorized cross-department visibility while reading relational order rows. Admin and operational queues retain their existing required visibility.
 - Admin Universal Order Search pages completed history by a stable keyset cursor while keeping non-terminal orders visible in the initial result.
-- Revision events now include a domain list. Unknown paths use a global event for safe refresh. Sales Representative and admin order dashboards subscribe only to the relevant order/CRM/notification domains; manual refresh remains global.
+- Revision events now include a domain list. Customer changes notify CRM, orders, and notification listeners; unknown paths use a global event for safe refresh. Sales Representative and admin order dashboards subscribe only to the relevant order/CRM/notification domains; manual refresh remains global.
 - Removed the built-in credential encryption key. Password reveal encryption requires `CREDENTIAL_ENCRYPTION_KEY`; login hashing does not depend on that key.
 - Restored dynamic brochure generation from persisted active products and addressed TypeScript issues raised by earlier CI.
 
