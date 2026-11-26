@@ -304,7 +304,7 @@ Before/after સરખામણી એક જ workload, data volume, account sco
 
 - Live Node.js runtimeમાં હાલ વપરાતી canonical environment variable names જ વાપરવી: MYSQL_HOST, MYSQL_PORT, MYSQL_USER, MYSQL_PASSWORD અને MYSQL_DATABASE. Repositoryનું .env.example આ namesનો contract છે.
 - Environment variableના actual values—host, database name, username અને password—Hostinger runtime settingsમાં જ રહે. Git, plan, issue, log અથવા pull requestમાં values, dumps, customer details કે live row data ન ઉમેરવા.
-- પાંચમાંથી કોઈ non-empty environment value હાજર હોય તો environment configuration authoritative ગણવી. તેમાં કોઈ જરૂરી value ખૂટે કે invalid હોય તો database config incomplete ગણવી; અગાઉ સાચવેલી configને fallback બનાવીને અજાણ database સાથે connect ન થવું.
+- પાંચમાંથી કોઈ canonical MYSQL_* variable હાજર હોય તો (value ખાલી હોય તો પણ) environment configuration authoritative ગણવી. તેમાં કોઈ જરૂરી value ખૂટે કે invalid હોય તો database config incomplete ગણવી; અગાઉ સાચવેલી configને fallback બનાવીને અજાણ database સાથે connect ન થવું.
 - Environment values હાજર ન હોય ત્યારે જ locally saved complete config fallback તરીકે વાપરી શકાય. Deployment environment set થયેલી હોય ત્યારે Admin formથી અલગ database target save કરવાની મંજૂરી ન આપવી.
 - Live inventory પહેલાં read-only checks, query plan અને backup/restore readiness જાળવવી. Synthetic records, cleanup, reseed અથવા destructive migration નહીં.
 - Existing live customer, staff, order અને media IDs જ mapping/key તરીકે રહેશે; sample/diagnostic identifiersને migration input તરીકે વાપરવા નહીં.
