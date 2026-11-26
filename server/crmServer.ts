@@ -732,6 +732,29 @@ export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
   // removed starter account cannot silently return on a later request or deploy.
   db.salesReps = filterDeletedRecords(Array.isArray(db.salesReps) ? db.salesReps : [], deletedSalesRepIds);
   db.members = filterDeletedRecords(Array.isArray(db.members) ? db.members : [], deletedMemberIds);
+  const configuredAdminUsername = String(process.env.INITIAL_ADMIN_USERNAME || '').trim();
+  const configuredAdminPassword = String(process.env.INITIAL_ADMIN_PASSWORD || '');
+  const hasConfiguredMainAdmin = db.members.some((member: any) => member.role === 'MAIN_ADMIN' || member.memberId === 'admin');
+  if (!hasConfiguredMainAdmin && !db.adminBootstrapCompleted && configuredAdminUsername && configuredAdminPassword.length >= 16) {
+    const adminEmail = String(process.env.INITIAL_ADMIN_EMAIL || '').trim().toLowerCase();
+    const adminMobile = normalizeMobileDigits(String(process.env.INITIAL_ADMIN_MOBILE || ''));
+    const passwordHash = hashPassword(configuredAdminPassword);
+    const createdAt = new Date().toISOString();
+    db.members.push({
+      id: 'member-admin-1',
+      memberId: configuredAdminUsername,
+      name: String(process.env.INITIAL_ADMIN_NAME || 'Administrator').trim(),
+      role: 'MAIN_ADMIN',
+      mobile: adminMobile,
+      email: adminEmail,
+      status: 'active',
+      passwordHash,
+      passwordVersion: 1,
+      createdAt
+    });
+    db.admin = { username: configuredAdminUsername, email: adminEmail, mobile: adminMobile, passwordHash, passwordVersion: 1 } as any;
+    db.adminBootstrapCompleted = true;
+  }
   if (!db.orders) db.orders = [];
   db.orders.forEach((o: any) => {
     if (Array.isArray(o.items)) {
@@ -12205,10 +12228,11 @@ const oldName = order.responsibleMemberName || 'unassigned';
         || (db.salesReps || []).find((rep: any) => rep.id === reportingHeadId && (rep.role === 'SALES_HEAD' || findMemberForSalesRep(db, rep)?.role === 'SALES_HEAD'))
       : null;
     const password = String(body.password || '').trim();
+    if (isNew && password.length < 8) return res.status(400).json({ error: 'Set a customer password with at least 8 characters.' });
     const saved: any = customer || {
       id: String(body.customId || '').trim().toUpperCase() || `CUST-${cleanMobile.slice(-4)}-${Math.floor(10 + Math.random() * 90)}`,
       username: cleanMobile,
-      passwordHash: hashPassword(password || cleanMobile),
+      passwordHash: password ? hashPassword(password) : '',
       isVerified: true,
       status: 'active',
       createdAt: new Date().toISOString()
@@ -12226,7 +12250,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     saved.address = address;
     saved.area = String(body.area ?? customer?.area ?? '').trim();
     saved.city = city;
-    saved.state = String(body.state ?? customer?.state ?? 'Gujarat').trim();
+    saved.state = String(body.state ?? customer?.state ?? '').trim();
     saved.pincode = String(body.pincode ?? customer?.pincode ?? '').trim();
     saved.gstNumber = String(body.gstNumber ?? customer?.gstNumber ?? '').trim().toUpperCase();
     saved.businessType = businessType;
@@ -12345,15 +12369,14 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
 
     // Find assigned sales rep
-    let assignedRep = db.salesReps.find(r => r.id === salesRepId);
-    if (!assignedRep) {
-      assignedRep = db.salesReps.find(r => r.status === 'active') || db.salesReps[0];
-    }
+    const assignedRep = db.salesReps.find(r => r.id === salesRepId && r.status === 'active');
+    if (!assignedRep) return res.status(400).json({ error: 'Select an active Sales Representative before creating a customer account.' });
 
     const assignedId = customId && String(customId).trim() 
       ? String(customId).trim().toUpperCase() 
       : `CUST-${cleanMobile.slice(-4)}-${Math.floor(10 + Math.random() * 90)}`;
-    const finalPassword = password && String(password).trim() ? String(password).trim() : cleanMobile;
+    const finalPassword = String(password || '').trim();
+    if (finalPassword.length < 8) return res.status(400).json({ error: 'Set a customer password with at least 8 characters.' });
     const cleanUsername = cleanMobile; // Customer can log in with their 10-digit mobile or assigned ID!
 
     const newCustomer: Customer = {
@@ -12366,19 +12389,19 @@ const oldName = order.responsibleMemberName || 'unassigned';
       email: email ? String(email).trim().toLowerCase() : '',
       address: address ? String(address).trim() : '',
       area: area ? String(area).trim() : '',
-      city: city ? String(city).trim() : (assignedRep?.city || 'Surat'),
-      state: state ? String(state).trim() : 'Gujarat',
+      city: city ? String(city).trim() : (assignedRep.city || ''),
+      state: state ? String(state).trim() : '',
       pincode: pincode ? String(pincode).trim() : '',
       gstNumber: gstNumber ? String(gstNumber).trim().toUpperCase() : '',
-      businessType: businessType ? String(businessType).trim() : 'B2B Retailer / Dealer',
+      businessType: String(businessType || '').trim(),
       username: cleanUsername,
       passwordHash: hashPassword(finalPassword),
-      referenceId: assignedRep ? assignedRep.mobile : '9978771770',
-      assignedSalesRepId: assignedRep ? assignedRep.id : 'rep-1',
-      assignedSalesRepName: assignedRep ? assignedRep.name : 'Paresh V (Head of Sales)',
-      assignedSalesRepMobile: assignedRep ? assignedRep.mobile : '9978771770',
-      assignedSalesRepWhatsApp: assignedRep ? (assignedRep.whatsappNumber.startsWith('91') ? assignedRep.whatsappNumber : `91${assignedRep.whatsappNumber}`) : '919978771770',
-      isVerified: true, // Created directly by Sales Rep / Admin!
+      referenceId: assignedRep.mobile,
+      assignedSalesRepId: assignedRep.id,
+      assignedSalesRepName: assignedRep.name,
+      assignedSalesRepMobile: assignedRep.mobile,
+      assignedSalesRepWhatsApp: String(assignedRep.whatsappNumber || assignedRep.mobile),
+      isVerified: true,
       status: 'active',
       photoUrl: req.body.photoUrl ? String(req.body.photoUrl).trim() : undefined,
       shopLogoUrl: req.body.shopLogoUrl ? String(req.body.shopLogoUrl).trim() : (req.body.photoUrl ? String(req.body.photoUrl).trim() : undefined),
@@ -14548,7 +14571,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const shopName = String(details.shopName || '').trim();
     const mobileNumber = String(details.mobileNumber || '').trim();
     const phoneDigits = normalizeCrmDigits(mobileNumber);
-    const userId = String(user.userId || user.id || 'rep-1');
+    const userId = String(user.userId || user.id || '');
     const matching = contacts.find((row: any) => {
       if (!canAccessSalesRecord(db, user, row, ['userId'])) return false;
       const samePhone = phoneDigits && normalizeCrmDigits(row.mobileNumber) === phoneDigits && normalizeCrmName(row.shopName) === normalizeCrmName(shopName);
@@ -14706,7 +14729,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       outcome: outcome || 'Connected',
       notes: notes || '',
       productInterest: productInterest || '',
-      userId: user.userId || user.id || 'rep-1',
+      userId: String(user.userId || user.id || ''),
       userName: user.name || user.identifier || 'Sales Rep',
       userRole: user.role || 'SALES_REPRESENTATIVE',
       timestamp: new Date().toISOString(),
@@ -14798,7 +14821,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       productInterest: productInterest || '',
       followUpDate: followUpDate || '',
       gpsLocation: gpsLocation || null,
-      userId: user.userId || user.id || 'rep-1',
+      userId: String(user.userId || user.id || ''),
       userName: user.name || user.identifier || 'Sales Rep',
       userRole: user.role || 'SALES_REPRESENTATIVE',
       timestamp: new Date().toISOString()
@@ -14872,12 +14895,12 @@ const oldName = order.responsibleMemberName || 'unassigned';
       shopName,
       mobile,
       area: area || '',
-      city: city || 'Surat',
-      businessType: businessType || 'Retailer',
+      city: city || '',
+      businessType: businessType || '',
       notes: notes || '',
       priority: priority || 'Warm',
       stage: 'Prospect',
-      userId: user.userId || user.id || 'rep-1',
+      userId: String(user.userId || user.id || ''),
       userName: user.name || user.identifier || 'Sales Rep',
       createdAt: new Date().toISOString()
     };
@@ -14901,22 +14924,22 @@ const oldName = order.responsibleMemberName || 'unassigned';
       fullName: prospect.fullName || prospect.shopName,
       shopName: prospect.shopName,
       mobile: prospect.mobile,
-      email: `${prospect.mobile}@hocclient.in`,
-      address: prospect.area || 'Surat',
+      email: '',
+      address: '',
       area: prospect.area,
-      city: prospect.city || 'Surat',
-      state: 'Gujarat',
-      pincode: '395002',
-      businessType: prospect.businessType || 'Retailer',
-      username: `cust_${prospect.mobile}`,
-      passwordHash: hashPassword(prospect.mobile || '123456'),
+      city: prospect.city || '',
+      state: '',
+      pincode: '',
+      businessType: prospect.businessType || '',
+      username: normalizeMobile(prospect.mobile),
+      passwordHash: '',
       referenceId: prospect.userId,
       assignedSalesRepId: prospect.userId,
       assignedSalesRepName: prospect.userName,
       assignedSalesRepMobile: '',
       assignedSalesRepWhatsApp: '',
-      isVerified: true,
-      status: 'active',
+      isVerified: false,
+      status: 'pending',
       createdAt: new Date().toISOString()
     };
     db.customers.push(newCustomer);
@@ -14951,7 +14974,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       priority: priority || 'Warm',
       estimatedValue: Number(estimatedValue) || 0,
       lostReason: lostReason || '',
-      userId: user.userId || user.id || 'rep-1',
+      userId: String(user.userId || user.id || ''),
       userName: user.name || user.identifier || 'Sales Rep',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
@@ -15006,7 +15029,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       dueDate,
       status: 'Pending',
       type: type || 'call',
-      userId: user.userId || user.id || 'rep-1',
+      userId: String(user.userId || user.id || ''),
       userName: user.name || user.identifier || 'Sales Rep',
       createdAt: new Date().toISOString()
     };

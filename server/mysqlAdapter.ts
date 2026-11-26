@@ -559,6 +559,45 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
 
     // The column default covers legacy rows when it is added. Existing saved
     // rates must survive deploys, including databases with no backfill marker.
+
+    // Migrations below are schema-only, versioned, and safe to retry. Data
+    // backfills intentionally run as explicit resumable jobs, never on startup.
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS hoc_schema_migrations (
+        version INT UNSIGNED NOT NULL PRIMARY KEY,
+        name VARCHAR(160) NOT NULL,
+        checksum CHAR(64) NOT NULL,
+        applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
+    const [lockRows]: any = await connection.query("SELECT GET_LOCK('hoc_schema_migrations', 10) AS acquired");
+    if (Number(lockRows?.[0]?.acquired) !== 1) throw new Error('Could not acquire the schema migration lock.');
+    try {
+      const migrations = [{
+        version: 1,
+        name: 'add_domain_list_filter_indexes',
+        statements: [
+          ['members', 'idx_members_role_status', 'CREATE INDEX idx_members_role_status ON members (role, status, id)'],
+          ['customers', 'idx_customers_status_mobile', 'CREATE INDEX idx_customers_status_mobile ON customers (status, mobile, id)'],
+          ['enquiries', 'idx_enquiries_status_created', 'CREATE INDEX idx_enquiries_status_created ON enquiries (status, created_at, id)']
+        ] as const
+      }];
+      for (const migration of migrations) {
+        const checksum = createHash('sha256').update(migration.statements.map((entry) => entry[2]).join('\n')).digest('hex');
+        const [appliedRows]: any = await connection.execute('SELECT checksum FROM hoc_schema_migrations WHERE version = ?', [migration.version]);
+        if (appliedRows.length) {
+          if (String(appliedRows[0].checksum) !== checksum) throw new Error(`Migration ${migration.version} checksum does not match the applied migration.`);
+          continue;
+        }
+        for (const [tableName, indexName, createSql] of migration.statements) {
+          const [indexRows]: any = await connection.execute('SHOW INDEX FROM ?? WHERE Key_name = ?', [tableName, indexName]);
+          if (!indexRows.length) await connection.query(createSql);
+        }
+        await connection.execute('INSERT INTO hoc_schema_migrations (version, name, checksum) VALUES (?, ?, ?)', [migration.version, migration.name, checksum]);
+      }
+    } finally {
+      await connection.query("SELECT RELEASE_LOCK('hoc_schema_migrations')");
+    }
     
       connection.release();
       pool = tempPool;
