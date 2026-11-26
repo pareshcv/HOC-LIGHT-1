@@ -164,6 +164,33 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   persistenceRequestContext.run({ writePromises: [] }, () => next());
 });
 
+// Testing-only, sanitized endpoint timing for the measured performance paths.
+// This records server-side request duration; it does not claim SQL-only latency.
+app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+  const requestStartedAt = performance.now();
+  res.once('finish', () => {
+    const routePath = String((req as any).route?.path || '');
+    const basePath = String((req as any).baseUrl || '');
+    const endpoint = `${basePath}${routePath}`;
+    if (!/(orders|enquiries|crm\\/calls|crm\\/visits|notifications|settings)/i.test(endpoint)) return;
+
+    const hostname = String(req.hostname || '').toLowerCase();
+    if (!hostname.endsWith('.hostingersite.com') || getMySQLConfig().database !== 'u615518074_Testing') return;
+
+    const responseLength = Number(res.getHeader('content-length'));
+    const role = String((req as any).user?.role || 'anonymous').toUpperCase();
+    console.info('[Testing API Perf]', JSON.stringify({
+      method: req.method,
+      endpoint,
+      role,
+      status: res.statusCode,
+      durationMs: Math.round(performance.now() - requestStartedAt),
+      responseBytes: Number.isFinite(responseLength) && responseLength > 0 ? responseLength : null,
+    }));
+  });
+  next();
+});
+
 // Do not serve API reads or writes from deployment-local defaults while the
 // configured MySQL store is unavailable or has not finished hydration.
 app.use('/api', async (req: Request, res: Response, next: NextFunction) => {
