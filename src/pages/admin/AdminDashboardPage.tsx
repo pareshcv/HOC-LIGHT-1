@@ -115,7 +115,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   const [showDbDetails, setShowDbDetails] = useState(false);
   const [showConfigModal, setShowConfigModal] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  // Start empty: credentials must be supplied explicitly for the isolated Testing DB.
+  // Start empty: production credentials are managed by the live runtime environment.
   const [configForm, setConfigForm] = useState({
     host: '',
     port: '' as number | '',
@@ -521,7 +521,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       required
                       value={configForm.host}
                       onChange={e => { setConfigForm({ ...configForm, host: e.target.value }); setTestResult(null); setTestedConfigSignature(null); }}
-                      placeholder="Enter Testing DB host"
+                      placeholder="Enter MySQL host"
                       className="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white font-mono text-xs focus:border-amber-400 focus:outline-hidden"
                     />
                     <span className="text-[10px] text-slate-400 mt-0.5 block">Use 'localhost' if running directly on Hostinger</span>
@@ -557,7 +557,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       required
                       value={configForm.user}
                       onChange={e => { setConfigForm({ ...configForm, user: e.target.value }); setTestResult(null); setTestedConfigSignature(null); }}
-                      placeholder="Enter Testing DB username"
+                      placeholder="Enter MySQL username"
                       className="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white font-mono text-xs focus:border-amber-400 focus:outline-hidden"
                     />
                   </div>
