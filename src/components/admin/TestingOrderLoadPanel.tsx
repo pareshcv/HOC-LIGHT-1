@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 
-const PREVIEW_HOST = 'parallel-whitesmoke-octopus-12.hostingersite.com';
+const PREVIEW_HOST = 'chirpy-olive-quetzal-75.hostingersite.com';
 const TEST_DATABASE = 'u615518074_Testing';
 const TARGETS = [1000, 2000, 5000] as const;
 

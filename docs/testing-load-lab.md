@@ -46,3 +46,30 @@ The next Testing-only phases should add:
 4. Latency/error reports split by role, endpoint, read/write operation, and upload size, followed by verification that synthetic records are clearly tagged before any cleanup is designed.
 
 The current PR must not be treated as a completed end-to-end load test or as evidence of a live-site speed improvement.
+
+
+## Admin role load lab (new phase)
+
+The admin UI adds a browser-driven baseline ramp for 12 staff roles and 3 synthetic customer sessions. It runs 1, 3, 5, 10, and 15 concurrent identities for five seconds per stage, records per-endpoint status, p50/p95/max latency and response bytes, and caps network/429/5xx retry attempts at two.
+
+The server mints sessions only when the request host ends in `.hostingersite.com`, the connected MySQL database is exactly `u615518074_Testing`, `HOC_TESTING_LOAD_LAB_ENABLED=true` is set in the Testing app, and the caller has MAIN_ADMIN or ADMIN role. Sessions are tagged to the run, expire within 20 minutes, and are revoked when the UI run finishes. Tokens remain in browser memory and are excluded from the report.
+
+For this baseline phase, the UI calls the CRM enquiry GET endpoint, plus sales targets and visits for sales roles. It excludes order-list, call-log, customer-directory, notification, upload, and accounting endpoints because code inspection found some GET handlers can repair or save records. This phase performs no order conversion, stage change, image upload, or accounting write.
+
+This is not a complete workflow benchmark and does not establish order/photo-upload throughput, DB write contention, timeline fan-out, or dispatch/delivery completion times. Those require a separate run-tagged fixture workflow with idempotency checks after timeouts and cleanup limited to records created by that run.
+
+### Run procedure
+
+1. Deploy the PR to the Testing app only.
+2. Set `HOC_TESTING_LOAD_LAB_ENABLED=true` in that app only, then restart/redeploy the Testing app. Never copy the flag to Production.
+3. Sign in as Testing Main Admin and open Admin → Testing Load Lab.
+4. Start one ramp and preserve the run ID, start time, per-stage table, and matching Hostinger runtime log window.
+5. Confirm the UI revokes the temporary sessions. If interrupted, they expire within 20 minutes.
+6. Remove the Testing-only feature flag when the lab is paused or retired.
+
+Do not stage-change the existing 5,000-order seed until order-item parity is resolved. A prior integrity check recorded a mismatch between the app snapshot and MySQL.
+
+
+### Testing identity boundary
+
+The user has confirmed the isolated Testing database contains only synthetic records, including its 12 active staff identities. The session endpoint can use those role identities only behind all existing hard gates: Hostinger preview host, exact `u615518074_Testing` database, Testing-only feature flag, and authenticated Main Admin/ADMIN caller. Customer sessions still require test-marked customer records. Do not copy this session minting path or flag to Production.

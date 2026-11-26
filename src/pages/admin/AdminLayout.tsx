@@ -32,7 +32,8 @@ import {
   Key,
   Search,
   Trash2,
-  Paintbrush
+  Paintbrush,
+  Gauge
 } from 'lucide-react';
 
 interface AdminLayoutProps {
@@ -95,7 +96,10 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     { id: 'lighting_simulator', label: 'HOC Lighting Simulator', icon: Lightbulb },
     { id: 'settings', label: 'Website Settings', icon: Settings },
     { id: 'item_suggestions', label: 'Item Suggestion & Tax Settings', icon: FileText },
-    ...(isMainAdmin ? [{ id: 'design_studio', label: 'Show All Pages & Dashboards', icon: Paintbrush }] : [])
+    ...(isMainAdmin ? [
+      { id: 'testing_load_lab', label: 'Testing Load Lab', icon: Gauge },
+      { id: 'design_studio', label: 'Show All Pages & Dashboards', icon: Paintbrush }
+    ] : [])
   ];
 
   const handleNavClick = (tabId: string) => {
