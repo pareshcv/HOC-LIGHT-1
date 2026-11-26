@@ -78,6 +78,7 @@ import {
   logAdminAuditAction,
   loadOrderListWindow,
   loadScopedCrmRecords,
+  loadOrdersForCustomer,
   loadNotificationsForUser,
   startOrderListColumnBackfill,
   isOrderListBackfillReady
@@ -6365,7 +6366,10 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
     if (repairedApprovalState) saveDatabase(db);
 
-    let filtered = [...(db.orders || [])];
+    const scopedCustomerOrders = authRole === 'CUSTOMER' && !repairedApprovalState
+      ? await loadOrdersForCustomer(String(authUser.userId || ''))
+      : null;
+    let filtered = [...(scopedCustomerOrders ?? db.orders || [])];
     if (authRole === 'CUSTOMER') {
       // Archived orders remain visible in a customer's own history.
       filtered = filtered.filter(o => o.customerId === authUser.userId);
