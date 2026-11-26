@@ -77,7 +77,13 @@ import {
   clearAllOrderItemSuggestions,
   logAdminAuditAction,
   loadOrderListWindow,
-  backfillOrderListColumns
+  loadScopedCrmRecords,
+  loadOrdersForCustomer,
+  loadOrdersForSalesScope,
+  loadOrdersFromRelational,
+  loadNotificationsForUser,
+  startOrderListColumnBackfill,
+  isOrderListBackfillReady
 } from './mysqlAdapter';
 import {
   isEditableOrderSuggestionCategory,
@@ -177,6 +183,10 @@ export interface ExtendedDatabase {
   mountingPcbTransactions?: { id: string; type: 'BARE_RECEIPT' | 'FINISHED_RECEIPT'; bareItemId: string; finishedItemId?: string; quantity: number; date: string; notes?: string; createdAt: string; createdById: string; createdByName: string; createdByRole: string }[];
   mountingPcbParties?: { id: string; name: string; personName?: string; phone?: string; memberId?: string; address?: string; photoUrl?: string; passwordHash?: string; encryptedPassword?: string; active: boolean; createdAt: string }[];
   mountingPcbJobWorkTransactions?: { id: string; voucherId: string; voucherNo: string; partyId: string; type: 'BARE_ISSUE' | 'FINISHED_RETURN' | 'BARE_RETURN' | 'SMD_ISSUE' | 'SMD_RETURN' | 'SMD_CONSUMED'; bareItemId: string; finishedItemId?: string; smdItemId?: string; quantity: number; date: string; notes?: string; createdAt: string; createdById: string; createdByName: string; createdByRole: string; updatedAt?: string; updatedById?: string; updatedByName?: string; updatedByRole?: string; deletedAt?: string; deletedById?: string; deletedByName?: string; deletedByRole?: string }[];
+  mountingPcbReturnSubmissions?: any[];
+  mountingPcbPayables?: any[];
+  mountingPcbPayments?: any[];
+  mountingPcbStockJournals?: any[];
   approvalRequests?: OrderApprovalRequest[];
   orderCounters?: Record<string, number>;
   inquiryCounters?: Record<string, number>;
@@ -202,612 +212,14 @@ export interface ExtendedDatabase {
 }
 
 // Seed default active sales representatives if none exist
-export const defaultSalesReps: (SalesRepresentative & { encryptedPassword?: string; passwordVersion?: number })[] = [
-  {
-    id: 'rep-1',
-    name: 'Paresh V (Head of Sales)',
-    employeeId: 'HOC-SR-101',
-    mobile: '9978771770', // Reference ID
-    whatsappNumber: '919978771770',
-    email: 'digital.lecto@gmail.com',
-    city: 'Surat',
-    status: 'active',
-    passwordHash: hashPassword('pcv770'),
-    encryptedPassword: encryptPasswordForReveal('pcv770'),
-    passwordVersion: 1,
-    monthlyTarget: 20,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'rep-2',
-    name: 'Dishant V (Senior Sales Manager)',
-    employeeId: 'HOC-SR-102',
-    mobile: '8347027229', // Reference ID
-    whatsappNumber: '918347027229',
-    email: 'digital.lecto@gmail.com',
-    city: 'Surat',
-    status: 'active',
-    passwordHash: hashPassword('dishant123'),
-    encryptedPassword: encryptPasswordForReveal('dishant123'),
-    passwordVersion: 1,
-    monthlyTarget: 100,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'rep-3',
-    name: 'Piyush S (Commercial Projects Executive)',
-    employeeId: 'HOC-SR-103',
-    mobile: '8866766827', // Reference ID
-    whatsappNumber: '918866766827',
-    email: 'lactoenterprise2016@gmail.com',
-    city: 'surat',
-    status: 'active',
-    passwordHash: hashPassword('piyush123'),
-    encryptedPassword: encryptPasswordForReveal('piyush123'),
-    passwordVersion: 1,
-    monthlyTarget: 30,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'rep-4',
-    name: 'Supriya M (Sales Executive)',
-    employeeId: 'HOC-SR-104',
-    mobile: '7990101414', // Reference ID
-    whatsappNumber: '917990101414',
-    email: 'lactoenterprise2016@gmail.com',
-    city: 'surat',
-    status: 'active',
-    passwordHash: hashPassword('supriya123'),
-    encryptedPassword: encryptPasswordForReveal('supriya123'),
-    passwordVersion: 1,
-    monthlyTarget: 30,
-    createdAt: new Date().toISOString()
-  }
-];
+
 
 // Default Enterprise Member Accounts (Supporting automatic role detection from Member ID)
-export const defaultMembers: (MemberUser & { encryptedPassword?: string; passwordVersion?: number })[] = [
-  {
-    id: 'member-admin-1',
-    memberId: 'admin',
-    name: 'Main Administrator',
-    role: 'MAIN_ADMIN',
-    mobile: '6356771469',
-    email: 'lactoenterprise2016@gmail.com',
-    department: 'Executive Administration',
-    status: 'active',
-    passwordHash: hashPassword('admin123'),
-    encryptedPassword: encryptPasswordForReveal('admin123'),
-    passwordVersion: 1,
-    canViewOrderHistoryTimeline: true,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'member-rep-1',
-    memberId: '9978771770',
-    name: 'Paresh V (Head of Sales)',
-    role: 'SALES_REPRESENTATIVE',
-    mobile: '9978771770',
-    email: 'digital.lecto@gmail.com',
-    department: 'Sales & Business Development',
-    status: 'active',
-    passwordHash: hashPassword('pcv770'),
-    encryptedPassword: encryptPasswordForReveal('pcv770'),
-    passwordVersion: 1,
-    canViewOrderHistoryTimeline: false,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'member-rep-2',
-    memberId: '8347027229',
-    name: 'Dishant V (Senior Sales Manager)',
-    role: 'SALES_REPRESENTATIVE',
-    mobile: '8347027229',
-    email: 'digital.lecto@gmail.com',
-    department: 'Sales & Distribution',
-    status: 'active',
-    passwordHash: hashPassword('dishant123'),
-    encryptedPassword: encryptPasswordForReveal('dishant123'),
-    passwordVersion: 1,
-    canViewOrderHistoryTimeline: false,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'member-rep-3',
-    memberId: '8866766827',
-    name: 'Piyush S (Commercial Projects Executive)',
-    role: 'SALES_REPRESENTATIVE',
-    mobile: '8866766827',
-    email: 'lactoenterprise2016@gmail.com',
-    department: 'Project Sales',
-    status: 'active',
-    passwordHash: hashPassword('piyush123'),
-    encryptedPassword: encryptPasswordForReveal('piyush123'),
-    passwordVersion: 1,
-    canViewOrderHistoryTimeline: false,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'member-rep-4',
-    memberId: '7990101414',
-    name: 'Supriya M (Sales Executive)',
-    role: 'SALES_REPRESENTATIVE',
-    mobile: '7990101414',
-    email: 'lactoenterprise2016@gmail.com',
-    department: 'Inside Sales',
-    status: 'active',
-    passwordHash: hashPassword('supriya123'),
-    encryptedPassword: encryptPasswordForReveal('supriya123'),
-    passwordVersion: 1,
-    canViewOrderHistoryTimeline: false,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'member-factory-1',
-    memberId: 'factory_mgr',
-    name: 'Kishore Patel (Factory Head)',
-    role: 'FACTORY_MANAGER',
-    mobile: '9909922052',
-    email: 'factory@lactoenterprise.com',
-    department: 'Factory Operations & Assembly',
-    status: 'active',
-    passwordHash: hashPassword('factory123'),
-    encryptedPassword: encryptPasswordForReveal('factory123'),
-    passwordVersion: 1,
-    canViewOrderHistoryTimeline: false,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'member-prod-1',
-    memberId: 'production_team',
-    name: 'Gopal Verma (Production Supervisor)',
-    role: 'PRODUCTION_TEAM',
-    mobile: '9909922054',
-    email: 'production@lactoenterprise.com',
-    department: 'Manufacturing & QC Line',
-    status: 'active',
-    passwordHash: hashPassword('prod123'),
-    encryptedPassword: encryptPasswordForReveal('prod123'),
-    passwordVersion: 1,
-    canViewOrderHistoryTimeline: false,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'member-acc-1',
-    memberId: 'accounting',
-    name: 'Mehul Mehta (Accounts & Billing Manager)',
-    role: 'ACCOUNTING',
-    mobile: '9909922055',
-    email: 'accounts@lactoenterprise.com',
-    department: 'Finance, PI & Commercial Billing',
-    status: 'active',
-    passwordHash: hashPassword('account123'),
-    encryptedPassword: encryptPasswordForReveal('account123'),
-    passwordVersion: 1,
-    canViewOrderHistoryTimeline: false,
-    createdAt: new Date().toISOString()
-  }
-];
+
 
 // Default Test Customer Accounts for verification & testing (4 accounts per Sales Representative)
 // Username and Password are kept IDENTICAL for effortless testing
-export const defaultTestCustomers: Customer[] = [
-  // ==========================================
-  // REP 1: Paresh V (Head of Sales) - Reference ID: 9978771770
-  // ==========================================
-  {
-    id: 'test_paresh1',
-    fullName: 'Ramesh Patel',
-    shopName: 'Paresh Electricals & Lights (Test 1)',
-    mobile: '9800010001',
-    email: 'test_paresh1@hocclient.in',
-    address: 'Shop 12, Golden Point Commercial Hub, Ring Road',
-    area: 'Ring Road',
-    city: 'Surat',
-    state: 'Gujarat',
-    pincode: '395002',
-    gstNumber: '24AABCP1001P1Z1',
-    businessType: 'B2B Retailer & Distributor',
-    username: 'test_paresh1',
-    passwordHash: hashPassword('test_paresh1'),
-    referenceId: '9978771770',
-    assignedSalesRepId: 'rep-1',
-    assignedSalesRepName: 'Paresh V (Head of Sales)',
-    assignedSalesRepMobile: '9978771770',
-    assignedSalesRepWhatsApp: '919978771770',
-    isVerified: true,
-    status: 'active',
-    isTestAccount: true,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'test_paresh2',
-    fullName: 'Bhavik Shah',
-    shopName: 'Surat Lux Lighting Mart (Test 2)',
-    mobile: '9800010002',
-    email: 'test_paresh2@hocclient.in',
-    address: '45, Navjivan Trade Centre, Udhna Main Road',
-    area: 'Udhna',
-    city: 'Surat',
-    state: 'Gujarat',
-    pincode: '394210',
-    gstNumber: '24AABCP1002P1Z2',
-    businessType: 'Electrical Contractor & Wholesaler',
-    username: 'test_paresh2',
-    passwordHash: hashPassword('test_paresh2'),
-    referenceId: '9978771770',
-    assignedSalesRepId: 'rep-1',
-    assignedSalesRepName: 'Paresh V (Head of Sales)',
-    assignedSalesRepMobile: '9978771770',
-    assignedSalesRepWhatsApp: '919978771770',
-    isVerified: true,
-    status: 'active',
-    isTestAccount: true,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'test_paresh3',
-    fullName: 'Chetan Desai',
-    shopName: 'Shreenathji Cable & Light House (Test 3)',
-    mobile: '9800010003',
-    email: 'test_paresh3@hocclient.in',
-    address: 'Shop 4, Station Road',
-    area: 'Station Area',
-    city: 'Navsari',
-    state: 'Gujarat',
-    pincode: '396445',
-    gstNumber: '24AABCP1003P1Z3',
-    businessType: 'Lighting Showroom & Retailer',
-    username: 'test_paresh3',
-    passwordHash: hashPassword('test_paresh3'),
-    referenceId: '9978771770',
-    assignedSalesRepId: 'rep-1',
-    assignedSalesRepName: 'Paresh V (Head of Sales)',
-    assignedSalesRepMobile: '9978771770',
-    assignedSalesRepWhatsApp: '919978771770',
-    isVerified: true,
-    status: 'active',
-    isTestAccount: true,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'test_paresh4',
-    fullName: 'Jayesh Kotak',
-    shopName: 'Diamond City Illumination (Test 4)',
-    mobile: '9800010004',
-    email: 'test_paresh4@hocclient.in',
-    address: 'B-102, Millennium Complex, Katargam GIDC',
-    area: 'Katargam',
-    city: 'Surat',
-    state: 'Gujarat',
-    pincode: '395004',
-    gstNumber: '24AABCP1004P1Z4',
-    businessType: 'Architectural Lighting Consultant',
-    username: 'test_paresh4',
-    passwordHash: hashPassword('test_paresh4'),
-    referenceId: '9978771770',
-    assignedSalesRepId: 'rep-1',
-    assignedSalesRepName: 'Paresh V (Head of Sales)',
-    assignedSalesRepMobile: '9978771770',
-    assignedSalesRepWhatsApp: '919978771770',
-    isVerified: true,
-    status: 'active',
-    isTestAccount: true,
-    createdAt: new Date().toISOString()
-  },
 
-  // ==========================================
-  // REP 2: Dishant V (Senior Sales Manager) - Reference ID: 8347027229
-  // ==========================================
-  {
-    id: 'test_dishant1',
-    fullName: 'Hardik Mehta',
-    shopName: 'Royal Luminaire Gallery (Test 1)',
-    mobile: '9800020001',
-    email: 'test_dishant1@hocclient.in',
-    address: 'Shop 8, Titanium City Centre, Anandnagar',
-    area: 'Satellite',
-    city: 'Ahmedabad',
-    state: 'Gujarat',
-    pincode: '380015',
-    gstNumber: '24AABCD2001D1Z1',
-    businessType: 'Premium Lighting Retailer',
-    username: 'test_dishant1',
-    passwordHash: hashPassword('test_dishant1'),
-    referenceId: '8347027229',
-    assignedSalesRepId: 'rep-2',
-    assignedSalesRepName: 'Dishant V (Senior Sales Manager)',
-    assignedSalesRepMobile: '8347027229',
-    assignedSalesRepWhatsApp: '918347027229',
-    isVerified: true,
-    status: 'active',
-    isTestAccount: true,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'test_dishant2',
-    fullName: 'Jignesh Trivedi',
-    shopName: 'Apex Electrical Agencies (Test 2)',
-    mobile: '9800020002',
-    email: 'test_dishant2@hocclient.in',
-    address: '14, Alkapuri Arcade, RC Dutt Road',
-    area: 'Alkapuri',
-    city: 'Vadodara',
-    state: 'Gujarat',
-    pincode: '390007',
-    gstNumber: '24AABCD2002D1Z2',
-    businessType: 'Industrial & Commercial Wholesaler',
-    username: 'test_dishant2',
-    passwordHash: hashPassword('test_dishant2'),
-    referenceId: '8347027229',
-    assignedSalesRepId: 'rep-2',
-    assignedSalesRepName: 'Dishant V (Senior Sales Manager)',
-    assignedSalesRepMobile: '8347027229',
-    assignedSalesRepWhatsApp: '918347027229',
-    isVerified: true,
-    status: 'active',
-    isTestAccount: true,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'test_dishant3',
-    fullName: 'Sanjay Varma',
-    shopName: 'Galaxy Lighting & SKD Hub (Test 3)',
-    mobile: '9800020003',
-    email: 'test_dishant3@hocclient.in',
-    address: 'C-22, Surat Trade Center, Varachha',
-    area: 'Varachha',
-    city: 'Surat',
-    state: 'Gujarat',
-    pincode: '395006',
-    gstNumber: '24AABCD2003D1Z3',
-    businessType: 'OEM Assembly & B2B Wholesaler',
-    username: 'test_dishant3',
-    passwordHash: hashPassword('test_dishant3'),
-    referenceId: '8347027229',
-    assignedSalesRepId: 'rep-2',
-    assignedSalesRepName: 'Dishant V (Senior Sales Manager)',
-    assignedSalesRepMobile: '8347027229',
-    assignedSalesRepWhatsApp: '918347027229',
-    isVerified: true,
-    status: 'active',
-    isTestAccount: true,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'test_dishant4',
-    fullName: 'Vipul Gondaliya',
-    shopName: 'Platinum LED Solutions (Test 4)',
-    mobile: '9800020004',
-    email: 'test_dishant4@hocclient.in',
-    address: 'Sector 11 Commerce House, CH Road',
-    area: 'Sector 11',
-    city: 'Gandhinagar',
-    state: 'Gujarat',
-    pincode: '382010',
-    gstNumber: '24AABCD2004D1Z4',
-    businessType: 'Government Project Contractor',
-    username: 'test_dishant4',
-    passwordHash: hashPassword('test_dishant4'),
-    referenceId: '8347027229',
-    assignedSalesRepId: 'rep-2',
-    assignedSalesRepName: 'Dishant V (Senior Sales Manager)',
-    assignedSalesRepMobile: '8347027229',
-    assignedSalesRepWhatsApp: '918347027229',
-    isVerified: true,
-    status: 'active',
-    isTestAccount: true,
-    createdAt: new Date().toISOString()
-  },
-
-  // ==========================================
-  // REP 3: Piyush S (Commercial Projects Executive) - Reference ID: 8866766827
-  // ==========================================
-  {
-    id: 'test_piyush1',
-    fullName: 'Mehul Chauhan',
-    shopName: 'Modern LED Project Studio (Test 1)',
-    mobile: '9800030001',
-    email: 'test_piyush1@hocclient.in',
-    address: 'Shop 105, Crystal Mall Road, Kalawad Road',
-    area: 'Kalawad Road',
-    city: 'Rajkot',
-    state: 'Gujarat',
-    pincode: '360005',
-    gstNumber: '24AABCP3001S1Z1',
-    businessType: 'Commercial Lighting Studio',
-    username: 'test_piyush1',
-    passwordHash: hashPassword('test_piyush1'),
-    referenceId: '8866766827',
-    assignedSalesRepId: 'rep-3',
-    assignedSalesRepName: 'Piyush S (Commercial Projects Executive)',
-    assignedSalesRepMobile: '8866766827',
-    assignedSalesRepWhatsApp: '918866766827',
-    isVerified: true,
-    status: 'active',
-    isTestAccount: true,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'test_piyush2',
-    fullName: 'Hiren Dave',
-    shopName: 'Saurashtra Electrical Traders (Test 2)',
-    mobile: '9800030002',
-    email: 'test_piyush2@hocclient.in',
-    address: 'Shop 7, Grain Market Road',
-    area: 'Grain Market',
-    city: 'Jamnagar',
-    state: 'Gujarat',
-    pincode: '361001',
-    gstNumber: '24AABCP3002S1Z2',
-    businessType: 'Industrial Hardware & Electricals',
-    username: 'test_piyush2',
-    passwordHash: hashPassword('test_piyush2'),
-    referenceId: '8866766827',
-    assignedSalesRepId: 'rep-3',
-    assignedSalesRepName: 'Piyush S (Commercial Projects Executive)',
-    assignedSalesRepMobile: '8866766827',
-    assignedSalesRepWhatsApp: '918866766827',
-    isVerified: true,
-    status: 'active',
-    isTestAccount: true,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'test_piyush3',
-    fullName: 'Alpesh Joshi',
-    shopName: 'Bright Future Infra Lights (Test 3)',
-    mobile: '9800030003',
-    email: 'test_piyush3@hocclient.in',
-    address: 'Plot 31, Waghawadi Road',
-    area: 'Waghawadi',
-    city: 'Bhavnagar',
-    state: 'Gujarat',
-    pincode: '364001',
-    gstNumber: '24AABCP3003S1Z3',
-    businessType: 'Infrastructure Lighting Wholesaler',
-    username: 'test_piyush3',
-    passwordHash: hashPassword('test_piyush3'),
-    referenceId: '8866766827',
-    assignedSalesRepId: 'rep-3',
-    assignedSalesRepName: 'Piyush S (Commercial Projects Executive)',
-    assignedSalesRepMobile: '8866766827',
-    assignedSalesRepWhatsApp: '918866766827',
-    isVerified: true,
-    status: 'active',
-    isTestAccount: true,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'test_piyush4',
-    fullName: 'Chirag Rathod',
-    shopName: 'Imperial Architectural Lights (Test 4)',
-    mobile: '9800030004',
-    email: 'test_piyush4@hocclient.in',
-    address: 'Shop 18, Zanzarda Road Commercial Complex',
-    area: 'Zanzarda Road',
-    city: 'Junagadh',
-    state: 'Gujarat',
-    pincode: '362001',
-    gstNumber: '24AABCP3004S1Z4',
-    businessType: 'Architect & Interior Lighting Partner',
-    username: 'test_piyush4',
-    passwordHash: hashPassword('test_piyush4'),
-    referenceId: '8866766827',
-    assignedSalesRepId: 'rep-3',
-    assignedSalesRepName: 'Piyush S (Commercial Projects Executive)',
-    assignedSalesRepMobile: '8866766827',
-    assignedSalesRepWhatsApp: '918866766827',
-    isVerified: true,
-    status: 'active',
-    isTestAccount: true,
-    createdAt: new Date().toISOString()
-  },
-
-  // ==========================================
-  // REP 4: Supriya M (Sales Executive) - Reference ID: 7990101414
-  // ==========================================
-  {
-    id: 'test_supriya1',
-    fullName: 'Kalpesh Prajapati',
-    shopName: 'Ambica Lighting & Fixtures (Test 1)',
-    mobile: '9800040001',
-    email: 'test_supriya1@hocclient.in',
-    address: 'Shop 11, Adajan Galaxy Plaza, Anand Mahal Road',
-    area: 'Adajan',
-    city: 'Surat',
-    state: 'Gujarat',
-    pincode: '395009',
-    gstNumber: '24AABCS4001M1Z1',
-    businessType: 'Retail Showroom & Decor Dealer',
-    username: 'test_supriya1',
-    passwordHash: hashPassword('test_supriya1'),
-    referenceId: '7990101414',
-    assignedSalesRepId: 'rep-4',
-    assignedSalesRepName: 'Supriya M (Sales Executive)',
-    assignedSalesRepMobile: '7990101414',
-    assignedSalesRepWhatsApp: '917990101414',
-    isVerified: true,
-    status: 'active',
-    isTestAccount: true,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'test_supriya2',
-    fullName: 'Dhaval Soni',
-    shopName: 'Mahadev Electric & Hardware (Test 2)',
-    mobile: '9800040002',
-    email: 'test_supriya2@hocclient.in',
-    address: '52, Station Road, Near Golden Bridge',
-    area: 'Station Area',
-    city: 'Bharuch',
-    state: 'Gujarat',
-    pincode: '392001',
-    gstNumber: '24AABCS4002M1Z2',
-    businessType: 'Hardware & Electrical Wholesaler',
-    username: 'test_supriya2',
-    passwordHash: hashPassword('test_supriya2'),
-    referenceId: '7990101414',
-    assignedSalesRepId: 'rep-4',
-    assignedSalesRepName: 'Supriya M (Sales Executive)',
-    assignedSalesRepMobile: '7990101414',
-    assignedSalesRepWhatsApp: '917990101414',
-    isVerified: true,
-    status: 'active',
-    isTestAccount: true,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'test_supriya3',
-    fullName: 'Nilesh Solanki',
-    shopName: 'Krishna Light World (Test 3)',
-    mobile: '9800040003',
-    email: 'test_supriya3@hocclient.in',
-    address: 'Shop 3, GIDC Commercial Center',
-    area: 'GIDC',
-    city: 'Ankleshwar',
-    state: 'Gujarat',
-    pincode: '393002',
-    gstNumber: '24AABCS4003M1Z3',
-    businessType: 'Industrial Lighting Supplier',
-    username: 'test_supriya3',
-    passwordHash: hashPassword('test_supriya3'),
-    referenceId: '7990101414',
-    assignedSalesRepId: 'rep-4',
-    assignedSalesRepName: 'Supriya M (Sales Executive)',
-    assignedSalesRepMobile: '7990101414',
-    assignedSalesRepWhatsApp: '917990101414',
-    isVerified: true,
-    status: 'active',
-    isTestAccount: true,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: 'test_supriya4',
-    fullName: 'Prakash Parmar',
-    shopName: 'Sunrise Electric Enterprise (Test 4)',
-    mobile: '9800040004',
-    email: 'test_supriya4@hocclient.in',
-    address: 'Shop 15, Halar Road',
-    area: 'Halar',
-    city: 'Valsad',
-    state: 'Gujarat',
-    pincode: '396001',
-    gstNumber: '24AABCS4004M1Z4',
-    businessType: 'B2B Electrical Distributor',
-    username: 'test_supriya4',
-    passwordHash: hashPassword('test_supriya4'),
-    referenceId: '7990101414',
-    assignedSalesRepId: 'rep-4',
-    assignedSalesRepName: 'Supriya M (Sales Executive)',
-    assignedSalesRepMobile: '7990101414',
-    assignedSalesRepWhatsApp: '917990101414',
-    isVerified: true,
-    status: 'active',
-    isTestAccount: true,
-    createdAt: new Date().toISOString()
-  }
-];
 
 export function generateOtp(length = 6): string {
   return Math.floor(100000 + Math.random() * 900000).toString().substring(0, length);
@@ -1329,12 +741,29 @@ export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
   // Defaults are seeded only after deleted IDs are filtered, so a deliberately
   // removed starter account cannot silently return on a later request or deploy.
   db.salesReps = filterDeletedRecords(Array.isArray(db.salesReps) ? db.salesReps : [], deletedSalesRepIds);
-  if (db.salesReps.length === 0) {
-    db.salesReps = filterDeletedRecords(defaultSalesReps, deletedSalesRepIds);
-  }
   db.members = filterDeletedRecords(Array.isArray(db.members) ? db.members : [], deletedMemberIds);
-  if (db.members.length === 0) {
-    db.members = filterDeletedRecords(defaultMembers, deletedMemberIds);
+  const configuredAdminUsername = String(process.env.INITIAL_ADMIN_USERNAME || '').trim();
+  const configuredAdminPassword = String(process.env.INITIAL_ADMIN_PASSWORD || '');
+  const hasConfiguredMainAdmin = db.members.some((member: any) => member.role === 'MAIN_ADMIN' || member.memberId === 'admin');
+  if (!hasConfiguredMainAdmin && !db.adminBootstrapCompleted && configuredAdminUsername && configuredAdminPassword.length >= 16) {
+    const adminEmail = String(process.env.INITIAL_ADMIN_EMAIL || '').trim().toLowerCase();
+    const adminMobile = normalizeMobileDigits(String(process.env.INITIAL_ADMIN_MOBILE || ''));
+    const passwordHash = hashPassword(configuredAdminPassword);
+    const createdAt = new Date().toISOString();
+    db.members.push({
+      id: 'member-admin-1',
+      memberId: configuredAdminUsername,
+      name: String(process.env.INITIAL_ADMIN_NAME || 'Administrator').trim(),
+      role: 'MAIN_ADMIN',
+      mobile: adminMobile,
+      email: adminEmail,
+      status: 'active',
+      passwordHash,
+      passwordVersion: 1,
+      createdAt
+    });
+    db.admin = { username: configuredAdminUsername, email: adminEmail, mobile: adminMobile, passwordHash, passwordVersion: 1 } as any;
+    db.adminBootstrapCompleted = true;
   }
   if (!db.orders) db.orders = [];
   db.orders.forEach((o: any) => {
@@ -1366,46 +795,8 @@ export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
     db.comprehensiveLogic = {
       modelCctRules: [],
       modelDriverRules: [],
-      wattageCctRules: [
-        {
-          id: 'w-cct-2w',
-          wattage: '2W',
-          allowedCcts: ['3K', '4K'],
-          notes: 'Low wattage miniature fixture - Single CCTs only',
-          isActive: true,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
-        },
-        {
-          id: 'w-cct-18w',
-          wattage: '18W',
-          allowedCcts: ['3K', '4K', '5K', '6K', '3 in 1', 'SMART TUNEABLE'],
-          notes: 'Standard 18W supports all CCT options',
-          isActive: true,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
-        }
-      ],
-      cctDriverRules: [
-        {
-          id: 'cct-drv-3in1',
-          cct: '3 in 1',
-          allowedDrivers: ['3 In 1 DRIVER'],
-          notes: '3 in 1 CCT strictly requires 3 In 1 Driver',
-          isActive: true,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
-        },
-        {
-          id: 'cct-drv-smart',
-          cct: 'SMART TUNEABLE',
-          allowedDrivers: ['SMART DRIVER'],
-          notes: 'Smart Tuneable CCT strictly requires Smart Driver',
-          isActive: true,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
-        }
-      ]
+      wattageCctRules: [],
+      cctDriverRules: []
     };
   }
 
@@ -1437,21 +828,15 @@ if (mainAdminMember) canonicalizeCredential(mainAdminMember);
   if (!db.admin) {
     if (mainAdminMember && mainAdminMember.passwordHash) {
       db.admin = {
-        email: mainAdminMember.email || 'lactoenterprise2016@gmail.com',
-        mobile: mainAdminMember.mobile || '6356771469',
+        email: mainAdminMember.email || '',
+        mobile: mainAdminMember.mobile || '',
         passwordHash: mainAdminMember.passwordHash,
         encryptedPassword: mainAdminMember.encryptedPassword,
         passwordVersion: mainAdminMember.passwordVersion || 1,
         passwordUpdatedAt: mainAdminMember.passwordUpdatedAt
       };
     } else {
-      db.admin = {
-        email: 'lactoenterprise2016@gmail.com',
-        passwordHash: hashPassword('admin123'),
-        encryptedPassword: encryptPasswordForReveal('admin123'),
-        passwordVersion: 1,
-        mobile: '6356771469'
-      };
+      db.admin = undefined;
     }
   } else {
     canonicalizeCredential(db.admin);
@@ -1529,17 +914,7 @@ if (mainAdminMember) canonicalizeCredential(mainAdminMember);
   
   (db.customers || []).forEach((c: any) => canonicalizeCredential(c));
 
-  // Seed default test customers if not explicitly deleted
-  if (!db._testAccountsExplicitlyDeleted) {
-    const deletedCustomerIds = new Set(db.deletedCustomerIds.map((id: string) => String(id)));
-    defaultTestCustomers.forEach(testCust => {
-      if (deletedCustomerIds.has(String(testCust.id))) return;
-      const exists = db.customers.some((c: any) => c.id === testCust.id || c.username === testCust.username);
-      if (!exists) {
-        db.customers.push({ ...testCust });
-      }
-    });
-  }
+
 
   // Orders start empty at 0
   if (!db.orders) db.orders = [];
@@ -1752,7 +1127,8 @@ export async function registerSession(
   identifier: string,
   ipAddress?: string,
   userAgent?: string,
-  deviceId?: string
+  deviceId?: string,
+  expiresAt?: number | null
 ): Promise<AuthSession> {
   const session: AuthSession = {
     token,
@@ -1762,7 +1138,7 @@ export async function registerSession(
     identifier,
     createdAt: Date.now(),
     lastSeenAt: Date.now(),
-    expiresAt: null,
+    expiresAt: expiresAt ?? null,
     ipAddress,
     userAgent,
     deviceId: deviceId || undefined
@@ -1969,6 +1345,60 @@ export function createCrmRouter(
   // write is allowed, otherwise defaults can replace the persisted snapshot.
 
   const router = Router();
+  const loadScopedSalesOrders = async (db: ExtendedDatabase, actor: any, selectedRepId?: string): Promise<any[]> => {
+    const role = String(actor?.role || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
+    if (['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(role)) return db.orders || [];
+
+    const isSalesHead = role === 'SALES_HEAD';
+    const reps = (db.salesReps || []).filter((rep: any) =>
+      isSalesHead
+        ? canAccessSalesRecord(db, actor, { userId: rep.id })
+        : String(rep.id).replace(/^member-/, '') === String(selectedRepId || actor?.userId || '').replace(/^member-/, '') ||
+          Boolean(actor?.identifier && [rep.id, rep.employeeId, rep.mobile].some(value => String(value || '') === String(actor.identifier)))
+    );
+    const ids = isSalesHead
+      ? salesScopeIds(db, actor)
+      : salesScopeIds(db, {
+          ...actor,
+          role: 'SALES_REPRESENTATIVE',
+          userId: selectedRepId || reps[0]?.id || actor?.userId
+        });
+    reps.forEach((rep: any) => {
+      ids.add(String(rep.id));
+      ids.add(`member-${String(rep.id).replace(/^member-/, '')}`);
+    });
+    const repMobiles = reps.map((rep: any) => {
+      const member = findMemberForSalesRep(db, rep);
+      return normalizeMobile(String(member?.mobile || rep.mobile || ''));
+    }).filter(Boolean);
+    const customers = (db.customers || []).filter((customer: any) => {
+      if (isSalesHead) return canAccessSalesRecord(db, actor, customer, ['assignedSalesRepId']);
+      return ids.has(String(customer.assignedSalesRepId || '')) ||
+        Boolean(repMobiles.length && repMobiles.includes(normalizeMobile(String(customer.referenceId || ''))));
+    });
+    const customerIds = customers.map((customer: any) => String(customer.id || '').trim()).filter(Boolean);
+    const sqlRows = await loadOrdersForSalesScope({
+      salesRepIds: Array.from(ids),
+      customerIds,
+      referenceMobiles: repMobiles
+    });
+    if (sqlRows) return sqlRows;
+
+    const customerIdSet = new Set(customerIds);
+    if (isSalesHead) {
+      return (db.orders || []).filter((order: any) =>
+        canAccessSalesRecord(db, actor, order, ['salesRepId']) ||
+        (customerIdSet.has(String(order.customerId || '')) &&
+          reps.some((rep: any) => String(order.salesRepId || '') === String(rep.id)))
+      );
+    }
+    return (db.orders || []).filter((order: any) =>
+      ids.has(String(order.salesRepId || '')) ||
+      Boolean(repMobiles.length && repMobiles.includes(normalizeMobile(String(order.referenceId || '')))) ||
+      customerIdSet.has(String(order.customerId || ''))
+    );
+  };
+
 
 
 function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title: string, description: string, actorName?: string, actorRole?: string, metadata?: Record<string, unknown>, timestamp = new Date().toISOString()) {
@@ -4278,7 +3708,7 @@ identifier, password } = req.body;
   });
 
   // Sales Head team overview. Restricted server-side to Sales Heads and Main Admins.
-  router.get('/sales-head/dashboard', (req: Request, res: Response) => {
+  router.get('/sales-head/dashboard', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const actor = (req as any).user;
     const actorRepId = String(actor?.userId || '').replace(/^member-/, '');
@@ -4292,7 +3722,9 @@ identifier, password } = req.body;
     }
 
     const customers = (db.customers || []).filter(c => canAccessSalesRecord(db, actor, c, ['assignedSalesRepId'])).map((customer: any) => publicCustomer(customer));
-    const reps = (db.salesReps || []).filter((rep: any) => canAccessSalesRecord(db, actor, { userId: rep.id })).map((rep: any) => {
+    const scopedRepRecords = (db.salesReps || []).filter((rep: any) => canAccessSalesRecord(db, actor, { userId: rep.id }));
+    const scopedOrderRows = isMainAdmin ? (db.orders || []) : await loadScopedSalesOrders(db, actor);
+    const reps = scopedRepRecords.map((rep: any) => {
       const member = findMemberForSalesRep(db, rep);
       const repId = String(rep.id);
       const repMobile = normalizeMobile(String(member?.mobile || rep.mobile || ''));
@@ -4306,7 +3738,7 @@ identifier, password } = req.body;
         (repMobile && normalizeMobile(String(item.referenceId || '')) === repMobile) ||
         customerIds.has(item.customerId)
       );
-      const orders = (db.orders || []).filter((item: any) =>
+      const orders = scopedOrderRows.filter((item: any) =>
         item.salesRepId === repId ||
         (repMobile && normalizeMobile(String(item.referenceId || '')) === repMobile) ||
         customerIds.has(item.customerId)
@@ -4342,7 +3774,7 @@ identifier, password } = req.body;
     });
 
     const scopedEnquiries = (db.enquiries || []).filter(e => canAccessSalesRecord(db, actor, e, ['salesRepId']));
-    const scopedOrders = (db.orders || []).filter(o => canAccessSalesRecord(db, actor, o, ['salesRepId']));
+    const scopedOrders = scopedOrderRows.filter(o => canAccessSalesRecord(db, actor, o, ['salesRepId']));
     return res.json({
       summary: {
         salesRepresentatives: reps.filter((rep: any) => rep.role === 'SALES_REPRESENTATIVE').length,
@@ -4363,7 +3795,7 @@ identifier, password } = req.body;
   });
 
   // Sales Rep Dashboard Data: View ONLY Assigned Customers, Inquiries, Orders
-  router.get('/rep/:id/dashboard', (req: Request, res: Response) => {
+  router.get('/rep/:id/dashboard', async (req: Request, res: Response) => {
     const authUser = (req as any).user;
     if (!authUser) {
       return res.status(401).json({ error: 'Authentication required. Please log in.' });
@@ -4402,9 +3834,15 @@ identifier, password } = req.body;
       assignedCustomers.some(c => c.id === e.customerId)
     );
 
-    // Filter ONLY assigned orders
-    const assignedOrders = (db.orders || []).filter(o =>
-      o.salesRepId === id || 
+    // Read only this representative's relational order scope after cutover.
+    const scopedOrderRows = await loadScopedSalesOrders(db, {
+      ...authUser,
+      role: 'SALES_REPRESENTATIVE',
+      userId: rep.id
+    }, rep.id);
+    const assignedOrders = scopedOrderRows.filter(o =>
+      o.salesRepId === id ||
+      o.salesRepId === rep.id ||
       (o.referenceId && normalizeMobile(o.referenceId) === normalizeMobile(rep.mobile)) ||
       assignedCustomers.some(c => c.id === o.customerId)
     );
@@ -4669,7 +4107,8 @@ identifier, password } = req.body;
 
     // Fallback to first active rep if no assigned rep found
     if (!assignedRep) {
-      assignedRep = db.salesReps.find(r => r.status === 'active') || defaultSalesReps[0];
+      assignedRep = db.salesReps.find(r => r.status === 'active');
+      if (!assignedRep) return res.status(409).json({ error: 'No active sales representative exists in the database.' });
     }
 
     const now = new Date();
@@ -5171,7 +4610,8 @@ identifier, password } = req.body;
     const readyQty = Math.min(totalQty, Math.max(0, Number(readyStockQty) || 0));
     const prodQty = typeof toManufactureQty === 'number' ? Math.max(0, toManufactureQty) : Math.max(0, totalQty - readyQty);
 
-    const assignedRep = (enquiry.salesRepId ? db.salesReps.find(r => r.id === enquiry.salesRepId) : null) || defaultSalesReps[0];
+    const assignedRep = (enquiry.salesRepId ? db.salesReps.find(r => r.id === enquiry.salesRepId) : null) || db.salesReps.find(r => r.status === 'active');
+    if (!assignedRep) return res.status(409).json({ error: 'No active sales representative exists in the database.' });
 
     const isPiRequired = Boolean(makePi ?? req.body.piRequired);
     const timelineVal = deliveryTimeline !== undefined ? Number(deliveryTimeline) : 4;
@@ -5459,7 +4899,8 @@ identifier, password } = req.body;
     const orderDueDate = new Date(now.getTime() + timelineVal * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
     // Resolve Sales Rep
-    const rep = (salesRepId ? db.salesReps.find(r => r.id === salesRepId || r.mobile === salesRepMobile) : null) || defaultSalesReps[0];
+    const rep = (salesRepId ? db.salesReps.find(r => r.id === salesRepId || r.mobile === salesRepMobile) : null) || db.salesReps.find(r => r.status === 'active');
+    if (!rep) return res.status(409).json({ error: 'No active sales representative exists in the database.' });
 
     const finalShopName = String(customerShopName || customerName || 'Direct Factory Order Client').trim();
     const finalCustName = String(customerName || customerShopName || 'Direct Client').trim();
@@ -6210,7 +5651,8 @@ identifier, password } = req.body;
     }
 
     if (!assignedRep) {
-      assignedRep = db.salesReps.find(r => r.status === 'active') || defaultSalesReps[0];
+      assignedRep = db.salesReps.find(r => r.status === 'active');
+      if (!assignedRep) return res.status(409).json({ error: 'No active sales representative exists in the database.' });
     }
 
     const now = new Date();
@@ -6470,7 +5912,8 @@ identifier, password } = req.body;
     const assignedRep = db.salesReps.find(r =>
       r.id === customer.assignedSalesRepId || 
       normalizeMobile(r.mobile) === normalizeMobile(customer.referenceId)
-    ) || defaultSalesReps[0];
+    ) || db.salesReps.find(r => r.status === 'active');
+    if (!assignedRep) return res.status(409).json({ error: 'No active sales representative exists in the database.' });
 
     if (assignedRep && assignedRep.status === 'inactive') {
       return res.status(403).json({ 
@@ -6883,12 +6326,14 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(401).json({ error: 'Authentication required. Please log in.' });
     }
 
+    const authRole = normalizeRole(authUser.role);
     const db = ensureCrmDataInitialized(getDatabase());
     const { salesRepId, customerId } = req.query;
 
     // Repair legacy cancellation approvals whose request copy remained PENDING after
     // the order itself became terminal. This keeps old records from reappearing in the queue.
     let repairedApprovalState = false;
+    if (!['CUSTOMER', 'SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(authRole)) {
     for (const order of db.orders || []) {
       const cancelled = String(order.orderStatus || '').toLowerCase() === 'cancelled' ||
         String(order.cancellationStatus || '').toUpperCase() === 'APPROVED';
@@ -6985,9 +6430,41 @@ const oldName = order.responsibleMemberName || 'unassigned';
       }
     }
     if (repairedApprovalState) saveDatabase(db);
+    }
 
-    let filtered = [...(db.orders || [])];
-    const authRole = normalizeRole(authUser.role);
+    let scopedOrders: any[] | null = null;
+    if (authRole === 'CUSTOMER' && !repairedApprovalState) {
+      scopedOrders = await loadOrdersForCustomer(String(authUser.userId || ''));
+    } else if (authRole === 'SALES_REPRESENTATIVE' && !repairedApprovalState) {
+      const rep = db.salesReps.find((r: any) =>
+        r.id === authUser.userId ||
+        (authUser.identifier && (r.id === authUser.identifier || r.employeeId === authUser.identifier || r.mobile === authUser.identifier))
+      );
+      const repMobile = rep ? normalizeMobile(rep.mobile) : '';
+      const repId = String(rep?.id || authUser.userId || '');
+      const repIds = salesScopeIds(db, authUser);
+      if (repId) repIds.add(repId);
+      const assignedCustomerIds = (db.customers || [])
+        .filter((customer: any) =>
+          customer.assignedSalesRepId === repId ||
+          Boolean(repMobile && normalizeMobile(String(customer.referenceId || '')) === repMobile)
+        )
+        .map((customer: any) => String(customer.id || '').trim())
+        .filter(Boolean);
+      scopedOrders = await loadOrdersForSalesScope({
+        salesRepIds: Array.from(repIds),
+        customerIds: assignedCustomerIds,
+        referenceMobiles: repMobile ? [repMobile] : []
+      });
+    } else if (authRole === 'SALES_HEAD' && !repairedApprovalState) {
+      scopedOrders = await loadOrdersForSalesScope({
+        salesRepIds: Array.from(salesScopeIds(db, authUser))
+      });
+    } else if (!repairedApprovalState) {
+      // Staff operations dashboards read the order domain directly after cutover.
+      scopedOrders = await loadOrdersFromRelational();
+    }
+    let filtered = [...(scopedOrders ?? (db.orders || []))];
     if (authRole === 'CUSTOMER') {
       // Archived orders remain visible in a customer's own history.
       filtered = filtered.filter(o => o.customerId === authUser.userId);
@@ -7078,6 +6555,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       });
     }
 
+    const canViewFinancialDetails = hasOrderHistoryTimelinePermission(db, authUser);
     const orderWindowMode = String(req.query.window || '').toLowerCase();
     if (orderWindowMode === 'monthly-summary') {
       const monthlyCounts = new Map<string, { month: string; count: number; billedAmount: number; completedCount: number }>();
@@ -7180,26 +6658,6 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.json({ selectedMonth, accountingOrderCounts });
     }
     if (orderWindowMode === 'initial' || orderWindowMode === 'older') {
-      const canViewFinancialDetails = hasOrderHistoryTimelinePermission(db, authUser);
-      const canUseGlobalSqlWindow = req.query.useIndexedWindow === '1' && req.query.pendingFirst !== '1' && !salesRepId && !customerId &&
-        !['CUSTOMER', 'SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(authRole);
-      if (canUseGlobalSqlWindow) {
-        await backfillOrderListColumns(db.orders || []);
-        const windowData = await loadOrderListWindow({
-          window: orderWindowMode as 'initial' | 'older',
-          limit: Number(req.query.limit) || 50,
-          cursor: typeof req.query.cursor === 'string' ? req.query.cursor : null
-        });
-        if (windowData) {
-          const scopedOrders = canViewFinancialDetails
-            ? windowData.orders
-            : windowData.orders.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
-                includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
-              }));
-          return res.json({ ...windowData, orders: scopedOrders });
-        }
-      }
-
       const statusCounts: Record<string, number> = {};
       const factoryOrderCounts = { total: filtered.length, running: 0, completed: 0, cancelled: 0, rejected: 0 };
       for (const order of filtered) {
@@ -7413,7 +6871,6 @@ const oldName = order.responsibleMemberName || 'unassigned';
       });
       return res.json(sanitized);
     }
-    const canViewFinancialDetails = hasOrderHistoryTimelinePermission(db, authUser);
     return res.json(canViewFinancialDetails
       ? filtered
       : filtered.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
@@ -7421,15 +6878,16 @@ const oldName = order.responsibleMemberName || 'unassigned';
         })));
   });
 
-  router.get('/orders/master-tracking', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.get('/orders/master-tracking', requireRoles('ACCOUNTING'), async (req: Request, res: Response) => {
     // F14: a signed-in customer must not view staff financial/audit queues.
     // Staff response shape and customer-owned /orders projections stay unchanged.
     if (String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER') {
       return res.status(403).json({ error: 'Staff operational data is not available to customer accounts.' });
     }
     const db = ensureCrmDataInitialized(getDatabase());
+    const orderRows = await loadOrdersFromRelational() ?? (db.orders || []);
 
-    const trackingList = (db.orders || []).map((o: any) => {
+    const trackingList = orderRows.map((o: any) => {
       // Calculate SLA Due-date status:
       // Day 1: Normal, Day 2: Priority, Day 3: Urgent, After 3 days: Delayed
       const placedTime = new Date(o.createdAt || o.date).getTime();
@@ -7492,7 +6950,6 @@ const oldName = order.responsibleMemberName || 'unassigned';
   // Static search must precede the /orders/:id route.
   router.get('/orders/universal-search', requireRoles('MAIN_ADMIN', 'ADMIN', 'SALES_HEAD', 'SALES_REPRESENTATIVE', 'ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'), async (req: Request, res: Response) => {
     try {
-      const db = ensureCrmDataInitialized(getDatabase());
       const actor = (req as any).user || {};
       const actorRole = String(actor.role || '').toUpperCase();
       const actorId = String(actor.userId || actor.id || '');
@@ -7507,24 +6964,20 @@ const oldName = order.responsibleMemberName || 'unassigned';
       // write APIs and the dedicated CRM dashboards continue to enforce their existing role and ownership scopes.
       const windowMode = String(req.query.window || '').toLowerCase();
       const isWindowRequest = (windowMode === 'initial' || windowMode === 'older') && !query && req.query.paginate !== '1';
-      if (isWindowRequest && req.query.useIndexedWindow === '1' && statusFilter === 'ALL' && repFilter === 'ALL') {
-        await backfillOrderListColumns(db.orders || []);
-        const sqlWindow = await loadOrderListWindow({
-          window: windowMode as 'initial' | 'older',
-          limit: Number(req.query.limit) || 50,
-          cursor: typeof req.query.cursor === 'string' ? req.query.cursor : null
-        });
-        if (sqlWindow) {
-          const canViewFinancialDetails = hasOrderHistoryTimelinePermission(db, actor);
-          const scopedOrders = canViewFinancialDetails
-            ? sqlWindow.orders
-            : sqlWindow.orders.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
-                includeInstructionHistory: ['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(actorRole)
-              }));
-          return res.json({ ...sqlWindow, orders: scopedOrders });
+      if (isWindowRequest && ['MAIN_ADMIN', 'ADMIN'].includes(actorRole) && statusFilter === 'ALL' && repFilter === 'ALL') {
+        if (!isOrderListBackfillReady()) {
+          void startOrderListColumnBackfill();
+        } else {
+          const sqlWindow = await loadOrderListWindow({
+            window: windowMode as 'initial' | 'older',
+            limit: Number(req.query.limit) || 50,
+            cursor: typeof req.query.cursor === 'string' ? req.query.cursor : null
+          });
+          if (sqlWindow) return res.json(sqlWindow);
         }
       }
-      let allOrders = db.orders || [];
+      const db = ensureCrmDataInitialized(getDatabase());
+      let allOrders = await loadOrdersFromRelational() ?? (db.orders || []);
 
       if (query) {
         allOrders = allOrders.filter((ord: any) => {
@@ -12397,17 +11850,20 @@ const oldName = order.responsibleMemberName || 'unassigned';
   // ==========================================
   // NOTIFICATIONS SYSTEM & 72-HOUR CLEANUP
   // ==========================================
-  router.get('/notifications', (req: Request, res: Response) => {
+  router.get('/notifications', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user;
     if (!user?.userId) return res.status(401).json({ error: 'Authentication required.' });
     const role = String(user.role || '').toUpperCase();
     const userId = String(user.userId);
+    let notificationRecords = db.notifications || [];
+    const scopedNotifications = await loadNotificationsForUser(userId, role);
+    if (scopedNotifications) notificationRecords = scopedNotifications;
 
     // 72-Hour Notification Cleanup: Automatically remove non-acknowledgment notifications older than 72 hours
     const CUTOFF_72H = Date.now() - (72 * 60 * 60 * 1000);
-    if (Array.isArray(db.notifications)) {
-      db.notifications = db.notifications.filter(n => {
+    if (Array.isArray(notificationRecords)) {
+      notificationRecords = notificationRecords.filter(n => {
         if (!n.createdAt) return true;
         const t = new Date(n.createdAt).getTime();
         if (isNaN(t)) return true;
@@ -12421,7 +11877,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       });
     }
 
-    let notifs = [...(db.notifications || [])];
+    let notifs = [...notificationRecords];
     notifs = notifs.filter(n => {
       const roleAllowed = !n.recipientRole || n.recipientRole === 'ALL' || String(n.recipientRole).toUpperCase() === role;
       const userAllowed = !n.recipientId || String(n.recipientId) === userId;
@@ -12857,10 +12313,11 @@ const oldName = order.responsibleMemberName || 'unassigned';
         || (db.salesReps || []).find((rep: any) => rep.id === reportingHeadId && (rep.role === 'SALES_HEAD' || findMemberForSalesRep(db, rep)?.role === 'SALES_HEAD'))
       : null;
     const password = String(body.password || '').trim();
+    if (isNew && password.length < 8) return res.status(400).json({ error: 'Set a customer password with at least 8 characters.' });
     const saved: any = customer || {
       id: String(body.customId || '').trim().toUpperCase() || `CUST-${cleanMobile.slice(-4)}-${Math.floor(10 + Math.random() * 90)}`,
       username: cleanMobile,
-      passwordHash: hashPassword(password || cleanMobile),
+      passwordHash: password ? hashPassword(password) : '',
       isVerified: true,
       status: 'active',
       createdAt: new Date().toISOString()
@@ -12878,7 +12335,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     saved.address = address;
     saved.area = String(body.area ?? customer?.area ?? '').trim();
     saved.city = city;
-    saved.state = String(body.state ?? customer?.state ?? 'Gujarat').trim();
+    saved.state = String(body.state ?? customer?.state ?? '').trim();
     saved.pincode = String(body.pincode ?? customer?.pincode ?? '').trim();
     saved.gstNumber = String(body.gstNumber ?? customer?.gstNumber ?? '').trim().toUpperCase();
     saved.businessType = businessType;
@@ -12997,15 +12454,14 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
 
     // Find assigned sales rep
-    let assignedRep = db.salesReps.find(r => r.id === salesRepId);
-    if (!assignedRep) {
-      assignedRep = db.salesReps.find(r => r.status === 'active') || db.salesReps[0];
-    }
+    const assignedRep = db.salesReps.find(r => r.id === salesRepId && r.status === 'active');
+    if (!assignedRep) return res.status(400).json({ error: 'Select an active Sales Representative before creating a customer account.' });
 
     const assignedId = customId && String(customId).trim() 
       ? String(customId).trim().toUpperCase() 
       : `CUST-${cleanMobile.slice(-4)}-${Math.floor(10 + Math.random() * 90)}`;
-    const finalPassword = password && String(password).trim() ? String(password).trim() : cleanMobile;
+    const finalPassword = String(password || '').trim();
+    if (finalPassword.length < 8) return res.status(400).json({ error: 'Set a customer password with at least 8 characters.' });
     const cleanUsername = cleanMobile; // Customer can log in with their 10-digit mobile or assigned ID!
 
     const newCustomer: Customer = {
@@ -13018,19 +12474,19 @@ const oldName = order.responsibleMemberName || 'unassigned';
       email: email ? String(email).trim().toLowerCase() : '',
       address: address ? String(address).trim() : '',
       area: area ? String(area).trim() : '',
-      city: city ? String(city).trim() : (assignedRep?.city || 'Surat'),
-      state: state ? String(state).trim() : 'Gujarat',
+      city: city ? String(city).trim() : (assignedRep.city || ''),
+      state: state ? String(state).trim() : '',
       pincode: pincode ? String(pincode).trim() : '',
       gstNumber: gstNumber ? String(gstNumber).trim().toUpperCase() : '',
-      businessType: businessType ? String(businessType).trim() : 'B2B Retailer / Dealer',
+      businessType: String(businessType || '').trim(),
       username: cleanUsername,
       passwordHash: hashPassword(finalPassword),
-      referenceId: assignedRep ? assignedRep.mobile : '9978771770',
-      assignedSalesRepId: assignedRep ? assignedRep.id : 'rep-1',
-      assignedSalesRepName: assignedRep ? assignedRep.name : 'Paresh V (Head of Sales)',
-      assignedSalesRepMobile: assignedRep ? assignedRep.mobile : '9978771770',
-      assignedSalesRepWhatsApp: assignedRep ? (assignedRep.whatsappNumber.startsWith('91') ? assignedRep.whatsappNumber : `91${assignedRep.whatsappNumber}`) : '919978771770',
-      isVerified: true, // Created directly by Sales Rep / Admin!
+      referenceId: assignedRep.mobile,
+      assignedSalesRepId: assignedRep.id,
+      assignedSalesRepName: assignedRep.name,
+      assignedSalesRepMobile: assignedRep.mobile,
+      assignedSalesRepWhatsApp: String(assignedRep.whatsappNumber || assignedRep.mobile),
+      isVerified: true,
       status: 'active',
       photoUrl: req.body.photoUrl ? String(req.body.photoUrl).trim() : undefined,
       shopLogoUrl: req.body.shopLogoUrl ? String(req.body.shopLogoUrl).trim() : (req.body.photoUrl ? String(req.body.photoUrl).trim() : undefined),
@@ -13577,21 +13033,24 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const db = ensureCrmDataInitialized(getDatabase());
     const { identifier } = req.body;
 
-    const registeredMobile = db.settings?.adminMobile || db.admin?.mobile || '6356771469';
+    const adminMember = (db.members || []).find((member: any) =>
+      member.role === 'MAIN_ADMIN' || String(member.memberId || '').toLowerCase() === 'admin'
+    );
+    const registeredMobile = String(db.settings?.adminMobile || db.admin?.mobile || adminMember?.mobile || '').trim();
     const cleanMobile = registeredMobile.replace(/[^0-9]/g, '');
-    const cleanEmail = db.admin?.email || 'lactoenterprise2016@gmail.com';
+    const cleanEmail = String(db.admin?.email || adminMember?.email || '').trim().toLowerCase();
+    if (!db.admin || !cleanMobile || !cleanEmail || !identifier) {
+      return res.status(409).json({ error: 'Administrator recovery details are not available in the database.' });
+    }
 
-    // Verify identifier matches either admin email or registered mobile
-    if (identifier) {
-      const inputStr = String(identifier).trim().toLowerCase();
-      const inputDigits = inputStr.replace(/[^0-9]/g, '').slice(-10);
-      const isMatch = 
-        inputStr === cleanEmail.toLowerCase() || 
-        inputStr === 'lactoenterprise2016@gmail.com' ||
-        (inputDigits.length === 10 && (cleanMobile.includes(inputDigits) || inputDigits === '6356771469'));
-      if (!isMatch) {
-        return res.status(404).json({ error: 'Identifier does not match registered Administrator credentials.' });
-      }
+    // Verify identifier matches the administrator record in the database.
+    const inputStr = String(identifier).trim().toLowerCase();
+    const inputDigits = inputStr.replace(/[^0-9]/g, '').slice(-10);
+    const isMatch =
+      inputStr === cleanEmail ||
+      (inputDigits.length === 10 && cleanMobile.endsWith(inputDigits));
+    if (!isMatch) {
+      return res.status(404).json({ error: 'Identifier does not match the registered administrator account.' });
     }
 
     const otpCode = generateOtp(6);
@@ -13638,7 +13097,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const db = ensureCrmDataInitialized(getDatabase());
     const { otp, newPassword } = req.body;
 
-    if (!db.admin.resetOtp || !db.admin.resetOtp.code) {
+    if (!db.admin?.resetOtp || !db.admin.resetOtp.code) {
       return res.status(400).json({ error: 'No active OTP verification session found. Please request an OTP first.' });
     }
 
@@ -15197,7 +14656,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const shopName = String(details.shopName || '').trim();
     const mobileNumber = String(details.mobileNumber || '').trim();
     const phoneDigits = normalizeCrmDigits(mobileNumber);
-    const userId = String(user.userId || user.id || 'rep-1');
+    const userId = String(user.userId || user.id || '');
     const matching = contacts.find((row: any) => {
       if (!canAccessSalesRecord(db, user, row, ['userId'])) return false;
       const samePhone = phoneDigits && normalizeCrmDigits(row.mobileNumber) === phoneDigits && normalizeCrmName(row.shopName) === normalizeCrmName(shopName);
@@ -15241,20 +14700,38 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return contact;
   };
 
-  router.get('/crm/contacts', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.get('/crm/contacts', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const actor = (req as any).user || {};
-    const contacts = (db.crmContacts || []).filter((row: any) => canAccessSalesRecord(db, actor, row, ['userId']));
+    const role = String(actor.role || '').toUpperCase();
+    let rows = db.crmContacts || [];
+    if (role === 'SALES_REPRESENTATIVE' || role === 'SALES_HEAD') {
+      const scopedRows = await loadScopedCrmRecords('crmContacts', Array.from(salesScopeIds(db, actor)));
+      if (scopedRows) rows = scopedRows;
+    }
+    const contacts = rows.filter((row: any) => canAccessSalesRecord(db, actor, row, ['userId', 'assignedSalesRepId']));
     return res.json({ contacts: contacts.map((row: any) => publicCustomer(row)) });
   });
 
-  router.get('/crm/customer-360', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD'), (req: Request, res: Response) => {
+  router.get('/crm/customer-360', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
-    const actor = (req as any).user;
-    const customers = db.customers.filter(c => canAccessSalesRecord(db, actor, c, ['assignedSalesRepId']));
+    const actor = (req as any).user || {};
+    const ownerIds = Array.from(salesScopeIds(db, actor));
+    const [scopedCalls, scopedVisits, scopedOpportunities, scopedFollowUps] = await Promise.all([
+      loadScopedCrmRecords('crmCalls', ownerIds),
+      loadScopedCrmRecords('crmVisits', ownerIds),
+      loadScopedCrmRecords('crmOpportunities', ownerIds),
+      loadScopedCrmRecords('crmFollowUps', ownerIds)
+    ]);
+    const crmCalls = scopedCalls ?? db.crmCalls ?? [];
+    const crmVisits = scopedVisits ?? db.crmVisits ?? [];
+    const crmOpportunities = scopedOpportunities ?? db.crmOpportunities ?? [];
+    const crmFollowUps = scopedFollowUps ?? db.crmFollowUps ?? [];
+    const customers = (db.customers || []).filter(c => canAccessSalesRecord(db, actor, c, ['assignedSalesRepId']));
+    const scopedOrders = await loadScopedSalesOrders(db, actor);
     return res.json({ customers: customers.map(c => {
       const owned = (rows: any[], keys: string[]) => rows.filter(r => r.customerId === c.id && canAccessSalesRecord(db, actor, r, keys));
-      return { customer: publicCustomer(c), orders: owned(db.orders || [], ['salesRepId']), enquiries: owned(db.enquiries || [], ['salesRepId']), calls: owned(db.crmCalls || [], ['userId']), visits: owned(db.crmVisits || [], ['userId']), opportunities: owned(db.crmOpportunities || [], ['userId']), followups: owned(db.crmFollowUps || [], ['userId']) };
+      return { customer: publicCustomer(c), orders: owned(scopedOrders, ['salesRepId']), enquiries: owned(db.enquiries || [], ['salesRepId']), calls: owned(crmCalls, ['userId']), visits: owned(crmVisits, ['userId']), opportunities: owned(crmOpportunities, ['userId']), followups: owned(crmFollowUps, ['userId']) };
     }) });
   });
 
@@ -15272,11 +14749,15 @@ const oldName = order.responsibleMemberName || 'unassigned';
   });
 
   // Calling Register
-  router.get('/crm/calls', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.get('/crm/calls', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
-    const calls = db.crmCalls || [];
+    let calls = db.crmCalls || [];
+    if (role === 'SALES_REPRESENTATIVE' || role === 'SALES_HEAD') {
+      const scopedCalls = await loadScopedCrmRecords('crmCalls', Array.from(salesScopeIds(db, user)));
+      if (scopedCalls) calls = scopedCalls;
+    }
     const findLinkedContact = (call: any) => {
       const id = String(call.customerId || '');
       const shopKey = String(call.shopName || '').trim().toLowerCase();
@@ -15355,7 +14836,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       outcome: outcome || 'Connected',
       notes: notes || '',
       productInterest: productInterest || '',
-      userId: user.userId || user.id || 'rep-1',
+      userId: String(user.userId || user.id || ''),
       userName: user.name || user.identifier || 'Sales Rep',
       userRole: user.role || 'SALES_REPRESENTATIVE',
       timestamp: new Date().toISOString(),
@@ -15407,11 +14888,15 @@ const oldName = order.responsibleMemberName || 'unassigned';
   });
 
   // Shop Visit Register
-  router.get('/crm/visits', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.get('/crm/visits', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
-    const visits = db.crmVisits || [];
+    let visits = db.crmVisits || [];
+    if (role === 'SALES_REPRESENTATIVE' || role === 'SALES_HEAD') {
+      const scopedVisits = await loadScopedCrmRecords('crmVisits', Array.from(salesScopeIds(db, user)));
+      if (scopedVisits) visits = scopedVisits;
+    }
     return res.json({ visits: visits.filter((v: any) => canAccessSalesRecord(db, user, v)) });
   });
 
@@ -15447,7 +14932,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       productInterest: productInterest || '',
       followUpDate: followUpDate || '',
       gpsLocation: gpsLocation || null,
-      userId: user.userId || user.id || 'rep-1',
+      userId: String(user.userId || user.id || ''),
       userName: user.name || user.identifier || 'Sales Rep',
       userRole: user.role || 'SALES_REPRESENTATIVE',
       timestamp: new Date().toISOString()
@@ -15499,11 +14984,15 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
 
   // Prospect Management
-  router.get('/crm/prospects', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.get('/crm/prospects', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
     let prospects = db.crmProspects || [];
+    if (role === 'SALES_REPRESENTATIVE' || role === 'SALES_HEAD') {
+      const scopedRows = await loadScopedCrmRecords('crmProspects', Array.from(salesScopeIds(db, user)));
+      if (scopedRows) prospects = scopedRows;
+    }
     prospects = prospects.filter((p: any) => canAccessSalesRecord(db, user, p));
     return res.json({ prospects });
   });
@@ -15521,12 +15010,12 @@ const oldName = order.responsibleMemberName || 'unassigned';
       shopName,
       mobile,
       area: area || '',
-      city: city || 'Surat',
-      businessType: businessType || 'Retailer',
+      city: city || '',
+      businessType: businessType || '',
       notes: notes || '',
       priority: priority || 'Warm',
       stage: 'Prospect',
-      userId: user.userId || user.id || 'rep-1',
+      userId: String(user.userId || user.id || ''),
       userName: user.name || user.identifier || 'Sales Rep',
       createdAt: new Date().toISOString()
     };
@@ -15550,22 +15039,22 @@ const oldName = order.responsibleMemberName || 'unassigned';
       fullName: prospect.fullName || prospect.shopName,
       shopName: prospect.shopName,
       mobile: prospect.mobile,
-      email: `${prospect.mobile}@hocclient.in`,
-      address: prospect.area || 'Surat',
+      email: '',
+      address: '',
       area: prospect.area,
-      city: prospect.city || 'Surat',
-      state: 'Gujarat',
-      pincode: '395002',
-      businessType: prospect.businessType || 'Retailer',
-      username: `cust_${prospect.mobile}`,
-      passwordHash: hashPassword(prospect.mobile || '123456'),
+      city: prospect.city || '',
+      state: '',
+      pincode: '',
+      businessType: prospect.businessType || '',
+      username: normalizeMobile(prospect.mobile),
+      passwordHash: '',
       referenceId: prospect.userId,
       assignedSalesRepId: prospect.userId,
       assignedSalesRepName: prospect.userName,
       assignedSalesRepMobile: '',
       assignedSalesRepWhatsApp: '',
-      isVerified: true,
-      status: 'active',
+      isVerified: false,
+      status: 'pending',
       createdAt: new Date().toISOString()
     };
     db.customers.push(newCustomer);
@@ -15576,11 +15065,15 @@ const oldName = order.responsibleMemberName || 'unassigned';
   });
 
   // Opportunity Pipeline
-  router.get('/crm/opportunities', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.get('/crm/opportunities', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
     let opps = db.crmOpportunities || [];
+    if (role === 'SALES_REPRESENTATIVE' || role === 'SALES_HEAD') {
+      const scopedRows = await loadScopedCrmRecords('crmOpportunities', Array.from(salesScopeIds(db, user)));
+      if (scopedRows) opps = scopedRows;
+    }
     opps = opps.filter((o: any) => canAccessSalesRecord(db, user, o));
     return res.json({ opportunities: opps });
   });
@@ -15600,7 +15093,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       priority: priority || 'Warm',
       estimatedValue: Number(estimatedValue) || 0,
       lostReason: lostReason || '',
-      userId: user.userId || user.id || 'rep-1',
+      userId: String(user.userId || user.id || ''),
       userName: user.name || user.identifier || 'Sales Rep',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
@@ -15629,11 +15122,15 @@ const oldName = order.responsibleMemberName || 'unassigned';
   });
 
   // Follow-up Center
-  router.get('/crm/followups', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.get('/crm/followups', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
     let followups = db.crmFollowUps || [];
+    if (role === 'SALES_REPRESENTATIVE' || role === 'SALES_HEAD') {
+      const scopedRows = await loadScopedCrmRecords('crmFollowUps', Array.from(salesScopeIds(db, user)));
+      if (scopedRows) followups = scopedRows;
+    }
     followups = followups.filter((f: any) => canAccessSalesRecord(db, user, f));
     return res.json({ followups });
   });
@@ -15655,7 +15152,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       dueDate,
       status: 'Pending',
       type: type || 'call',
-      userId: user.userId || user.id || 'rep-1',
+      userId: String(user.userId || user.id || ''),
       userName: user.name || user.identifier || 'Sales Rep',
       createdAt: new Date().toISOString()
     };
@@ -15703,13 +15200,16 @@ const oldName = order.responsibleMemberName || 'unassigned';
   });
 
   // Inactive Customer Recovery
-  router.get('/crm/inactive-customers', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.get('/crm/inactive-customers', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const days = parseInt(String(req.query.days || '60'), 10) || 60;
     const cutoffTime = Date.now() - (days * 24 * 60 * 60 * 1000);
     const actor = (req as any).user;
     const customers = (db.customers || []).filter(c => canAccessSalesRecord(db, actor, c, ['assignedSalesRepId']));
-    const orders = db.orders || [];
+    const role = String(actor?.role || '').toUpperCase();
+    const orders = ['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(role)
+      ? await loadScopedSalesOrders(db, actor)
+      : (db.orders || []);
 
     const inactive = customers.filter((cust: any) => {
       const custOrders = orders.filter((o: any) => o.customerId === cust.id);
@@ -15725,7 +15225,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
   });
 
   // Month options are derived from dates in the same records shown by each month filter.
-  router.get('/crm/month-options', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.get('/crm/month-options', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const scope = String(req.query.scope || 'crm');
@@ -15734,6 +15234,23 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const repScope = requestedRepId === 'all' ? null : salesScopeIds(db, { userId: requestedRepId, role: 'SALES_REPRESENTATIVE' });
     const inRequestedScope = (row: any, keys: string[]) => canAccessSalesRecord(db, user, row, keys)
       && (!repScope || keys.some(key => repScope.has(String(row?.[key] || ''))));
+    const actorScopeIds = Array.from(salesScopeIds(db, user));
+    const targetScopeIds = repScope
+      ? actorScopeIds.filter(id => repScope.has(id))
+      : actorScopeIds;
+    const [scopedCalls, scopedVisits, scopedFollowUps, scopedOpportunities] = await Promise.all([
+      loadScopedCrmRecords('crmCalls', targetScopeIds),
+      loadScopedCrmRecords('crmVisits', targetScopeIds),
+      loadScopedCrmRecords('crmFollowUps', targetScopeIds),
+      loadScopedCrmRecords('crmOpportunities', targetScopeIds)
+    ]);
+    const callRows = scopedCalls ?? db.crmCalls ?? [];
+    const visitRows = scopedVisits ?? db.crmVisits ?? [];
+    const followUpRows = scopedFollowUps ?? db.crmFollowUps ?? [];
+    const opportunityRows = scopedOpportunities ?? db.crmOpportunities ?? [];
+    const orderRows = ['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(String(user.role || '').toUpperCase())
+      ? await loadScopedSalesOrders(db, user, requestedRepId === 'all' ? undefined : requestedRepId)
+      : (db.orders || []);
     const monthKeys = new Set<string>();
     const addRows = (rows: any[], keys: string[], dateFields: string[]) => {
       for (const row of rows || []) {
@@ -15750,15 +15267,15 @@ const oldName = order.responsibleMemberName || 'unassigned';
       }
     };
     const dashboardScope = scope === 'sales-dashboard';
-    addRows(db.crmCalls || [], ['userId'], ['timestamp', 'createdAt', 'date']);
-    addRows(db.crmVisits || [], ['userId'], ['timestamp', 'createdAt', 'date']);
+    addRows(callRows, ['userId'], ['timestamp', 'createdAt', 'date']);
+    addRows(visitRows, ['userId'], ['timestamp', 'createdAt', 'date']);
     if (!dashboardScope) {
-      addRows(db.crmFollowUps || [], ['userId', 'assignedSalesRepId'], ['timestamp', 'createdAt', 'dueDate']);
-      addRows(db.crmOpportunities || [], ['userId'], ['createdAt', 'timestamp', 'date']);
+      addRows(followUpRows, ['userId', 'assignedSalesRepId'], ['timestamp', 'createdAt', 'dueDate']);
+      addRows(opportunityRows, ['userId'], ['createdAt', 'timestamp', 'date']);
       addRows(db.customers || [], ['assignedSalesRepId', 'salesRepId'], ['createdAt', 'dateCreated']);
     }
     addRows(db.enquiries || [], ['salesRepId', 'assignedSalesRepId'], ['createdAt', 'date', 'timestamp']);
-    addRows(db.orders || [], ['salesRepId', 'assignedSalesRepId'], ['completedAt', 'completionDate', 'dispatchedAt', 'updatedAt', 'date', 'createdAt', 'orderDate']);
+    addRows(orderRows || [], ['salesRepId', 'assignedSalesRepId'], ['completedAt', 'completionDate', 'dispatchedAt', 'updatedAt', 'date', 'createdAt', 'orderDate']);
     if (!dashboardScope) {
       const permittedRepIds = new Set((db.salesReps || [])
         .filter((rep: any) => canAccessSalesRecord(db, user, { userId: rep.id }) && (!repScope || repScope.has(String(rep.id))))
@@ -15773,7 +15290,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
   });
 
   // Analytics & Targets
-  router.get('/crm/analytics', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.get('/crm/analytics', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
@@ -15783,7 +15300,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const calls = (db.crmCalls || []).filter((c: any) => canAccessSalesRecord(db, user, c, ['userId']) && (targetUserId === 'all' || c.userId === targetUserId));
     const visits = (db.crmVisits || []).filter((v: any) => canAccessSalesRecord(db, user, v, ['userId']) && (targetUserId === 'all' || v.userId === targetUserId));
     const opps = (db.crmOpportunities || []).filter((o: any) => canAccessSalesRecord(db, user, o, ['userId']) && (targetUserId === 'all' || o.userId === targetUserId));
-    const orders = (db.orders || []).filter((o: any) => canAccessSalesRecord(db, user, o, ['salesRepId']) && (targetUserId === 'all' || o.salesRepId === targetUserId));
+    const orderSource = ['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(role) ? await loadScopedSalesOrders(db, user) : (db.orders || []);
+    const orders = orderSource.filter((o: any) => canAccessSalesRecord(db, user, o, ['salesRepId']) && (targetUserId === 'all' || o.salesRepId === targetUserId));
 
     const month = String(req.query.month || indianDateKey().slice(0, 7));
     if (!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(month)) return res.status(400).json({ error: 'Use YYYY-MM for analytics month.' });
@@ -15869,7 +15387,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
   const isReportOrderComplete = (order: any) => ['completed', 'dispatched'].includes(String(order?.orderStatus || order?.status || order?.factoryStage || '').toLowerCase());
 
   // Month-scoped report payload shared by the overview, PDF and workbook exports.
-  router.get(['/reports/data', '/crm/reports/data'], requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.get(['/reports/data', '/crm/reports/data'], requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
@@ -15890,7 +15408,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const followupSequence = new Map<string, number>();
     const followups = allFollowups.map((x: any) => { const key=visitPartyKey(x), reportSequence=(followupSequence.get(key)||0)+1; followupSequence.set(key,reportSequence); return { ...x, reportSequence }; }).filter((x: any) => inMonth(x, ['timestamp', 'createdAt', 'dueDate']));
     const inquiries = (db.enquiries || []).filter((x: any) => inScope(x, ['salesRepId', 'assignedSalesRepId']) && inMonth(x, ['createdAt', 'date', 'timestamp']));
-    const orders = (db.orders || []).filter((x: any) => inScope(x, ['salesRepId', 'assignedSalesRepId']));
+    const orderSource = ['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(role) ? await loadScopedSalesOrders(db, user) : (db.orders || []);
+    const orders = orderSource.filter((x: any) => inScope(x, ['salesRepId', 'assignedSalesRepId']));
     const completedOrders = orders.filter((x: any) => isReportOrderComplete(x) && inMonth(x, ['completedAt', 'completionDate', 'dispatchedAt', 'updatedAt', 'date']));
     const pendingInquiries = (db.enquiries || []).filter((x: any) => inScope(x, ['salesRepId', 'assignedSalesRepId']) && !['converted', 'closed', 'rejected', 'completed'].includes(String(x.status || x.stage || '').toLowerCase()));
     const pendingOrders = orders.filter((x: any) => !isReportOrderComplete(x) && !['cancelled', 'rejected'].includes(String(x.orderStatus || x.status || '').toLowerCase()));

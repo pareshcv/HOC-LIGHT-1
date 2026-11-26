@@ -50,7 +50,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpenProduct
       source: currentUser ? 'Customer Card Inquiry' : 'Sales Rep Card Inquiry'
     });
 
-    let targetPhone = settings.whatsappNumber ? settings.whatsappNumber.replace(/[^0-9]/g, '') : '917990101414';
+    let targetPhone = settings.whatsappNumber ? settings.whatsappNumber.replace(/[^0-9]/g, '') : '';
     let greetingHeader = 'Hello Lacto Enterprise & HOC Lighting,';
 
     if (currentUser) {

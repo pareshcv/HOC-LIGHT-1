@@ -62,17 +62,9 @@ Baseline: `583d553475cc779cf9cc72d0f907429288316e4e`; static file sizes and expo
 
 **Named exports:** None extracted.
 
-## `scripts/cleanDatabase.ts` (142 lines)
+## Removed legacy scripts
 
-**Named functions (1):** `performDatabaseCleanup` L4
-
-**Named exports:** None extracted.
-
-## `scripts/enhance_crm_server.cjs` (261 lines)
-
-**Named functions (6):** `registerSession` L37; `authenticateToken` L56; `requireRoles` L121; `user` L123; `ensureCrmDataInitialized` L155; `migratePass` L172
-
-**Named exports:** `AuthSession` L26; `activeSessions` L35
+The destructive test-account cleanup script and legacy CRM enhancement script were removed because they included fabricated customer/account data and fallback passwords. They were not referenced by package scripts.
 
 ## `scripts/generate-icons.js` (62 lines)
 
@@ -114,4 +106,4 @@ Baseline: `583d553475cc779cf9cc72d0f907429288316e4e`; static file sizes and expo
 
 ## Safeguard
 
-All seed data, initial settings, test assertions, and generation scripts are covered as source files, not exercised during this static audit. Never execute destructive `scripts/cleanDatabase.ts` against production without explicit approval and backup.
+All seed data, initial settings, test assertions, and generation scripts are covered as source files, not exercised during this static audit. The old destructive test-account cleanup and CRM enhancement scripts have been removed from the application source.

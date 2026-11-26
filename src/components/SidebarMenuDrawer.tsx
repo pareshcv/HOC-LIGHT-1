@@ -159,7 +159,7 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-500 truncate">
-                      {adminUser?.email || 'lactoenterprise2016@gmail.com'}
+                      {adminUser?.email || ''}
                     </p>
                   </div>
                 </div>
@@ -481,13 +481,13 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
             <div className="flex items-start gap-2">
               <MapPin className="w-3.5 h-3.5 shrink-0 mt-0.5" />
               <span className="text-[11px] leading-relaxed">
-                69, Hirachand Industrial, Udhana Magdalla Road, Surat - 395002
+                {settings.address}
               </span>
             </div>
             <div className="flex items-center gap-2">
               <Phone className="w-3.5 h-3.5 shrink-0" />
-              <a href={`tel:${settings.phone || '+916356771469'}`} className="text-[11px] font-mono">
-                {settings.phone || '+91 63567 71469'}
+              <a href={settings.phone ? `tel:${settings.phone.replace(/[^0-9+]/g, '')}` : undefined} className="text-[11px] font-mono">
+                {settings.phone}
               </a>
             </div>
             <div className="flex items-center gap-2">

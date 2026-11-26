@@ -48,7 +48,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
     address: '',
     city: currentRep?.city || '',
     area: '',
-    state: 'Gujarat',
+    state: '',
     pincode: '',
     gstNumber: '',
     businessType: '',
@@ -113,7 +113,8 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
         throw new Error(data.error || 'Failed to create customer account');
       }
 
-      const plainPassword = data.plainPassword || data.credentials?.password || formData.password || cleanMobile;
+      const plainPassword = data.plainPassword || data.credentials?.password || formData.password;
+      if (!plainPassword) throw new Error('The server did not return the explicitly assigned customer password.');
       const origin = window.location.origin;
       const waText = encodeURIComponent(
         `*Lacto Enterprise & HOC Lighting - Official B2B Trade Portal*\n` +
@@ -286,7 +287,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                       address: '',
                       city: currentRep?.city || '',
                       area: '',
-                      state: 'Gujarat',
+                      state: '',
                       pincode: '',
                       gstNumber: '',
                       businessType: '',
@@ -502,15 +503,17 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                 </div>
               </div>
 
-              {/* 5. Custom Password (Optional) */}
+              {/* 5. Customer Password */}
               <div>
                 <label className="font-semibold text-slate-700 block mb-1">
-                  Customer Password (Optional - default is customer's 10-digit mobile number)
+                  Customer Password *
                 </label>
                 <div className="relative">
                   <Key className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
                   <input
-                    type="text"
+                    type="password"
+                    required
+                    minLength={8}
                    
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}

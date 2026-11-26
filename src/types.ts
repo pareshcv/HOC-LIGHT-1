@@ -758,7 +758,7 @@ export interface Customer {
   assignedSalesRepMobile: string;
   assignedSalesRepWhatsApp: string;
   isVerified: boolean;
-  status: 'active' | 'inactive';
+  status: 'active' | 'inactive' | 'pending';
   deliveryAddresses?: CustomerDeliveryAddress[];
   photoUrl?: string;
   shopLogoUrl?: string;

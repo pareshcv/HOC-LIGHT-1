@@ -40,7 +40,7 @@ interface CatalogueContextType {
   deleteEnquiry: (id: string) => Promise<boolean>;
   
   // Admin Auth
-  loginAdmin: (password: string, email?: string) => Promise<boolean>;
+  loginAdmin: (password: string, email: string) => Promise<boolean>;
   logoutAdmin: () => Promise<void>;
   updateAdminPassword: (currentPassword: string, newPassword: string, email?: string) => Promise<boolean>;
   requestResetOtp: (email?: string) => Promise<{ success: boolean; maskedMobile?: string; whatsappUrl?: string; otpCode?: string; error?: string }>;
@@ -71,61 +71,10 @@ interface CatalogueContextType {
 const CatalogueContext = createContext<CatalogueContextType | undefined>(undefined);
 
 export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [products, setProducts] = useState<Product[]>(() => {
-    try {
-      const CONFIG_VERSION_KEY = 'hoc_configurations_cleared_v8';
-      if (!safeLocalStorage.getItem(CONFIG_VERSION_KEY)) {
-        safeLocalStorage.setItem(CONFIG_VERSION_KEY, 'true');
-        safeLocalStorage.removeItem('hoc_products');
-        return initialProducts.map(p => ({
-          ...p,
-          showShapeOption: true,
-          shape: '',
-          bodyColor: '',
-          reflectorColor: '',
-          wattage: '',
-          cct: '',
-          driverOption: '',
-          availableShapes: [],
-          availableBodyColors: [],
-          availableReflectorColors: [],
-          availableWattages: [],
-          availableCcts: [],
-          availableDrivers: [],
-          variants: Array.isArray(p.variants) ? p.variants.map(v => ({ ...v, watt: '' })) : []
-        }));
-      }
-
-      const saved = safeLocalStorage.getItem('hoc_products');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed.map((p: Product) => ({
-            ...p,
-            showShapeOption: p.showShapeOption !== undefined ? p.showShapeOption : true,
-            shape: p.shape || '',
-            availableShapes: Array.isArray(p.availableShapes) ? p.availableShapes : []
-          }));
-        }
-      }
-    } catch (e) {
-      console.warn('CatalogueContext products state init fallback:', e);
-    }
-    return initialProducts;
-  });
-
-  const [categories, setCategories] = useState<Category[]>(() => {
-    try {
-      const saved = safeLocalStorage.getItem('hoc_categories');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch (e) {
-      console.warn('CatalogueContext categories state init fallback:', e);
-    }
-    return initialCategories;
-  });
+  // Catalog records come only from the configured API/database. Browser storage
+  // can be stale across deployments and must not act as a second catalogue.
+  const [products, setProducts] = useState<Product[]>(initialProducts);
+  const [categories, setCategories] = useState<Category[]>(initialCategories);
 
   const [settings, setSettings] = useState<WebsiteSettings>(() => {
     let base = initialSettings;
@@ -719,8 +668,8 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
     }
   };
 
-  // Admin Auth: Mandatory ID (lactoenterprise2016@gmail.com or 6356771469) + Password
-  const loginAdmin = async (password: string, emailOrMobile = 'lactoenterprise2016@gmail.com'): Promise<boolean> => {
+  // Administrator login always uses the configured account identifier.
+  const loginAdmin = async (password: string, emailOrMobile: string): Promise<boolean> => {
     const cleanPass = password?.trim() || '';
     const cleanIdentifier = emailOrMobile?.trim() || '';
 
