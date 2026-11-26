@@ -379,7 +379,10 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
       ['sales_rep_id', "VARCHAR(255) NOT NULL DEFAULT ''"],
       ['reference_mobile', "VARCHAR(10) NOT NULL DEFAULT ''"]
     ] as const) {
-      const [columnRows]: any = await connection.query('SHOW COLUMNS FROM orders LIKE ?', [column]);
+      const [columnRows]: any = await connection.execute(
+        'SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ? LIMIT 1',
+        ['orders', column]
+      );
       if (!Array.isArray(columnRows) || columnRows.length === 0) {
         await connection.query(`ALTER TABLE orders ADD COLUMN ${column} ${definition}`);
       }
@@ -392,7 +395,10 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
       ['idx_orders_sales_rep_created', 'CREATE INDEX idx_orders_sales_rep_created ON orders (sales_rep_id, created_at, id)'],
       ['idx_orders_reference_mobile_created', 'CREATE INDEX idx_orders_reference_mobile_created ON orders (reference_mobile, created_at, id)']
     ] as const) {
-      const [indexRows]: any = await connection.query('SHOW INDEX FROM orders WHERE Key_name = ?', [indexName]);
+      const [indexRows]: any = await connection.execute(
+        'SELECT INDEX_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ? LIMIT 1',
+        ['orders', indexName]
+      );
       if (!Array.isArray(indexRows) || indexRows.length === 0) {
         await connection.query(indexSql);
       }
