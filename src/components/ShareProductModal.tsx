@@ -231,7 +231,7 @@ export const ShareProductModal: React.FC<ShareProductModalProps> = ({
     currentUser?.assignedSalesRepWhatsApp || 
     currentUser?.assignedSalesRepMobile || 
     settings.whatsappNumber || 
-    '';
+    '9978771770';
   const cleanRepDigits = repRawPhone.replace(/[^0-9]/g, '').slice(-10);
   const repDisplayName = assignedRep?.name || currentUser?.assignedSalesRepName || 'Sales Desk';
 
@@ -266,7 +266,7 @@ export const ShareProductModal: React.FC<ShareProductModalProps> = ({
       `🔗 *Link:* ${productUrl}`
     ].join('\n');
 
-    const waUrl = `https://wa.me/${cleanRepDigits ? `91${cleanRepDigits}` : ''}?text=${encodeURIComponent(inquiryMsg)}`;
+    const waUrl = `https://wa.me/91${cleanRepDigits}?text=${encodeURIComponent(inquiryMsg)}`;
     void shareWhatsAppUrl(waUrl, 'Share inquiry with sales representative');
   };
 

@@ -95,7 +95,6 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
   const [dashboardStageCounts, setDashboardStageCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(false);
-  const [ordersFetchStatus, setOrdersFetchStatus] = useState('');
   const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
   const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
   const [searchQuery, setSearchQuery] = useState('');
@@ -335,19 +334,22 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
       if (!isBackground && orders.length === 0) {
         setLoading(true);
       }
-      // pendingFirst returns every non-terminal actionable order before paging terminal history.
-      // That already includes the running factory queue, so a second factoryBucket=running
-      // request only repeats the same full server scan and adds load without adding records.
-      const res = await fetch('/api/orders?window=initial&pendingFirst=1', {
-        headers: getAuthHeaders(),
-        credentials: 'same-origin'
-      });
-      if (!res.ok) {
-        setOrdersFetchStatus(`HTTP ${res.status} — Factory order request failed.`);
-      } else {
+      const [res, runningRes] = await Promise.all([
+        fetch('/api/orders?window=initial&pendingFirst=1', {
+          headers: getAuthHeaders(),
+          credentials: 'same-origin'
+        }),
+        fetch('/api/orders?window=initial&factoryBucket=running', {
+          headers: getAuthHeaders(),
+          credentials: 'same-origin'
+        }).catch(() => null)
+      ]);
+      if (res.ok) {
         const payload = await res.json();
         const list: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
-        setOrdersFetchStatus(`HTTP ${res.status}; ${list.length} records returned; ${Number(payload.totalMatches ?? list.length)} total matches.`);
+        const runningPayload = runningRes?.ok ? await runningRes.json().catch(() => ({})) : {};
+        const fullRunningOrders: OrderRecord[] = Array.isArray(runningPayload) ? runningPayload : runningPayload.orders || [];
+        const mergedList = [...list, ...fullRunningOrders.filter(order => !list.some(existing => existing.id === order.id))];
         setHasOlderOrders(Boolean(payload.hasMore));
         setOlderOrdersCursor(payload.nextCursor || null);
         setTotalOrderCount(Number(payload.totalMatches ?? list.length));
@@ -362,12 +364,11 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         prevNewOrderCountRef.current = newCount;
         hasInitializedOrdersRef.current = true;
         setOrders(prev => {
-          if (JSON.stringify(prev) === JSON.stringify(list)) return prev;
-          return list;
+          if (JSON.stringify(prev) === JSON.stringify(mergedList)) return prev;
+          return mergedList;
         });
       }
     } catch (e) {
-      setOrdersFetchStatus('Network error while loading Factory orders.');
       console.warn('Error fetching factory orders:', e);
     } finally {
       if (!isBackground) setLoading(false);
@@ -881,11 +882,6 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 ? 'All incoming sales orders have been routed to their respective factory lines.'
                 : 'Orders will appear here as they advance through factory operations.'}
             </p>
-            {ordersFetchStatus && (
-              <p role="status" className="text-xs font-medium text-slate-500">
-                {ordersFetchStatus} Loaded {orders.length}; visible in this tab {displayedOrders.length}.
-              </p>
-            )}
           </div>
         ) : (
           <div className="space-y-3 pt-1">

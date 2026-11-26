@@ -122,7 +122,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({ onOpenProduct })
   // Customer or Rep WhatsApp Destination Resolution
   const rawTargetPhone = isRepOrAdmin
     ? (targetCustomer?.mobile || '')
-    : (assignedRep?.whatsappNumber || currentUser?.assignedSalesRepWhatsApp || settings.whatsappNumber || '');
+    : (assignedRep?.whatsappNumber || currentUser?.assignedSalesRepWhatsApp || settings.whatsappNumber || '917990101414');
   
   const cleanDigits = rawTargetPhone.replace(/[^0-9]/g, '').slice(-10);
   const cleanTargetPhone = cleanDigits ? `91${cleanDigits}` : '';
@@ -661,7 +661,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({ onOpenProduct })
                     Your account is linked to Sales Representative <strong>{assignedRep?.name || 'Assigned Representative'}</strong>, whose account is currently inactive. You can continue browsing products, but order placement is temporarily held. Please contact our factory administration to reassign your ordering account.
                   </p>
                   <a
-                    href={`https://wa.me/${String(settings.whatsappNumber || '').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Hello Admin, my assigned sales representative (${assignedRep?.name || 'Representative'}) is currently inactive. Please reassign my trade account (${currentUser?.shopName || 'Shop'}) so I can place orders.`)}`}
+                    href={`https://wa.me/917990101414?text=${encodeURIComponent(`Hello Admin, my assigned sales representative (${assignedRep?.name || 'Representative'}) is currently inactive. Please reassign my trade account (${currentUser?.shopName || 'Shop'}) so I can place orders.`)}`}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] rounded-lg mt-1"

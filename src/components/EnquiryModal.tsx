@@ -79,8 +79,8 @@ export const EnquiryModal: React.FC = () => {
     ? 'Super Admin / Central Factory Sales Desk' 
     : (assignedRep?.name || currentUser?.assignedSalesRepName || 'Sales Desk');
   const routingRepMobile = isDirectAdmin
-    ? (settings.whatsappNumber || '')
-    : (assignedRep?.whatsappNumber || currentUser?.assignedSalesRepWhatsApp || settings.whatsappNumber || '');
+    ? (settings.whatsappNumber || '919727477761')
+    : (assignedRep?.whatsappNumber || currentUser?.assignedSalesRepWhatsApp || settings.whatsappNumber || '919727477761');
   const cleanPhone = routingRepMobile.replace(/[^0-9]/g, '');
 
   const handleWhatsAppSubmit = async (e: React.FormEvent) => {

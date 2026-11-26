@@ -67,7 +67,7 @@ export const AdminSettingsPage: React.FC = () => {
   const [phone, setPhone] = useState(settings.phone || '');
   const [phoneAlt, setPhoneAlt] = useState(settings.phoneAlt || '');
   const [whatsappNumber, setWhatsappNumber] = useState(settings.whatsappNumber || '');
-  const [adminMobile, setAdminMobile] = useState(settings.adminMobile || settings.whatsappNumber || '');
+  const [adminMobile, setAdminMobile] = useState(settings.adminMobile || settings.whatsappNumber || '+91 97274 77761');
   const [email, setEmail] = useState(settings.email || '');
   const [emailAlt, setEmailAlt] = useState(settings.emailAlt || '');
   const [address, setAddress] = useState(settings.address || '');
@@ -180,9 +180,9 @@ export const AdminSettingsPage: React.FC = () => {
   const [headerShowTopBarLocation, setHeaderShowTopBarLocation] = useState(settings.headerShowTopBarLocation !== false);
   const [headerTopBarLocation, setHeaderTopBarLocation] = useState(settings.headerTopBarLocation || 'Surat, Gujarat');
   const [headerShowTopBarPhone, setHeaderShowTopBarPhone] = useState(settings.headerShowTopBarPhone !== false);
-  const [headerTopBarPhone, setHeaderTopBarPhone] = useState(settings.headerTopBarPhone || settings.phone || '');
+  const [headerTopBarPhone, setHeaderTopBarPhone] = useState(settings.headerTopBarPhone || settings.phone || '+91 63567 71469');
   const [headerShowTopBarEmail, setHeaderShowTopBarEmail] = useState(settings.headerShowTopBarEmail !== false);
-  const [headerTopBarEmail, setHeaderTopBarEmail] = useState(settings.headerTopBarEmail || settings.email || '');
+  const [headerTopBarEmail, setHeaderTopBarEmail] = useState(settings.headerTopBarEmail || settings.email || 'lactoenterprise2016@gmail.com');
   const [headerShowTopBarBrochure, setHeaderShowTopBarBrochure] = useState(settings.headerShowTopBarBrochure !== false);
   const [headerBrochureBtnText, setHeaderBrochureBtnText] = useState(settings.headerBrochureBtnText || 'PDF Catalogue');
   const [headerShowBrochureSize, setHeaderShowBrochureSize] = useState(settings.headerShowBrochureSize !== false);
@@ -211,9 +211,9 @@ export const AdminSettingsPage: React.FC = () => {
 
   const [headerShowMobileCategories, setHeaderShowMobileCategories] = useState(settings.headerShowMobileCategories !== false);
   const [headerShowMobileContact, setHeaderShowMobileContact] = useState(settings.headerShowMobileContact !== false);
-  const [headerMobilePhoneText, setHeaderMobilePhoneText] = useState(settings.headerMobilePhoneText || '');
-  const [headerMobileEmailText, setHeaderMobileEmailText] = useState(settings.headerMobileEmailText || '');
-  const [headerMobileAddressText, setHeaderMobileAddressText] = useState(settings.headerMobileAddressText || '');
+  const [headerMobilePhoneText, setHeaderMobilePhoneText] = useState(settings.headerMobilePhoneText || '+91 63567 71469');
+  const [headerMobileEmailText, setHeaderMobileEmailText] = useState(settings.headerMobileEmailText || 'lactoenterprise2016@gmail.com');
+  const [headerMobileAddressText, setHeaderMobileAddressText] = useState(settings.headerMobileAddressText || '69, Hirachand Industrial, Udhana, Surat - 395002');
 
   // Mobile App (PWA) & Custom Icon State
   const [pwaAppName, setPwaAppName] = useState(settings.pwaAppName || 'HOC Light • Lacto Enterprise');
@@ -363,9 +363,9 @@ export const AdminSettingsPage: React.FC = () => {
     setHeaderShowTopBarLocation(settings.headerShowTopBarLocation !== false);
     setHeaderTopBarLocation(settings.headerTopBarLocation || 'Surat, Gujarat');
     setHeaderShowTopBarPhone(settings.headerShowTopBarPhone !== false);
-    setHeaderTopBarPhone(settings.headerTopBarPhone || settings.phone || '');
+    setHeaderTopBarPhone(settings.headerTopBarPhone || settings.phone || '+91 63567 71469');
     setHeaderShowTopBarEmail(settings.headerShowTopBarEmail !== false);
-    setHeaderTopBarEmail(settings.headerTopBarEmail || settings.email || '');
+    setHeaderTopBarEmail(settings.headerTopBarEmail || settings.email || 'lactoenterprise2016@gmail.com');
     setHeaderShowTopBarBrochure(settings.headerShowTopBarBrochure !== false);
     setHeaderBrochureBtnText(settings.headerBrochureBtnText || 'PDF Catalogue');
     setHeaderShowBrochureSize(settings.headerShowBrochureSize !== false);
@@ -394,9 +394,9 @@ export const AdminSettingsPage: React.FC = () => {
 
     setHeaderShowMobileCategories(settings.headerShowMobileCategories !== false);
     setHeaderShowMobileContact(settings.headerShowMobileContact !== false);
-    setHeaderMobilePhoneText(settings.headerMobilePhoneText || '');
-    setHeaderMobileEmailText(settings.headerMobileEmailText || '');
-    setHeaderMobileAddressText(settings.headerMobileAddressText || '');
+    setHeaderMobilePhoneText(settings.headerMobilePhoneText || '+91 63567 71469');
+    setHeaderMobileEmailText(settings.headerMobileEmailText || 'lactoenterprise2016@gmail.com');
+    setHeaderMobileAddressText(settings.headerMobileAddressText || '69, Hirachand Industrial, Udhana, Surat - 395002');
   }, [settings]);
 
   const triggerToast = (msg: string) => {
@@ -1920,7 +1920,7 @@ export const AdminSettingsPage: React.FC = () => {
                       disabled={!headerShowTopBarPhone}
                       value={headerTopBarPhone}
                       onChange={(e) => setHeaderTopBarPhone(e.target.value)}
-                      placeholder="Configured business phone"
+                      placeholder="+91 63567 71469"
                       className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono font-medium focus:bg-white focus:border-amber-500 focus:outline-hidden disabled:opacity-40"
                     />
                   </div>
@@ -1947,7 +1947,7 @@ export const AdminSettingsPage: React.FC = () => {
                       disabled={!headerShowTopBarEmail}
                       value={headerTopBarEmail}
                       onChange={(e) => setHeaderTopBarEmail(e.target.value)}
-                      placeholder="Configured business email"
+                      placeholder="lactoenterprise2016@gmail.com"
                       className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium focus:bg-white focus:border-amber-500 focus:outline-hidden disabled:opacity-40"
                     />
                   </div>
@@ -2394,7 +2394,7 @@ export const AdminSettingsPage: React.FC = () => {
                         type="text"
                         value={headerMobilePhoneText}
                         onChange={(e) => setHeaderMobilePhoneText(e.target.value)}
-                        placeholder="Configured business phone"
+                        placeholder="+91 63567 71469"
                         className="w-full p-1.5 bg-white border border-slate-200 rounded-md text-xs font-mono"
                       />
                     </div>
@@ -2404,7 +2404,7 @@ export const AdminSettingsPage: React.FC = () => {
                         type="email"
                         value={headerMobileEmailText}
                         onChange={(e) => setHeaderMobileEmailText(e.target.value)}
-                        placeholder="Configured business email"
+                        placeholder="lactoenterprise2016@gmail.com"
                         className="w-full p-1.5 bg-white border border-slate-200 rounded-md text-xs"
                       />
                     </div>
@@ -3272,7 +3272,7 @@ export const AdminSettingsPage: React.FC = () => {
               type="text"
               value={adminMobile}
               onChange={(e) => setAdminMobile(e.target.value)}
-              placeholder="Configured administrator mobile"
+              placeholder="+91 97274 77761"
               className="flex-1 p-2.5 bg-white border border-slate-300 rounded-xl text-xs font-mono font-bold text-slate-800 focus:border-amber-500 focus:outline-hidden"
             />
             <button

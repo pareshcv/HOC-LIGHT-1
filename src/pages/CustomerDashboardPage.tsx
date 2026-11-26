@@ -65,7 +65,7 @@ export interface CustomerDashboardPageProps {
 export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ setCurrentView, overrideCustomer }) => {
   const { currentUser: authenticatedCustomer, assignedRep, updateCustomerProfile, logout, isOrderingBlockedDueToRep } = useCustomerAuth();
   const currentUser = overrideCustomer || authenticatedCustomer;
-  const { products, openEnquiryModal, settings } = useCatalogue();
+  const { products, openEnquiryModal } = useCatalogue();
   const { openDocumentViewer } = useDocumentViewer();
 
   const [activeTab, setActiveTabState] = useState<'profile' | 'inquiries' | 'orders' | 'new_order' | 'password'>(() => getAppNavigationSnapshotValue('hocCustomerTab', 'inquiries', ['profile', 'inquiries', 'orders', 'new_order', 'password'] as const));
@@ -411,9 +411,9 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
   }
 
   // Active Sales Rep WhatsApp link
-  const repRaw = assignedRep?.whatsappNumber || assignedRep?.mobile || currentUser.assignedSalesRepWhatsApp || currentUser.assignedSalesRepMobile || '';
+  const repRaw = assignedRep?.whatsappNumber || assignedRep?.mobile || currentUser.assignedSalesRepWhatsApp || currentUser.assignedSalesRepMobile || '917990101414';
   const cleanRepDigits = repRaw.replace(/[^0-9]/g, '').slice(-10);
-  const repWhatsApp = cleanRepDigits ? `91${cleanRepDigits}` : '';
+  const repWhatsApp = `91${cleanRepDigits}`;
   const directRepWhatsAppMsg = encodeURIComponent(
     `Hello ${assignedRep?.name || currentUser.assignedSalesRepName}!\n\n` +
     `I am ${currentUser.fullName} from *${currentUser.shopName}* (City: ${currentUser.city}).\n` +
@@ -738,13 +738,13 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                       Your shop is assigned to Sales Representative <strong>{assignedRep?.name || 'Representative'}</strong>, whose account is currently inactive. You can continue viewing products and order history, but new order submissions are temporarily paused. Please contact our central administration to reassign your account.
                     </p>
                     <a
-                      href={`https://wa.me/${String(settings.whatsappNumber || '').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Hello Admin, my assigned sales representative (${assignedRep?.name || 'Representative'}) is inactive. Please assist with reassigning my shop account (${currentUser?.shopName || 'Shop'}).`)}`}
+                      href={`https://wa.me/917990101414?text=${encodeURIComponent(`Hello Admin, my assigned sales representative (${assignedRep?.name || 'Representative'}) is inactive. Please assist with reassigning my shop account (${currentUser?.shopName || 'Shop'}).`)}`}
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-lg mt-1"
                     >
                       <MessageSquare className="w-3.5 h-3.5" />
-                      <span>Contact Factory Admin on WhatsApp</span>
+                      <span>Contact Factory Admin on WhatsApp (+91 79901 01414)</span>
                     </a>
                   </div>
                 </div>
@@ -1155,13 +1155,13 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                       Your shop is assigned to Sales Representative <strong>{assignedRep?.name || 'Representative'}</strong>, whose account is currently inactive. You can continue viewing catalog products, but order placement is held. Please contact our central factory administration to reactivate ordering privileges.
                     </p>
                     <a
-                      href={`https://wa.me/${String(settings.whatsappNumber || '').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Hello Admin, my assigned sales representative (${assignedRep?.name || 'Representative'}) is inactive. Please assist with reassigning my shop account (${currentUser?.shopName || 'Shop'}).`)}`}
+                      href={`https://wa.me/917990101414?text=${encodeURIComponent(`Hello Admin, my assigned sales representative (${assignedRep?.name || 'Representative'}) is inactive. Please assist with reassigning my shop account (${currentUser?.shopName || 'Shop'}).`)}`}
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-lg mt-1"
                     >
                       <MessageSquare className="w-3.5 h-3.5" />
-                      <span>Contact Factory Admin on WhatsApp</span>
+                      <span>Contact Factory Admin on WhatsApp (+91 79901 01414)</span>
                     </a>
                   </div>
                 </div>

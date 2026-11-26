@@ -63,7 +63,7 @@ export const ShareBrochureModal: React.FC<ShareBrochureModalProps> = ({ isOpen, 
   const generateWhatsAppUrl = (phoneDigits: string, customerName?: string) => {
     const cleanDigits = phoneDigits.replace(/[^0-9]/g, '').slice(-10);
     const repName = salesRepUser?.name || (isAdmin ? 'Administration (Lacto Enterprise & HOC Light)' : 'HOC Light & Lacto Enterprise Sales Desk');
-    const contactNum = settings?.phone || '';
+    const contactNum = settings?.phone || '+91 63567 71469';
 
     const greeting = customerName ? `Hello ${customerName},` : 'Hello Sir/Madam,';
     const message = 

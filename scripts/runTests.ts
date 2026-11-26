@@ -14,6 +14,7 @@ import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
 import { cloneSnapshotForPersistence, mergeRelationalRecords, mergeRelationalSettings } from '../server/persistenceUtils';
 import { collectDeletedOrderIdsFromAuditLogs } from '../server/mysqlAdapter';
+import { ORDER_ITEM_SUGGESTION_SEED } from '../server/orderItemSuggestionSeed';
 import { normalizeOrderSuggestionType, normalizeOrderSuggestionValue, searchSuggestionCandidates } from '../server/orderItemSuggestionUtils';
 import { formatUniversalItemLine, getAlternatingOrderCardClass, getSupplyTypeBadgeKey, isOrderCancelled, resolveOrderItemSuggestionInput } from '../src/utils/universalOrderItemUtils';
 import { getOrderStatusDistribution, getOrderStatusPresentation } from '../src/utils/crmOrderStatusUtils';
@@ -990,18 +991,46 @@ const tests: Test[] = [
     }
   },
   {
-    name: 'suggestion search ranks database-provided candidates independent of token order',
+    name: 'suggestion catalogues across all 7 divisions contain non-empty, unique entries and support out-of-order search',
     run: () => {
-      const candidates = [
-        'North 12W Amber Finish',
-        'North 12W Neutral Finish',
-        'South 18W Variable Finish'
-      ];
-      const neutral = searchSuggestionCandidates(candidates, 'neutral 12w north');
-      assert.deepEqual(neutral, [candidates[1]], 'reordered query tokens find the matching supplied candidate');
+      for (const [type, entries] of Object.entries(ORDER_ITEM_SUGGESTION_SEED)) {
+        assert(entries.length > 0, `${type} must contain suggestions`);
+        const values = entries.map(normalizeOrderSuggestionValue);
+        assert(values.every(Boolean), `${type} cannot contain blank suggestions`);
+        assert.equal(new Set(values).size, values.length, `${type} entries must be unique`);
+      }
+      assert.equal(ORDER_ITEM_SUGGESTION_SEED.Housing.length, 251);
+      assert.equal(ORDER_ITEM_SUGGESTION_SEED.Finish.length, 1526);
+      assert.equal(ORDER_ITEM_SUGGESTION_SEED.Strip.length, 50);
+      assert.equal(ORDER_ITEM_SUGGESTION_SEED.SMPS.length, 17);
+      assert.equal(ORDER_ITEM_SUGGESTION_SEED['Chip & PCB'].length, 172);
+      assert.equal(ORDER_ITEM_SUGGESTION_SEED.Driver.length, 44);
+      assert.equal(ORDER_ITEM_SUGGESTION_SEED['Extra Item'].length, 38);
 
-      const variable = searchSuggestionCandidates(candidates, 'variable south');
-      assert.deepEqual(variable, [candidates[2]], 'search uses the caller-supplied candidates without a bundled catalogue');
+      const housingMatches = searchSuggestionCandidates(ORDER_ITEM_SUGGESTION_SEED.Housing, '209 bk');
+      assert(housingMatches.some(m => m.includes('209') && m.includes('BK')), 'skipping wattage still finds 209 BK housing');
+
+      const tunableMatches = searchSuggestionCandidates(ORDER_ITEM_SUGGESTION_SEED.Finish, '209 12w tunable');
+      assert(tunableMatches.some(m => m === '209 12W BK G.BK D&T PRM'), 'tunable alias finds D&T PRM variants');
+
+      const reversedOrder = searchSuggestionCandidates(ORDER_ITEM_SUGGESTION_SEED.Finish, '3in1 12w 209');
+      assert(reversedOrder.some(m => m.startsWith('209 12W') && m.endsWith('3in1')), 'out-of-order tokens find matching Finish variants');
+
+      const driverVariants = [
+        '4-7W 300MA HPF Finish Driver',
+        '4-7W 300MA LPF Finish Driver',
+        '4-7W 300MA HPF Bare Driver',
+        '8-12W 300MA HPF Finish Driver',
+        '13-18W 300MA HPF Finish Driver'
+      ];
+      assert(searchSuggestionCandidates(driverVariants, 'Finis')[0].includes('Finish'), 'partial Finish typing continues to return Finish choices');
+      assert.equal(searchSuggestionCandidates(driverVariants, 'Finish 4-7W HPF')[0], driverVariants[0], 'explicit range and HPF rank the exact Finish HPF choice first');
+      assert(searchSuggestionCandidates(driverVariants, 'Finish 7W HPF').includes(driverVariants[0]), 'range endpoint 7W finds the 4-7W HPF item');
+      assert(searchSuggestionCandidates(driverVariants, 'Finish 12W HPF').includes(driverVariants[3]), 'range endpoint 12W finds the 8-12W HPF item');
+      assert(searchSuggestionCandidates(driverVariants, 'Finish 18W HPF').includes(driverVariants[4]), 'range endpoint 18W finds the 13-18W HPF item');
+      assert(!searchSuggestionCandidates(driverVariants, 'Finish 7W HPF').includes(driverVariants[1]), 'an exact HPF query excludes the LPF alternative');
+      const typoSuffix = searchSuggestionCandidates(driverVariants, 'Finish 7W DPF');
+      assert(typoSuffix.includes(driverVariants[0]) && typoSuffix.includes(driverVariants[1]), 'a mistyped suffix retains nearby HPF and LPF options');
     }
   },
   {

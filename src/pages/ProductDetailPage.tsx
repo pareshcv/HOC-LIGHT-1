@@ -569,9 +569,9 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
       currentUser?.assignedSalesRepWhatsApp || 
       currentUser?.assignedSalesRepMobile || 
       settings.whatsappNumber || 
-      '';
+      '917990101414';
     const cleanDigits = routingRepMobile.replace(/[^0-9]/g, '').slice(-10);
-    const cleanPhone = cleanDigits ? `91${cleanDigits}` : '';
+    const cleanPhone = `91${cleanDigits}`;
 
     const instructionNotes = customInquiryInstructions.trim();
 
@@ -1563,7 +1563,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               <div className="grid grid-cols-2 gap-3">
                 {product.showDirectPhoneButton === true && (
                   <a
-                    href={`tel:${(settings.phone || '').replace(/[^0-9+]/g, '')}`}
+                    href={`tel:${(settings.phone || '+91 99099 22051').replace(/[^0-9+]/g, '')}`}
                     data-theme-button="call"
                     className="flex items-center justify-center gap-2 py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold border border-slate-300 transition-colors"
                   >

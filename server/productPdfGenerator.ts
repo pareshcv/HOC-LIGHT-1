@@ -344,10 +344,10 @@ export async function generateProductPdf(product: Product, settings?: WebsiteSet
     color: rgb(0.96, 0.62, 0.04)
   });
 
-  const factoryAddress = settings?.address || '';
-  const callingPhone = settings?.phone || '';
-  const whatsappNum = settings?.whatsappNumber || '';
-  const officialEmail = settings?.email || '';
+  const factoryAddress = settings?.address || '69, Hirachand Industrial, Near Raktdan Kendra, Udhana Magdalla Road, Surat - 395002';
+  const callingPhone = settings?.phone || '+91 63567 71469';
+  const whatsappNum = settings?.whatsappNumber || '+91 79901 01414';
+  const officialEmail = settings?.email || 'lactoenterprise2016@gmail.com';
 
   page.drawText('FACTORY & REGIONAL HEAD OFFICE:', {
     x: 40,

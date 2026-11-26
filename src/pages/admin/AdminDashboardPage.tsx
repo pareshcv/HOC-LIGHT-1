@@ -115,15 +115,16 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   const [showDbDetails, setShowDbDetails] = useState(false);
   const [showConfigModal, setShowConfigModal] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  // Start empty: production credentials are managed by the live runtime environment.
+  const [copiedIp, setCopiedIp] = useState(false);
+
+  // Database Connection Form State
   const [configForm, setConfigForm] = useState({
-    host: '',
-    port: '' as number | '',
-    user: '',
+    host: '193.203.184.73',
+    port: 3306,
+    user: 'u615518074_admin',
     password: '',
-    database: ''
+    database: 'u615518074_HOCLIGHT'
   });
-  const [testedConfigSignature, setTestedConfigSignature] = useState<string | null>(null);
   const [testLoading, setTestLoading] = useState(false);
   const [testResult, setTestResult] = useState<{
     success?: boolean;
@@ -163,41 +164,28 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       const res = await fetch('/api/admin/mysql-config', { headers: getAdminAuthHeaders() });
       if (res.ok) {
         const data = await res.json();
-        setConfigForm({
-          host: String(data.host || ''),
-          port: Number(data.port) || '',
-          user: String(data.user || ''),
-          password: '',
-          database: String(data.database || '')
-        });
-        setTestResult(null);
-        setTestedConfigSignature(null);
+        setConfigForm(prev => ({
+          ...prev,
+          host: data.host || prev.host,
+          port: Number(data.port) || prev.port,
+          user: data.user || prev.user,
+          database: data.database || prev.database,
+        }));
       }
     } catch (e) {}
   };
 
-  const getConfigPayload = () => ({ ...configForm, port: Number(configForm.port) });
-  const getConfigSignature = () => JSON.stringify(getConfigPayload());
-
   const handleTestConnection = async () => {
-    const payload = getConfigPayload();
-    if (!payload.host.trim() || !payload.user.trim() || !payload.password || !payload.database.trim() || !Number.isInteger(payload.port) || payload.port < 1 || payload.port > 65535) {
-      setTestedConfigSignature(null);
-      setTestResult({ success: false, message: 'Enter host, port, username, password, and database.' });
-      return;
-    }
     setTestLoading(true);
     setTestResult(null);
-    setTestedConfigSignature(null);
     try {
       const res = await fetch('/api/admin/mysql-test', {
         method: 'POST',
         headers: getAdminAuthHeaders(),
-        body: JSON.stringify(payload)
+        body: JSON.stringify(configForm)
       });
       const data = await res.json();
       setTestResult(data);
-      setTestedConfigSignature(data.success ? JSON.stringify(payload) : null);
       fetchDbStatus();
     } catch (err: any) {
       setTestResult({ success: false, message: err.message || 'Connection test failed' });
@@ -208,20 +196,16 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
   const handleSaveConfig = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!testResult?.success || testedConfigSignature !== getConfigSignature()) {
-      setSyncFeedback('Run a successful Test Connection for these exact values before saving.');
-      return;
-    }
     setSaveLoading(true);
     try {
       const res = await fetch('/api/admin/mysql-config', {
         method: 'POST',
         headers: getAdminAuthHeaders(),
-        body: JSON.stringify(getConfigPayload())
+        body: JSON.stringify(configForm)
       });
       const data = await res.json();
-      if (data.success && data.connected) {
-        setSyncFeedback('Database configuration saved and connected.');
+      if (data.success) {
+        setSyncFeedback(data.connected ? 'Credentials saved to server and MySQL connected!' : 'Credentials saved to server! Check IP Whitelist in Hostinger.');
         fetchDbStatus();
         setTimeout(() => setSyncFeedback(null), 6000);
       } else {
@@ -294,6 +278,12 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     reader.readAsText(file);
   };
 
+  const handleCopyIp = (ip: string) => {
+    navigator.clipboard.writeText(ip);
+    setCopiedIp(true);
+    setTimeout(() => setCopiedIp(false), 3000);
+  };
+
   // Safe Read-Only MySQL Reconciliation Diagnostic State
   const [reconciliationLoading, setReconciliationLoading] = useState(false);
   const [reconciliationReport, setReconciliationReport] = useState<any | null>(null);
@@ -335,7 +325,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     const isSpecific = options?.specificProductIds || options?.specificEnquiryIds;
     const confirmMsg = isSpecific
       ? `Confirm recovery of selected record(s) from MySQL relational table into active catalogue? A safe pre-recovery backup snapshot will be created automatically.`
-      : `Confirm recovery of ALL missing relational records from Hostinger MySQL into active catalogue? This will safely merge missing products and enquiries without deleting or overwriting any existing records.`;
+      : `Confirm recovery of ALL missing relational records from Hostinger MySQL into active catalogue? This will safely merge products (e.g. HOC-LIVE-TEST-002) and enquiries without deleting or overwriting any existing records.`;
 
     if (!confirm(confirmMsg)) return;
 
@@ -410,7 +400,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     void loadOrders();
     fetchDbStatus();
     loadSavedConfig();
-    const stopRefreshListener = onAppDataRefresh(() => { void loadOrders(true); }, ['orders', 'notifications']);
+    const stopRefreshListener = onAppDataRefresh(() => { void loadOrders(true); });
     const interval = window.setInterval(() => {
       void loadOrders(true);
       fetchDbStatus();
@@ -470,6 +460,14 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
       {/* Keep operational feedback without the former database banner. */}
       <div className="space-y-2">
+        {!dbStatus?.connected && dbStatus?.accessDeniedIp && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+            <span className="flex items-center gap-2"><AlertTriangle className="w-4 h-4 shrink-0" />Hostinger MySQL is disconnected. Check the Remote MySQL whitelist.</span>
+            <button type="button" onClick={() => handleCopyIp(dbStatus.accessDeniedIp!)} className="font-bold underline underline-offset-2">
+              {copiedIp ? 'Copied!' : 'Copy IP'}
+            </button>
+          </div>
+        )}
         {syncFeedback && (
           <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
             <CheckCircle2 className="w-4 h-4 shrink-0" /> <span>{syncFeedback}</span>
@@ -520,8 +518,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       type="text"
                       required
                       value={configForm.host}
-                      onChange={e => { setConfigForm({ ...configForm, host: e.target.value }); setTestResult(null); setTestedConfigSignature(null); }}
-                      placeholder="Enter MySQL host"
+                      onChange={e => setConfigForm({ ...configForm, host: e.target.value })}
+                      placeholder="193.203.184.73 or localhost"
                       className="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white font-mono text-xs focus:border-amber-400 focus:outline-hidden"
                     />
                     <span className="text-[10px] text-slate-400 mt-0.5 block">Use 'localhost' if running directly on Hostinger</span>
@@ -533,7 +531,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       type="number"
                       required
                       value={configForm.port}
-                      onChange={e => { setConfigForm({ ...configForm, port: e.target.value ? Number(e.target.value) : '' }); setTestResult(null); setTestedConfigSignature(null); }}
+                      onChange={e => setConfigForm({ ...configForm, port: Number(e.target.value) || 3306 })}
+                      placeholder="3306"
                       className="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white font-mono text-xs focus:border-amber-400 focus:outline-hidden"
                     />
                   </div>
@@ -544,8 +543,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       type="text"
                       required
                       value={configForm.database}
-                      onChange={e => { setConfigForm({ ...configForm, database: e.target.value }); setTestResult(null); setTestedConfigSignature(null); }}
-                      placeholder="Enter database name"
+                      onChange={e => setConfigForm({ ...configForm, database: e.target.value })}
+                      placeholder="u615518074_HOCLIGHT"
                       className="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white font-mono text-xs focus:border-amber-400 focus:outline-hidden"
                     />
                   </div>
@@ -556,8 +555,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       type="text"
                       required
                       value={configForm.user}
-                      onChange={e => { setConfigForm({ ...configForm, user: e.target.value }); setTestResult(null); setTestedConfigSignature(null); }}
-                      placeholder="Enter MySQL username"
+                      onChange={e => setConfigForm({ ...configForm, user: e.target.value })}
+                      placeholder="u615518074_admin"
                       className="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white font-mono text-xs focus:border-amber-400 focus:outline-hidden"
                     />
                   </div>
@@ -569,8 +568,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                     <input
                       type={showPassword ? 'text' : 'password'}
                       value={configForm.password}
-                      onChange={e => { setConfigForm({ ...configForm, password: e.target.value }); setTestResult(null); setTestedConfigSignature(null); }}
-                      placeholder="Enter MySQL password"
+                      onChange={e => setConfigForm({ ...configForm, password: e.target.value })}
+                      placeholder="Enter MySQL password (e.g. Lacto@2016)"
                       className="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 pr-10 text-white font-mono text-xs focus:border-amber-400 focus:outline-hidden"
                     />
                     <button
@@ -600,7 +599,18 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       {testResult.latencyMs && (
                         <div className="text-[11px] text-emerald-400 mt-0.5">Latency: {testResult.latencyMs}ms</div>
                       )}
-
+                      {testResult.accessDeniedIp && (
+                        <div className="mt-2 bg-slate-950/80 p-2 rounded-lg border border-slate-800 text-[11px] text-amber-300 flex items-center justify-between">
+                          <span>Remote IP needing whitelist: <strong>{testResult.accessDeniedIp}</strong></span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyIp(testResult.accessDeniedIp!)}
+                            className="px-2 py-0.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded text-[10px]"
+                          >
+                            Copy IP
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
@@ -702,7 +712,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-400 leading-relaxed">
-                      Deeply inspects MySQL relational tables (<code className="text-emerald-400">products</code>, <code className="text-emerald-400">enquiries</code>) against the <code className="text-slate-300">hoc_kv_store</code> JSON snapshot. Detects missing products and unsynced enquiries with <strong>zero writes, zero mutations, and zero deletes</strong>.
+                      Deeply inspects MySQL relational tables (<code className="text-emerald-400">products</code>, <code className="text-emerald-400">enquiries</code>) against the <code className="text-slate-300">hoc_kv_store</code> JSON snapshot. Detects missing items like <strong className="text-amber-300">HOC-LIVE-TEST-002</strong> and unsynced enquiries with <strong>zero writes, zero mutations, and zero deletes</strong>.
                     </p>
                     <button
                       type="button"
@@ -888,7 +898,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                           <span>MySQL Relational Records Ready For Safe Recovery</span>
                         </div>
                         <p className="text-slate-300 text-[11px] leading-relaxed">
-                          MySQL relational tables contain records not present in the JSON snapshot (and unsynced enquiries). You can safely restore them into the active catalogue. A backup snapshot is created automatically prior to recovery.
+                          MySQL relational tables contain records not present in the JSON snapshot (e.g. <strong className="text-amber-300">HOC-LIVE-TEST-002</strong> and unsynced enquiries). You can safely restore them into the active catalogue. A backup snapshot is created automatically prior to recovery.
                         </p>
                       </div>
                       <button
@@ -905,7 +915,61 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
                   {/* Special Verification Cards */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {/* Missing Enquiry Focus Card */}
+                    {/* HOC-LIVE-TEST-002 Focus Card */}
+                    <div className="p-4 bg-slate-950 rounded-xl border border-amber-900/40 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                          <Package className="w-4 h-4" />
+                          Product Verification: HOC-LIVE-TEST-002
+                        </span>
+                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                          reconciliationReport.specialVerifications?.productTest002?.status === 'MISSING_FROM_SNAPSHOT'
+                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                            : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                        }`}>
+                          {reconciliationReport.specialVerifications?.productTest002?.status}
+                        </span>
+                      </div>
+
+                      <p className="text-[11px] text-slate-300 leading-relaxed">
+                        {reconciliationReport.specialVerifications?.productTest002?.summary}
+                      </p>
+
+                      <div className="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800 text-[11px] space-y-1">
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">In MySQL Relational Table:</span>
+                          <span className={reconciliationReport.specialVerifications?.productTest002?.foundInRelational ? 'text-emerald-400 font-bold' : 'text-slate-500'}>
+                            {reconciliationReport.specialVerifications?.productTest002?.foundInRelational ? 'YES (Present)' : 'NO'}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">In hoc_kv_store (hoc_app_db):</span>
+                          <span className={reconciliationReport.specialVerifications?.productTest002?.foundInSnapshot ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold'}>
+                            {reconciliationReport.specialVerifications?.productTest002?.foundInSnapshot ? 'YES (Present)' : 'NO (Missing)'}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">In Local Server Memory:</span>
+                          <span className={reconciliationReport.specialVerifications?.productTest002?.foundInLocalDisk ? 'text-emerald-400 font-bold' : 'text-slate-400'}>
+                            {reconciliationReport.specialVerifications?.productTest002?.foundInLocalDisk ? 'YES' : 'NO'}
+                          </span>
+                        </div>
+                      </div>
+
+                      {reconciliationReport.specialVerifications?.productTest002?.status === 'MISSING_FROM_SNAPSHOT' && (
+                        <button
+                          type="button"
+                          onClick={() => handleRecoverMissingRecords({ specificProductIds: ['HOC-LIVE-TEST-002'] })}
+                          disabled={reconcileRecoveryLoading}
+                          className="w-full mt-2 py-2 bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                        >
+                          <RotateCcw className={`w-3.5 h-3.5 ${reconcileRecoveryLoading ? 'animate-spin' : ''}`} />
+                          <span>{reconcileRecoveryLoading ? 'Recovering...' : 'Recover HOC-LIVE-TEST-002 Only'}</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Missing Enquiry Focus Card */}
                     <div className="p-4 bg-slate-950 rounded-xl border border-amber-900/40 space-y-2.5">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
@@ -1373,3 +1437,4 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     </div>
   );
 };
+

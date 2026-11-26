@@ -8,15 +8,15 @@ import crypto from 'crypto';
 import os from 'os';
 import { AsyncLocalStorage } from 'async_hooks';
 import { createServer as createViteServer } from 'vite';
-import { initialSettings } from './src/data/catalogueData';
-
+import { initialProducts, initialCategories, initialSettings } from './src/data/catalogueData';
+import { initialCustomerReviews } from './src/data/reviewsData';
 import { Product, Category, WebsiteSettings, EnquiryRecord, CustomerReview } from './src/types';
+import { ensureDefaultBrochureExists } from './server/brochureGenerator';
 import { createCrmRouter, authenticateToken, ensureCrmDataInitialized, registerSession, generateSecureToken, isGlobalAccessLockActive, globalAccessLockDurationMs, revokeStaffSessions } from './server/crmServer';
-
+import { hashPassword, encryptPasswordForReveal } from './server/credentialService';
 import { INVALID_LOGIN_MESSAGE } from './src/utils/authMessages';
 import { generatePwaIcons, hasCustomIconSource, syncManifestFiles, deleteCustomIconSource } from './server/pwaIconGenerator';
 import { generateProductPdf } from './server/productPdfGenerator';
-import { ensureDefaultBrochureExists } from './server/brochureGenerator';
 import { validateSceneImageDataUrl, hasEightValidSimulatorScenes } from './server/lightingSimulatorUtils';
 import { LIGHTING_SCENES } from './src/utils/lightingSimulator';
 import { isValidThemeConfig, normalizeThemeConfig } from './src/theme/themeConfig';
@@ -84,26 +84,12 @@ let mysqlStartupReady = false;
 let persistenceStartup: Promise<void> | null = null;
 interface PersistenceRequestContext {
   writePromises: Promise<boolean>[];
-  domains: string[];
-}
-
-function classifyRevisionDomains(req: Request): string[] {
-  const path = String(req.path || '').toLowerCase();
-  if (/\/(orders?|order-)/.test(path)) return ['orders', 'notifications'];
-  if (/\/(enquiries|inquiries|enquiry|inquiry)(\/|$|-)/.test(path)) return ['enquiries', 'notifications'];
-  if (/\/crm\//.test(path)) return ['crm', 'notifications'];
-  if (/\/customers?(\/|$|-)/.test(path)) return ['crm', 'orders', 'notifications'];
-  if (/\/notifications?(\/|$)/.test(path)) return ['notifications'];
-  if (/\/(products?|catalogue|categories|brochure|wishlist)(\/|$|-)/.test(path)) return ['catalogue'];
-  if (/\/(stock|inventory|mounting-pcb|production|packing|dispatch)(\/|$|-)/.test(path)) return ['operations', 'orders'];
-  if (/\/(settings?|users?|members|customers?)(\/|$|-)/.test(path)) return ['settings'];
-  return ['global'];
 }
 const persistenceRequestContext = new AsyncLocalStorage<PersistenceRequestContext>();
 const databaseRevisionSubscribers = new Set<Response>();
 
-function broadcastDatabaseRevision(revision: number, lastModified: string, domains: string[]): void {
-  const frame = 'event: revision\ndata: ' + JSON.stringify({ revision, lastModified, domains }) + '\n\n';
+function broadcastDatabaseRevision(revision: number, lastModified: string): void {
+  const frame = 'event: revision\ndata: ' + JSON.stringify({ revision, lastModified }) + '\n\n';
   for (const subscriber of databaseRevisionSubscribers) {
     try { subscriber.write(frame); } catch { databaseRevisionSubscribers.delete(subscriber); }
   }
@@ -117,7 +103,7 @@ app.get('/api/events/database-revision', authenticateToken, (req: Request, res: 
   res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders?.();
   databaseRevisionSubscribers.add(res);
-  res.write('event: revision\ndata: ' + JSON.stringify({ ...getDbRevisionInfo(), domains: ['global'] }) + '\n\n');
+  res.write('event: revision\ndata: ' + JSON.stringify(getDbRevisionInfo()) + '\n\n');
   const heartbeat = setInterval(() => { try { res.write(': keep-alive\n\n'); } catch {} }, 25000);
   req.on('close', () => { clearInterval(heartbeat); databaseRevisionSubscribers.delete(res); });
 });
@@ -175,7 +161,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
     return res;
   }) as Response['json'];
 
-  persistenceRequestContext.run({ writePromises: [], domains: classifyRevisionDomains(req) }, () => next());
+  persistenceRequestContext.run({ writePromises: [] }, () => next());
 });
 
 // Do not serve API reads or writes from deployment-local defaults while the
@@ -881,6 +867,11 @@ function syncLegacyUploadsToPersistentDirectory() {
 }
 syncLegacyUploadsToPersistentDirectory();
 
+// Ensure default brochure exists on startup
+ensureDefaultBrochureExists(BROCHURE_FILE).catch(err => {
+  console.error('Error ensuring brochure exists:', err);
+});
+
 // 1. Direct raw binary stream upload for PDF brochure (Placed BEFORE json body parser so stream is unconsumed & uses zero RAM)
 app.post('/api/brochure/upload-raw', requireAdminAuth, (req: Request, res: Response) => {
   try {
@@ -1280,6 +1271,9 @@ function getDatabase(): DatabaseSchema {
     if (fs.existsSync(DB_FILE)) {
       const data = fs.readFileSync(DB_FILE, 'utf-8');
       const parsed = JSON.parse(data);
+      if (!parsed.reviews || !Array.isArray(parsed.reviews) || parsed.reviews.length === 0) {
+        parsed.reviews = initialCustomerReviews;
+      }
       if (parsed.settings) {
         if (parsed.settings.hocDivisionPoint1 === '36 Catalogue Models ready for rapid project dispatch') {
           parsed.settings.hocDivisionPoint1 = 'Complete Catalogue Models ready for rapid project dispatch';
@@ -1291,6 +1285,19 @@ function getDatabase(): DatabaseSchema {
           parsed.settings.whatsappTemplate = 'Hello!  Lacto Enterprise,\n\nI am interested in your Products \n\nPlease share your Products catelogue.\n\nThank you.';
         }
       }
+      if (parsed.admin) {
+        if (!parsed.admin.email || parsed.admin.email.trim() === 'admin' || parsed.admin.email === 'admin@hoclighting.com') {
+          parsed.admin.email = 'lactoenterprise2016@gmail.com';
+        }
+        if (!parsed.admin.mobile) {
+          parsed.admin.mobile = '6356771469';
+        }
+        if (!parsed.admin.passwordHash) {
+          parsed.admin.passwordHash = hashPassword('admin123');
+          (parsed.admin as any).encryptedPassword = encryptPasswordForReveal('admin123');
+          (parsed.admin as any).passwordVersion = 1;
+        }
+      }
       return ensureCrmDataInitialized(parsed) as any;
     } else {
       console.log(`[CMS Storage] Deployment initialization: Starting with default data snapshot (MySQL will hydrate if configured).`);
@@ -1300,12 +1307,18 @@ function getDatabase(): DatabaseSchema {
   }
 
   const defaultDb: DatabaseSchema = {
-    products: [],
-    categories: [],
+    products: initialProducts,
+    categories: initialCategories,
     settings: initialSettings,
     enquiries: [],
-    reviews: [],
-    admin: undefined as any
+    reviews: initialCustomerReviews,
+    admin: {
+      email: 'lactoenterprise2016@gmail.com',
+      mobile: '6356771469',
+      passwordHash: hashPassword('admin123'),
+      encryptedPassword: encryptPasswordForReveal('admin123'),
+      passwordVersion: 1
+    } as any
   };
 
   const initialized = ensureCrmDataInitialized(defaultDb);
@@ -1341,10 +1354,7 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
     
     // Atomic JSON file write using temporary file to prevent file corruption
     const tempFile = path.join(DB_DIR, `.hoc_db_write_${Date.now()}.tmp`);
-    const startedAt = performance.now();
-    const serializedSnapshot = JSON.stringify(db);
-    const serializedAt = performance.now();
-    fs.writeFileSync(tempFile, serializedSnapshot, 'utf-8');
+    fs.writeFileSync(tempFile, JSON.stringify(db), 'utf-8');
     fs.renameSync(tempFile, DB_FILE);
     
     // Increment real-time revision
@@ -1355,7 +1365,7 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
 
     // Save instantly to Hostinger MySQL Database if configured
     if (isMySQLConfigured()) {
-      pendingWrite = saveToMySQL('hoc_app_db', db, serializedSnapshot);
+      pendingWrite = saveToMySQL('hoc_app_db', db);
       const context = persistenceRequestContext.getStore();
       if (context) context.writePromises.push(pendingWrite);
       pendingWrite.then(success => {
@@ -1369,17 +1379,7 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
       });
     }
 
-    const saveElapsedMs = performance.now() - startedAt;
-    if (saveElapsedMs >= 100) {
-      console.info('[Database Perf] Local snapshot cost', JSON.stringify({
-        snapshotBytes: Buffer.byteLength(serializedSnapshot),
-        serializeMs: Math.round(serializedAt - startedAt),
-        localAndQueueCaptureMs: Math.round(saveElapsedMs),
-      }));
-    }
-
-    const changedDomains = persistenceRequestContext.getStore()?.domains || ['global'];
-    pendingWrite.then(success => { if (success) broadcastDatabaseRevision(savedRevision, savedAt, changedDomains); }).catch(() => {});
+    pendingWrite.then(success => { if (success) broadcastDatabaseRevision(savedRevision, savedAt); }).catch(() => {});
 
     // Critical access-control changes are sent to Firestore only after MySQL
     // confirms the primary write.
@@ -1547,52 +1547,21 @@ app.get('/api/admin/mysql-config', requireAdminAuth, (req: Request, res: Respons
 app.post('/api/admin/mysql-config', requireAdminAuth, async (req: Request, res: Response) => {
   try {
     const { host, user, password, database, port } = req.body || {};
-    const explicitConfig = {
-      host: String(host || '').trim(),
-      user: String(user || '').trim(),
-      password: String(password || ''),
-      database: String(database || '').trim(),
-      port: Number(port)
-    };
+    const updated = savePersistentMySQLConfig({
+      host,
+      user,
+      password: password !== undefined ? password : loadPersistentMySQLConfig().password,
+      database,
+      port: port ? Number(port) : 3306
+    });
 
-    if (!explicitConfig.host || !explicitConfig.user || !explicitConfig.password ||
-        !Number.isInteger(explicitConfig.port) || explicitConfig.port < 1 || explicitConfig.port > 65535 ||
-        !explicitConfig.database) {
-      return res.status(400).json({
-        success: false,
-        error: 'Enter a complete database configuration. No values are filled from defaults.'
-      });
-    }
-
-    // Verify the exact values entered in the form before storing them. A failed
-    // connection must not be reported as a successful save/reconnect.
-    const test = await testMySQLConnection(explicitConfig);
-    if (!test.success) {
-      return res.status(400).json({
-        success: false,
-        connected: false,
-        error: test.message,
-        status: getMySQLStatusInfo()
-      });
-    }
-
-    const updated = savePersistentMySQLConfig(explicitConfig);
     resetMySQLPool();
-    const activePool = await initMySQLPool(true);
+    const pool = await initMySQLPool(true);
     const status = getMySQLStatusInfo();
 
-    if (!activePool) {
-      return res.status(503).json({
-        success: false,
-        connected: false,
-        error: status.lastError || 'The entered MySQL credentials passed the one-off test but the application pool did not reconnect.',
-        status
-      });
-    }
-
-    return res.json({
+    res.json({
       success: true,
-      connected: true,
+      connected: !!pool,
       config: {
         host: updated.host,
         user: updated.user,
@@ -1603,7 +1572,7 @@ app.post('/api/admin/mysql-config', requireAdminAuth, async (req: Request, res: 
       status
     });
   } catch (err: any) {
-    return res.status(500).json({ success: false, connected: false, error: err.message });
+    res.status(500).json({ error: err.message });
   }
 });
 
@@ -2697,7 +2666,7 @@ app.get('/api/brochure/download', async (req: Request, res: Response) => {
     const cleanFileName = rawFileName.replace(/[^a-zA-Z0-9_.-]/g, '_');
 
     if (!fs.existsSync(BROCHURE_FILE)) {
-      await ensureDefaultBrochureExists(BROCHURE_FILE, { products: db.products, settings: db.settings });
+      await ensureDefaultBrochureExists(BROCHURE_FILE);
     }
 
     if (fs.existsSync(BROCHURE_FILE)) {
@@ -2859,16 +2828,16 @@ app.post('/api/brochure/upload', requireAdminAuth, (req: Request, res: Response)
 // Delete/Revert brochure to default
 app.delete('/api/brochure', async (req: Request, res: Response) => {
   try {
-    const db = getDatabase();
-    const resetBrochurePath = `${BROCHURE_FILE}.${process.pid}.${Date.now()}.reset`;
-    const generated = await ensureDefaultBrochureExists(resetBrochurePath, {
-      products: db.products,
-      settings: db.settings
-    });
-    if (!generated) {
-      return res.status(409).json({ error: 'No active products are available to generate a default catalogue.' });
+    if (fs.existsSync(BROCHURE_FILE)) {
+      try {
+        fs.unlinkSync(BROCHURE_FILE);
+      } catch (e) {
+        // ignore
+      }
     }
-    fs.renameSync(resetBrochurePath, BROCHURE_FILE);
+    await ensureDefaultBrochureExists(BROCHURE_FILE);
+
+    const db = getDatabase();
     const nowIso = new Date().toISOString();
     db.settings = {
       ...db.settings,

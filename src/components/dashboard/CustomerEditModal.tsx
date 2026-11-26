@@ -37,11 +37,12 @@ export const CustomerEditModal: React.FC<CustomerEditModalProps> = ({
   const [editFullName, setEditFullName] = useState(customer?.fullName || '');
   const [editMobile, setEditMobile] = useState(customer?.mobile || '');
   const existingEmail = String(customer?.email || '').trim();
-  const [editEmail, setEditEmail] = useState(existingEmail);
+  const generatedEmail = `${String(customer?.mobile || '').trim()}@hocclient.in`;
+  const [editEmail, setEditEmail] = useState(existingEmail.toLowerCase() === generatedEmail.toLowerCase() ? '' : existingEmail);
   const [editCity, setEditCity] = useState(customer?.city || '');
   const [editAddress, setEditAddress] = useState(customer?.address || '');
   const [editArea, setEditArea] = useState(customer?.area || '');
-  const [editState, setEditState] = useState(customer?.state || '');
+  const [editState, setEditState] = useState(customer?.state || 'Gujarat');
   const [editPincode, setEditPincode] = useState(customer?.pincode || '');
   const [editGstNumber, setEditGstNumber] = useState(customer?.gstNumber || '');
   const [editBusinessType, setEditBusinessType] = useState(customer?.businessType || '');
