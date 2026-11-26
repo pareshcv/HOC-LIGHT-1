@@ -14723,9 +14723,10 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const crmOpportunities = scopedOpportunities ?? db.crmOpportunities ?? [];
     const crmFollowUps = scopedFollowUps ?? db.crmFollowUps ?? [];
     const customers = (db.customers || []).filter(c => canAccessSalesRecord(db, actor, c, ['assignedSalesRepId']));
+    const scopedOrders = await loadScopedSalesOrders(db, actor);
     return res.json({ customers: customers.map(c => {
       const owned = (rows: any[], keys: string[]) => rows.filter(r => r.customerId === c.id && canAccessSalesRecord(db, actor, r, keys));
-      return { customer: publicCustomer(c), orders: owned(db.orders || [], ['salesRepId']), enquiries: owned(db.enquiries || [], ['salesRepId']), calls: owned(crmCalls, ['userId']), visits: owned(crmVisits, ['userId']), opportunities: owned(crmOpportunities, ['userId']), followups: owned(crmFollowUps, ['userId']) };
+      return { customer: publicCustomer(c), orders: owned(scopedOrders, ['salesRepId']), enquiries: owned(db.enquiries || [], ['salesRepId']), calls: owned(crmCalls, ['userId']), visits: owned(crmVisits, ['userId']), opportunities: owned(crmOpportunities, ['userId']), followups: owned(crmFollowUps, ['userId']) };
     }) });
   });
 
