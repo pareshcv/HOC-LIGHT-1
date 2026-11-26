@@ -18,81 +18,85 @@ const getConfigDir = () => {
 
 const CONFIG_DIR = getConfigDir();
 const CONFIG_FILE = path.join(CONFIG_DIR, 'db_credentials.json');
+const MYSQL_ENV_KEYS = [
+  'MYSQL_HOST', 'MYSQL_PORT', 'MYSQL_USER', 'MYSQL_PASSWORD', 'MYSQL_DATABASE',
+  'DB_HOST', 'DB_PORT', 'DB_USER', 'DB_PASSWORD', 'DB_NAME', 'MYSQL_PASS'
+] as const;
 
-// Default production parameters for Hostinger MySQL
-export const DEFAULT_HOSTINGER_CONFIG: PersistentMySQLConfig = {
-  host: 'localhost',
-  user: 'u615518074_lacto',
+const emptyConfig = (): PersistentMySQLConfig => ({
+  host: '',
+  user: '',
   password: '',
-  database: 'u615518074_HOCLIGHT',
-  port: 3306
-};
+  database: '',
+  port: 0
+});
+
+function hasMySQLEnvironmentConfig(): boolean {
+  return MYSQL_ENV_KEYS.some(key => process.env[key] !== undefined);
+}
+
+function loadEnvironmentConfig(): PersistentMySQLConfig | null {
+  if (!hasMySQLEnvironmentConfig()) return null;
+
+  const rawPort = String(process.env.MYSQL_PORT || process.env.DB_PORT || '3306').trim();
+  const port = Number(rawPort);
+  const config: PersistentMySQLConfig = {
+    host: String(process.env.MYSQL_HOST || process.env.DB_HOST || '').trim(),
+    user: String(process.env.MYSQL_USER || process.env.DB_USER || '').trim(),
+    password: String(process.env.MYSQL_PASSWORD ?? process.env.DB_PASSWORD ?? process.env.MYSQL_PASS ?? ''),
+    database: String(process.env.MYSQL_DATABASE || process.env.DB_NAME || '').trim(),
+    port: Number.isInteger(port) && port > 0 && port <= 65535 ? port : 0
+  };
+
+  if (!config.host || !config.user || !config.password || !config.database || !config.port) {
+    console.warn('[MySQL ConfigStore] Deployment MySQL environment configuration is incomplete; saved configuration will not override it.');
+    return emptyConfig();
+  }
+
+  return config;
+}
+
+function isCompleteConfig(config: PersistentMySQLConfig): boolean {
+  return Boolean(
+    config.host && config.user && config.password && config.database &&
+    Number.isInteger(config.port) && config.port > 0 && config.port <= 65535
+  );
+}
 
 export function loadPersistentMySQLConfig(): PersistentMySQLConfig {
-  // 1. Try reading saved persistent file
+  // Deployment environment values always take precedence over saved config so a
+  // stale preview/test config cannot redirect the live deployment.
+  const environmentConfig = loadEnvironmentConfig();
+  if (environmentConfig) return environmentConfig;
+
   try {
     if (fs.existsSync(CONFIG_FILE)) {
-      const content = fs.readFileSync(CONFIG_FILE, 'utf-8');
-      const parsed = JSON.parse(content);
+      const parsed = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf-8'));
       if (parsed && typeof parsed === 'object') {
-        return {
-          host: (parsed.host || DEFAULT_HOSTINGER_CONFIG.host).trim(),
-          user: (parsed.user || DEFAULT_HOSTINGER_CONFIG.user).trim(),
-          password: parsed.password !== undefined ? parsed.password : DEFAULT_HOSTINGER_CONFIG.password,
-          database: (parsed.database || DEFAULT_HOSTINGER_CONFIG.database).trim(),
-          port: Number(parsed.port) || 3306,
-          updatedAt: parsed.updatedAt
+        const saved: PersistentMySQLConfig = {
+          host: String(parsed.host || '').trim(),
+          user: String(parsed.user || '').trim(),
+          password: parsed.password !== undefined ? String(parsed.password) : '',
+          database: String(parsed.database || '').trim(),
+          port: Number(parsed.port) || 0,
+          updatedAt: parsed.updatedAt ? String(parsed.updatedAt) : undefined
         };
+        if (isCompleteConfig(saved)) return saved;
       }
     }
   } catch (err) {
-    console.warn('[MySQL ConfigStore] Failed to read persistent config file, checking environment/defaults:', err);
+    console.warn('[MySQL ConfigStore] Saved MySQL configuration could not be read.', err);
   }
 
-  // 2. Read from process.env if available
-  let rawHost = (process.env.MYSQL_HOST || process.env.DB_HOST || '').trim();
-  let rawUser = (process.env.MYSQL_USER || process.env.DB_USER || '').trim();
-  let rawPass = (process.env.MYSQL_PASSWORD || process.env.DB_PASSWORD || process.env.MYSQL_PASS || '').trim();
-  let rawDb = (process.env.MYSQL_DATABASE || process.env.DB_NAME || '').trim();
-  const rawPortStr = (process.env.MYSQL_PORT || process.env.DB_PORT || '3306').trim();
-
-  let resolvedHost = rawHost;
-  let resolvedPort = 3306;
-
-  // Case A: Detect if rawPortStr has an IP address (e.g. "193.203.184.73")
-  if (/^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/.test(rawPortStr) || (rawPortStr.includes('.') && isNaN(Number(rawPortStr)))) {
-    resolvedHost = rawPortStr;
-    resolvedPort = 3306;
-  } else {
-    const parsed = parseInt(rawPortStr, 10);
-    if (!isNaN(parsed) && parsed > 0 && parsed <= 65535) {
-      resolvedPort = parsed;
-    }
-  }
-
-  // Case B: If host is a database name like "u615518074_HOCLIGHT" without dots or IPs
-  if (resolvedHost && resolvedHost.startsWith('u') && resolvedHost.includes('_') && !resolvedHost.includes('.')) {
-    if (!rawDb) rawDb = resolvedHost;
-    // Use default Hostinger IP if port was an IP, or use DEFAULT_HOSTINGER_CONFIG.host
-    resolvedHost = DEFAULT_HOSTINGER_CONFIG.host;
-  }
-
-  if (rawUser || rawDb || resolvedHost) {
-    return {
-      host: resolvedHost || DEFAULT_HOSTINGER_CONFIG.host,
-      user: rawUser || DEFAULT_HOSTINGER_CONFIG.user,
-      password: rawPass || DEFAULT_HOSTINGER_CONFIG.password,
-      database: rawDb || DEFAULT_HOSTINGER_CONFIG.database,
-      port: resolvedPort
-    };
-  }
-
-  // 3. Fallback to default Hostinger parameters
-  return { ...DEFAULT_HOSTINGER_CONFIG };
+  return emptyConfig();
 }
 
 export function savePersistentMySQLConfig(config: Partial<PersistentMySQLConfig>): PersistentMySQLConfig {
   try {
+    if (hasMySQLEnvironmentConfig()) {
+      throw new Error('MySQL connection is managed by the deployment environment variables.');
+    }
+
     if (!fs.existsSync(CONFIG_DIR)) {
       fs.mkdirSync(CONFIG_DIR, { recursive: true });
     }
@@ -103,15 +107,19 @@ export function savePersistentMySQLConfig(config: Partial<PersistentMySQLConfig>
       user: (config.user !== undefined ? config.user : current.user).trim(),
       password: config.password !== undefined ? config.password : current.password,
       database: (config.database !== undefined ? config.database : current.database).trim(),
-      port: Number(config.port) || current.port || 3306,
+      port: Number(config.port) || current.port,
       updatedAt: new Date().toISOString()
     };
+
+    if (!isCompleteConfig(updated)) {
+      throw new Error('Host, port, username, password, and database are required.');
+    }
 
     fs.writeFileSync(CONFIG_FILE, JSON.stringify(updated, null, 2), 'utf-8');
     console.log('[MySQL ConfigStore] Successfully saved MySQL credentials to config/db_credentials.json');
     return updated;
   } catch (err) {
-    console.error('[MySQL ConfigStore] Error saving persistent config:', err);
+    console.error('[MySQL ConfigStore] Error saving MySQL credentials:', err);
     throw err;
   }
 }
