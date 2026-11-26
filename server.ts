@@ -11,7 +11,6 @@ import { createServer as createViteServer } from 'vite';
 import { initialSettings } from './src/data/catalogueData';
 
 import { Product, Category, WebsiteSettings, EnquiryRecord, CustomerReview } from './src/types';
-import { ensureDefaultBrochureExists } from './server/brochureGenerator';
 import { createCrmRouter, authenticateToken, ensureCrmDataInitialized, registerSession, generateSecureToken, isGlobalAccessLockActive, globalAccessLockDurationMs, revokeStaffSessions } from './server/crmServer';
 
 import { INVALID_LOGIN_MESSAGE } from './src/utils/authMessages';
@@ -866,11 +865,6 @@ function syncLegacyUploadsToPersistentDirectory() {
   }
 }
 syncLegacyUploadsToPersistentDirectory();
-
-// Ensure default brochure exists on startup
-ensureDefaultBrochureExists(BROCHURE_FILE).catch(err => {
-  console.error('Error ensuring brochure exists:', err);
-});
 
 // 1. Direct raw binary stream upload for PDF brochure (Placed BEFORE json body parser so stream is unconsumed & uses zero RAM)
 app.post('/api/brochure/upload-raw', requireAdminAuth, (req: Request, res: Response) => {
@@ -2687,7 +2681,7 @@ app.get('/api/brochure/download', async (req: Request, res: Response) => {
     const cleanFileName = rawFileName.replace(/[^a-zA-Z0-9_.-]/g, '_');
 
     if (!fs.existsSync(BROCHURE_FILE)) {
-      await ensureDefaultBrochureExists(BROCHURE_FILE);
+      await ensureDefaultBrochureExists(BROCHURE_FILE, { products: db.products, settings: db.settings });
     }
 
     if (fs.existsSync(BROCHURE_FILE)) {
@@ -2849,16 +2843,16 @@ app.post('/api/brochure/upload', requireAdminAuth, (req: Request, res: Response)
 // Delete/Revert brochure to default
 app.delete('/api/brochure', async (req: Request, res: Response) => {
   try {
-    if (fs.existsSync(BROCHURE_FILE)) {
-      try {
-        fs.unlinkSync(BROCHURE_FILE);
-      } catch (e) {
-        // ignore
-      }
-    }
-    await ensureDefaultBrochureExists(BROCHURE_FILE);
-
     const db = getDatabase();
+    const resetBrochurePath = `${BROCHURE_FILE}.${process.pid}.${Date.now()}.reset`;
+    const generated = await ensureDefaultBrochureExists(resetBrochurePath, {
+      products: db.products,
+      settings: db.settings
+    });
+    if (!generated) {
+      return res.status(409).json({ error: 'No active products are available to generate a default catalogue.' });
+    }
+    fs.renameSync(resetBrochurePath, BROCHURE_FILE);
     const nowIso = new Date().toISOString();
     db.settings = {
       ...db.settings,
