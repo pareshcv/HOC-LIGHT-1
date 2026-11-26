@@ -84,12 +84,25 @@ let mysqlStartupReady = false;
 let persistenceStartup: Promise<void> | null = null;
 interface PersistenceRequestContext {
   writePromises: Promise<boolean>[];
+  domains: string[];
+}
+
+function classifyRevisionDomains(req: Request): string[] {
+  const path = String(req.path || '').toLowerCase();
+  if (/\/(orders?|order-)/.test(path)) return ['orders', 'notifications'];
+  if (/\/(enquiries|inquiries|enquiry|inquiry)(\/|$|-)/.test(path)) return ['enquiries', 'notifications'];
+  if (/\/crm\//.test(path)) return ['crm', 'notifications'];
+  if (/\/notifications?(\/|$)/.test(path)) return ['notifications'];
+  if (/\/(products?|catalogue|categories|brochure|wishlist)(\/|$|-)/.test(path)) return ['catalogue'];
+  if (/\/(stock|inventory|mounting-pcb|production|packing|dispatch)(\/|$|-)/.test(path)) return ['operations', 'orders'];
+  if (/\/(settings?|users?|members|customers?)(\/|$|-)/.test(path)) return ['settings'];
+  return ['global'];
 }
 const persistenceRequestContext = new AsyncLocalStorage<PersistenceRequestContext>();
 const databaseRevisionSubscribers = new Set<Response>();
 
-function broadcastDatabaseRevision(revision: number, lastModified: string): void {
-  const frame = 'event: revision\ndata: ' + JSON.stringify({ revision, lastModified }) + '\n\n';
+function broadcastDatabaseRevision(revision: number, lastModified: string, domains: string[]): void {
+  const frame = 'event: revision\\ndata: ' + JSON.stringify({ revision, lastModified, domains }) + '\\n\\n';
   for (const subscriber of databaseRevisionSubscribers) {
     try { subscriber.write(frame); } catch { databaseRevisionSubscribers.delete(subscriber); }
   }
@@ -103,7 +116,7 @@ app.get('/api/events/database-revision', authenticateToken, (req: Request, res: 
   res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders?.();
   databaseRevisionSubscribers.add(res);
-  res.write('event: revision\ndata: ' + JSON.stringify(getDbRevisionInfo()) + '\n\n');
+  res.write('event: revision\\ndata: ' + JSON.stringify({ ...getDbRevisionInfo(), domains: ['global'] }) + '\\n\\n');
   const heartbeat = setInterval(() => { try { res.write(': keep-alive\n\n'); } catch {} }, 25000);
   req.on('close', () => { clearInterval(heartbeat); databaseRevisionSubscribers.delete(res); });
 });
@@ -161,7 +174,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
     return res;
   }) as Response['json'];
 
-  persistenceRequestContext.run({ writePromises: [] }, () => next());
+  persistenceRequestContext.run({ writePromises: [], domains: classifyRevisionDomains(req) }, () => next());
 });
 
 // Do not serve API reads or writes from deployment-local defaults while the
@@ -1364,7 +1377,8 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
       }));
     }
 
-    pendingWrite.then(success => { if (success) broadcastDatabaseRevision(savedRevision, savedAt); }).catch(() => {});
+    const changedDomains = persistenceRequestContext.getStore()?.domains || ['global'];
+    pendingWrite.then(success => { if (success) broadcastDatabaseRevision(savedRevision, savedAt, changedDomains); }).catch(() => {});
 
     // Critical access-control changes are sent to Firestore only after MySQL
     // confirms the primary write.
