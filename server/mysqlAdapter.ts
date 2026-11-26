@@ -362,7 +362,8 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         INDEX idx_orders_status_created (order_status, created_at, id),
         INDEX idx_orders_terminal_at (terminal_at, id),
-        INDEX idx_orders_archived (archived_at)
+        INDEX idx_orders_archived (archived_at),
+        INDEX idx_orders_customer_created (customer_id, created_at, id)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
 
@@ -380,7 +381,8 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
     for (const [indexName, indexSql] of [
       ['idx_orders_status_created', 'CREATE INDEX idx_orders_status_created ON orders (order_status, created_at, id)'],
       ['idx_orders_terminal_at', 'CREATE INDEX idx_orders_terminal_at ON orders (terminal_at, id)'],
-      ['idx_orders_archived', 'CREATE INDEX idx_orders_archived ON orders (archived_at)']
+      ['idx_orders_archived', 'CREATE INDEX idx_orders_archived ON orders (archived_at)'],
+      ['idx_orders_customer_created', 'CREATE INDEX idx_orders_customer_created ON orders (customer_id, created_at, id)']
     ] as const) {
       const [indexRows]: any = await connection.query('SHOW INDEX FROM orders WHERE Key_name = ?', [indexName]);
       if (!Array.isArray(indexRows) || indexRows.length === 0) {
@@ -1567,6 +1569,36 @@ async function hydrateOrderItems(currentPool: mysql.Pool, orders: any[]): Promis
   for (const order of orders) {
     const items = itemsByOrder.get(String(order?.id || ''));
     if ((!Array.isArray(order.items) || order.items.length === 0) && items) order.items = items;
+  }
+}
+
+/** Read one customer's order history from relational headers and item rows. */
+export async function loadOrdersForCustomer(customerId: string): Promise<any[] | null> {
+  const normalizedCustomerId = String(customerId || '').trim();
+  if (!isSnapshotDomainCutoverEnabled() || !normalizedCustomerId) return null;
+  const currentPool = await initMySQLPool();
+  if (!currentPool) return null;
+
+  try {
+    const [rows]: any = await currentPool.execute(
+      'SELECT id, data_json FROM orders WHERE customer_id = ? ORDER BY created_at DESC, id DESC',
+      [normalizedCustomerId]
+    );
+    const orders = (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
+      try {
+        const order = JSON.parse(String(row.data_json || 'null'));
+        if (!order || typeof order !== 'object') return [];
+        order.id = String(row.id);
+        return [order];
+      } catch {
+        return [];
+      }
+    });
+    await hydrateOrderItems(currentPool, orders);
+    return orders;
+  } catch (error) {
+    console.error('[Hostinger MySQL] Customer-scoped order read failed; using the in-memory fallback:', error);
+    return null;
   }
 }
 
