@@ -6973,6 +6973,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
       }
       const db = ensureCrmDataInitialized(getDatabase());
       let allOrders = db.orders || [];
+      if (['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(actorRole)) {
+        allOrders = await loadScopedSalesOrders(db, actor);
+      }
 
       if (query) {
         allOrders = allOrders.filter((ord: any) => {
