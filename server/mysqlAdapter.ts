@@ -349,6 +349,8 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
       CREATE TABLE IF NOT EXISTS orders (
         id VARCHAR(255) PRIMARY KEY,
         customer_id VARCHAR(255),
+        sales_rep_id VARCHAR(255) NOT NULL DEFAULT '',
+        reference_mobile VARCHAR(10) NOT NULL DEFAULT '',
         shop_name VARCHAR(255),
         mobile VARCHAR(100),
         status VARCHAR(100),
@@ -363,7 +365,9 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
         INDEX idx_orders_status_created (order_status, created_at, id),
         INDEX idx_orders_terminal_at (terminal_at, id),
         INDEX idx_orders_archived (archived_at),
-        INDEX idx_orders_customer_created (customer_id, created_at, id)
+        INDEX idx_orders_customer_created (customer_id, created_at, id),
+        INDEX idx_orders_sales_rep_created (sales_rep_id, created_at, id),
+        INDEX idx_orders_reference_mobile_created (reference_mobile, created_at, id)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
 
@@ -371,7 +375,9 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
     for (const [column, definition] of [
       ['order_status', "VARCHAR(100) NOT NULL DEFAULT 'PENDING'"],
       ['terminal_at', 'DATETIME NULL'],
-      ['archived_at', 'DATETIME NULL']
+      ['archived_at', 'DATETIME NULL'],
+      ['sales_rep_id', "VARCHAR(255) NOT NULL DEFAULT ''"],
+      ['reference_mobile', "VARCHAR(10) NOT NULL DEFAULT ''"]
     ] as const) {
       const [columnRows]: any = await connection.query('SHOW COLUMNS FROM orders LIKE ?', [column]);
       if (!Array.isArray(columnRows) || columnRows.length === 0) {
@@ -382,7 +388,9 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
       ['idx_orders_status_created', 'CREATE INDEX idx_orders_status_created ON orders (order_status, created_at, id)'],
       ['idx_orders_terminal_at', 'CREATE INDEX idx_orders_terminal_at ON orders (terminal_at, id)'],
       ['idx_orders_archived', 'CREATE INDEX idx_orders_archived ON orders (archived_at)'],
-      ['idx_orders_customer_created', 'CREATE INDEX idx_orders_customer_created ON orders (customer_id, created_at, id)']
+      ['idx_orders_customer_created', 'CREATE INDEX idx_orders_customer_created ON orders (customer_id, created_at, id)'],
+      ['idx_orders_sales_rep_created', 'CREATE INDEX idx_orders_sales_rep_created ON orders (sales_rep_id, created_at, id)'],
+      ['idx_orders_reference_mobile_created', 'CREATE INDEX idx_orders_reference_mobile_created ON orders (reference_mobile, created_at, id)']
     ] as const) {
       const [indexRows]: any = await connection.query('SHOW INDEX FROM orders WHERE Key_name = ?', [indexName]);
       if (!Array.isArray(indexRows) || indexRows.length === 0) {
@@ -1099,6 +1107,10 @@ async function executeBulkUpsert(
   }
 }
 
+function normalizeOrderReferenceMobile(value: unknown): string {
+  return String(value || '').replace(/[^0-9]/g, '').slice(-10);
+}
+
 function getOrderTerminalStatus(order: any): 'COMPLETED' | 'CANCELLED' | 'REJECTED' | null {
   const status = String(order?.orderStatus || order?.status || '').trim().toUpperCase();
   const stage = String(order?.factoryStage || '').trim().toUpperCase();
@@ -1230,7 +1242,7 @@ async function syncRelationalTables(
         const orderStatus = terminalStatus || String(order.orderStatus || order.status || order.factoryStage || 'PENDING').toUpperCase();
         const { items: _items, ...orderHeader } = order;
         orderRows.push([
-          String(order.id), order.customerId || '', order.shopName || '', order.mobile || '',
+          String(order.id), order.customerId || '', String(order.salesRepId || ''), normalizeOrderReferenceMobile(order.referenceId), order.shopName || '', order.mobile || '',
           orderStatus, orderStatus, terminalAt, order.archivedAt ? new Date(order.archivedAt) : null,
           Number(order.totalAmount || 0),
           Number(order.totalItems || (order.items ? order.items.length : 0)), JSON.stringify(orderHeader)
@@ -1250,8 +1262,8 @@ async function syncRelationalTables(
       try {
         await orderConnection.beginTransaction();
         await executeBulkUpsert(orderConnection, 'orders',
-          ['id', 'customer_id', 'shop_name', 'mobile', 'status', 'order_status', 'terminal_at', 'archived_at', 'total_amount', 'total_items', 'data_json'],
-          orderRows, ['customer_id', 'shop_name', 'mobile', 'status', 'order_status', 'terminal_at', 'archived_at', 'total_amount', 'total_items', 'data_json']);
+          ['id', 'customer_id', 'sales_rep_id', 'reference_mobile', 'shop_name', 'mobile', 'status', 'order_status', 'terminal_at', 'archived_at', 'total_amount', 'total_items', 'data_json'],
+          orderRows, ['customer_id', 'sales_rep_id', 'reference_mobile', 'shop_name', 'mobile', 'status', 'order_status', 'terminal_at', 'archived_at', 'total_amount', 'total_items', 'data_json']);
         const changedOrderIds = changedOrders.map((order: any) => String(order?.id || '')).filter(Boolean);
         for (let offset = 0; offset < changedOrderIds.length; offset += 200) {
           const batch = changedOrderIds.slice(offset, offset + 200);
@@ -1499,8 +1511,8 @@ export async function startOrderListColumnBackfill(): Promise<void> {
             const terminalAt = getOrderTerminalAt(order, terminalStatus);
             const orderStatus = terminalStatus || String(order.orderStatus || order.status || order.factoryStage || 'PENDING').toUpperCase();
             await currentPool.execute(
-              'UPDATE orders SET order_status = ?, terminal_at = ?, archived_at = ? WHERE id = ? AND updated_at = ?',
-              [orderStatus, terminalAt, order.archivedAt ? new Date(order.archivedAt) : null, String(row.id), row.updated_at]
+              'UPDATE orders SET order_status = ?, terminal_at = ?, archived_at = ?, sales_rep_id = ?, reference_mobile = ? WHERE id = ? AND updated_at = ?',
+              [orderStatus, terminalAt, order.archivedAt ? new Date(order.archivedAt) : null, String(order.salesRepId || ''), normalizeOrderReferenceMobile(order.referenceId), String(row.id), row.updated_at]
             );
           });
           await Promise.all(writes);
@@ -2465,10 +2477,12 @@ export async function syncSingleOrderToMySQL(o: any): Promise<boolean> {
   if (!currentPool || !o || !o.id) return false;
   try {
     await currentPool.execute(
-      `INSERT INTO orders (id, customer_id, shop_name, mobile, status, total_amount, total_items, data_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO orders (id, customer_id, sales_rep_id, reference_mobile, shop_name, mobile, status, total_amount, total_items, data_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
          customer_id = VALUES(customer_id),
+         sales_rep_id = VALUES(sales_rep_id),
+         reference_mobile = VALUES(reference_mobile),
          shop_name = VALUES(shop_name),
          mobile = VALUES(mobile),
          status = VALUES(status),
@@ -2478,6 +2492,8 @@ export async function syncSingleOrderToMySQL(o: any): Promise<boolean> {
       [
         String(o.id),
         o.customerId || '',
+        String(o.salesRepId || ''),
+        normalizeOrderReferenceMobile(o.referenceId),
         o.shopName || '',
         o.mobile || '',
         o.status || 'PENDING',
