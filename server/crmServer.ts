@@ -64,6 +64,7 @@ import {
   deleteEnquiryFromMySQL,
   deleteOrderFromMySQL,
   isMySQLConfigured,
+  getMySQLConfig,
   searchOrderItemSuggestions,
   saveOrderItemSuggestions,
   listOrderItemSuggestions,
@@ -199,6 +200,523 @@ export interface ExtendedDatabase {
   crmOpportunities?: any[];
   crmFollowUps?: any[];
   crmTargets?: any[];
+}
+
+// Seed default active sales representatives if none exist
+
+
+// Default Enterprise Member Accounts (Supporting automatic role detection from Member ID)
+
+
+// Default Test Customer Accounts for verification & testing (4 accounts per Sales Representative)
+// Username and Password are kept IDENTICAL for effortless testing
+
+
+export function generateOtp(length = 6): string {
+  return Math.floor(100000 + Math.random() * 900000).toString().substring(0, length);
+}
+
+export function getIndianDateTime(now = new Date()): { dateStr: string; timeStr: string } {
+  // Indian Standard Time (IST, UTC+5:30) in 12-hour format with AM/PM
+  const dateStr = now.toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata' });
+  const timeStr = now.toLocaleTimeString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
+  });
+  return { dateStr, timeStr };
+}
+
+export function generateEnterpriseOrderId(db: ExtendedDatabase, now = new Date()): string {
+  // Format: OD{HHmm}{DD}{MM}{YY}_{001} (Asia/Kolkata timezone)
+  const formatter = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    year: '2-digit',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  });
+  const parts = formatter.formatToParts(now);
+  const partMap: Record<string, string> = {};
+  parts.forEach(p => { partMap[p.type] = p.value; });
+
+  const hh = (partMap.hour || '12').padStart(2, '0');
+  const min = (partMap.minute || '00').padStart(2, '0');
+  const dd = (partMap.day || '01').padStart(2, '0');
+  const mm = (partMap.month || '01').padStart(2, '0');
+  const yy = (partMap.year || '26').padStart(2, '0');
+
+  // Annual counter reset: key is full 4-digit year
+  const fullYearFormatter = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric'
+  });
+  const currentYear = fullYearFormatter.format(now);
+  
+  if (!db.orderCounters) {
+    db.orderCounters = {};
+  }
+
+  if (typeof db.orderCounters[currentYear] !== 'number') {
+    let maxSeq = 0;
+    (db.orders || []).forEach(o => {
+      if (o.id) {
+        const match = o.id.match(/_(\d+)$/);
+        if (match) {
+          const seqNum = parseInt(match[1], 10);
+          if (!isNaN(seqNum) && seqNum > maxSeq) maxSeq = seqNum;
+        }
+      }
+    });
+    db.orderCounters[currentYear] = maxSeq;
+  }
+
+  db.orderCounters[currentYear] += 1;
+  const seq = String(db.orderCounters[currentYear]).padStart(3, '0');
+  return `OD${hh}${min}${dd}${mm}${yy}_${seq}`;
+}
+
+export function generateEnterpriseInquiryId(db: ExtendedDatabase, now = new Date()): string {
+  // Format: INQ{HHmm}{DD}{MM}{YY}_{001} (Asia/Kolkata timezone)
+  const formatter = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    year: '2-digit',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  });
+  const parts = formatter.formatToParts(now);
+  const partMap: Record<string, string> = {};
+  parts.forEach(p => { partMap[p.type] = p.value; });
+
+  const hh = (partMap.hour || '12').padStart(2, '0');
+  const min = (partMap.minute || '00').padStart(2, '0');
+  const dd = (partMap.day || '01').padStart(2, '0');
+  const mm = (partMap.month || '01').padStart(2, '0');
+  const yy = (partMap.year || '26').padStart(2, '0');
+
+  const fullYearFormatter = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric'
+  });
+  const currentYear = fullYearFormatter.format(now);
+
+  if (!db.inquiryCounters) {
+    db.inquiryCounters = {};
+  }
+
+  if (typeof db.inquiryCounters[currentYear] !== 'number') {
+    let maxSeq = 0;
+    (db.enquiries || []).forEach(e => {
+      if (e.id) {
+        const match = e.id.match(/_(\d+)$/);
+        if (match) {
+          const seqNum = parseInt(match[1], 10);
+          if (!isNaN(seqNum) && seqNum > maxSeq) maxSeq = seqNum;
+        }
+      }
+    });
+    db.inquiryCounters[currentYear] = maxSeq;
+  }
+
+  db.inquiryCounters[currentYear] += 1;
+  const seq = String(db.inquiryCounters[currentYear]).padStart(3, '0');
+  return `EN${hh}${min}${dd}${mm}${yy}_${seq}`;
+}
+
+export function logAudit(
+  db: ExtendedDatabase,
+  user: string,
+  role: string,
+  action: string,
+  details: string,
+  ip = '127.0.0.1'
+) {
+  if (!db.auditLogs) db.auditLogs = [];
+  const now = new Date();
+  const { dateStr, timeStr } = getIndianDateTime(now);
+  const newLog: AuditLogRecord = {
+    id: `audit-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    date: dateStr,
+    time: timeStr,
+    timestamp: now.toISOString(),
+    user,
+    userName: user,
+    role,
+    action,
+    details,
+    ip,
+    ipAddress: ip
+  };
+  db.auditLogs.unshift(newLog);
+  // Keep the most recent 1,000 activities
+  if (db.auditLogs.length > 1000) {
+    db.auditLogs = db.auditLogs.slice(0, 1000);
+  }
+}
+
+export function appendWorkflowInstruction(
+  target: any,
+  instruction: unknown,
+  stage: string,
+  stageLabel: string,
+  actorName: string,
+  actorRole: string,
+  sourceType: 'ENQUIRY' | 'ORDER' = 'ORDER',
+  sourceId?: string
+) {
+  const identity = orderAuditContext.getStore();
+  return appendInstructionHistory(target, {
+    sourceType,
+    sourceId: sourceId || target.masterOrderId || target.id,
+    stage,
+    stageLabel,
+    instruction: String(instruction || ''),
+    createdBy: identity?.actorName || actorName || 'System',
+    createdRole: identity?.actorRole || actorRole || 'SYSTEM',
+    createdAt: new Date().toISOString()
+  });
+}
+
+export function appendOrderAudit(
+  order: OrderRecord,
+  stage: string,
+  title: string,
+  description: string,
+  actorName: string,
+  actorRole: string,
+  metadata?: Record<string, any>
+): OrderAuditTrailItem {
+  if (!order.orderAuditTrail) order.orderAuditTrail = [];
+  const now = new Date();
+  const identity = orderAuditContext.getStore();
+  const stamp = auditDateTime(now);
+  const auditItem: OrderAuditTrailItem = {
+    id: `ev-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    stage,
+    title,
+    description,
+    timestamp: now.toISOString(),
+    ...stamp,
+    actorName: identity?.actorName || actorName || 'System',
+    actorRole: identity?.actorRole || actorRole || 'SYSTEM',
+    actorId: identity?.actorId,
+    actorDepartment: identity?.actorDepartment || auditDepartment(actorRole || 'SYSTEM'),
+    metadata
+  };
+  order.orderAuditTrail.push(auditItem);
+  return auditItem;
+}
+
+export function applyOrderEditsAndAudit(
+  order: OrderRecord,
+  updates: {
+    customerShopName?: string;
+    items?: any[];
+  },
+  editorName: string,
+  editorRole: string
+) {
+  // 1. Party Name Correction - specific order only
+  if (updates.customerShopName !== undefined) {
+    const newShopName = updates.customerShopName ? String(updates.customerShopName).trim() : '';
+    const oldShopName = (order.customerShopName || order.shopName || '').trim();
+    if (newShopName && newShopName !== oldShopName) {
+      order.customerShopName = newShopName;
+      appendOrderAudit(
+        order,
+        'PARTY_NAME_UPDATED',
+        'Party Name Corrected',
+        `Party / Customer Shop Name updated from "${oldShopName || 'N/A'}" to "${newShopName}"`,
+        editorName,
+        editorRole,
+        { previousPartyName: oldShopName, newPartyName: newShopName }
+      );
+    }
+  }
+
+  // 2. Items & Quoted Reference Price Updates
+  if (Array.isArray(updates.items)) {
+    const oldItems = [...(order.items || [])];
+    const newMappedItems = updates.items.map((it: any, idx: number) => {
+      // Find existing item by immutable item ID FIRST, then by model & spec match, then fallback to index
+      const existingItem = (it.id && oldItems.find((old: any) => old.id && String(old.id) === String(it.id))) ||
+        (!it.id && oldItems.find((old: any) =>
+          old.modelNumber && it.modelNumber &&
+          String(old.modelNumber).trim().toUpperCase() === String(it.modelNumber).trim().toUpperCase() &&
+          (old.description || '') === (it.description || '') &&
+          (old.wattage || '') === (it.wattage || '')
+        )) ||
+        (oldItems[idx] && (!oldItems[idx].id || !it.id) ? oldItems[idx] : undefined);
+
+      const stableId = it.id || (existingItem && existingItem.id) || `item_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+
+      let finalQuotedPrice = it.quotedPrice;
+      if (finalQuotedPrice === undefined && existingItem) {
+        finalQuotedPrice = existingItem.quotedPrice;
+      } else if (finalQuotedPrice !== undefined && finalQuotedPrice !== null && finalQuotedPrice !== '') {
+        const num = Number(finalQuotedPrice);
+        finalQuotedPrice = (!isNaN(num) && isFinite(num) && num >= 0) ? num : undefined;
+      } else if (finalQuotedPrice === '' || finalQuotedPrice === null) {
+        finalQuotedPrice = undefined;
+      }
+
+      // Retain stock/QC facts when a form posts only editable specification fields.
+      const operational: Record<string, any> = {};
+      for (const key of ['readyStockQty', 'issuedQuantity', 'actualIssuedQty', 'producedQuantity', 'qcPassedQuantity', 'actualQuantity', 'materialRequestedQty', 'toManufactureQty']) {
+        if (existingItem && existingItem[key] !== undefined) operational[key] = existingItem[key];
+      }
+      return {
+        ...existingItem,
+        ...it,
+        ...operational,
+        id: stableId,
+        orderLine: editedOrderItemLine(existingItem, it),
+        quotedPrice: finalQuotedPrice,
+        isRejected: Boolean(it.isRejected || it.status === 'rejected'),
+        status: (it.isRejected || it.status === 'rejected') ? 'rejected' : 'active'
+      };
+    });
+
+    // Check for price changes to record in audit trail
+    newMappedItems.forEach((newItem: any, idx: number) => {
+      const existingItem = oldItems.find((old: any) => old.id && String(old.id) === String(newItem.id));
+      const oldPrice = existingItem && existingItem.quotedPrice !== undefined && existingItem.quotedPrice !== null ? Number(existingItem.quotedPrice) : undefined;
+      const newPrice = newItem.quotedPrice !== undefined && newItem.quotedPrice !== null ? Number(newItem.quotedPrice) : undefined;
+
+      if (oldPrice !== newPrice) {
+        const itemModel = newItem.modelNumber || newItem.productName || newItem.name || `Item #${idx + 1}`;
+        const prevText = oldPrice !== undefined ? `₹${oldPrice.toLocaleString('en-IN')}` : 'Not set';
+        const nextText = newPrice !== undefined ? `₹${newPrice.toLocaleString('en-IN')}` : 'Cleared';
+        appendOrderAudit(
+          order,
+          'PRICE_UPDATED',
+          'Quoted Reference Price Updated',
+          `Quoted unit price for ${itemModel} updated from ${prevText} to ${nextText}`,
+          editorName,
+          editorRole,
+          {
+            itemId: newItem.id,
+            modelNumber: itemModel,
+            previousPrice: oldPrice,
+            newPrice: newPrice
+          }
+        );
+      }
+    });
+
+    // A submitted order edit may reject a line, but it may never erase a line
+    // that was already placed. Keep omitted legacy rows intact; the editor's
+    // explicit rejected/status fields remain the only way to reject a line.
+    const submittedIds = new Set(newMappedItems.map((item: any) => String(item.id || '')));
+    const omittedExistingItems = oldItems.filter((item: any, index: number) => {
+      if (item.id) return !submittedIds.has(String(item.id));
+      return index >= updates.items!.length;
+    });
+    order.items = [...newMappedItems, ...omittedExistingItems];
+  }
+}
+
+export function normalizeRole(role: unknown): string {
+  const raw = String(role || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
+  if (raw === 'SALES_REP' || raw === 'SALES_REPRESENTATIVE') return 'SALES_REPRESENTATIVE';
+  if (raw === 'SALES_HEAD' || raw === 'HEAD_OF_SALES') return 'SALES_HEAD';
+  if (raw === 'CUSTOMER') return 'CUSTOMER';
+  if (raw === 'ADMIN' || raw === 'MAIN_ADMIN' || raw === 'SUPER_ADMIN') return 'MAIN_ADMIN';
+  if (raw === 'FACTORY_MANAGER' || raw === 'FACTORY_HEAD') return 'FACTORY_MANAGER';
+  if (raw === 'PRODUCTION_TEAM' || raw === 'PRODUCTION_SUPERVISOR') return 'PRODUCTION_TEAM';
+  if (raw === 'STORE_KEEPER_WAREHOUSE' || raw === 'STORE_KEEPER' || raw === 'STORE_IN_CHARGE') return 'STORE_KEEPER_WAREHOUSE';
+  if (raw === 'ACCOUNTING' || raw === 'ACCOUNTS') return 'ACCOUNTING';
+  return raw;
+}
+
+export function checkSalesRepOrderEditPermission(
+  req: Request,
+  db: ExtendedDatabase,
+  order: OrderRecord,
+  isPreFactory: boolean
+): { allowed: boolean; error?: string } {
+  const user = (req as any).user;
+  if (!user) return { allowed: false, error: 'Authentication required. Please log in.' };
+
+  const role = normalizeRole(user.role);
+
+  if (role === 'MAIN_ADMIN') {
+    return { allowed: true };
+  }
+
+  if (role === 'SALES_REPRESENTATIVE' || role === 'SALES_HEAD') {
+    // Check order ownership
+    const repId = String(user.userId || user.id || '').replace('member-', '');
+    const userMobile = user.mobile ? String(user.mobile).replace(/[^0-9]/g, '').slice(-10) : '';
+    const userName = (user.name || '').toLowerCase();
+
+    const orderRepId = order.salesRepId ? String(order.salesRepId).replace('member-', '') : '';
+    const orderAssignedRepId = (order as any).assignedSalesRepId ? String((order as any).assignedSalesRepId).replace('member-', '') : '';
+    const orderRepName = (order.salesRepName || '').toLowerCase();
+
+    const isOwner = !orderRepId || (
+      (repId && (orderRepId === repId || orderAssignedRepId === repId)) ||
+      (userName && orderRepName && (orderRepName.includes(userName) || userName.includes(orderRepName)))
+    );
+
+    if (!isOwner && role !== 'SALES_HEAD') {
+      return {
+        allowed: false,
+        error: "Unauthorized: You can only edit your own assigned orders, not other representatives' orders."
+      };
+    }
+
+    // For running orders (post factory routing/acceptance), require Admin-granted canEditOrders permission
+    if (!isPreFactory) {
+      const rep = db.salesReps?.find((r: any) => r.id === repId || (r.mobile && String(r.mobile).slice(-10) === userMobile));
+      const member = db.members?.find((m: any) => m.id === user.userId || m.memberId === user.userId);
+      const canEdit = Boolean(user.canEditOrders ?? member?.canEditOrders ?? rep?.canEditOrders ?? false);
+
+      if (!canEdit) {
+        return {
+          allowed: false,
+          error: "Permission Denied: Sales Representatives require Admin-granted 'canEditOrders' permission to edit running orders."
+        };
+      }
+    }
+  }
+
+  return { allowed: true };
+}
+
+export function normalizeMobile(phone: string): string {
+  if (!phone) return '';
+  return phone.replace(/[^0-9]/g, '').slice(-10);
+}
+
+/** Match the duplicated legacy sales-rep/member records through stable IDs first,
+ * then employee ID, normalized mobile, or email for older records. */
+function findMemberForSalesRep(db: any, rep: any): any | undefined {
+  const repId = String(rep?.id || '');
+  const repEmployeeId = String(rep?.employeeId || '').trim().toLowerCase();
+  const repMobile = normalizeMobile(String(rep?.mobile || ''));
+  return (db.members || []).find((member: any) => ['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(member.role) && (
+    member.id === repId || member.id === `member-${repId}` ||
+    (repEmployeeId && String(member.memberId || '').trim().toLowerCase() === repEmployeeId) ||
+    (repMobile && repMobile.length === 10 && normalizeMobile(String(member.mobile || '')) === repMobile)
+  ));
+}
+
+function findSalesRepForMember(db: any, member: any): any | undefined {
+  const memberId = String(member?.id || '');
+  const employeeId = String(member?.memberId || '').trim().toLowerCase();
+  const mobile = normalizeMobile(String(member?.mobile || ''));
+  return (db.salesReps || []).find((rep: any) => (
+    rep.id === memberId || rep.id === memberId.replace(/^member-/, '') ||
+    (employeeId && String(rep.employeeId || '').trim().toLowerCase() === employeeId) ||
+    (mobile && mobile.length === 10 && normalizeMobile(String(rep.mobile || '')) === mobile)
+  ));
+}
+function hasOrderHistoryTimelinePermission(db: any, user: any): boolean {
+  const role = String(user?.role || '').toUpperCase();
+  if (role === 'MAIN_ADMIN' || role === 'ADMIN') return true;
+
+  const rawUserId = String(user?.userId || user?.id || '');
+  const userId = rawUserId.replace(/^member-/, '');
+  const identifier = String(user?.identifier || user?.memberId || '').trim().toLowerCase();
+  const mobile = normalizeMobile(String(user?.mobile || ''));
+  const member = (db.members || []).find((candidate: any) =>
+    candidate.id === rawUserId || candidate.id === userId || candidate.id === `member-${userId}` ||
+    (identifier && String(candidate.memberId || '').trim().toLowerCase() === identifier) ||
+    (mobile && normalizeMobile(String(candidate.mobile || '')) === mobile)
+  );
+  const rep = (db.salesReps || []).find((candidate: any) =>
+    candidate.id === rawUserId || candidate.id === userId ||
+    (identifier && [candidate.employeeId, candidate.id].some((value: any) => String(value || '').trim().toLowerCase() === identifier)) ||
+    (mobile && normalizeMobile(String(candidate.mobile || '')) === mobile)
+  );
+
+  if (typeof member?.canViewOrderHistoryTimeline === 'boolean') return member.canViewOrderHistoryTimeline;
+  const linkedRep = rep || (member ? findSalesRepForMember(db, member) : undefined);
+  return linkedRep?.canViewOrderHistoryTimeline === true;
+}
+
+
+function syncSalesRepNameReferences(db: any, rep: any): void {
+  const repId = String(rep?.id || '');
+  const linkedMember = findMemberForSalesRep(db, rep);
+  const repIds = new Set([
+    repId,
+    repId ? `member-${repId}` : '',
+    repId.replace(/^member-/, ''),
+    linkedMember?.id,
+    linkedMember?.memberId,
+    rep?.employeeId
+  ].map(value => String(value || '').trim()).filter(Boolean));
+  const repMobiles = new Set([
+    normalizeMobile(String(rep?.mobile || '')),
+    normalizeMobile(String(linkedMember?.mobile || ''))
+  ].filter(value => value.length === 10));
+  const belongsToRep = (value: unknown) => {
+    const reference = String(value || '').trim();
+    return repIds.has(reference) ||
+      repIds.has(reference.replace(/^member-/, '')) ||
+      repMobiles.has(normalizeMobile(reference));
+  };
+
+  for (const order of db.orders || []) {
+    if (belongsToRep(order.salesRepId)) order.salesRepName = rep.name;
+  }
+  for (const enquiry of db.enquiries || []) {
+    if (belongsToRep(enquiry.salesRepId)) enquiry.salesRepName = rep.name;
+  }
+  for (const customer of db.customers || []) {
+    if (belongsToRep(customer.assignedSalesRepId)) customer.assignedSalesRepName = rep.name;
+  }
+}
+
+function syncSalesRepFullReferences(db: any, rep: any, oldMobile?: string): void {
+  if (!rep) return;
+  const cleanMobile = normalizeMobile(String(rep.mobile || ''));
+  if (!cleanMobile || cleanMobile.length !== 10) return;
+
+  const cleanWhatsApp = cleanMobile.startsWith('91') ? cleanMobile : `91${cleanMobile}`;
+  rep.mobile = cleanMobile;
+  rep.employeeId = cleanMobile;
+  rep.whatsappNumber = cleanWhatsApp;
+
+  const linkedMember = findMemberForSalesRep(db, rep);
+  if (linkedMember) {
+    linkedMember.mobile = cleanMobile;
+    linkedMember.memberId = cleanMobile;
+  }
+
+  const oldCleanMobile = oldMobile ? normalizeMobile(String(oldMobile)) : '';
+
+  // Synchronize ALL customers assigned to this Sales Representative
+  for (const customer of db.customers || []) {
+    const isAssignedByRepId =
+      customer.assignedSalesRepId === rep.id ||
+      customer.assignedSalesRepId === `member-${rep.id}` ||
+      (linkedMember && (customer.assignedSalesRepId === linkedMember.id || customer.assignedSalesRepId === linkedMember.memberId));
+
+    const isAssignedByOldMobile =
+      oldCleanMobile && oldCleanMobile.length === 10 && (
+        normalizeMobile(String(customer.referenceId || '')) === oldCleanMobile ||
+        normalizeMobile(String(customer.assignedSalesRepMobile || '')) === oldCleanMobile
+      );
+
+    if (isAssignedByRepId || isAssignedByOldMobile) {
+      customer.assignedSalesRepId = rep.id;
+      customer.assignedSalesRepName = rep.name;
+      customer.assignedSalesRepMobile = cleanMobile;
+      customer.assignedSalesRepWhatsApp = cleanWhatsApp;
+      customer.referenceId = cleanMobile;
+    }
+  }
+
+  syncSalesRepNameReferences(db, rep);
 }
 
 export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
