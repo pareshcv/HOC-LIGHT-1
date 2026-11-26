@@ -12925,21 +12925,24 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const db = ensureCrmDataInitialized(getDatabase());
     const { identifier } = req.body;
 
-    const registeredMobile = db.settings?.adminMobile || db.admin?.mobile || '6356771469';
+    const adminMember = (db.members || []).find((member: any) =>
+      member.role === 'MAIN_ADMIN' || String(member.memberId || '').toLowerCase() === 'admin'
+    );
+    const registeredMobile = String(db.settings?.adminMobile || db.admin?.mobile || adminMember?.mobile || '').trim();
     const cleanMobile = registeredMobile.replace(/[^0-9]/g, '');
-    const cleanEmail = db.admin?.email || 'lactoenterprise2016@gmail.com';
+    const cleanEmail = String(db.admin?.email || adminMember?.email || '').trim().toLowerCase();
+    if (!db.admin || !cleanMobile || !cleanEmail || !identifier) {
+      return res.status(409).json({ error: 'Administrator recovery details are not available in the database.' });
+    }
 
-    // Verify identifier matches either admin email or registered mobile
-    if (identifier) {
-      const inputStr = String(identifier).trim().toLowerCase();
-      const inputDigits = inputStr.replace(/[^0-9]/g, '').slice(-10);
-      const isMatch = 
-        inputStr === cleanEmail.toLowerCase() || 
-        inputStr === 'lactoenterprise2016@gmail.com' ||
-        (inputDigits.length === 10 && (cleanMobile.includes(inputDigits) || inputDigits === '6356771469'));
-      if (!isMatch) {
-        return res.status(404).json({ error: 'Identifier does not match registered Administrator credentials.' });
-      }
+    // Verify identifier matches the administrator record in the database.
+    const inputStr = String(identifier).trim().toLowerCase();
+    const inputDigits = inputStr.replace(/[^0-9]/g, '').slice(-10);
+    const isMatch =
+      inputStr === cleanEmail ||
+      (inputDigits.length === 10 && cleanMobile.endsWith(inputDigits));
+    if (!isMatch) {
+      return res.status(404).json({ error: 'Identifier does not match the registered administrator account.' });
     }
 
     const otpCode = generateOtp(6);
@@ -12986,7 +12989,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const db = ensureCrmDataInitialized(getDatabase());
     const { otp, newPassword } = req.body;
 
-    if (!db.admin.resetOtp || !db.admin.resetOtp.code) {
+    if (!db.admin?.resetOtp || !db.admin.resetOtp.code) {
       return res.status(400).json({ error: 'No active OTP verification session found. Please request an OTP first.' });
     }
 
