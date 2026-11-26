@@ -1384,8 +1384,10 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
     const startedAt = performance.now();
     const serializedSnapshot = JSON.stringify(db);
     const serializedAt = performance.now();
+    const localWriteStartedAt = performance.now();
     fs.writeFileSync(tempFile, serializedSnapshot, 'utf-8');
     fs.renameSync(tempFile, DB_FILE);
+    const localWriteMs = performance.now() - localWriteStartedAt;
     
     // Increment real-time revision
     dbRevision++;
@@ -1410,11 +1412,19 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
     }
 
     const saveElapsedMs = performance.now() - startedAt;
-    if (saveElapsedMs >= 100) {
-      console.info('[Database Perf] Local snapshot cost', JSON.stringify({
+    if (getMySQLConfig().database === 'u615518074_Testing') {
+      console.info('[Testing Snapshot Perf] Local snapshot stages', JSON.stringify({
         snapshotBytes: Buffer.byteLength(serializedSnapshot),
         serializeMs: Math.round(serializedAt - startedAt),
-        localAndQueueCaptureMs: Math.round(saveElapsedMs),
+        localWriteMs: Math.round(localWriteMs),
+        saveCaptureMs: Math.round(saveElapsedMs),
+      }));
+    } else if (saveElapsedMs >= 100) {
+      console.info('[Database Perf] Slow local snapshot write', JSON.stringify({
+        snapshotBytes: Buffer.byteLength(serializedSnapshot),
+        serializeMs: Math.round(serializedAt - startedAt),
+        localWriteMs: Math.round(localWriteMs),
+        saveCaptureMs: Math.round(saveElapsedMs),
       }));
     }
 
