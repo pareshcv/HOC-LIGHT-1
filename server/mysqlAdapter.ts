@@ -798,7 +798,6 @@ export async function listOrderItemSuggestions(supplyTypeValue: unknown): Promis
   return rows.map((row: any) => {
     let customFields: Record<string, string> = {};
     try { customFields = row.custom_fields_json ? JSON.parse(String(row.custom_fields_json)) : {}; } catch {}
-
     return {
       id: String(row.id), supplyType, value: String(row.suggestion_value || ''),
       taxPercentage: parseItemTaxPercentage(row.tax_percentage) ?? 18,
@@ -1599,7 +1598,6 @@ export async function loadOrderListWindow(options: {
       completed: statusCounts.COMPLETED || 0,
       cancelled: statusCounts.CANCELLED || 0,
       rejected: statusCounts.REJECTED || 0,
-
       running: 0
     };
     factoryOrderCounts.running = Math.max(0, factoryOrderCounts.total - factoryOrderCounts.completed - factoryOrderCounts.cancelled - factoryOrderCounts.rejected);
@@ -2401,7 +2399,6 @@ export async function getDeletedRecordIds(entityType?: 'product' | 'enquiry' | '
   return deletedSet;
 }
 
-
 export async function deleteProductFromMySQL(id: string): Promise<boolean> {
   const currentPool = await initMySQLPool();
   if (!currentPool || !id) return false;
@@ -3017,6 +3014,19 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
     // canonical until exact source/target ID parity is recorded.
     if (kvDb) void startSnapshotDomainBackfill(consolidatedDb, pool);
 
+    // Rollback mode must actively rehydrate a compact KV snapshot. Merely
+    // disabling future cutovers would otherwise leave the stored key compact
+    // until some unrelated save happened to write the full in-memory object.
+    const compactDomainCollections = RELATIONAL_COLLECTIONS.some(collection => !Array.isArray(kvDb?.[collection])) ||
+      !kvDb?.settings || typeof kvDb.settings !== 'object';
+    if (kvDb && process.env.HOC_DOMAIN_SNAPSHOT_CUTOVER === '0' && compactDomainCollections) {
+      setTimeout(() => {
+        void saveToMySQLNow('hoc_app_db', consolidatedDb).then((saved) => {
+          if (saved) console.info('[Hostinger MySQL] Full KV snapshot restored by HOC_DOMAIN_SNAPSHOT_CUTOVER=0.');
+        }).catch(error => console.error('[Hostinger MySQL] Full KV snapshot restore failed:', error));
+      }, 0);
+    }
+
     return {
       db: consolidatedDb,
       relationalProductsCount: relationalProducts.length,
@@ -3200,7 +3210,6 @@ export interface FieldMismatch {
   relationalValue: any;
   snapshotValue: any;
 }
-
 
 export interface ReconciliationDiagnosticReport {
   timestamp: string;
