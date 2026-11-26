@@ -129,3 +129,41 @@ Workflow coverage after the integrity gate: enquiry creation; order create with 
 ## PR scope
 
 This initial PR adds the plan and acceptance gates only. It intentionally does not change runtime code or database tables. The implementation PR must follow the phases above so the Testing database is measured, recoverable, and reconciled before any authority switch or cleanup.
+
+
+## 7. Logical table layout for the proposed domain model
+
+The unit is **one table per entity/workflow type, with many records as rows**. Do not create one physical table per order, item, customer, or employee; that creates schema sprawl and makes queries/migrations harder. The following is a logical target map, not an instruction to create duplicate tables blindly. First map each entity to the existing schema, reuse compatible tables, and document required changes.
+
+| Domain | Logical tables | Row granularity and important links |
+|---|---|---|
+| User identity | users (or reuse the current account tables after auth mapping), staff_profiles, customer_profiles, user_roles only if roles are genuinely many-to-many | One identity per row; staff/customer profile rows reference the identity. Keep login/session secrets out of general profile payloads. Preserve current login IDs and role scopes through migration. |
+| Catalog | products, categories, optional product_media | One product/category per row. These SQL tables already exist; verify current indexes and use them rather than creating parallel copies. |
+| Orders | orders, order_items, order_events, order_approvals where approval state is independently queried | One order per orders row; one product line per order_items row; one stage/status transition per append-only event row. Lines use stable IDs and a unique (order_id, line_id) key. |
+| Inquiries | enquiries, enquiry_items if inquiries can contain multiple products, enquiry_events for history where needed | One inquiry per row; each requested model/line is a child row. Link to customer/user by stable IDs, not copied full account objects. |
+| CRM | crm_calls, crm_visits, crm_followups | One call, visit, or follow-up per row. Index owner, customer, created time, and next-follow-up fields according to measured filters. |
+| Notifications | notifications, notification_recipients | One notification per row; one recipient/read-state row per user and notification. This allows one user's read action to update one row. |
+| Media | media_assets metadata table plus object storage for bytes | One uploaded object per metadata row. Keep object key, checksum, MIME type, size, uploader, entity link, and timestamps in SQL; do not store Base64 image bytes in the application snapshot. |
+| Audit/approvals | audit_events, approval_requests where not already represented | Append durable events for edits, cancellations, approvals, rejections, and deletions. Use business status/soft-delete fields where history must remain; do not hard-delete placed orders as a speed shortcut. |
+| Migration/reliability | schema_migrations, app_outbox only if transactional dual-write is required | Record applied schema versions. Outbox rows are idempotent and retryable; they are not a substitute for a transaction/parity check. |
+
+### Table/column design rules
+
+- Use stable primary keys, explicit foreign references, timestamps, and status enums/validated values. Add foreign-key constraints only after orphan detection and restore tests; first enforce the same invariants in application code and reconciliation.
+- Add composite indexes that match actual role-scoped filters and sort order, for example (factory_stage, factory_division, updated_at, id) or (customer_id, created_at, id), only after checking the real queue predicates and SQL query plan. Avoid speculative indexes that make every write slower.
+- Return only needed columns and a bounded page. Use cursor pagination with a stable tie-breaker such as (created_at, id); calculate counts with dedicated indexed queries instead of transferring every row.
+- Keep parent/order and child/line writes in one transaction. An edit that removes a line must delete or soft-delete exactly that child row and append the appropriate audit event; retries must be idempotent.
+- Keep authorization filters in SQL/repository query construction and verify them per role. Do not load all domains and filter them in the browser.
+- Use prepared statements and a measured connection pool. Separate tables distribute data organization and allow indexes; they do not create extra database servers or guarantee parallel capacity by themselves. Pool saturation, locks, missing indexes, N+1 queries, or the old full-snapshot write can still make the site slow.
+- Do not keep both a new normalized write and the old whole-snapshot write on the critical request path indefinitely. During transition use a measured, observable, idempotent dual-write/shadow-read window; retire the KV write for a domain only after exact parity and rollback checks.
+
+### Migration order
+
+1. Inventory current fields, SQL tables, roles, write routes, audit expectations, and relations. Decide whether current members/customers tables can be reused before introducing a shared users table.
+2. Take and restore-verify a Testing backup; export exact order and line IDs; resolve the current mirror mismatch without touching protected/non-test records.
+3. Add versioned, additive migrations on Testing. Backfill one domain at a time in bounded batches; checkpoint and report conflicts instead of overwriting.
+4. Dual-write atomically or through a transactional outbox; compare snapshot and SQL with counts, IDs, and checksums. Add shadow reads and alert on divergence.
+5. Switch one API/dashboard domain at a time to bounded SQL reads/writes. Exercise create, edit, delete/cancel, approval, rejection, stage change, retry, and concurrent roles; measure the same workload before/after.
+6. Keep an immediate feature-flag rollback to the old read path during Testing soak. If SQL is selected as canonical, first prove SQL backup/restore and record the authoritative migration watermark.
+7. Stop the whole-snapshot write only after all active domains no longer depend on it. Keep a deliberate export/recovery tool for the transition period.
+8. Once Testing acceptance is recorded, prepare the Production PR from those exact reviewed implementation commits and apply environment configuration separately. No live migration or cutover is part of this planning PR.
