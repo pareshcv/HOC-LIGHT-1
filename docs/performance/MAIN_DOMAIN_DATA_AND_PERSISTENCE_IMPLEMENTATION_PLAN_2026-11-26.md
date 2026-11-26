@@ -311,3 +311,29 @@ Before/after સરખામણી એક જ workload, data volume, account sco
 - PR reviewમાં environment variable names અને behavior જ દેખાડવા; actual values ક્યારેય નહીં.
 
 **આ PRની હાલની હદ:** snapshot serialization/refresh સુધારાઓ હાલના Mainમાં પહેલેથી હાજર છે. આ PRમાં live MySQL environment precedence અને આ document ઉમેરાય છે. Normalized domain tables, resumable backfill, cursor APIs અને domain cutover હજુ આ જ PRમાં આગામી implementation commitsમાં ઉમેરવાના છે; આ પગલાં થયા પહેલાં migration complete હોવાનો દાવો કરવો નહીં.
+
+
+## 14. PR #456 code audit અને વર્તમાન અમલીકરણ સ્થિતિ
+
+### આ PRમાં કરી શકાયેલી સલામત code cleanup
+
+- Bundled product chunks, bundled categories અને bundled review records દૂર કર્યા. Catalogue business data માટે code-defined records હવે fallback તરીકે બનાવાતા નથી.
+- Hardcoded default sales representatives, staff/member accounts, customers અને default passwords દૂર કર્યા. હાલના persisted account IDs અને credentials જ ઉપયોગમાં લેવાય છે; ખાલી data હોય ત્યારે કોઈ demo account ફરી બનાવાતો નથી.
+- Demo product ID આધારિત status overrides અને વિશેષ diagnostics દૂર કર્યા. Product status persisted rowમાંથી જ આવે છે.
+- Suggestion catalogueની hardcoded seed import, startup delete/reset અને MySQL બંધ હોય ત્યારે in-memory write fallback દૂર કર્યા. Startup હવે persisted suggestionsને નષ્ટ કરતું નથી.
+- Temporary synthetic account sessions/order generator, તેના UI controls, scripts અને documentation દૂર કર્યા.
+- PR #456ની MySQL configuration હવે hardcoded database-name gate વિના canonical MYSQL_* runtime configuration લે છે. Secret values repositoryમાં ઉમેર્યા નથી.
+
+### હજી બાકીનું મુખ્ય migration કામ
+
+- હાલના KV snapshot અને દરેક હાલની relational tableનું સંપૂર્ણ schema/field/ID inventory.
+- Migration version table, restart-safe checkpoint/backfill, duplicate handling અને idempotent retry.
+- Orders/order itemsથી શરૂઆત કરીને દરેક domainનું transactional repository, scoped APIs અને legacy snapshot parity reconciliation.
+- Enquiries/lines, CRM calls, visits, follow-ups, notifications/read state, audit, media metadata, dashboard preferences અને item suggestions માટે domain પ્રમાણે read/write cutover.
+- Query-planથી પુરવાર થયેલા indexes, deterministic cursor pagination, access-scope checks અને targeted refresh events.
+- Live data માટે operator-confirmed backup/restore, rollback drill અને parity report. આ code changes દરમિયાન live database schema/rows વાંચ્યા કે બદલ્યા નથી.
+- સમાન workloadના baseline અને after measurements (p50/p95/p99, payload size, query plans/rows examined, write queue wait, errors અને integrity). આ વિના speed percentage નક્કી કરી શકાય નહીં.
+
+### Merge readiness
+
+આ code cleanup પોતે full data migration પૂરું કરતું નથી. #456ને સંપૂર્ણ performance-migration તરીકે merge કરવા પહેલાં ઉપરના pending schema/backfill/read-write cutover કામ તથા જરૂરી code/build checks અને review pass થવા જોઈએ. હાલની સ્થિતિ “cleanup complete, domain migration pending” છે; production data migration અથવા speed improvementનું કોઈ દાવો કરવામાં આવતો નથી.
