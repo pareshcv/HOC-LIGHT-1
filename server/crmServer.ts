@@ -77,7 +77,8 @@ import {
   clearAllOrderItemSuggestions,
   logAdminAuditAction,
   loadOrderListWindow,
-  backfillOrderListColumns
+  startOrderListColumnBackfill,
+  isOrderListBackfillReady
 } from './mysqlAdapter';
 import {
   isEditableOrderSuggestionCategory,
@@ -6254,6 +6255,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(401).json({ error: 'Authentication required. Please log in.' });
     }
 
+    const authRole = normalizeRole(authUser.role);
     const db = ensureCrmDataInitialized(getDatabase());
     const { salesRepId, customerId } = req.query;
 
@@ -6358,7 +6360,6 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (repairedApprovalState) saveDatabase(db);
 
     let filtered = [...(db.orders || [])];
-    const authRole = normalizeRole(authUser.role);
     if (authRole === 'CUSTOMER') {
       // Archived orders remain visible in a customer's own history.
       filtered = filtered.filter(o => o.customerId === authUser.userId);
@@ -6551,26 +6552,6 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.json({ selectedMonth, accountingOrderCounts });
     }
     if (orderWindowMode === 'initial' || orderWindowMode === 'older') {
-      const canViewFinancialDetails = hasOrderHistoryTimelinePermission(db, authUser);
-      const canUseGlobalSqlWindow = req.query.useIndexedWindow === '1' && req.query.pendingFirst !== '1' && !salesRepId && !customerId &&
-        !['CUSTOMER', 'SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(authRole);
-      if (canUseGlobalSqlWindow) {
-        await backfillOrderListColumns(db.orders || []);
-        const windowData = await loadOrderListWindow({
-          window: orderWindowMode as 'initial' | 'older',
-          limit: Number(req.query.limit) || 50,
-          cursor: typeof req.query.cursor === 'string' ? req.query.cursor : null
-        });
-        if (windowData) {
-          const scopedOrders = canViewFinancialDetails
-            ? windowData.orders
-            : windowData.orders.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
-                includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
-              }));
-          return res.json({ ...windowData, orders: scopedOrders });
-        }
-      }
-
       const statusCounts: Record<string, number> = {};
       const factoryOrderCounts = { total: filtered.length, running: 0, completed: 0, cancelled: 0, rejected: 0 };
       for (const order of filtered) {
@@ -6863,7 +6844,6 @@ const oldName = order.responsibleMemberName || 'unassigned';
   // Static search must precede the /orders/:id route.
   router.get('/orders/universal-search', requireRoles('MAIN_ADMIN', 'ADMIN', 'SALES_HEAD', 'SALES_REPRESENTATIVE', 'ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'), async (req: Request, res: Response) => {
     try {
-      const db = ensureCrmDataInitialized(getDatabase());
       const actor = (req as any).user || {};
       const actorRole = String(actor.role || '').toUpperCase();
       const actorId = String(actor.userId || actor.id || '');
@@ -6878,23 +6858,19 @@ const oldName = order.responsibleMemberName || 'unassigned';
       // write APIs and the dedicated CRM dashboards continue to enforce their existing role and ownership scopes.
       const windowMode = String(req.query.window || '').toLowerCase();
       const isWindowRequest = (windowMode === 'initial' || windowMode === 'older') && !query && req.query.paginate !== '1';
-      if (isWindowRequest && req.query.useIndexedWindow === '1' && statusFilter === 'ALL' && repFilter === 'ALL') {
-        await backfillOrderListColumns(db.orders || []);
-        const sqlWindow = await loadOrderListWindow({
-          window: windowMode as 'initial' | 'older',
-          limit: Number(req.query.limit) || 50,
-          cursor: typeof req.query.cursor === 'string' ? req.query.cursor : null
-        });
-        if (sqlWindow) {
-          const canViewFinancialDetails = hasOrderHistoryTimelinePermission(db, actor);
-          const scopedOrders = canViewFinancialDetails
-            ? sqlWindow.orders
-            : sqlWindow.orders.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
-                includeInstructionHistory: ['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(actorRole)
-              }));
-          return res.json({ ...sqlWindow, orders: scopedOrders });
+      if (isWindowRequest && ['MAIN_ADMIN', 'ADMIN'].includes(actorRole) && statusFilter === 'ALL' && repFilter === 'ALL') {
+        if (!isOrderListBackfillReady()) {
+          void startOrderListColumnBackfill();
+        } else {
+          const sqlWindow = await loadOrderListWindow({
+            window: windowMode as 'initial' | 'older',
+            limit: Number(req.query.limit) || 50,
+            cursor: typeof req.query.cursor === 'string' ? req.query.cursor : null
+          });
+          if (sqlWindow) return res.json(sqlWindow);
         }
       }
+      const db = ensureCrmDataInitialized(getDatabase());
       let allOrders = db.orders || [];
 
       if (query) {
