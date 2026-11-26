@@ -3246,7 +3246,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                               src={cust.photoUrl || cust.shopLogoUrl}
                               name={cust.shopName}
                               size="md"
-                              status={cust.status}
+                              status={cust.status === 'active' ? 'active' : 'inactive'}
                               className="shrink-0"
                             />
                             <div className="min-w-0">
