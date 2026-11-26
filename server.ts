@@ -102,7 +102,7 @@ const persistenceRequestContext = new AsyncLocalStorage<PersistenceRequestContex
 const databaseRevisionSubscribers = new Set<Response>();
 
 function broadcastDatabaseRevision(revision: number, lastModified: string, domains: string[]): void {
-  const frame = 'event: revision\\ndata: ' + JSON.stringify({ revision, lastModified, domains }) + '\\n\\n';
+  const frame = 'event: revision\ndata: ' + JSON.stringify({ revision, lastModified, domains }) + '\n\n';
   for (const subscriber of databaseRevisionSubscribers) {
     try { subscriber.write(frame); } catch { databaseRevisionSubscribers.delete(subscriber); }
   }
@@ -116,7 +116,7 @@ app.get('/api/events/database-revision', authenticateToken, (req: Request, res: 
   res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders?.();
   databaseRevisionSubscribers.add(res);
-  res.write('event: revision\\ndata: ' + JSON.stringify({ ...getDbRevisionInfo(), domains: ['global'] }) + '\\n\\n');
+  res.write('event: revision\ndata: ' + JSON.stringify({ ...getDbRevisionInfo(), domains: ['global'] }) + '\n\n');
   const heartbeat = setInterval(() => { try { res.write(': keep-alive\n\n'); } catch {} }, 25000);
   req.on('close', () => { clearInterval(heartbeat); databaseRevisionSubscribers.delete(res); });
 });
