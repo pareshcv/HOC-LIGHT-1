@@ -8,8 +8,8 @@ import crypto from 'crypto';
 import os from 'os';
 import { AsyncLocalStorage } from 'async_hooks';
 import { createServer as createViteServer } from 'vite';
-import { initialProducts, initialCategories, initialSettings } from './src/data/catalogueData';
-import { initialCustomerReviews } from './src/data/reviewsData';
+import { initialSettings } from './src/data/catalogueData';
+
 import { Product, Category, WebsiteSettings, EnquiryRecord, CustomerReview } from './src/types';
 import { ensureDefaultBrochureExists } from './server/brochureGenerator';
 import { createCrmRouter, authenticateToken, ensureCrmDataInitialized, registerSession, generateSecureToken, isGlobalAccessLockActive, globalAccessLockDurationMs, revokeStaffSessions } from './server/crmServer';
@@ -1271,9 +1271,6 @@ function getDatabase(): DatabaseSchema {
     if (fs.existsSync(DB_FILE)) {
       const data = fs.readFileSync(DB_FILE, 'utf-8');
       const parsed = JSON.parse(data);
-      if (!parsed.reviews || !Array.isArray(parsed.reviews) || parsed.reviews.length === 0) {
-        parsed.reviews = initialCustomerReviews;
-      }
       if (parsed.settings) {
         if (parsed.settings.hocDivisionPoint1 === '36 Catalogue Models ready for rapid project dispatch') {
           parsed.settings.hocDivisionPoint1 = 'Complete Catalogue Models ready for rapid project dispatch';
@@ -1285,19 +1282,6 @@ function getDatabase(): DatabaseSchema {
           parsed.settings.whatsappTemplate = 'Hello!  Lacto Enterprise,\n\nI am interested in your Products \n\nPlease share your Products catelogue.\n\nThank you.';
         }
       }
-      if (parsed.admin) {
-        if (!parsed.admin.email || parsed.admin.email.trim() === 'admin' || parsed.admin.email === 'admin@hoclighting.com') {
-          parsed.admin.email = 'lactoenterprise2016@gmail.com';
-        }
-        if (!parsed.admin.mobile) {
-          parsed.admin.mobile = '6356771469';
-        }
-        if (!parsed.admin.passwordHash) {
-          parsed.admin.passwordHash = hashPassword('admin123');
-          (parsed.admin as any).encryptedPassword = encryptPasswordForReveal('admin123');
-          (parsed.admin as any).passwordVersion = 1;
-        }
-      }
       return ensureCrmDataInitialized(parsed) as any;
     } else {
       console.log(`[CMS Storage] Deployment initialization: Starting with default data snapshot (MySQL will hydrate if configured).`);
@@ -1307,18 +1291,12 @@ function getDatabase(): DatabaseSchema {
   }
 
   const defaultDb: DatabaseSchema = {
-    products: initialProducts,
-    categories: initialCategories,
+    products: [],
+    categories: [],
     settings: initialSettings,
     enquiries: [],
-    reviews: initialCustomerReviews,
-    admin: {
-      email: 'lactoenterprise2016@gmail.com',
-      mobile: '6356771469',
-      passwordHash: hashPassword('admin123'),
-      encryptedPassword: encryptPasswordForReveal('admin123'),
-      passwordVersion: 1
-    } as any
+    reviews: [],
+    admin: undefined as any
   };
 
   const initialized = ensureCrmDataInitialized(defaultDb);
@@ -1569,10 +1547,10 @@ app.post('/api/admin/mysql-config', requireAdminAuth, async (req: Request, res: 
 
     if (!explicitConfig.host || !explicitConfig.user || !explicitConfig.password ||
         !Number.isInteger(explicitConfig.port) || explicitConfig.port < 1 || explicitConfig.port > 65535 ||
-        explicitConfig.database !== 'u615518074_Testing') {
+        !explicitConfig.database) {
       return res.status(400).json({
         success: false,
-        error: 'Enter host, port, username, password, and exactly u615518074_Testing. No values are filled from defaults.'
+        error: 'Enter a complete database configuration. No values are filled from defaults.'
       });
     }
 
