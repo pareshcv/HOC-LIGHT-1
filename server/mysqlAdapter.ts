@@ -52,7 +52,7 @@ let lastAccessDeniedIp: string | null = null;
 const RETRY_COOLDOWN_MS = 15000;
 
 type RelationalSnapshotSignatures = Map<string, Map<string, string>>;
-const RELATIONAL_COLLECTIONS = ['products', 'categories', 'orders', 'enquiries', 'members', 'customers'] as const;
+const RELATIONAL_COLLECTIONS = ['products', 'categories', 'orders', 'enquiries', 'members', 'customers', 'crmCalls', 'crmVisits', 'notifications', 'crmContacts', 'crmProspects', 'crmOpportunities', 'crmFollowUps', 'crmTargets'] as const;
 let lastRelationalSnapshotSignatures: RelationalSnapshotSignatures | null = null;
 
 function relationalRecordFingerprint(value: unknown): string {
@@ -394,6 +394,62 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS enquiry_entries (
+        enquiry_id VARCHAR(255) NOT NULL,
+        entry_type VARCHAR(32) NOT NULL,
+        entry_position INT UNSIGNED NOT NULL,
+        data_json LONGTEXT NOT NULL,
+        PRIMARY KEY (enquiry_id, entry_type, entry_position),
+        INDEX idx_enquiry_entries_type_position (entry_type, entry_position, enquiry_id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS crm_calls (
+        id VARCHAR(255) PRIMARY KEY,
+        user_id VARCHAR(255) NOT NULL DEFAULT '',
+        customer_id VARCHAR(255) NOT NULL DEFAULT '',
+        created_at DATETIME NULL,
+        data_json LONGTEXT NOT NULL,
+        INDEX idx_crm_calls_user_created (user_id, created_at, id),
+        INDEX idx_crm_calls_customer_created (customer_id, created_at, id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS crm_visits (
+        id VARCHAR(255) PRIMARY KEY,
+        user_id VARCHAR(255) NOT NULL DEFAULT '',
+        customer_id VARCHAR(255) NOT NULL DEFAULT '',
+        created_at DATETIME NULL,
+        data_json LONGTEXT NOT NULL,
+        INDEX idx_crm_visits_user_created (user_id, created_at, id),
+        INDEX idx_crm_visits_customer_created (customer_id, created_at, id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS notifications (
+        id VARCHAR(255) PRIMARY KEY,
+        recipient_id VARCHAR(255) NOT NULL DEFAULT '',
+        recipient_role VARCHAR(100) NOT NULL DEFAULT 'ALL',
+        created_at DATETIME NULL,
+        data_json LONGTEXT NOT NULL,
+        INDEX idx_notifications_recipient_created (recipient_id, recipient_role, created_at, id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+    for (const table of ['crm_contacts', 'crm_prospects', 'crm_opportunities', 'crm_followups', 'crm_targets']) {
+      await connection.query(`
+        CREATE TABLE IF NOT EXISTS ${table} (
+          id VARCHAR(255) PRIMARY KEY,
+          user_id VARCHAR(255) NOT NULL DEFAULT '',
+          customer_id VARCHAR(255) NOT NULL DEFAULT '',
+          created_at DATETIME NULL,
+          data_json LONGTEXT NOT NULL,
+          INDEX idx_${table}_user_created (user_id, created_at, id),
+          INDEX idx_${table}_customer_created (customer_id, created_at, id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+      `);
+    }
 
     await connection.query(`
       CREATE TABLE IF NOT EXISTS members (
@@ -977,7 +1033,7 @@ export async function logAdminAuditAction(
 
 // Sync relational tables for products, categories, orders, enquiries, members, customers, settings
 async function executeBulkUpsert(
-  currentPool: mysql.Pool,
+  currentPool: any,
   table: string,
   columns: string[],
   rows: any[][],
@@ -1038,13 +1094,59 @@ function getOrderTerminalAt(order: any, terminalStatus: string | null): Date | n
   return null;
 }
 
+function toSqlDateOrNull(value: unknown): Date | null {
+  if (!value) return null;
+  const parsed = new Date(value as any);
+  return Number.isFinite(parsed.getTime()) ? parsed : null;
+}
+
+async function syncActivityRows(
+  db: any,
+  currentPool: mysql.Pool,
+  previousSignatures: RelationalSnapshotSignatures | null,
+  collection: 'crmCalls' | 'crmVisits' | 'notifications' | 'crmContacts' | 'crmProspects' | 'crmOpportunities' | 'crmFollowUps' | 'crmTargets',
+  table: 'crm_calls' | 'crm_visits' | 'notifications' | 'crm_contacts' | 'crm_prospects' | 'crm_opportunities' | 'crm_followups' | 'crm_targets',
+  mapRow: (record: any) => any[]
+): Promise<void> {
+  const records = Array.isArray(db?.[collection]) ? db[collection] : [];
+  const previousIds = previousSignatures?.get(collection);
+  const currentIds = new Set(records.map((record: any) => String(record?.id || '').trim()).filter(Boolean));
+  const removedIds = previousIds
+    ? Array.from(previousIds.keys()).filter(id => !currentIds.has(id))
+    : [];
+  const rows = getChangedRelationalRecords(db, collection, previousSignatures)
+    .filter((record: any) => record?.id).map(mapRow);
+  const columns = table === 'notifications'
+    ? ['id', 'recipient_id', 'recipient_role', 'created_at', 'data_json']
+    : ['id', 'user_id', 'customer_id', 'created_at', 'data_json'];
+  const updates = columns.slice(1);
+  const connection = await currentPool.getConnection();
+  try {
+    await connection.beginTransaction();
+  if (previousIds) {
+    for (let offset = 0; offset < removedIds.length; offset += 200) {
+      const batch = removedIds.slice(offset, offset + 200);
+        await connection.execute(`DELETE FROM ${table} WHERE id IN (${batch.map(() => '?').join(', ')})`, batch);
+    }
+  }
+    await executeBulkUpsert(connection, table, columns, rows, updates);
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
 async function syncRelationalTables(
   db: any,
   currentPool: mysql.Pool,
-  previousSignatures: RelationalSnapshotSignatures | null
+  previousSignatures: RelationalSnapshotSignatures | null,
+  onlyCollection?: string
 ): Promise<boolean> {
   try {
-    if (Array.isArray(db.products)) {
+    if ((!onlyCollection || onlyCollection === 'products') && Array.isArray(db.products)) {
       const rows = getChangedRelationalRecords(db, 'products', previousSignatures).filter((p: any) => p?.id).map((p: any) => [
         String(p.id), p.modelNumber || '', p.name || '', p.categoryId || '', p.categoryName || '',
         p.wattage || '', Number(p.price || p.mrpPrice || 0), p.status || 'active', p.mainImage || '', JSON.stringify(p)
@@ -1052,18 +1154,36 @@ async function syncRelationalTables(
       await executeBulkUpsert(currentPool, 'products',
         ['id', 'model_number', 'name', 'category_id', 'category_name', 'wattage', 'price', 'status', 'main_image', 'data_json'],
         rows, ['model_number', 'name', 'category_id', 'category_name', 'wattage', 'price', 'status', 'main_image', 'data_json']);
+      const previousIds = previousSignatures?.get('products');
+      if (previousIds) {
+        const currentIds = new Set(db.products.map((product: any) => String(product?.id || '').trim()).filter(Boolean));
+        const removedIds = Array.from(previousIds.keys()).filter(id => !currentIds.has(id));
+        for (let offset = 0; offset < removedIds.length; offset += 200) {
+          const batch = removedIds.slice(offset, offset + 200);
+          await currentPool.execute(`DELETE FROM products WHERE id IN (${batch.map(() => '?').join(', ')})`, batch);
+        }
+      }
     }
 
-    if (Array.isArray(db.categories)) {
+    if ((!onlyCollection || onlyCollection === 'categories') && Array.isArray(db.categories)) {
       const rows = getChangedRelationalRecords(db, 'categories', previousSignatures).filter((c: any) => c?.id).map((c: any) => [
         String(c.id), c.name || '', c.slug || '', c.description || '', JSON.stringify(c)
       ]);
       await executeBulkUpsert(currentPool, 'categories',
         ['id', 'name', 'slug', 'description', 'data_json'],
         rows, ['name', 'slug', 'description', 'data_json']);
+      const previousIds = previousSignatures?.get('categories');
+      if (previousIds) {
+        const currentIds = new Set(db.categories.map((category: any) => String(category?.id || '').trim()).filter(Boolean));
+        const removedIds = Array.from(previousIds.keys()).filter(id => !currentIds.has(id));
+        for (let offset = 0; offset < removedIds.length; offset += 200) {
+          const batch = removedIds.slice(offset, offset + 200);
+          await currentPool.execute(`DELETE FROM categories WHERE id IN (${batch.map(() => '?').join(', ')})`, batch);
+        }
+      }
     }
 
-    if (Array.isArray(db.orders)) {
+    if ((!onlyCollection || onlyCollection === 'orders') && Array.isArray(db.orders)) {
       const orderRows: any[][] = [];
       const orderItemRows: any[][] = [];
       const changedOrders = getChangedRelationalRecords(db, 'orders', previousSignatures);
@@ -1072,11 +1192,12 @@ async function syncRelationalTables(
         const terminalStatus = getOrderTerminalStatus(order);
         const terminalAt = getOrderTerminalAt(order, terminalStatus);
         const orderStatus = terminalStatus || String(order.orderStatus || order.status || order.factoryStage || 'PENDING').toUpperCase();
+        const { items: _items, ...orderHeader } = order;
         orderRows.push([
           String(order.id), order.customerId || '', order.shopName || '', order.mobile || '',
           orderStatus, orderStatus, terminalAt, order.archivedAt ? new Date(order.archivedAt) : null,
           Number(order.totalAmount || 0),
-          Number(order.totalItems || (order.items ? order.items.length : 0)), JSON.stringify(order)
+          Number(order.totalItems || (order.items ? order.items.length : 0)), JSON.stringify(orderHeader)
         ]);
         if (Array.isArray(order.items)) {
           order.items.forEach((item: any, itemIndex: number) => {
@@ -1089,25 +1210,83 @@ async function syncRelationalTables(
           });
         }
       }
-      await executeBulkUpsert(currentPool, 'orders',
-        ['id', 'customer_id', 'shop_name', 'mobile', 'status', 'order_status', 'terminal_at', 'archived_at', 'total_amount', 'total_items', 'data_json'],
-        orderRows, ['customer_id', 'shop_name', 'mobile', 'status', 'order_status', 'terminal_at', 'archived_at', 'total_amount', 'total_items', 'data_json']);
-      await executeBulkUpsert(currentPool, 'order_items',
-        ['id', 'order_id', 'product_id', 'model_number', 'item_name', 'quantity', 'unit_price', 'wattage', 'data_json'],
-        orderItemRows, ['order_id', 'product_id', 'model_number', 'item_name', 'quantity', 'unit_price', 'wattage', 'data_json']);
+      const orderConnection = await currentPool.getConnection();
+      try {
+        await orderConnection.beginTransaction();
+        await executeBulkUpsert(orderConnection, 'orders',
+          ['id', 'customer_id', 'shop_name', 'mobile', 'status', 'order_status', 'terminal_at', 'archived_at', 'total_amount', 'total_items', 'data_json'],
+          orderRows, ['customer_id', 'shop_name', 'mobile', 'status', 'order_status', 'terminal_at', 'archived_at', 'total_amount', 'total_items', 'data_json']);
+        const changedOrderIds = changedOrders.map((order: any) => String(order?.id || '')).filter(Boolean);
+        for (let offset = 0; offset < changedOrderIds.length; offset += 200) {
+          const batch = changedOrderIds.slice(offset, offset + 200);
+          await orderConnection.execute(`DELETE FROM order_items WHERE order_id IN (${batch.map(() => '?').join(', ')})`, batch);
+        }
+        await executeBulkUpsert(orderConnection, 'order_items',
+          ['id', 'order_id', 'product_id', 'model_number', 'item_name', 'quantity', 'unit_price', 'wattage', 'data_json'],
+          orderItemRows, ['order_id', 'product_id', 'model_number', 'item_name', 'quantity', 'unit_price', 'wattage', 'data_json']);
+        await orderConnection.commit();
+      } catch (error) {
+        await orderConnection.rollback();
+        throw error;
+      } finally {
+        orderConnection.release();
+      }
     }
 
-    if (Array.isArray(db.enquiries)) {
-      const rows = getChangedRelationalRecords(db, 'enquiries', previousSignatures).filter((e: any) => e?.id).map((e: any) => [
+    if ((!onlyCollection || onlyCollection === 'enquiries') && Array.isArray(db.enquiries)) {
+      const changedEnquiries = getChangedRelationalRecords(db, 'enquiries', previousSignatures).filter((e: any) => e?.id);
+      const rows = changedEnquiries.map((e: any) => {
+        const { inquiryItems: _inquiryItems, convertedOrderItems: _convertedOrderItems, ...enquiryHeader } = e;
+        return [
         String(e.id), e.customerName || e.name || '', e.mobile || '', e.email || '',
-        e.shopName || '', e.status || 'new', JSON.stringify(e)
-      ]);
-      await executeBulkUpsert(currentPool, 'enquiries',
-        ['id', 'customer_name', 'mobile', 'email', 'shop_name', 'status', 'data_json'],
-        rows, ['customer_name', 'mobile', 'email', 'shop_name', 'status', 'data_json']);
+        e.shopName || '', e.status || 'new', JSON.stringify(enquiryHeader)
+        ];
+      });
+      const entryRows: any[][] = [];
+      for (const enquiry of changedEnquiries) {
+        for (const [entryType, entries] of [
+          ['INQUIRY', enquiry.inquiryItems],
+          ['CONVERTED_ORDER', enquiry.convertedOrderItems]
+        ] as const) {
+          if (!Array.isArray(entries)) continue;
+          entries.forEach((entry: any, entryPosition: number) => {
+            entryRows.push([String(enquiry.id), entryType, entryPosition, JSON.stringify(entry)]);
+          });
+        }
+      }
+      const previousEnquiries = previousSignatures?.get('enquiries');
+      const currentIds = new Set(db.enquiries.map((entry: any) => String(entry?.id || '').trim()).filter(Boolean));
+      const removedIds = previousEnquiries
+        ? Array.from(previousEnquiries.keys()).filter(id => !currentIds.has(id))
+        : [];
+      const enquiryConnection = await currentPool.getConnection();
+      try {
+        await enquiryConnection.beginTransaction();
+        await executeBulkUpsert(enquiryConnection, 'enquiries',
+          ['id', 'customer_name', 'mobile', 'email', 'shop_name', 'status', 'data_json'],
+          rows, ['customer_name', 'mobile', 'email', 'shop_name', 'status', 'data_json']);
+        for (const enquiry of changedEnquiries) {
+          await enquiryConnection.execute('DELETE FROM enquiry_entries WHERE enquiry_id = ?', [String(enquiry.id)]);
+        }
+        await executeBulkUpsert(enquiryConnection, 'enquiry_entries',
+          ['enquiry_id', 'entry_type', 'entry_position', 'data_json'], entryRows,
+          ['data_json']);
+        for (let offset = 0; offset < removedIds.length; offset += 200) {
+          const batch = removedIds.slice(offset, offset + 200);
+          const placeholders = batch.map(() => '?').join(', ');
+          await enquiryConnection.execute(`DELETE FROM enquiry_entries WHERE enquiry_id IN (${placeholders})`, batch);
+          await enquiryConnection.execute(`DELETE FROM enquiries WHERE id IN (${placeholders})`, batch);
+        }
+        await enquiryConnection.commit();
+      } catch (error) {
+        await enquiryConnection.rollback();
+        throw error;
+      } finally {
+        enquiryConnection.release();
+      }
     }
 
-    if (Array.isArray(db.members)) {
+    if ((!onlyCollection || onlyCollection === 'members') && Array.isArray(db.members)) {
       const rows = getChangedRelationalRecords(db, 'members', previousSignatures).filter((member: any) => member?.id).map((member: any) => [
         String(member.id), member.memberId || '', member.name || '', member.role || '',
         member.mobile || '', member.email || '', member.status || 'ACTIVE', JSON.stringify(member)
@@ -1117,7 +1296,7 @@ async function syncRelationalTables(
         rows, ['member_id', 'name', 'role', 'mobile', 'email', 'status', 'data_json']);
     }
 
-    if (Array.isArray(db.customers)) {
+    if ((!onlyCollection || onlyCollection === 'customers') && Array.isArray(db.customers)) {
       const rows = getChangedRelationalRecords(db, 'customers', previousSignatures).filter((customer: any) => customer?.id).map((customer: any) => [
         String(customer.id), customer.shopName || '', customer.ownerName || customer.name || '',
         customer.mobile || '', customer.email || '', customer.status || 'approved', JSON.stringify(customer)
@@ -1127,8 +1306,54 @@ async function syncRelationalTables(
         rows, ['shop_name', 'owner_name', 'mobile', 'email', 'status', 'data_json']);
     }
 
-    if (db.settings && typeof db.settings === 'object') {
+    if ((!onlyCollection || onlyCollection === 'crmCalls') && Array.isArray(db.crmCalls)) {
+      await syncActivityRows(db, currentPool, previousSignatures, 'crmCalls', 'crm_calls', (call: any) => [
+        String(call.id), String(call.userId || ''), String(call.customerId || ''),
+        toSqlDateOrNull(call.timestamp || call.createdAt || call.date), JSON.stringify(call)
+      ]);
+    }
+
+    if ((!onlyCollection || onlyCollection === 'crmVisits') && Array.isArray(db.crmVisits)) {
+      await syncActivityRows(db, currentPool, previousSignatures, 'crmVisits', 'crm_visits', (visit: any) => [
+        String(visit.id), String(visit.userId || ''), String(visit.customerId || ''),
+        toSqlDateOrNull(visit.timestamp || visit.createdAt || visit.date), JSON.stringify(visit)
+      ]);
+    }
+
+    if ((!onlyCollection || onlyCollection === 'notifications') && Array.isArray(db.notifications)) {
+      await syncActivityRows(db, currentPool, previousSignatures, 'notifications', 'notifications', (notification: any) => [
+        String(notification.id), String(notification.recipientId || ''),
+        String(notification.recipientRole || 'ALL').toUpperCase(),
+        toSqlDateOrNull(notification.createdAt), JSON.stringify(notification)
+      ]);
+    }
+
+    const crmDomains = [
+      ['crmContacts', 'crm_contacts'],
+      ['crmProspects', 'crm_prospects'],
+      ['crmOpportunities', 'crm_opportunities'],
+      ['crmFollowUps', 'crm_followups'],
+      ['crmTargets', 'crm_targets']
+    ] as const;
+    for (const [collection, table] of crmDomains) {
+      if ((!onlyCollection || onlyCollection === collection) && Array.isArray(db[collection])) {
+        await syncActivityRows(db, currentPool, previousSignatures, collection, table, (record: any) => [
+          String(record.id), String(record.userId || record.createdById || ''), String(record.customerId || ''),
+          toSqlDateOrNull(record.timestamp || record.createdAt || record.date || record.dueDate), JSON.stringify(record)
+        ]);
+      }
+    }
+
+    if ((!onlyCollection || onlyCollection === 'settings') && db.settings && typeof db.settings === 'object') {
       const previousSettings = previousSignatures?.get('settings');
+      const currentKeys = new Set(Object.keys(db.settings).map(String));
+      const removedKeys = previousSettings
+        ? Array.from(previousSettings.keys()).filter(settingKey => !currentKeys.has(settingKey))
+        : [];
+      for (let offset = 0; offset < removedKeys.length; offset += 200) {
+        const batch = removedKeys.slice(offset, offset + 200);
+        await currentPool.execute(`DELETE FROM settings WHERE setting_key IN (${batch.map(() => '?').join(', ')})`, batch);
+      }
       const rows = Object.entries(db.settings)
         .filter(([key, value]) => !previousSettings || previousSettings.get(String(key)) !== relationalRecordFingerprint(value))
         .map(([key, value]) => [key, typeof value === 'string' ? value : JSON.stringify(value)]);
@@ -1268,6 +1493,37 @@ export interface OrderListWindowResult {
   nextCursor: string | null;
 }
 
+async function hydrateOrderItems(currentPool: mysql.Pool, orders: any[]): Promise<void> {
+  const orderIds = Array.from(new Set(orders.map(order => String(order?.id || '')).filter(Boolean)));
+  const itemsByOrder = new Map<string, any[]>();
+  for (let offset = 0; offset < orderIds.length; offset += 200) {
+    const batch = orderIds.slice(offset, offset + 200);
+    const [rows]: any = await currentPool.execute(
+      `SELECT id, order_id, product_id, model_number, item_name, quantity, unit_price, wattage, data_json
+         FROM order_items WHERE order_id IN (${batch.map(() => '?').join(', ')}) ORDER BY order_id, id`,
+      batch
+    );
+    for (const row of Array.isArray(rows) ? rows : []) {
+      let item: any = null;
+      try { item = row.data_json ? JSON.parse(String(row.data_json)) : null; } catch {}
+      if (!item || typeof item !== 'object') item = {
+        productId: row.product_id || '', modelNumber: row.model_number || '',
+        name: row.item_name || '', quantity: Number(row.quantity || 1),
+        unitPrice: Number(row.unit_price || 0), wattage: row.wattage || ''
+      };
+      item.id = String(row.id);
+      const orderId = String(row.order_id || '');
+      const entries = itemsByOrder.get(orderId) || [];
+      entries.push(item);
+      itemsByOrder.set(orderId, entries);
+    }
+  }
+  for (const order of orders) {
+    const items = itemsByOrder.get(String(order?.id || ''));
+    if ((!Array.isArray(order.items) || order.items.length === 0) && items) order.items = items;
+  }
+}
+
 /** Load a small terminal-history window directly from the indexed relational table. */
 export async function loadOrderListWindow(options: {
   window: 'initial' | 'older';
@@ -1346,8 +1602,10 @@ export async function loadOrderListWindow(options: {
       );
       pendingOrders = (Array.isArray(pendingRows) ? pendingRows : []).map((row: any) => JSON.parse(row.data_json || '{}'));
     }
+    const visibleOrders = options.window === 'initial' ? [...pendingOrders, ...completedPage] : completedPage;
+    await hydrateOrderItems(currentPool, visibleOrders);
     return {
-      orders: options.window === 'initial' ? [...pendingOrders, ...completedPage] : completedPage,
+      orders: visibleOrders,
       totalMatches,
       statusCounts,
       factoryOrderCounts,
@@ -1427,8 +1685,243 @@ async function persistDeletionTombstones(
 let queuedRelationalSnapshot: any | null = null;
 let relationalSnapshotSyncRunning = false;
 let relationalSnapshotRetryCount = 0;
+let relationalSyncChain: Promise<unknown> = Promise.resolve();
+
+function runRelationalSync(snapshot: any, pool: mysql.Pool, forceFull = false, onlyCollection?: string): Promise<boolean> {
+  const pending = relationalSyncChain.then(async () => {
+    const synced = await syncRelationalTables(snapshot, pool, forceFull ? null : lastRelationalSnapshotSignatures, onlyCollection);
+    if (synced && !onlyCollection) lastRelationalSnapshotSignatures = buildRelationalSnapshotSignatures(snapshot);
+    return synced;
+  });
+  relationalSyncChain = pending.then(() => undefined, () => undefined);
+  return pending;
+}
+const SNAPSHOT_DOMAIN_BACKFILL_KEY = 'snapshot_domain_backfill_v1';
+let snapshotDomainBackfillReady = false;
+let snapshotDomainBackfillRunning = false;
+
+const SNAPSHOT_DOMAIN_PARITY_TABLES = [
+  ['products', 'products'],
+  ['categories', 'categories'],
+  ['orders', 'orders'],
+  ['enquiries', 'enquiries'],
+  ['members', 'members'],
+  ['customers', 'customers'],
+  ['crmCalls', 'crm_calls'],
+  ['crmVisits', 'crm_visits'],
+  ['notifications', 'notifications'],
+  ['crmContacts', 'crm_contacts'],
+  ['crmProspects', 'crm_prospects'],
+  ['crmOpportunities', 'crm_opportunities'],
+  ['crmFollowUps', 'crm_followups'],
+  ['crmTargets', 'crm_targets']
+] as const;
+
+async function hasSnapshotDomainParity(snapshot: any, currentPool: mysql.Pool, onlyCollection?: string): Promise<boolean> {
+  for (const [collection, table] of SNAPSHOT_DOMAIN_PARITY_TABLES) {
+    if (onlyCollection && onlyCollection !== collection) continue;
+    const sourceRows = Array.isArray(snapshot?.[collection]) ? snapshot[collection] : [];
+    const sourceIds = new Set(sourceRows
+      .map((row: any) => String(row?.id || '').trim()).filter(Boolean));
+    if (sourceIds.size !== sourceRows.length) return false;
+    const [rows]: any = await currentPool.query(`SELECT id FROM ${table}`);
+    const targetIds = new Set((Array.isArray(rows) ? rows : []).map((row: any) => String(row.id || '').trim()));
+    if (sourceIds.size !== targetIds.size || Array.from(sourceIds).some(id => !targetIds.has(id))) return false;
+  }
+
+  if (!onlyCollection || onlyCollection === 'orders') {
+    const sourceOrderItemIds = new Set<string>();
+    for (const order of Array.isArray(snapshot?.orders) ? snapshot.orders : []) {
+      if (!order?.id || !Array.isArray(order.items)) continue;
+      order.items.forEach((item: any, index: number) => sourceOrderItemIds.add(getStableOrderItemId(String(order.id), item, index)));
+    }
+    const [orderItemRows]: any = await currentPool.query('SELECT id FROM order_items');
+    const targetOrderItemIds = new Set((Array.isArray(orderItemRows) ? orderItemRows : []).map((row: any) => String(row.id || '').trim()));
+    if (sourceOrderItemIds.size !== targetOrderItemIds.size || Array.from(sourceOrderItemIds).some(id => !targetOrderItemIds.has(id))) return false;
+  }
+
+  if (!onlyCollection || onlyCollection === 'enquiries') {
+    const sourceEntryKeys = new Set<string>();
+    for (const enquiry of Array.isArray(snapshot?.enquiries) ? snapshot.enquiries : []) {
+      const id = String(enquiry?.id || '').trim();
+      if (!id) continue;
+      for (const [entryType, entries] of [
+        ['INQUIRY', enquiry.inquiryItems],
+        ['CONVERTED_ORDER', enquiry.convertedOrderItems]
+      ] as const) {
+        if (!Array.isArray(entries)) continue;
+        entries.forEach((_entry: any, position: number) => sourceEntryKeys.add(`${id}\u0000${entryType}\u0000${position}`));
+      }
+    }
+    const [entryRows]: any = await currentPool.query('SELECT enquiry_id, entry_type, entry_position FROM enquiry_entries');
+    const targetEntryKeys = new Set((Array.isArray(entryRows) ? entryRows : []).map((row: any) => `${String(row.enquiry_id)}\u0000${String(row.entry_type)}\u0000${Number(row.entry_position)}`));
+    if (sourceEntryKeys.size !== targetEntryKeys.size || Array.from(sourceEntryKeys).some(key => !targetEntryKeys.has(key))) return false;
+  }
+
+  if (!onlyCollection || onlyCollection === 'settings') {
+    const sourceSettingKeys = new Set(Object.keys(snapshot?.settings && typeof snapshot.settings === 'object' ? snapshot.settings : {}));
+    const [settingRows]: any = await currentPool.query('SELECT setting_key FROM settings');
+    const targetSettingKeys = new Set((Array.isArray(settingRows) ? settingRows : []).map((row: any) => String(row.setting_key || '')));
+    if (sourceSettingKeys.size !== targetSettingKeys.size || Array.from(sourceSettingKeys).some(key => !targetSettingKeys.has(key))) return false;
+  }
+  return true;
+}
+
+/**
+ * Idempotently backfill the existing first-wave domain tables from the canonical
+ * snapshot. The checkpoint is only marked complete after exact ID parity passes;
+ * retries safely replay upserts if the process stops mid-run.
+ */
+async function startSnapshotDomainBackfill(snapshot: any, currentPool: mysql.Pool): Promise<void> {
+  if (snapshotDomainBackfillReady || snapshotDomainBackfillRunning) return;
+  snapshotDomainBackfillRunning = true;
+  void (async () => {
+    try {
+      const [checkpointRows]: any = await currentPool.execute(
+        'SELECT status FROM hoc_migration_checkpoints WHERE migration_key = ? LIMIT 1',
+        [SNAPSHOT_DOMAIN_BACKFILL_KEY]
+      );
+      if (String(checkpointRows?.[0]?.status || '') === 'complete' && await hasSnapshotDomainParity(snapshot, currentPool)) {
+        snapshotDomainBackfillReady = true;
+        return;
+      }
+      await currentPool.execute(
+        `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
+         VALUES (?, 'start', 'running', 0)
+         ON DUPLICATE KEY UPDATE checkpoint_value = 'start', status = 'running'`,
+        [SNAPSHOT_DOMAIN_BACKFILL_KEY]
+      );
+      const domains = [...SNAPSHOT_DOMAIN_PARITY_TABLES.map(([collection]) => collection), 'settings'];
+      for (const domain of domains) {
+        const domainKey = `${SNAPSHOT_DOMAIN_BACKFILL_KEY}_${domain}`;
+        const [domainRows]: any = await currentPool.execute(
+          'SELECT status FROM hoc_migration_checkpoints WHERE migration_key = ? LIMIT 1',
+          [domainKey]
+        );
+        const domainComplete = String(domainRows?.[0]?.status || '') === 'complete';
+        if (domainComplete && await hasSnapshotDomainParity(snapshot, currentPool, domain)) continue;
+        await currentPool.execute(
+          `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
+           VALUES (?, 'start', 'running', 0)
+           ON DUPLICATE KEY UPDATE checkpoint_value = 'start', status = 'running'`,
+          [domainKey]
+        );
+        const synced = await runRelationalSync(snapshot, currentPool, true, domain);
+        if (!synced || !(await hasSnapshotDomainParity(snapshot, currentPool, domain))) {
+          throw new Error(`Snapshot-to-domain ID parity failed for ${domain}.`);
+        }
+        const processed = domain === 'settings'
+          ? Object.keys(snapshot?.settings && typeof snapshot.settings === 'object' ? snapshot.settings : {}).length
+          : (Array.isArray(snapshot?.[domain]) ? snapshot[domain].length : 0);
+        await currentPool.execute(
+          `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
+           VALUES (?, 'complete', 'complete', ?)
+           ON DUPLICATE KEY UPDATE checkpoint_value = 'complete', status = 'complete', processed_count = VALUES(processed_count)`,
+          [domainKey, processed]
+        );
+      }
+      if (!(await hasSnapshotDomainParity(snapshot, currentPool))) {
+        throw new Error('Snapshot-to-domain ID parity did not pass. Snapshot cutover remains disabled.');
+      }
+      await currentPool.execute(
+        `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
+         VALUES (?, 'complete', 'complete', ?)
+         ON DUPLICATE KEY UPDATE checkpoint_value = 'complete', status = 'complete', processed_count = VALUES(processed_count)`,
+        [SNAPSHOT_DOMAIN_BACKFILL_KEY, SNAPSHOT_DOMAIN_PARITY_TABLES.reduce((sum, [key]) => sum + (snapshot?.[key]?.length || 0), 0)]
+      );
+      snapshotDomainBackfillReady = true;
+      lastRelationalSnapshotSignatures = buildRelationalSnapshotSignatures(snapshot);
+      console.info('[Hostinger MySQL] Snapshot-to-domain backfill completed with exact ID parity.');
+    } catch (error) {
+      console.error('[Hostinger MySQL] Snapshot-to-domain backfill paused; canonical snapshot retained:', error);
+      try {
+        await currentPool.execute(
+          `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
+           VALUES (?, 'start', 'pending', 0)
+           ON DUPLICATE KEY UPDATE checkpoint_value = 'start', status = 'pending'`,
+          [SNAPSHOT_DOMAIN_BACKFILL_KEY]
+        );
+      } catch {}
+    } finally {
+      snapshotDomainBackfillRunning = false;
+    }
+  })();
+}
+
+function isSnapshotDomainCutoverEnabled(): boolean {
+  // Cutover defaults on only after exact ID parity succeeds. Set to 0 to keep
+  // the legacy full snapshot as a rollback mode without changing the schema.
+  return process.env.HOC_DOMAIN_SNAPSHOT_CUTOVER !== '0' && snapshotDomainBackfillReady;
+}
+
+export function isSnapshotDomainBackfillReady(): boolean {
+  return snapshotDomainBackfillReady;
+}
+
+export function isSnapshotDomainCutoverActive(): boolean {
+  return isSnapshotDomainCutoverEnabled();
+}
+
+export async function loadCrmActivitiesForUser(
+  collection: 'crmCalls' | 'crmVisits',
+  userId: string
+): Promise<any[] | null> {
+  const normalizedUserId = String(userId || '').trim();
+  if (!isSnapshotDomainCutoverEnabled() || !normalizedUserId) return null;
+  const currentPool = await initMySQLPool();
+  if (!currentPool) return null;
+  const table = collection === 'crmCalls' ? 'crm_calls' : 'crm_visits';
+  try {
+    const [rows]: any = await currentPool.execute(
+      `SELECT data_json FROM ${table} WHERE user_id = ? ORDER BY created_at DESC, id DESC`,
+      [normalizedUserId]
+    );
+    return (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
+      try {
+        const record = JSON.parse(String(row.data_json || 'null'));
+        return record && typeof record === 'object' ? [record] : [];
+      } catch {
+        return [];
+      }
+    });
+  } catch (error) {
+    console.error(`[Hostinger MySQL] Scoped ${collection} read failed; using the in-memory fallback:`, error);
+    return null;
+  }
+}
+
+export async function loadNotificationsForUser(userId: string, role: string): Promise<any[] | null> {
+  const normalizedUserId = String(userId || '').trim();
+  const normalizedRole = String(role || '').trim().toUpperCase();
+  if (!isSnapshotDomainCutoverEnabled() || !normalizedUserId || !normalizedRole) return null;
+  try {
+    const currentPool = await initMySQLPool();
+    if (!currentPool) return null;
+    const [rows]: any = await currentPool.execute(
+      `SELECT data_json FROM notifications
+        WHERE (recipient_id = '' OR recipient_id = ?)
+          AND (recipient_role = 'ALL' OR recipient_role = ?)
+        ORDER BY created_at DESC, id DESC`,
+      [normalizedUserId, normalizedRole]
+    );
+    return (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
+      try {
+        const record = JSON.parse(String(row.data_json || 'null'));
+        return record && typeof record === 'object' ? [record] : [];
+      } catch {
+        return [];
+      }
+    });
+  } catch (error) {
+    console.error('[Hostinger MySQL] Scoped notification read failed; using the in-memory fallback:', error);
+    return null;
+  }
+}
 
 function scheduleRelationalSnapshotSync(snapshot: any, pool: mysql.Pool): void {
+  // After the parity-gated cutover, each snapshot save synchronously persists
+  // changed domain rows before compacting KV. Do not enqueue stale snapshots.
+  if (isSnapshotDomainCutoverEnabled()) return;
   // saveToMySQL captures an immutable request-time snapshot before queueing,
   // so retain that reference instead of serializing the full database again.
   queuedRelationalSnapshot = snapshot;
@@ -1444,9 +1937,8 @@ function scheduleRelationalSnapshotSync(snapshot: any, pool: mysql.Pool): void {
     }
     try {
       const startedAt = Date.now();
-      const synced = await syncRelationalTables(nextSnapshot, pool, lastRelationalSnapshotSignatures);
+      const synced = await runRelationalSync(nextSnapshot, pool);
       if (!synced) throw new Error('Relational database synchronization failed');
-      lastRelationalSnapshotSignatures = buildRelationalSnapshotSignatures(nextSnapshot);
       relationalSnapshotRetryCount = 0;
       console.info('[Hostinger MySQL] Background relational synchronization completed', JSON.stringify({
         elapsedMs: Date.now() - startedAt,
@@ -1616,6 +2108,20 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise
       }
     }
 
+    let cutoverSnapshot = false;
+    if ((key === 'hoc_app_db' || key === 'database') && payloadToStore && typeof payloadToStore === 'object' && isSnapshotDomainCutoverEnabled()) {
+      // Domain rows must be durable before their arrays are removed from the KV
+      // payload. A relational write failure keeps the full canonical snapshot.
+      const synced = await runRelationalSync(payloadToStore, currentPool);
+      if (!synced) throw new Error('Domain table write failed; retained the full canonical snapshot.');
+      const compactSnapshot = { ...(payloadToStore as any) };
+      for (const collection of ['products', 'categories', 'orders', 'enquiries', 'members', 'customers', 'crmCalls', 'crmVisits', 'notifications', 'crmContacts', 'crmProspects', 'crmOpportunities', 'crmFollowUps', 'crmTargets', 'settings']) {
+        delete compactSnapshot[collection];
+      }
+      payloadToStore = compactSnapshot;
+      cutoverSnapshot = true;
+    }
+
     const jsonStr = JSON.stringify(payloadToStore);
     await currentPool.execute(
       `INSERT INTO hoc_kv_store (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)`,
@@ -1626,7 +2132,7 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise
     // the requester. Relational tables are secondary indexes; refresh them in
     // a coalescing background queue so large index rebuilds do not hold the
     // order/inquiry response open.
-    if ((key === 'hoc_app_db' || key === 'database') && payloadToStore && typeof payloadToStore === 'object') {
+    if (!cutoverSnapshot && (key === 'hoc_app_db' || key === 'database') && payloadToStore && typeof payloadToStore === 'object') {
       scheduleRelationalSnapshotSync(payloadToStore, currentPool);
     }
 
@@ -2120,10 +2626,26 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
       });
     };
 
-    const [relationalCategories, relationalOrders, relationalMembers, relationalCustomers, settingsResult, orderItemResult, tableCounts] = await Promise.all([
+    const readActivityRows = async (table: 'crm_calls' | 'crm_visits' | 'notifications' | 'crm_contacts' | 'crm_prospects' | 'crm_opportunities' | 'crm_followups' | 'crm_targets') => {
+      const [rows]: any = await pool.query(`SELECT id, data_json FROM ${table} ORDER BY created_at DESC, id DESC`);
+      return (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
+        try {
+          const record = JSON.parse(String(row.data_json || 'null'));
+          return record && typeof record === 'object' ? [{ ...record, id: String(row.id) }] : [];
+        } catch {
+          return [];
+        }
+      });
+    };
+
+    const [relationalCategories, relationalOrders, relationalMembers, relationalCustomers, relationalCalls, relationalVisits, relationalNotifications, relationalContacts, relationalProspects, relationalOpportunities, relationalFollowUps, relationalTargets, settingsResult, orderItemResult, enquiryEntryResult, tableCounts] = await Promise.all([
       readJsonRows('categories'), readJsonRows('orders'), readJsonRows('members'), readJsonRows('customers'),
+      readActivityRows('crm_calls'), readActivityRows('crm_visits'), readActivityRows('notifications'),
+      readActivityRows('crm_contacts'), readActivityRows('crm_prospects'), readActivityRows('crm_opportunities'),
+      readActivityRows('crm_followups'), readActivityRows('crm_targets'),
       pool.execute(`SELECT setting_key, setting_value FROM settings`),
       pool.execute(`SELECT id, order_id, product_id, model_number, item_name, quantity, unit_price, wattage, data_json FROM order_items ORDER BY order_id, id`),
+      pool.execute(`SELECT enquiry_id, entry_type, entry_position, data_json FROM enquiry_entries ORDER BY enquiry_id, entry_type, entry_position`),
       pool.execute(`SELECT
         (SELECT COUNT(*) FROM products) AS products_count,
         (SELECT COUNT(*) FROM categories) AS categories_count,
@@ -2132,10 +2654,19 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
         (SELECT COUNT(*) FROM enquiries) AS enquiries_count,
         (SELECT COUNT(*) FROM members) AS members_count,
         (SELECT COUNT(*) FROM customers) AS customers_count,
+        (SELECT COUNT(*) FROM crm_calls) AS crm_calls_count,
+        (SELECT COUNT(*) FROM crm_visits) AS crm_visits_count,
+        (SELECT COUNT(*) FROM notifications) AS notifications_count,
+        (SELECT COUNT(*) FROM crm_contacts) AS crm_contacts_count,
+        (SELECT COUNT(*) FROM crm_prospects) AS crm_prospects_count,
+        (SELECT COUNT(*) FROM crm_opportunities) AS crm_opportunities_count,
+        (SELECT COUNT(*) FROM crm_followups) AS crm_followups_count,
+        (SELECT COUNT(*) FROM crm_targets) AS crm_targets_count,
         (SELECT COUNT(*) FROM settings) AS settings_count`)
     ]);
     const [settingRows]: any = settingsResult;
     const [orderItemRows]: any = orderItemResult;
+    const [enquiryEntryRows]: any = enquiryEntryResult;
     const [countRows]: any = tableCounts;
     const count = countRows?.[0] || {};
     const hasRelationalData = Object.values(count).some((value: any) => Number(value) > 0);
@@ -2173,6 +2704,26 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
     for (const order of relationalOrders) {
       if ((!Array.isArray(order.items) || order.items.length === 0) && relationalOrderItems.has(String(order.id))) {
         order.items = relationalOrderItems.get(String(order.id));
+      }
+    }
+
+    const enquiryEntriesById = new Map<string, { inquiryItems: any[]; convertedOrderItems: any[] }>();
+    for (const row of Array.isArray(enquiryEntryRows) ? enquiryEntryRows : []) {
+      const enquiryId = String(row.enquiry_id || '');
+      if (!enquiryId) continue;
+      let entry: any = null;
+      try { entry = JSON.parse(String(row.data_json || 'null')); } catch {}
+      if (!entry || typeof entry !== 'object') continue;
+      const data = enquiryEntriesById.get(enquiryId) || { inquiryItems: [], convertedOrderItems: [] };
+      if (String(row.entry_type) === 'CONVERTED_ORDER') data.convertedOrderItems[Number(row.entry_position) || 0] = entry;
+      else data.inquiryItems[Number(row.entry_position) || 0] = entry;
+      enquiryEntriesById.set(enquiryId, data);
+    }
+    for (const enquiry of relationalEnquiries) {
+      const entries = enquiryEntriesById.get(String(enquiry.id));
+      if (entries) {
+        enquiry.inquiryItems = entries.inquiryItems;
+        enquiry.convertedOrderItems = entries.convertedOrderItems;
       }
     }
 
@@ -2271,6 +2822,14 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
         filterDeletedCustomerRecords(relationalCustomers, deletedCustomerIds),
         snapshotMissing
       ),
+      crmCalls: mergeRelationalRecords(baseDb.crmCalls, relationalCalls, snapshotMissing),
+      crmVisits: mergeRelationalRecords(baseDb.crmVisits, relationalVisits, snapshotMissing),
+      notifications: mergeRelationalRecords(baseDb.notifications, relationalNotifications, snapshotMissing),
+      crmContacts: mergeRelationalRecords(baseDb.crmContacts, relationalContacts, snapshotMissing),
+      crmProspects: mergeRelationalRecords(baseDb.crmProspects, relationalProspects, snapshotMissing),
+      crmOpportunities: mergeRelationalRecords(baseDb.crmOpportunities, relationalOpportunities, snapshotMissing),
+      crmFollowUps: mergeRelationalRecords(baseDb.crmFollowUps, relationalFollowUps, snapshotMissing),
+      crmTargets: mergeRelationalRecords(baseDb.crmTargets, relationalTargets, snapshotMissing),
       deletedCustomerIds: Array.from(deletedCustomerIds),
       deletedMemberIds: Array.from(deletedMemberIds),
       deletedSalesRepIds: Array.from(deletedSalesRepIds),
@@ -2293,8 +2852,20 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
       enquiries: relationalEnquiries,
       members: relationalMembers,
       customers: relationalCustomers,
+      crmCalls: relationalCalls,
+      crmVisits: relationalVisits,
+      notifications: relationalNotifications,
+      crmContacts: relationalContacts,
+      crmProspects: relationalProspects,
+      crmOpportunities: relationalOpportunities,
+      crmFollowUps: relationalFollowUps,
+      crmTargets: relationalTargets,
       settings: relationalSettings
     });
+
+    // Start the idempotent domain backfill from the reconciled DB. KV remains
+    // canonical until exact source/target ID parity is recorded.
+    if (kvDb) void startSnapshotDomainBackfill(consolidatedDb, pool);
 
     return {
       db: consolidatedDb,
