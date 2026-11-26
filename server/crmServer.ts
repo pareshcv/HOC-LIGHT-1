@@ -3794,7 +3794,7 @@ identifier, password } = req.body;
   });
 
   // Sales Rep Dashboard Data: View ONLY Assigned Customers, Inquiries, Orders
-  router.get('/rep/:id/dashboard', (req: Request, res: Response) => {
+  router.get('/rep/:id/dashboard', async (req: Request, res: Response) => {
     const authUser = (req as any).user;
     if (!authUser) {
       return res.status(401).json({ error: 'Authentication required. Please log in.' });
@@ -3833,9 +3833,15 @@ identifier, password } = req.body;
       assignedCustomers.some(c => c.id === e.customerId)
     );
 
-    // Filter ONLY assigned orders
-    const assignedOrders = (db.orders || []).filter(o =>
-      o.salesRepId === id || 
+    // Read only this representative's relational order scope after cutover.
+    const scopedOrderRows = await loadScopedSalesOrders(db, {
+      ...authUser,
+      role: 'SALES_REPRESENTATIVE',
+      userId: rep.id
+    }, rep.id);
+    const assignedOrders = scopedOrderRows.filter(o =>
+      o.salesRepId === id ||
+      o.salesRepId === rep.id ||
       (o.referenceId && normalizeMobile(o.referenceId) === normalizeMobile(rep.mobile)) ||
       assignedCustomers.some(c => c.id === o.customerId)
     );
