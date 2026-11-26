@@ -52,7 +52,28 @@ let lastAccessDeniedIp: string | null = null;
 const RETRY_COOLDOWN_MS = 15000;
 
 type RelationalSnapshotSignatures = Map<string, Map<string, string>>;
-const RELATIONAL_COLLECTIONS = ['products', 'categories', 'orders', 'enquiries', 'members', 'customers', 'crmCalls', 'crmVisits', 'notifications', 'crmContacts', 'crmProspects', 'crmOpportunities', 'crmFollowUps', 'crmTargets'] as const;
+const AUXILIARY_DOMAIN_TABLES = [
+  ['salesReps', 'sales_reps'],
+  ['otpLogs', 'otp_logs'],
+  ['auditLogs', 'audit_logs'],
+  ['orderRequests', 'order_requests'],
+  ['approvalRequests', 'approval_requests'],
+  ['materialRequests', 'material_requests'],
+  ['stockGeneral', 'stock_general'],
+  ['stockJvRecords', 'stock_jv_records'],
+  ['mountingPcbItems', 'mounting_pcb_items'],
+  ['mountingPcbSmdItems', 'mounting_pcb_smd_items'],
+  ['mountingPcbTransactions', 'mounting_pcb_transactions'],
+  ['mountingPcbParties', 'mounting_pcb_parties'],
+  ['mountingPcbJobWorkTransactions', 'mounting_pcb_job_work_transactions'],
+  ['mountingPcbReturnSubmissions', 'mounting_pcb_return_submissions'],
+  ['mountingPcbPayables', 'mounting_pcb_payables'],
+  ['mountingPcbPayments', 'mounting_pcb_payments'],
+  ['mountingPcbStockJournals', 'mounting_pcb_stock_journals'],
+  ['compatibilityRules', 'compatibility_rules'],
+  ['pushSubscriptions', 'push_subscriptions']
+] as const;
+const RELATIONAL_COLLECTIONS = ['products', 'categories', 'orders', 'enquiries', 'members', 'customers', 'crmCalls', 'crmVisits', 'notifications', 'crmContacts', 'crmProspects', 'crmOpportunities', 'crmFollowUps', 'crmTargets', ...AUXILIARY_DOMAIN_TABLES.map(([collection]) => collection)] as const;
 let lastRelationalSnapshotSignatures: RelationalSnapshotSignatures | null = null;
 
 function relationalRecordFingerprint(value: unknown): string {
@@ -450,6 +471,19 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
       `);
     }
+    for (const [, table] of AUXILIARY_DOMAIN_TABLES) {
+      await connection.query(`
+        CREATE TABLE IF NOT EXISTS ${table} (
+          id VARCHAR(255) PRIMARY KEY,
+          user_id VARCHAR(255) NOT NULL DEFAULT '',
+          customer_id VARCHAR(255) NOT NULL DEFAULT '',
+          created_at DATETIME NULL,
+          data_json LONGTEXT NOT NULL,
+          INDEX idx_${table}_user_created (user_id, created_at, id),
+          INDEX idx_${table}_customer_created (customer_id, created_at, id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+      `);
+    }
 
     await connection.query(`
       CREATE TABLE IF NOT EXISTS members (
@@ -764,6 +798,7 @@ export async function listOrderItemSuggestions(supplyTypeValue: unknown): Promis
   return rows.map((row: any) => {
     let customFields: Record<string, string> = {};
     try { customFields = row.custom_fields_json ? JSON.parse(String(row.custom_fields_json)) : {}; } catch {}
+
     return {
       id: String(row.id), supplyType, value: String(row.suggestion_value || ''),
       taxPercentage: parseItemTaxPercentage(row.tax_percentage) ?? 18,
@@ -1104,8 +1139,8 @@ async function syncActivityRows(
   db: any,
   currentPool: mysql.Pool,
   previousSignatures: RelationalSnapshotSignatures | null,
-  collection: 'crmCalls' | 'crmVisits' | 'notifications' | 'crmContacts' | 'crmProspects' | 'crmOpportunities' | 'crmFollowUps' | 'crmTargets',
-  table: 'crm_calls' | 'crm_visits' | 'notifications' | 'crm_contacts' | 'crm_prospects' | 'crm_opportunities' | 'crm_followups' | 'crm_targets',
+  collection: typeof RELATIONAL_COLLECTIONS[number],
+  table: string,
   mapRow: (record: any) => any[]
 ): Promise<void> {
   const records = Array.isArray(db?.[collection]) ? db[collection] : [];
@@ -1338,8 +1373,20 @@ async function syncRelationalTables(
     for (const [collection, table] of crmDomains) {
       if ((!onlyCollection || onlyCollection === collection) && Array.isArray(db[collection])) {
         await syncActivityRows(db, currentPool, previousSignatures, collection, table, (record: any) => [
-          String(record.id), String(record.userId || record.createdById || ''), String(record.customerId || ''),
+          String(record.id), String(record.userId || record.createdById || record.assignedSalesRepId || record.repId || record.actorId || ''), String(record.customerId || ''),
           toSqlDateOrNull(record.timestamp || record.createdAt || record.date || record.dueDate), JSON.stringify(record)
+        ]);
+      }
+    }
+
+    for (const [collection, table] of AUXILIARY_DOMAIN_TABLES) {
+      if ((!onlyCollection || onlyCollection === collection) && Array.isArray(db[collection])) {
+        await syncActivityRows(db, currentPool, previousSignatures, collection, table, (record: any) => [
+          String(record.id),
+          String(record.userId || record.createdById || record.requesterId || record.postedById || ''),
+          String(record.customerId || record.partyId || record.masterOrderId || record.orderId || ''),
+          toSqlDateOrNull(record.timestamp || record.createdAt || record.date || record.postedAt || record.updatedAt || record.issuedAt),
+          JSON.stringify(record)
         ]);
       }
     }
@@ -1552,6 +1599,7 @@ export async function loadOrderListWindow(options: {
       completed: statusCounts.COMPLETED || 0,
       cancelled: statusCounts.CANCELLED || 0,
       rejected: statusCounts.REJECTED || 0,
+
       running: 0
     };
     factoryOrderCounts.running = Math.max(0, factoryOrderCounts.total - factoryOrderCounts.completed - factoryOrderCounts.cancelled - factoryOrderCounts.rejected);
@@ -1659,6 +1707,11 @@ async function persistDeletionTombstones(
         `DELETE FROM members WHERE id IN (${batch.map(() => '?').join(', ')})`,
         batch
       );
+    } else if (entityType === 'sales_rep') {
+      await currentPool.execute(
+        `DELETE FROM sales_reps WHERE id IN (${batch.map(() => '?').join(', ')})`,
+        batch
+      );
     } else if (entityType === 'order') {
       await currentPool.execute(
         `DELETE FROM order_items WHERE order_id IN (${batch.map(() => '?').join(', ')})`,
@@ -1714,7 +1767,8 @@ const SNAPSHOT_DOMAIN_PARITY_TABLES = [
   ['crmProspects', 'crm_prospects'],
   ['crmOpportunities', 'crm_opportunities'],
   ['crmFollowUps', 'crm_followups'],
-  ['crmTargets', 'crm_targets']
+  ['crmTargets', 'crm_targets'],
+  ...AUXILIARY_DOMAIN_TABLES
 ] as const;
 
 async function hasSnapshotDomainParity(snapshot: any, currentPool: mysql.Pool, onlyCollection?: string): Promise<boolean> {
@@ -1724,20 +1778,50 @@ async function hasSnapshotDomainParity(snapshot: any, currentPool: mysql.Pool, o
     const sourceIds = new Set(sourceRows
       .map((row: any) => String(row?.id || '').trim()).filter(Boolean));
     if (sourceIds.size !== sourceRows.length) return false;
-    const [rows]: any = await currentPool.query(`SELECT id FROM ${table}`);
-    const targetIds = new Set((Array.isArray(rows) ? rows : []).map((row: any) => String(row.id || '').trim()));
-    if (sourceIds.size !== targetIds.size || Array.from(sourceIds).some(id => !targetIds.has(id))) return false;
+    const [rows]: any = await currentPool.query(`SELECT id, data_json FROM ${table}`);
+    const targetRows = new Map((Array.isArray(rows) ? rows : []).map((row: any) => [String(row.id || '').trim(), row]));
+    if (sourceIds.size !== targetRows.size || Array.from(sourceIds).some(id => !targetRows.has(id))) return false;
+    for (const source of sourceRows) {
+      let target: any;
+      try { target = JSON.parse(String(targetRows.get(String(source.id).trim())?.data_json || 'null')); }
+      catch { return false; }
+      let expected = source;
+      if (collection === 'orders') {
+        const { items: _items, ...header } = source;
+        expected = header;
+      } else if (collection === 'enquiries') {
+        const { inquiryItems: _inquiryItems, convertedOrderItems: _convertedOrderItems, ...header } = source;
+        expected = header;
+      }
+      if (!target || relationalRecordFingerprint(target) !== relationalRecordFingerprint(expected)) return false;
+    }
   }
 
   if (!onlyCollection || onlyCollection === 'orders') {
     const sourceOrderItemIds = new Set<string>();
+    let sourceOrderItemCount = 0;
     for (const order of Array.isArray(snapshot?.orders) ? snapshot.orders : []) {
       if (!order?.id || !Array.isArray(order.items)) continue;
-      order.items.forEach((item: any, index: number) => sourceOrderItemIds.add(getStableOrderItemId(String(order.id), item, index)));
+      order.items.forEach((item: any, index: number) => {
+        sourceOrderItemCount += 1;
+        sourceOrderItemIds.add(getStableOrderItemId(String(order.id), item, index));
+      });
     }
-    const [orderItemRows]: any = await currentPool.query('SELECT id FROM order_items');
-    const targetOrderItemIds = new Set((Array.isArray(orderItemRows) ? orderItemRows : []).map((row: any) => String(row.id || '').trim()));
-    if (sourceOrderItemIds.size !== targetOrderItemIds.size || Array.from(sourceOrderItemIds).some(id => !targetOrderItemIds.has(id))) return false;
+    if (sourceOrderItemCount !== sourceOrderItemIds.size) return false;
+    const [orderItemRows]: any = await currentPool.query('SELECT id, data_json FROM order_items');
+    const targetOrderItems = new Map((Array.isArray(orderItemRows) ? orderItemRows : []).map((row: any) => [String(row.id || '').trim(), row]));
+    if (sourceOrderItemIds.size !== targetOrderItems.size || Array.from(sourceOrderItemIds).some(id => !targetOrderItems.has(id))) return false;
+    let orderItemsMatch = true;
+    for (const order of Array.isArray(snapshot?.orders) ? snapshot.orders : []) {
+      if (!order?.id || !Array.isArray(order.items)) continue;
+      order.items.forEach((item: any, index: number) => {
+        const id = getStableOrderItemId(String(order.id), item, index);
+        let target: any;
+        try { target = JSON.parse(String(targetOrderItems.get(id)?.data_json || 'null')); } catch { target = null; }
+        if (!target || relationalRecordFingerprint(target) !== relationalRecordFingerprint(item)) orderItemsMatch = false;
+      });
+    }
+    if (!orderItemsMatch) return false;
   }
 
   if (!onlyCollection || onlyCollection === 'enquiries') {
@@ -1753,23 +1837,43 @@ async function hasSnapshotDomainParity(snapshot: any, currentPool: mysql.Pool, o
         entries.forEach((_entry: any, position: number) => sourceEntryKeys.add(`${id}\u0000${entryType}\u0000${position}`));
       }
     }
-    const [entryRows]: any = await currentPool.query('SELECT enquiry_id, entry_type, entry_position FROM enquiry_entries');
-    const targetEntryKeys = new Set((Array.isArray(entryRows) ? entryRows : []).map((row: any) => `${String(row.enquiry_id)}\u0000${String(row.entry_type)}\u0000${Number(row.entry_position)}`));
-    if (sourceEntryKeys.size !== targetEntryKeys.size || Array.from(sourceEntryKeys).some(key => !targetEntryKeys.has(key))) return false;
+    const [entryRows]: any = await currentPool.query('SELECT enquiry_id, entry_type, entry_position, data_json FROM enquiry_entries');
+    const targetEntries = new Map((Array.isArray(entryRows) ? entryRows : []).map((row: any) => [`${String(row.enquiry_id)}\u0000${String(row.entry_type)}\u0000${Number(row.entry_position)}`, row]));
+    if (sourceEntryKeys.size !== targetEntries.size || Array.from(sourceEntryKeys).some(key => !targetEntries.has(key))) return false;
+    let enquiryEntriesMatch = true;
+    for (const enquiry of Array.isArray(snapshot?.enquiries) ? snapshot.enquiries : []) {
+      const enquiryId = String(enquiry?.id || '').trim();
+      if (!enquiryId) continue;
+      for (const [entryType, entries] of [['INQUIRY', enquiry.inquiryItems], ['CONVERTED_ORDER', enquiry.convertedOrderItems]] as const) {
+        if (!Array.isArray(entries)) continue;
+        entries.forEach((entry: any, position: number) => {
+          const key = `${enquiryId}\u0000${entryType}\u0000${position}`;
+          let target: any;
+          try { target = JSON.parse(String(targetEntries.get(key)?.data_json || 'null')); } catch { target = null; }
+          if (!target || relationalRecordFingerprint(target) !== relationalRecordFingerprint(entry)) enquiryEntriesMatch = false;
+        });
+      }
+    }
+    if (!enquiryEntriesMatch) return false;
   }
 
   if (!onlyCollection || onlyCollection === 'settings') {
-    const sourceSettingKeys = new Set(Object.keys(snapshot?.settings && typeof snapshot.settings === 'object' ? snapshot.settings : {}));
-    const [settingRows]: any = await currentPool.query('SELECT setting_key FROM settings');
-    const targetSettingKeys = new Set((Array.isArray(settingRows) ? settingRows : []).map((row: any) => String(row.setting_key || '')));
-    if (sourceSettingKeys.size !== targetSettingKeys.size || Array.from(sourceSettingKeys).some(key => !targetSettingKeys.has(key))) return false;
+    const sourceSettings = snapshot?.settings && typeof snapshot.settings === 'object' ? snapshot.settings : {};
+    const [settingRows]: any = await currentPool.query('SELECT setting_key, setting_value FROM settings');
+    const targetSettings = new Map((Array.isArray(settingRows) ? settingRows : []).map((row: any) => [String(row.setting_key || ''), String(row.setting_value ?? '')]));
+    const sourceKeys = Object.keys(sourceSettings);
+    if (sourceKeys.length !== targetSettings.size) return false;
+    for (const key of sourceKeys) {
+      const expected = typeof sourceSettings[key] === 'string' ? sourceSettings[key] : JSON.stringify(sourceSettings[key]);
+      if (!targetSettings.has(key) || targetSettings.get(key) !== expected) return false;
+    }
   }
   return true;
 }
 
 /**
- * Idempotently backfill the existing first-wave domain tables from the canonical
- * snapshot. The checkpoint is only marked complete after exact ID parity passes;
+ * Idempotently backfill every mapped top-level domain table from the canonical
+ * snapshot. Checkpoints complete only after ID and JSON-content parity passes;
  * retries safely replay upserts if the process stops mid-run.
  */
 async function startSnapshotDomainBackfill(snapshot: any, currentPool: mysql.Pool): Promise<void> {
@@ -1791,6 +1895,27 @@ async function startSnapshotDomainBackfill(snapshot: any, currentPool: mysql.Poo
          ON DUPLICATE KEY UPDATE checkpoint_value = 'start', status = 'running'`,
         [SNAPSHOT_DOMAIN_BACKFILL_KEY]
       );
+      const tombstones = await Promise.all([
+        getDeletedRecordIds('product'), getDeletedRecordIds('enquiry'), getDeletedRecordIds('customer'),
+        getDeletedRecordIds('member'), getDeletedRecordIds('sales_rep'), getDeletedRecordIds('order')
+      ]);
+      const cleanupSets = [
+        ['products', 'id', tombstones[0]],
+        ['enquiries', 'id', tombstones[1]],
+        ['customers', 'id', tombstones[2]],
+        ['members', 'id', tombstones[3]],
+        ['sales_reps', 'id', tombstones[4]],
+        ['orders', 'id', tombstones[5]]
+      ] as const;
+      for (const [table, column, deletedIds] of cleanupSets) {
+        const ids = Array.from(deletedIds);
+        for (let offset = 0; offset < ids.length; offset += 200) {
+          const batch = ids.slice(offset, offset + 200);
+          await currentPool.execute(`DELETE FROM ${table} WHERE ${column} IN (${batch.map(() => '?').join(', ')})`, batch);
+          if (table === 'orders') await currentPool.execute(`DELETE FROM order_items WHERE order_id IN (${batch.map(() => '?').join(', ')})`, batch);
+          if (table === 'enquiries') await currentPool.execute(`DELETE FROM enquiry_entries WHERE enquiry_id IN (${batch.map(() => '?').join(', ')})`, batch);
+        }
+      }
       const domains = [...SNAPSHOT_DOMAIN_PARITY_TABLES.map(([collection]) => collection), 'settings'];
       for (const domain of domains) {
         const domainKey = `${SNAPSHOT_DOMAIN_BACKFILL_KEY}_${domain}`;
@@ -1866,15 +1991,26 @@ export async function loadCrmActivitiesForUser(
   collection: 'crmCalls' | 'crmVisits',
   userId: string
 ): Promise<any[] | null> {
-  const normalizedUserId = String(userId || '').trim();
-  if (!isSnapshotDomainCutoverEnabled() || !normalizedUserId) return null;
+  return loadScopedCrmRecords(collection, [userId]);
+}
+
+export async function loadScopedCrmRecords(
+  collection: 'crmCalls' | 'crmVisits' | 'crmContacts' | 'crmProspects' | 'crmOpportunities' | 'crmFollowUps' | 'crmTargets',
+  ownerIds: string[]
+): Promise<any[] | null> {
+  const normalizedIds = Array.from(new Set(ownerIds.map(id => String(id || '').trim()).filter(Boolean)));
+  if (!isSnapshotDomainCutoverEnabled() || normalizedIds.length === 0) return null;
   const currentPool = await initMySQLPool();
   if (!currentPool) return null;
-  const table = collection === 'crmCalls' ? 'crm_calls' : 'crm_visits';
+  const tableByCollection = {
+    crmCalls: 'crm_calls', crmVisits: 'crm_visits', crmContacts: 'crm_contacts', crmProspects: 'crm_prospects',
+    crmOpportunities: 'crm_opportunities', crmFollowUps: 'crm_followups', crmTargets: 'crm_targets'
+  } as const;
+  const table = tableByCollection[collection];
   try {
     const [rows]: any = await currentPool.execute(
-      `SELECT data_json FROM ${table} WHERE user_id = ? ORDER BY created_at DESC, id DESC`,
-      [normalizedUserId]
+      `SELECT data_json FROM ${table} WHERE user_id IN (${normalizedIds.map(() => '?').join(', ')}) ORDER BY created_at DESC, id DESC`,
+      normalizedIds
     );
     return (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
       try {
@@ -2115,7 +2251,7 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise
       const synced = await runRelationalSync(payloadToStore, currentPool);
       if (!synced) throw new Error('Domain table write failed; retained the full canonical snapshot.');
       const compactSnapshot = { ...(payloadToStore as any) };
-      for (const collection of ['products', 'categories', 'orders', 'enquiries', 'members', 'customers', 'crmCalls', 'crmVisits', 'notifications', 'crmContacts', 'crmProspects', 'crmOpportunities', 'crmFollowUps', 'crmTargets', 'settings']) {
+      for (const collection of ['products', 'categories', 'orders', 'enquiries', 'members', 'customers', 'crmCalls', 'crmVisits', 'notifications', 'crmContacts', 'crmProspects', 'crmOpportunities', 'crmFollowUps', 'crmTargets', ...AUXILIARY_DOMAIN_TABLES.map(([domain]) => domain), 'settings']) {
         delete compactSnapshot[collection];
       }
       payloadToStore = compactSnapshot;
@@ -2264,6 +2400,7 @@ export async function getDeletedRecordIds(entityType?: 'product' | 'enquiry' | '
   }
   return deletedSet;
 }
+
 
 export async function deleteProductFromMySQL(id: string): Promise<boolean> {
   const currentPool = await initMySQLPool();
@@ -2626,7 +2763,7 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
       });
     };
 
-    const readActivityRows = async (table: 'crm_calls' | 'crm_visits' | 'notifications' | 'crm_contacts' | 'crm_prospects' | 'crm_opportunities' | 'crm_followups' | 'crm_targets') => {
+    const readActivityRows = async (table: string) => {
       const [rows]: any = await pool.query(`SELECT id, data_json FROM ${table} ORDER BY created_at DESC, id DESC`);
       return (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
         try {
@@ -2638,11 +2775,12 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
       });
     };
 
-    const [relationalCategories, relationalOrders, relationalMembers, relationalCustomers, relationalCalls, relationalVisits, relationalNotifications, relationalContacts, relationalProspects, relationalOpportunities, relationalFollowUps, relationalTargets, settingsResult, orderItemResult, enquiryEntryResult, tableCounts] = await Promise.all([
+    const [relationalCategories, relationalOrders, relationalMembers, relationalCustomers, relationalCalls, relationalVisits, relationalNotifications, relationalContacts, relationalProspects, relationalOpportunities, relationalFollowUps, relationalTargets, relationalAuxiliaryRows, settingsResult, orderItemResult, enquiryEntryResult, tableCounts] = await Promise.all([
       readJsonRows('categories'), readJsonRows('orders'), readJsonRows('members'), readJsonRows('customers'),
       readActivityRows('crm_calls'), readActivityRows('crm_visits'), readActivityRows('notifications'),
       readActivityRows('crm_contacts'), readActivityRows('crm_prospects'), readActivityRows('crm_opportunities'),
       readActivityRows('crm_followups'), readActivityRows('crm_targets'),
+      Promise.all(AUXILIARY_DOMAIN_TABLES.map(([, table]) => readActivityRows(table))),
       pool.execute(`SELECT setting_key, setting_value FROM settings`),
       pool.execute(`SELECT id, order_id, product_id, model_number, item_name, quantity, unit_price, wattage, data_json FROM order_items ORDER BY order_id, id`),
       pool.execute(`SELECT enquiry_id, entry_type, entry_position, data_json FROM enquiry_entries ORDER BY enquiry_id, entry_type, entry_position`),
@@ -2662,6 +2800,7 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
         (SELECT COUNT(*) FROM crm_opportunities) AS crm_opportunities_count,
         (SELECT COUNT(*) FROM crm_followups) AS crm_followups_count,
         (SELECT COUNT(*) FROM crm_targets) AS crm_targets_count,
+        ${AUXILIARY_DOMAIN_TABLES.map(([, table], index) => `(SELECT COUNT(*) FROM ${table}) AS auxiliary_${index}`).join(',\n        ')},
         (SELECT COUNT(*) FROM settings) AS settings_count`)
     ]);
     const [settingRows]: any = settingsResult;
@@ -2670,6 +2809,7 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
     const [countRows]: any = tableCounts;
     const count = countRows?.[0] || {};
     const hasRelationalData = Object.values(count).some((value: any) => Number(value) > 0);
+    const relationalAuxiliary = Object.fromEntries(AUXILIARY_DOMAIN_TABLES.map(([collection], index) => [collection, relationalAuxiliaryRows[index]]));
 
     const relationalSettings: Record<string, any> = {};
     for (const row of (Array.isArray(settingRows) ? settingRows : [])) {
@@ -2830,6 +2970,15 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
       crmOpportunities: mergeRelationalRecords(baseDb.crmOpportunities, relationalOpportunities, snapshotMissing),
       crmFollowUps: mergeRelationalRecords(baseDb.crmFollowUps, relationalFollowUps, snapshotMissing),
       crmTargets: mergeRelationalRecords(baseDb.crmTargets, relationalTargets, snapshotMissing),
+      ...Object.fromEntries(AUXILIARY_DOMAIN_TABLES.map(([collection]) => [
+        collection,
+        collection === 'salesReps'
+          ? filterDeletedRecords(
+              mergeRelationalRecords(baseDb[collection], relationalAuxiliary[collection], snapshotMissing),
+              deletedSalesRepIds
+            )
+          : mergeRelationalRecords(baseDb[collection], relationalAuxiliary[collection], snapshotMissing)
+      ])),
       deletedCustomerIds: Array.from(deletedCustomerIds),
       deletedMemberIds: Array.from(deletedMemberIds),
       deletedSalesRepIds: Array.from(deletedSalesRepIds),
@@ -2860,6 +3009,7 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
       crmOpportunities: relationalOpportunities,
       crmFollowUps: relationalFollowUps,
       crmTargets: relationalTargets,
+      ...relationalAuxiliary,
       settings: relationalSettings
     });
 
@@ -3050,6 +3200,7 @@ export interface FieldMismatch {
   relationalValue: any;
   snapshotValue: any;
 }
+
 
 export interface ReconciliationDiagnosticReport {
   timestamp: string;
