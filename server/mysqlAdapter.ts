@@ -1,6 +1,5 @@
 import mysql from 'mysql2/promise';
 import { createHash } from 'node:crypto';
-import { ORDER_ITEM_SUGGESTION_SEED } from './orderItemSuggestionSeed';
 import {
   isEditableOrderSuggestionCategory,
   normalizeOrderSuggestionType,
@@ -561,74 +560,6 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
     // The column default covers legacy rows when it is added. Existing saved
     // rates must survive deploys, including databases with no backfill marker.
     
-    // One-time idempotent migration for the 7-division catalogue split
-    // (Housing, Finish, Strip, SMPS, Chip & PCB, Driver, Extra Item).
-    // Once recorded in hoc_order_item_suggestion_imports, MySQL stays the live source of truth.
-    const migrationKey = 'order-suggestions-7divisions-v2';
-    const [existingMigration]: any = await connection.execute(
-      'SELECT import_key FROM hoc_order_item_suggestion_imports WHERE import_key = ? LIMIT 1',
-      [migrationKey]
-    );
-    if (!existingMigration.length) {
-      await connection.beginTransaction();
-      try {
-        const placeholders = ORDER_SUGGESTION_CATEGORIES.map(() => '?').join(', ');
-        await connection.execute(
-          `DELETE FROM hoc_order_item_suggestions WHERE supply_type IN (${placeholders})`,
-          [...ORDER_SUGGESTION_CATEGORIES]
-        );
-        let totalImported = 0;
-        const batchSize = 200;
-        for (const supplyType of ORDER_SUGGESTION_CATEGORIES) {
-          const suggestions = ORDER_ITEM_SUGGESTION_SEED[supplyType];
-          for (let offset = 0; offset < suggestions.length; offset += batchSize) {
-            const batch = suggestions.slice(offset, offset + batchSize);
-            const tuples = batch.map(() => '(?, ?, ?, ?, \'catalogue-import\', NULL)').join(', ');
-            const values = batch.flatMap(value => [
-              supplyType,
-              value.slice(0, 255),
-              normalizeOrderSuggestionValue(value).slice(0, 255),
-              getDefaultItemTaxPercentage(value)
-            ]);
-            await connection.execute(
-              `INSERT IGNORE INTO hoc_order_item_suggestions (supply_type, suggestion_value, normalized_value, tax_percentage, source, created_by) VALUES ${tuples}`,
-              values
-            );
-          }
-          totalImported += suggestions.length;
-        }
-        await connection.execute(
-          'INSERT IGNORE INTO hoc_order_item_suggestion_imports (import_key, imported_count) VALUES (?, ?)',
-          [migrationKey, totalImported]
-        );
-        await connection.commit();
-        suggestionListCache.clear();
-        console.log(`[Hostinger MySQL] Imported ${totalImported} order-item suggestions across ${ORDER_SUGGESTION_CATEGORIES.length} divisions.`);
-      } catch (migrationError) {
-        await connection.rollback();
-        throw migrationError;
-      }
-    }
-
-    // One-time user-requested cleanup of the oversized legacy suggestion catalogue.
-    // The original seed-import marker remains intact, so empty lists stay empty until a fresh CSV is uploaded.
-    const legacySuggestionResetKey = 'order-suggestions-reset-before-csv-v1';
-    const [existingReset]: any = await connection.execute(
-      'SELECT import_key FROM hoc_order_item_suggestion_imports WHERE import_key = ? LIMIT 1',
-      [legacySuggestionResetKey]
-    );
-    if (!existingReset.length) {
-      await connection.query('TRUNCATE TABLE hoc_order_item_suggestions');
-      await connection.execute(
-        'INSERT IGNORE INTO hoc_order_item_suggestion_imports (import_key, imported_count) VALUES (?, 0)',
-        [legacySuggestionResetKey]
-      );
-      for (const supplyType of ORDER_SUGGESTION_CATEGORIES) inMemorySuggestions[supplyType].clear();
-      inMemorySuggestions.SKD.clear();
-      suggestionListCache.clear();
-      console.log('[Hostinger MySQL] Cleared legacy order-item suggestions and restarted suggestion IDs.');
-    }
-
       connection.release();
       pool = tempPool;
       lastErrorMsg = null;
@@ -716,9 +647,8 @@ export async function searchOrderItemSuggestions(supplyTypeValue: unknown, query
   const query = normalizeOrderSuggestionValue(queryValue);
   if (!supplyType || query.length < 2) return [];
   const currentPool = await initMySQLPool();
-  const rows: CachedSuggestion[] = currentPool
-    ? await loadSuggestionValuesForSearch(currentPool, supplyType)
-    : Array.from(inMemorySuggestions[supplyType] || []).map(value => ({ value, taxPercentage: getDefaultItemTaxPercentage(value) }));
+  if (!currentPool) throw new Error('MySQL is unavailable.');
+  const rows = await loadSuggestionValuesForSearch(currentPool, supplyType);
   const ratesByValue = new Map(rows.map(row => [normalizeOrderSuggestionValue(row.value), row.taxPercentage]));
   return searchSuggestionCandidates(rows.map(row => row.value), queryValue).map(value => ({
     value, taxPercentage: ratesByValue.get(normalizeOrderSuggestionValue(value)) ?? getDefaultItemTaxPercentage(value)
