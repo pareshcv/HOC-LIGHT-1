@@ -31,12 +31,13 @@ Move from a single canonical whole-application JSON document to **domain-owned r
 
 ### Phase 0 — Establish trustworthy baselines (this PR)
 
-- Document known evidence, uncertainty, safety boundaries, and the exact sequence below.
-- For each representative request, record request ID, endpoint, role, status, response bytes, total duration, DB duration/query count, pool wait, snapshot serialization duration/bytes, local file duration, and snapshot-write queue wait.
-- Keep identifiers sanitized in reports. Never log passwords, session tokens, customer contact details, or photo contents.
-- Add no schema migration, destructive cleanup, or production behavior in this planning PR.
+- Document the evidence, uncertainty, safety boundaries, and implementation sequence below.
+- Add sanitized Testing-only API timing for selected orders, enquiries, CRM, notifications, and settings routes: normalized route, role, status, server duration, and response bytes. This is end-to-end server handling time, not SQL-only query time.
+- Split snapshot persistence timing into JSON serialization/size and local file write. Measure the MySQL snapshot clone/parse cost, write-queue wait, and persistence duration separately.
+- Keep identifiers sanitized in reports. Do not log passwords, session tokens, customer contact details, photo contents, SQL parameters, or full request URLs.
+- This instrumentation does not yet capture SQL query count/EXPLAIN plans or pool-acquisition wait; these remain explicit follow-up measurements. Add no schema migration or destructive cleanup in this PR.
 
-**Exit gate:** the Testing preview shows its exact commit and database identity; the runtime evidence can separate browser, server, DB, queue, and snapshot costs.
+**Exit gate:** the Testing preview serves the reviewed commit against exact database u615518074_Testing; sanitized timings are visible in its runtime logs and can be correlated with the same controlled workload.
 
 ### Phase 1 — Repair the data-integrity baseline (Testing only)
 
@@ -128,7 +129,7 @@ Workflow coverage after the integrity gate: enquiry creation; order create with 
 
 ## PR scope
 
-This initial PR adds the plan and acceptance gates only. It intentionally does not change runtime code or database tables. The implementation PR must follow the phases above so the Testing database is measured, recoverable, and reconciled before any authority switch or cleanup.
+This PR adds the plan and guarded, sanitized Testing performance telemetry for API response duration, snapshot serialization/local write, snapshot cloning, MySQL queue wait, and persistence duration. It does not change business behavior, add database tables/indexes, mutate Testing records, or alter Production configuration. Query-level SQL timing/index/pagination work follows only after the Testing baseline and data-integrity gates.
 
 
 ## 7. Logical table layout for the proposed domain model
