@@ -172,7 +172,7 @@ app.use('/api', (req: Request, res: Response, next: NextFunction) => {
     const routePath = String((req as any).route?.path || '');
     const basePath = String((req as any).baseUrl || '');
     const endpoint = `${basePath}${routePath}`;
-    if (!/(orders|enquiries|crm\\/calls|crm\\/visits|notifications|settings)/i.test(endpoint)) return;
+    if (!/(orders|enquiries|crm\/calls|crm\/visits|notifications|settings)/i.test(endpoint)) return;
 
     const hostname = String(req.hostname || '').toLowerCase();
     if (!hostname.endsWith('.hostingersite.com') || getMySQLConfig().database !== 'u615518074_Testing') return;
