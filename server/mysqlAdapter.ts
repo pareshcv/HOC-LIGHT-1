@@ -1629,7 +1629,7 @@ export async function loadOrdersForSalesScope(options: {
   const customerIds = Array.from(new Set((options.customerIds || []).map(id => String(id || '').trim()).filter(Boolean)));
   const referenceMobiles = Array.from(new Set((options.referenceMobiles || []).map(normalizeOrderReferenceMobile).filter(Boolean)));
   const predicates: string[] = [];
-  const parameters: unknown[] = [];
+  const parameters: any[] = [];
   if (salesRepIds.length) {
     predicates.push(`sales_rep_id IN (${salesRepIds.map(() => '?').join(', ')})`);
     parameters.push(...salesRepIds);
