@@ -57,6 +57,29 @@ type RelationalSnapshotSignatures = Map<string, Map<string, string>>;
 const RELATIONAL_COLLECTIONS = ['products', 'categories', 'orders', 'enquiries', 'members', 'customers'] as const;
 let lastRelationalSnapshotSignatures: RelationalSnapshotSignatures | null = null;
 
+/** Measure named SQL operations without logging SQL text or bound values. */
+async function measureTestingQuery<T>(queryName: string, run: () => Promise<T>): Promise<T> {
+  const startedAt = performance.now();
+  let success = false;
+  let rowsReturned: number | null = null;
+  try {
+    const result: any = await run();
+    success = true;
+    const rows = Array.isArray(result) ? result[0] : null;
+    rowsReturned = Array.isArray(rows) ? rows.length : null;
+    return result;
+  } finally {
+    if (getMySQLConfig().database === REQUIRED_TESTING_DATABASE) {
+      console.info('[Testing SQL Perf]', JSON.stringify({
+        query: queryName,
+        durationMs: Math.round(performance.now() - startedAt),
+        rowsReturned,
+        success,
+      }));
+    }
+  }
+}
+
 function relationalRecordFingerprint(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value) || 'null').digest('hex');
 }
@@ -1250,8 +1273,11 @@ export async function loadOrderListWindow(options: {
   const limit = Math.max(1, Math.min(50, Math.floor(options.limit || 50)));
 
   try {
-    const [summaryRows]: any = await currentPool.execute(
-      'SELECT order_status, COUNT(*) AS row_count FROM orders WHERE archived_at IS NULL GROUP BY order_status'
+    const [summaryRows]: any = await measureTestingQuery(
+      'orders.summary_by_status',
+      () => currentPool.execute(
+        'SELECT order_status, COUNT(*) AS row_count FROM orders WHERE archived_at IS NULL GROUP BY order_status'
+      )
     );
     const statusCounts: Record<string, number> = {};
     let totalMatches = 0;
@@ -1283,13 +1309,19 @@ export async function loadOrderListWindow(options: {
       } catch {}
     }
     const [resultRows]: any = cursorAt
-      ? await currentPool.execute(
-          'SELECT id, data_json, created_at FROM orders WHERE archived_at IS NULL AND (created_at < ? OR (created_at = ? AND id < ?)) ORDER BY created_at DESC, id DESC LIMIT ?',
-          [cursorAt, cursorAt, cursorId, limit + 1]
+      ? await measureTestingQuery(
+          'orders.page_cursor',
+          () => currentPool.execute(
+            'SELECT id, data_json, created_at FROM orders WHERE archived_at IS NULL AND (created_at < ? OR (created_at = ? AND id < ?)) ORDER BY created_at DESC, id DESC LIMIT ?',
+            [cursorAt, cursorAt, cursorId, limit + 1]
+          )
         )
-      : await currentPool.execute(
-          'SELECT id, data_json, created_at FROM orders WHERE archived_at IS NULL ORDER BY created_at DESC, id DESC LIMIT ?',
-          [limit + 1]
+      : await measureTestingQuery(
+          'orders.page_initial',
+          () => currentPool.execute(
+            'SELECT id, data_json, created_at FROM orders WHERE archived_at IS NULL ORDER BY created_at DESC, id DESC LIMIT ?',
+            [limit + 1]
+          )
         );
     const rows = Array.isArray(resultRows) ? resultRows : [];
     const hasMore = rows.length > limit;
