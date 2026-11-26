@@ -65,7 +65,7 @@ export interface CustomerDashboardPageProps {
 export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ setCurrentView, overrideCustomer }) => {
   const { currentUser: authenticatedCustomer, assignedRep, updateCustomerProfile, logout, isOrderingBlockedDueToRep } = useCustomerAuth();
   const currentUser = overrideCustomer || authenticatedCustomer;
-  const { products, openEnquiryModal } = useCatalogue();
+  const { products, openEnquiryModal, settings } = useCatalogue();
   const { openDocumentViewer } = useDocumentViewer();
 
   const [activeTab, setActiveTabState] = useState<'profile' | 'inquiries' | 'orders' | 'new_order' | 'password'>(() => getAppNavigationSnapshotValue('hocCustomerTab', 'inquiries', ['profile', 'inquiries', 'orders', 'new_order', 'password'] as const));
