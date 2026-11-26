@@ -1614,6 +1614,38 @@ export async function loadOrdersForCustomer(customerId: string): Promise<any[] |
   }
 }
 
+/** Read the staff order dashboard from relational order headers and entries after cutover. */
+export async function loadOrdersFromRelational(): Promise<any[] | null> {
+  if (!isSnapshotDomainCutoverEnabled()) return null;
+  if (!isOrderListBackfillReady()) {
+    void startOrderListColumnBackfill();
+    return null;
+  }
+  const currentPool = await initMySQLPool();
+  if (!currentPool) return null;
+
+  try {
+    const [rows]: any = await currentPool.execute(
+      'SELECT id, data_json FROM orders ORDER BY created_at DESC, id DESC'
+    );
+    const orders = (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
+      try {
+        const order = JSON.parse(String(row.data_json || 'null'));
+        if (!order || typeof order !== 'object') return [];
+        order.id = String(row.id);
+        return [order];
+      } catch {
+        return [];
+      }
+    });
+    await hydrateOrderItems(currentPool, orders);
+    return orders;
+  } catch (error) {
+    console.error('[Hostinger MySQL] Staff order read failed; using the in-memory fallback:', error);
+    return null;
+  }
+}
+
 /** Read sales-owned orders by indexed rep, customer, and normalized mobile keys. */
 export async function loadOrdersForSalesScope(options: {
   salesRepIds?: string[];
