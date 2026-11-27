@@ -1078,17 +1078,24 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               </div>
               {canViewFullHistoryAndFinancials ? (
                 <>
-                  <p className="text-sm font-mono font-black text-slate-900 truncate">
-                    {order.invoiceNumber ? `#${order.invoiceNumber}` : isCancelled ? 'Cancelled — no further billing' : 'Pending Invoice'}
-                  </p>
-                  <div className="pt-1 border-t border-slate-200 flex items-center justify-between">
-                    <span className="text-[10px] text-slate-500">Bill Amount:</span>
-                    <span className="text-xs font-mono font-black text-emerald-700">
-                      {order.invoiceAmount || order.billedAmount || order.finalInvoiceAmount || order.amount
-                        ? `₹${Number(order.invoiceAmount || order.billedAmount || order.finalInvoiceAmount || order.amount).toLocaleString('en-IN')}`
-                        : 'Pending Billing'}
-                    </span>
-                  </div>
+                  <details className="rounded-lg border border-slate-200 bg-white/80 px-2 py-1.5">
+                    <summary className="cursor-pointer text-[11px] font-black text-slate-800">
+                      Billing details · {order.invoiceNumber ? `#${order.invoiceNumber}` : 'Invoice pending'}
+                    </summary>
+                    <div className="mt-2 space-y-1">
+  <p className="text-sm font-mono font-black text-slate-900 truncate">
+                      {order.invoiceNumber ? `#${order.invoiceNumber}` : isCancelled ? 'Cancelled — no further billing' : 'Pending Invoice'}
+                    </p>
+                    <div className="pt-1 border-t border-slate-200 flex items-center justify-between">
+                      <span className="text-[10px] text-slate-500">Bill Amount:</span>
+                      <span className="text-xs font-mono font-black text-emerald-700">
+                        {order.invoiceAmount || order.billedAmount || order.finalInvoiceAmount || order.amount
+                          ? `₹${Number(order.invoiceAmount || order.billedAmount || order.finalInvoiceAmount || order.amount).toLocaleString('en-IN')}`
+                          : 'Pending Billing'}
+                      </span>
+                    </div>
+                    </div>
+                  </details>
                 </>
               ) : (
                 <p className="text-xs font-medium text-slate-500 pt-1 border-t border-slate-200">
