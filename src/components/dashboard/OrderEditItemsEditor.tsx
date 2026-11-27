@@ -1,5 +1,6 @@
 import React from 'react';
 import { useOrderSupplyTypes } from '../../utils/useOrderSupplyTypes';
+import { getDefaultItemTaxPercentage, parseItemTaxPercentage } from '../../utils/orderItemTax';
 import OrderItemSuggestionInput from '../common/OrderItemSuggestionInput';
 import { Ban, Plus, RotateCcw } from 'lucide-react';
 import {
@@ -140,6 +141,7 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
           {items.map((item, index) => {
             const supplyType = supplyTypeOf(item);
             const description = lineDescriptionOf(item);
+            const taxPercentage = parseItemTaxPercentage(item.taxPercentage ?? item.gstRate ?? item.taxPercent) ?? getDefaultItemTaxPercentage(description);
             const unit = normalizeShortUnit(item.unit);
             const units = getOrderUnitOptions(unit);
             const rejected = Boolean(item.isRejected || item.status === 'rejected' || item.rejected);
@@ -180,7 +182,7 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
                     supplyType={supplyType}
                     value={description}
                     onChange={value => updateDescription(index, value)}
-                    taxPercentage={item.taxPercentage}
+                    taxPercentage={taxPercentage}
                     onTaxPercentageChange={value => update(index, { taxPercentage: value })}
                     placeholder="Item Name / Technical Specification"
                     className="relative w-full min-w-0 flex-1 sm:flex-1"
@@ -189,7 +191,7 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
                     ariaLabel={`Item ${index + 1} order line`}
                   />
                   <div className={"inline-flex min-h-7 w-[4.5rem] sm:min-h-8 shrink-0 items-center justify-center gap-1 rounded-xl border px-2 text-xs " + (rejected ? "opacity-50" : "")} aria-label={"Item " + (index + 1) + " tax percentage"}>
-                    <span className="opacity-70">Tax</span><strong>{item.taxPercentage != null ? item.taxPercentage + "%" : "—"}</strong>
+                    <span className="opacity-70">Tax</span><strong>{taxPercentage}%</strong>
                   </div>
                 </div>
                 <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap sm:shrink-0">
