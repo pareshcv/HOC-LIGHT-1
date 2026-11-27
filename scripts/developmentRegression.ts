@@ -551,6 +551,18 @@ export const developmentTests = [
       assert.equal(forbiddenDirectOrderResponse.status, 403, 'a sales rep without explicit direct factory order access is rejected');
       assert.equal(db.orders.length, orderCountBeforeIdempotencyCheck, 'forbidden direct factory order must not be created');
       repMember.canPlaceDirectFactoryOrder = true;
+      repMember.memberId = '7990101414';
+      repMember.mobile = '7990101414';
+      linkedRep.employeeId = '7990101414';
+      linkedRep.mobile = '7990101414';
+      const permissionSaveResponse = await request('admin', '/members/member-dev-a', 'PUT', {
+        memberId: '7990101414',
+        mobile: '7990101414',
+        canPlaceCustomOrder: false,
+        canPlaceDirectFactoryOrder: true
+      });
+      assert.equal(permissionSaveResponse.status, 200, 'admin can save updated order permissions');
+      assert.equal((await request('a', '/members/me')).status, 200, 'saving unchanged login identifiers and permissions does not sign the member out');
       const directFactoryPayload = {
         clientSubmissionId: 'regression-direct-order-submit-001',
         customerName: 'Idempotency Test Customer',

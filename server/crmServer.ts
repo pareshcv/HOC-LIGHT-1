@@ -13210,6 +13210,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
     // Resolve the linked rep before mutable login identifiers such as member ID or mobile change.
     const originalRole = member.role;
+    const originalMemberId = String(member.memberId || '').trim();
+    const originalMemberMobile = String(member.mobile || '').trim();
     const linkedSalesRep = findSalesRepForMember(db, member);
 
     const isMainAdmin = member.role === 'MAIN_ADMIN' || member.memberId === 'admin' || member.id === 'member-admin-1';
@@ -13274,7 +13276,6 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
     if (name) member.name = String(name).trim();
     if (role) member.role = role as MemberRole;
-    const oldMemberMobile = member.mobile;
     if (mobile) {
       const cleanMobile = String(mobile).replace(/[^0-9]/g, '').slice(-10);
       if (!isMainAdmin && cleanMobile.length !== 10) {
@@ -13291,11 +13292,6 @@ const oldName = order.responsibleMemberName || 'unassigned';
         db.admin.mobile = cleanMobile;
       } else {
         member.memberId = cleanMobile;
-        await revokeAllSessionsForAccount(db, {
-          id: member.id,
-          role: member.role,
-          mobile: cleanMobile
-        });
       }
     }
     if (email !== undefined) {
@@ -13338,7 +13334,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       if (mobile) rep.mobile = normalizeMobile(String(member.mobile || ''));
       if (email !== undefined) rep.email = member.email || '';
       rep.status = member.status || rep.status;
-      syncSalesRepFullReferences(db, rep, oldMemberMobile);
+      syncSalesRepFullReferences(db, rep, originalMemberMobile);
       if (req.body.photoUrl !== undefined) rep.photoUrl = member.photoUrl;
       if (req.body.avatarUrl !== undefined) rep.avatarUrl = member.avatarUrl;
       if (canPlaceDirectFactoryOrder !== undefined) rep.canPlaceDirectFactoryOrder = member.canPlaceDirectFactoryOrder;
@@ -13351,6 +13347,20 @@ const oldName = order.responsibleMemberName || 'unassigned';
       if (monthlyInquiryTarget !== undefined) rep.monthlyInquiryTarget = Number(monthlyInquiryTarget);
       if (monthlyOrderTarget !== undefined) rep.monthlyOrderTarget = Number(monthlyOrderTarget);
       if (monthlyAmountTarget !== undefined) rep.monthlyAmountTarget = Number(monthlyAmountTarget);
+    }
+
+    const loginIdentityChanged =
+      normalizeMobileDigits(originalMemberMobile) !== normalizeMobileDigits(member.mobile) ||
+      originalMemberId.toLowerCase() !== String(member.memberId || '').trim().toLowerCase() ||
+      String(originalRole || '').toUpperCase() !== String(member.role || '').toUpperCase();
+    if (loginIdentityChanged && !String(targetPass || '').trim() && !isMainAdmin) {
+      await revokeAllSessionsForAccount(db, {
+        id: member.id,
+        role: originalRole,
+        memberId: originalMemberId,
+        mobile: originalMemberMobile,
+        email: member.email
+      });
     }
 
     logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `Updated member details: ${member.name} (${member.memberId})`, getClientIp(req));

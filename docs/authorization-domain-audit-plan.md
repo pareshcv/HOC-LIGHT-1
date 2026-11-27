@@ -8,7 +8,7 @@ The supplied screen recording shows both **Custom Factory Order Button** and **D
 
 The floating modal initialized both staff permissions to `true`. It also interpreted any API value other than literal `false` as permission, so a delayed, missing, cached, or failed lookup could show order actions. `GET /api/members/me` used a separate identity lookup and defaulted custom-order permission to `true` when the authenticated session did not match a member or sales-rep row. The CRM create endpoint used a third identity lookup, so duplicated member and sales-rep records could disagree.
 
-This PR makes unresolved order permissions fail closed, uses the same member-first resolver for the permission response and CRM create request, disables HTTP caching for the permission lookup, and aborts stale permission requests when the authenticated account context changes. It adds a regression for a member row that denies custom orders while its linked sales-rep copy still says true.
+This PR makes unresolved order permissions fail closed, uses the same member-first resolver for the permission response and CRM create request, disables HTTP caching for the permission lookup, and aborts stale permission requests when the authenticated account context changes. Session revocation now follows actual login identity, role, or password changes; a permission-only update with unchanged credentials keeps the member signed in. Regressions cover stale linked member/rep permissions, a missing identity row, forbidden writes, and session continuity during a permission-only save.
 
 ## Current persistence facts to preserve during the wider audit
 
