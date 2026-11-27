@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, Rea
 import { Product, Category, WebsiteSettings, EnquiryRecord, AdminUser } from '../types';
 import { initialProducts, initialCategories, initialSettings } from '../data/catalogueData';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
-import { onManualAppRefresh, publishDatabaseRevision } from '../utils/appDataRefresh';
+import { onManualAppRefresh } from '../utils/appDataRefresh';
 
 interface CatalogueContextType {
   products: Product[];
@@ -120,6 +120,8 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
 
   const [enquiries, setEnquiries] = useState<EnquiryRecord[]>(() => {
     try {
+      const adminToken = safeLocalStorage.getItem('hoc_admin_token') || safeSessionStorage.getItem('hoc_admin_token');
+      if (!adminToken) return [];
       const saved = safeLocalStorage.getItem('hoc_enquiries');
       if (saved) {
         const parsed = JSON.parse(saved);
@@ -160,12 +162,11 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
   const [activeGalleryIndex, setActiveGalleryIndex] = useState<number>(0);
 
   const lastKnownRevisionRef = React.useRef<number>(0);
-  const [realtimeConnected, setRealtimeConnected] = useState<boolean>(true);
 
   // Fetch remote data from server
   const fetchRemoteData = useCallback(async () => {
     try {
-      const adminToken = safeLocalStorage.getItem('hoc_admin_token');
+      const adminToken = safeLocalStorage.getItem('hoc_admin_token') || safeSessionStorage.getItem('hoc_admin_token');
       const authHeaders: Record<string, string> = adminToken ? { 'Authorization': `Bearer ${adminToken}` } : {};
 
       const settingsFetchOptions: RequestInit = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
@@ -196,7 +197,9 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
       const [prodRes, catRes, enqRes] = await Promise.allSettled([
         fetch('/api/products', { headers: authHeaders }).then(r => r.ok ? r.json() : null),
         fetch('/api/categories').then(r => r.ok ? r.json() : null),
-        fetch('/api/enquiries', { headers: authHeaders }).then(r => r.ok ? r.json() : []),
+        adminToken
+          ? fetch('/api/enquiries', { headers: authHeaders }).then(r => r.ok ? r.json() : [])
+          : Promise.resolve([]),
       ]);
 
       if (prodRes.status === 'fulfilled' && prodRes.value && prodRes.value.length > 0) {
@@ -228,8 +231,8 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
   // A user pull-to-refresh refreshes shared catalogue state without reloading the app shell.
   useEffect(() => onManualAppRefresh(() => { void fetchRemoteData(); }), [fetchRemoteData]);
 
-  // Poll the lightweight DB revision endpoint every 3.5 seconds. When it changes,
-  // quietly ask active data screens to refetch in place while preserving scroll and UI state.
+  // Use targeted revision events for active synchronization and retain a slower
+  // revision poll as recovery when the event stream is unavailable.
   useEffect(() => {
     let checking = false;
     let disposed = false;
@@ -240,14 +243,10 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
         const res = await fetch('/api/db-version', { cache: 'no-store' });
         if (res.ok) {
           const data = await res.json();
-          setRealtimeConnected(true);
           if (Number.isFinite(data.revision) && data.revision > lastKnownRevisionRef.current) {
             const previousRevision = lastKnownRevisionRef.current;
             lastKnownRevisionRef.current = data.revision;
-            if (previousRevision > 0) {
-              await fetchRemoteData();
-              publishDatabaseRevision(data.revision);
-            }
+            if (previousRevision > 0) await fetchRemoteData();
           }
         }
       } catch {
@@ -257,11 +256,33 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
       }
     };
 
+    const onDatabaseRevision = (event: Event) => {
+      if (disposed) return;
+      const detail = (event as CustomEvent<{ revision?: number; domains?: string[] }>).detail;
+      const domains = detail?.domains;
+      if (Array.isArray(domains) && !domains.includes('global')
+        && !domains.some(domain => ['catalogue', 'enquiries', 'settings'].includes(domain))) return;
+      const revision = Number(detail?.revision);
+      const previousRevision = lastKnownRevisionRef.current;
+      if (Number.isFinite(revision)) {
+        if (previousRevision > 0 && revision <= previousRevision) return;
+        lastKnownRevisionRef.current = revision;
+      }
+      if (previousRevision > 0) void fetchRemoteData();
+    };
+
+    window.addEventListener('hoc-database-revision', onDatabaseRevision);
     void checkDbVersion();
-    const interval = window.setInterval(() => { void checkDbVersion(); }, 3500);
+    const interval = window.setInterval(() => { void checkDbVersion(); }, 30000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void checkDbVersion();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       disposed = true;
       window.clearInterval(interval);
+      window.removeEventListener('hoc-database-revision', onDatabaseRevision);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [fetchRemoteData]);
 
