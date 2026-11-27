@@ -1,6 +1,6 @@
 import { STAGE_PHOTO_ERROR, STAGE_PHOTO_HEIGHT, STAGE_PHOTO_WIDTH } from './src/utils/stagePhotoDimensions';
 import { isValidStagePhotoUpload } from './server/stagePhotoUpload';
-import { sessionRepository } from './server/sessionStore';
+import { onSessionRevoked, sessionRepository, sessionTokenHash } from './server/sessionStore';
 import express, { Request, Response, NextFunction } from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -100,14 +100,22 @@ function classifyRevisionDomains(req: Request): string[] {
   return ['global'];
 }
 const persistenceRequestContext = new AsyncLocalStorage<PersistenceRequestContext>();
-const databaseRevisionSubscribers = new Set<Response>();
+const databaseRevisionSubscribers = new Map<Response, string>();
 
 function broadcastDatabaseRevision(revision: number, lastModified: string, domains: string[]): void {
   const frame = 'event: revision\ndata: ' + JSON.stringify({ revision, lastModified, domains }) + '\n\n';
-  for (const subscriber of databaseRevisionSubscribers) {
+  for (const subscriber of databaseRevisionSubscribers.keys()) {
     try { subscriber.write(frame); } catch { databaseRevisionSubscribers.delete(subscriber); }
   }
 }
+
+onSessionRevoked((tokenHash) => {
+  const frame = 'event: session-revoked\ndata: {}\n\n';
+  for (const [subscriber, subscriberTokenHash] of databaseRevisionSubscribers) {
+    if (subscriberTokenHash !== tokenHash) continue;
+    try { subscriber.write(frame); } catch { databaseRevisionSubscribers.delete(subscriber); }
+  }
+});
 
 app.get('/api/events/database-revision', authenticateToken, (req: Request, res: Response) => {
   res.status(200);
@@ -116,7 +124,8 @@ app.get('/api/events/database-revision', authenticateToken, (req: Request, res: 
   res.setHeader('Connection', 'keep-alive');
   res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders?.();
-  databaseRevisionSubscribers.add(res);
+  const sessionToken = String((req as any).user?.token || '');
+  if (sessionToken) databaseRevisionSubscribers.set(res, sessionTokenHash(sessionToken));
   res.write('event: revision\ndata: ' + JSON.stringify({ ...getDbRevisionInfo(), domains: ['global'] }) + '\n\n');
   const heartbeat = setInterval(() => { try { res.write(': keep-alive\n\n'); } catch {} }, 25000);
   req.on('close', () => { clearInterval(heartbeat); databaseRevisionSubscribers.delete(res); });

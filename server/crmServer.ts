@@ -1,7 +1,7 @@
 import { hasTaxableGeneratedPi } from '../src/utils/proformaInvoiceCalculator';
 import { STAGE_PHOTO_ERROR } from '../src/utils/stagePhotoDimensions';
 import { isValidStagePhotoUpload } from './stagePhotoUpload';
-import { activeSessions, AuthSession, configureLegacySessions, persistSession, findSession, listSessions, revokeSession, revokeMatchingSessions, SessionStoreUnavailable } from './sessionStore';
+import { activeSessions, AuthSession, cacheActiveSession, configureLegacySessions, persistSession, findSession, listSessions, revokeSession, revokeMatchingSessions, SessionStoreUnavailable } from './sessionStore';
 export { activeSessions } from './sessionStore';
 export type { AuthSession } from './sessionStore';
 import { orderAuditContext, resolveOrderAuditIdentity } from './orderAuditContext';
@@ -1335,13 +1335,13 @@ export async function authenticateToken(req: Request, res: Response, next: () =>
         const party = sessionIsPcbJobWorkParty
           ? ((db as any).mountingPcbParties || []).find((record: any) => record.id === userId || (userPayload?.identifier && normalizeMobileDigits(record.phone || record.mobile || record.memberId) === normalizeMobileDigits(userPayload.identifier)))
           : null;
-        if (party && userPayload.userId !== party.id) { userPayload.userId = party.id; activeSessions.set(token, userPayload); }
+        if (party && userPayload.userId !== party.id) { userPayload.userId = party.id; cacheActiveSession(token, userPayload); }
 
         if (!sessionIsCustomer && member && ['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(member.role)) {
           userPayload.role = member.role;
           userPayload.name = member.name;
           userPayload.identifier = member.memberId;
-          activeSessions.set(token, userPayload);
+          cacheActiveSession(token, userPayload);
         }
 
         const isMemberInactive = member && member.status === 'inactive';

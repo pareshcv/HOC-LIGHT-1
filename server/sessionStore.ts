@@ -24,7 +24,7 @@ export interface SessionRepository {
   insert(session: AuthSession): Promise<void>;
   touch(token: string, now: number): Promise<void>;
   revoke(token: string): Promise<void>;
-  revokeMatching(predicate: (session: AuthSession) => boolean): Promise<void>;
+  revokeMatching(predicate: (session: AuthSession) => boolean): Promise<string[]>;
 }
 
 export class SessionStoreUnavailable extends Error {
@@ -32,7 +32,31 @@ export class SessionStoreUnavailable extends Error {
 }
 
 export const activeSessions = new Map<string, AuthSession>();
+const MAX_ACTIVE_SESSION_ENTRIES = 5000;
 const digest = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
+export const sessionTokenHash = (token: string) => digest(token);
+const sessionRevocationListeners = new Set<(tokenHash: string) => void>();
+
+export function onSessionRevoked(listener: (tokenHash: string) => void): () => void {
+  sessionRevocationListeners.add(listener);
+  return () => sessionRevocationListeners.delete(listener);
+}
+
+function notifySessionRevoked(tokenHash: string): void {
+  for (const listener of sessionRevocationListeners) {
+    try { listener(tokenHash); } catch {}
+  }
+}
+
+export function cacheActiveSession(token: string, session: AuthSession): void {
+  activeSessions.delete(token);
+  activeSessions.set(token, session);
+  while (activeSessions.size > MAX_ACTIVE_SESSION_ENTRIES) {
+    const oldestToken = activeSessions.keys().next().value;
+    if (!oldestToken) break;
+    activeSessions.delete(oldestToken);
+  }
+}
 export function validLegacySession(s: any, now = Date.now()): s is AuthSession {
   return s && typeof s.token === 'string' && s.token.length >= 20 &&
     !['admin_master_session', 'hoc-admin-auth-token-valid'].includes(s.token) &&
@@ -108,10 +132,15 @@ export class MySQLSessionRepository implements SessionRepository {
   async revokeMatching(predicate: (session: AuthSession) => boolean) {
     const pool = await this.pool();
     const [rows]: any = await pool.query('SELECT token_hash, session_json, last_seen_at FROM hoc_auth_sessions WHERE revoked = 0');
+    const revokedTokenHashes: string[] = [];
     for (const row of rows) {
       const session = this.decode(row);
-      if (predicate(session)) await pool.execute('UPDATE hoc_auth_sessions SET revoked = 1 WHERE token_hash = ?', [row.token_hash]);
+      if (predicate(session)) {
+        await pool.execute('UPDATE hoc_auth_sessions SET revoked = 1 WHERE token_hash = ?', [row.token_hash]);
+        revokedTokenHashes.push(String(row.token_hash));
+      }
     }
+    return revokedTokenHashes;
   }
 }
 
@@ -148,17 +177,26 @@ export class FileSessionRepository implements SessionRepository {
     this.write(this.read().sessions.map(s => s.token === token ? { ...s, lastSeenAt: now } : s));
   }
   async revoke(token: string) { this.write(this.read().sessions.filter(s => s.token !== token)); }
-  async revokeMatching(predicate: (session: AuthSession) => boolean) { this.write(this.read().sessions.filter(s => !predicate(s))); }
+  async revokeMatching(predicate: (session: AuthSession) => boolean) {
+    const sessions = this.read().sessions;
+    const revoked = sessions.filter(predicate);
+    this.write(sessions.filter(s => !predicate(s)));
+    return revoked.map(session => digest(session.token));
+  }
 }
 
 class TestSessionRepository implements SessionRepository {
   async initialize() {}
   async find(token: string) { return activeSessions.get(token) || null; }
   async list() { return [...activeSessions.values()]; }
-  async insert(s: AuthSession) { activeSessions.set(s.token, s); }
+  async insert(s: AuthSession) { cacheActiveSession(s.token, s); }
   async touch(token: string, now: number) { const s = activeSessions.get(token); if (s) s.lastSeenAt = now; }
   async revoke(token: string) { activeSessions.delete(token); }
-  async revokeMatching(predicate: (session: AuthSession) => boolean) { for (const s of [...activeSessions.values()]) if (predicate(s)) activeSessions.delete(s.token); }
+  async revokeMatching(predicate: (session: AuthSession) => boolean) {
+    const revoked = [...activeSessions.values()].filter(predicate);
+    for (const session of revoked) activeSessions.delete(session.token);
+    return revoked.map(session => digest(session.token));
+  }
 }
 
 let repository: SessionRepository | undefined;
@@ -202,7 +240,7 @@ export async function findSession(token: string): Promise<AuthSession | null> {
       await store.touch(token, now);
       session.lastSeenAt = now;
     }
-    activeSessions.set(token, session);
+    cacheActiveSession(token, session);
     return session;
   } catch { throw new SessionStoreUnavailable(); }
 }
@@ -210,7 +248,7 @@ export async function findSession(token: string): Promise<AuthSession | null> {
 export async function persistSession(session: AuthSession) {
   try {
     await (await sessionRepository()).insert(session);
-    activeSessions.set(session.token, session);
+    cacheActiveSession(session.token, session);
     return session;
   } catch { throw new SessionStoreUnavailable(); }
 }
@@ -218,6 +256,7 @@ export async function revokeSession(token: string) {
   try {
     await (await sessionRepository()).revoke(token);
     activeSessions.delete(token);
+    notifySessionRevoked(digest(token));
   } catch { throw new SessionStoreUnavailable(); }
 }
 export async function listSessions() {
@@ -225,7 +264,13 @@ export async function listSessions() {
   catch { throw new SessionStoreUnavailable(); }
 }
 export async function revokeMatchingSessions(predicate: (s: AuthSession) => boolean) {
-  try { await (await sessionRepository()).revokeMatching(predicate); }
+  let revokedTokenHashes: string[];
+  try { revokedTokenHashes = await (await sessionRepository()).revokeMatching(predicate); }
   catch { throw new SessionStoreUnavailable(); }
-  for (const session of [...activeSessions.values()]) if (predicate(session)) activeSessions.delete(session.token);
+  for (const session of [...activeSessions.values()]) {
+    if (!predicate(session)) continue;
+    activeSessions.delete(session.token);
+    revokedTokenHashes.push(digest(session.token));
+  }
+  for (const tokenHash of new Set(revokedTokenHashes)) notifySessionRevoked(tokenHash);
 }

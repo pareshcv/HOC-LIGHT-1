@@ -871,13 +871,20 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
     };
     const onUnavailable = () => setSessionReconnecting(true);
     const onAvailable = () => setSessionReconnecting(false);
+    const onSessionRevoked = () => {
+      if (invalidLogoutStarted.current) return;
+      invalidLogoutStarted.current = true;
+      silentLogout();
+    };
     window.addEventListener('hoc:session-invalid', onInvalid);
     window.addEventListener('hoc:session-unavailable', onUnavailable);
     window.addEventListener('hoc:session-available', onAvailable);
+    window.addEventListener('hoc:session-revoked', onSessionRevoked);
     return () => {
       window.removeEventListener('hoc:session-invalid', onInvalid);
       window.removeEventListener('hoc:session-unavailable', onUnavailable);
       window.removeEventListener('hoc:session-available', onAvailable);
+      window.removeEventListener('hoc:session-revoked', onSessionRevoked);
     };
   }, []);
 

@@ -162,6 +162,7 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
   const [activeGalleryIndex, setActiveGalleryIndex] = useState<number>(0);
 
   const lastKnownRevisionRef = React.useRef<number>(0);
+  const lastKnownRevisionAtRef = React.useRef<string>('');
 
   // Fetch remote data from server
   const fetchRemoteData = useCallback(async () => {
@@ -243,9 +244,13 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
         const res = await fetch('/api/db-version', { cache: 'no-store' });
         if (res.ok) {
           const data = await res.json();
-          if (Number.isFinite(data.revision) && data.revision > lastKnownRevisionRef.current) {
+          const revisionAt = String(data.lastModified || '');
+          const serverRestarted = Boolean(revisionAt && lastKnownRevisionAtRef.current
+            && revisionAt > lastKnownRevisionAtRef.current);
+          if (Number.isFinite(data.revision) && (serverRestarted || data.revision > lastKnownRevisionRef.current)) {
             const previousRevision = lastKnownRevisionRef.current;
             lastKnownRevisionRef.current = data.revision;
+            if (revisionAt) lastKnownRevisionAtRef.current = revisionAt;
             if (previousRevision > 0) await fetchRemoteData();
           }
         }
@@ -261,9 +266,13 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
       const detail = (event as CustomEvent<{ revision?: number; domains?: string[] }>).detail;
       const revision = Number(detail?.revision);
       const previousRevision = lastKnownRevisionRef.current;
+      const revisionAt = String(detail?.lastModified || '');
+      const serverRestarted = Boolean(revisionAt && lastKnownRevisionAtRef.current
+        && revisionAt > lastKnownRevisionAtRef.current);
       if (Number.isFinite(revision)) {
-        if (previousRevision > 0 && revision <= previousRevision) return;
+        if (previousRevision > 0 && !serverRestarted && revision <= previousRevision) return;
         lastKnownRevisionRef.current = revision;
+        if (revisionAt) lastKnownRevisionAtRef.current = revisionAt;
       }
       const domains = detail?.domains;
       if (Array.isArray(domains) && !domains.includes('global')
