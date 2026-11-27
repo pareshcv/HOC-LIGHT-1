@@ -97,41 +97,53 @@ export const GenerateHerePIFlow: React.FC<Props> = ({ target, actorName = 'Order
 
   return (
     <div className="fixed inset-0 z-[100] overflow-y-auto bg-slate-950/75 p-2 pt-10 backdrop-blur-sm sm:p-6">
-      <div className="mx-auto w-full max-w-5xl rounded-2xl border border-slate-300 bg-white p-3 shadow-2xl sm:p-5">
-        <div className="mb-3 flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900">Generate PI here</h2>
-            <p className="text-sm text-slate-600">{target.party} · {target.referenceId}</p>
+      <div data-theme-generate-here-pi="true" data-theme-surface-level="1" className="mx-auto w-full max-w-5xl overflow-hidden rounded-2xl border shadow-2xl">
+        <div data-theme-pi-titlebar="true" className="flex w-full items-start justify-between gap-3 px-4 py-3 sm:px-5">
+          <div className="min-w-0">
+            <h2 className="text-lg font-bold">Generate PI here</h2>
+            <p className="text-sm opacity-85">{target.party} · {target.referenceId}</p>
           </div>
-          <button type="button" onClick={onDismiss} className="rounded-lg bg-rose-700 px-3 py-2 text-sm font-bold text-white">Close</button>
+          <button
+            type="button"
+            onClick={onDismiss}
+            aria-label="Close"
+            title="Close"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-red-600 text-white shadow-sm transition hover:bg-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            <svg aria-hidden="true" viewBox="0 0 20 20" className="h-5 w-5" fill="none">
+              <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+            </svg>
+          </button>
         </div>
-        {saved ? (
-          <div className="space-y-3">
-            <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm font-semibold text-emerald-900">
-              PI saved, approved, and attached to {target.kind} #{target.referenceId}.
+        <div className="p-3 sm:p-5">
+          {saved ? (
+            <div className="space-y-3">
+              <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm font-semibold text-emerald-900">
+                PI saved, approved, and attached to {target.kind} #{target.referenceId}.
+              </div>
+              <img src={saved.url} alt="Generated proforma invoice" className="mx-auto max-h-[60vh] max-w-full rounded border border-slate-200 object-contain" />
+              <div className="flex flex-wrap justify-end gap-2">
+                <button type="button" onClick={openPi} data-theme-surface-level="4" className="rounded-lg border px-4 py-2 text-sm font-bold shadow-sm transition hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current">Open PI</button>
+                <button type="button" onClick={shareGeneratedPi} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white">Share with customer</button>
+                <button type="button" onClick={onDismiss} data-theme-surface-level="5" className="rounded-lg border px-4 py-2 text-sm font-bold shadow-sm transition hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current">Done</button>
+              </div>
             </div>
-            <img src={saved.url} alt="Generated proforma invoice" className="mx-auto max-h-[60vh] max-w-full rounded border border-slate-200 object-contain" />
-            <div className="flex flex-wrap justify-end gap-2">
-              <button type="button" onClick={openPi} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-bold text-slate-800">Open PI</button>
-              <button type="button" onClick={shareGeneratedPi} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white">Share with customer</button>
-              <button type="button" onClick={onDismiss} className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-bold text-white">Done</button>
-            </div>
-          </div>
-        ) : (
-          <>
-            <InternalProformaInvoiceGenerator
-              referenceId={target.referenceId}
-              party={target.party}
-              mobile={target.mobile}
-              customerState={target.customerState}
-              customerCity={target.customerCity}
-              items={target.items || []}
-              onGenerated={(url, filename, breakdown, photo) => { void attachGeneratedPi(url, filename, breakdown, photo); }}
-            />
-            {saving && <p className="rounded bg-amber-50 p-2 text-sm font-semibold text-amber-900">Saving PI as an approved revision…</p>}
-            {error && <p role="alert" className="rounded bg-rose-50 p-2 text-sm font-semibold text-rose-800">{error}</p>}
-          </>
-        )}
+          ) : (
+            <>
+              <InternalProformaInvoiceGenerator
+                referenceId={target.referenceId}
+                party={target.party}
+                mobile={target.mobile}
+                customerState={target.customerState}
+                customerCity={target.customerCity}
+                items={target.items || []}
+                onGenerated={(url, filename, breakdown, photo) => { void attachGeneratedPi(url, filename, breakdown, photo); }}
+              />
+              {saving && <p className="rounded bg-amber-50 p-2 text-sm font-semibold text-amber-900">Saving PI as an approved revision…</p>}
+              {error && <p role="alert" className="rounded bg-rose-50 p-2 text-sm font-semibold text-rose-800">{error}</p>}
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
