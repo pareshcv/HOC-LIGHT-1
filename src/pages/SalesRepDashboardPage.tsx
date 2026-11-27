@@ -1,4 +1,5 @@
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../utils/orderItemTax';
+import { useEnsureQueueRows } from '../hooks/useEnsureQueueRows';
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
@@ -1667,6 +1668,20 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
     return sortOrdersUniversally(list, orderSortOption);
   }, [dueFilteredOrders, orderStatusFilter, factoryOrderSubTab, orderSearchQuery, orderSortOption]);
+
+  const activeSalesQueueCount = activeTab !== 'orders' ? 0 :
+    factoryOrderSubTab === 'running' ? factoryOrderCounts.running :
+    factoryOrderSubTab === 'completed' ? factoryOrderCounts.completed :
+    factoryOrderCounts.cancelled + factoryOrderCounts.rejected;
+  useEnsureQueueRows({
+    queueKey: `sales-rep:${activeTab}:${factoryOrderSubTab}`,
+    expectedCount: activeSalesQueueCount,
+    visibleCount: filteredOrders.length,
+    hasMore: hasOlderOrders,
+    loadingMore: loadingOlderOrders,
+    searchActive: orderStatusFilter !== 'ALL' || Boolean(orderSearchQuery.trim()) || dueDaysFilter !== 'ALL',
+    loadMore: loadOlderOrders
+  });
 
   // Targets
   const inquiryTarget = salesRepUser.monthlyInquiryTarget ?? 50;
