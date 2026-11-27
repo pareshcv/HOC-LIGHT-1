@@ -206,6 +206,7 @@ export const CustomerEditModal: React.FC<CustomerEditModalProps> = ({
               Main address is default
             </label>
             <CustomerDeliveryAddressesEditor addresses={editDeliveryAddresses} onChange={setEditDeliveryAddresses} mainShopName={editShopName} defaultAddressKey={defaultAddressKey} onDefaultAddressChange={setDefaultAddressKey} />
+            </>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
