@@ -671,6 +671,15 @@ function hasOrderAccountingDataPermission(db: any, user: any): boolean {
   return (rep || (member ? findSalesRepForMember(db, member) : undefined))?.canViewAccountingData === true;
 }
 
+function hasCustomFactoryOrderPermission(db: any, user: any): boolean {
+  const role = String(user?.role || '').toUpperCase();
+  if (['MAIN_ADMIN', 'ADMIN'].includes(role)) return true;
+  const member = resolveMemberForAuthenticatedUser(db, user);
+  const rep = resolveSalesRepForAuthenticatedUser(db, user);
+  if (typeof member?.canPlaceCustomOrder === 'boolean') return member.canPlaceCustomOrder;
+  return (rep || (member ? findSalesRepForMember(db, member) : undefined))?.canPlaceCustomOrder === true;
+}
+
 function hasDirectFactoryOrderPermission(db: any, user: any): boolean {
   const role = String(user?.role || '').toUpperCase();
   if (['MAIN_ADMIN', 'ADMIN'].includes(role)) return true;
@@ -5600,14 +5609,8 @@ identifier, password } = req.body;
     const db = ensureCrmDataInitialized(getDatabase());
     const authUser = (req as any).user;
     const authRole = String(authUser?.role || '').toUpperCase();
-    if (['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(authRole)) {
-      const staffId = String(authUser?.userId || authUser?.id || '').replace(/^member-/, '');
-      const member = db.members.find(m => m.id === staffId || m.id === `member-${staffId}` || m.memberId === authUser.identifier || m.mobile === authUser.mobile);
-      const rep = db.salesReps.find(r => r.id === staffId || r.employeeId === authUser.identifier || r.mobile === authUser.mobile);
-      const canCustom = member?.canPlaceCustomOrder ?? rep?.canPlaceCustomOrder ?? false;
-      if (!canCustom) {
-        return res.status(403).json({ error: 'Unauthorized: Custom order placement permission is disabled for your account.' });
-      }
+    if (authUser && !['MAIN_ADMIN', 'ADMIN', 'CUSTOMER'].includes(authRole) && !hasCustomFactoryOrderPermission(db, authUser)) {
+      return res.status(403).json({ error: 'Unauthorized: Custom order placement permission is disabled for your account.' });
     }
 
     const clientSubmissionId = String(req.body?.clientSubmissionId || '').trim();
@@ -11550,15 +11553,12 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(401).json({ success: false, error: 'UNAUTHORIZED', message: 'Invalid or expired session' });
     }
     const db = ensureCrmDataInitialized(getDatabase());
-    const member = db.members.find(m => m.id === session.id || m.memberId === session.memberId || (session.mobile && normalizeMobileDigits(m.mobile) === normalizeMobileDigits(session.mobile)));
-    const rep = db.salesReps.find(r => r.id === session.id || (session.mobile && normalizeMobileDigits(r.mobile) === normalizeMobileDigits(session.mobile)));
-
-    const canCustom = member?.canPlaceCustomOrder ?? rep?.canPlaceCustomOrder ?? true;
+    const canCustom = hasCustomFactoryOrderPermission(db, session);
     const canDirect = hasDirectFactoryOrderPermission(db, session);
 
     return res.json({
       success: true,
-      canPlaceCustomOrder: canCustom !== false,
+      canPlaceCustomOrder: canCustom,
       canPlaceDirectFactoryOrder: canDirect,
       canViewAccountingData: hasOrderAccountingDataPermission(db, session),
       role: session.role,
@@ -13210,6 +13210,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
     // Resolve the linked rep before mutable login identifiers such as member ID or mobile change.
     const originalRole = member.role;
+    const originalMemberId = String(member.memberId || '').trim();
+    const originalMemberMobile = String(member.mobile || '').trim();
     const linkedSalesRep = findSalesRepForMember(db, member);
 
     const isMainAdmin = member.role === 'MAIN_ADMIN' || member.memberId === 'admin' || member.id === 'member-admin-1';
@@ -13274,14 +13276,13 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
     if (name) member.name = String(name).trim();
     if (role) member.role = role as MemberRole;
-    const oldMemberMobile = member.mobile;
     if (mobile) {
       const cleanMobile = String(mobile).replace(/[^0-9]/g, '').slice(-10);
       if (!isMainAdmin && cleanMobile.length !== 10) {
         return res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
       }
       const partyMobileConflict = member.role !== 'MAIN_ADMIN' && (((db as any).mountingPcbParties || []) as any[]).some(party => normalizeMobileDigits(party.phone || party.mobile || party.memberId) === cleanMobile);
-      const dup = partyMobileConflict || (db.members || []).some(m => m.id !== member.id && m.mobile.slice(-10) === cleanMobile);
+      const dup = partyMobileConflict || (db.members || []).some(m => m.id !== member.id && normalizeMobileDigits(m.mobile) === cleanMobile);
       if (dup) {
         return res.status(400).json({ error: 'Another member is already registered with this mobile number.' });
       }
@@ -13291,11 +13292,6 @@ const oldName = order.responsibleMemberName || 'unassigned';
         db.admin.mobile = cleanMobile;
       } else {
         member.memberId = cleanMobile;
-        await revokeAllSessionsForAccount(db, {
-          id: member.id,
-          role: member.role,
-          mobile: cleanMobile
-        });
       }
     }
     if (email !== undefined) {
@@ -13338,7 +13334,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       if (mobile) rep.mobile = normalizeMobile(String(member.mobile || ''));
       if (email !== undefined) rep.email = member.email || '';
       rep.status = member.status || rep.status;
-      syncSalesRepFullReferences(db, rep, oldMemberMobile);
+      syncSalesRepFullReferences(db, rep, originalMemberMobile);
       if (req.body.photoUrl !== undefined) rep.photoUrl = member.photoUrl;
       if (req.body.avatarUrl !== undefined) rep.avatarUrl = member.avatarUrl;
       if (canPlaceDirectFactoryOrder !== undefined) rep.canPlaceDirectFactoryOrder = member.canPlaceDirectFactoryOrder;
@@ -13351,6 +13347,20 @@ const oldName = order.responsibleMemberName || 'unassigned';
       if (monthlyInquiryTarget !== undefined) rep.monthlyInquiryTarget = Number(monthlyInquiryTarget);
       if (monthlyOrderTarget !== undefined) rep.monthlyOrderTarget = Number(monthlyOrderTarget);
       if (monthlyAmountTarget !== undefined) rep.monthlyAmountTarget = Number(monthlyAmountTarget);
+    }
+
+    const loginIdentityChanged =
+      normalizeMobileDigits(originalMemberMobile) !== normalizeMobileDigits(member.mobile) ||
+      originalMemberId.toLowerCase() !== String(member.memberId || '').trim().toLowerCase() ||
+      String(originalRole || '').toUpperCase() !== String(member.role || '').toUpperCase();
+    if (loginIdentityChanged && !String(targetPass || '').trim() && !isMainAdmin) {
+      await revokeAllSessionsForAccount(db, {
+        id: member.id,
+        role: originalRole,
+        memberId: originalMemberId,
+        mobile: originalMemberMobile,
+        email: member.email
+      });
     }
 
     logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `Updated member details: ${member.name} (${member.memberId})`, getClientIp(req));

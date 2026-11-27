@@ -1846,3 +1846,16 @@ html[data-theme-preset] body #root#root [data-camera-zoom] > span {
     vertical-align: middle !important;
   }
 }
+
+
+/* PI generation and post-save share dialog: theme-aware full-width title strip. */
+[data-theme-generate-here-pi="true"] {
+  --theme-generate-pi-title-background: color-mix(in srgb, var(--theme-button-menu, #1e3a5f) 38%, #020617);
+}
+[data-theme-pi-titlebar="true"] {
+  background: var(--theme-generate-pi-title-background);
+  color: #fff;
+}
+[data-theme-pi-titlebar="true"] :is(h1, h2, h3, p, span) {
+  color: inherit;
+}
