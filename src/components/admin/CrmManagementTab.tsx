@@ -1081,7 +1081,8 @@ export const CrmManagementTab: React.FC = () => {
         const payload = await safeJson(ordRes);
         const data = Array.isArray(payload) ? payload : Array.isArray(payload?.orders) ? payload.orders : null;
         if (data && currentView.factoryOrderTab === crmLatestViewRef.current.factoryOrderTab && currentView.orderSearchQuery === crmLatestViewRef.current.orderSearchQuery) {
-          const tabCount = Number(payload?.factoryOrderCounts?.[currentView.factoryOrderTab] ?? payload?.totalMatches);
+          const tabCountKey = currentView.factoryOrderTab === 'cancelled_rejected' ? 'cancelled' : currentView.factoryOrderTab;
+          const tabCount = Number((payload?.factoryOrderCounts as Record<string, unknown> | undefined)?.[tabCountKey] ?? payload?.totalMatches);
           const hasAuthoritativeCount = Number.isFinite(tabCount);
           const transientEmpty = data.length === 0 && orders.length > 0 && (!hasAuthoritativeCount || tabCount > 0);
           if (!transientEmpty) {
