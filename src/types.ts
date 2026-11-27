@@ -761,6 +761,8 @@ export interface Customer {
   isVerified: boolean;
   status: 'active' | 'inactive' | 'pending';
   deliveryAddresses?: CustomerDeliveryAddress[];
+  /** 'main' or 'delivery:<address id>' for the default address used by address printing. */
+  defaultDeliveryAddressKey?: string;
   photoUrl?: string;
   shopLogoUrl?: string;
   avatarUrl?: string;

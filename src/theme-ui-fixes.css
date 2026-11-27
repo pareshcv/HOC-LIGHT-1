@@ -1859,3 +1859,84 @@ html[data-theme-preset] body #root#root [data-camera-zoom] > span {
 [data-theme-pi-titlebar="true"] :is(h1, h2, h3, p, span) {
   color: inherit;
 }
+
+
+/* Accounting customer forms use their own theme-aware control and action surfaces. */
+[data-theme-customer-form="true"] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]), select, textarea),
+[data-theme-print-address-dialog="true"] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]), select, textarea) {
+  background-color: var(--theme-input, #ffffff) !important;
+  color: var(--theme-input-text, #111827) !important;
+  -webkit-text-fill-color: var(--theme-input-text, #111827) !important;
+  border-color: var(--theme-input-border, #cbd5e1) !important;
+}
+[data-theme-customer-form="true"] select option,
+[data-theme-print-address-dialog="true"] select option {
+  background: var(--theme-input, #ffffff);
+  color: var(--theme-input-text, #111827);
+}
+[data-customer-form-action="primary"] {
+  background: var(--theme-button-secondary, #172554) !important;
+  color: var(--theme-button-secondary-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--theme-button-secondary-text, #ffffff) !important;
+  border: 1px solid var(--theme-button-secondary-border, #334155) !important;
+}
+[data-customer-form-action="photo"] {
+  background: var(--theme-button-secondary, #172554) !important;
+  color: var(--theme-button-secondary-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--theme-button-secondary-text, #ffffff) !important;
+  border: 1px solid var(--theme-button-secondary-border, #334155) !important;
+}
+[data-customer-form-action="photo"] :is(svg, span) {
+  color: var(--theme-button-secondary-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--theme-button-secondary-text, #ffffff) !important;
+}
+[data-customer-form-action="link"] {
+  background: var(--theme-button-menu, #1e3a8a) !important;
+  color: var(--theme-button-menu-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, #ffffff) !important;
+  border: 1px solid var(--theme-button-menu, #1e3a8a) !important;
+}
+[data-customer-form-action="link"] :is(svg, span) {
+  color: var(--theme-button-menu-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, #ffffff) !important;
+}
+[data-customer-form-action="add-address"] {
+  background: color-mix(in srgb, var(--theme-button-menu, #1d4ed8) 24%, #ffffff) !important;
+  color: #111827 !important;
+  -webkit-text-fill-color: #111827 !important;
+  border: 1px solid color-mix(in srgb, var(--theme-button-menu, #1d4ed8) 48%, #ffffff) !important;
+}
+[data-customer-form-action="danger"],
+[data-print-action="danger"] {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border: 1px solid #b91c1c !important;
+}
+[data-customer-form-action="danger"] :is(svg, span),
+[data-print-action="danger"] :is(svg, span) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+[data-print-action="load"] {
+  background: var(--theme-button-secondary, #334155) !important;
+  color: var(--theme-button-secondary-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--theme-button-secondary-text, #ffffff) !important;
+  border-color: var(--theme-button-secondary-border, #475569) !important;
+}
+[data-print-action="danger-outline"] {
+  background: transparent !important;
+  color: #b91c1c !important;
+  -webkit-text-fill-color: #b91c1c !important;
+  border-color: #dc2626 !important;
+}
+[data-print-action="selected"] {
+  background: var(--theme-button-menu, #1e3a8a) !important;
+  color: var(--theme-button-menu-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, #ffffff) !important;
+  border: 1px solid var(--theme-button-menu, #1e3a8a) !important;
+}
+[data-print-action="selected"] :is(svg, span) {
+  color: var(--theme-button-menu-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, #ffffff) !important;
+}

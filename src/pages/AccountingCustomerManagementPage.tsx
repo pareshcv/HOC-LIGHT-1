@@ -24,10 +24,13 @@ type CustomerEntry = {
   assignedSalesRepName?: string;
   assignedSalesRepRole?: 'SALES_HEAD' | 'SALES_REPRESENTATIVE';
   deliveryAddresses?: CustomerDeliveryAddress[];
+  defaultDeliveryAddressKey?: string;
 };
 type SalesPerson = CustomerAssignmentOption;
 type PrintLayout = 'ten' | 'six';
 type PrintableAddress = {
+  key?: string;
+  isDefault?: boolean;
   shopName: string;
   contactPerson: string;
   mobile: string;
@@ -42,6 +45,12 @@ type BulkPrintEntry = {
   address: PrintableAddress;
   copies: number;
   layout: PrintLayout;
+};
+
+const getDefaultAddressKey = (customer: CustomerEntry): string => {
+  const key = String(customer.defaultDeliveryAddressKey || 'main');
+  if (key === 'main') return 'main';
+  return customer.deliveryAddresses?.some(address => address.id && key === `delivery:${address.id}`) ? key : 'main';
 };
 
 export const AccountingCustomerManagementPage: React.FC = () => {
@@ -149,13 +158,19 @@ export const AccountingCustomerManagementPage: React.FC = () => {
 
   const printCustomerMatches = [...printCustomers].sort((left, right) => left.shopName.localeCompare(right.shopName, undefined, { sensitivity: 'base', numeric: true }));
   const printCustomer = printCustomers.find(customer => customer.id === printCustomerId) || customers.find(customer => customer.id === printCustomerId) || null;
+  const defaultPrintAddressKey = printCustomer ? getDefaultAddressKey(printCustomer) : 'main';
   const printAddresses = printCustomer ? [
-    { key: 'main', label: `Main Address — ${printCustomer.shopName}`, shopName: printCustomer.shopName, contactPerson: printCustomer.fullName || '', mobile: printCustomer.mobile, address: printCustomer.address || '', area: printCustomer.area || '', pincode: printCustomer.pincode || '', city: printCustomer.city || '', state: printCustomer.state || '' },
-    ...(printCustomer.deliveryAddresses || []).map((address, index) => ({
-      key: `delivery-${index}`,
-      label: `Address ${index + 1} — ${address.shopName}`,
-      ...address
-    }))
+    { key: 'main', isDefault: defaultPrintAddressKey === 'main', label: `Main Address — ${printCustomer.shopName}${defaultPrintAddressKey === 'main' ? ' · ✓ DEFAULT' : ''}`, shopName: printCustomer.shopName, contactPerson: printCustomer.fullName || '', mobile: printCustomer.mobile, address: printCustomer.address || '', area: printCustomer.area || '', pincode: printCustomer.pincode || '', city: printCustomer.city || '', state: printCustomer.state || '' },
+    ...(printCustomer.deliveryAddresses || []).map((address, index) => {
+      const key = address.id ? `delivery:${address.id}` : `delivery-${index}`;
+      const isDefault = key === defaultPrintAddressKey;
+      return {
+        key,
+        isDefault,
+        label: `Address ${index + 1} — ${address.shopName}${isDefault ? ' · ✓ DEFAULT' : ''}`,
+        ...address
+      };
+    })
   ] : [];
   const selectedPrintAddress = printAddresses.find(address => address.key === printAddressKey) || printAddresses[0];
 
@@ -398,26 +413,31 @@ export const AccountingCustomerManagementPage: React.FC = () => {
 
       {isPrintAddressOpen && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="print-address-title">
-          <div className="my-auto w-full max-w-xl max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-2xl bg-white p-4 shadow-2xl sm:p-6">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
-              <div><p className="text-xs font-bold uppercase tracking-wider text-amber-700">Accounting Department</p><h2 id="print-address-title" className="text-lg font-black text-slate-900">Print Customer Address</h2></div>
-              <button type="button" onClick={() => setIsPrintAddressOpen(false)} aria-label="Close address printing" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
+          <div data-theme-print-address-dialog="true" data-theme-customer-form="true" data-theme-surface-level="1" className="my-auto flex w-full max-w-xl max-h-[calc(100dvh-2rem)] flex-col overflow-hidden overscroll-contain rounded-2xl shadow-2xl">
+            <div data-theme-navigation className="flex shrink-0 items-center justify-between gap-3 p-4 sm:px-6">
+              <div><p className="text-xs font-bold uppercase tracking-wider opacity-85">Accounting Department</p><h2 id="print-address-title" data-theme-foreground="navigation" className="text-lg font-black">Print Customer Address</h2></div>
+              <button type="button" onClick={() => setIsPrintAddressOpen(false)} data-print-action="danger" aria-label="Close address printing" className="inline-flex h-9 w-9 items-center justify-center rounded-lg shadow-sm"><X className="h-5 w-5" /></button>
             </div>
-            <div className="mt-4 space-y-4">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
               <div><label className={labelClass}>Search customer</label><input value={printSearch} onChange={event => { setPrintSearch(event.target.value); setPrintCustomerId(''); setPrintAddressKey('main'); }} placeholder="Search by shop, contact, mobile, or ID" className={inputClass} /></div>
-              <div><label className={labelClass}>Customer</label><select value={printCustomerId} onChange={event => { setPrintCustomerId(event.target.value); setPrintAddressKey('main'); }} className={inputClass}><option value="">Select customer</option>{printCustomerMatches.map(customer => <option key={customer.id} value={customer.id}>{customer.shopName} · {customer.mobile}</option>)}</select>{printHasMore && <button type="button" onClick={() => { void loadPrintCustomers(true); }} disabled={printLoadingMore} className="mt-2 rounded-lg border border-slate-300 px-3 py-1 text-xs font-bold text-slate-700 disabled:opacity-60">{printLoadingMore ? 'Loading…' : 'Load next 50 customers'}</button>}</div>
+              <div><label className={labelClass}>Customer</label><select value={printCustomerId} onChange={event => {
+                  const nextId = event.target.value;
+                  const nextCustomer = printCustomerMatches.find(customer => customer.id === nextId) || customers.find(customer => customer.id === nextId);
+                  setPrintCustomerId(nextId);
+                  setPrintAddressKey(nextCustomer ? getDefaultAddressKey(nextCustomer) : 'main');
+                }} className={inputClass}><option value="">Select customer</option>{printCustomerMatches.map(customer => <option key={customer.id} value={customer.id}>{customer.shopName} · {customer.mobile}</option>)}</select>{printHasMore && <button type="button" onClick={() => { void loadPrintCustomers(true); }} disabled={printLoadingMore} data-print-action="load" className="mt-2 rounded-lg border px-3 py-1 text-xs font-bold shadow-sm disabled:opacity-60">{printLoadingMore ? 'Loading…' : 'Load next 50 customers'}</button>}</div>
               <div><label className={labelClass}>Address to print</label><select value={selectedPrintAddress?.key || 'main'} disabled={!printCustomer} onChange={event => setPrintAddressKey(event.target.value)} className={inputClass}>{printAddresses.map(address => <option key={address.key} value={address.key}>{address.label}</option>)}</select></div>
-              {selectedPrintAddress && <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700"><p className="font-black text-slate-900">To: {selectedPrintAddress.shopName}</p><p>{selectedPrintAddress.address}{selectedPrintAddress.area ? `, ${selectedPrintAddress.area}` : ''}</p><p>{[selectedPrintAddress.city, selectedPrintAddress.state, selectedPrintAddress.pincode].filter(Boolean).join(', ')}</p><p className="mt-2">{selectedPrintAddress.contactPerson || ''} · {selectedPrintAddress.mobile || printCustomer?.mobile}</p></div>}
+              {selectedPrintAddress && <div data-theme-surface-level="4" className="rounded-xl border p-3 text-sm"><p className="flex flex-wrap items-center gap-2 font-black"><span>To: {selectedPrintAddress.shopName}</span>{selectedPrintAddress.isDefault && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-black text-emerald-800">✓ Default address</span>}</p><p>{selectedPrintAddress.address}{selectedPrintAddress.area ? `, ${selectedPrintAddress.area}` : ''}</p><p>{[selectedPrintAddress.city, selectedPrintAddress.state, selectedPrintAddress.pincode].filter(Boolean).join(', ')}</p><p className="mt-2">{selectedPrintAddress.contactPerson || ''} · {selectedPrintAddress.mobile || printCustomer?.mobile}</p></div>}
               <div className="grid gap-3 sm:grid-cols-2">
                 <div><label className={labelClass} htmlFor="address-print-quantity">Number of prints</label><input id="address-print-quantity" type="number" min="1" max="500" step="1" value={printQuantity} onChange={event => setPrintQuantity(event.target.value)} className={inputClass} /></div>
                 <div><label className={labelClass} htmlFor="address-print-layout">A4 layout</label><select id="address-print-layout" value={printLayout} onChange={event => handlePrintLayoutChange(event.target.value as PrintLayout)} className={inputClass}><option value="ten">A4 · 10 labels per page</option><option value="six">A4 landscape · 6 labels per page</option></select></div>
               </div>
               {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-800">{error}</div>}
-              <div className="rounded-xl border border-slate-200 bg-white p-3">
-                <div className="flex items-center justify-between gap-2"><p className="text-sm font-black text-slate-800">Bulk print list <span className="text-xs font-semibold text-slate-500">({bulkPrintQueue.reduce((total, entry) => total + entry.copies, 0)} labels)</span></p><button type="button" onClick={() => setBulkPrintQueue([])} disabled={!bulkPrintQueue.length} className="text-xs font-bold text-rose-700 disabled:opacity-40">Clear list</button></div>
-                {bulkPrintQueue.length > 0 && <ul className="mt-2 max-h-28 space-y-1 overflow-y-auto text-xs text-slate-600">{bulkPrintQueue.map((entry, index) => <li key={`${entry.customer.id}-${entry.address.shopName}-${index}`} className="flex items-center justify-between gap-3"><span className="min-w-0 truncate">{entry.address.shopName} · A4 {entry.layout === 'ten' ? '10-up portrait' : '6-up landscape'} · × {entry.copies}</span><button type="button" onClick={() => setBulkPrintQueue(queue => queue.filter((_, queueIndex) => queueIndex !== index))} aria-label={`Remove ${entry.address.shopName} from bulk list`} className="shrink-0 font-bold text-rose-700">Remove</button></li>)}</ul>}
+              <div data-theme-surface-level="3" className="rounded-xl border p-3">
+                <div className="flex items-center justify-between gap-2"><p className="text-sm font-black text-slate-800">Bulk print list <span className="text-xs font-semibold text-slate-500">({bulkPrintQueue.reduce((total, entry) => total + entry.copies, 0)} labels)</span></p><button type="button" data-print-action="danger-outline" onClick={() => setBulkPrintQueue([])} disabled={!bulkPrintQueue.length} className="rounded-lg border px-2.5 py-1 text-xs font-bold disabled:opacity-40">Clear list</button></div>
+                {bulkPrintQueue.length > 0 && <ul className="mt-2 max-h-28 space-y-1 overflow-y-auto text-xs text-slate-600">{bulkPrintQueue.map((entry, index) => <li key={`${entry.customer.id}-${entry.address.shopName}-${index}`} className="flex items-center justify-between gap-3"><span className="min-w-0 truncate">{entry.address.shopName} · A4 {entry.layout === 'ten' ? '10-up portrait' : '6-up landscape'} · × {entry.copies}</span><button type="button" data-print-action="danger-outline" onClick={() => setBulkPrintQueue(queue => queue.filter((_, queueIndex) => queueIndex !== index))} aria-label={`Remove ${entry.address.shopName} from bulk list`} className="shrink-0 rounded-lg border px-2 py-1 font-bold">Remove</button></li>)}</ul>}
               </div>
-              <div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={() => setIsPrintAddressOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-600">Close</button><button type="button" disabled={!selectedPrintAddress} onClick={addSelectedAddressToBulk} className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-black text-amber-900 disabled:opacity-40">Add to bulk</button><button type="button" disabled={!bulkPrintQueue.length} onClick={printBulkAddresses} className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-black text-slate-800 disabled:opacity-40"><Printer className="h-4 w-4" /> Print bulk</button><button type="button" disabled={!selectedPrintAddress} onClick={printSelectedAddress} className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2 text-sm font-black text-slate-950 disabled:opacity-40"><Printer className="h-4 w-4" /> Print selected</button></div>
+              <div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={() => setIsPrintAddressOpen(false)} data-print-action="danger" className="rounded-xl px-4 py-2 text-sm font-bold">Close</button><button type="button" disabled={!selectedPrintAddress} onClick={addSelectedAddressToBulk} className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-black text-amber-900 disabled:opacity-40">Add to bulk</button><button type="button" disabled={!bulkPrintQueue.length} onClick={printBulkAddresses} data-theme-surface-level="4" className="inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-black disabled:opacity-40"><Printer className="h-4 w-4" /> Print bulk</button><button type="button" disabled={!selectedPrintAddress} onClick={printSelectedAddress} data-print-action="selected" className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-black disabled:opacity-40"><Printer className="h-4 w-4" /> Print selected</button></div>
             </div>
           </div>
         </div>

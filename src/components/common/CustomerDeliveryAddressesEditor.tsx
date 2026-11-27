@@ -7,6 +7,8 @@ interface CustomerDeliveryAddressesEditorProps {
   addresses: CustomerDeliveryAddress[];
   onChange: (addresses: CustomerDeliveryAddress[]) => void;
   mainShopName: string;
+  defaultAddressKey: string;
+  onDefaultAddressChange: (key: string) => void;
 }
 
 const makeAddress = (): CustomerDeliveryAddress => ({
@@ -21,7 +23,7 @@ const makeAddress = (): CustomerDeliveryAddress => ({
   state: ''
 });
 
-export const CustomerDeliveryAddressesEditor: React.FC<CustomerDeliveryAddressesEditorProps> = ({ addresses, onChange, mainShopName }) => {
+export const CustomerDeliveryAddressesEditor: React.FC<CustomerDeliveryAddressesEditorProps> = ({ addresses, onChange, mainShopName, defaultAddressKey, onDefaultAddressChange }) => {
   const update = (index: number, changes: Partial<CustomerDeliveryAddress>) => {
     onChange(addresses.map((address, addressIndex) => addressIndex === index ? { ...address, ...changes } : address));
   };
@@ -36,18 +38,35 @@ export const CustomerDeliveryAddressesEditor: React.FC<CustomerDeliveryAddresses
           <h3 className="text-sm font-black text-slate-800">Additional Delivery Addresses</h3>
           <p className="text-xs text-slate-500">For delivery only. These contacts will not receive an account or login.</p>
         </div>
-        <button type="button" onClick={() => onChange([...addresses, makeAddress()])} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-700">
+        <button type="button" data-customer-form-action="add-address" onClick={() => onChange([...addresses, makeAddress()])} className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold shadow-sm transition hover:brightness-95">
           <Plus className="h-4 w-4" /> Add another address
         </button>
       </div>
 
       {addresses.map((address, index) => (
         <fieldset key={address.id || index} className="space-y-3 rounded-xl border border-sky-200 bg-white p-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <legend className="px-1 text-xs font-black uppercase tracking-wide text-sky-800">Address {index + 1}</legend>
-            <button type="button" onClick={() => onChange(addresses.filter((_, addressIndex) => addressIndex !== index))} aria-label={`Remove address ${index + 1}`} className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-50">
-              <Trash2 className="h-3.5 w-3.5" /> Remove
-            </button>
+            <div className="flex items-center gap-2">
+              <label className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-bold text-slate-700">
+                <input
+                  type="radio"
+                  name="customer-default-address"
+                  value={address.id}
+                  checked={defaultAddressKey === ('delivery:' + address.id)}
+                  onChange={() => onDefaultAddressChange('delivery:' + address.id)}
+                  className="h-4 w-4 accent-blue-700"
+                />
+                Default address
+              </label>
+              <button type="button" onClick={() => {
+                const nextAddresses = addresses.filter((_, addressIndex) => addressIndex !== index);
+                onChange(nextAddresses);
+                if (defaultAddressKey === ('delivery:' + address.id)) onDefaultAddressChange('main');
+              }} aria-label={`Remove address ${index + 1}`} className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-50">
+                <Trash2 className="h-3.5 w-3.5" /> Remove
+              </button>
+            </div>
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <div>

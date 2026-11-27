@@ -58,6 +58,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
   });
 
   const [deliveryAddresses, setDeliveryAddresses] = useState<CustomerDeliveryAddress[]>([]);
+  const [defaultAddressKey, setDefaultAddressKey] = useState('main');
   const [assignedSalesRepId, setAssignedSalesRepId] = useState(currentRep?.id || assignmentOptions?.[0]?.id || '');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -72,6 +73,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
     if (!isOpen) return;
     setAssignedSalesRepId(currentRep?.id || assignmentOptions?.[0]?.id || '');
     setDeliveryAddresses([]);
+    setDefaultAddressKey('main');
   }, [isOpen, currentRep?.id, assignmentOptions]);
 
   if (!isOpen) return null;
@@ -103,7 +105,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
           mobile: cleanMobile,
           salesRepId: assignmentOptions ? assignedSalesRepId : currentRep?.id,
           referenceId: currentRep?.mobile || selectedAssignee?.mobile || formData.referenceId,
-          ...(assignmentOptions ? { deliveryAddresses: deliveryAddresses.map(address => ({ ...address, shopName: address.useMainShopName ? formData.shopName.trim() : address.shopName.trim() })) } : {})
+          ...(assignmentOptions ? { deliveryAddresses: deliveryAddresses.map(address => ({ ...address, shopName: address.useMainShopName ? formData.shopName.trim() : address.shopName.trim() })), defaultDeliveryAddressKey: defaultAddressKey } : {})
         })
       });
 
@@ -171,7 +173,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150">
       <div 
-        className="bg-white rounded-2xl shadow-2xl max-w-xl w-full my-auto sm:my-0 overflow-hidden border border-slate-200 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col"
+        data-theme-customer-form="true" data-theme-surface-level="1" className="bg-white rounded-2xl shadow-2xl max-w-xl w-full my-auto sm:my-0 overflow-hidden border border-slate-200 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
         id="add-customer-modal"
       >
@@ -349,6 +351,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                 subLabel="Upload client store logo or photo (Optional)"
                 value={formData.photoUrl}
                 onChange={(url) => setFormData({ ...formData, photoUrl: url })}
+                buttonStyle="customer-form"
               />
 
               {/* 1. Shop & Contact Names */}
@@ -468,7 +471,13 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                   </div>
                 </div>
                 {assignmentOptions && (
-                  <CustomerDeliveryAddressesEditor addresses={deliveryAddresses} onChange={setDeliveryAddresses} mainShopName={formData.shopName} />
+                  <>
+                  <label className="inline-flex items-center gap-2 rounded-lg px-2 py-1 text-xs font-bold text-slate-700">
+                    <input type="radio" name="customer-default-address" checked={defaultAddressKey === 'main'} onChange={() => setDefaultAddressKey('main')} className="h-4 w-4 accent-blue-700" />
+                    Main address is default
+                  </label>
+                  <CustomerDeliveryAddressesEditor addresses={deliveryAddresses} onChange={setDeliveryAddresses} mainShopName={formData.shopName} defaultAddressKey={defaultAddressKey} onDefaultAddressChange={setDefaultAddressKey} />
+                  </>
                 )}
               </div>
 
@@ -527,7 +536,8 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-3 bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold rounded-xl shadow-md flex items-center justify-center gap-2 text-sm transition-all cursor-pointer disabled:opacity-50"
+                  data-customer-form-action="primary"
+                  className="w-full py-3 font-bold rounded-xl shadow-md flex items-center justify-center gap-2 text-sm transition-all cursor-pointer disabled:opacity-50"
                 >
                   {loading ? (
                     <>

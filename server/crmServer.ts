@@ -12332,6 +12332,14 @@ const oldName = order.responsibleMemberName || 'unassigned';
         validatedDeliveryAddresses.push(deliveryAddress);
       }
     }
+    const currentDeliveryAddresses = validatedDeliveryAddresses ?? (customer?.deliveryAddresses || []);
+    const requestedDefaultDeliveryAddressKey = String(body.defaultDeliveryAddressKey ?? customer?.defaultDeliveryAddressKey ?? 'main').trim();
+    const validDefaultDeliveryAddressKey =
+      requestedDefaultDeliveryAddressKey === 'main' ||
+      currentDeliveryAddresses.some((entry: any) => `delivery:${String(entry.id || '').trim()}` === requestedDefaultDeliveryAddressKey);
+    if (body.defaultDeliveryAddressKey !== undefined && !validDefaultDeliveryAddressKey) {
+      return res.status(400).json({ error: 'Choose Main Address or one of the saved delivery addresses as the default.' });
+    }
     const duplicate = (db.customers || []).find((entry: any) => entry.id !== customer?.id && normalizeMobile(entry.mobile) === cleanMobile);
     if (duplicate) return res.status(409).json({ error: `Mobile/login ID ${cleanMobile} is already used by ${duplicate.shopName}.` });
 
@@ -12369,6 +12377,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     saved.businessType = businessType;
     if (validatedDeliveryAddresses !== undefined) saved.deliveryAddresses = validatedDeliveryAddresses;
     else if (isNew) saved.deliveryAddresses = [];
+    saved.defaultDeliveryAddressKey = validDefaultDeliveryAddressKey ? requestedDefaultDeliveryAddressKey : 'main';
     saved.referenceId = salesRep.mobile;
     saved.assignedSalesRepId = salesRep.id;
     saved.assignedSalesRepName = salesRepMember?.name || salesRep.name;
