@@ -2527,27 +2527,18 @@ app.post('/api/admin/quick-controls/inactivate-all', requireMainAdminAuth, async
   }
 
   const previousLock = db.adminGlobalAccessLock ? { ...db.adminGlobalAccessLock } : undefined;
-  const previousMembers = ((db as any).members || []).map((member: any) => ({ ...member }));
-  const previousSalesReps = ((db as any).salesReps || []).map((rep: any) => ({ ...rep }));
-  const previousMountingPcbParties = ((db as any).mountingPcbParties || []).map((party: any) => ({ ...party }));
   const startedAt = Date.now();
   const until = startedAt + durationMs;
 
+  // The timed lock revokes staff sessions and blocks staff sign-in until expiry.
+  // Preserve account status so access resumes automatically when the timer ends.
   db.adminGlobalAccessLock = { startedAt, until };
-  ((db as any).members || []).forEach((member: any) => {
-    if (!['MAIN_ADMIN', 'ADMIN', 'CUSTOMER'].includes(String(member.role || '').toUpperCase())) member.status = 'inactive';
-  });
-  ((db as any).salesReps || []).forEach((rep: any) => { rep.status = 'inactive'; });
-  ((db as any).mountingPcbParties || []).forEach((party: any) => { party.active = false; });
 
   // Do not publish a lock to secondary cloud storage until the authoritative
   // Hostinger MySQL snapshot confirms it. This prevents a failed DB write from
   // leaving users locked out after the in-memory rollback.
   const saved = await saveDatabase(db, false);
   if (!saved) {
-    (db as any).members = previousMembers;
-    (db as any).salesReps = previousSalesReps;
-    (db as any).mountingPcbParties = previousMountingPcbParties;
     if (previousLock) db.adminGlobalAccessLock = previousLock;
     else delete db.adminGlobalAccessLock;
     await saveDatabase(db, false);
