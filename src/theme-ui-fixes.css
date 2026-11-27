@@ -1940,3 +1940,76 @@ html[data-theme-preset] body #root#root [data-camera-zoom] > span {
   color: var(--theme-button-menu-text, #ffffff) !important;
   -webkit-text-fill-color: var(--theme-button-menu-text, #ffffff) !important;
 }
+
+
+/* Accounting customer forms: use the dedicated input surface token for selects and fields.
+   The extra scope outranks the global preset selectors that otherwise recolor these controls. */
+html[data-theme-preset] body #root#root [data-theme-customer-form="true"] :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
+html[data-theme-preset] body #root#root [data-theme-print-address-dialog="true"] :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  background: var(--theme-input, #ffffff) !important;
+  background-color: var(--theme-input, #ffffff) !important;
+  background-image: none !important;
+  color: var(--theme-input-text, #172033) !important;
+  -webkit-text-fill-color: var(--theme-input-text, #172033) !important;
+  border-color: var(--theme-input-border, #cbd5e1) !important;
+}
+html[data-theme-preset] body #root#root [data-theme-customer-form="true"] select,
+html[data-theme-preset] body #root#root [data-theme-print-address-dialog="true"] select {
+  color-scheme: light;
+}
+
+/* Print address preview and bulk list use readable foregrounds tied to their own light surface. */
+html[data-theme-preset] body #root#root [data-theme-customer-address-preview="true"],
+html[data-theme-preset] body #root#root [data-theme-customer-bulk-list="true"] {
+  background: var(--theme-input, #ffffff) !important;
+  background-color: var(--theme-input, #ffffff) !important;
+  color: var(--theme-input-text, #172033) !important;
+  border-color: var(--theme-input-border, #cbd5e1) !important;
+}
+html[data-theme-preset] body #root#root [data-theme-customer-address-preview="true"] :is(p, span),
+html[data-theme-preset] body #root#root [data-theme-customer-bulk-list="true"] :is(p, span, li) {
+  color: var(--theme-input-text, #172033) !important;
+  -webkit-text-fill-color: var(--theme-input-text, #172033) !important;
+}
+html[data-theme-preset] body #root#root [data-theme-customer-address-preview="true"] .bg-emerald-100 {
+  color: #166534 !important;
+  -webkit-text-fill-color: #166534 !important;
+}
+
+/* Keep the destructive list actions outlined and compact even with global semantic button rules. */
+html[data-theme-preset] body #root#root button[data-print-action="danger-outline"] {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  color: #b91c1c !important;
+  -webkit-text-fill-color: #b91c1c !important;
+  border: 1px solid #dc2626 !important;
+  box-shadow: none !important;
+  white-space: nowrap !important;
+}
+html[data-theme-preset] body #root#root button[data-print-action="danger-outline"] :is(svg, span) {
+  color: #b91c1c !important;
+  -webkit-text-fill-color: #b91c1c !important;
+}
+
+/* Bulk printing is a primary action and follows the active theme's blue/accent button token. */
+html[data-theme-preset] body #root#root button[data-print-action="bulk"] {
+  background: var(--theme-button-menu, var(--theme-accent, #1d4ed8)) !important;
+  background-color: var(--theme-button-menu, var(--theme-accent, #1d4ed8)) !important;
+  background-image: none !important;
+  color: var(--theme-button-menu-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, #ffffff) !important;
+  border-color: var(--theme-accent, var(--theme-button-menu, #1d4ed8)) !important;
+  box-shadow: none !important;
+}
+html[data-theme-preset] body #root#root button[data-print-action="bulk"] :is(svg, span) {
+  color: var(--theme-button-menu-text, #ffffff) !important;
+  -webkit-text-fill-color: var(--theme-button-menu-text, #ffffff) !important;
+}
+
+/* The customer edit footer contains only actions; do not render a second empty surface card. */
+html[data-theme-preset] body #root#root [data-theme-customer-form="true"] form > div.sticky.bottom-0 {
+  background: transparent !important;
+  background-color: transparent !important;
+  border-color: var(--theme-surface-border-1, #cbd5e1) !important;
+}
