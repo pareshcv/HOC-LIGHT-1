@@ -59,9 +59,12 @@ export class ErrorBoundary extends Component<Props, State> {
     if (this.state.hasError) {
       return (
         <div
-          className="fixed inset-0 z-[9999] flex flex-col items-center justify-center p-4 text-white backdrop-blur-lg"
+          className="min-h-screen flex flex-col items-center justify-center p-4"
           data-theme-surface-level="1"
-          style={{ backgroundColor: 'color-mix(in srgb, var(--theme-surface-1, #0f172a) 78%, transparent)' }}
+          style={{
+            backgroundColor: 'var(--theme-surface-1, #0f172a)',
+            color: 'var(--theme-surface-text-1, #ffffff)'
+          }}
         >
           <div
             className="max-w-md w-full rounded-3xl border p-6 sm:p-8 shadow-2xl space-y-6 text-center"
