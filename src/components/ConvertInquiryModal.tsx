@@ -65,10 +65,10 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
   userName = 'Sales Representative'
 }) => {
   const orderSupplyTypes = useOrderSupplyTypes();
-  if (!isOpen || !enquiry) return null;
 
   // Parse or initialize items with complete supplyType preservation
   const initialItems: EditableInquiryItem[] = React.useMemo(() => {
+    if (!enquiry) return [];
     let sourceItems: any[] = [];
     if (enquiry.inquiryItems && enquiry.inquiryItems.length > 0) {
       sourceItems = enquiry.inquiryItems;
@@ -137,13 +137,31 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
   const [generatePiHere, setGeneratePiHere] = useState(false);
   const [piFlowTarget, setPiFlowTarget] = useState<GenerateHerePiTarget | null>(null);
   const [pendingConvertedOrder, setPendingConvertedOrder] = useState<any | null>(null);
-  const [piInstructions, setPiInstructions] = useState<string>(enquiry.inquiryPiInstructions || '');
-  const [factoryInstructions, setFactoryInstructions] = useState<string>(getCleanOrderInstructions(enquiry) || '');
+  const [piInstructions, setPiInstructions] = useState<string>(enquiry?.inquiryPiInstructions || '');
+  const [factoryInstructions, setFactoryInstructions] = useState<string>(enquiry ? getCleanOrderInstructions(enquiry) || '' : '');
   const [readyStockQty, setReadyStockQty] = useState<number>(0);
   const [deliveryTimeline, setDeliveryTimeline] = useState<number>(4);
   const [emergencyProduction, setEmergencyProduction] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!isOpen || !enquiry) return;
+    setItems(initialItems);
+    setMakePi(false);
+    setGeneratePiHere(false);
+    setPiFlowTarget(null);
+    setPendingConvertedOrder(null);
+    setPiInstructions(enquiry.inquiryPiInstructions || '');
+    setFactoryInstructions(getCleanOrderInstructions(enquiry) || '');
+    setReadyStockQty(0);
+    setDeliveryTimeline(4);
+    setEmergencyProduction(false);
+    setSubmitting(false);
+    setError(null);
+  }, [isOpen, enquiry?.id]);
+
+  if (!isOpen || !enquiry) return null;
 
   // Active items calculation (excluding rejected items from manufacturing count)
   const activeItems = items.filter(it => !it.isRejected);
