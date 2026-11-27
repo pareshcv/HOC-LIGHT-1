@@ -200,6 +200,7 @@ export const CustomerEditModal: React.FC<CustomerEditModalProps> = ({
             <div><label className="block text-xs font-semibold text-slate-700 mb-1">Pincode</label><input type="text" maxLength={6} value={editPincode} onChange={event => setEditPincode(event.target.value.replace(/[^0-9]/g, ''))} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono" /></div>
           </div>
           {assignmentOptions && (
+            <>
             <label className="inline-flex items-center gap-2 rounded-lg px-2 py-1 text-xs font-bold text-slate-700">
               <input type="radio" name="customer-default-address" checked={defaultAddressKey === 'main'} onChange={() => setDefaultAddressKey('main')} className="h-4 w-4 accent-blue-700" />
               Main address is default
