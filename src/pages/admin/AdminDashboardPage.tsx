@@ -1236,7 +1236,16 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-3">
         <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2 min-w-0"><Truck className="w-5 h-5 text-amber-600 shrink-0" /><h2 className="font-bold text-base sm:text-lg text-slate-900 tracking-tight">Recent Customer Orders</h2></div>
-          <button onClick={() => setActiveTab('crm')} data-theme-inline-link="true" className="text-xs font-bold text-amber-700 hover:text-amber-800 shrink-0">View All ({orderSnapshot.total}) →</button>
+          <button
+            onClick={() => {
+              try { window.sessionStorage.setItem('hoc_crm_subtab', 'orders'); } catch {}
+              setActiveTab('crm');
+            }}
+            data-theme-inline-link="true"
+            className="text-xs font-bold text-amber-700 hover:text-amber-800 shrink-0"
+          >
+            View All ({orderSnapshot.total}) →
+          </button>
         </div>
         {recentOrders.length === 0 ? (
           <div className="py-6 text-center text-xs text-slate-400">{ordersLoading ? 'Loading recent orders…' : 'No customer orders recorded yet.'}</div>
@@ -1276,12 +1285,12 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
       {matrixOrder && (
         <div
-          data-theme-overlay="true" className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto p-3 pt-16 sm:items-center sm:p-6"
+          data-theme-overlay="true" className="fixed inset-0 z-[100] flex items-stretch justify-stretch overflow-hidden p-0"
           role="presentation"
           onClick={() => setMatrixOrder(null)}
         >
           <div
-            data-theme-surface-level="2" className="my-auto max-h-[calc(100dvh-5rem)] w-full max-w-3xl overflow-y-auto rounded-2xl p-3 shadow-2xl sm:max-h-[90dvh] sm:p-5"
+            data-theme-surface-level="2" className="flex h-[100dvh] w-full max-w-none flex-col overflow-hidden rounded-none p-3 shadow-2xl sm:p-5"
             role="dialog"
             aria-modal="true"
             aria-label={`Order item details for ${matrixOrder.id}`}
@@ -1289,10 +1298,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           >
             <div className="mb-3 flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <h2 className="text-base font-black text-slate-900">Order Item Details</h2>
-                <p className="truncate text-xs text-slate-500">{matrixOrder.customerShopName || matrixOrder.customerName || 'Direct B2B'} · #{matrixOrder.id}</p>
+                <h2 className="text-base font-black text-[var(--theme-surface-heading-2)]">Order Item Details</h2>
+                <p className="truncate text-xs text-[var(--theme-surface-muted-2)]">{matrixOrder.customerShopName || matrixOrder.customerName || 'Direct B2B'} · #{matrixOrder.id}</p>
               </div>
-              <button type="button" onClick={() => setMatrixOrder(null)} className="shrink-0 rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-700">Close</button>
+              <button type="button" onClick={() => setMatrixOrder(null)} aria-label="Close order item details" data-theme-button="close" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-rose-900 bg-rose-700 text-white shadow-sm transition-colors hover:bg-rose-800"><X className="h-4 w-4" /></button>
             </div>
             <OrderItemMatrixTable
               items={matrixOrder.items || []}
