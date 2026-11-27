@@ -1,4 +1,5 @@
 import { formatPiSplitShareMessage } from '../utils/piShareMessage';
+import { useEnsureQueueRows } from '../hooks/useEnsureQueueRows';
 import { InternalProformaInvoiceGenerator } from '../components/dashboard/InternalProformaInvoiceGenerator';
 import { AccountingBankDetailsSettings } from '../components/dashboard/AccountingBankDetailsSettings';
 import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfileSettingsSection';
@@ -772,6 +773,32 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const dispatchOrders = allOrdersForQueues.filter(o => 
     !isOrderCancelled(o) && (o.factoryStage === 'dispatch' || o.factoryStage === 'completed' || o.orderStatus === 'dispatched' || o.orderStatus === 'completed')
   );
+  const activeOrderQueueCount =
+    activeNavTab === 'order_pi' ? accountingOrderCounts.orderPiPending :
+    activeNavTab === 'stock_jv' ? accountingOrderCounts.stockJvPending :
+    activeNavTab === 'finished_stock_change' ? accountingOrderCounts.finishedStockChangePending :
+    activeNavTab === 'billing' ? accountingOrderCounts.billingPending :
+    activeNavTab === 'billing_history' ? accountingOrderCounts.billingHistory :
+    activeNavTab === 'pi_revisions' ? accountingOrderCounts.piRevisions :
+    activeNavTab === 'delivery_dispatch' ? accountingOrderCounts.dispatch : 0;
+  const activeOrderQueueVisibleCount =
+    activeNavTab === 'order_pi' ? orderPiPendingOrders.length :
+    activeNavTab === 'stock_jv' ? stockJvPendingOrders.length :
+    activeNavTab === 'finished_stock_change' ? finishedStockChangePendingOrders.length :
+    activeNavTab === 'billing' ? billingPendingOrders.length :
+    activeNavTab === 'billing_history' ? completedBillingOrders.length :
+    activeNavTab === 'pi_revisions' ? ordersWithRevisions.length :
+    activeNavTab === 'delivery_dispatch' ? dispatchOrders.length : 0;
+  useEnsureQueueRows({
+    queueKey: `accounting:${activeNavTab}`,
+    expectedCount: activeOrderQueueCount,
+    visibleCount: activeOrderQueueVisibleCount,
+    hasMore: hasOlderOrders,
+    loadingMore: loadingOlderOrders,
+    searchActive: Boolean(searchQuery.trim()),
+    loadMore: loadOlderOrders
+  });
+
 
   useEffect(() => {
     const handleOrderNavigation = (event: Event) => {

@@ -1,4 +1,5 @@
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
+import { useEnsureQueueRows } from '../hooks/useEnsureQueueRows';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
@@ -728,6 +729,19 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       (o.items && o.items.some(i => i.modelNumber.toLowerCase().includes(q) || i.productName.toLowerCase().includes(q)))
     );
   }
+
+  const activeQueueCount = currentStage === 'all'
+    ? (dashboardStageCounts.store_total ?? allStoreOrders.length)
+    : (storeStages.find(stage => stage.id === currentStage)?.count ?? 0);
+  useEnsureQueueRows({
+    queueKey: `store:${currentStage}`,
+    expectedCount: activeQueueCount,
+    visibleCount: displayedOrders.length,
+    hasMore: hasOlderOrders,
+    loadingMore: loadingOlderOrders,
+    searchActive: Boolean(searchQuery.trim()) || dueDaysFilter !== 'ALL',
+    loadMore: loadOlderOrders
+  });
 
   return (
     <OperationalDashboardLayout
