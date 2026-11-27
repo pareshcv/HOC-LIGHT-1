@@ -1,6 +1,6 @@
 import { STAGE_PHOTO_ERROR, STAGE_PHOTO_HEIGHT, STAGE_PHOTO_WIDTH } from './src/utils/stagePhotoDimensions';
 import { isValidStagePhotoUpload } from './server/stagePhotoUpload';
-import { onSessionRevoked, sessionRepository, sessionTokenHash } from './server/sessionStore';
+import { onAccountPermissionsChanged, onSessionRevoked, sessionRepository, sessionTokenHash } from './server/sessionStore';
 import express, { Request, Response, NextFunction } from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -100,7 +100,7 @@ function classifyRevisionDomains(req: Request): string[] {
   return ['global'];
 }
 const persistenceRequestContext = new AsyncLocalStorage<PersistenceRequestContext>();
-const databaseRevisionSubscribers = new Map<Response, string>();
+const databaseRevisionSubscribers = new Map<Response, { tokenHash: string; identities: string[] }>();
 
 function broadcastDatabaseRevision(revision: number, lastModified: string, domains: string[]): void {
   const frame = 'event: revision\ndata: ' + JSON.stringify({ revision, lastModified, domains }) + '\n\n';
@@ -112,7 +112,18 @@ function broadcastDatabaseRevision(revision: number, lastModified: string, domai
 onSessionRevoked((tokenHash) => {
   const frame = 'event: session-revoked\ndata: {}\n\n';
   for (const [subscriber, subscriberTokenHash] of databaseRevisionSubscribers) {
-    if (subscriberTokenHash !== tokenHash) continue;
+    if (subscriberTokenHash.tokenHash !== tokenHash) continue;
+    try { subscriber.write(frame); } catch { databaseRevisionSubscribers.delete(subscriber); }
+  }
+});
+
+onAccountPermissionsChanged((identities) => {
+  const frame = 'event: account-permissions-changed\\ndata: ' + JSON.stringify({
+    ...getDbRevisionInfo(), domains: ['orders', 'settings']
+  }) + '\\n\\n';
+  const changed = new Set(identities);
+  for (const [subscriber, session] of databaseRevisionSubscribers) {
+    if (!session.identities.some(identity => changed.has(identity))) continue;
     try { subscriber.write(frame); } catch { databaseRevisionSubscribers.delete(subscriber); }
   }
 });
@@ -125,7 +136,10 @@ app.get('/api/events/database-revision', authenticateToken, (req: Request, res: 
   res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders?.();
   const sessionToken = String((req as any).user?.token || '');
-  if (sessionToken) databaseRevisionSubscribers.set(res, sessionTokenHash(sessionToken));
+  const sessionUser = (req as any).user || {};
+  const identities = [sessionUser.userId, sessionUser.identifier]
+    .map(value => String(value || '').trim().toLowerCase()).filter(Boolean);
+  if (sessionToken) databaseRevisionSubscribers.set(res, { tokenHash: sessionTokenHash(sessionToken), identities });
   res.write('event: revision\ndata: ' + JSON.stringify({ ...getDbRevisionInfo(), domains: ['global'] }) + '\n\n');
   const heartbeat = setInterval(() => { try { res.write(': keep-alive\n\n'); } catch {} }, 25000);
   req.on('close', () => { clearInterval(heartbeat); databaseRevisionSubscribers.delete(res); });

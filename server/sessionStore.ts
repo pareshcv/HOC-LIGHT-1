@@ -36,10 +36,24 @@ const MAX_ACTIVE_SESSION_ENTRIES = 5000;
 const digest = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
 export const sessionTokenHash = (token: string) => digest(token);
 const sessionRevocationListeners = new Set<(tokenHash: string) => void>();
+const accountPermissionListeners = new Set<(identities: string[]) => void>();
 
 export function onSessionRevoked(listener: (tokenHash: string) => void): () => void {
   sessionRevocationListeners.add(listener);
   return () => sessionRevocationListeners.delete(listener);
+}
+
+export function onAccountPermissionsChanged(listener: (identities: string[]) => void): () => void {
+  accountPermissionListeners.add(listener);
+  return () => accountPermissionListeners.delete(listener);
+}
+
+export function notifyAccountPermissionsChanged(identities: Array<string | undefined | null>): void {
+  const normalized = [...new Set(identities.map(value => String(value || '').trim().toLowerCase()).filter(Boolean))];
+  if (!normalized.length) return;
+  for (const listener of accountPermissionListeners) {
+    try { listener(normalized); } catch {}
+  }
 }
 
 function notifySessionRevoked(tokenHash: string): void {

@@ -1,7 +1,7 @@
 import { hasTaxableGeneratedPi } from '../src/utils/proformaInvoiceCalculator';
 import { STAGE_PHOTO_ERROR } from '../src/utils/stagePhotoDimensions';
 import { isValidStagePhotoUpload } from './stagePhotoUpload';
-import { activeSessions, AuthSession, cacheActiveSession, configureLegacySessions, persistSession, findSession, listSessions, revokeSession, revokeMatchingSessions, SessionStoreUnavailable } from './sessionStore';
+import { activeSessions, AuthSession, cacheActiveSession, configureLegacySessions, notifyAccountPermissionsChanged, persistSession, findSession, listSessions, revokeSession, revokeMatchingSessions, SessionStoreUnavailable } from './sessionStore';
 export { activeSessions } from './sessionStore';
 export type { AuthSession } from './sessionStore';
 import { orderAuditContext, resolveOrderAuditIdentity } from './orderAuditContext';
@@ -13367,6 +13367,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const originalMemberId = String(member.memberId || '').trim();
     const originalMemberMobile = String(member.mobile || '').trim();
     const linkedSalesRep = findSalesRepForMember(db, member);
+    const accountingPermissionChanged = canViewAccountingData !== undefined
+      && Boolean(member.canViewAccountingData) !== Boolean(canViewAccountingData);
 
     const isMainAdmin = member.role === 'MAIN_ADMIN' || member.memberId === 'admin' || member.id === 'member-admin-1';
     const targetPass = newPassword || password;
@@ -13517,8 +13519,14 @@ const oldName = order.responsibleMemberName || 'unassigned';
       });
     }
 
-    logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `Updated member details: ${member.name} (${member.memberId})`, getClientIp(req));
-    saveDatabase(db);
+    logAudit(db, 'Super Admin', 'super_admin', `ADMIN_ACTION`, `Updated member details: ${member.name} (${member.memberId})`, getClientIp(req));
+    const saveCompleted = await saveDatabase(db);
+    if (saveCompleted && accountingPermissionChanged) {
+      notifyAccountPermissionsChanged([
+        member.id, member.memberId, member.mobile, originalMemberId, originalMemberMobile,
+        linkedSalesRep?.id, linkedSalesRep?.employeeId, linkedSalesRep?.mobile, linkedSalesRep?.email
+      ]);
+    }
 
     return res.json({ success: true, member: sanitizeUser(member) });
   });

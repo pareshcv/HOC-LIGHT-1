@@ -147,6 +147,14 @@ function startDatabaseRevisionStream(): void {
               window.dispatchEvent(new Event('hoc:session-revoked'));
               continue;
             }
+            if (eventName === 'account-permissions-changed') {
+              try {
+                const detail = JSON.parse(dataLine.slice(5).trim());
+                window.dispatchEvent(new Event('hoc:account-permissions-changed'));
+                window.dispatchEvent(new CustomEvent(DATA_REVISION_EVENT, { detail }));
+              } catch {}
+              continue;
+            }
             if (eventName && eventName !== 'revision') continue;
             try {
               const detail = JSON.parse(dataLine.slice(5).trim());

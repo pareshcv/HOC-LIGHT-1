@@ -876,15 +876,18 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       invalidLogoutStarted.current = true;
       silentLogout();
     };
+    const onAccountPermissionsChanged = () => { void validateCurrentSession(); };
     window.addEventListener('hoc:session-invalid', onInvalid);
     window.addEventListener('hoc:session-unavailable', onUnavailable);
     window.addEventListener('hoc:session-available', onAvailable);
     window.addEventListener('hoc:session-revoked', onSessionRevoked);
+    window.addEventListener('hoc:account-permissions-changed', onAccountPermissionsChanged);
     return () => {
       window.removeEventListener('hoc:session-invalid', onInvalid);
       window.removeEventListener('hoc:session-unavailable', onUnavailable);
       window.removeEventListener('hoc:session-available', onAvailable);
       window.removeEventListener('hoc:session-revoked', onSessionRevoked);
+      window.removeEventListener('hoc:account-permissions-changed', onAccountPermissionsChanged);
     };
   }, []);
 
