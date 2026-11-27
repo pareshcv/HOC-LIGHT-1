@@ -1710,26 +1710,67 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       'PI review recommended after order edit', `Order #${id}: items changed by ${editor}; please check existing PI. This is an advisory, not an automatic rejection.`,
       { type: 'pi', masterOrderId: id });
   };
-  // Reopen completed accounting work after an order line change while preserving
-  // the original invoice, PI, and stock journal records as immutable history.
+  const createAccountingOrderRevisionSnapshot = (order: any): string => JSON.stringify({
+    items: order.items || [],
+    orderStatus: order.orderStatus,
+    factoryStage: order.factoryStage,
+    cancellationStatus: order.cancellationStatus,
+    rejectionStatus: order.rejectionStatus,
+    customerId: order.customerId,
+    customerName: order.customerName,
+    customerShopName: order.customerShopName,
+    customerMobile: order.customerMobile,
+    customerCity: order.customerCity || order.city,
+    customerAddress: order.customerAddress,
+    factoryDivision: order.factoryDivision,
+    totalDeliverableQty: order.totalDeliverableQty,
+    totalOrderedQty: order.totalOrderedQty,
+    acceptedQuantity: order.acceptedQuantity,
+    toManufactureQty: order.toManufactureQty,
+    deliveryTimeline: order.deliveryTimeline,
+    emergencyProduction: order.emergencyProduction,
+    factoryInstructions: order.factoryInstructions,
+    shareInstructions: order.shareInstructions,
+    piInstructions: order.piInstructions,
+    notes: order.notes,
+    orderType: order.orderType,
+    piRequired: order.piRequired
+  });
+
+  // Return completed accounting work to its review queues after a material order change.
+  // Original invoices and vouchers remain audit records, but are marked as needing review.
   const reopenAccountingReviewAfterOrderEdit = (
-    db: ExtendedDatabase, order: OrderRecord, editor: string, beforeItems: string
+    db: ExtendedDatabase, order: OrderRecord, editor: string, previousOrderSnapshot: string
   ): boolean => {
-    if (beforeItems === JSON.stringify(order.items || [])) return false;
+    if (previousOrderSnapshot === createAccountingOrderRevisionSnapshot(order)) return false;
     const now = new Date().toISOString();
     const orderId = order.masterOrderId || order.id;
+    const orderIdMatches = (record: any) => String(record.orderId || '') === String(order.id) ||
+      String(record.masterOrderId || '') === String(orderId);
+    const latestPostedJournal = (db.stockJvRecords || []).find((record: any) =>
+      orderIdMatches(record) &&
+      record.recordType !== 'FINISHED_STOCK_CHANGE' && record.recordType !== 'PCB_MOUNTING_USAGE' &&
+      record.postedBy !== 'Store Keeper Pending' &&
+      !['REVERSED', 'CANCELLED'].includes(String(record.status || '').toUpperCase())
+    );
     const wasBillingComplete = order.billingStatus === 'BILLING_COMPLETED' || Boolean(String(order.invoiceNumber || '').trim());
-    const wasStockJournalPosted = String(order.stockJournalStatus || '').toUpperCase() === 'POSTED';
+    const wasStockJournalPosted = String(order.stockJournalStatus || '').toUpperCase() === 'POSTED' || Boolean(latestPostedJournal);
     if (!wasBillingComplete && !wasStockJournalPosted) return false;
 
-    const changedAt = now;
     const noticeParts: string[] = [];
     if (wasBillingComplete) {
-      if (!Array.isArray(order.billingHistory)) order.billingHistory = [];
       const invoiceNumber = String(order.invoiceNumber || '').trim();
       const invoiceAmount = order.invoiceAmount ?? order.finalInvoiceAmount ?? order.billedAmount ?? order.totalAmount;
-      if (invoiceNumber && !order.billingHistory.some((entry: any) =>
-        String(entry.invoiceNumber || '').trim() === invoiceNumber && Number(entry.invoiceAmount || 0) === Number(invoiceAmount || 0))) {
+      if (!Array.isArray(order.billingHistory)) order.billingHistory = [];
+      const priorInvoice = order.billingHistory.find((entry: any) =>
+        String(entry.invoiceNumber || '').trim() === invoiceNumber &&
+        Number(entry.invoiceAmount || 0) === Number(invoiceAmount || 0)
+      );
+      if (priorInvoice) {
+        priorInvoice.orderRevisionReviewRequired = true;
+        priorInvoice.orderRevisionReviewAt = now;
+        priorInvoice.orderRevisionReviewBy = editor;
+      } else if (invoiceNumber) {
         order.billingHistory.push({
           invoiceNumber,
           invoiceAmount,
@@ -1737,30 +1778,47 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
           approvedPiReference: approvedPiReference(order),
           recordedAt: order.invoiceDate || now,
           actorId: undefined,
-          retainedForOrderRevision: true
+          orderRevisionReviewRequired: true,
+          orderRevisionReviewAt: now,
+          orderRevisionReviewBy: editor
         } as any);
       }
-      // Keep the posted invoice fields/history visible, while an explicit review
-      // flag puts the order back into the pending queue for a revised invoice.
       order.billingStatus = 'BILLING_PENDING';
       (order as any).billingReviewRequired = true;
-      (order as any).billingReviewRequiredAt = changedAt;
-      (order as any).billingReviewReason = 'Order items changed after billing; issue a revised invoice.';
-      noticeParts.push('Billing returned to pending');
+      (order as any).billingReviewRequiredAt = now;
+      (order as any).billingReviewRequiredBy = editor;
+      (order as any).billingReviewPreviousInvoiceNumber = invoiceNumber || undefined;
+      (order as any).billingReviewPreviousAmount = Number(invoiceAmount) || undefined;
+      (order as any).billingReviewReason = `Order changed by ${editor}; compare the updated order and invoice before completing billing.`;
+      noticeParts.push(`Billing returned to pending from invoice #${invoiceNumber || 'not recorded'}`);
     }
+
     if (wasStockJournalPosted) {
+      const voucherNumber = String(latestPostedJournal?.jvNumber || latestPostedJournal?.voucherNumber || order.lastJvNumber || 'Not recorded');
+      const voucherDate = String(latestPostedJournal?.formattedDate || latestPostedJournal?.date || latestPostedJournal?.timestamp || (order as any).lastJvDate || 'Date not recorded');
+      if (latestPostedJournal) {
+        latestPostedJournal.orderRevisionReviewRequired = true;
+        latestPostedJournal.orderRevisionReviewAt = now;
+        latestPostedJournal.orderRevisionReviewBy = editor;
+        latestPostedJournal.orderRevisionReviewReason = `Order changed by ${editor}; review voucher ${voucherNumber} dated ${voucherDate}.`;
+        latestPostedJournal.status = 'REVERSAL_PENDING';
+      }
       order.stockJournalStatus = 'PENDING';
       (order as any).stockJournalReviewRequired = true;
-      (order as any).stockJournalReviewRequiredAt = changedAt;
-      (order as any).stockJournalReviewReason = 'Order items changed after stock journal posting; review and repost.';
-      noticeParts.push('Stock Journal review required');
+      (order as any).stockJournalReviewRequiredAt = now;
+      (order as any).stockJournalReviewRequiredBy = editor;
+      (order as any).stockJournalReviewVoucherNumber = voucherNumber;
+      (order as any).stockJournalReviewVoucherDate = voucherDate;
+      (order as any).stockJournalReviewReason = `Order changed by ${editor}; review voucher ${voucherNumber} dated ${voucherDate} and post the corrected journal.`;
+      noticeParts.push(`Stock Journal returned to pending: voucher ${voucherNumber}, dated ${voucherDate}`);
     }
-    const notice = `Order #${orderId} was edited by ${editor}. ${noticeParts.join('; ')}. Review the changed order lines.`;
+
+    const notice = `Order #${orderId} was changed by ${editor}. ${noticeParts.join('; ')}. Change the order and check the bill and voucher before processing.`;
     (order as any).accountingReviewNotice = notice;
-    (order as any).accountingReviewRequiredAt = changedAt;
+    (order as any).accountingReviewRequiredAt = now;
     (order as any).accountingReviewRequiredBy = editor;
     appendOrderAudit(order, 'ACCOUNTING_REVIEW_REOPENED', 'Accounting Review Reopened After Order Edit',
-      notice, editor, 'MAIN_ADMIN', { changedAt, reasons: noticeParts });
+      notice, editor, 'ACCOUNTING', { changedAt: now, reasons: noticeParts });
     for (const member of (db.members || []).filter((candidate: any) =>
       candidate.status !== 'inactive' && String(candidate.role || '').toUpperCase() === 'ACCOUNTING')) {
       addUserNotification(db, String(member.id), member.role, 'Order returned to Accounting review', notice, {
@@ -6690,9 +6748,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
         piRevisions: pendingOrders.filter((order: any) =>
           !isOrderCancelled(order) && order.piRequired && (Boolean(order.piFileUrl) || (Array.isArray(order.piRevisions) && order.piRevisions.length > 0))
         ).length,
-        billingHistory: monthOrders.filter((order: any) => order.billingStatus === 'BILLING_COMPLETED' || Boolean(order.invoiceNumber)).length,
+        billingHistory: monthOrders.filter((order: any) => !order.billingReviewRequired && (order.billingStatus === 'BILLING_COMPLETED' || Boolean(order.invoiceNumber))).length,
         billingTotalAmount: monthOrders
-          .filter((order: any) => order.billingStatus === 'BILLING_COMPLETED' || Boolean(order.invoiceNumber))
+          .filter((order: any) => !order.billingReviewRequired && (order.billingStatus === 'BILLING_COMPLETED' || Boolean(order.invoiceNumber)))
           .reduce((total: number, order: any) => total + (Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount || order.totalAmount) || 0), 0),
         dispatch: pendingOrders.filter((order: any) =>
           !isOrderCancelled(order) && (order.factoryStage === 'dispatch' || order.factoryStage === 'completed' || order.orderStatus === 'dispatched' || order.orderStatus === 'completed')
@@ -7244,6 +7302,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(404).json({ error: 'Order not found.' });
     }
 
+    const previousItemSnapshot = JSON.stringify(order.items || []);
+    const previousOrderRevisionSnapshot = createAccountingOrderRevisionSnapshot(order);
     if (customerName !== undefined) order.customerName = customerName;
     if (customerMobile !== undefined) order.customerMobile = customerMobile;
     if (customerCity !== undefined) order.customerCity = customerCity;
@@ -7253,7 +7313,6 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (factoryInstructions !== undefined) order.factoryInstructions = factoryInstructions;
     if (notes !== undefined) order.notes = notes;
 
-    const previousItemSnapshot = JSON.stringify(order.items || []);
     applyOrderEditsAndAudit(order, { customerShopName, items }, 'Main Admin', 'MAIN_ADMIN');
 
     if (Array.isArray(items) && items.length > 0) {
@@ -7265,7 +7324,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
 
     recommendPiReviewAfterChange(db, order, 'Main Admin', previousItemSnapshot);
-    reopenAccountingReviewAfterOrderEdit(db, order, 'Main Admin', previousItemSnapshot);
+    reopenAccountingReviewAfterOrderEdit(db, order, 'Main Admin', previousOrderRevisionSnapshot);
     appendOrderAudit(
       order,
       'STAGE_UPDATE',
@@ -7814,6 +7873,30 @@ const oldName = order.responsibleMemberName || 'unassigned';
   // 0. Sales Rep / Admin: Pre-Factory Order Editing (Allowed only before Factory routes or accepts order)
   const markPiRevisionPendingFromEdit = (db: any, order: any, actorName: string, actorRole: string) => {
     order.piStatus = 'PI_REVISION_REQUIRED';
+    const requestedAt = new Date().toISOString();
+    if (!Array.isArray(order.piRevisions)) order.piRevisions = [];
+    if (order.piRevisions.length === 0 && (order.currentApprovedPi || order.piFileUrl)) {
+      const legacyPi = order.currentApprovedPi || {
+        id: `legacy-pi-${order.id}-${Date.now()}`,
+        revisionNumber: 1,
+        piFileUrl: order.piFileUrl,
+        paymentBreakdown: (order as any).piPaymentBreakdown,
+        accountingMessage: 'Previous PI retained as history after an order change.',
+        createdAt: (order as any).piGeneratedAt || requestedAt,
+        verified: String(order.piStatus || '').toUpperCase() === 'PI_APPROVED'
+      };
+      order.piRevisions.push({ ...legacyPi, isCurrentApproved: false, supersededForOrderRevisionAt: requestedAt, supersededForOrderRevisionBy: actorName } as any);
+    }
+    for (const revision of order.piRevisions) {
+      if (revision.isCurrentApproved) {
+        revision.isCurrentApproved = false;
+        (revision as any).supersededForOrderRevisionAt = requestedAt;
+        (revision as any).supersededForOrderRevisionBy = actorName;
+      }
+    }
+    order.currentApprovedPi = undefined;
+    order.piFileUrl = undefined;
+    (order as any).piPaymentBreakdown = undefined;
     order.piReviewRecommendedAt = new Date().toISOString();
     order.piReviewReason = 'Order was edited and the user requested a Proforma Invoice revision.';
     if (!db.notifications) db.notifications = [];
@@ -7865,6 +7948,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (customerId && !selectedCustomer) return res.status(400).json({ error: 'Selected customer was not found.' });
     const selectedShopName = selectedCustomer ? String(selectedCustomer.shopName || selectedCustomer.fullName || '').trim() : customerShopName;
     const previousItemSnapshot = JSON.stringify(order.items || []);
+    const previousOrderRevisionSnapshot = createAccountingOrderRevisionSnapshot(order);
     applyOrderEditsAndAudit(order, { customerShopName: selectedShopName, items }, updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
     if (selectedCustomer) {
       order.customerId = selectedCustomer.id;
@@ -7916,7 +8000,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (needChangeInPi && !generatePiHere) {
       markPiRevisionPendingFromEdit(db, order, String(updatedBy || 'Sales Rep'), 'SALES_REPRESENTATIVE');
     }
-    reopenAccountingReviewAfterOrderEdit(db, order, String(updatedBy || 'Sales Rep'), previousItemSnapshot);
+    reopenAccountingReviewAfterOrderEdit(db, order, String(updatedBy || 'Sales Rep'), previousOrderRevisionSnapshot);
     logAudit(db, updatedBy || 'Sales Rep', 'sales_rep', 'ADMIN_ACTION', `Edited pre-factory order ${id}`, getClientIp(req));
     appendWorkflowInstruction(order, factoryInstructions, 'FACTORY_ROUTING', 'Factory / delivery instructions', updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
     appendWorkflowInstruction(order, piInstructions, 'ORDER_PI', 'Order PI instructions', updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
@@ -9379,14 +9463,27 @@ const oldName = order.responsibleMemberName || 'unassigned';
     };
 
     if (!db.stockJvRecords) db.stockJvRecords = [];
-    // Posted ledger rows are history. Never delete them when recording a new journal.
+    const orderRevisionVoucherRecords = (db.stockJvRecords as any[]).filter((record: any) =>
+      (record.orderId === order.id || record.masterOrderId === (order.masterOrderId || order.id)) &&
+      record.orderRevisionReviewRequired
+    );
+    for (const previousVoucher of orderRevisionVoucherRecords) {
+      previousVoucher.orderRevisionReviewRequired = false;
+      previousVoucher.orderRevisionReviewResolvedAt = now.toISOString();
+      previousVoucher.status = 'REVERSED';
+    }
+    // Posted ledger rows remain preserved for audit; revised vouchers are superseded, not deleted.
     db.stockJvRecords.unshift(jvRecord);
     if (!order.stockJvRecords) order.stockJvRecords = [];
     order.stockJvRecords.unshift(jvRecord);
 
     order.stockJournalStatus = 'POSTED';
     order.lastJvNumber = jvRef;
+    (order as any).stockJournalReviewVoucherNumber = undefined;
+    (order as any).stockJournalReviewVoucherDate = undefined;
     (order as any).stockJournalReviewRequired = false;
+    (order as any).stockJournalReviewRequiredBy = undefined;
+    (order as any).stockJournalReviewReason = undefined;
     (order as any).stockJournalReviewRequiredAt = undefined;
     (order as any).stockJournalReviewReason = undefined;
     if (!(order as any).billingReviewRequired && !['PI_REVISION_REQUIRED', 'PI_REJECTED'].includes(String(order.piStatus || '').toUpperCase())) {
@@ -10891,7 +10988,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
     const db = ensureCrmDataInitialized(getDatabase());
     // Only return posted records (ignore any store keeper pending drafts).
-    const validRecords = (db.stockJvRecords || []).filter(r => r.postedBy !== 'Store Keeper Pending');
+    const validRecords = (db.stockJvRecords || []).filter((r: any) => r.postedBy !== 'Store Keeper Pending' && !r.orderRevisionReviewRequired && !['REVERSAL_PENDING', 'REVERSED', 'CANCELLED'].includes(String(r.status || '').toUpperCase()));
     const query = String(req.query.q || '').trim().toLowerCase();
     const filtered = query ? validRecords.filter((record: any) => [record.orderId, record.masterOrderId, record.productName, record.itemName, record.model, record.createdBy, record.postedBy, record.notes].some(value => String(value || '').toLowerCase().includes(query))) : validRecords;
     if (!req.query.limit) return res.json(filtered);
@@ -11062,7 +11159,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
   router.put('/orders/:id/billing', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { invoiceNumber, invoiceAmount, invoicePdfUrl, invoiceDate, billingNotes, updatedBy } = req.body;
+    const { invoiceNumber, invoiceAmount, invoicePdfUrl, invoiceDate, billingNotes, updatedBy, forceToSave } = req.body;
 
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
@@ -11076,6 +11173,29 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const cleanAmount = Number(invoiceAmount);
     if (!Number.isFinite(cleanAmount) || cleanAmount <= 0) {
       return res.status(400).json({ error: 'A valid invoice amount is required.' });
+    }
+
+    const approvedBreakdown = getApprovedPiPaymentBreakdown(order);
+    let billingReconciliation: any;
+    if (approvedBreakdown && Number.isFinite(Number(approvedBreakdown.billingComparableTotal))) {
+      const comparison = compareFinalInvoiceToPi(Number(approvedBreakdown.billingComparableTotal), cleanAmount);
+      billingReconciliation = {
+        expectedPiAmount: comparison.expected,
+        finalInvoiceAmount: comparison.actual,
+        difference: comparison.difference,
+        matched: comparison.matched,
+        forced: !comparison.matched && forceToSave === true,
+        checkedAt: new Date().toISOString(),
+        invoiceNumber: invoiceNumber.trim()
+      };
+      if (!comparison.matched && forceToSave !== true) {
+        return res.status(409).json({
+          success: false,
+          error: 'PI Amount and Billing Amount do not match.',
+          requiresForceSave: true,
+          billingReconciliation
+        });
+      }
     }
 
     const oldInvoiceNumber = order.invoiceNumber;
@@ -11101,12 +11221,11 @@ const oldName = order.responsibleMemberName || 'unassigned';
       order.billingNotes = billingNotes;
     }
     order.billingStatus = 'BILLING_COMPLETED';
-    const piBreakdown = (order as any).piPaymentBreakdown;
-    let billingReconciliation: any;
-    if (piBreakdown && Number.isFinite(Number(piBreakdown.billingComparableTotal))) {
-      const expected = Math.round(Number(piBreakdown.billingComparableTotal) * 100) / 100;
-      const difference = Math.round((cleanAmount - expected) * 100) / 100;
-      billingReconciliation = { expectedPiAmount: expected, finalInvoiceAmount: cleanAmount, difference, matched: Math.abs(difference) < 0.01, checkedAt: new Date().toISOString(), invoiceNumber: invoiceNumber.trim() };
+    (order as any).billingReviewRequired = false;
+    (order as any).billingReviewRequiredAt = undefined;
+    (order as any).billingReviewRequiredBy = undefined;
+    (order as any).billingReviewReason = undefined;
+    if (billingReconciliation) {
       (order as any).billingReconciliation = billingReconciliation;
       if (!Array.isArray((order as any).billingReconciliationHistory)) (order as any).billingReconciliationHistory = [];
       (order as any).billingReconciliationHistory.push(billingReconciliation);
@@ -11116,7 +11235,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
           db.notifications.unshift({
             id: `billing-mismatch-${Date.now()}-${recipientRole}`, recipientRole,
             title: 'PI and Final Billing Amount Mismatch',
-            message: `Order #${order.masterOrderId || order.id}: PI/order value ₹${expected.toFixed(2)} (old outstanding excluded; transportation included) differs from final bill ₹${cleanAmount.toFixed(2)} by ₹${difference.toFixed(2)}.`,
+            message: `Order #${order.masterOrderId || order.id}: approved PI value ₹${billingReconciliation.expectedPiAmount.toFixed(2)} differs from edited final bill ₹${billingReconciliation.finalInvoiceAmount.toFixed(2)} by ₹${billingReconciliation.difference.toFixed(2)}.`,
             type: 'billing', masterOrderId: order.masterOrderId || order.id, read: false, createdAt: new Date().toISOString()
           } as any);
         }
@@ -11147,6 +11266,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
     return res.json({
       success: true,
+      billingStatus: order.billingStatus,
+      billingReconciliation,
       order,
       message: 'Billing details updated successfully.'
     });
@@ -14229,6 +14350,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (customerId && !selectedCustomer) return res.status(400).json({ error: 'Selected customer was not found.' });
     const selectedShopName = selectedCustomer ? String(selectedCustomer.shopName || selectedCustomer.fullName || '').trim() : customerShopName;
     const previousItemSnapshot = JSON.stringify(order.items || []);
+    const previousOrderRevisionSnapshot = createAccountingOrderRevisionSnapshot(order);
     applyOrderEditsAndAudit(order, { customerShopName: selectedShopName, items }, editorName, editorRole);
     if (salesRepId !== undefined) {
       const selectedRep = (db.salesReps || []).find((rep: any) => String(rep.id) === String(salesRepId));
@@ -14350,7 +14472,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (needChangeInPi && !generatePiHere) {
       markPiRevisionPendingFromEdit(db, order, editorName, editorRole);
     }
-    reopenAccountingReviewAfterOrderEdit(db, order, editorName, previousItemSnapshot);
+    reopenAccountingReviewAfterOrderEdit(db, order, editorName, previousOrderRevisionSnapshot);
     appendOrderAudit(
       order,
       'ORDER_MODIFIED',
