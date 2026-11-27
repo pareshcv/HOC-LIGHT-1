@@ -71,7 +71,6 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [isBillingExpanded, setIsBillingExpanded] = useState(false);
   const [isPiExpanded, setIsPiExpanded] = useState(false);
-  const [isOlderPiHistoryExpanded, setIsOlderPiHistoryExpanded] = useState(false);
   const [isInstructionsExpanded, setIsInstructionsExpanded] = useState(false);
 
   // Hold / Resume Modal
