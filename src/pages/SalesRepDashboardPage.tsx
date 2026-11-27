@@ -1586,26 +1586,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     }
   };
 
-  if (!salesRepUser) {
-    return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4 text-white">
-        <div className="text-center space-y-3">
-          <Briefcase className="w-12 h-12 text-amber-500 mx-auto animate-pulse" />
-          <p className="text-base font-semibold">Sales Representative authentication required.</p>
-          <button
-            onClick={() => {
-              if (setCurrentView) setCurrentView('auth');
-              else window.location.hash = '#auth';
-            }}
-            className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-xs"
-          >
-            Go to Portal Login
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   // Filtered lists for the chosen month filter, sorted default NEWEST FIRST
   const monthInquiries = (selectedMonth === 'ALL' 
     ? inquiries 
@@ -1682,6 +1662,27 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     searchActive: orderStatusFilter !== 'ALL' || Boolean(orderSearchQuery.trim()) || dueDaysFilter !== 'ALL',
     loadMore: loadOlderOrders
   });
+
+  if (!salesRepUser) {
+    return (
+      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4 text-white">
+        <div className="text-center space-y-3">
+          <Briefcase className="w-12 h-12 text-amber-500 mx-auto animate-pulse" />
+          <p className="text-base font-semibold">Sales Representative authentication required.</p>
+          <button
+            onClick={() => {
+              if (setCurrentView) setCurrentView('auth');
+              else window.location.hash = '#auth';
+            }}
+            className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-xs"
+          >
+            Go to Portal Login
+          </button>
+        </div>
+      </div>
+    );
+  }
+
 
   // Targets
   const inquiryTarget = salesRepUser.monthlyInquiryTarget ?? 50;
