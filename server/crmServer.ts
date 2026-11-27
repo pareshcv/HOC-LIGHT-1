@@ -7191,9 +7191,10 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
 
     const canViewFinancialDetails = hasOrderAccountingDataPermission(db, authUser);
-    if (['SALES_HEAD', 'SALES_REPRESENTATIVE'].includes(authRole) && !canAccessSalesRecord(db, authUser, order, ['salesRepId'])) return res.status(404).json({ error: 'Order not found.' });
+    const canViewOrderHistory = hasOrderHistoryTimelinePermission(db, authUser);
+    if (['SALES_HEAD', 'SALES_REPRESENTATIVE'].includes(authRole) && !canViewOrderHistory && !canAccessSalesRecord(db, authUser, order, ['salesRepId'])) return res.status(404).json({ error: 'Order not found.' });
 
-    if (!canViewFinancialDetails && authRole === 'SALES_REPRESENTATIVE') {
+    if (!canViewOrderHistory && authRole === 'SALES_REPRESENTATIVE') {
       const rep = db.salesReps.find((r: any) => r.id === authUser.userId || (authUser.identifier && (r.id === authUser.identifier || r.employeeId === authUser.identifier || r.mobile === authUser.identifier)));
       const repMobile = rep ? normalizeMobile(rep.mobile) : '';
       const repId = rep?.id || authUser.userId;
