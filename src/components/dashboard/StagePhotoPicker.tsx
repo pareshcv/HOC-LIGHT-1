@@ -9,11 +9,13 @@ interface Props {
   kind: string;
   multiple?: boolean;
   disabled?: boolean;
+  cameraEnabled?: boolean;
+  galleryLabel?: string;
   onBusy: (busy: boolean) => void;
   onPhoto: (url: string) => void;
 }
 
-export function StagePhotoPicker({ kind, multiple, disabled, onBusy, onPhoto }: Props) {
+export function StagePhotoPicker({ kind, multiple, disabled, cameraEnabled = true, galleryLabel = 'Gallery', onBusy, onPhoto }: Props) {
   const [files, setFiles] = useState<File[]>([]);
   const [frozen, setFrozen] = useState<HTMLCanvasElement | null>(null);
   const [camera, setCamera] = useState(false);
@@ -148,12 +150,12 @@ export function StagePhotoPicker({ kind, multiple, disabled, onBusy, onPhoto }: 
   </PhotoCaptureDialog>;
   return <div className="min-w-0 space-y-2">
     <div className="flex flex-wrap gap-1">
-      <button type="button" data-stage-action="capture" className={button}
+      {cameraEnabled && <button type="button" data-stage-action="capture" className={button}
         disabled={disabled || open} onClick={() => {
           setError(''); setReady(false); setZoom(1); markBusy(true); setCamera(true);
-        }}>{'Capture ' + kind + ' Photo'}</button>
+        }}>{'Capture ' + kind + ' Photo'}</button>}
       <button type="button" data-stage-action="gallery" className={button} disabled={disabled || open}
-        onClick={() => gallery.current?.click()}>Gallery</button>
+        onClick={() => gallery.current?.click()}>{galleryLabel}</button>
       <input type="file" ref={gallery} hidden accept="image/*" multiple={multiple} onChange={e => {
         const selection = Array.from(e.target.files || []);
         e.target.value = '';

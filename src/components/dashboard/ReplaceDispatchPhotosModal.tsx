@@ -2,7 +2,6 @@ import { StagePhotoPicker } from './StagePhotoPicker';
 import React, { useState } from 'react';
 import { OrderRecord } from '../../types';
 import { Camera, Upload, X, AlertTriangle, Image as ImageIcon, CheckCircle2, RefreshCw } from 'lucide-react';
-import { compressImageFile } from '../../utils/imageCompression';
 import { AuthenticatedMediaImage } from '../common/AuthenticatedMediaImage';
 
 interface ReplaceDispatchPhotosModalProps {
@@ -34,60 +33,6 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   if (!isOpen || !order) return null;
-
-  const handleBiltyFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadingBilty(true);
-    setError(null);
-    try {
-      const compressed = await compressImageFile(file, { maxDimension: 1200, quality: 0.82 });
-      const thumbnail = await compressImageFile(file, { maxDimension: 320, quality: 0.72, targetMaxBytes: 80 * 1024 });
-      const res = await fetch('/api/upload', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dataUrl: compressed.dataUrl, thumbnailDataUrl: thumbnail.dataUrl, name: `bilty-replace-${Date.now()}` })
-      });
-      const data = await res.json();
-      if (data?.url) {
-        setBiltyPhotoUrl(data.url);
-      } else {
-        setError('Failed to upload Bilty photo.');
-      }
-    } catch (err: any) {
-      setError(err?.message || 'Bilty photo upload failed.');
-    } finally {
-      setUploadingBilty(false);
-    }
-  };
-
-  const handleParcelFilesChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    if (files.length === 0) return;
-    setUploadingParcels(true);
-    setError(null);
-    try {
-      const uploaded: string[] = [];
-      for (const file of files) {
-        const compressed = await compressImageFile(file, { maxDimension: 1200, quality: 0.82 });
-        const thumbnail = await compressImageFile(file, { maxDimension: 320, quality: 0.72, targetMaxBytes: 80 * 1024 });
-        const res = await fetch('/api/upload', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ dataUrl: compressed.dataUrl, thumbnailDataUrl: thumbnail.dataUrl, name: `parcel-replace-${Date.now()}` })
-        });
-        const data = await res.json();
-        if (data?.url) uploaded.push(data.url);
-      }
-      if (uploaded.length > 0) {
-        setParcelPhotoUrls(prev => [...prev, ...uploaded]);
-      }
-    } catch (err: any) {
-      setError(err?.message || 'Parcel photos upload failed.');
-    } finally {
-      setUploadingParcels(false);
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -195,13 +140,7 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
               )}
 
               <div className="flex-1 space-y-1.5 min-w-0">
-                {stageCamera ? <StagePhotoPicker kind="Bilty" disabled={submitting || uploadingParcels} onBusy={setUploadingBilty} onPhoto={setBiltyPhotoUrl} /> : (
-                <label className="inline-flex items-center gap-1.5 px-3 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl cursor-pointer shadow-xs transition-colors text-xs">
-                  <Upload className="w-4 h-4" />
-                  <span>{uploadingBilty ? 'Uploading...' : 'Upload Replacement Bilty'}</span>
-                  <input type="file" accept="image/*" onChange={handleBiltyFileChange} disabled={uploadingBilty} className="hidden" />
-                </label>
-                )}
+                <StagePhotoPicker kind="Bilty" cameraEnabled={stageCamera} galleryLabel="Upload Replacement Bilty" disabled={submitting || uploadingParcels} onBusy={setUploadingBilty} onPhoto={setBiltyPhotoUrl} />
                 {biltyPhotoUrl && (
                   <div className="text-[11px] text-emerald-700 font-bold flex items-center gap-1">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
@@ -230,13 +169,7 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
               )}
 
               <div className="flex items-center gap-2 flex-wrap">
-                {stageCamera ? <StagePhotoPicker kind="Parcel" multiple disabled={submitting || uploadingBilty} onBusy={setUploadingParcels} onPhoto={url => setParcelPhotoUrls(list => [...list, url])} /> : (
-                <label className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl cursor-pointer shadow-xs transition-colors text-xs">
-                  <Camera className="w-4 h-4 text-amber-400" />
-                  <span>{uploadingParcels ? 'Uploading...' : 'Upload Replacement Parcel Photo(s)'}</span>
-                  <input type="file" accept="image/*" multiple onChange={handleParcelFilesChange} disabled={uploadingParcels} className="hidden" />
-                </label>
-                )}
+                <StagePhotoPicker kind="Parcel" multiple cameraEnabled={stageCamera} galleryLabel="Upload Replacement Parcel Photo(s)" disabled={submitting || uploadingBilty} onBusy={setUploadingParcels} onPhoto={url => setParcelPhotoUrls(list => [...list, url])} />
                 {parcelPhotoUrls.length > 0 && (
                   <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
                     {parcelPhotoUrls.length} Replacement Parcel Photo(s) Added
