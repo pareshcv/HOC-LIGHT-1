@@ -3558,7 +3558,7 @@ identifier, password } = req.body;
 
     return res.json({
       success: true,
-      id: member?.id || rep?.id || userId,
+      id: member?.id || rep?.id || String(authUser.userId || authUser.id || ''),
       name: member?.name || rep?.name || authUser.name,
       role: member?.role || rep?.role || authUser.role,
       canPlaceCustomOrder: Boolean(canCustom),
