@@ -13,6 +13,8 @@ export interface CompressionOptions {
   maxHeight?: number;
   quality?: number;
   targetMaxBytes?: number;
+  /** Absolute safety ceiling for the encoded image. */
+  maxBytes?: number;
 }
 
 export async function compressImageFile(
@@ -24,7 +26,8 @@ export async function compressImageFile(
     maxHeight,
     maxDimension,
     quality = 0.85,
-    targetMaxBytes = 1024 * 1024 // 1 MB safe target ceiling
+    targetMaxBytes = 300 * 1024,
+    maxBytes = 400 * 1024
   } = options;
 
   return new Promise((resolve, reject) => {
@@ -92,23 +95,23 @@ export async function compressImageFile(
         // Draw image on canvas
         ctx.drawImage(img, 0, 0, width, height);
 
-        // Adaptive quality: default 0.85, never degraded below 0.74 to prevent unreadable text
+        // Reduce JPEG quality to the 300 KB target; enforce a strict 400 KB upload ceiling.
         let currentQuality = quality;
         let dataUrl = canvas.toDataURL('image/jpeg', currentQuality);
-
-        // Adaptive check against targetMaxBytes: gently adjust if huge, but preserve legibility
         let attempts = 0;
-        while (dataUrl.length * 0.75 > targetMaxBytes && currentQuality > 0.74 && attempts < 3) {
-          currentQuality -= 0.05;
+        while (dataUrl.length * 0.75 > targetMaxBytes && currentQuality > 0.45 && attempts < 12) {
+          currentQuality = Math.max(0.45, currentQuality - 0.04);
           dataUrl = canvas.toDataURL('image/jpeg', currentQuality);
           attempts++;
+        }
+        if (dataUrl.length * 0.75 > maxBytes) {
+          return reject(new Error(`Compressed image exceeds the ${Math.round(maxBytes / 1024)} KB upload limit.`));
         }
 
         canvas.toBlob(
           (blob) => {
-            if (!blob) {
-              return reject(new Error('Failed to convert canvas to blob'));
-            }
+            if (!blob) return reject(new Error('Failed to convert canvas to blob'));
+            if (blob.size > maxBytes) return reject(new Error(`Compressed image exceeds the ${Math.round(maxBytes / 1024)} KB upload limit.`));
             const sizeKb = Math.round(blob.size / 1024);
             resolve({ dataUrl, blob, sizeKb });
           },

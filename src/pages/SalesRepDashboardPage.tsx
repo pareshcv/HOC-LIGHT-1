@@ -1,4 +1,5 @@
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../utils/orderItemTax';
+import { useEnsureQueueRows } from '../hooks/useEnsureQueueRows';
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
@@ -596,6 +597,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   // Pre-Factory Order Editing Modal State
   const [editingOrder, setEditingOrder] = useState<OrderRecord | null>(null);
   const [editCustomerId, setEditCustomerId] = useState<string>('__current__');
+  const [editCustomerOptions, setEditCustomerOptions] = useState<Customer[]>([]);
   const [showPriceFields, setShowPriceFields] = useState<boolean>(false);
   const [editOrderItems, setEditOrderItems] = useState<any[]>([]);
   const [editOrderInstructions, setEditOrderInstructions] = useState<string>('');
@@ -611,6 +613,24 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
            (ord.factoryStage === 'order_confirmed' || ord.factoryStage === 'new_order' || !ord.factoryStage);
   };
 
+  const loadAllAssignedCustomersForEdit = async () => {
+    if (!salesRepUser?.id) return;
+    const collected = new Map<string, Customer>();
+    let cursor: string | null = null;
+    for (let pageNumber = 0; pageNumber < 30; pageNumber += 1) {
+      const params = new URLSearchParams({ salesRepId: salesRepUser.id, limit: '100' });
+      if (cursor) params.set('cursor', cursor);
+      const response = await fetch(`/api/customers?${params.toString()}`);
+      if (!response.ok) throw new Error('Could not load the full assigned customer list.');
+      const payload = await response.json();
+      const page: Customer[] = Array.isArray(payload) ? payload : payload.records || [];
+      page.forEach(customer => collected.set(String(customer.id), customer));
+      cursor = typeof payload.nextCursor === 'string' ? payload.nextCursor : null;
+      if (!payload.hasMore || !cursor) break;
+    }
+    setEditCustomerOptions(Array.from(collected.values()));
+  };
+
   const handleStartEditOrder = (ord: OrderRecord) => {
     if (isOrderCancelled(ord)) return;
     if (!isPendingFactoryAcceptance(ord) && !salesRepUser?.canEditOrders) {
@@ -623,6 +643,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       return;
     }
     setEditingOrder(ord);
+    setEditCustomerOptions(customers);
+    void loadAllAssignedCustomersForEdit().catch(error => { console.warn('Unable to load all assigned customers for order edit:', error); });
     const matchedCustomer = customers.find(customer => customer.id === ord.customerId)
       || customers.find(customer => String(customer.shopName || '').toLowerCase() === String(ord.customerShopName || ord.shopName || '').toLowerCase());
     setEditCustomerId(matchedCustomer?.id || '__current__');
@@ -1585,26 +1607,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     }
   };
 
-  if (!salesRepUser) {
-    return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4 text-white">
-        <div className="text-center space-y-3">
-          <Briefcase className="w-12 h-12 text-amber-500 mx-auto animate-pulse" />
-          <p className="text-base font-semibold">Sales Representative authentication required.</p>
-          <button
-            onClick={() => {
-              if (setCurrentView) setCurrentView('auth');
-              else window.location.hash = '#auth';
-            }}
-            className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-xs"
-          >
-            Go to Portal Login
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   // Filtered lists for the chosen month filter, sorted default NEWEST FIRST
   const monthInquiries = (selectedMonth === 'ALL' 
     ? inquiries 
@@ -1667,6 +1669,41 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
     return sortOrdersUniversally(list, orderSortOption);
   }, [dueFilteredOrders, orderStatusFilter, factoryOrderSubTab, orderSearchQuery, orderSortOption]);
+
+  const activeSalesQueueCount = activeTab !== 'orders' ? 0 :
+    factoryOrderSubTab === 'running' ? factoryOrderCounts.running :
+    factoryOrderSubTab === 'completed' ? factoryOrderCounts.completed :
+    factoryOrderCounts.cancelled + factoryOrderCounts.rejected;
+  useEnsureQueueRows({
+    queueKey: `sales-rep:${activeTab}:${factoryOrderSubTab}`,
+    expectedCount: activeSalesQueueCount,
+    visibleCount: filteredOrders.length,
+    hasMore: hasOlderOrders,
+    loadingMore: loadingOlderOrders,
+    searchActive: orderStatusFilter !== 'ALL' || Boolean(orderSearchQuery.trim()) || dueDaysFilter !== 'ALL',
+    loadMore: loadOlderOrders
+  });
+
+  if (!salesRepUser) {
+    return (
+      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4 text-white">
+        <div className="text-center space-y-3">
+          <Briefcase className="w-12 h-12 text-amber-500 mx-auto animate-pulse" />
+          <p className="text-base font-semibold">Sales Representative authentication required.</p>
+          <button
+            onClick={() => {
+              if (setCurrentView) setCurrentView('auth');
+              else window.location.hash = '#auth';
+            }}
+            className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-xs"
+          >
+            Go to Portal Login
+          </button>
+        </div>
+      </div>
+    );
+  }
+
 
   // Targets
   const inquiryTarget = salesRepUser.monthlyInquiryTarget ?? 50;
@@ -4625,9 +4662,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
               <div className="p-3 bg-amber-50/80 border border-amber-200 rounded-2xl space-y-1">
                 <label className="font-extrabold text-amber-950 text-xs block">Select Customer for Order #{editingOrder.masterOrderId || editingOrder.id}</label>
-                <select value={editCustomerId} onChange={event => setEditCustomerId(event.target.value)} className="w-full min-h-11 px-3 py-2 bg-white border border-slate-300 rounded-xl font-bold text-sm text-slate-900">
+                <select data-edit-order-customer-select="true" value={editCustomerId} onChange={event => setEditCustomerId(event.target.value)} className="w-full min-h-11 px-3 py-2 bg-white border border-slate-300 rounded-xl font-bold text-sm text-slate-900">
                   <option value="__current__">{editingOrder.customerShopName || editingOrder.shopName || editingOrder.customerName || 'Keep current customer'}</option>
-                  {sortCustomersAZ(customers.filter(customer => customer.status !== 'inactive' || customer.id === editingOrder.customerId)).map(customer => (
+                  {sortCustomersAZ(editCustomerOptions.filter(customer => customer.status !== 'inactive' || customer.id === editingOrder.customerId)).map(customer => (
                     <option key={customer.id} value={customer.id}>{customer.shopName || customer.fullName || 'Customer'} · {customer.city || 'City not set'} · {customer.mobile || 'No mobile'}</option>
                   ))}
                 </select>

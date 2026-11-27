@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Camera, Upload, X, Image as ImageIcon, Link as LinkIcon } from 'lucide-react';
-import { compressImageFile } from '../../utils/imageCompressor';
+import { compressImageFile } from '../../utils/imageCompression';
 import { getFullMediaUrl, getStaffAuthHeaders } from '../../utils/privateMedia';
 import { AuthenticatedMediaImage } from './AuthenticatedMediaImage';
 
@@ -37,15 +37,15 @@ export const PhotoUploadInput: React.FC<PhotoUploadInputProps> = ({
 
     setCompressing(true);
     try {
-      const [fullImageDataUrl, thumbnailDataUrl] = await Promise.all([
-        compressImageFile(file, 1920, 0.86),
-        compressImageFile(file, 320, 0.72)
+      const [fullImage, thumbnail] = await Promise.all([
+        compressImageFile(file, { maxDimension: 1920, quality: 0.82 }),
+        compressImageFile(file, { maxDimension: 320, quality: 0.72, targetMaxBytes: 80 * 1024 })
       ]);
       const response = await fetch('/api/upload', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...getStaffAuthHeaders() },
         credentials: 'same-origin',
-        body: JSON.stringify({ image: fullImageDataUrl, thumbnailDataUrl, name: file.name || 'profile_photo' })
+        body: JSON.stringify({ image: fullImage.dataUrl, thumbnailDataUrl: thumbnail.dataUrl, name: file.name || 'profile_photo' })
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.url) throw new Error(payload.error || payload.message || 'Could not upload photo.');

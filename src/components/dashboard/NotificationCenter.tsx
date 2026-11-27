@@ -623,10 +623,10 @@ export const NotificationCenter: React.FC = () => {
 
   const mainNotificationContent = (
     <div className="space-y-3 text-xs">
-      <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+      <div className="sticky top-0 z-20 -mx-4 -mt-4 flex items-center justify-between gap-2 border-b border-slate-700 bg-slate-950 px-4 py-3 text-white shadow-md sm:-mx-5 sm:-mt-5 sm:px-5">
         <div>
-          <h2 className="font-extrabold text-slate-900 text-sm sm:text-base">Notification Center</h2>
-          <p className="text-[11px] text-slate-500">Live order & workflow updates (Asia/Kolkata)</p>
+          <h2 className="font-extrabold text-white text-sm sm:text-base">Notification Center</h2>
+          <p className="text-[11px] text-slate-300">Live order & workflow updates (Asia/Kolkata)</p>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -672,7 +672,7 @@ export const NotificationCenter: React.FC = () => {
           <button
             type="button"
             onClick={() => setOpen(false)}
-            className="p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+            className="rounded-lg border border-red-700 bg-red-600 p-1 text-white shadow-sm transition-colors hover:bg-red-500 hover:text-white cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>

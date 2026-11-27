@@ -1,4 +1,5 @@
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
+import { useEnsureQueueRows } from '../hooks/useEnsureQueueRows';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
@@ -764,6 +765,24 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       setSubmittingDispatch(false);
     }
   };
+
+  const activeQueueCount =
+    activeNavTab === 'new_orders' ? (dashboardStageCounts.production_stock_check ?? stockCheckQueue.length) :
+    activeNavTab === 'ready_stock' ? ((dashboardStageCounts.production_material_requested ?? materialReqQueue.length) + (dashboardStageCounts.production_material_issued ?? materialIssuedQueue.length)) :
+    activeNavTab === 'qc_queue' ? (dashboardStageCounts.production_qc_inspection ?? qcQueue.length) :
+    activeNavTab === 'packing_dispatch' ? ((dashboardStageCounts.production_packing ?? packingQueue.length) + (dashboardStageCounts.production_dispatch ?? dispatchQueue.length)) :
+    activeNavTab === 'completed' ? (dashboardStageCounts.production_completed ?? completedQueue.length) :
+    activeNavTab === 'all_orders' ? (dashboardStageCounts.production_total ?? productionOrders.length) :
+    (stageTabs.find(stage => stage.id === activeStage)?.count ?? 0);
+  useEnsureQueueRows({
+    queueKey: `production:${activeNavTab}:${activeStage}`,
+    expectedCount: activeQueueCount,
+    visibleCount: filteredOrders.length,
+    hasMore: hasOlderOrders,
+    loadingMore: loadingOlderOrders,
+    searchActive: Boolean(searchQuery.trim()) || dueDaysFilter !== 'ALL',
+    loadMore: loadOlderOrders
+  });
 
   return (
     <OperationalDashboardLayout

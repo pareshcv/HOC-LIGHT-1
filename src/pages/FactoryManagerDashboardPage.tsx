@@ -1,4 +1,5 @@
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
+import { useEnsureQueueRows } from '../hooks/useEnsureQueueRows';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
@@ -571,6 +572,26 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   }
 
   displayedOrders = sortOrdersUniversally(displayedOrders, orderSortOption);
+
+  const activeQueueCount =
+    activeNavTab === 'new_orders' ? (dashboardStageCounts.factory_new ?? newOrders.length) :
+    activeNavTab === 'running_orders' ? (dashboardStageCounts.factory_running ?? runningOrders.length) :
+    activeNavTab === 'production_line' ? (activeProdStage === 'all'
+      ? (dashboardStageCounts.factory_production_total ?? productionLineOrders.length)
+      : (dashboardStageCounts[`factory_production_stage:${activeProdStage}`] ?? prodStages.find(stage => stage.id === activeProdStage)?.count ?? 0)) :
+    activeNavTab === 'skd_line' ? (activeSkdStage === 'all'
+      ? (dashboardStageCounts.factory_skd_total ?? skdLineOrders.length)
+      : (dashboardStageCounts[`factory_skd_stage:${activeSkdStage}`] ?? skdStages.find(stage => stage.id === activeSkdStage)?.count ?? 0)) :
+    activeNavTab === 'completed' ? (dashboardStageCounts.factory_completed ?? completedOrders.length) : 0;
+  useEnsureQueueRows({
+    queueKey: `factory:${activeNavTab}:${activeProdStage}:${activeSkdStage}`,
+    expectedCount: activeQueueCount,
+    visibleCount: displayedOrders.length,
+    hasMore: hasOlderOrders,
+    loadingMore: loadingOlderOrders,
+    searchActive: Boolean(searchQuery.trim()) || dueDaysFilter !== 'ALL',
+    loadMore: loadOlderOrders
+  });
 
   return (
     <OperationalDashboardLayout

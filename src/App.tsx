@@ -19,6 +19,7 @@ import { WishlistDrawer } from './components/WishlistDrawer';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { LOGIN_SUCCESS_MESSAGE } from './utils/authMessages';
 import { useGlobalModalScrollLock } from './hooks/useGlobalModalScrollLock';
+import { useGlobalModalHistoryBack } from './hooks/useGlobalModalHistoryBack';
 import { PullToRefresh } from './components/PullToRefresh';
 import { StartupExperience } from './components/StartupExperience';
 import { registerBackgroundRefresh } from './utils/appDataRefresh';
@@ -147,6 +148,7 @@ function saveLiveSiteRoute(view: string, slug?: string): void {
 
 function CatalogueAppContent() {
   useGlobalModalScrollLock();
+  useGlobalModalHistoryBack();
   const { 
     products, 
     settings, 
