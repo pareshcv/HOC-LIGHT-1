@@ -526,6 +526,16 @@ export const developmentTests = [
       }
       const names: any = await (await request('admin', '/admin/active-sessions')).json(); assert(JSON.stringify(names).includes('Dealer A'));
       const orderCountBeforeIdempotencyCheck = db.orders.length;
+      const repMember = db.members.find((member: any) => member.id === 'member-dev-a');
+      repMember.canPlaceDirectFactoryOrder = false;
+      const forbiddenDirectOrderResponse = await request('a', '/crm/direct-factory-order', 'POST', {
+        clientSubmissionId: 'regression-direct-order-forbidden',
+        customerName: 'Forbidden Direct Order',
+        items: [{ productName: 'Test model', quantity: 1 }]
+      });
+      assert.equal(forbiddenDirectOrderResponse.status, 403, 'a sales rep without explicit direct factory order access is rejected');
+      assert.equal(db.orders.length, orderCountBeforeIdempotencyCheck, 'forbidden direct factory order must not be created');
+      repMember.canPlaceDirectFactoryOrder = true;
       const directFactoryPayload = {
         clientSubmissionId: 'regression-direct-order-submit-001',
         customerName: 'Idempotency Test Customer',
