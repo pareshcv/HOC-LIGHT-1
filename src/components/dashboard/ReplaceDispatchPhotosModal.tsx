@@ -1,7 +1,7 @@
 import { StagePhotoPicker } from './StagePhotoPicker';
 import React, { useState } from 'react';
 import { OrderRecord } from '../../types';
-import { Camera, Upload, X, AlertTriangle, Image as ImageIcon, CheckCircle2, RefreshCw } from 'lucide-react';
+import { X, CheckCircle2, RefreshCw } from 'lucide-react';
 import { AuthenticatedMediaImage } from '../common/AuthenticatedMediaImage';
 
 interface ReplaceDispatchPhotosModalProps {
