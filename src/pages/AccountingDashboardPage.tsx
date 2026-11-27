@@ -3030,22 +3030,14 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
 
                         {approvedOrderPi && (
                           <div className="space-y-1.5 rounded-xl border-2 border-blue-300 bg-blue-50 p-2.5 text-slate-950">
-                            {approvedPayment && (
-                              <>
-                                <p className="text-sm font-black text-blue-950">Approved PI Payment Mode: {paymentModeLabel}</p>
-                                <div className="grid grid-cols-3 gap-2 text-xs font-black">
-                                  <div><span className="block text-[10px] font-bold uppercase text-slate-600">Cash Amount</span>{billingMoney(approvedPayment.cashAmount)}</div>
-                                  <div><span className="block text-[10px] font-bold uppercase text-slate-600">Bank Amount</span>{billingMoney(approvedPayment.bankAmount)}</div>
-                                  <div><span className="block text-[10px] font-bold uppercase text-slate-600">PI Total</span>{billingMoney(approvedPayment.totalAmount)}</div>
-                                </div>
-                              </>
-                            )}
-                            <div className="flex items-center justify-between p-2 bg-white border border-amber-200 rounded-xl text-xs shadow-2xs">
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white p-2 text-xs shadow-2xs">
                             <div className="flex items-center gap-2 truncate">
                               <span className="px-2 py-0.5 bg-emerald-100 text-emerald-900 rounded font-bold text-[10px] border border-emerald-300">{approvedOrderPi.label}</span>
                               <span className="font-semibold text-slate-800 truncate">{approvedOrderPi.fileName}</span>
                             </div>
-                            <button
+                            <div className="flex flex-wrap items-center justify-end gap-2">
+                              {approvedPayment && <strong className="text-sm font-black text-blue-950">Payment Mode: {paymentModeLabel}</strong>}
+                              <button
                               type="button"
                               onClick={() => openDocumentViewer({
                                 url: approvedOrderPi!.url,
@@ -3058,8 +3050,16 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
                               <span>View Approved Order PI</span>
-                            </button>
+                              </button>
+                            </div>
                           </div>
+                          {approvedPayment && (
+                            <div className="grid grid-cols-3 gap-2 rounded-xl border border-blue-200 bg-blue-50 px-2 py-1.5 text-xs font-black text-slate-950">
+                              <div><span className="block text-[10px] font-bold uppercase text-slate-600">Cash Amount</span>{billingMoney(approvedPayment.cashAmount)}</div>
+                              <div><span className="block text-[10px] font-bold uppercase text-slate-600">Bank Amount</span>{billingMoney(approvedPayment.bankAmount)}</div>
+                              <div><span className="block text-[10px] font-bold uppercase text-slate-600">Total Amount</span>{billingMoney(approvedPayment.totalAmount)}</div>
+                            </div>
+                          )}
                         </div>
                         )}
                       </div>
