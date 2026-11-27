@@ -205,6 +205,7 @@ export const AdminMemberManagementTab: React.FC = () => {
       canPlaceDirectFactoryOrder: false,
       canPlaceCustomOrder: false,
       canViewOrderHistoryTimeline: false,
+      canViewAccountingData: false,
       canEditOrders: false
     });
     setFormError('');
@@ -1453,6 +1454,19 @@ export const AdminMemberManagementTab: React.FC = () => {
                       <div className="min-w-0">
                         <div className="font-bold text-slate-900">Order History & Timeline Access</div>
                         <div className="text-[10px] text-slate-500">Allow this member to view order history, activity timeline, and related attachments</div>
+                      </div>
+                    </label>
+
+                    <label className="flex items-start gap-2.5 p-2 bg-white rounded-xl border border-blue-200 cursor-pointer hover:bg-blue-50/50 transition-colors col-span-1 sm:col-span-2">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(formData.canViewAccountingData)}
+                        onChange={(e) => setFormData({ ...formData, canViewAccountingData: e.target.checked })}
+                        className="mt-0.5 rounded text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-900">Accounting Data Access</div>
+                        <div className="text-[10px] text-slate-500">Allow invoice, billing, payment, tax, and financial fields in order search</div>
                       </div>
                     </label>
 
