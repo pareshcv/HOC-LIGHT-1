@@ -627,28 +627,82 @@ function findSalesRepForMember(db: any, member: any): any | undefined {
     (mobile && mobile.length === 10 && normalizeMobile(String(rep.mobile || '')) === mobile)
   ));
 }
+function resolveMemberForAuthenticatedUser(db: any, user: any): any | undefined {
+  const ids = new Set([user?.userId, user?.id].map(value => String(value || '').trim()).filter(Boolean));
+  const cleanIds = new Set([...ids].map(value => value.replace(/^member-/, '')));
+  const identifiers = new Set([user?.identifier, user?.memberId].map(value => String(value || '').trim().toLowerCase()).filter(Boolean));
+  const mobile = normalizeMobile(String(user?.mobile || ''));
+  return (db.members || []).find((candidate: any) =>
+    ids.has(String(candidate.id || '')) ||
+    cleanIds.has(String(candidate.id || '').replace(/^member-/, '')) ||
+    (identifiers.size > 0 && identifiers.has(String(candidate.memberId || '').trim().toLowerCase())) ||
+    (mobile.length === 10 && normalizeMobile(String(candidate.mobile || '')) === mobile)
+  );
+}
+
+function resolveSalesRepForAuthenticatedUser(db: any, user: any): any | undefined {
+  const ids = new Set([user?.userId, user?.id].map(value => String(value || '').trim()).filter(Boolean));
+  const cleanIds = new Set([...ids].map(value => value.replace(/^member-/, '')));
+  const identifiers = new Set([user?.identifier, user?.memberId].map(value => String(value || '').trim().toLowerCase()).filter(Boolean));
+  const mobile = normalizeMobile(String(user?.mobile || ''));
+  return (db.salesReps || []).find((candidate: any) =>
+    ids.has(String(candidate.id || '')) ||
+    cleanIds.has(String(candidate.id || '').replace(/^member-/, '')) ||
+    (identifiers.size > 0 && [candidate.employeeId, candidate.id].some((value: any) => identifiers.has(String(value || '').trim().toLowerCase()))) ||
+    (mobile.length === 10 && normalizeMobile(String(candidate.mobile || '')) === mobile)
+  );
+}
+
 function hasOrderHistoryTimelinePermission(db: any, user: any): boolean {
   const role = String(user?.role || '').toUpperCase();
   if (role === 'MAIN_ADMIN' || role === 'ADMIN') return true;
-
-  const rawUserId = String(user?.userId || user?.id || '');
-  const userId = rawUserId.replace(/^member-/, '');
-  const identifier = String(user?.identifier || user?.memberId || '').trim().toLowerCase();
-  const mobile = normalizeMobile(String(user?.mobile || ''));
-  const member = (db.members || []).find((candidate: any) =>
-    candidate.id === rawUserId || candidate.id === userId || candidate.id === `member-${userId}` ||
-    (identifier && String(candidate.memberId || '').trim().toLowerCase() === identifier) ||
-    (mobile && normalizeMobile(String(candidate.mobile || '')) === mobile)
-  );
-  const rep = (db.salesReps || []).find((candidate: any) =>
-    candidate.id === rawUserId || candidate.id === userId ||
-    (identifier && [candidate.employeeId, candidate.id].some((value: any) => String(value || '').trim().toLowerCase() === identifier)) ||
-    (mobile && normalizeMobile(String(candidate.mobile || '')) === mobile)
-  );
-
+  const member = resolveMemberForAuthenticatedUser(db, user);
+  const rep = resolveSalesRepForAuthenticatedUser(db, user);
   if (typeof member?.canViewOrderHistoryTimeline === 'boolean') return member.canViewOrderHistoryTimeline;
-  const linkedRep = rep || (member ? findSalesRepForMember(db, member) : undefined);
-  return linkedRep?.canViewOrderHistoryTimeline === true;
+  return (rep || (member ? findSalesRepForMember(db, member) : undefined))?.canViewOrderHistoryTimeline === true;
+}
+
+function hasOrderAccountingDataPermission(db: any, user: any): boolean {
+  const role = String(user?.role || '').toUpperCase();
+  if (['MAIN_ADMIN', 'ADMIN'].includes(role)) return true;
+  const member = resolveMemberForAuthenticatedUser(db, user);
+  const rep = resolveSalesRepForAuthenticatedUser(db, user);
+  if (typeof member?.canViewAccountingData === 'boolean') return member.canViewAccountingData;
+  return (rep || (member ? findSalesRepForMember(db, member) : undefined))?.canViewAccountingData === true;
+}
+
+function hasDirectFactoryOrderPermission(db: any, user: any): boolean {
+  const role = String(user?.role || '').toUpperCase();
+  if (['MAIN_ADMIN', 'ADMIN'].includes(role)) return true;
+  if (!['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(role)) return false;
+  const member = resolveMemberForAuthenticatedUser(db, user);
+  const rep = resolveSalesRepForAuthenticatedUser(db, user);
+  if (typeof member?.canPlaceDirectFactoryOrder === 'boolean') return member.canPlaceDirectFactoryOrder;
+  return (rep || (member ? findSalesRepForMember(db, member) : undefined))?.canPlaceDirectFactoryOrder === true;
+}
+
+function redactOrderTimelineData<T>(value: T, allowTimeline: boolean): T {
+  if (allowTimeline || value === null || value === undefined) return value;
+  if (Array.isArray(value)) return value.map(item => redactOrderTimelineData(item, false)) as T;
+  if (typeof value !== 'object') return value;
+  const result: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (key.toLowerCase() !== 'instructionhistory' && /(?:timeline|history|auditlog)/i.test(key)) continue;
+    result[key] = redactOrderTimelineData(entry, false);
+  }
+  return result as T;
+}
+
+function presentStaffOrder(db: any, user: any, order: any, authRole: string): any {
+  const permission = hasOrderAccountingDataPermission(db, user);
+  const role = String(user?.role || '').toUpperCase();
+  const withAccounting = ['MAIN_ADMIN', 'ADMIN'].includes(role)
+    ? order
+    : sanitizeCustomerOrderNestedFinancials(order, {
+        includeAccountingData: permission,
+        includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
+      });
+  return redactOrderTimelineData(withAccounting, hasOrderHistoryTimelinePermission(db, user));
 }
 
 
@@ -1065,8 +1119,8 @@ export function isGlobalAccessLockActive(db: any, now = Date.now()): boolean {
 
 export function clearExpiredGlobalAccessLock(db: any, now = Date.now()): boolean {
   if (!db?.adminGlobalAccessLock || isGlobalAccessLockActive(db, now)) return false;
-  // Staff account statuses deliberately remain inactive after the timer. Admins
-  // must reactivate each staff account explicitly after the lock has ended.
+  // A global lock is temporary; permanent account status is preserved so staff
+  // access resumes automatically when the timer expires.
   delete db.adminGlobalAccessLock;
   return true;
 }
@@ -2070,7 +2124,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
         ...(forAdmin && isAdmin ? { assignedCustomerCount } : {}),
         role: member?.role === 'SALES_HEAD' ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE',
         canPlaceCustomOrder: member?.canPlaceCustomOrder ?? r.canPlaceCustomOrder ?? true,
-        canPlaceDirectFactoryOrder: member?.canPlaceDirectFactoryOrder ?? r.canPlaceDirectFactoryOrder ?? true,
+        canPlaceDirectFactoryOrder: member?.canPlaceDirectFactoryOrder ?? r.canPlaceDirectFactoryOrder ?? false,
+        canViewAccountingData: member?.canViewAccountingData ?? r.canViewAccountingData ?? false,
         createdAt: r.createdAt,
       });
     });
@@ -3498,22 +3553,21 @@ identifier, password } = req.body;
     const authUser = (req as any).user;
     if (!authUser) return res.status(401).json({ error: 'Unauthorized' });
 
-    const userId = String(authUser.userId || authUser.id || '').replace(/^member-/, '');
-    const member = db.members.find(m => m.id === userId || m.id === `member-${userId}` || m.memberId === authUser.identifier || m.mobile === authUser.mobile);
-    const rep = db.salesReps.find(r => r.id === userId || r.employeeId === authUser.identifier || r.mobile === authUser.mobile);
-
-    const isAdm = String(authUser.role || '').toUpperCase() === 'MAIN_ADMIN' || String(authUser.role || '').toUpperCase() === 'ADMIN';
+    const member = resolveMemberForAuthenticatedUser(db, authUser);
+    const rep = resolveSalesRepForAuthenticatedUser(db, authUser);
+    const isAdm = ['MAIN_ADMIN', 'ADMIN'].includes(String(authUser.role || '').toUpperCase());
     const canCustom = member?.canPlaceCustomOrder ?? rep?.canPlaceCustomOrder ?? isAdm;
-    const canDirect = member?.canPlaceDirectFactoryOrder ?? rep?.canPlaceDirectFactoryOrder ?? isAdm;
+    const canDirect = hasDirectFactoryOrderPermission(db, authUser);
 
     return res.json({
       success: true,
-      id: member?.id || rep?.id || userId,
+      id: member?.id || rep?.id || String(authUser.userId || authUser.id || ''),
       name: member?.name || rep?.name || authUser.name,
       role: member?.role || rep?.role || authUser.role,
       canPlaceCustomOrder: Boolean(canCustom),
       canPlaceDirectFactoryOrder: Boolean(canDirect),
       canViewOrderHistoryTimeline: hasOrderHistoryTimelinePermission(db, authUser),
+      canViewAccountingData: hasOrderAccountingDataPermission(db, authUser),
       canEditOrders: Boolean(member?.canEditOrders ?? rep?.canEditOrders ?? false)
     });
   });
@@ -3603,6 +3657,7 @@ identifier, password } = req.body;
             avatarUrl: linkedMember?.avatarUrl || rep.avatarUrl,
             status: linkedMember?.status || rep.status,
             canPlaceDirectFactoryOrder: linkedMember?.canPlaceDirectFactoryOrder ?? rep.canPlaceDirectFactoryOrder,
+            canViewAccountingData: linkedMember?.canViewAccountingData ?? rep.canViewAccountingData,
             canPlaceCustomOrder: linkedMember?.canPlaceCustomOrder ?? rep.canPlaceCustomOrder,
             canViewOrderHistoryTimeline: linkedMember?.canViewOrderHistoryTimeline ?? rep.canViewOrderHistoryTimeline,
             canEditOrders: linkedMember?.canEditOrders ?? rep.canEditOrders,
@@ -3674,6 +3729,7 @@ identifier, password } = req.body;
           avatarUrl: member.avatarUrl,
           status: member.status,
           canPlaceDirectFactoryOrder: member.canPlaceDirectFactoryOrder,
+          canViewAccountingData: member.canViewAccountingData,
           canPlaceCustomOrder: member.canPlaceCustomOrder,
           canViewOrderHistoryTimeline: member.canViewOrderHistoryTimeline,
           canEditOrders: member.canEditOrders,
@@ -3693,6 +3749,7 @@ identifier, password } = req.body;
           avatarUrl: member.avatarUrl || linkedRep.avatarUrl,
           status: member.status || linkedRep.status,
           canPlaceDirectFactoryOrder: member.canPlaceDirectFactoryOrder ?? linkedRep.canPlaceDirectFactoryOrder,
+          canViewAccountingData: member.canViewAccountingData ?? linkedRep.canViewAccountingData,
           canPlaceCustomOrder: member.canPlaceCustomOrder ?? linkedRep.canPlaceCustomOrder,
           canViewOrderHistoryTimeline: member.canViewOrderHistoryTimeline ?? linkedRep.canViewOrderHistoryTimeline,
           canEditOrders: member.canEditOrders ?? linkedRep.canEditOrders,
@@ -4798,20 +4855,12 @@ identifier, password } = req.body;
   });
 
   // Direct Factory Order (Create Order Directly Without Prior Inquiry by Authorized Sales Rep or Admin)
-  router.post('/crm/direct-factory-order', (req: Request, res: Response) => {
+  router.post('/crm/direct-factory-order', requireRoles('MAIN_ADMIN', 'ADMIN', 'SALES_REPRESENTATIVE', 'SALES_HEAD'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
-    const authHeader = req.headers.authorization;
-    const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.substring(7).trim() : '';
     const authSession = (req as any).user as any;
     const authRole = String(authSession?.role || '').toUpperCase();
-    if (['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(authRole)) {
-      const staffId = String(authSession?.userId || authSession?.id || '').replace(/^member-/, '');
-      const member = db.members.find(m => m.id === staffId || m.id === `member-${staffId}` || m.memberId === authSession?.memberId || m.mobile === authSession?.mobile);
-      const rep = db.salesReps.find(r => r.id === staffId || r.employeeId === authSession?.memberId || r.mobile === authSession?.mobile);
-      const canDirect = member?.canPlaceDirectFactoryOrder ?? rep?.canPlaceDirectFactoryOrder ?? true;
-      if (!canDirect) {
-        return res.status(403).json({ success: false, error: 'Unauthorized: Direct factory order placement permission is disabled for your account.' });
-      }
+    if (!hasDirectFactoryOrderPermission(db, authSession)) {
+      return res.status(403).json({ success: false, error: 'Unauthorized: Direct factory order placement permission is disabled for your account.' });
     }
 
     const clientSubmissionId = String(req.body?.clientSubmissionId || '').trim();
@@ -6555,9 +6604,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
       });
     }
 
-    const canViewFinancialDetails = hasOrderHistoryTimelinePermission(db, authUser);
     const orderWindowMode = String(req.query.window || '').toLowerCase();
     if (orderWindowMode === 'monthly-summary') {
+      const canViewAccountingData = hasOrderAccountingDataPermission(db, authUser);
       const monthlyCounts = new Map<string, { month: string; count: number; billedAmount: number; completedCount: number }>();
       for (const order of filtered as any[]) {
         const month = getYearMonth(order);
@@ -6575,10 +6624,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
         monthlyCounts.set(month, summary);
       }
       const months = [...monthlyCounts.values()].sort((left, right) => right.month.localeCompare(left.month));
-      return res.json({ months });
+      return res.json({ months: canViewAccountingData ? months : months.map(({ billedAmount, ...summary }) => summary) });
     }
     if (orderWindowMode === 'monthly-report') {
-      const canViewFinancialDetails = hasOrderHistoryTimelinePermission(db, authUser);
       const month = String(req.query.month || '').trim();
       if (!/^\d{4}-\d{2}$/.test(month)) return res.status(400).json({ error: 'A valid YYYY-MM month is required.' });
       const matchingOrders = (filtered as any[])
@@ -6602,9 +6650,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       const rawCursor = Number(req.query.cursor || 0);
       const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
       const page = matchingOrders.slice(offset, offset + pageSize);
-      const visible = canViewFinancialDetails ? page : page.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
-        includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
-      }));
+      const visible = page.map((order: any) => presentStaffOrder(db, authUser, order, authRole));
       const hasMore = offset + page.length < matchingOrders.length;
       return res.json({ records: visible, totalMatches: matchingOrders.length, hasMore, nextCursor: hasMore ? String(offset + page.length) : null });
     }
@@ -6839,11 +6885,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       }
       const visibleOrders = authRole === 'CUSTOMER'
         ? page.map((order: any) => sanitizeCustomerOrderNestedFinancials(order))
-        : (canViewFinancialDetails
-          ? page
-          : page.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
-              includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
-            })));
+        : page.map((order: any) => presentStaffOrder(db, authUser, order, authRole));
       return res.json({ orders: visibleOrders, totalMatches: windowOrders.length, statusCounts, factoryOrderCounts, dashboardStageCounts, hasMore, nextCursor });
     }
 
@@ -6871,11 +6913,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       });
       return res.json(sanitized);
     }
-    return res.json(canViewFinancialDetails
-      ? filtered
-      : filtered.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
-          includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
-        })));
+    return res.json(filtered.map((order: any) => presentStaffOrder(db, authUser, order, authRole)));
   });
 
   router.get('/orders/master-tracking', requireRoles('ACCOUNTING'), async (req: Request, res: Response) => {
@@ -7033,7 +7071,6 @@ const oldName = order.responsibleMemberName || 'unassigned';
         allOrders = allOrders.filter((ord: any) => ord.salesRepId === repFilter || ord.salesRepName === repFilter);
       }
 
-      const canViewFinancialDetails = hasOrderHistoryTimelinePermission(db, actor);
       if (isWindowRequest) {
         const now = Date.now();
         const cutoff = now - 48 * 60 * 60 * 1000;
@@ -7085,11 +7122,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
         const nextCursor = windowMode === 'older' && hasOlderHistory
           ? String(cursorIndex + pageSize)
           : windowMode === 'initial' && hasOlderHistory ? '0' : null;
-        const visible = canViewFinancialDetails
-          ? page
-          : page.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
-              includeInstructionHistory: ['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(actorRole)
-            }));
+        const visible = page.map((order: any) => presentStaffOrder(db, actor, order, actorRole));
         return res.json({
           totalMatches,
           statusCounts,
@@ -7105,11 +7138,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
         const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
         const page = allOrders.slice(offset, offset + pageSize);
         const hasMore = offset + pageSize < allOrders.length;
-        const visible = canViewFinancialDetails
-          ? page
-          : page.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
-              includeInstructionHistory: ['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(actorRole)
-            }));
+        const visible = page.map((order: any) => presentStaffOrder(db, actor, order, actorRole));
         return res.json({
           totalMatches: allOrders.length,
           orders: visible,
@@ -7119,11 +7148,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       }
       return res.json({
         totalMatches: allOrders.length,
-        orders: canViewFinancialDetails
-          ? allOrders
-          : allOrders.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
-              includeInstructionHistory: ['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(actorRole)
-            }))
+        orders: allOrders.map((order: any) => presentStaffOrder(db, actor, order, actorRole))
       });
     } catch (error: any) {
       console.error('[API Error] /orders/universal-search failed:', error);
@@ -7165,10 +7190,11 @@ const oldName = order.responsibleMemberName || 'unassigned';
         : safeOrder);
     }
 
-    const canViewFinancialDetails = hasOrderHistoryTimelinePermission(db, authUser);
-    if (!canViewFinancialDetails && authRole === 'SALES_HEAD' && !canAccessSalesRecord(db, authUser, order, ['salesRepId'])) return res.status(404).json({ error: 'Order not found.' });
+    const canViewFinancialDetails = hasOrderAccountingDataPermission(db, authUser);
+    const canViewOrderHistory = hasOrderHistoryTimelinePermission(db, authUser);
+    if (['SALES_HEAD', 'SALES_REPRESENTATIVE'].includes(authRole) && !canViewOrderHistory && !canAccessSalesRecord(db, authUser, order, ['salesRepId'])) return res.status(404).json({ error: 'Order not found.' });
 
-    if (!canViewFinancialDetails && authRole === 'SALES_REPRESENTATIVE') {
+    if (!canViewOrderHistory && authRole === 'SALES_REPRESENTATIVE') {
       const rep = db.salesReps.find((r: any) => r.id === authUser.userId || (authUser.identifier && (r.id === authUser.identifier || r.employeeId === authUser.identifier || r.mobile === authUser.identifier)));
       const repMobile = rep ? normalizeMobile(rep.mobile) : '';
       const repId = rep?.id || authUser.userId;
@@ -7181,9 +7207,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       }
     }
 
-    return res.json(canViewFinancialDetails
-      ? order
-      : sanitizeCustomerOrderNestedFinancials(order, { includeInstructionHistory: ['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole) }));
+    return res.json(presentStaffOrder(db, authUser, order, authRole));
   });
 
   // Update Order Status
@@ -11530,12 +11554,13 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const rep = db.salesReps.find(r => r.id === session.id || (session.mobile && normalizeMobileDigits(r.mobile) === normalizeMobileDigits(session.mobile)));
 
     const canCustom = member?.canPlaceCustomOrder ?? rep?.canPlaceCustomOrder ?? true;
-    const canDirect = member?.canPlaceDirectFactoryOrder ?? rep?.canPlaceDirectFactoryOrder ?? true;
+    const canDirect = hasDirectFactoryOrderPermission(db, session);
 
     return res.json({
       success: true,
       canPlaceCustomOrder: canCustom !== false,
-      canPlaceDirectFactoryOrder: canDirect !== false,
+      canPlaceDirectFactoryOrder: canDirect,
+      canViewAccountingData: hasOrderAccountingDataPermission(db, session),
       role: session.role,
       id: session.id,
       name: session.name
@@ -11636,7 +11661,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const { 
       memberId, name, role, mobile, email, department, password, photoUrl, avatarUrl, 
       monthlyTarget, monthlyVisitTarget, monthlyInquiryTarget, monthlyOrderTarget, monthlyAmountTarget,
-      canPlaceDirectFactoryOrder, canPlaceCustomOrder, canViewOrderHistoryTimeline, canEditOrders
+      canPlaceDirectFactoryOrder, canPlaceCustomOrder, canViewOrderHistoryTimeline, canViewAccountingData, canEditOrders
     } = req.body;
 
     if (String(role || '').toUpperCase() === 'PCB_JOB_WORK_PARTY') {
@@ -11713,6 +11738,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       canPlaceDirectFactoryOrder: Boolean(canPlaceDirectFactoryOrder),
       canPlaceCustomOrder: Boolean(canPlaceCustomOrder),
       canViewOrderHistoryTimeline: canViewOrderHistoryTimeline !== undefined ? Boolean(canViewOrderHistoryTimeline) : defaultHistoryAccess,
+      canViewAccountingData: Boolean(canViewAccountingData),
       canEditOrders: Boolean(canEditOrders),
       createdAt: nowIso,
       monthlyTarget: targetVal,
@@ -11753,6 +11779,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
           avatarUrl: newMember.avatarUrl,
           canPlaceDirectFactoryOrder: newMember.canPlaceDirectFactoryOrder,
           canPlaceCustomOrder: newMember.canPlaceCustomOrder,
+          canViewOrderHistoryTimeline: newMember.canViewOrderHistoryTimeline,
+          canViewAccountingData: newMember.canViewAccountingData,
           createdAt: nowIso
         };
         db.salesReps.push(newRep as any);
@@ -13144,7 +13172,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       memberId, name, role, mobile, email, department, 
       currentPassword, newPassword, password,
       monthlyTarget, monthlyVisitTarget, monthlyInquiryTarget, monthlyOrderTarget, monthlyAmountTarget,
-      canPlaceDirectFactoryOrder, canPlaceCustomOrder, canViewOrderHistoryTimeline, canEditOrders
+      canPlaceDirectFactoryOrder, canPlaceCustomOrder, canViewOrderHistoryTimeline, canViewAccountingData, canEditOrders
     } = req.body;
 
     const party = (((db as any).mountingPcbParties || []) as any[]).find(record => record.id === id || normalizeMobileDigits(record.memberId || record.phone) === normalizeMobileDigits(id));
@@ -13283,6 +13311,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (canPlaceDirectFactoryOrder !== undefined) member.canPlaceDirectFactoryOrder = Boolean(canPlaceDirectFactoryOrder);
     if (canPlaceCustomOrder !== undefined) member.canPlaceCustomOrder = Boolean(canPlaceCustomOrder);
     if (canViewOrderHistoryTimeline !== undefined) member.canViewOrderHistoryTimeline = Boolean(canViewOrderHistoryTimeline);
+    if (canViewAccountingData !== undefined) member.canViewAccountingData = Boolean(canViewAccountingData);
     if (canEditOrders !== undefined) member.canEditOrders = Boolean(canEditOrders);
     if (monthlyTarget !== undefined) {
       (member as any).monthlyTarget = Number(monthlyTarget) || 0;
@@ -13315,6 +13344,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       if (canPlaceDirectFactoryOrder !== undefined) rep.canPlaceDirectFactoryOrder = member.canPlaceDirectFactoryOrder;
       if (canPlaceCustomOrder !== undefined) rep.canPlaceCustomOrder = member.canPlaceCustomOrder;
       if (canViewOrderHistoryTimeline !== undefined) rep.canViewOrderHistoryTimeline = member.canViewOrderHistoryTimeline;
+      if (canViewAccountingData !== undefined) rep.canViewAccountingData = member.canViewAccountingData;
       if (canEditOrders !== undefined) rep.canEditOrders = member.canEditOrders;
       if (monthlyTarget !== undefined) rep.monthlyTarget = Number(monthlyTarget);
       if (monthlyVisitTarget !== undefined) rep.monthlyVisitTarget = Number(monthlyVisitTarget);

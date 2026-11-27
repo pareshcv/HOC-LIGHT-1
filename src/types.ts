@@ -718,6 +718,7 @@ export interface SalesRepresentative {
   canPlaceDirectFactoryOrder?: boolean;
   canPlaceCustomOrder?: boolean;
   canViewOrderHistoryTimeline?: boolean;
+  canViewAccountingData?: boolean;
   canEditOrders?: boolean;
   createdAt: string;
 }
@@ -1200,6 +1201,7 @@ export interface MemberUser {
   canPlaceDirectFactoryOrder?: boolean;
   canPlaceCustomOrder?: boolean;
   canViewOrderHistoryTimeline?: boolean;
+  canViewAccountingData?: boolean;
   canEditOrders?: boolean;
   createdAt: string;
   lastLogin?: string;

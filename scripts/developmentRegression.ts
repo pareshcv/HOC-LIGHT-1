@@ -381,22 +381,31 @@ export const developmentTests = [
       assert.equal((await request('a', '/orders/dev-order-b')).status, 404, 'Sales Rep without history permission cannot open another rep’s order detail.');
       db.members.find((member: any) => member.id === 'member-dev-a').canViewOrderHistoryTimeline = true;
       const grantedSearch: any = await (await request('a', '/orders/universal-search')).json();
-      assert(JSON.stringify(grantedSearch).includes('quotedPrice')); assert(JSON.stringify(grantedSearch).includes('invoiceAmount'));
+      assert(!JSON.stringify(grantedSearch).includes('quotedPrice')); assert(!JSON.stringify(grantedSearch).includes('invoiceAmount'));
       const grantedDetail: any = await (await request('a', '/orders/dev-order-b')).json();
-      assert.equal(grantedDetail.invoiceAmount, 123);
+      assert.equal(grantedDetail.invoiceAmount, undefined, 'Timeline access must not grant accounting data.');
+      db.members.find((member: any) => member.id === 'member-dev-a').canViewAccountingData = true;
+      const accountingGrantedSearch: any = await (await request('a', '/orders/universal-search')).json();
+      assert(!JSON.stringify(accountingGrantedSearch).includes('quotedPrice')); assert(JSON.stringify(accountingGrantedSearch).includes('invoiceAmount'));
+      const accountingGrantedDetail: any = await (await request('a', '/orders/dev-order-b')).json();
+      assert.equal(accountingGrantedDetail.invoiceAmount, 123);
+      db.members.find((member: any) => member.id === 'member-dev-a').canViewAccountingData = false;
       db.members.find((member: any) => member.id === 'member-dev-a').canViewOrderHistoryTimeline = false;
       const ownDetail: any = await (await request('a', '/orders/dev-order-a')).json();
       assert(!JSON.stringify(ownDetail).includes('quotedPrice'));
 
       db.members.find((member: any) => member.id === 'dev-head').canViewOrderHistoryTimeline = true;
       const grantedHead: any = await (await request('head', '/orders/universal-search')).json();
-      assert(JSON.stringify(grantedHead).includes('invoiceAmount'));
+      assert(!JSON.stringify(grantedHead).includes('invoiceAmount'));
       db.members.find((member: any) => member.id === 'dev-accounting').canViewOrderHistoryTimeline = true;
       const grantedAccounting: any = await (await request('accounting', '/orders/universal-search')).json();
-      assert(JSON.stringify(grantedAccounting).includes('invoiceAmount'));
+      assert(!JSON.stringify(grantedAccounting).includes('invoiceAmount'));
+      db.members.find((member: any) => member.id === 'dev-accounting').canViewAccountingData = true;
+      const explicitlyGrantedAccounting: any = await (await request('accounting', '/orders/universal-search')).json();
+      assert(!JSON.stringify(explicitlyGrantedAccounting).includes('quotedPrice')); assert(JSON.stringify(explicitlyGrantedAccounting).includes('invoiceAmount'));
       db.members.find((member: any) => member.id === 'dev-factory').canViewOrderHistoryTimeline = true;
       const grantedFactory: any = await (await request('factory', '/orders/universal-search')).json();
-      assert(JSON.stringify(grantedFactory).includes('invoiceAmount'));
+      assert(!JSON.stringify(grantedFactory).includes('invoiceAmount'));
       for (const [url, method, body] of [ ['/crm/opportunities/opp-b', 'PUT', { stage: 'Closed' }], ['/crm/prospects/prospect-b/convert', 'POST', {}], ['/crm/followups/follow-b/status', 'PUT', { status: 'Completed' }] ] as any) assert.equal((await request('a', url, method, body)).status, 403);
       assert.equal(db.crmOpportunities[0].stage, 'New');
       const before = saves;
@@ -465,7 +474,7 @@ export const developmentTests = [
       assert.equal(getApprovedPiLinePrice(getApprovedPi(db.orders[0]), db.orders[0].items[0]).unitPrice, 90);
       assert.equal(getApprovedPiLinePrice(getApprovedPi(db.orders[0]), { ...db.orders[0].items[0], modelNumber: 'CHANGED' }), undefined);
       assert.equal(db.stockJvRecords[0].approvedPiReference.id, 'pi-v1');
-      for (const path of ['/orders', '/orders/dev-order-a']) { const response = await request('factory', path); assert.equal(response.status, 200); const body = JSON.stringify(await response.json()); assert(body.includes('linePrices')); assert(body.includes('quotedPrice')); }
+      for (const path of ['/orders', '/orders/dev-order-a']) { const response = await request('factory', path); assert.equal(response.status, 200); const body = JSON.stringify(await response.json()); assert(!body.includes('linePrices'), 'factory timeline access must not expose PI line pricing'); assert(!body.includes('quotedPrice'), 'factory timeline access must not expose quoted prices'); }
       assert.equal((await request('accounting', '/orders/dev-order-a/billing', 'POST', { invoiceNumber: 'DEV-INV', invoiceAmount: 198 })).status, 200);
       assert.equal(db.orders[0].billingHistory[0].approvedPiReference.id, draft.revision.id);
       const documentOnly = await request('accounting', '/orders/dev-order-a/pi', 'POST', { piFileUrl: '/scanned-pi.jpg', changeReason: 'Document upload' });
@@ -517,6 +526,16 @@ export const developmentTests = [
       }
       const names: any = await (await request('admin', '/admin/active-sessions')).json(); assert(JSON.stringify(names).includes('Dealer A'));
       const orderCountBeforeIdempotencyCheck = db.orders.length;
+      const repMember = db.members.find((member: any) => member.id === 'member-dev-a');
+      repMember.canPlaceDirectFactoryOrder = false;
+      const forbiddenDirectOrderResponse = await request('a', '/crm/direct-factory-order', 'POST', {
+        clientSubmissionId: 'regression-direct-order-forbidden',
+        customerName: 'Forbidden Direct Order',
+        items: [{ productName: 'Test model', quantity: 1 }]
+      });
+      assert.equal(forbiddenDirectOrderResponse.status, 403, 'a sales rep without explicit direct factory order access is rejected');
+      assert.equal(db.orders.length, orderCountBeforeIdempotencyCheck, 'forbidden direct factory order must not be created');
+      repMember.canPlaceDirectFactoryOrder = true;
       const directFactoryPayload = {
         clientSubmissionId: 'regression-direct-order-submit-001',
         customerName: 'Idempotency Test Customer',
