@@ -388,6 +388,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [editBillingSubmitting, setEditBillingSubmitting] = useState(false);
   const [editBillingErrorMessage, setEditBillingErrorMessage] = useState('');
   const [editBillingSuccessMessage, setEditBillingSuccessMessage] = useState('');
+  const [editBillingMismatchPrompt, setEditBillingMismatchPrompt] = useState<{ expectedPiAmount: number; finalInvoiceAmount: number; difference: number } | null>(null);
+  const [forceEditBillingSave, setForceEditBillingSave] = useState(false);
 
   // General Order Inspect Modal
   const [inspectingOrder, setInspectingOrder] = useState<OrderRecord | null>(null);
@@ -751,8 +753,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
   const billingPendingOrders = allOrdersForQueues.filter(o => !isOrderCancelled(o) && isAccountingBillingPendingOrder(o));
 
-  const completedBillingOrders = allOrdersForQueues.filter(o => 
-    o.billingStatus === 'BILLING_COMPLETED' || Boolean(o.invoiceNumber)
+  const completedBillingOrders = allOrdersForQueues.filter(o =>
+    !(o as any).billingReviewRequired && (o.billingStatus === 'BILLING_COMPLETED' || Boolean(o.invoiceNumber))
   );
 
   const ordersWithRevisions = allOrdersForQueues.filter(o => !isOrderCancelled(o) && o.piRequired && (Boolean(o.piFileUrl) || (Array.isArray(o.piRevisions) && o.piRevisions.length > 0)));
@@ -1225,11 +1227,17 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     setEditBillingNotes(order.billingNotes || '');
     setEditBillingErrorMessage('');
     setEditBillingSuccessMessage('');
+    setEditBillingMismatchPrompt(null);
+    setForceEditBillingSave(false);
   };
 
-  // Action: Save Updated Billing Details
+  // Save edited billing details only after the approved PI amount has been reconciled.
   const handleSaveEditBilling = async (e: React.FormEvent) => {
     e.preventDefault();
+    await executeEditBillingSave(false);
+  };
+
+  const executeEditBillingSave = async (forceToSave: boolean) => {
     if (!editingBillingOrder) return;
     setEditBillingErrorMessage('');
     setEditBillingSuccessMessage('');
@@ -1245,6 +1253,21 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       return;
     }
 
+    const approvedBreakdown = getApprovedPiPaymentBreakdown(editingBillingOrder);
+    if (approvedBreakdown && Number.isFinite(Number(approvedBreakdown.billingComparableTotal))) {
+      const comparison = compareFinalInvoiceToPi(Number(approvedBreakdown.billingComparableTotal), numAmt);
+      if (!comparison.matched && !forceToSave) {
+        setForceEditBillingSave(false);
+        setEditBillingMismatchPrompt({
+          expectedPiAmount: comparison.expected,
+          finalInvoiceAmount: comparison.actual,
+          difference: comparison.difference
+        });
+        setEditBillingErrorMessage('PI Amount and Billing Amount do not match.');
+        return;
+      }
+    }
+
     setEditBillingSubmitting(true);
     try {
       const res = await fetch(`/api/orders/${editingBillingOrder.id}/billing`, {
@@ -1253,6 +1276,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         body: JSON.stringify({
           invoiceNumber: editInvoiceNumber.trim(),
           invoiceAmount: numAmt,
+          forceToSave,
           invoicePdfUrl: editInvoicePdfUrl.trim() || undefined,
           invoiceDate: editInvoiceDate || undefined,
           billingNotes: editBillingNotes.trim() || undefined,
@@ -1262,28 +1286,41 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        setEditBillingErrorMessage(data.error || 'Failed to update billing details.');
-      } else {
-        setEditBillingSuccessMessage(`Tax Invoice #${editInvoiceNumber} updated successfully!`);
-        // Optimistically update orders list
-        setOrders(prev => prev.map(o => (o.id === editingBillingOrder.id || o.masterOrderId === editingBillingOrder.id) ? {
-          ...o,
-          invoiceNumber: editInvoiceNumber.trim(),
-          invoiceAmount: numAmt,
-          finalInvoiceAmount: numAmt,
-          billedAmount: numAmt,
-          totalAmount: numAmt,
-          invoicePdfUrl: editInvoicePdfUrl.trim() || undefined,
-          invoiceDate: editInvoiceDate || undefined,
-          billingNotes: editBillingNotes.trim() || undefined
-        } : o));
-
-        setTimeout(() => {
-          setEditingBillingOrder(null);
-          setEditBillingSuccessMessage('');
-          loadData();
-        }, 1200);
+        if (res.status === 409 && data.requiresForceSave && data.billingReconciliation) {
+          setForceEditBillingSave(false);
+          setEditBillingMismatchPrompt(data.billingReconciliation);
+          setEditBillingErrorMessage(data.error || 'PI Amount and Billing Amount do not match.');
+        } else {
+          setEditBillingErrorMessage(data.error || 'Failed to update billing details.');
+        }
+        return;
       }
+
+      setEditBillingMismatchPrompt(null);
+      setForceEditBillingSave(false);
+      setEditBillingSuccessMessage(data.billingReconciliation && !data.billingReconciliation.matched
+        ? `Tax Invoice #${editInvoiceNumber} force-saved after confirmation. PI mismatch: expected ₹${Number(data.billingReconciliation.expectedPiAmount).toFixed(2)}, bill ₹${Number(data.billingReconciliation.finalInvoiceAmount).toFixed(2)}.`
+        : `Tax Invoice #${editInvoiceNumber} updated successfully!`);
+      setOrders(prev => prev.map(o => (o.id === editingBillingOrder.id || o.masterOrderId === editingBillingOrder.id) ? {
+        ...o,
+        invoiceNumber: editInvoiceNumber.trim(),
+        invoiceAmount: numAmt,
+        finalInvoiceAmount: numAmt,
+        billedAmount: numAmt,
+        totalAmount: numAmt,
+        invoicePdfUrl: editInvoicePdfUrl.trim() || undefined,
+        invoiceDate: editInvoiceDate || undefined,
+        billingNotes: editBillingNotes.trim() || undefined,
+        billingStatus: data.billingStatus || 'BILLING_COMPLETED',
+        billingReviewRequired: false,
+        billingReconciliation: data.billingReconciliation || o.billingReconciliation
+      } : o));
+
+      setTimeout(() => {
+        setEditingBillingOrder(null);
+        setEditBillingSuccessMessage('');
+        loadData();
+      }, 1200);
     } catch {
       setEditBillingErrorMessage('Network error updating billing details.');
     } finally {
@@ -1600,7 +1637,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                               </div>
                             )}
                             {(order as any).accountingReviewNotice && (
-                              <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950">
+                              <div role="status" className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-950">
                                 <strong>Order revision requires review:</strong> {(order as any).accountingReviewNotice}
                               </div>
                             )}
@@ -1726,6 +1763,13 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                               <span>Store Keeper: <strong>{getRecordedStorekeeperName(order as any)}</strong></span>
                               <span>Target Quantity for Stock Ledger: <strong className="font-mono font-black">{issuedQty} units</strong></span>
                             </div>
+                            {(order as any).stockJournalReviewRequired && (
+                              <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-950">
+                                <strong>Order changed — review this voucher before posting again.</strong>
+                                <span className="mt-1 block">Voucher #{(order as any).stockJournalReviewVoucherNumber || order.lastJvNumber || 'N/A'} · Date: {(order as any).stockJournalReviewVoucherDate || 'Not recorded'} · Changed by: {(order as any).stockJournalReviewRequiredBy || 'Unknown'}.</span>
+                                <span className="mt-1 block">Review the voucher against the updated order. {(order as any).stockJournalReviewReason || ''}</span>
+                              </div>
+                            )}
                             {order.productionRequisitionNotes && (
                               <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
                                 <strong className="inline text-[10px] uppercase tracking-wide">{order.productionRequisitionNoteBy || getInstructionAuthor(order, order.productionRequisitionNotes, 'PRODUCTION_STOCK_CHECK') || 'Legacy record'} (Stock): </strong>
@@ -1845,7 +1889,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                               )}
                             </div>
                             {(order as any).accountingReviewNotice && (
-                              <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950">
+                              <div role="status" className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-950">
                                 <strong>Order revision requires review:</strong> {(order as any).accountingReviewNotice}
                               </div>
                             )}
@@ -3736,7 +3780,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                       min="1"
                       step="any"
                       value={editInvoiceAmount}
-                      onChange={(e) => setEditInvoiceAmount(e.target.value)}
+                      onChange={(e) => { setEditInvoiceAmount(e.target.value); setEditBillingMismatchPrompt(null); setForceEditBillingSave(false); }}
                       placeholder="e.g. 125000"
                       className="w-full pl-7 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500 font-mono font-bold text-slate-900 text-sm"
                     />
@@ -3830,6 +3874,25 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-2 text-xs text-rose-700">
                     <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
                     <span>{editBillingErrorMessage}</span>
+                  </div>
+                )}
+                {editBillingMismatchPrompt && (
+                  <div role="alertdialog" aria-label="PI and billing amount mismatch" className="rounded-xl border-2 border-rose-400 bg-rose-50 p-3 text-xs text-rose-950">
+                    <div className="flex items-start gap-2">
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                      <div className="min-w-0 flex-1">
+                        <strong className="block text-sm">PI Amount and Billing Amount do not match.</strong>
+                        <span className="mt-1 block">Approved PI: ₹{editBillingMismatchPrompt.expectedPiAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · Bill: ₹{editBillingMismatchPrompt.finalInvoiceAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · Difference: ₹{Math.abs(editBillingMismatchPrompt.difference).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        <label className="mt-2 inline-flex cursor-pointer items-center gap-2 font-bold">
+                          <input type="checkbox" checked={forceEditBillingSave} onChange={(e) => setForceEditBillingSave(e.target.checked)} className="h-4 w-4 rounded text-rose-600" />
+                          <span>Force to Save</span>
+                        </label>
+                        <div className="mt-2 flex justify-end gap-2">
+                          <button type="button" onClick={() => { setEditBillingMismatchPrompt(null); setForceEditBillingSave(false); }} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-bold text-slate-700 cursor-pointer">Cancel</button>
+                          <button type="button" disabled={!forceEditBillingSave || editBillingSubmitting} onClick={() => void executeEditBillingSave(true)} className="rounded-lg bg-rose-700 px-3 py-1.5 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer">Force to Save</button>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 )}
 
