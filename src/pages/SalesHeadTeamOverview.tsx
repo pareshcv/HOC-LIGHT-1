@@ -8,6 +8,7 @@ import { OrderEditItemsEditor } from '../components/dashboard/OrderEditItemsEdit
 import { GenerateHerePIFlow, type GenerateHerePiTarget } from '../components/dashboard/GenerateHerePIFlow';
 import { isOrderCancelled, normalizeShortUnit } from '../utils/universalOrderItemUtils';
 import { formatShortInquiryId } from '../utils/pipelineDateUtils';
+import { getDefaultItemTaxPercentage, parseItemTaxPercentage } from '../utils/orderItemTax';
 
 type SalesRepRow = {
   id: string; name: string; employeeId?: string; mobile?: string; email?: string; city?: string;
@@ -110,7 +111,8 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
     setEditCustomerId(matchedCustomer?.id || '__current__');
     const orderItems = JSON.parse(JSON.stringify(order.items || [])).map((item: any) => ({
       ...item,
-      unit: normalizeShortUnit(item.unit)
+      unit: normalizeShortUnit(item.unit),
+      taxPercentage: parseItemTaxPercentage(item.taxPercentage ?? item.gstRate ?? item.taxPercent) ?? getDefaultItemTaxPercentage(item.productName || item.modelNumber || item.description || item.itemName)
     }));
     setShowPriceFields(orderItems.some((item: any) => item.quotedPrice !== undefined && item.quotedPrice !== null && item.quotedPrice !== ''));
     setEditItems(orderItems);
