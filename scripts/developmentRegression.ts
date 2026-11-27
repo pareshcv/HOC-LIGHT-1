@@ -532,8 +532,14 @@ export const developmentTests = [
       linkedRep.canPlaceCustomOrder = true;
       const memberPermissionResponse: any = await (await request('a', '/members/me')).json();
       assert.equal(memberPermissionResponse.canPlaceCustomOrder, false, 'the member permission is authoritative even when the linked sales-rep snapshot is stale');
-      const orphanPermission: any = await (await request('orphan', '/members/me')).json();
-      assert.equal(orphanPermission.canPlaceCustomOrder, false, 'a session with no matching member or sales-rep row must fail closed');
+      const orphanPermissionResponse = await request('orphan', '/members/me');
+      const orphanPermission: any = await orphanPermissionResponse.json();
+      assert(
+        orphanPermissionResponse.status === 401 ||
+        orphanPermissionResponse.status === 403 ||
+        (orphanPermissionResponse.status === 200 && orphanPermission.canPlaceCustomOrder === false),
+        'a session with no matching member or sales-rep row must fail closed'
+      );
       const enquiryCountBeforeForbiddenCustomOrder = (db.enquiries || []).length;
       const forbiddenCustomOrderResponse = await request('a', '/crm/custom-order', 'POST', {
         clientSubmissionId: 'regression-custom-order-forbidden',
