@@ -945,6 +945,7 @@ export const CrmManagementTab: React.FC = () => {
   const [reportSequence, setReportSequence] = useState('all');
   const [reportLoading, setReportLoading] = useState(false);
   const [reportError, setReportError] = useState('');
+  const [monthlyRepAnalytics, setMonthlyRepAnalytics] = useState<{ month: string; targets: any[] } | null>(null);
   const openSalesReport = async (rep: SalesRepresentative, month = reportMonth) => {
     setReportRep(rep); setReportMonth(month); setReportPayload(null); setReportTargets(null); setReportError(''); setReportLoading(true);
     try {
@@ -1039,16 +1040,26 @@ export const CrmManagementTab: React.FC = () => {
         return null;
       };
 
-      const [statsRes, repsRes, custRes, inqRes, ordRes, auditRes, membersRes] = await Promise.all([
+      const monthlyAnalyticsRequest = currentView.subTab === 'reps'
+        ? fetch(`/api/crm/analytics?month=${encodeURIComponent(currentReportMonth())}&repId=all`).catch(() => null)
+        : Promise.resolve(null);
+      const [statsRes, repsRes, custRes, inqRes, ordRes, auditRes, membersRes, monthlyAnalyticsRes] = await Promise.all([
         fetch('/api/crm/stats').catch(() => null),
         fetch('/api/sales-reps?all=true&forAdmin=true').catch(() => null),
         fetch(`/api/customers?limit=50${currentView.customerSearch.trim() ? `&q=${encodeURIComponent(currentView.customerSearch.trim())}` : ''}`).catch(() => null),
         fetch(`/api/crm/enquiries?limit=50${currentView.inquirySearch.trim() ? `&q=${encodeURIComponent(currentView.inquirySearch.trim())}` : ''}`).catch(() => null),
         fetch(`/api/orders?window=initial&factoryBucket=${currentView.factoryOrderTab}&q=${encodeURIComponent(currentView.orderSearchQuery.trim())}`).catch(() => null),
         fetch('/api/crm/audit-logs?limit=50').catch(() => null),
-        fetch('/api/members').catch(() => null)
+        fetch('/api/members').catch(() => null),
+        monthlyAnalyticsRequest
       ]);
 
+      if (monthlyAnalyticsRes) {
+        const data = await safeJson(monthlyAnalyticsRes);
+        if (data?.month === currentReportMonth() && Array.isArray(data.targets)) {
+          setMonthlyRepAnalytics({ month: data.month, targets: data.targets });
+        }
+      }
       if (statsRes) {
         const data = await safeJson(statsRes);
         if (data) setStats(data);
@@ -1662,27 +1673,14 @@ export const CrmManagementTab: React.FC = () => {
                     : countCustomersAssignedToRep(customers, rep);
                   const repInqs = inquiries.filter(i => i.salesRepId === rep.id);
                   const converted = repInqs.filter(i => i.status === 'converted').length;
-                  const repOrdersList = orders.filter(o => o.salesRepId === rep.id || (o as any).assignedSalesRepId === rep.id || (rep.mobile && o.customerMobile === rep.mobile));
-                  
-                  const repBilledRevenue = repOrdersList.reduce((sum, ord) => {
-                    let amt = 0;
-                    if (ord.invoiceAmount && typeof ord.invoiceAmount === 'number' && ord.invoiceAmount > 0) {
-                      amt = ord.invoiceAmount;
-                    } else if ((ord as any).finalInvoiceAmount && typeof (ord as any).finalInvoiceAmount === 'number' && (ord as any).finalInvoiceAmount > 0) {
-                      amt = (ord as any).finalInvoiceAmount;
-                    } else if ((ord as any).billedAmount && typeof (ord as any).billedAmount === 'number' && (ord as any).billedAmount > 0) {
-                      amt = (ord as any).billedAmount;
-                    } else if (Array.isArray(ord.deliveryParts) && ord.deliveryParts.length > 0) {
-                      const partsTotal = ord.deliveryParts.reduce((pSum: number, part: any) => pSum + (Number(part.invoiceAmount) || 0), 0);
-                      if (partsTotal > 0) amt = partsTotal;
-                    }
-                    // Unbilled orders contribute strictly 0 to revenue
-                    return sum + amt;
-                  }, 0);
-
-                  const inquiryTgt = Number(rep.monthlyInquiryTarget ?? 50);
-                  const orderTgt = Number(rep.monthlyOrderTarget ?? 20);
-                  const amountTgt = Number(rep.monthlyAmountTarget ?? 500000);
+                  const repMonth = monthlyRepAnalytics?.month === currentReportMonth()
+                    ? monthlyRepAnalytics.targets.find((item: any) => String(item.id) === String(rep.id))
+                    : null;
+                  const monthTargets = repMonth?.targets || {};
+                  const monthAchieved = repMonth?.achieved || {};
+                  const inquiryTgt = Number(monthTargets.inquiries ?? rep.monthlyInquiryTarget ?? 50);
+                  const orderTgt = Number(monthTargets.orders ?? rep.monthlyOrderTarget ?? 20);
+                  const amountTgt = Number(monthTargets.revenue ?? rep.monthlyAmountTarget ?? 500000);
 
                   return (
                     <tr key={rep.id} className="hover:bg-slate-50/60 transition-colors">
@@ -1735,19 +1733,19 @@ export const CrmManagementTab: React.FC = () => {
                       </td>
                       <td className="p-3.5 whitespace-nowrap">
                         <div className="font-semibold text-slate-800">
-                          🔍 {repInqs.length} / <span className="text-slate-500">{inquiryTgt}</span>
+                          🔍 {repMonth ? Number(monthAchieved.inquiries ?? 0).toLocaleString('en-IN') : '—'} / <span className="text-slate-500">{inquiryTgt}</span>
                         </div>
                         <div className="text-[10px] text-slate-400">Inquiry Target</div>
                       </td>
                       <td className="p-3.5 whitespace-nowrap">
                         <div className="font-semibold text-slate-800">
-                          📦 {repOrdersList.length} / <span className="text-slate-500">{orderTgt}</span>
+                          📦 {repMonth ? Number(monthAchieved.orders ?? 0).toLocaleString('en-IN') : '—'} / <span className="text-slate-500">{orderTgt}</span>
                         </div>
                         <div className="text-[10px] text-slate-400">Order Target</div>
                       </td>
                       <td className="p-3.5 whitespace-nowrap">
                         <div className="font-bold text-indigo-700 font-mono">
-                          ₹{repBilledRevenue.toLocaleString()}
+                          ₹{repMonth ? Number(monthAchieved.revenue ?? 0).toLocaleString('en-IN') : '—'}
                         </div>
                         <div className="text-[10px] text-slate-500 font-mono">
                           Tgt: ₹{amountTgt.toLocaleString()}
