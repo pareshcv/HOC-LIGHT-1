@@ -70,7 +70,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isBillingExpanded, setIsBillingExpanded] = useState(false);
-  const [isPiExpanded, setIsPiExpanded] = useState(false);
+  const [isPiHistoryModalOpen, setIsPiHistoryModalOpen] = useState(false);
+  const [isOlderPiExpanded, setIsOlderPiExpanded] = useState(false);
   const [isInstructionsExpanded, setIsInstructionsExpanded] = useState(false);
 
   // Hold / Resume Modal
@@ -1121,87 +1122,100 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             )}
               {/* Proforma Invoice revisions are grouped with billing. */}
               <div data-theme-surface-level="3" className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-bold text-blue-700 flex items-center gap-1.5">
                     <FileText className="w-3.5 h-3.5" />
                     Proforma Invoices (PI)
                   </span>
-                  <span className="text-[10px] font-mono bg-slate-200 px-1.5 py-0.5 rounded text-slate-700">
-                    {order.piRevisions?.length || 0} Revisions
-                  </span>
+                  <div className="flex items-center gap-2">
+                    {order.piRevisions?.some((revision) => !revision.isCurrentApproved && !revision.verified) && (
+                      <span className="rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                        Revision for approval
+                      </span>
+                    )}
+                    <span className="text-[10px] font-mono bg-slate-200 px-1.5 py-0.5 rounded text-slate-700">
+                      {order.piRevisions?.length || 0} Revisions
+                    </span>
+                  </div>
                 </div>
 
                 {order.piRevisions && order.piRevisions.length > 0 ? (
-                  <div className="space-y-2">
-                    {order.piRevisions.filter((rev) => rev.isCurrentApproved).map((rev) => (
-                      <div key={rev.id} data-theme-surface-level="4" className="bg-white p-2 rounded-lg border border-slate-200 text-xs space-y-1">
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-slate-900">Rev #{rev.revisionNumber}</span>
-                          {rev.isCurrentApproved ? (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] bg-emerald-100 text-emerald-800 font-bold border border-emerald-200">
-                              Approved ✓
-                            </span>
-                          ) : rev.verified ? (
-                            <span className="text-[10px] text-slate-500">Verified</span>
-                          ) : (
-                            <span className="text-[10px] text-amber-700">Pending</span>
-                          )}
+                  (() => {
+                    const approvedRevision = order.piRevisions.find((revision) => revision.isCurrentApproved);
+                    const approvedFileUrl = approvedRevision?.piFileUrl || order.currentApprovedPi?.piFileUrl;
+                    const payment = approvedRevision?.paymentBreakdown || order.currentApprovedPi?.paymentBreakdown || (order.piRevisions?.length ? null : order.piPaymentBreakdown);
+                    const mode = String(payment?.paymentMode || '').toLowerCase();
+                    const bankPercent = Number(payment?.bankPercent ?? (mode === 'bank' ? 100 : mode === 'cash' ? 0 : 50));
+                    const cashPercent = Number(payment?.cashPercent ?? (mode === 'cash' ? 100 : mode === 'bank' ? 0 : 100 - bankPercent));
+                    const paymentLabel = mode === 'split'
+                      ? `Cash / Bank Split · Cash ${cashPercent}% / Bank ${bankPercent}%`
+                      : mode ? `${mode.charAt(0).toUpperCase() + mode.slice(1)} · ${mode === 'cash' ? 100 : 0}%` : 'Not recorded';
+                    const money = (value: unknown) => `₹${(Number(value) || 0).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+                    const olderRevisions = order.piRevisions.filter((revision) => !revision.isCurrentApproved);
+                    return (
+                      <>
+                        <div data-theme-surface-level="4" className="rounded-lg border border-slate-200 bg-white p-2.5 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-slate-900">Rev #{approvedRevision?.revisionNumber ?? order.currentApprovedPi?.revisionNumber ?? '—'}</span>
+                            <span className="px-1.5 py-0.5 rounded text-[10px] bg-emerald-100 text-emerald-800 font-bold border border-emerald-200">Approved ✓</span>
+                          </div>
+                          <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-2 text-[11px] font-bold leading-tight text-slate-900 sm:grid-cols-4">
+                            <span className="col-span-2 sm:col-span-4">Payment mode: {paymentLabel}</span>
+                            <span>Cash: {cashPercent}% · {money(payment?.cashAmount)}</span>
+                            <span>Bank: {bankPercent}% · {money(payment?.bankAmount)}</span>
+                            <span className="sm:col-span-2">Total: {money(payment?.totalAmount)}</span>
+                          </div>
+                          <div className="mt-2 grid grid-cols-2 gap-2">
+                            {olderRevisions.length > 0 ? (
+                              <button
+                                type="button"
+                                aria-expanded={isOlderPiExpanded}
+                                onClick={() => setIsOlderPiExpanded((value) => !value)}
+                                className="inline-flex min-h-9 items-center justify-center rounded-md border border-slate-300 bg-slate-100 px-2 py-1.5 text-[11px] font-bold text-slate-800 hover:bg-slate-200"
+                              >
+                                {isOlderPiExpanded ? 'Hide' : 'Old PI Versions'} ({olderRevisions.length})
+                              </button>
+                            ) : <span />}
+                            {approvedFileUrl ? (
+                              <button
+                                type="button"
+                                onClick={() => openDocumentViewer({
+                                  url: approvedFileUrl,
+                                  title: `Approved Proforma Invoice Rev #${approvedRevision?.revisionNumber ?? order.currentApprovedPi?.revisionNumber}`,
+                                  orderId: order.id,
+                                  customerName: order.customerShopName || order.customerName,
+                                  documentType: 'PI'
+                                })}
+                                className="inline-flex min-h-9 items-center justify-center gap-1 rounded-md bg-emerald-700 px-2 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-600"
+                              >
+                                <FileText className="w-3 h-3" />
+                                <span>View Approved PI</span>
+                                <ExternalLink className="w-2.5 h-2.5" />
+                              </button>
+                            ) : <span className="col-span-2 text-[10px] italic text-slate-500">Approved PI document is not available.</span>}
+                          </div>
                         </div>
-                        {(() => {
-                          const payment = rev.paymentBreakdown || order.currentApprovedPi?.paymentBreakdown || (order.piRevisions?.length ? null : order.piPaymentBreakdown);
-                          if (!payment) return null;
-                          const mode = String(payment.paymentMode || '').toLowerCase();
-                          const label = mode === 'split'
-                            ? `Split · Bank ${Number(payment.bankPercent ?? 50)}% / Cash ${100 - Number(payment.bankPercent ?? 50)}%`
-                            : mode ? mode.charAt(0).toUpperCase() + mode.slice(1) : 'Not recorded';
-                          const money = (value: unknown) => `₹${(Number(value) || 0).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
-                          return (
-                            <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-bold leading-tight text-slate-900 sm:grid-cols-4">
-                              <span className="col-span-2 sm:col-span-4">Payment: {label}</span>
-                              <span>Cash: {money(payment.cashAmount)}</span>
-                              <span>Bank: {money(payment.bankAmount)}</span>
-                              <span>Total: {money(payment.totalAmount)}</span>
-                              <span>Billing check: {money(payment.billingComparableTotal)}</span>
-                            </div>
-                          );
-                        })()}
-                        <button
-                          type="button"
-                          onClick={() => openDocumentViewer({
-                            url: rev.piFileUrl,
-                            title: `Proforma Invoice Rev #${rev.revisionNumber}`,
-                            orderId: order.id,
-                            customerName: order.customerShopName || order.customerName,
-                            documentType: 'PI'
-                          })}
-                          className="mt-1 inline-flex items-center gap-1 rounded-md bg-emerald-700 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-600 cursor-pointer"
-                        >
-                          <FileText className="w-3 h-3" />
-                          <span>View Approved PI</span>
-                          <ExternalLink className="w-2.5 h-2.5" />
-                        </button>
-                      </div>
-                    ))}
-                    {order.piRevisions.some((rev) => !rev.isCurrentApproved) && (
-                      <details className="rounded-lg border border-slate-200 bg-white px-2 py-1.5">
-                        <summary className="cursor-pointer text-[11px] font-bold text-slate-700">
-                          Older PI versions ({order.piRevisions.filter((rev) => !rev.isCurrentApproved).length})
-                        </summary>
-                        <div className="mt-2 space-y-1.5">
-                          {order.piRevisions.filter((rev) => !rev.isCurrentApproved).map((rev) => (
-                            <div key={rev.id} className="flex items-center justify-between gap-2 border-t border-slate-100 pt-1.5 text-[11px]">
-                              <span className="font-semibold text-slate-700">Rev #{rev.revisionNumber} · {rev.verified ? 'Verified' : 'Pending'}</span>
-                              {rev.piFileUrl && <button type="button" onClick={() => openDocumentViewer({url: rev.piFileUrl, title: `Proforma Invoice Rev #${rev.revisionNumber}`, orderId: order.id, customerName: order.customerShopName || order.customerName, documentType: 'PI'})} className="font-semibold text-blue-700 hover:underline">View</button>}
-                            </div>
-                          ))}
-                        </div>
-                      </details>
-                    )}
-                  </div>
+                        {isOlderPiExpanded && olderRevisions.length > 0 && (
+                          <div className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5">
+                            {olderRevisions.map((revision) => (
+                              <div key={revision.id} className="flex items-center justify-between gap-2 border-b border-slate-100 py-2 last:border-b-0 text-[11px]">
+                                <span className="font-semibold text-slate-700">Rev #{revision.revisionNumber} · {revision.verified ? 'Verified' : 'Pending'}</span>
+                                {revision.piFileUrl ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => openDocumentViewer({url: revision.piFileUrl, title: `Proforma Invoice Rev #${revision.revisionNumber}`, orderId: order.id, customerName: order.customerShopName || order.customerName, documentType: 'PI'})}
+                                    className="font-semibold text-blue-700 hover:underline"
+                                  >View PI</button>
+                                ) : <span className="text-slate-400">Document unavailable</span>}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()
                 ) : (
-                  <p className="text-xs text-slate-500 italic py-2">
-                    No PI generated or required for this order.
-                  </p>
+                  <p className="text-xs text-slate-500 italic py-2">No PI generated or required for this order.</p>
                 )}
               </div>
 
@@ -1275,21 +1289,15 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               )}
             </div>
             <div className="min-w-0">
-              <button type="button" onClick={() => setIsPiExpanded(value => !value)} aria-expanded={isPiExpanded} className="flex w-full items-center justify-between gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-left">
+              <button
+                type="button"
+                onClick={() => setIsPiHistoryModalOpen(true)}
+                aria-haspopup="dialog"
+                className="flex w-full items-center justify-between gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-left"
+              >
                 <span className="min-w-0 truncate text-[10px] font-bold text-slate-700">PI · {order.piRequired || (order.piStatus && order.piStatus !== 'PI_NOT_REQUIRED') || (order.piRevisions?.length || 0) > 0 ? 'Required' : 'Not Required'}</span>
-                <ChevronRight className={`h-3.5 w-3.5 shrink-0 transition-transform ${isPiExpanded ? 'rotate-90' : ''}`} />
+                <ChevronRight className="h-3.5 w-3.5 shrink-0" />
               </button>
-              {isPiExpanded && (
-                <div className="mt-1 rounded-lg border border-slate-200 bg-white p-2 text-[10px]">
-                  {(() => {
-                    const approvedPi = order.currentApprovedPi || order.piRevisions?.find(revision => revision.isCurrentApproved);
-                    if (approvedPi?.piFileUrl) {
-                      return <button type="button" onClick={() => openDocumentViewer({ url: approvedPi.piFileUrl, title: `Approved Proforma Invoice Rev #${approvedPi.revisionNumber}`, orderId: order.id, customerName: order.customerShopName || order.customerName, documentType: 'PI' })} className="font-bold text-blue-700">View Approved PI</button>;
-                    }
-                    return <span className="text-slate-500">{order.piRevisions?.length ? 'No approved PI file available.' : 'No PI revision available.'}</span>;
-                  })()}
-                </div>
-              )}
             </div>
           </div>
           <div data-theme-surface-level="3" className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5">
@@ -1310,7 +1318,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
           <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
             Pipeline Progression Stages
           </h3>
-          <div data-scroll-container className="overflow-x-auto pb-2 pt-1.5 scrollbar-thin">
+          <div data-scroll-container className="overflow-x-auto pb-2 pt-1.5 scrollbar-thin lg:overflow-x-hidden lg:pb-0">
             {(() => {
               const explicitActiveIdx = milestones.findIndex(
                 (item, idx) => idx > lastDoneMilestoneIndex && !item.done && !item.notApplicable && item.active
@@ -1323,7 +1331,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 : -1;
               const furthestReachedIndex = Math.max(lastDoneMilestoneIndex, activeMilestoneIndex);
               return (
-                <div className="mx-auto grid w-max min-w-full grid-flow-col auto-cols-[112px] sm:auto-cols-[120px] px-3 sm:px-4">
+                <div className="mx-auto grid w-max min-w-full grid-flow-col auto-cols-[112px] sm:auto-cols-[120px] px-3 sm:px-4 lg:w-full lg:min-w-0 lg:grid-cols-10 lg:grid-flow-row lg:auto-cols-auto lg:px-1">
                   {milestones.map((m, idx) => {
                     const stageState = isCancelled
                       ? (idx < cancelledStageIndex ? (m.done ? 'completed' : m.notApplicable ? 'bounced' : 'cancelled') : 'cancelled')
@@ -1387,7 +1395,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                         <span
                           data-timeline-stage={stageState}
                           data-timeline-part="label"
-                          className={`text-[11px] font-bold mt-2 text-center whitespace-normal break-words leading-tight max-w-[84px] sm:max-w-[96px] ${
+                          className={`text-[11px] font-bold mt-2 text-center whitespace-normal break-words leading-tight max-w-[84px] sm:max-w-[96px] lg:max-w-full lg:px-0.5 lg:text-[10px] ${
                             stageState === 'cancelled'
                               ? 'text-rose-700'
                               : stageState === 'completed' || stageState === 'active'
@@ -1998,6 +2006,80 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
         </div>
       )}
 
+
+      {/* Approved PI and revision history modal */}
+      {isPiHistoryModalOpen && (() => {
+        const revisions = order.piRevisions || [];
+        const approvedRevision = revisions.find((revision) => revision.isCurrentApproved);
+        const approvedFileUrl = approvedRevision?.piFileUrl || order.currentApprovedPi?.piFileUrl;
+        const payment = approvedRevision?.paymentBreakdown || order.currentApprovedPi?.paymentBreakdown || (revisions.length ? null : order.piPaymentBreakdown);
+        const mode = String(payment?.paymentMode || '').toLowerCase();
+        const bankPercent = Number(payment?.bankPercent ?? (mode === 'bank' ? 100 : mode === 'cash' ? 0 : 50));
+        const cashPercent = Number(payment?.cashPercent ?? (mode === 'cash' ? 100 : mode === 'bank' ? 0 : 100 - bankPercent));
+        const paymentLabel = mode === 'split'
+          ? `Cash / Bank Split · Cash ${cashPercent}% / Bank ${bankPercent}%`
+          : mode ? `${mode.charAt(0).toUpperCase() + mode.slice(1)} · ${mode === 'cash' ? 100 : 0}%` : 'Not recorded';
+        const money = (value: unknown) => `₹${(Number(value) || 0).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="approved-pi-history-title"
+            onClick={() => setIsPiHistoryModalOpen(false)}
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-sm sm:p-5"
+          >
+            <div data-theme-surface-level="2" onClick={(event) => event.stopPropagation()} className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-2xl">
+              <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3">
+                <div>
+                  <h2 id="approved-pi-history-title" className="text-sm font-black text-slate-900">Approved PI & Revision History</h2>
+                  <p className="mt-0.5 text-[11px] font-semibold text-slate-600">{order.customerShopName || order.customerName} · {revisions.length} revisions</p>
+                </div>
+                <button type="button" onClick={() => setIsPiHistoryModalOpen(false)} aria-label="Close PI history" data-theme-button="close" className="rounded-lg p-1.5"><X className="h-5 w-5" /></button>
+              </div>
+              <div className="space-y-3 overflow-y-auto p-3 sm:p-4">
+                {approvedRevision || order.currentApprovedPi ? (
+                  <section className="rounded-xl border border-emerald-300 bg-emerald-50 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-black text-slate-900">Approved PI · Rev #{approvedRevision?.revisionNumber ?? order.currentApprovedPi?.revisionNumber ?? '—'}</h3>
+                      <span className="rounded-full border border-emerald-300 bg-white px-2 py-1 text-[10px] font-bold text-emerald-800">Approved ✓</span>
+                    </div>
+                    <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
+                      <div className="col-span-2 rounded-lg border border-blue-200 bg-blue-50 p-2 font-bold text-slate-900">Payment mode: {paymentLabel}</div>
+                      <div className="rounded-lg bg-white p-2 font-semibold text-slate-800">Cash · {cashPercent}%<strong className="mt-0.5 block">{money(payment?.cashAmount)}</strong></div>
+                      <div className="rounded-lg bg-white p-2 font-semibold text-slate-800">Bank · {bankPercent}%<strong className="mt-0.5 block">{money(payment?.bankAmount)}</strong></div>
+                      <div className="col-span-2 rounded-lg bg-white p-2 font-semibold text-slate-800">Total amount<strong className="mt-0.5 block text-sm">{money(payment?.totalAmount)}</strong></div>
+                    </div>
+                    {approvedFileUrl ? (
+                      <button type="button" onClick={() => openDocumentViewer({url: approvedFileUrl, title: `Approved Proforma Invoice Rev #${approvedRevision?.revisionNumber ?? order.currentApprovedPi?.revisionNumber}`, orderId: order.id, customerName: order.customerShopName || order.customerName, documentType: 'PI'})} className="mt-2 inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white">
+                        <FileText className="h-4 w-4" /> View Approved PI <ExternalLink className="h-3 w-3" />
+                      </button>
+                    ) : <p className="mt-2 text-[11px] text-slate-600">Approved PI document is not available.</p>}
+                  </section>
+                ) : <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">No approved PI is available.</p>}
+                <section className="rounded-xl border border-slate-200 bg-white p-3">
+                  <h3 className="text-xs font-black text-slate-800">All PI revisions</h3>
+                  <div className="mt-2 space-y-2">
+                    {revisions.length ? revisions.map((revision) => (
+                      <div key={revision.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900">Rev #{revision.revisionNumber}{revision.isCurrentApproved ? ' · Approved' : ''}</div>
+                          <div className="mt-0.5 text-[10px] text-slate-600">{revision.isCurrentApproved ? 'Current approved PI' : revision.verified ? 'Verified historical revision' : 'Pending revision'}</div>
+                        </div>
+                        {revision.piFileUrl ? (
+                          <button type="button" onClick={() => openDocumentViewer({url: revision.piFileUrl, title: `Proforma Invoice Rev #${revision.revisionNumber}`, orderId: order.id, customerName: order.customerShopName || order.customerName, documentType: 'PI'})} className="shrink-0 rounded-md border border-blue-200 bg-white px-3 py-1.5 text-[11px] font-bold text-blue-700">View PI</button>
+                        ) : <span className="shrink-0 text-[10px] text-slate-400">No document</span>}
+                      </div>
+                    )) : <p className="text-[11px] text-slate-500">No PI revisions are recorded.</p>}
+                  </div>
+                </section>
+              </div>
+              <div className="border-t border-slate-200 bg-slate-50 p-3 text-right">
+                <button type="button" onClick={() => setIsPiHistoryModalOpen(false)} data-theme-button="cancel" className="rounded-lg px-4 py-2 text-xs font-bold">Close</button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Toast Notification Banner for Tap-to-Copy */}
       {toastMessage && (
