@@ -919,7 +919,9 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
     document.addEventListener('visibilitychange', handleVisibilityChange);
     // Protected API calls still validate the session on the server. This
     // browser check is a slower fallback, with an immediate check on tab return.
-    const interval = setInterval(validateCurrentSession, 30000);
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') validateCurrentSession();
+    }, 30000);
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
