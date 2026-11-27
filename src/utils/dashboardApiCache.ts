@@ -140,6 +140,35 @@ function restorePersistentCache(): void {
   }
 }
 
+function hasDashboardRows(body: string): boolean {
+  try {
+    const payload = JSON.parse(body);
+    if (Array.isArray(payload)) return payload.length > 0;
+    if (!payload || typeof payload !== 'object') return false;
+    return ['orders', 'records', 'customers', 'enquiries', 'items', 'auditLogs', 'logs']
+      .some(key => Array.isArray((payload as Record<string, unknown>)[key]) && ((payload as Record<string, unknown>)[key] as unknown[]).length > 0);
+  } catch {
+    return false;
+  }
+}
+
+function isEmptyDashboardCollection(body: string): boolean {
+  try {
+    const payload = JSON.parse(body);
+    if (Array.isArray(payload)) return payload.length === 0;
+    if (!payload || typeof payload !== 'object') return false;
+    const record = payload as Record<string, unknown>;
+    const keys = ['orders', 'records', 'customers', 'enquiries', 'items', 'auditLogs', 'logs'];
+    const lists = keys.map(key => record[key]).filter(Array.isArray) as unknown[][];
+    if (!lists.length || lists.some(list => list.length > 0)) return false;
+    const totals = [record.totalMatches, record.totalCount, record.total, ...Object.values((record.factoryOrderCounts && typeof record.factoryOrderCounts === 'object') ? record.factoryOrderCounts as Record<string, unknown> : {})]
+      .filter(value => typeof value === 'number' && Number.isFinite(value)) as number[];
+    return totals.length === 0 || totals.every(total => total === 0);
+  } catch {
+    return false;
+  }
+}
+
 async function storeResponse(key: string, url: string, scope: string, requestHeaders: Headers, credentials: RequestCredentials, response: Response, previous?: DashboardApiCacheEntry): Promise<boolean> {
   if (!response.ok || response.status === 204 || response.status === 304) return false;
   const contentType = response.headers.get('content-type') || '';
@@ -147,6 +176,13 @@ async function storeResponse(key: string, url: string, scope: string, requestHea
   let body = '';
   try { body = await response.clone().text(); } catch { return false; }
   if (!body || body.length > MAX_RESPONSE_CHARS) return false;
+  if (previous && hasDashboardRows(previous.body) && isEmptyDashboardCollection(body)) {
+    // Keep the last useful dashboard snapshot when a transient successful response is empty.
+    // Successful mutations already invalidate the relevant GET entries before a true empty state is read.
+    previous.freshUntil = Date.now() + CACHE_TTL_MS;
+    previous.lastUsedAt = Date.now();
+    return false;
+  }
   const changed = Boolean(previous && previous.body !== body);
   const now = Date.now();
   if (persistentCacheScope && persistentCacheScope !== scope) apiCache.clear();

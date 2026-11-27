@@ -40,9 +40,16 @@ export const GenerateHerePIFlow: React.FC<Props> = ({ target, actorName = 'Order
       const payload = target.kind === 'order'
         ? { piFileUrl: url, accountingMessage: '', createdBy: actorName, paymentBreakdown: breakdown, generateHere: true }
         : { fileUrl: url, fileName: filename, notes: '', accountantName: actorName, paymentBreakdown: breakdown, generateHere: true };
+      const token = ['hoc_admin_token', 'hoc_member_token', 'hoc_rep_token', 'hoc_customer_token']
+        .map(key => { try { return localStorage.getItem(key); } catch { return null; } })
+        .find(Boolean);
       const response = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}`, 'x-auth-token': token } : {})
+        },
         body: JSON.stringify(payload)
       });
       const data = await response.json();

@@ -123,9 +123,12 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
   const fetchAllOrders = async (isSilent = false) => {
     if (!isSilent) setLoading(true);
     const isDefaultWindow = !searchQuery.trim();
-    const params = new URLSearchParams({ status: statusFilter, paginate: '1', limit: '50' });
+    const params = new URLSearchParams({ status: statusFilter, limit: '50' });
     if (repFilter !== 'ALL') params.set('rep', repFilter);
-    if (searchQuery.trim()) params.set('q', searchQuery.trim());
+    if (searchQuery.trim()) {
+      params.set('q', searchQuery.trim());
+      params.set('paginate', '1');
+    }
     if (isDefaultWindow) params.set('window', 'initial');
     try {
       const res = await fetch(`/api/orders/universal-search?${params.toString()}`);
@@ -149,10 +152,15 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
     if (loadingOlder) return null;
     setLoadingOlder(true);
     try {
-      const params = new URLSearchParams({ status: statusFilter, paginate: '1', limit: '50' });
+      const params = new URLSearchParams({ status: statusFilter, limit: '50' });
       if (repFilter !== 'ALL') params.set('rep', repFilter);
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
-      if (searchQuery.trim()) params.set('q', searchQuery.trim());
+      if (searchQuery.trim()) {
+        params.set('q', searchQuery.trim());
+        params.set('paginate', '1');
+      } else {
+        params.set('window', 'older');
+      }
       const res = await fetch(`/api/orders/universal-search?${params.toString()}`);
       if (!res.ok) return res.status >= 500 ? null : false;
       const data = await res.json();
