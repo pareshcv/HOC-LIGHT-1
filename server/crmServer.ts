@@ -664,7 +664,7 @@ function hasOrderHistoryTimelinePermission(db: any, user: any): boolean {
 
 function hasOrderAccountingDataPermission(db: any, user: any): boolean {
   const role = String(user?.role || '').toUpperCase();
-  if (['MAIN_ADMIN', 'ADMIN', 'ACCOUNTING'].includes(role)) return true;
+  if (['MAIN_ADMIN', 'ADMIN'].includes(role)) return true;
   const member = resolveMemberForAuthenticatedUser(db, user);
   const rep = resolveSalesRepForAuthenticatedUser(db, user);
   if (typeof member?.canViewAccountingData === 'boolean') return member.canViewAccountingData;
