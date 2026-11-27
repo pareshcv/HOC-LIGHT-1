@@ -223,7 +223,16 @@ export const OrderStagePhotosGrid: React.FC<OrderStagePhotosGridProps> = ({
     );
   }
 
-  const allPhotoUrls = photos.map(p => p.url);
+  const allPhotoUrls = photos.map(photo => {
+    if (!photo.thumbnailUrl || typeof window === 'undefined') return photo.url;
+    try {
+      const url = new URL(photo.url, window.location.origin);
+      url.searchParams.set('thumbnail', photo.thumbnailUrl);
+      return url.toString();
+    } catch {
+      return photo.url;
+    }
+  });
   const clientName = order.customerShopName || order.customerName || 'Customer';
   const orderNum = order.masterOrderId || order.id || '';
 
@@ -231,7 +240,7 @@ export const OrderStagePhotosGrid: React.FC<OrderStagePhotosGridProps> = ({
     const selected = photos[index];
     try {
       openDocumentViewer({
-      url: selected.url,
+      url: allPhotoUrls[index],
       images: allPhotoUrls,
       initialIndex: index,
       title: `${selected.stageLabel} (${index + 1}/${photos.length}) - #${orderNum}`,

@@ -29,11 +29,16 @@ export function frameStagePhoto(source: HTMLVideoElement | HTMLImageElement, zoo
 
 export function encodePhotoJpeg(canvas: HTMLCanvasElement) {
   if (canvas.width !== WIDTH || canvas.height !== HEIGHT) throw new Error('Expected a 1620 × 2160 photo.');
-  let quality = 0.96;
+  let quality = 0.92;
   let dataUrl = canvas.toDataURL('image/jpeg', quality);
-  while (dataUrl.length * 0.75 > 1400 * 1024 && quality > 0.9) {
-    quality = Math.max(0.9, quality - 0.02);
+  let attempts = 0;
+  while (dataUrl.length * 0.75 > 300 * 1024 && quality > 0.4 && attempts < 14) {
+    quality = Math.max(0.4, quality - 0.04);
     dataUrl = canvas.toDataURL('image/jpeg', quality);
+    attempts++;
+  }
+  if (dataUrl.length * 0.75 > 400 * 1024) {
+    throw new Error('Photo could not be compressed below the 400 KB upload limit.');
   }
   return dataUrl;
 }

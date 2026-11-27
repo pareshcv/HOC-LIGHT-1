@@ -5,7 +5,7 @@ import React, { createContext, useContext, useState, useRef, useCallback, useEff
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { useModalHistoryBack } from '../hooks/useModalHistoryBack';
 import { shareContent } from '../utils/universalShare';
-import { getFullMediaUrl, isPrivateMediaUrl, loadAuthenticatedMedia } from '../utils/privateMedia';
+import { getFullMediaUrl, getThumbnailMediaUrl, isPrivateMediaUrl, loadAuthenticatedMedia } from '../utils/privateMedia';
 import { 
   X, 
   Download, 
@@ -133,7 +133,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
 
   useEffect(() => {
     let cancelled = false;
-    let revoke: (() => void) | undefined;
+    const revokes: Array<() => void> = [];
     const url = activeUrl.trim();
     setViewerUrl('');
     setMediaError(false);
@@ -142,26 +142,35 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
       return;
     }
 
+    let thumbnailLoaded = false;
     setMediaLoading(true);
-    loadAuthenticatedMedia(url)
-      .then((media) => {
-        if (cancelled) {
-          media.revoke?.();
-          return;
-        }
-        revoke = media.revoke;
+    const loadMedia = async () => {
+      const thumbnailUrl = getThumbnailMediaUrl(url);
+      if (thumbnailUrl) {
+        try {
+          const preview = await loadAuthenticatedMedia(thumbnailUrl);
+          if (cancelled) { preview.revoke?.(); return; }
+          if (preview.revoke) revokes.push(preview.revoke);
+          setViewerUrl(preview.src);
+          thumbnailLoaded = true;
+        } catch { /* Fall through to the full-resolution image. */ }
+      }
+      try {
+        const media = await loadAuthenticatedMedia(url);
+        if (cancelled) { media.revoke?.(); return; }
+        if (media.revoke) revokes.push(media.revoke);
         setViewerUrl(media.src);
-      })
-      .catch(() => {
-        if (!cancelled) setMediaError(true);
-      })
-      .finally(() => {
+      } catch {
+        if (!cancelled && !thumbnailLoaded) setMediaError(true);
+      } finally {
         if (!cancelled) setMediaLoading(false);
-      });
+      }
+    };
+    void loadMedia();
 
     return () => {
       cancelled = true;
-      revoke?.();
+      revokes.forEach(revoke => revoke());
     };
   }, [activeUrl]);
 

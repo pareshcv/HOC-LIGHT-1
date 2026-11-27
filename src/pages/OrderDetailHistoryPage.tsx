@@ -1121,7 +1121,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               </button>
             )}
               {/* Proforma Invoice revisions are grouped with billing. */}
-              <div data-theme-surface-level="3" className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-3">
+              <div data-theme-surface-level="3" className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-bold text-blue-700 flex items-center gap-1.5">
                     <FileText className="w-3.5 h-3.5" />
@@ -1148,22 +1148,22 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                     const bankPercent = Number(payment?.bankPercent ?? (mode === 'bank' ? 100 : mode === 'cash' ? 0 : 50));
                     const cashPercent = Number(payment?.cashPercent ?? (mode === 'cash' ? 100 : mode === 'bank' ? 0 : 100 - bankPercent));
                     const paymentLabel = mode === 'split'
-                      ? `Cash / Bank Split · Cash ${cashPercent}% / Bank ${bankPercent}%`
-                      : mode ? `${mode.charAt(0).toUpperCase() + mode.slice(1)} · ${mode === 'cash' ? 100 : 0}%` : 'Not recorded';
+                      ? 'Cash / Bank Split'
+                      : mode ? mode.charAt(0).toUpperCase() + mode.slice(1) : 'Not recorded';
                     const money = (value: unknown) => `₹${(Number(value) || 0).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
                     const olderRevisions = order.piRevisions.filter((revision) => !revision.isCurrentApproved);
                     return (
                       <>
-                        <div data-theme-surface-level="4" className="rounded-lg border border-slate-200 bg-white p-2.5 text-xs">
+                        <div data-theme-surface-level="4" className="rounded-lg border border-slate-200 bg-white p-2 text-xs">
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-bold text-slate-900">Rev #{approvedRevision?.revisionNumber ?? order.currentApprovedPi?.revisionNumber ?? '—'}</span>
                             <span className="px-1.5 py-0.5 rounded text-[10px] bg-emerald-100 text-emerald-800 font-bold border border-emerald-200">Approved ✓</span>
                           </div>
-                          <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-2 text-[11px] font-bold leading-tight text-slate-900 sm:grid-cols-4">
-                            <span className="col-span-2 sm:col-span-4">Payment mode: {paymentLabel}</span>
+                          <div className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-1.5 text-[10px] font-bold leading-tight text-slate-900 sm:grid-cols-3">
+                            <span className="col-span-2 sm:col-span-3">Payment mode: {paymentLabel}</span>
                             <span>Cash: {cashPercent}% · {money(payment?.cashAmount)}</span>
                             <span>Bank: {bankPercent}% · {money(payment?.bankAmount)}</span>
-                            <span className="sm:col-span-2">Total: {money(payment?.totalAmount)}</span>
+                            <span>Total: {money(payment?.totalAmount)}</span>
                           </div>
                           <div className="mt-2 grid grid-cols-2 gap-2">
                             {olderRevisions.length > 0 ? (
