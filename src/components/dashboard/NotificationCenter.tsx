@@ -672,7 +672,7 @@ export const NotificationCenter: React.FC = () => {
           <button
             type="button"
             onClick={() => setOpen(false)}
-            className="p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+            className="rounded-lg border border-red-700 bg-red-600 p-1 text-white shadow-sm transition-colors hover:bg-red-500 hover:text-white cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
