@@ -232,7 +232,7 @@ export const CustomerEditModal: React.FC<CustomerEditModalProps> = ({
             <input type="text" value={editPassword} onChange={event => setEditPassword(event.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono" />
           </div>
 
-          <div data-theme-surface-level="1" className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 sticky bottom-0">
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 sticky bottom-0">
             <button type="button" onClick={onClose} data-customer-form-action="danger" className="px-4 py-2 font-semibold text-xs rounded-xl cursor-pointer">Cancel</button>
             <button type="submit" disabled={editLoading} data-customer-form-action="primary" className="px-5 py-2 font-bold text-xs rounded-xl shadow-sm cursor-pointer disabled:opacity-50">
               {editLoading ? 'Saving...' : 'Save Customer Changes'}
