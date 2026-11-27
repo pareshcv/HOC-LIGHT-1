@@ -474,7 +474,7 @@ export const developmentTests = [
       assert.equal(getApprovedPiLinePrice(getApprovedPi(db.orders[0]), db.orders[0].items[0]).unitPrice, 90);
       assert.equal(getApprovedPiLinePrice(getApprovedPi(db.orders[0]), { ...db.orders[0].items[0], modelNumber: 'CHANGED' }), undefined);
       assert.equal(db.stockJvRecords[0].approvedPiReference.id, 'pi-v1');
-      for (const path of ['/orders', '/orders/dev-order-a']) { const response = await request('factory', path); assert.equal(response.status, 200); const body = JSON.stringify(await response.json()); assert(body.includes('linePrices')); assert(body.includes('quotedPrice')); }
+      for (const path of ['/orders', '/orders/dev-order-a']) { const response = await request('factory', path); assert.equal(response.status, 200); const body = JSON.stringify(await response.json()); assert(!body.includes('linePrices'), 'factory timeline access must not expose PI line pricing'); assert(!body.includes('quotedPrice'), 'factory timeline access must not expose quoted prices'); }
       assert.equal((await request('accounting', '/orders/dev-order-a/billing', 'POST', { invoiceNumber: 'DEV-INV', invoiceAmount: 198 })).status, 200);
       assert.equal(db.orders[0].billingHistory[0].approvedPiReference.id, draft.revision.id);
       const documentOnly = await request('accounting', '/orders/dev-order-a/pi', 'POST', { piFileUrl: '/scanned-pi.jpg', changeReason: 'Document upload' });
