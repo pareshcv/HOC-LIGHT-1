@@ -2013,3 +2013,34 @@ html[data-theme-preset] body #root#root [data-theme-customer-form="true"] form >
   background-color: transparent !important;
   border-color: var(--theme-surface-border-1, #cbd5e1) !important;
 }
+
+
+/* Keep an unmistakable right-edge chevron on native dropdowns, including controls
+   whose theme surface is provided by a parent shell. */
+html[data-theme-preset] body #root#root :is(
+  select:not([multiple]),
+  [data-theme-dropdown-shell="true"] > select:not([multiple]),
+  [data-month-select-shell="true"] > select:not([multiple]),
+  [data-order-sort-control] select:not([multiple]),
+  [data-accounting-sort-control] select:not([multiple])
+) {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  background-image:
+    linear-gradient(45deg, transparent 43%, var(--theme-input-text, #334155) 44%, var(--theme-input-text, #334155) 61%, transparent 62%),
+    linear-gradient(-45deg, transparent 43%, var(--theme-input-text, #334155) 44%, var(--theme-input-text, #334155) 61%, transparent 62%) !important;
+  background-repeat: no-repeat !important;
+  background-position: right .82rem center, right .55rem center !important;
+  background-size: .46rem .46rem !important;
+  padding-right: 1.65rem !important;
+}
+
+html[data-theme-preset] body #root#root select[data-edit-order-customer-select="true"] {
+  background-color: #ffffff !important;
+  background-image:
+    linear-gradient(45deg, transparent 43%, #172033 44%, #172033 61%, transparent 62%),
+    linear-gradient(-45deg, transparent 43%, #172033 44%, #172033 61%, transparent 62%) !important;
+  color: #172033 !important;
+  -webkit-text-fill-color: #172033 !important;
+  border: 1px solid #cbd5e1 !important;
+}
