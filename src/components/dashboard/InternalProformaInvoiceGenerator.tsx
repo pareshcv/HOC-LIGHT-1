@@ -192,7 +192,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
   return <section className="space-y-2 rounded-xl border p-2 sm:space-y-3 sm:p-3" data-theme-surface-level="3">
     <h4 className="text-sm font-bold">Generate PI – Editable Lines</h4>
     <div className="overflow-x-auto touch-pan-x">
-      <table className="min-w-[520px] w-full table-fixed text-xs text-left">
+      <table className="min-w-[480px] w-full table-fixed text-xs text-left">
         <thead>
           <tr>
             <th className="p-0.5 align-middle">Item</th>
@@ -223,16 +223,17 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
       {paymentMode === 'split' && <label className="flex min-w-0 flex-col gap-0.5">Bank % <input aria-label="Bank percentage" className="h-7 w-full rounded border bg-white px-1.5 text-[11px] text-slate-900 sm:w-20 sm:px-2" type="number" min="0" max="100" value={bankPercent || ''} onChange={event => setBankPercent(event.target.value === '' ? 0 : Number(event.target.value))}/></label>}
       <label className="inline-flex items-center gap-1 rounded-md border border-slate-400 px-1 py-1 font-semibold whitespace-nowrap"><input aria-label="Force to Generate" type="checkbox" checked={forceGenerate} onChange={event => setForceGenerate(event.target.checked)} /><span>Force to Generate</span></label>
     </div>
-    <div className="grid grid-cols-4 gap-1 rounded-lg border p-1 sm:grid-cols-6 sm:gap-1.5 sm:p-2 text-[10px] sm:text-[11px]">
+    <div className="grid grid-cols-3 gap-1 rounded-lg border p-1 sm:gap-1.5 sm:p-2 text-[10px] sm:text-[11px]">
       {([
         { label: 'Delivery Charge', value: transportation, update: (value: string) => setTransportation(value === '' ? 0 : Number(value)), signed: false },
+        { label: 'Add Old Bank Amount', compactLabel: 'Add Bank Amt', value: oldBankAmount, update: (value: string) => setOldBankAmount(value === '' ? 0 : Number(value)), signed: false },
+        { label: 'Add Old Cash Amount', compactLabel: 'Add Cash Amt', value: oldCashAmount, update: (value: string) => setOldCashAmount(value === '' ? 0 : Number(value)), signed: false },
         { label: 'Round Off', value: roundOff, update: (value: string) => setRoundOff(sanitizeSignedMoneyDraft(value)), signed: true },
         { label: 'B. Round Off', value: bankRoundOff, update: (value: string) => setBankRoundOff(sanitizeSignedMoneyDraft(value)), signed: true },
-        { label: 'C. Round Off', value: cashRoundOff, update: (value: string) => setCashRoundOff(sanitizeSignedMoneyDraft(value)), signed: true },
-        { label: 'Add Old Bank Amount', value: oldBankAmount, update: (value: string) => setOldBankAmount(value === '' ? 0 : Number(value)), signed: false },
-        { label: 'Add Old Cash Amount', value: oldCashAmount, update: (value: string) => setOldCashAmount(value === '' ? 0 : Number(value)), signed: false }
-      ] as Array<{ label: string; value: string | number; update: (value: string) => void; signed: boolean }>).map(({ label, value, update, signed }, fieldIndex) => (
-        <label key={label} className={`flex min-w-0 flex-col gap-0.5 ${fieldIndex < 4 ? '' : 'col-span-2 sm:col-span-1'}`}>{label}
+        { label: 'C. Round Off', value: cashRoundOff, update: (value: string) => setCashRoundOff(sanitizeSignedMoneyDraft(value)), signed: true }
+      ] as Array<{ label: string; compactLabel?: string; value: string | number; update: (value: string) => void; signed: boolean }>).map(({ label, compactLabel, value, update, signed }, fieldIndex) => (
+        <label key={label} title={label} className="flex min-w-0 flex-col gap-0.5">
+          <span className="truncate sm:hidden">{compactLabel || label}</span><span className="hidden truncate sm:inline">{label}</span>
           <input
             type={signed ? 'text' : 'number'}
             inputMode="decimal"

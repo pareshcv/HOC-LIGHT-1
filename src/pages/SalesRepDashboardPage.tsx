@@ -1,4 +1,4 @@
-import { parseItemTaxPercentage, type ItemTaxPercentage } from '../utils/orderItemTax';
+import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../utils/orderItemTax';
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
@@ -628,7 +628,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     setEditCustomerId(matchedCustomer?.id || '__current__');
     const orderItems = JSON.parse(JSON.stringify(ord.items || [])).map((item: any) => ({
       ...item,
-      unit: normalizeShortUnit(item.unit)
+      unit: normalizeShortUnit(item.unit),
+      taxPercentage: parseItemTaxPercentage(item.taxPercentage ?? item.gstRate ?? item.taxPercent) ?? getDefaultItemTaxPercentage(item.productName || item.modelNumber || item.description || item.itemName)
     }));
     setShowPriceFields(orderItems.some((item: any) => item.quotedPrice !== undefined && item.quotedPrice !== null && item.quotedPrice !== ''));
     setEditOrderItems(orderItems);

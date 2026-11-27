@@ -97,7 +97,7 @@ export const GenerateHerePIFlow: React.FC<Props> = ({ target, actorName = 'Order
 
   return (
     <div className="fixed inset-0 z-[100] overflow-y-auto bg-slate-950/75 p-2 pt-10 backdrop-blur-sm sm:p-6">
-      <div data-theme-generate-here-pi="true" data-theme-surface-level="1" className="mx-auto w-full max-w-5xl overflow-hidden rounded-2xl border shadow-2xl">
+      <div data-theme-generate-here-pi="true" data-theme-surface-level="1" className="mx-auto w-full max-w-4xl overflow-hidden rounded-2xl border shadow-2xl">
         <div data-theme-pi-titlebar="true" className="flex w-full items-start justify-between gap-3 px-4 py-3 sm:px-5">
           <div className="min-w-0">
             <h2 className="text-lg font-bold">Generate PI here</h2>

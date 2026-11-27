@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { RotateCw } from 'lucide-react';
 import { photoFrameArea } from '../common/PhotoCaptureDialog';
 import { frameStagePhoto, stagePhotoRect } from '../../utils/stagePhoto';
 
@@ -12,6 +13,7 @@ export function StagePhotoCrop({ file, onConfirm, onCancel }: Props) {
   const [url, setUrl] = useState('');
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [zoom, setZoom] = useState(1);
+  const [rotation, setRotation] = useState(0);
   const [position, setPosition] = useState({ x: 0.5, y: 0.5 });
   const [error, setError] = useState('');
   const image = useRef<HTMLImageElement>(null);
@@ -57,9 +59,30 @@ export function StagePhotoCrop({ file, onConfirm, onCancel }: Props) {
       </div>
     </div>
     <footer className="shrink-0 space-y-1 px-1 text-center text-xs">
-    <label className="flex items-center justify-center gap-2 text-xs">Crop zoom
-      <input type="range" min="1" max="4" step="0.05" value={zoom} onChange={e => setZoom(Number(e.target.value))} />
-    </label>
+    <div className="flex flex-wrap items-center justify-center gap-2">
+      <label className="flex items-center gap-2 text-xs">Crop zoom
+        <input type="range" min="1" max="4" step="0.05" value={zoom} onChange={e => setZoom(Number(e.target.value))} />
+      </label>
+      <button type="button" aria-label="Rotate photo 90 degrees clockwise" title={`Rotate photo (current orientation ${rotation}°)`}
+        data-theme-button="secondary" disabled={!size.width} className="inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-semibold disabled:opacity-50"
+        onClick={() => {
+          const source = image.current;
+          if (!source || !source.naturalWidth || !source.naturalHeight) return;
+          const canvas = document.createElement('canvas');
+          canvas.width = source.naturalHeight;
+          canvas.height = source.naturalWidth;
+          const context = canvas.getContext('2d');
+          if (!context) { setError('Could not rotate this photo. Choose another image.'); return; }
+          context.translate(canvas.width, 0);
+          context.rotate(Math.PI / 2);
+          context.drawImage(source, 0, 0);
+          setUrl(canvas.toDataURL('image/jpeg', 0.95));
+          setRotation(value => (value + 90) % 360);
+          setPosition({ x: 0.5, y: 0.5 });
+          setZoom(1);
+          setError('');
+        }}><RotateCw className="h-3.5 w-3.5" /> Rotate 90°</button>
+    </div>
     <p className="text-xs">Drag the crop frame to reposition it.</p>
     <button type="button" data-theme-button="primary" className="rounded-lg px-2 py-1.5" disabled={!size.width}
       onClick={() => {

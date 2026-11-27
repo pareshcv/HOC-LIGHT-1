@@ -980,9 +980,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
         )}
 
         {/* TOP OVERVIEW CARD */}
-        <div data-theme-surface-level="2" className="hidden sm:grid bg-white border border-slate-200 p-4 sm:p-5 rounded-2xl grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 sm:gap-5 shadow-xs">
+        <div data-theme-surface-level="2" className="hidden sm:grid bg-white border border-slate-200 p-4 sm:p-5 rounded-2xl grid-cols-1 lg:grid-cols-[1fr_1.15fr_1fr] gap-4 sm:gap-5 shadow-xs">
           {/* Customer & Location */}
-          <div className="space-y-2 sm:border-r sm:border-slate-200 sm:pr-4">
+          <div className="space-y-2 sm:border-r sm:border-slate-200 sm:pr-4 lg:col-start-1 lg:row-start-1">
             <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider flex items-center gap-1">
               <Store className="w-3.5 h-3.5" /> Customer Details
             </span>
@@ -1015,7 +1015,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
           </div>
 
           {/* Sales Representative */}
-          <div className="space-y-2 lg:border-r lg:border-slate-200 lg:pr-4">
+          <div className="space-y-2 lg:col-start-1 lg:row-start-2">
             <span className="text-[10px] font-bold text-blue-700 uppercase tracking-wider flex items-center gap-1">
               <User className="w-3.5 h-3.5" /> Assigned Sales Executive
             </span>
@@ -1036,7 +1036,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
           </div>
 
           {/* Production & Quantities */}
-          <div className="space-y-2 lg:border-r lg:border-slate-200 lg:pr-4">
+          <div className="space-y-2 lg:col-start-3 lg:row-start-1">
             <span className="text-[10px] font-bold text-indigo-700 uppercase tracking-wider flex items-center gap-1">
               <Boxes className="w-3.5 h-3.5" /> Quantities & Division
             </span>
@@ -1061,7 +1061,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
           </div>
 
           {/* Accountant Tax Billing & Bill Number */}
-          <div className="space-y-2 lg:border-r lg:border-slate-200 lg:pr-4">
+          <div className="space-y-2 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-x lg:border-slate-200 lg:px-4">
             <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider flex items-center gap-1">
               <Receipt className="w-3.5 h-3.5 text-emerald-700" /> Accountant Tax Billing
             </span>
@@ -1078,17 +1078,24 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               </div>
               {canViewFullHistoryAndFinancials ? (
                 <>
-                  <p className="text-sm font-mono font-black text-slate-900 truncate">
-                    {order.invoiceNumber ? `#${order.invoiceNumber}` : isCancelled ? 'Cancelled — no further billing' : 'Pending Invoice'}
-                  </p>
-                  <div className="pt-1 border-t border-slate-200 flex items-center justify-between">
-                    <span className="text-[10px] text-slate-500">Bill Amount:</span>
-                    <span className="text-xs font-mono font-black text-emerald-700">
-                      {order.invoiceAmount || order.billedAmount || order.finalInvoiceAmount || order.amount
-                        ? `₹${Number(order.invoiceAmount || order.billedAmount || order.finalInvoiceAmount || order.amount).toLocaleString('en-IN')}`
-                        : 'Pending Billing'}
-                    </span>
-                  </div>
+                  <details className="rounded-lg border border-slate-200 bg-white/80 px-2 py-1.5">
+                    <summary className="cursor-pointer text-[11px] font-black text-slate-800">
+                      Billing details · {order.invoiceNumber ? `#${order.invoiceNumber}` : 'Invoice pending'}
+                    </summary>
+                    <div className="mt-2 space-y-1">
+  <p className="text-sm font-mono font-black text-slate-900 truncate">
+                      {order.invoiceNumber ? `#${order.invoiceNumber}` : isCancelled ? 'Cancelled — no further billing' : 'Pending Invoice'}
+                    </p>
+                    <div className="pt-1 border-t border-slate-200 flex items-center justify-between">
+                      <span className="text-[10px] text-slate-500">Bill Amount:</span>
+                      <span className="text-xs font-mono font-black text-emerald-700">
+                        {order.invoiceAmount || order.billedAmount || order.finalInvoiceAmount || order.amount
+                          ? `₹${Number(order.invoiceAmount || order.billedAmount || order.finalInvoiceAmount || order.amount).toLocaleString('en-IN')}`
+                          : 'Pending Billing'}
+                      </span>
+                    </div>
+                    </div>
+                  </details>
                 </>
               ) : (
                 <p className="text-xs font-medium text-slate-500 pt-1 border-t border-slate-200">
@@ -1124,9 +1131,27 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   </span>
                 </div>
 
+                {(() => {
+                  const approvedRevision = order.currentApprovedPi || order.piRevisions?.find(rev => rev.isCurrentApproved);
+                  const payment = approvedRevision?.paymentBreakdown || (order.piRevisions?.length ? null : order.piPaymentBreakdown);
+                  if (!payment) return null;
+                  const mode = String(payment.paymentMode || '').toLowerCase();
+                  const label = mode === 'split'
+                    ? `Split · Bank ${Number(payment.bankPercent ?? 50)}% / Cash ${100 - Number(payment.bankPercent ?? 50)}%`
+                    : mode ? mode.charAt(0).toUpperCase() + mode.slice(1) : 'Not recorded';
+                  const money = (value: unknown) => `₹${(Number(value) || 0).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+                  return <div className="grid grid-cols-2 gap-x-2 gap-y-1 rounded-lg border border-blue-200 bg-blue-50 p-2 text-[10px] font-bold text-slate-900">
+                    <span className="col-span-2">Approved PI Payment: {label}</span>
+                    <span>Cash: {money(payment.cashAmount)}</span>
+                    <span>Bank: {money(payment.bankAmount)}</span>
+                    <span>Total: {money(payment.totalAmount)}</span>
+                    <span>Billing Check: {money(payment.billingComparableTotal)}</span>
+                  </div>;
+                })()}
+
                 {order.piRevisions && order.piRevisions.length > 0 ? (
                   <div className="space-y-2">
-                    {order.piRevisions.map((rev) => (
+                    {order.piRevisions.filter((rev) => rev.isCurrentApproved).map((rev) => (
                       <div key={rev.id} data-theme-surface-level="4" className="bg-white p-2 rounded-lg border border-slate-200 text-xs space-y-1">
                         <div className="flex items-center justify-between">
                           <span className="font-bold text-slate-900">Rev #{rev.revisionNumber}</span>
@@ -1160,6 +1185,21 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                         </button>
                       </div>
                     ))}
+                    {order.piRevisions.some((rev) => !rev.isCurrentApproved) && (
+                      <details className="rounded-lg border border-slate-200 bg-white px-2 py-1.5">
+                        <summary className="cursor-pointer text-[11px] font-bold text-slate-700">
+                          Older PI versions ({order.piRevisions.filter((rev) => !rev.isCurrentApproved).length})
+                        </summary>
+                        <div className="mt-2 space-y-1.5">
+                          {order.piRevisions.filter((rev) => !rev.isCurrentApproved).map((rev) => (
+                            <div key={rev.id} className="flex items-center justify-between gap-2 border-t border-slate-100 pt-1.5 text-[11px]">
+                              <span className="font-semibold text-slate-700">Rev #{rev.revisionNumber} · {rev.verified ? 'Verified' : 'Pending'}</span>
+                              {rev.piFileUrl && <button type="button" onClick={() => openDocumentViewer({url: rev.piFileUrl, title: `Proforma Invoice Rev #${rev.revisionNumber}`, orderId: order.id, customerName: order.customerShopName || order.customerName, documentType: 'PI'})} className="font-semibold text-blue-700 hover:underline">View</button>}
+                            </div>
+                          ))}
+                        </div>
+                      </details>
+                    )}
                   </div>
                 ) : (
                   <p className="text-xs text-slate-500 italic py-2">
@@ -1171,7 +1211,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
           </div>
 
           {/* Current Stage Indicator */}
-          <div className="hidden sm:flex space-y-2 flex-col justify-between">
+          <div className="hidden sm:flex space-y-2 flex-col justify-between lg:col-start-3 lg:row-start-2">
             <div>
               <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider flex items-center gap-1">
                 <ClipboardCheck className="w-3.5 h-3.5" /> Pipeline Status

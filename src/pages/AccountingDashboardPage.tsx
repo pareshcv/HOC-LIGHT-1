@@ -6,7 +6,8 @@ import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton'
 import { CompanyRunningOrdersTab } from '../components/dashboard/CompanyRunningOrdersTab';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
-import { getApprovedPi } from '../utils/accountingProvenance';
+import { getApprovedPi, getApprovedPiPaymentBreakdown } from '../utils/accountingProvenance';
+import { compareFinalInvoiceToPi } from '../utils/billingReconciliation';
 import { getInquiryPiHistory } from '../utils/inquiryPiHistory';
 import { formatInstructionByline, getInstructionAuthor, getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
 import { stockJvItems } from '../utils/stockJvUtils';
@@ -310,6 +311,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [billingSubmitting, setBillingSubmitting] = useState(false);
   const [billingSuccessMessage, setBillingSuccessMessage] = useState('');
   const [billingErrorMessage, setBillingErrorMessage] = useState('');
+  const [billingMismatchPrompt, setBillingMismatchPrompt] = useState<{ expectedPiAmount: number; finalInvoiceAmount: number; difference: number; splitDelivery?: boolean } | null>(null);
+  const [forceBillingSave, setForceBillingSave] = useState(false);
   const [showAllBillingInstructions, setShowAllBillingInstructions] = useState(false);
 
   // Tab 5: PI Revision Chain Drawer
@@ -1092,6 +1095,10 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   // Action: Execute Formal Tax Billing
   const handleExecuteBilling = async (e: React.FormEvent) => {
     e.preventDefault();
+    await executeBilling(false);
+  };
+
+  const executeBilling = async (forceToSave: boolean) => {
     if (!selectedOrderForBilling) return;
     setBillingErrorMessage('');
     setBillingSuccessMessage('');
@@ -1107,6 +1114,16 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       return;
     }
 
+    const approvedBreakdown = getApprovedPiPaymentBreakdown(selectedOrderForBilling);
+    if (!isSplitDelivery && approvedBreakdown && Number.isFinite(Number(approvedBreakdown.billingComparableTotal))) {
+      const comparison = compareFinalInvoiceToPi(Number(approvedBreakdown.billingComparableTotal), numAmt);
+      if (!comparison.matched && !forceToSave) {
+        setForceBillingSave(false);
+        setBillingMismatchPrompt({ expectedPiAmount: comparison.expected, finalInvoiceAmount: comparison.actual, difference: comparison.difference, splitDelivery: false });
+        return;
+      }
+    }
+
     setBillingSubmitting(true);
     try {
       const res = await fetch(`/api/orders/${selectedOrderForBilling.id}/billing`, {
@@ -1115,6 +1132,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         body: JSON.stringify({
           invoiceNumber: invoiceNumber.trim(),
           invoiceAmount: numAmt,
+          forceToSave,
           invoicePdfUrl: invoicePdfUrl.trim() || undefined,
           isSplitDelivery,
           deliveryPart: isSplitDelivery ? {
@@ -1133,12 +1151,16 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       const data = await res.json();
   
     if (!res.ok || !data.success) {
+        if (res.status === 409 && data.requiresForceSave && data.billingReconciliation) {
+          setForceBillingSave(false);
+          setBillingMismatchPrompt(data.billingReconciliation);
+        }
         setBillingErrorMessage(data.error || 'Failed to record invoice.');
       } else {
         setBillingSuccessMessage(data.billingReconciliationProgress?.pending
           ? `Split invoice #${invoiceNumber} saved. Cumulative billed quantity: ${data.billingReconciliationProgress.billedQuantity}/${data.billingReconciliationProgress.totalQuantity}. PI comparison will run after the final delivery.`
           : data.billingReconciliation && !data.billingReconciliation.matched
-            ? `Invoice #${invoiceNumber} recorded. PI mismatch: expected ₹${Number(data.billingReconciliation.expectedPiAmount).toFixed(2)}, cumulative billed ₹${Number(data.billingReconciliation.finalInvoiceAmount).toFixed(2)}.`
+            ? `Invoice #${invoiceNumber} force-saved after confirmation. PI mismatch: expected ₹${Number(data.billingReconciliation.expectedPiAmount).toFixed(2)}, final billed ₹${Number(data.billingReconciliation.finalInvoiceAmount).toFixed(2)}.`
             : `Invoice #${invoiceNumber} recorded! Order cleared for dispatch release.`);
         // Optimistically update order in state
         setOrders(prev => prev.map(o => o.id === selectedOrderForBilling.id ? {
@@ -1160,6 +1182,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           setInvoiceFileName('');
           setIsSplitDelivery(false);
           setSplitQuantity('');
+          setBillingMismatchPrompt(null);
+          setForceBillingSave(false);
           setBillingSuccessMessage('');
           setActiveNavTab('billing_history');
           loadData();
@@ -1777,6 +1801,12 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       const activeItems = (order.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
                       const rejectedItems = (order.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
                       const deliverableQty = calculateOrderDeliverableQty(order);
+                      const approvedPayment = getApprovedPiPaymentBreakdown(order);
+                      const paymentMode = String(approvedPayment?.paymentMode || '').toLowerCase();
+                      const paymentLabel = paymentMode === 'split'
+                        ? `Split · Bank ${Number(approvedPayment?.bankPercent ?? 50)}% / Cash ${100 - Number(approvedPayment?.bankPercent ?? 50)}%`
+                        : paymentMode ? paymentMode.charAt(0).toUpperCase() + paymentMode.slice(1) : 'Payment terms not recorded';
+                      const money = (value: unknown) => `₹${(Number(value) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
                       return (
                         <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-order-edit-actor={order.isModifiedBySalesRep ? 'sales' : order.isModifiedByAdmin ? 'admin' : undefined} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
@@ -1808,6 +1838,15 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                               <div>Produced: <strong className="text-purple-700">{order.producedQty || 0}</strong></div>
                               <div>Deliverable: <strong className="text-amber-900 font-bold">{deliverableQty} units</strong></div>
                             </div>
+                            {approvedPayment && (
+                              <div className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-xl border border-blue-300 bg-blue-50/80 px-3 py-2 text-xs font-bold text-slate-950 sm:grid-cols-5">
+                                <div className="col-span-2 sm:col-span-1"><span className="mr-1 text-[10px] font-black uppercase text-blue-900">PI Payment:</span><strong className="font-black">{paymentLabel}</strong></div>
+                                <div>Cash: <strong className="font-mono font-black">{money(approvedPayment.cashAmount)}</strong></div>
+                                <div>Bank: <strong className="font-mono font-black">{money(approvedPayment.bankAmount)}</strong></div>
+                                <div>Total: <strong className="font-mono font-black">{money(approvedPayment.totalAmount)}</strong></div>
+                                <div className="col-span-2 sm:col-span-1">Billing Check: <strong className="font-mono font-black text-blue-950">{money(approvedPayment.billingComparableTotal)}</strong></div>
+                              </div>
+                            )}
                             {order.productionRequisitionNotes && (
                             <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
                               <strong className="inline text-[10px] uppercase tracking-wide">{order.productionRequisitionNoteBy || getInstructionAuthor(order, order.productionRequisitionNotes, 'PRODUCTION_STOCK_CHECK') || 'Legacy record'} (Stock): </strong>
@@ -1834,6 +1873,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                               setSplitQuantity(deliverableQty.toString());
                               setBillingErrorMessage('');
                               setBillingSuccessMessage('');
+                              setBillingMismatchPrompt(null);
+                              setForceBillingSave(false);
                             }}
                             className="px-4 py-2.5 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5 shrink-0"
                           >
@@ -2626,6 +2667,12 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
         );
         const isSkd = selectedOrderForBilling.orderSource === 'DIRECT_SKD' || selectedOrderForBilling.factoryDivision === 'RAW_MATERIAL';
         const deliverableQty = calculateOrderDeliverableQty(selectedOrderForBilling);
+        const approvedPayment = getApprovedPiPaymentBreakdown(selectedOrderForBilling);
+        const paymentMode = String(approvedPayment?.paymentMode || '').toLowerCase();
+        const paymentModeLabel = paymentMode === 'split'
+          ? `Cash / Bank Split · Bank ${Number(approvedPayment?.bankPercent ?? 50)}% / Cash ${100 - Number(approvedPayment?.bankPercent ?? 50)}%`
+          : paymentMode ? paymentMode.charAt(0).toUpperCase() + paymentMode.slice(1) : 'Not recorded on approved PI';
+        const billingMoney = (value: unknown) => `₹${(Number(value) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
         const billingItems = selectedOrderForBilling.items && selectedOrderForBilling.items.length > 0 
           ? selectedOrderForBilling.items 
           : [{
@@ -2697,6 +2744,26 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   <div className="p-2.5 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl font-bold flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
                     <span>{billingErrorMessage}</span>
+                  </div>
+                )}
+
+                {billingMismatchPrompt && (
+                  <div role="alertdialog" aria-live="assertive" className="rounded-xl border-2 border-rose-500 bg-rose-50 p-3 text-slate-950 shadow-sm">
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-black text-rose-900">PI Amount and Billing Amount do not match.</p>
+                        <p className="mt-1 text-xs font-bold">Approved PI billing value: {billingMoney(billingMismatchPrompt.expectedPiAmount)} · Entered bill: {billingMoney(billingMismatchPrompt.finalInvoiceAmount)} · Difference: {billingMoney(Math.abs(billingMismatchPrompt.difference))}</p>
+                        <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm font-extrabold">
+                          <input type="checkbox" checked={forceBillingSave} onChange={event => setForceBillingSave(event.target.checked)} className="h-4 w-4 accent-rose-700" />
+                          Force to Save this billing with the mismatch
+                        </label>
+                        <div className="mt-3 flex flex-wrap justify-end gap-2">
+                          <button type="button" onClick={() => { setBillingMismatchPrompt(null); setForceBillingSave(false); }} className="rounded-lg border border-slate-400 bg-white px-3 py-1.5 text-xs font-bold text-slate-800">Cancel</button>
+                          <button type="button" disabled={!forceBillingSave || billingSubmitting} onClick={() => void executeBilling(true)} className="rounded-lg bg-rose-700 px-3 py-1.5 text-xs font-black text-white disabled:cursor-not-allowed disabled:opacity-50">Force Save</button>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 )}
 
@@ -2776,6 +2843,18 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 </div>
 
                 {/* Mandatory Billing Input Fields */}
+                {approvedPayment && (
+                  <section aria-label="Approved PI payment summary" className="rounded-xl border-2 border-blue-300 bg-blue-50/80 p-3 text-slate-950">
+                    <h4 className="text-sm font-black uppercase tracking-wide text-blue-950">Latest Approved PI · Payment Summary</h4>
+                    <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
+                      <div><span className="block text-[10px] font-bold uppercase text-slate-600">Payment Mode</span><strong className="font-black">{paymentModeLabel}</strong></div>
+                      <div><span className="block text-[10px] font-bold uppercase text-slate-600">Cash Amount</span><strong className="font-mono font-black">{billingMoney(approvedPayment.cashAmount)}</strong></div>
+                      <div><span className="block text-[10px] font-bold uppercase text-slate-600">Bank Amount</span><strong className="font-mono font-black">{billingMoney(approvedPayment.bankAmount)}</strong></div>
+                      <div><span className="block text-[10px] font-bold uppercase text-slate-600">PI Total</span><strong className="font-mono font-black">{billingMoney(approvedPayment.totalAmount)}</strong></div>
+                      <div className="col-span-2 sm:col-span-2"><span className="block text-[10px] font-bold uppercase text-slate-600">PI and Order Value for Billing Check</span><strong className="font-mono text-base font-black text-blue-950">{billingMoney(approvedPayment.billingComparableTotal)}</strong></div>
+                    </div>
+                  </section>
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -2800,7 +2879,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                       required
                       min="1"
                       value={invoiceAmount}
-                      onChange={(e) => setInvoiceAmount(e.target.value)}
+                      onChange={(e) => { setInvoiceAmount(e.target.value); setBillingMismatchPrompt(null); setForceBillingSave(false); }}
                       placeholder="Enter billed amount (₹)"
                       className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-mono font-bold focus:bg-white focus:border-blue-500 outline-none"
                     />
@@ -2950,12 +3029,15 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                         )}
 
                         {approvedOrderPi && (
-                          <div className="flex items-center justify-between p-2 bg-white border border-amber-200 rounded-xl text-xs shadow-2xs">
+                          <div className="space-y-1.5 rounded-xl border-2 border-blue-300 bg-blue-50 p-2.5 text-slate-950">
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white p-2 text-xs shadow-2xs">
                             <div className="flex items-center gap-2 truncate">
                               <span className="px-2 py-0.5 bg-emerald-100 text-emerald-900 rounded font-bold text-[10px] border border-emerald-300">{approvedOrderPi.label}</span>
                               <span className="font-semibold text-slate-800 truncate">{approvedOrderPi.fileName}</span>
                             </div>
-                            <button
+                            <div className="flex flex-wrap items-center justify-end gap-2">
+                              {approvedPayment && <strong className="text-sm font-black text-blue-950">Payment Mode: {paymentModeLabel}</strong>}
+                              <button
                               type="button"
                               onClick={() => openDocumentViewer({
                                 url: approvedOrderPi!.url,
@@ -2968,8 +3050,17 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
                               <span>View Approved Order PI</span>
-                            </button>
+                              </button>
+                            </div>
                           </div>
+                          {approvedPayment && (
+                            <div className="grid grid-cols-3 gap-2 rounded-xl border border-blue-200 bg-blue-50 px-2 py-1.5 text-xs font-black text-slate-950">
+                              <div><span className="block text-[10px] font-bold uppercase text-slate-600">Cash Amount</span>{billingMoney(approvedPayment.cashAmount)}</div>
+                              <div><span className="block text-[10px] font-bold uppercase text-slate-600">Bank Amount</span>{billingMoney(approvedPayment.bankAmount)}</div>
+                              <div><span className="block text-[10px] font-bold uppercase text-slate-600">Total Amount</span>{billingMoney(approvedPayment.totalAmount)}</div>
+                            </div>
+                          )}
+                        </div>
                         )}
                       </div>
                     </div>
@@ -2981,7 +3072,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                     <input
                       type="checkbox"
                       checked={isSplitDelivery}
-                      onChange={(e) => setIsSplitDelivery(e.target.checked)}
+                      onChange={(e) => { setIsSplitDelivery(e.target.checked); setBillingMismatchPrompt(null); setForceBillingSave(false); }}
                       className="w-4 h-4 text-blue-600 rounded-sm"
                     />
                     <span>Split Delivery Billing (Partial Shipment Clearance)</span>
