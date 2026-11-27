@@ -687,16 +687,19 @@ function redactOrderTimelineData<T>(value: T, allowTimeline: boolean): T {
   if (typeof value !== 'object') return value;
   const result: Record<string, unknown> = {};
   for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-    if (/(?:timeline|history|auditlog)/i.test(key)) continue;
+    if (key.toLowerCase() !== 'instructionhistory' && /(?:timeline|history|auditlog)/i.test(key)) continue;
     result[key] = redactOrderTimelineData(entry, false);
   }
   return result as T;
 }
 
 function presentStaffOrder(db: any, user: any, order: any, authRole: string): any {
-  const withAccounting = hasOrderAccountingDataPermission(db, user)
+  const permission = hasOrderAccountingDataPermission(db, user);
+  const role = String(user?.role || '').toUpperCase();
+  const withAccounting = ['MAIN_ADMIN', 'ADMIN'].includes(role)
     ? order
     : sanitizeCustomerOrderNestedFinancials(order, {
+        includeAccountingData: permission,
         includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
       });
   return redactOrderTimelineData(withAccounting, hasOrderHistoryTimelinePermission(db, user));

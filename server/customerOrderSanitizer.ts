@@ -16,6 +16,8 @@ const concealFinancialText = (value: string): string => {
 };
 
 export interface CustomerOrderSanitizerOptions {
+  /** Allow staff with accounting permission to read invoice and billing data. */
+  includeAccountingData?: boolean;
   /** Allow authorized factory/production/store staff to read internal instructions. */
   includeInstructionHistory?: boolean;
 }
@@ -25,13 +27,14 @@ export function sanitizeCustomerOrderNestedFinancials<T>(
   options: CustomerOrderSanitizerOptions = {},
   depth = 0
 ): T {
-  if (typeof value === 'string') return concealFinancialText(value) as T;
+  if (typeof value === 'string') return (options.includeAccountingData ? value : concealFinancialText(value)) as T;
   if (Array.isArray(value)) return value.map(v => sanitizeCustomerOrderNestedFinancials(v, options, depth + 1)) as T;
   if (!value || typeof value !== 'object') return value;
   const result: Record<string, unknown> = {};
   for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
     const operationalInstructionLedger = depth === 0 && options.includeInstructionHistory === true && key.toLowerCase() === 'instructionhistory';
-    if (PRIVATE_KEY.test(key) && !operationalInstructionLedger) continue;
+    const protectedFromAccountingAccess = /(quotedprice|costprice|sellingprice|purchaseprice)/i.test(key);
+    if (PRIVATE_KEY.test(key) && !operationalInstructionLedger && (!options.includeAccountingData || protectedFromAccountingAccess)) continue;
     result[key] = sanitizeCustomerOrderNestedFinancials(entry, options, depth + 1);
   }
   return result as T;
