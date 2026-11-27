@@ -172,7 +172,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
           canPlaceDirectFactoryOrder: data.canPlaceDirectFactoryOrder === true
         });
       })
-      .catch(error => {
+      .catch((error: any) => {
         if (error?.name !== 'AbortError') {
           setRepPermissions({ canPlaceCustomOrder: false, canPlaceDirectFactoryOrder: false });
         }

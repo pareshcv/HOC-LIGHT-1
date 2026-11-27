@@ -11553,9 +11553,6 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(401).json({ success: false, error: 'UNAUTHORIZED', message: 'Invalid or expired session' });
     }
     const db = ensureCrmDataInitialized(getDatabase());
-    const member = db.members.find(m => m.id === session.id || m.memberId === session.memberId || (session.mobile && normalizeMobileDigits(m.mobile) === normalizeMobileDigits(session.mobile)));
-    const rep = db.salesReps.find(r => r.id === session.id || (session.mobile && normalizeMobileDigits(r.mobile) === normalizeMobileDigits(session.mobile)));
-
     const canCustom = hasCustomFactoryOrderPermission(db, session);
     const canDirect = hasDirectFactoryOrderPermission(db, session);
 

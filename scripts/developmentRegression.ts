@@ -354,7 +354,7 @@ export const developmentTests = [
     const server = app.listen(0, '127.0.0.1');
     await new Promise<void>(resolve => server.once('listening', resolve));
     const address: any = server.address();
-    const sessions: any = { a: ['member-dev-a', 'SALES_REPRESENTATIVE'], b: ['dev-b', 'SALES_REPRESENTATIVE'], head: ['dev-head', 'SALES_HEAD'], admin: ['admin', 'MAIN_ADMIN'], factory: ['dev-factory', 'FACTORY_MANAGER'], accounting: ['dev-accounting', 'ACCOUNTING'], customer: ['dev-customer', 'customer'] };
+    const sessions: any = { a: ['member-dev-a', 'SALES_REPRESENTATIVE'], b: ['dev-b', 'SALES_REPRESENTATIVE'], orphan: ['missing-member', 'SALES_REPRESENTATIVE'], head: ['dev-head', 'SALES_HEAD'], admin: ['admin', 'MAIN_ADMIN'], factory: ['dev-factory', 'FACTORY_MANAGER'], accounting: ['dev-accounting', 'ACCOUNTING'], customer: ['dev-customer', 'customer'] };
     const tokens: string[] = [];
     for (const [key, [userId, role]] of Object.entries(sessions) as any) {
       const token = `development-${key}-test-session-token`; tokens.push(token);
@@ -532,15 +532,16 @@ export const developmentTests = [
       linkedRep.canPlaceCustomOrder = true;
       const memberPermissionResponse: any = await (await request('a', '/members/me')).json();
       assert.equal(memberPermissionResponse.canPlaceCustomOrder, false, 'the member permission is authoritative even when the linked sales-rep snapshot is stale');
-      const enquiryCountBeforeForbiddenCustomOrder = db.enquiries.length;
+      const orphanPermission: any = await (await request('orphan', '/members/me')).json();
+      assert.equal(orphanPermission.canPlaceCustomOrder, false, 'a session with no matching member or sales-rep row must fail closed');
+      const enquiryCountBeforeForbiddenCustomOrder = (db.enquiries || []).length;
       const forbiddenCustomOrderResponse = await request('a', '/crm/custom-order', 'POST', {
         clientSubmissionId: 'regression-custom-order-forbidden',
         customerName: 'Forbidden Custom Order',
         items: [{ productName: 'Test model', quantity: 1 }]
       });
       assert.equal(forbiddenCustomOrderResponse.status, 403, 'a staff member without custom-order access is rejected by the create endpoint');
-      assert.equal(db.enquiries.length, enquiryCountBeforeForbiddenCustomOrder, 'forbidden custom order must not create an enquiry');
-      repMember.canPlaceDirectFactoryOrder = false;
+      assert.equal((db.enquiries || []).length, enquiryCountBeforeForbiddenCustomOrder, 'forbidden custom order must not create an enquiry');
       repMember.canPlaceDirectFactoryOrder = false;
       const forbiddenDirectOrderResponse = await request('a', '/crm/direct-factory-order', 'POST', {
         clientSubmissionId: 'regression-direct-order-forbidden',
