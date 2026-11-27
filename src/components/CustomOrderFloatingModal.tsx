@@ -148,32 +148,42 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
   // Helper to determine exact permission for staff / rep
   const [repPermissions, setRepPermissions] = useState<{ canPlaceDirectFactoryOrder: boolean; canPlaceCustomOrder: boolean }>({
-    canPlaceDirectFactoryOrder: true,
-    canPlaceCustomOrder: true
+    canPlaceDirectFactoryOrder: false,
+    canPlaceCustomOrder: false
   });
 
   useEffect(() => {
     const token = localStorage.getItem('hoc_rep_token') || localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_admin_token') || '';
-    if (token) {
-      fetch('/api/members/me', {
-        headers: { Authorization: `Bearer ${token}` }
+    const controller = new AbortController();
+    setRepPermissions({ canPlaceCustomOrder: false, canPlaceDirectFactoryOrder: false });
+    if (!token) return () => controller.abort();
+
+    fetch('/api/members/me', {
+      cache: 'no-store',
+      headers: { Authorization: `Bearer ${token}`, 'Cache-Control': 'no-cache' },
+      signal: controller.signal
+    })
+      .then(async response => {
+        if (!response.ok) throw new Error(`Permission lookup failed: ${response.status}`);
+        const data = await response.json();
+        if (!data || !data.success) throw new Error('Permission lookup returned no member record.');
+        setRepPermissions({
+          canPlaceCustomOrder: data.canPlaceCustomOrder === true,
+          canPlaceDirectFactoryOrder: data.canPlaceDirectFactoryOrder === true
+        });
       })
-      .then(r => r.json())
-      .then(data => {
-        if (data && data.success) {
-          setRepPermissions({
-            canPlaceCustomOrder: data.canPlaceCustomOrder !== false,
-            canPlaceDirectFactoryOrder: data.canPlaceDirectFactoryOrder !== false
-          });
+      .catch(error => {
+        if (error?.name !== 'AbortError') {
+          setRepPermissions({ canPlaceCustomOrder: false, canPlaceDirectFactoryOrder: false });
         }
-      })
-      .catch(() => {});
-    }
+      });
+
+    return () => controller.abort();
   }, [salesRepUser, memberUser]);
 
   const isStaffOrRep = isRepLoggedIn || isMemberAuthenticated || Boolean(memberUser);
-  const canPlaceCustomOrder = isCustomerLoggedIn || isAdminLoggedIn || (isStaffOrRep && repPermissions.canPlaceCustomOrder !== false);
-  const canShowDirectFactoryOrder = isAdminLoggedIn || (isStaffOrRep && repPermissions.canPlaceDirectFactoryOrder !== false);
+  const canPlaceCustomOrder = isCustomerLoggedIn || isAdminLoggedIn || (isStaffOrRep && repPermissions.canPlaceCustomOrder === true);
+  const canShowDirectFactoryOrder = isAdminLoggedIn || (isStaffOrRep && repPermissions.canPlaceDirectFactoryOrder === true);
 
   // Listen for open-custom-order-modal event from cart or other components
   useEffect(() => {
@@ -182,6 +192,9 @@ export const CustomOrderFloatingModal: React.FC = () => {
       setIsCartMode(Boolean(fromCart));
       if (!isAnyUserLoggedIn) {
         openAuthModal?.('login');
+      } else if (isStaffOrRep && !canPlaceCustomOrder && !canShowDirectFactoryOrder) {
+        setIsOpen(false);
+        setErrorMessage('Your account does not have permission to create custom or direct factory orders.');
       } else {
         setSelectedCustomerId('');
         setIsOpen(true);
@@ -191,7 +204,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
     return () => {
       window.removeEventListener('open-custom-order-modal', handleOpen);
     };
-  }, [isAnyUserLoggedIn, openAuthModal]);
+  }, [isAnyUserLoggedIn, openAuthModal, isStaffOrRep, canPlaceCustomOrder, canShowDirectFactoryOrder]);
 
   // Order lines: optional reference-only quoted price, never used for calculations.
   const createDefaultRow = (id: string, supplyType: SupplyType | '' = ''): OrderLineItem => ({

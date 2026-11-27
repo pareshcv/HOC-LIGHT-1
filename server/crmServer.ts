@@ -671,6 +671,15 @@ function hasOrderAccountingDataPermission(db: any, user: any): boolean {
   return (rep || (member ? findSalesRepForMember(db, member) : undefined))?.canViewAccountingData === true;
 }
 
+function hasCustomFactoryOrderPermission(db: any, user: any): boolean {
+  const role = String(user?.role || '').toUpperCase();
+  if (['MAIN_ADMIN', 'ADMIN'].includes(role)) return true;
+  const member = resolveMemberForAuthenticatedUser(db, user);
+  const rep = resolveSalesRepForAuthenticatedUser(db, user);
+  if (typeof member?.canPlaceCustomOrder === 'boolean') return member.canPlaceCustomOrder;
+  return (rep || (member ? findSalesRepForMember(db, member) : undefined))?.canPlaceCustomOrder === true;
+}
+
 function hasDirectFactoryOrderPermission(db: any, user: any): boolean {
   const role = String(user?.role || '').toUpperCase();
   if (['MAIN_ADMIN', 'ADMIN'].includes(role)) return true;
@@ -5600,14 +5609,8 @@ identifier, password } = req.body;
     const db = ensureCrmDataInitialized(getDatabase());
     const authUser = (req as any).user;
     const authRole = String(authUser?.role || '').toUpperCase();
-    if (['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(authRole)) {
-      const staffId = String(authUser?.userId || authUser?.id || '').replace(/^member-/, '');
-      const member = db.members.find(m => m.id === staffId || m.id === `member-${staffId}` || m.memberId === authUser.identifier || m.mobile === authUser.mobile);
-      const rep = db.salesReps.find(r => r.id === staffId || r.employeeId === authUser.identifier || r.mobile === authUser.mobile);
-      const canCustom = member?.canPlaceCustomOrder ?? rep?.canPlaceCustomOrder ?? false;
-      if (!canCustom) {
-        return res.status(403).json({ error: 'Unauthorized: Custom order placement permission is disabled for your account.' });
-      }
+    if (authUser && !['MAIN_ADMIN', 'ADMIN', 'CUSTOMER'].includes(authRole) && !hasCustomFactoryOrderPermission(db, authUser)) {
+      return res.status(403).json({ error: 'Unauthorized: Custom order placement permission is disabled for your account.' });
     }
 
     const clientSubmissionId = String(req.body?.clientSubmissionId || '').trim();
@@ -11553,12 +11556,12 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const member = db.members.find(m => m.id === session.id || m.memberId === session.memberId || (session.mobile && normalizeMobileDigits(m.mobile) === normalizeMobileDigits(session.mobile)));
     const rep = db.salesReps.find(r => r.id === session.id || (session.mobile && normalizeMobileDigits(r.mobile) === normalizeMobileDigits(session.mobile)));
 
-    const canCustom = member?.canPlaceCustomOrder ?? rep?.canPlaceCustomOrder ?? true;
+    const canCustom = hasCustomFactoryOrderPermission(db, session);
     const canDirect = hasDirectFactoryOrderPermission(db, session);
 
     return res.json({
       success: true,
-      canPlaceCustomOrder: canCustom !== false,
+      canPlaceCustomOrder: canCustom,
       canPlaceDirectFactoryOrder: canDirect,
       canViewAccountingData: hasOrderAccountingDataPermission(db, session),
       role: session.role,
