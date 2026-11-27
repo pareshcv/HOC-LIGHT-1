@@ -285,7 +285,9 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
 
     window.addEventListener('hoc-database-revision', onDatabaseRevision);
     void checkDbVersion();
-    const interval = window.setInterval(() => { void checkDbVersion(); }, 30000);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void checkDbVersion();
+    }, 30000);
     const onVisibilityChange = () => {
       if (document.visibilityState === 'visible') void checkDbVersion();
     };
