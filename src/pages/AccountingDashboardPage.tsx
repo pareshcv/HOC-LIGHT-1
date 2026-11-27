@@ -306,11 +306,29 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [orderReferenceAmount, setOrderReferenceAmount] = useState<number>(0);
   const [invoicePdfUrl, setInvoicePdfUrl] = useState('');
   const [invoiceFileName, setInvoiceFileName] = useState('');
+
   const [isSplitDelivery, setIsSplitDelivery] = useState(false);
   const [splitQuantity, setSplitQuantity] = useState('');
   const [billingSubmitting, setBillingSubmitting] = useState(false);
   const [billingSuccessMessage, setBillingSuccessMessage] = useState('');
   const [billingErrorMessage, setBillingErrorMessage] = useState('');
+  const uploadInvoicePdf = (file: File) => {
+    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+      setBillingErrorMessage('Please upload a PDF invoice file.');
+      return;
+    }
+    setBillingErrorMessage('');
+    setInvoiceFileName(file.name);
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const res = await fetch('/api/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dataUrl: reader.result, name: 'inv_' + Date.now() + '_' + file.name }) });
+        const data = await res.json();
+        setInvoicePdfUrl(data.url || (reader.result as string));
+      } catch { setInvoicePdfUrl(reader.result as string); }
+    };
+    reader.readAsDataURL(file);
+  };
   const [billingMismatchPrompt, setBillingMismatchPrompt] = useState<{ expectedPiAmount: number; finalInvoiceAmount: number; difference: number; splitDelivery?: boolean } | null>(null);
   const [forceBillingSave, setForceBillingSave] = useState(false);
   const [showAllBillingInstructions, setShowAllBillingInstructions] = useState(false);
@@ -2842,144 +2860,48 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
 
                 </div>
 
-                {/* Mandatory Billing Input Fields */}
-                {approvedPayment && (
-                  <section aria-label="Approved PI payment summary" className="rounded-xl border-2 border-blue-300 bg-blue-50/80 p-3 text-slate-950">
-                    <h4 className="text-sm font-black uppercase tracking-wide text-blue-950">Latest Approved PI · Payment Summary</h4>
-                    <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
-                      <div><span className="block text-[10px] font-bold uppercase text-slate-600">Payment Mode</span><strong className="font-black">{paymentModeLabel}</strong></div>
-                      <div><span className="block text-[10px] font-bold uppercase text-slate-600">Cash Amount</span><strong className="font-mono font-black">{billingMoney(approvedPayment.cashAmount)}</strong></div>
-                      <div><span className="block text-[10px] font-bold uppercase text-slate-600">Bank Amount</span><strong className="font-mono font-black">{billingMoney(approvedPayment.bankAmount)}</strong></div>
-                      <div><span className="block text-[10px] font-bold uppercase text-slate-600">PI Total</span><strong className="font-mono font-black">{billingMoney(approvedPayment.totalAmount)}</strong></div>
-                      <div className="col-span-2 sm:col-span-2"><span className="block text-[10px] font-bold uppercase text-slate-600">PI and Order Value for Billing Check</span><strong className="font-mono text-base font-black text-blue-950">{billingMoney(approvedPayment.billingComparableTotal)}</strong></div>
+                {/* Compact billing fields with a side-by-side PDF drop zone */}
+                <div className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-2 sm:items-stretch">
+                  <div className="grid content-start gap-2.5">
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-slate-700">Add Invoice Number <span className="text-rose-500">* (Mandatory)</span></label>
+                      <input type="text" required value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)} placeholder="e.g. GST/26-27/0842 (from Tally)" className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-mono font-bold text-slate-900 outline-none focus:border-blue-500 focus:bg-white" />
+                      <span className="mt-1 block text-[10px] text-slate-500">Official Tally GST Tax Invoice Reference</span>
                     </div>
-                  </section>
-                )}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Add Invoice Number <span className="text-rose-500">* (Mandatory)</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={invoiceNumber}
-                      onChange={(e) => setInvoiceNumber(e.target.value)}
-                      placeholder="e.g. GST/26-27/0842 (from Tally)"
-                      className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-mono font-bold focus:bg-white focus:border-blue-500 outline-none"
-                    />
-                    <span className="text-[10px] text-slate-500 block mt-1">Official Tally GST Tax Invoice Reference</span>
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-slate-700">Add Invoice Amount (₹) <span className="text-rose-500">* (Mandatory)</span></label>
+                      <input type="number" required min="1" value={invoiceAmount} onChange={(e) => { setInvoiceAmount(e.target.value); setBillingMismatchPrompt(null); setForceBillingSave(false); }} placeholder="Enter billed amount (₹)" className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-mono font-bold text-slate-900 outline-none focus:border-blue-500 focus:bg-white" />
+                    </div>
                   </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Add Invoice Amount (₹) <span className="text-rose-500">* (Mandatory)</span>
-                    </label>
-                    <input
-                      type="number"
-                      required
-                      min="1"
-                      value={invoiceAmount}
-                      onChange={(e) => { setInvoiceAmount(e.target.value); setBillingMismatchPrompt(null); setForceBillingSave(false); }}
-                      placeholder="Enter billed amount (₹)"
-                      className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-mono font-bold focus:bg-white focus:border-blue-500 outline-none"
-                    />
-                  </div>
-                </div>
-
-                {/* Dedicated Tax Invoice PDF Document Upload (Simple Browse PDF Only) */}
-                <div className="space-y-1.5 pt-1">
-                  <div className="flex items-center justify-between">
-                    <label className="block text-xs font-bold text-slate-700">
-                      Attach Tax Invoice PDF <span className="text-slate-400 font-normal">(Optional)</span>
-                    </label>
-                    <span className="text-[10px] text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
-                      PDF Document Only
-                    </span>
-                  </div>
-
-                  {invoicePdfUrl ? (
-                    <div className="flex items-center justify-between p-3 bg-emerald-50 border border-emerald-200 rounded-2xl shadow-2xs">
-                      <div className="flex items-center gap-2.5 truncate">
-                        <FileText className="w-5 h-5 text-emerald-600 shrink-0" />
-                        <div className="truncate">
-                          <p className="text-xs font-bold text-slate-900 truncate">
-                            {invoiceFileName || 'Tax_Invoice.pdf'}
-                          </p>
-                          <div className="flex items-center gap-2 mt-0.5">
-                            <span className="text-[10px] text-emerald-700 font-bold">✓ PDF Ready</span>
-                            <button
-                              type="button"
-                              onClick={() => openDocumentViewer({
-                                url: invoicePdfUrl,
-                                title: `Tax Invoice - #${invoiceNumber || 'Final'}`,
-                                subtitle: invoiceFileName || 'Tax_Invoice.pdf',
-                                fileName: invoiceFileName || 'Tax_Invoice.pdf',
-                                customerName: selectedOrderForBilling?.customerShopName || selectedOrderForBilling?.customerName,
-                                documentType: 'INVOICE'
-                              })}
-                              className="text-[10px] text-emerald-700 font-bold hover:underline cursor-pointer flex items-center gap-1"
-                            >
-                              <Eye className="w-3 h-3" />
-                              <span>Preview PDF</span>
-                            </button>
+                  <div className="flex min-h-[112px] flex-col">
+                    <div className="mb-1 flex items-center justify-between gap-2">
+                      <label className="block text-xs font-bold text-slate-700">Attach Tax Invoice PDF <span className="font-normal text-slate-400">(Optional)</span></label>
+                      <span className="shrink-0 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700">PDF only</span>
+                    </div>
+                    {invoicePdfUrl ? (
+                      <div className="flex flex-1 items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <FileText className="h-4 w-4 shrink-0 text-emerald-600" />
+                          <div className="min-w-0 truncate">
+                            <p className="truncate text-xs font-bold text-slate-900">{invoiceFileName || 'Tax_Invoice.pdf'}</p>
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] font-bold text-emerald-700">✓ PDF Ready</span>
+                              <button type="button" onClick={() => openDocumentViewer({ url: invoicePdfUrl, title: 'Tax Invoice - #' + (invoiceNumber || 'Final'), subtitle: invoiceFileName || 'Tax_Invoice.pdf', fileName: invoiceFileName || 'Tax_Invoice.pdf', customerName: selectedOrderForBilling?.customerShopName || selectedOrderForBilling?.customerName, documentType: 'INVOICE' })} className="flex items-center gap-1 text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer"><Eye className="h-3 w-3" /><span>Preview</span></button>
+                            </div>
                           </div>
                         </div>
+                        <button type="button" onClick={() => { setInvoicePdfUrl(''); setInvoiceFileName(''); }} className="shrink-0 rounded-lg border border-rose-200 bg-white px-2 py-1 text-[10px] font-bold text-rose-600 hover:bg-rose-50 cursor-pointer">Replace</button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setInvoicePdfUrl('');
-                          setInvoiceFileName('');
-                        }}
-                        className="px-2.5 py-1.5 bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 rounded-xl text-xs font-bold cursor-pointer shrink-0 transition-colors"
-                      >
-                        Remove / Replace
-                      </button>
-                    </div>
-                  ) : (
-                    <label className="flex flex-col items-center justify-center p-4 sm:p-5 border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-2xl cursor-pointer bg-slate-50 hover:bg-blue-50/40 transition-all text-center group">
-                      <div className="w-10 h-10 rounded-full bg-blue-100 group-hover:bg-blue-200 flex items-center justify-center text-blue-600 mb-1.5 transition-colors">
-                        <Upload className="w-5 h-5" />
-                      </div>
-                      <span className="text-xs font-bold text-slate-800 group-hover:text-blue-700">
-                        Choose PDF File / Browse PDF
-                      </span>
-                      <span className="text-[10px] text-slate-400 mt-0.5">
-                        Click to browse Tax Invoice PDF from device
-                      </span>
-                      <input
-                        type="file"
-                        accept="application/pdf"
-                        className="hidden"
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          setInvoiceFileName(file.name);
-                          const reader = new FileReader();
-                          reader.onload = async () => {
-                            try {
-                              const res = await fetch('/api/upload', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ dataUrl: reader.result, name: `inv_${Date.now()}_${file.name}` })
-                              });
-                              const d = await res.json();
-                              if (d.url) {
-                                setInvoicePdfUrl(d.url);
-                              } else {
-                                setInvoicePdfUrl(reader.result as string);
-                              }
-                            } catch {
-                              setInvoicePdfUrl(reader.result as string);
-                            }
-                          };
-                          reader.readAsDataURL(file);
-                        }}
-                      />
-                    </label>
-                  )}
+                    ) : (
+                      <label onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }} onDrop={(e) => { e.preventDefault(); const file = e.dataTransfer.files?.[0]; if (file) uploadInvoicePdf(file); }} className="group flex flex-1 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-center transition-colors hover:border-blue-500 hover:bg-blue-50/40">
+                        <Upload className="mb-1 h-5 w-5 text-blue-600 transition-colors group-hover:text-blue-700" />
+                        <span className="text-xs font-bold text-slate-800 group-hover:text-blue-700">Choose PDF / Drop here</span>
+                        <span className="text-[10px] text-slate-500">Browse or drag and drop a tax invoice</span>
+                        <input type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) uploadInvoicePdf(file); e.currentTarget.value = ''; }} />
+                      </label>
+                    )}
+                  </div>
                 </div>
-
                 {/* Attached Proforma Invoices (Approved Enquiry & Order PI) for Billing Verification */}
                 {(() => {
                   const ordAny: any = selectedOrderForBilling;
@@ -3036,7 +2958,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                               <span className="font-semibold text-slate-800 truncate">{approvedOrderPi.fileName}</span>
                             </div>
                             <div className="flex flex-wrap items-center justify-end gap-2">
-                              {approvedPayment && <strong className="text-sm font-black text-blue-950">Payment Mode: {paymentModeLabel}</strong>}
+                              {approvedPayment && <strong className="text-[17px] font-black text-blue-950">Payment Mode: {paymentModeLabel}</strong>}
                               <button
                               type="button"
                               onClick={() => openDocumentViewer({
