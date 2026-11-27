@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, Rea
 import { Product, Category, WebsiteSettings, EnquiryRecord, AdminUser } from '../types';
 import { initialProducts, initialCategories, initialSettings } from '../data/catalogueData';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
-import { onManualAppRefresh } from '../utils/appDataRefresh';
+import { onManualAppRefresh, publishDatabaseRevision } from '../utils/appDataRefresh';
 
 interface CatalogueContextType {
   products: Product[];
@@ -251,7 +251,10 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
             const previousRevision = lastKnownRevisionRef.current;
             lastKnownRevisionRef.current = data.revision;
             if (revisionAt) lastKnownRevisionAtRef.current = revisionAt;
-            if (previousRevision > 0) await fetchRemoteData();
+            if (previousRevision > 0) {
+              await fetchRemoteData();
+              publishDatabaseRevision(data.revision, revisionAt);
+            }
           }
         }
       } catch {

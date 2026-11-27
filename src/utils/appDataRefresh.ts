@@ -219,9 +219,9 @@ export function requestManualAppRefresh(): void {
   broadcastAcrossTabs(MANUAL_REFRESH_EVENT);
 }
 
-export function publishDatabaseRevision(revision: number): void {
+export function publishDatabaseRevision(revision: number, lastModified?: string): void {
   if (typeof window === 'undefined') return;
-  const detail = { revision };
+  const detail = { revision, ...(lastModified ? { lastModified } : {}) };
   dispatchDatabaseRevision(detail, true);
 }
 
