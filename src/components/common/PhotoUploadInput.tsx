@@ -12,6 +12,7 @@ interface PhotoUploadInputProps {
   placeholderText?: string;
   shape?: 'square' | 'circle';
   className?: string;
+  buttonStyle?: 'default' | 'customer-form';
 }
 
 export const PhotoUploadInput: React.FC<PhotoUploadInputProps> = ({
@@ -21,7 +22,8 @@ export const PhotoUploadInput: React.FC<PhotoUploadInputProps> = ({
   onChange,
   placeholderText = 'Select photo from device or paste image link',
   shape = 'square',
-  className = ''
+  className = '',
+  buttonStyle = 'default'
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [compressing, setCompressing] = useState(false);
@@ -148,7 +150,10 @@ export const PhotoUploadInput: React.FC<PhotoUploadInputProps> = ({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={compressing}
-                className="flex-1 flex items-center justify-center gap-2 py-2 px-3 bg-slate-50 hover:bg-amber-50/60 border border-dashed border-slate-300 hover:border-amber-400 rounded-xl text-xs font-semibold text-slate-700 hover:text-amber-900 transition-all cursor-pointer shadow-2xs"
+                data-customer-form-action={buttonStyle === 'customer-form' ? 'photo' : undefined}
+                className={buttonStyle === 'customer-form'
+                  ? 'flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-sm'
+                  : 'flex-1 flex items-center justify-center gap-2 py-2 px-3 bg-slate-50 hover:bg-amber-50/60 border border-dashed border-slate-300 hover:border-amber-400 rounded-xl text-xs font-semibold text-slate-700 hover:text-amber-900 transition-all cursor-pointer shadow-2xs'}
               >
                 {compressing ? (
                   <span className="animate-pulse flex items-center gap-1.5">
@@ -166,7 +171,10 @@ export const PhotoUploadInput: React.FC<PhotoUploadInputProps> = ({
               <button
                 type="button"
                 onClick={() => setShowUrlInput(true)}
-                className="px-2.5 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 rounded-xl text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                data-customer-form-action={buttonStyle === 'customer-form' ? 'link' : undefined}
+                className={buttonStyle === 'customer-form'
+                  ? 'px-2.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-sm'
+                  : 'px-2.5 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 rounded-xl text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors'}
                 title="Paste image web link"
               >
                 <LinkIcon className="w-3.5 h-3.5" />
