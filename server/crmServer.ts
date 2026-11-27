@@ -1399,7 +1399,7 @@ export function requireRoles(...roles: string[]) {
 
 export function createCrmRouter(
   getDatabase: () => ExtendedDatabase,
-  saveDatabase: (db: ExtendedDatabase) => void
+  saveDatabase: (db: ExtendedDatabase) => Promise<boolean> | void
 ): Router {
   globalGetDatabase = getDatabase;
   globalSaveDatabase = saveDatabase;
@@ -13521,7 +13521,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
     logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `Updated member details: ${member.name} (${member.memberId})`, getClientIp(req));
     const saveCompleted = await saveDatabase(db);
-    if (saveCompleted && accountingPermissionChanged) {
+    if (saveCompleted !== false && accountingPermissionChanged) {
       notifyAccountPermissionsChanged([
         member.id, member.memberId, member.mobile, originalMemberId, originalMemberMobile,
         linkedSalesRep?.id, linkedSalesRep?.employeeId, linkedSalesRep?.mobile, linkedSalesRep?.email
