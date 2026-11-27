@@ -471,11 +471,13 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                   </div>
                 </div>
                 {assignmentOptions && (
+                  <>
                   <label className="inline-flex items-center gap-2 rounded-lg px-2 py-1 text-xs font-bold text-slate-700">
                     <input type="radio" name="customer-default-address" checked={defaultAddressKey === 'main'} onChange={() => setDefaultAddressKey('main')} className="h-4 w-4 accent-blue-700" />
                     Main address is default
                   </label>
                   <CustomerDeliveryAddressesEditor addresses={deliveryAddresses} onChange={setDeliveryAddresses} mainShopName={formData.shopName} defaultAddressKey={defaultAddressKey} onDefaultAddressChange={setDefaultAddressKey} />
+                  </>
                 )}
               </div>
 
