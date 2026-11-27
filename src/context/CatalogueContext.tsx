@@ -266,7 +266,7 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
 
     const onDatabaseRevision = (event: Event) => {
       if (disposed) return;
-      const detail = (event as CustomEvent<{ revision?: number; domains?: string[] }>).detail;
+      const detail = (event as CustomEvent<{ revision?: number; lastModified?: string; domains?: string[] }>).detail;
       const revision = Number(detail?.revision);
       const previousRevision = lastKnownRevisionRef.current;
       const revisionAt = String(detail?.lastModified || '');
