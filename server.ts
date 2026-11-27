@@ -118,9 +118,9 @@ onSessionRevoked((tokenHash) => {
 });
 
 onAccountPermissionsChanged((identities) => {
-  const frame = 'event: account-permissions-changed\\ndata: ' + JSON.stringify({
+  const frame = 'event: account-permissions-changed\ndata: ' + JSON.stringify({
     ...getDbRevisionInfo(), domains: ['orders', 'settings']
-  }) + '\\n\\n';
+  }) + '\n\n';
   const changed = new Set(identities);
   for (const [subscriber, session] of databaseRevisionSubscribers) {
     if (!session.identities.some(identity => changed.has(identity))) continue;

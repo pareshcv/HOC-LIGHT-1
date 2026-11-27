@@ -13519,7 +13519,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       });
     }
 
-    logAudit(db, 'Super Admin', 'super_admin', `ADMIN_ACTION`, `Updated member details: ${member.name} (${member.memberId})`, getClientIp(req));
+    logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `Updated member details: ${member.name} (${member.memberId})`, getClientIp(req));
     const saveCompleted = await saveDatabase(db);
     if (saveCompleted && accountingPermissionChanged) {
       notifyAccountPermissionsChanged([
