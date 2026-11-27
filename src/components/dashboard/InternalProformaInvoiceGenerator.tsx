@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { toPng } from 'html-to-image';
+import html2canvas from 'html2canvas';
 import { calculatePi, calculatePiForDocument, type PiLineInput, type PiPaymentMode } from '../../utils/proformaInvoiceCalculator';
 import { parseSignedMoneyDraft, sanitizeSignedMoneyDraft } from '../../utils/signedMoneyInput';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../../utils/orderItemTax';
@@ -126,11 +127,40 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
           return;
         }
       }
-      const image = await toPng(previewRef.current, { backgroundColor: '#ffffff', pixelRatio: 2, cacheBust: true });
+      const renderWithCanvasFallback = async (scale: number) => {
+        const canvas = await html2canvas(previewRef.current!, {
+          backgroundColor: '#ffffff',
+          scale,
+          useCORS: true,
+          allowTaint: false,
+          logging: false
+        });
+        return canvas.toDataURL('image/png');
+      };
+      let image: string;
+      try {
+        image = await toPng(previewRef.current, { backgroundColor: '#ffffff', pixelRatio: 2, cacheBust: true });
+      } catch {
+        image = await renderWithCanvasFallback(1.6);
+      }
+      const base64Payload = image.slice(image.indexOf(',') + 1);
+      if (Math.ceil(base64Payload.length * 0.75) > 14 * 1024 * 1024) {
+        image = await renderWithCanvasFallback(1.2);
+      }
+      if (Math.ceil(image.slice(image.indexOf(',') + 1).length * 0.75) > 15 * 1024 * 1024) {
+        throw new Error('PI image is larger than the 15 MB upload limit. Reduce the invoice content and try again.');
+      }
       const filename = `PI-${referenceId.replace(/[^a-zA-Z0-9-]/g, '-')}.png`;
+      const token = ['hoc_admin_token', 'hoc_member_token', 'hoc_rep_token', 'hoc_customer_token']
+        .map(key => { try { return localStorage.getItem(key); } catch { return null; } })
+        .find(Boolean);
       const uploadResponse = await fetch('/api/upload/generated-pi', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}`, 'x-auth-token': token } : {})
+        },
         body: JSON.stringify({ dataUrl: image, name: filename }),
       });
       const uploadData = await uploadResponse.json().catch(() => null);
@@ -152,8 +182,8 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
           oldBankAmount, oldCashAmount, bankRoundOff: bankRoundOffAmount, cashRoundOff: cashRoundOffAmount, forceGenerate, totals, invoiceTotals
         })
       }, photo);
-    } catch {
-      setError('Could not prepare or upload the PI image. Please retry.');
+    } catch (error: any) {
+      setError(error?.message || 'Could not render or upload the PI image. Please retry.');
     } finally {
       setWorking(false);
     }
