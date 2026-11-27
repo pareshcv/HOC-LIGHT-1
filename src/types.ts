@@ -946,6 +946,7 @@ export interface OrderRecord {
   piRequired?: boolean;
   piStatus?: 'PI_NOT_REQUIRED' | 'PI_PENDING' | 'PI_CREATED' | 'PI_VERIFICATION_PENDING' | 'PI_APPROVED' | 'PI_REVISION_REQUIRED' | 'PI_SUPERSEDED';
   piRevisions?: PIRevision[];
+  piPaymentBreakdown?: Record<string, any>;
   currentApprovedPi?: PIRevision;
   customerVisiblePi?: { revisionNumber: number; piFileUrl: string; createdAt?: string };
   piFileUrl?: string;
