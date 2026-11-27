@@ -13282,7 +13282,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
         return res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
       }
       const partyMobileConflict = member.role !== 'MAIN_ADMIN' && (((db as any).mountingPcbParties || []) as any[]).some(party => normalizeMobileDigits(party.phone || party.mobile || party.memberId) === cleanMobile);
-      const dup = partyMobileConflict || (db.members || []).some(m => m.id !== member.id && m.mobile.slice(-10) === cleanMobile);
+      const dup = partyMobileConflict || (db.members || []).some(m => m.id !== member.id && normalizeMobileDigits(m.mobile) === cleanMobile);
       if (dup) {
         return res.status(400).json({ error: 'Another member is already registered with this mobile number.' });
       }
