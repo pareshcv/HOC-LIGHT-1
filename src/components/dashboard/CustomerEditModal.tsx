@@ -48,7 +48,10 @@ export const CustomerEditModal: React.FC<CustomerEditModalProps> = ({
   const [editPassword, setEditPassword] = useState('');
   const [editPhotoUrl, setEditPhotoUrl] = useState(customer?.photoUrl || customer?.shopLogoUrl || '');
   const [editDeliveryAddresses, setEditDeliveryAddresses] = useState<CustomerDeliveryAddress[]>((customer?.deliveryAddresses || []).map((address, index) => ({ ...address, id: address.id || `delivery-existing-${index}` })));
-  const [defaultAddressKey, setDefaultAddressKey] = useState(customer?.defaultDeliveryAddressKey || 'main');
+  const [defaultAddressKey, setDefaultAddressKey] = useState(() => {
+    const key = customer?.defaultDeliveryAddressKey;
+    return key === 'main' || customer?.deliveryAddresses?.some(address => 'delivery:' + address.id === key) ? key || 'main' : 'main';
+  });
   const [editSalesRepId, setEditSalesRepId] = useState(customer?.assignedSalesRepId || '');
   const [editLoading, setEditLoading] = useState(false);
   const [editError, setEditError] = useState('');
@@ -119,7 +122,7 @@ export const CustomerEditModal: React.FC<CustomerEditModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-hidden overscroll-contain">
-      <div data-theme-customer-form="true" className="bg-white rounded-2xl shadow-2xl max-w-lg w-full space-y-0 border border-slate-200 animate-in fade-in zoom-in-95 duration-150 flex flex-col min-h-0 max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] overflow-hidden">
+      <div data-theme-customer-form="true" data-theme-surface-level="1" className="bg-white rounded-2xl shadow-2xl max-w-lg w-full space-y-0 border border-slate-200 animate-in fade-in zoom-in-95 duration-150 flex flex-col min-h-0 max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] overflow-hidden">
         <div data-theme-navigation className="flex items-center justify-between gap-3 p-4 sm:px-6 shrink-0">
           <div className="flex items-center gap-2 text-white">
             <Edit2 className="w-5 h-5" />
