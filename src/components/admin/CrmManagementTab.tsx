@@ -63,6 +63,10 @@ type CrmDataSnapshot = {
   inquiries: EnquiryRecord[];
   orders: OrderRecord[];
   auditLogs: AuditLogRecord[];
+  totalOrderCount: number;
+  factoryOrderCounts: { total: number; running: number; completed: number; cancelled: number; rejected: number };
+  hasOlderOrders: boolean;
+  olderOrdersCursor: string | null;
 };
 
 const CRM_SNAPSHOT_STORAGE_PREFIX = 'hoc_crm_snapshot_v2:';
@@ -183,11 +187,17 @@ export const CrmManagementTab: React.FC = () => {
   const [customers, setCustomers] = useState<Customer[]>(initialCrmData.customers || []);
   const [inquiries, setInquiries] = useState<EnquiryRecord[]>(initialCrmData.inquiries || []);
   const [orders, setOrders] = useState<OrderRecord[]>(initialCrmData.orders || []);
-  const [hasOlderOrders, setHasOlderOrders] = useState(false);
-  const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
+  const [hasOlderOrders, setHasOlderOrders] = useState(Boolean(initialCrmData.hasOlderOrders));
+  const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(initialCrmData.olderOrdersCursor || null);
   const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
-  const [totalOrderCount, setTotalOrderCount] = useState(0);
-  const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
+  const [totalOrderCount, setTotalOrderCount] = useState(Number(initialCrmData.totalOrderCount) || initialCrmData.orders?.length || 0);
+  const [factoryOrderCounts, setFactoryOrderCounts] = useState(initialCrmData.factoryOrderCounts || {
+    total: Number(initialCrmData.totalOrderCount) || initialCrmData.orders?.length || 0,
+    running: 0,
+    completed: 0,
+    cancelled: 0,
+    rejected: 0
+  });
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>(initialCrmData.auditLogs || []);
   const [auditSearch, setAuditSearch] = useState('');
   const [auditActionType, setAuditActionType] = useState('ALL');
@@ -1002,8 +1012,8 @@ export const CrmManagementTab: React.FC = () => {
 
   // Cache successful in-memory state so returning to CRM never paints zeroed counts first.
   useEffect(() => {
-    updateCrmDataSnapshot({ stats, salesHeads, salesReps, customers, inquiries, orders, auditLogs });
-  }, [stats, salesHeads, salesReps, customers, inquiries, orders, auditLogs]);
+    updateCrmDataSnapshot({ stats, salesHeads, salesReps, customers, inquiries, orders, auditLogs, totalOrderCount, factoryOrderCounts, hasOlderOrders, olderOrdersCursor });
+  }, [stats, salesHeads, salesReps, customers, inquiries, orders, auditLogs, totalOrderCount, factoryOrderCounts, hasOlderOrders, olderOrdersCursor]);
 
   useEffect(() => {
     if (subTab === 'sessions') {
@@ -1069,13 +1079,18 @@ export const CrmManagementTab: React.FC = () => {
       }
       if (ordRes) {
         const payload = await safeJson(ordRes);
-        if (payload && currentView.factoryOrderTab === crmLatestViewRef.current.factoryOrderTab && currentView.orderSearchQuery === crmLatestViewRef.current.orderSearchQuery) {
-          const data = Array.isArray(payload) ? payload : payload.orders || [];
-          setOrders(data);
-          setHasOlderOrders(Boolean(payload.hasMore));
-          setOlderOrdersCursor(payload.nextCursor || null);
-          setTotalOrderCount(Number(payload.factoryOrderCounts?.total ?? payload.totalMatches ?? data.length));
-          if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
+        const data = Array.isArray(payload) ? payload : Array.isArray(payload?.orders) ? payload.orders : null;
+        if (data && currentView.factoryOrderTab === crmLatestViewRef.current.factoryOrderTab && currentView.orderSearchQuery === crmLatestViewRef.current.orderSearchQuery) {
+          const tabCount = Number(payload?.factoryOrderCounts?.[currentView.factoryOrderTab] ?? payload?.totalMatches);
+          const hasAuthoritativeCount = Number.isFinite(tabCount);
+          const transientEmpty = data.length === 0 && orders.length > 0 && (!hasAuthoritativeCount || tabCount > 0);
+          if (!transientEmpty) {
+            setOrders(data);
+            setHasOlderOrders(Boolean(payload?.hasMore));
+            setOlderOrdersCursor(payload?.nextCursor || null);
+            setTotalOrderCount(Number(payload?.factoryOrderCounts?.total ?? payload?.totalMatches ?? data.length));
+            if (payload?.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
+          }
         }
       }
       if (membersRes) { const data = await safeJson(membersRes); if (Array.isArray(data)) setSalesHeads(data.filter(m => m.role === 'SALES_HEAD' && m.status !== 'inactive')); }
