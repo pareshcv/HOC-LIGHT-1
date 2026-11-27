@@ -259,15 +259,15 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
     const onDatabaseRevision = (event: Event) => {
       if (disposed) return;
       const detail = (event as CustomEvent<{ revision?: number; domains?: string[] }>).detail;
-      const domains = detail?.domains;
-      if (Array.isArray(domains) && !domains.includes('global')
-        && !domains.some(domain => ['catalogue', 'enquiries', 'settings'].includes(domain))) return;
       const revision = Number(detail?.revision);
       const previousRevision = lastKnownRevisionRef.current;
       if (Number.isFinite(revision)) {
         if (previousRevision > 0 && revision <= previousRevision) return;
         lastKnownRevisionRef.current = revision;
       }
+      const domains = detail?.domains;
+      if (Array.isArray(domains) && !domains.includes('global')
+        && !domains.some(domain => ['catalogue', 'enquiries', 'settings'].includes(domain))) return;
       if (previousRevision > 0) void fetchRemoteData();
     };
 
