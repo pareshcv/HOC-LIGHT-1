@@ -685,6 +685,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     const isRunningEdit = !isPendingFactoryAcceptance(orderToSave);
     const endpoint = isRunningEdit ? `/api/admin/orders/${orderToSave.id}/modify-items` : `/api/orders/${orderToSave.id}/edit-pre-factory`;
     const payload = isRunningEdit ? {
+      version: Number((orderToSave as any).version) || 1,
       items: sanitizedItems,
       customerId: editCustomerId === '__current__' ? undefined : editCustomerId,
       updatedBy: salesRepUser?.name || 'Sales Rep',
@@ -692,6 +693,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       needChangeInPi: needChangeInPi || generatePiHere,
       generatePiHere
     } : {
+      version: Number((orderToSave as any).version) || 1,
       items: sanitizedItems,
       customerId: editCustomerId === '__current__' ? undefined : editCustomerId,
       factoryInstructions: editOrderInstructions.trim() || undefined,
@@ -708,7 +710,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       try {
         const res = await fetch(endpoint, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
         const data = await res.json();
-        if (!res.ok || !data.success) throw new Error(data.error || 'Failed to update order.');
+        if (!res.ok || !data.success) throw new Error(data.error || (res.status === 409 ? 'Order changed elsewhere. Refresh and reopen it before saving.' : 'Failed to update order.'));
+        if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === orderToSave.id ? { ...o, version: Number(data.order.version) || 1 } : o));
         reportBackgroundAction({ kind: 'success', title: 'Order updated', message: `Order #${orderToSave.masterOrderId || orderToSave.id} was saved successfully.` });
         if (generatePiHere) {
           setPiFlowTarget({
@@ -1334,14 +1337,19 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
   const updateOrderStatus = async (orderId: string, orderStatus: 'pending' | 'confirmed' | 'dispatched' | 'completed') => {
     try {
+      const currentOrder = orders.find(o => o.id === orderId);
       const res = await fetch(`/api/orders/${orderId}/status`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orderStatus })
+        body: JSON.stringify({ orderStatus, version: Number((currentOrder as any)?.version) || 1 })
       });
-      if (res.ok) {
-        setOrders(prev => prev.map(o => o.id === orderId ? { ...o, orderStatus } : o));
+      const data = await res.json().catch(() => ({} as any));
+      if (res.status === 409) {
+        alert(data.error || 'Order changed elsewhere. Refresh the order before trying again.');
+        return;
       }
+      if (!res.ok) throw new Error(data.error || 'Failed to update order status');
+      setOrders(prev => prev.map(o => o.id === orderId ? { ...o, orderStatus, version: Number(data.order?.version) || (Number((currentOrder as any)?.version) || 1) + 1 } : o));
     } catch {
       alert('Failed to update order status');
     }
