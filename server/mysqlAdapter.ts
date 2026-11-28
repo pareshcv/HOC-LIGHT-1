@@ -3900,11 +3900,11 @@ export async function runOrdersReconciliationPreflight(snapshot: any): Promise<O
   if (!currentPool) return report;
 
   const cap = <T,>(values: T[]) => values.slice(0, 500);
-  const cleanIds = (values: any[]) => new Set(values.map(value => String(value || '').trim()).filter(Boolean));
+  const cleanIds = (values: any[]): Set<string> => new Set<string>(values.map(value => String(value || '').trim()).filter(Boolean));
   const same = (left: any, right: any) => JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
   try {
     const snapshotOrders = Array.isArray(snapshot?.orders) ? snapshot.orders.filter((row: any) => row?.id) : [];
-    const snapshotOrderById = new Map(snapshotOrders.map((row: any) => [String(row.id).trim(), row]));
+    const snapshotOrderById = new Map<string, any>(snapshotOrders.map((row: any) => [String(row.id).trim(), row] as [string, any]));
     const snapshotItems = new Map<string, { orderId: string; item: any }>();
     for (const order of snapshotOrders) {
       if (!Array.isArray(order.items)) continue;
@@ -3928,8 +3928,8 @@ export async function runOrdersReconciliationPreflight(snapshot: any): Promise<O
     const [tombstoneRows]: any = await currentPool.execute(
       "SELECT id, entity_type FROM deleted_records WHERE entity_type IN ('order', 'order_item')"
     );
-    const sqlOrderById = new Map<string, any>((Array.isArray(orderRows) ? orderRows : []).map((row: any) => [String(row.id).trim(), row]));
-    const sqlItems = new Map<string, any>((Array.isArray(itemRows) ? itemRows : []).map((row: any) => [String(row.id).trim(), row]));
+    const sqlOrderById = new Map<string, any>((Array.isArray(orderRows) ? orderRows : []).map((row: any) => [String(row.id).trim(), row] as [string, any]));
+    const sqlItems = new Map<string, any>((Array.isArray(itemRows) ? itemRows : []).map((row: any) => [String(row.id).trim(), row] as [string, any]));
     const sqlOrderTombstones = cleanIds((Array.isArray(tombstoneRows) ? tombstoneRows : []).filter((row: any) => row.entity_type === 'order').map((row: any) => row.id));
     const sqlItemTombstones = cleanIds((Array.isArray(tombstoneRows) ? tombstoneRows : []).filter((row: any) => row.entity_type === 'order_item').map((row: any) => row.id));
     const snapshotOrderTombstones = cleanIds([
