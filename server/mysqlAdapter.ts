@@ -1272,6 +1272,40 @@ async function syncActivityRows(
   }
 }
 
+export interface OrderItemSyncPlan {
+  retainedIds: string[];
+  removedIds: string[];
+}
+
+/** Resolve child row identity without ever treating array position as a replacement ID. */
+export function buildOrderItemSyncPlan(
+  orderIdValue: string,
+  items: any[],
+  existingIds: ReadonlySet<string>,
+  existingOrderIdByItemId: ReadonlyMap<string, string>
+): OrderItemSyncPlan {
+  const orderId = String(orderIdValue || '').trim();
+  if (!orderId) throw new Error('Order ID is required to reconcile order items.');
+  const retained = new Set<string>();
+  for (let index = 0; index < items.length; index++) {
+    const item = items[index];
+    const suppliedId = String(item?.id || '').trim();
+    const itemId = getStableOrderItemId(orderId, item, index);
+    if (!suppliedId && existingIds.size > 0 && !existingIds.has(itemId)) {
+      throw new Error(`Order item ID is required to safely match an existing line for order ${orderId}.`);
+    }
+    if (existingOrderIdByItemId.has(itemId) && existingOrderIdByItemId.get(itemId) !== orderId) {
+      throw new Error(`Order item ID ${itemId} belongs to a different order.`);
+    }
+    if (retained.has(itemId)) throw new Error(`Duplicate order item ID ${itemId} for order ${orderId}.`);
+    retained.add(itemId);
+  }
+  return {
+    retainedIds: Array.from(retained),
+    removedIds: Array.from(existingIds).filter(id => !retained.has(id))
+  };
+}
+
 async function syncRelationalTables(
   db: any,
   currentPool: mysql.Pool,
@@ -1387,24 +1421,8 @@ async function syncRelationalTables(
           if (!order?.id || !Array.isArray(order.items)) continue;
           const orderId = String(order.id);
           const existingIds = existingItemIdsByOrder.get(orderId) || new Set<string>();
-          const retainedIds = new Set<string>();
-          for (let index = 0; index < order.items.length; index++) {
-            const item = order.items[index];
-            const suppliedId = String(item?.id || '').trim();
-            const itemId = getStableOrderItemId(orderId, item, index);
-            if (!suppliedId && existingIds.size > 0 && !existingIds.has(itemId)) {
-              throw new Error(`Order item ID is required to safely match an existing line for order ${orderId}.`);
-            }
-            const existingOrderId = existingOrderIdByItemId.get(itemId);
-            if (existingOrderIdByItemId.has(itemId) && existingOrderId !== orderId) {
-              throw new Error(`Order item ID ${itemId} belongs to a different order.`);
-            }
-            if (retainedIds.has(itemId)) {
-              throw new Error(`Duplicate order item ID ${itemId} for order ${orderId}.`);
-            }
-            retainedIds.add(itemId);
-          }
-          retainedItemIdsByOrder.set(orderId, retainedIds);
+          const plan = buildOrderItemSyncPlan(orderId, order.items, existingIds, existingOrderIdByItemId);
+          retainedItemIdsByOrder.set(orderId, new Set(plan.retainedIds));
         }
 
         await executeBulkUpsert(orderConnection, 'order_items',
