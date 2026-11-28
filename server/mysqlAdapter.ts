@@ -1351,7 +1351,7 @@ async function syncRelationalTables(
               throw new Error(`Order item ID is required to safely match an existing line for order ${orderId}.`);
             }
             const existingOrderId = existingOrderIdByItemId.get(itemId);
-            if (existingOrderId && existingOrderId !== orderId) {
+            if (existingOrderIdByItemId.has(itemId) && existingOrderId !== orderId) {
               throw new Error(`Order item ID ${itemId} belongs to a different order.`);
             }
             if (retainedIds.has(itemId)) {
