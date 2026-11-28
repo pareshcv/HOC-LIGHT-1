@@ -13,7 +13,7 @@ import { getLoginEnterAction } from '../src/utils/loginKeyboardUtils';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
 import { cloneSnapshotForPersistence, mergeRelationalRecords, mergeRelationalSettings } from '../server/persistenceUtils';
-import { collectDeletedOrderIdsFromAuditLogs } from '../server/mysqlAdapter';
+import { buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs } from '../server/mysqlAdapter';
 import { normalizeOrderSuggestionType, normalizeOrderSuggestionValue, searchSuggestionCandidates } from '../server/orderItemSuggestionUtils';
 import { formatUniversalItemLine, getAlternatingOrderCardClass, getSupplyTypeBadgeKey, isOrderCancelled, resolveOrderItemSuggestionInput } from '../src/utils/universalOrderItemUtils';
 import { getOrderStatusDistribution, getOrderStatusPresentation } from '../src/utils/crmOrderStatusUtils';
@@ -1890,6 +1890,37 @@ tests.push({
     assert.equal(isValidStagePhotoUpload(photo(800, 1067)), false);
     assert.equal(isValidStagePhotoUpload(photo(2160, 1620)), false);
     assert.equal(isValidStagePhotoUpload('data:image/jpeg;base64,AAAA'), false);
+  }
+});
+
+tests.push({
+  name: 'order item SQL sync preserves stable IDs and rejects ambiguous or cross-order matches',
+  run: () => {
+    const plan = buildOrderItemSyncPlan(
+      'order-1',
+      [{ id: 'line-1', quantity: 2 }, { id: 'line-2', quantity: 3 }],
+      new Set(['line-1', 'line-2', 'removed-line']),
+      new Map([['line-1', 'order-1'], ['line-2', 'order-1']])
+    );
+    assert.deepEqual(plan.retainedIds, ['line-1', 'line-2']);
+    assert.deepEqual(plan.removedIds, ['removed-line']);
+
+    const newLine = buildOrderItemSyncPlan('order-new', [{ quantity: 1 }], new Set(), new Map());
+    assert.deepEqual(newLine.retainedIds, ['order-new_line_1']);
+    assert.deepEqual(newLine.removedIds, []);
+
+    assert.throws(
+      () => buildOrderItemSyncPlan('order-1', [{ quantity: 1 }], new Set(['legacy-random-id']), new Map()),
+      /required to safely match/
+    );
+    assert.throws(
+      () => buildOrderItemSyncPlan('order-1', [{ id: 'same' }, { id: 'same' }], new Set(), new Map()),
+      /Duplicate order item ID/
+    );
+    assert.throws(
+      () => buildOrderItemSyncPlan('order-1', [{ id: 'line-from-other-order' }], new Set(), new Map([['line-from-other-order', 'order-2']])),
+      /belongs to a different order/
+    );
   }
 });
 
