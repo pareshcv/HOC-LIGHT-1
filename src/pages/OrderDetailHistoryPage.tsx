@@ -2,6 +2,7 @@ import { isAccountingBillingPendingOrder } from '../utils/accountingBillingQueue
 import { isAccountingStockJvPendingOrder } from '../utils/accountingStockJvQueue';
 import { auditDepartment, formatAuditTimestamp } from '../utils/orderAuditUtils';
 import React, { useState, useEffect } from 'react';
+import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useCatalogue } from '../context/CatalogueContext';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
@@ -130,7 +131,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const fetchOrderDetails = async (silent = false) => {
     try {
       if (!silent) setLoading(true);
-      const res = await fetch(`/api/orders/${orderId}`);
+      const res = await fetchOrderWrite(`/api/orders/${orderId}`);
       if (!res.ok) {
         throw new Error('Order not found or failed to load.');
       }
@@ -161,7 +162,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
     }
     setSubmittingHoldAction(true);
     try {
-      const res = await fetch(`/api/orders/${order.id}/hold`, {
+      const res = await fetchOrderWrite(`/api/orders/${order.id}/hold`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -191,7 +192,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
     if (!order) return;
     setSubmittingHoldAction(true);
     try {
-      const res = await fetch(`/api/orders/${order.id}/resume`, {
+      const res = await fetchOrderWrite(`/api/orders/${order.id}/resume`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -225,7 +226,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
     }
     setSubmittingCancel(true);
     try {
-      const res = await fetch(`/api/orders/${order.id}/request-approval`, {
+      const res = await fetchOrderWrite(`/api/orders/${order.id}/request-approval`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -256,7 +257,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
     if (!order) return;
     setSubmittingAdminDecision(true);
     try {
-      const res = await fetch(`/api/orders/${order.id}/admin-approval-decision`, {
+      const res = await fetchOrderWrite(`/api/orders/${order.id}/admin-approval-decision`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
