@@ -241,8 +241,13 @@ export const NotificationCenter: React.FC = () => {
         const cursorHeader = response.headers.get('X-Notification-Next-Cursor') || '';
         if (Number.isFinite(unreadHeader)) setUnreadCount(unreadHeader);
         if (Array.isArray(data)) {
+          const retentionCutoff = Date.now() - (72 * 60 * 60 * 1000);
+          const recent = (item: DashboardNotification) => {
+            const timestamp = Date.parse(String(item.createdAt || ''));
+            return Number.isFinite(timestamp) && timestamp >= retentionCutoff;
+          };
           setNotifications(previous => {
-            const merged = [...data, ...previous];
+            const merged = [...data, ...previous].filter(recent);
             const seenKeys = new Set<string>();
             return merged.filter((item: DashboardNotification) => {
               const titleKey = String(item.title || '').trim().toLowerCase();
@@ -286,9 +291,18 @@ export const NotificationCenter: React.FC = () => {
       const cursorHeader = response.headers.get('X-Notification-Next-Cursor') || '';
       if (Number.isFinite(unreadHeader)) setUnreadCount(unreadHeader);
       if (Array.isArray(data)) {
+        const retentionCutoff = Date.now() - (72 * 60 * 60 * 1000);
+        const recent = data.filter((item: DashboardNotification) => {
+          const timestamp = Date.parse(String(item.createdAt || ''));
+          return Number.isFinite(timestamp) && timestamp >= retentionCutoff;
+        });
         setNotifications(previous => {
-          const existingIds = new Set(previous.map(item => item.id));
-          return [...previous, ...data.filter((item: DashboardNotification) => !existingIds.has(item.id))];
+          const freshPrevious = previous.filter(item => {
+            const timestamp = Date.parse(String(item.createdAt || ''));
+            return Number.isFinite(timestamp) && timestamp >= retentionCutoff;
+          });
+          const existingIds = new Set(freshPrevious.map(item => item.id));
+          return [...freshPrevious, ...recent.filter((item: DashboardNotification) => !existingIds.has(item.id))];
         });
         setHasMore(hasMoreHeader === null ? data.length === 100 : hasMoreHeader === 'true');
         setNextCursor(cursorHeader);
@@ -655,6 +669,11 @@ export const NotificationCenter: React.FC = () => {
     const day = getIstCalendarDateString(item.createdAt);
     return day !== todayIstStr && day !== yesterdayIstStr && day !== prevDayIstStr;
   });
+  const groupedOlderHistory = Object.entries(groupOlderHistory.reduce((groups: Record<string, DashboardNotification[]>, item) => {
+    const day = getIstCalendarDateString(item.createdAt);
+    (groups[day] ||= []).push(item);
+    return groups;
+  }, {})).sort(([left], [right]) => right.localeCompare(left));
 
   const mainNotificationContent = (
     <div className="space-y-3 text-xs">
@@ -833,15 +852,23 @@ export const NotificationCenter: React.FC = () => {
             <span className="bg-slate-200 px-2 py-0.5 rounded-full text-[10px] font-black">{groupOlderHistory.length}</span>
           </div>
           <div className="space-y-2 max-h-64 overflow-y-auto pl-1">
-            {groupOlderHistory.map(item => (
-              <article key={item.id} onClick={() => openNotification(item)} className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 hover:bg-slate-100 transition-colors cursor-pointer">
-                <div className="flex items-start justify-between gap-2">
-                  <strong className="text-xs text-slate-900 font-semibold">{item.title}</strong>
-                  {item.read ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <span className="h-2 w-2 rounded-full bg-rose-600" />}
+            {groupedOlderHistory.map(([day, dayNotifications]) => (
+              <div key={day} className="space-y-2">
+                <div className="flex items-center justify-between bg-slate-100 px-3 py-2 text-xs font-bold text-slate-800 rounded-xl border border-slate-300">
+                  <span>{day} (Asia/Kolkata)</span>
+                  <span className="bg-slate-200 px-2 py-0.5 rounded-full text-[10px] font-black">{dayNotifications.length}</span>
                 </div>
-                <p className="mt-1 text-xs text-slate-700 leading-normal">{item.message}</p>
-                <p className="mt-1 text-[10px] text-slate-400">{new Date(item.createdAt).toLocaleString()}</p>
-              </article>
+                {dayNotifications.map(item => (
+                  <article key={item.id} onClick={() => openNotification(item)} className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 hover:bg-slate-100 transition-colors cursor-pointer">
+                    <div className="flex items-start justify-between gap-2">
+                      <strong className="text-xs text-slate-900 font-semibold">{item.title}</strong>
+                      {item.read ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <span className="h-2 w-2 rounded-full bg-rose-600" />}
+                    </div>
+                    <p className="mt-1 text-xs text-slate-700 leading-normal">{item.message}</p>
+                    <p className="mt-1 text-[10px] text-slate-400">{new Date(item.createdAt).toLocaleString()}</p>
+                  </article>
+                ))}
+              </div>
             ))}
           </div>
         </div>
