@@ -758,7 +758,26 @@ function projectOrderListSummary<T>(value: T): T {
     if (/(?:photos|photo|images|image)/i.test(key) && typeof entry === 'string' && (entry.length > 4096 || entry.startsWith('data:image/'))) continue;
     result[key] = projectOrderListSummary(entry);
   }
+  const source = value as Record<string, unknown>;
+  if ('orderStatus' in source || 'factoryStage' in source || 'customerId' in source || 'masterOrderId' in source || 'orderSource' in source) {
+    result.version = Number(source.version) || 1;
+  }
   return result as T;
+}
+
+function assertAndBumpOrderVersion(order: any, expectedVersion: unknown): { matched: boolean; invalid: boolean; currentVersion: number } {
+  const currentVersion = Number(order?.version) || 1;
+  if (expectedVersion !== undefined && expectedVersion !== null) {
+    const parsedExpectedVersion = Number(expectedVersion);
+    if (!Number.isInteger(parsedExpectedVersion) || parsedExpectedVersion < 1) {
+      return { matched: false, invalid: true, currentVersion };
+    }
+    if (parsedExpectedVersion !== currentVersion) {
+      return { matched: false, invalid: false, currentVersion };
+    }
+  }
+  order.version = currentVersion + 1;
+  return { matched: true, invalid: false, currentVersion };
 }
 
 function presentStaffOrder(db: any, user: any, order: any, authRole: string): any {
@@ -770,7 +789,7 @@ function presentStaffOrder(db: any, user: any, order: any, authRole: string): an
         includeAccountingData: permission,
         includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
       });
-  return redactOrderTimelineData(withAccounting, hasOrderHistoryTimelinePermission(db, user));
+  return { ...redactOrderTimelineData(withAccounting, hasOrderHistoryTimelinePermission(db, user)), version: Number(order?.version) || 1 };
 }
 
 
@@ -7321,6 +7340,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
         const { quotedPrice, unitPrice, price, totalPrice, amount: lineAmount, ...safeItem } = item;
         return safeItem;
       });
+      customerOrder.version = Number(order.version) || 1;
       const safeOrder = sanitizeCustomerOrderNestedFinancials(customerOrder);
       return res.json(visiblePi
         ? { ...safeOrder, customerVisiblePi: { revisionNumber: visiblePi.revisionNumber, piFileUrl: visiblePi.piFileUrl, createdAt: visiblePi.createdAt } }
@@ -7358,6 +7378,16 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(404).json({ error: 'Order not found.' });
     }
 
+    const authUser = (req as any).user;
+    const authRole = String(authUser?.role || '').toUpperCase();
+    const versionCheck = assertAndBumpOrderVersion(order, req.body?.version ?? req.body?.expectedVersion);
+    if (versionCheck.invalid) return res.status(400).json({ error: 'A valid order version is required.' });
+    if (!versionCheck.matched) return res.status(409).json({
+      error: 'Order was updated by another user. Please refresh.',
+      currentVersion: versionCheck.currentVersion,
+      order: presentStaffOrder(db, authUser, order, authRole)
+    });
+
     const previousStatus = order.orderStatus;
     order.orderStatus = orderStatus;
     appendOrderAudit(order, 'ORDER_STATUS_UPDATED', 'Order Status Updated', `Order status changed from ${previousStatus || 'unset'} to ${orderStatus}.`, 'System', 'SYSTEM', { previousStatus, orderStatus });
@@ -7377,6 +7407,16 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (!order) {
       return res.status(404).json({ error: 'Order not found.' });
     }
+
+    const authUser = (req as any).user;
+    const authRole = String(authUser?.role || '').toUpperCase();
+    const versionCheck = assertAndBumpOrderVersion(order, req.body?.version ?? req.body?.expectedVersion);
+    if (versionCheck.invalid) return res.status(400).json({ error: 'A valid order version is required.' });
+    if (!versionCheck.matched) return res.status(409).json({
+      error: 'Order was updated by another user. Please refresh.',
+      currentVersion: versionCheck.currentVersion,
+      order: presentStaffOrder(db, authUser, order, authRole)
+    });
 
     const previousItemSnapshot = JSON.stringify(order.items || []);
     const previousOrderRevisionSnapshot = createAccountingOrderRevisionSnapshot(order);
