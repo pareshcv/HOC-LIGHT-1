@@ -7017,6 +7017,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.json({ orders: visibleOrders, totalMatches: windowOrders.length, statusCounts, factoryOrderCounts, dashboardStageCounts, hasMore, nextCursor });
     }
 
+    res.setHeader('X-Orders-Total-Matches', String(filtered.length));
     if (authRole === 'CUSTOMER') {
       const customerFinancialMaster = db.settings?.customerFinancialDataEnabled !== false;
       const customerOrders = String(req.query.window || '').toLowerCase() === 'all'
