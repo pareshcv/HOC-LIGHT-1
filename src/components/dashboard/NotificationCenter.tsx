@@ -41,6 +41,8 @@ export const NotificationCenter: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [busyId, setBusyId] = useState('');
   const [hasMore, setHasMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState('');
+  const [unreadCount, setUnreadCount] = useState(0);
   const [loadingOlder, setLoadingOlder] = useState(false);
 
   // Time-Group Expandable States (Requirement 5)
@@ -228,11 +230,15 @@ export const NotificationCenter: React.FC = () => {
     try {
       const requestOptions: RequestInit = { headers: authHeaders, credentials: 'same-origin' };
       const [response, alertResponse] = await Promise.all([
-        fetch('/api/notifications?limit=100&offset=0', requestOptions),
+        fetch('/api/notifications?limit=100', requestOptions),
         fetch(`/api/admin/alerts?role=${encodeURIComponent(String(identity.role))}`, requestOptions)
       ]);
       if (response.ok) {
         const data = await response.json();
+        const unreadHeader = Number(response.headers.get('X-Notification-Unread-Count'));
+        const hasMoreHeader = response.headers.get('X-Notification-Has-More');
+        const cursorHeader = response.headers.get('X-Notification-Next-Cursor') || '';
+        if (Number.isFinite(unreadHeader)) setUnreadCount(unreadHeader);
         if (Array.isArray(data)) {
           setNotifications(previous => {
             const merged = [...data, ...previous];
@@ -247,7 +253,8 @@ export const NotificationCenter: React.FC = () => {
               return true;
             });
           });
-          setHasMore(data.length === 100);
+          setHasMore(hasMoreHeader === null ? data.length === 100 : hasMoreHeader === 'true');
+          setNextCursor(cursorHeader);
         }
       }
       if (alertResponse.ok) {
@@ -261,21 +268,26 @@ export const NotificationCenter: React.FC = () => {
   }, [identity, authHeaders]);
 
   const loadOlder = async () => {
-    if (!identity || !hasMore || loadingOlder) return;
+    if (!identity || !hasMore || !nextCursor || loadingOlder) return;
     setLoadingOlder(true);
     try {
-      const response = await fetch(`/api/notifications?limit=100&offset=${notifications.length}`, {
+      const response = await fetch(`/api/notifications?limit=100&cursor=${encodeURIComponent(nextCursor)}`, {
         headers: authHeaders,
         credentials: 'same-origin'
       });
       if (!response.ok) throw new Error('Could not load notification history');
       const data = await response.json();
+      const unreadHeader = Number(response.headers.get('X-Notification-Unread-Count'));
+      const hasMoreHeader = response.headers.get('X-Notification-Has-More');
+      const cursorHeader = response.headers.get('X-Notification-Next-Cursor') || '';
+      if (Number.isFinite(unreadHeader)) setUnreadCount(unreadHeader);
       if (Array.isArray(data)) {
         setNotifications(previous => {
           const existingIds = new Set(previous.map(item => item.id));
           return [...previous, ...data.filter((item: DashboardNotification) => !existingIds.has(item.id))];
         });
-        setHasMore(data.length === 100);
+        setHasMore(hasMoreHeader === null ? data.length === 100 : hasMoreHeader === 'true');
+        setNextCursor(cursorHeader);
       }
     } catch {
       // Keep existing history
@@ -287,6 +299,8 @@ export const NotificationCenter: React.FC = () => {
   useEffect(() => {
     if (!identity) {
       setNotifications([]);
+      setUnreadCount(0);
+      setNextCursor('');
       setHasMore(false);
       setBlockingAlerts([]);
       setAlertStateReady(false);
@@ -311,6 +325,18 @@ export const NotificationCenter: React.FC = () => {
     window.addEventListener('hoc-notifications-read', refreshReadState);
     return () => window.removeEventListener('hoc-notifications-read', refreshReadState);
   }, [identity?.role, load]);
+
+  useEffect(() => {
+    if (!identity) return;
+    const refreshNotificationState = (event: Event) => {
+      const domains = (event as CustomEvent<{ domains?: string[] }>).detail?.domains;
+      if (!Array.isArray(domains) || domains.includes('global') || domains.includes('orders') || domains.includes('notifications')) {
+        void load();
+      }
+    };
+    window.addEventListener('hoc-database-revision', refreshNotificationState);
+    return () => window.removeEventListener('hoc-database-revision', refreshNotificationState);
+  }, [identity, load]);
 
   useEffect(() => {
     const openNotifications = () => setOpen(true);
@@ -539,7 +565,7 @@ export const NotificationCenter: React.FC = () => {
   const pending = pendingAlert || notifications.find(n => n.requiresAcknowledgement && !n.acknowledged);
   const blockingPending = alertStateReady ? pending : null;
   const pendingColor = pendingAlert ? 'cancellation' : (pending?.colorVariant || 'cancellation');
-  const unread = notifications.filter(n => !n.read).length;
+  const unread = unreadCount;
 
   const acknowledge = async (notification: DashboardNotification) => {
     setBusyId(notification.id);
