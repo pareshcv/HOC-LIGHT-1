@@ -688,17 +688,52 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
     const [lockRows]: any = await connection.query("SELECT GET_LOCK('hoc_schema_migrations', 10) AS acquired");
     if (Number(lockRows?.[0]?.acquired) !== 1) throw new Error('Could not acquire the schema migration lock.');
     try {
-      const migrations = [{
+      const orderSchemaMigrationEnabled = process.env.HOC_ENABLE_ORDERS_SCHEMA_MIGRATION === '1';
+      const migrations: Array<{
+        version: number;
+        name: string;
+        statements: readonly (readonly [string, string, string])[];
+        columns: readonly (readonly [string, string, string])[];
+        tables: readonly string[];
+      }> = [{
         version: 1,
         name: 'add_domain_list_filter_indexes',
         statements: [
           ['members', 'idx_members_role_status', 'CREATE INDEX idx_members_role_status ON members (role, status, id)'],
           ['customers', 'idx_customers_status_mobile', 'CREATE INDEX idx_customers_status_mobile ON customers (status, mobile, id)'],
           ['enquiries', 'idx_enquiries_status_created', 'CREATE INDEX idx_enquiries_status_created ON enquiries (status, created_at, id)']
-        ] as const
+        ],
+        columns: [],
+        tables: []
       }];
+      if (orderSchemaMigrationEnabled) {
+        migrations.push({
+          version: 2,
+          name: 'add_orders_version_and_write_idempotency',
+          statements: [],
+          columns: [['orders', 'version', 'INT NOT NULL DEFAULT 1']],
+          tables: [`
+            CREATE TABLE IF NOT EXISTS order_write_idempotency (
+              request_key VARCHAR(255) NOT NULL,
+              operation_scope VARCHAR(120) NOT NULL,
+              request_hash CHAR(64) NOT NULL,
+              response_status SMALLINT UNSIGNED NULL,
+              response_json LONGTEXT NULL,
+              created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+              PRIMARY KEY (request_key, operation_scope),
+              INDEX idx_order_write_idempotency_created (created_at)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+          `]
+        });
+      }
       for (const migration of migrations) {
-        const checksum = createHash('sha256').update(migration.statements.map((entry) => entry[2]).join('\n')).digest('hex');
+        const checksumInput = [
+          ...migration.statements.map((entry) => entry[2]),
+          ...migration.columns.map(([table, column, definition]) => `ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`),
+          ...migration.tables
+        ].join('\n');
+        const checksum = createHash('sha256').update(checksumInput).digest('hex');
         const [appliedRows]: any = await connection.execute('SELECT checksum FROM hoc_schema_migrations WHERE version = ?', [migration.version]);
         if (appliedRows.length) {
           if (String(appliedRows[0].checksum) !== checksum) throw new Error(`Migration ${migration.version} checksum does not match the applied migration.`);
@@ -711,6 +746,16 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
           );
           if (!indexRows.length) await connection.query(createSql);
         }
+        for (const [tableName, columnName, definition] of migration.columns) {
+          const [columnRows]: any = await connection.execute(
+            'SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ? LIMIT 1',
+            [tableName, columnName]
+          );
+          if (!Array.isArray(columnRows) || columnRows.length === 0) {
+            await connection.query(`ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${definition}`);
+          }
+        }
+        for (const createSql of migration.tables) await connection.query(createSql);
         await connection.execute('INSERT INTO hoc_schema_migrations (version, name, checksum) VALUES (?, ?, ?)', [migration.version, migration.name, checksum]);
       }
     } finally {
