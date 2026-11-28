@@ -85,6 +85,7 @@ import {
   loadNotificationPageForUser,
   loadCancellationNotificationCandidates,
   loadRecentAuditLogsForRetention,
+  loadRecentAuditLogPage,
   loadNotificationForUserInSql,
   updateNotificationsReadStateInSql,
   startOrderListColumnBackfill,
@@ -13230,6 +13231,23 @@ const oldName = order.responsibleMemberName || 'unassigned';
   // ==========================================
 
   router.get(['/audit-logs', '/crm/audit-logs'], requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+    const query = String(req.query.q || '').trim().toLowerCase();
+    const actionType = String(req.query.actionType || 'ALL').toUpperCase();
+    const repId = String(req.query.salesRepId || '').trim().toLowerCase();
+    const limit = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
+    const rawCursor = Number(req.query.cursor || 0);
+    const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
+
+    // The common, unsearched admin history view can page directly in MySQL.
+    // Complex search and representative filters retain the existing compatibility path below.
+    if (!query && !repId) {
+      const sqlPage = await loadRecentAuditLogPage({ limit, offset, actionType });
+      if (sqlPage) {
+        const hasMore = offset + sqlPage.records.length < sqlPage.totalMatches;
+        return res.json({ records: sqlPage.records, totalMatches: sqlPage.totalMatches, hasMore, nextCursor: hasMore ? String(offset + sqlPage.records.length) : null });
+      }
+    }
+
     const db = ensureCrmDataInitialized(getDatabase());
     const retentionCutoff = Date.now() - (72 * 60 * 60 * 1000);
     const sqlLogs = await loadRecentAuditLogsForRetention();
@@ -13239,9 +13257,6 @@ const oldName = order.responsibleMemberName || 'unassigned';
       const time = Date.parse(String(raw));
       return Number.isFinite(time) && time >= retentionCutoff;
     });
-    const query = String(req.query.q || '').trim().toLowerCase();
-    const actionType = String(req.query.actionType || 'ALL').toUpperCase();
-    const repId = String(req.query.salesRepId || '').trim().toLowerCase();
     if (actionType !== 'ALL') {
       logs = logs.filter((log: any) => {
         const action = String(log.action || '').toUpperCase();
@@ -13295,9 +13310,6 @@ const oldName = order.responsibleMemberName || 'unassigned';
         });
       });
     }
-    const limit = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
-    const rawCursor = Number(req.query.cursor || 0);
-    const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
     const records = logs.slice(offset, offset + limit);
     const hasMore = offset + limit < logs.length;
     return res.json({ records, totalMatches: logs.length, hasMore, nextCursor: hasMore ? String(offset + limit) : null });

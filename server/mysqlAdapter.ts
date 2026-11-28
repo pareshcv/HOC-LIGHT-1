@@ -2465,6 +2465,45 @@ export async function loadCancellationNotificationCandidates(userId: string, rol
   }
 }
 
+export async function loadRecentAuditLogPage(options: { limit: number; offset: number; actionType?: string }): Promise<{ records: any[]; totalMatches: number } | null> {
+  if (!isSnapshotDomainCutoverEnabled()) return null;
+  try {
+    const currentPool = await initMySQLPool();
+    if (!currentPool) return null;
+    const limit = Math.max(1, Math.min(50, Math.floor(Number(options.limit) || 50)));
+    const offset = Math.max(0, Math.floor(Number(options.offset) || 0));
+    const actionType = String(options.actionType || 'ALL').toUpperCase();
+    const actionJson = "CASE WHEN JSON_VALID(data_json) THEN UPPER(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.action'))) ELSE '' END";
+    const timestampSql = "COALESCE(created_at, CASE WHEN JSON_VALID(data_json) THEN STR_TO_DATE(REPLACE(LEFT(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.createdAt')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.timestamp')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.date'))), 19), 'T', ' '), '%Y-%m-%d %H:%i:%s') ELSE NULL END)";
+    const filters = [`JSON_VALID(data_json) = 1`, `${timestampSql} >= UTC_TIMESTAMP() - INTERVAL 72 HOUR`];
+    const params: any[] = [];
+    if (actionType === 'NEW_ORDER') filters.push(`${actionJson} REGEXP 'NEW|CREATE|SUBMIT'`);
+    else if (actionType === 'EDIT_ORDER') filters.push(`${actionJson} REGEXP 'EDIT|UPDATE'`);
+    else if (actionType !== 'ALL') {
+      filters.push(`${actionJson} = ?`);
+      params.push(actionType);
+    }
+    const whereSql = filters.join(' AND ');
+    const [countRows]: any = await currentPool.execute(`SELECT COUNT(*) AS totalMatches FROM audit_logs WHERE ${whereSql}`, params);
+    const [rows]: any = await currentPool.execute(
+      `SELECT id, created_at, data_json FROM audit_logs WHERE ${whereSql} ORDER BY ${timestampSql} DESC, id DESC LIMIT ? OFFSET ?`,
+      [...params, limit, offset]
+    );
+    const records = (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
+      try {
+        const record = JSON.parse(String(row.data_json || 'null'));
+        if (!record || typeof record !== 'object') return [];
+        if (!record.createdAt && row.created_at) record.createdAt = new Date(row.created_at).toISOString();
+        return [record];
+      } catch { return []; }
+    });
+    return { records, totalMatches: Number(countRows?.[0]?.totalMatches || 0) };
+  } catch (error) {
+    console.error('[Hostinger MySQL] Audit-log page read failed; using the compatibility fallback:', error);
+    return null;
+  }
+}
+
 export async function loadRecentAuditLogsForRetention(): Promise<any[] | null> {
   if (!isSnapshotDomainCutoverEnabled()) return null;
   try {
