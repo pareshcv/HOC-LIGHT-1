@@ -1615,7 +1615,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
 
     const user: any = (req as any).user || {};
     const actorId = String(user.userId || user.id || user.memberId || user.identifier || user.mobile || 'unknown').trim();
-    const operationScope = `${actorId}:${req.method.toUpperCase()}:${req.path}`.slice(0, 120);
+    const operationScope = crypto.createHash('sha256').update(`${actorId}:${req.method.toUpperCase()}:${req.path}`).digest('hex');
     const requestBody = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? { ...req.body } : req.body;
     if (requestBody && typeof requestBody === 'object') delete (requestBody as any).idempotencyKey;
     const requestHash = crypto.createHash('sha256')
