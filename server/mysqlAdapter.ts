@@ -1984,11 +1984,18 @@ export async function loadOrderListWindow(options: {
   }
 }
 
-export function saveToMySQL(key: string, value: any, serializedSnapshot?: string): Promise<boolean> {
+export function saveToMySQL(
+  key: string,
+  value: any,
+  serializedSnapshot?: string,
+  ordersSnapshot?: any[]
+): Promise<boolean> {
   let stableValue: any;
+  let stableOrders: any[] | undefined;
   try {
     // Capture the exact request-time snapshot before it enters the async queue.
     stableValue = serializedSnapshot === undefined ? cloneSnapshotForPersistence(value) : JSON.parse(serializedSnapshot);
+    stableOrders = ordersSnapshot === undefined ? undefined : JSON.parse(JSON.stringify(ordersSnapshot));
   } catch (error) {
     console.error(`[Hostinger MySQL] Refusing to queue unserializable snapshot for key "${key}".`, error);
     return Promise.resolve(false);
@@ -1996,7 +2003,7 @@ export function saveToMySQL(key: string, value: any, serializedSnapshot?: string
   const queuedAt = Date.now();
   return enqueueMySQLWrite(async () => {
     const queueWaitMs = Date.now() - queuedAt;
-    const saved = await saveToMySQLNow(key, stableValue);
+    const saved = await saveToMySQLNow(key, stableValue, false, stableOrders);
     if (queueWaitMs >= 1000) {
       console.warn('[Hostinger MySQL Perf] Snapshot write queue wait', JSON.stringify({ key, queueWaitMs }));
     }
@@ -2869,7 +2876,7 @@ function scheduleRelationalSnapshotSync(snapshot: any, pool: mysql.Pool): void {
   setTimeout(run, 0);
 }
 
-async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise<boolean> {
+async function saveToMySQLNow(key: string, value: any, isRetry = false, ordersSnapshot?: any[]): Promise<boolean> {
   const currentPool = await initMySQLPool(isRetry);
   if (!currentPool) return false;
   const persistenceStartedAt = Date.now();
@@ -3019,6 +3026,12 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise
     const isSnapshotKey = key === 'hoc_app_db' || key === 'database';
     const snapshotCutover = isSnapshotDomainCutoverEnabled();
     const ordersCutover = isOrdersSqlCutoverEnabled();
+    if (isSnapshotKey && ordersCutover && Array.isArray(ordersSnapshot)) {
+      const orderSyncSnapshot = { orders: ordersSnapshot };
+      if (!(await runRelationalSync(orderSyncSnapshot, currentPool, false, 'orders'))) {
+        throw new Error('Orders SQL write failed; retained the canonical snapshot.');
+      }
+    }
     if (isSnapshotKey && payloadToStore && typeof payloadToStore === 'object' && (snapshotCutover || ordersCutover)) {
       // Persist relational data before removing only the domains whose own
       // fail-closed cutover gates are active. An Orders flag never changes any
