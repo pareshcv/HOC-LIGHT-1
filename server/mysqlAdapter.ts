@@ -1768,7 +1768,7 @@ async function hydrateOrderItems(currentPool: mysql.Pool, orders: any[]): Promis
 /** Read one customer's order history from relational headers and item rows. */
 export async function loadOrdersForCustomer(customerId: string): Promise<any[] | null> {
   const normalizedCustomerId = String(customerId || '').trim();
-  if (!isSnapshotDomainCutoverEnabled() || !normalizedCustomerId) return null;
+  if (!isOrdersSqlCutoverEnabled() || !normalizedCustomerId) return null;
   const currentPool = await initMySQLPool();
   if (!currentPool) return null;
 
@@ -1797,7 +1797,7 @@ export async function loadOrdersForCustomer(customerId: string): Promise<any[] |
 
 /** Read the staff order dashboard from relational order headers and entries after cutover. */
 export async function loadOrdersFromRelational(): Promise<any[] | null> {
-  if (!isSnapshotDomainCutoverEnabled()) return null;
+  if (!isOrdersSqlCutoverEnabled()) return null;
   if (!isOrderListBackfillReady()) {
     void startOrderListColumnBackfill();
     return null;
@@ -1833,7 +1833,7 @@ export async function loadOrdersForSalesScope(options: {
   customerIds?: string[];
   referenceMobiles?: string[];
 }): Promise<any[] | null> {
-  if (!isSnapshotDomainCutoverEnabled()) return null;
+  if (!isOrdersSqlCutoverEnabled()) return null;
   if (!isOrderListBackfillReady()) {
     void startOrderListColumnBackfill();
     return null;
@@ -1889,6 +1889,7 @@ export async function loadOrderListWindow(options: {
   cursor?: string | null;
   now?: Date;
 }): Promise<OrderListWindowResult | null> {
+  if (!isOrdersSqlCutoverEnabled()) return null;
   const currentPool = await initMySQLPool();
   if (!currentPool) return null;
   const limit = Math.max(1, Math.min(50, Math.floor(options.limit || 50)));
@@ -3000,17 +3001,25 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise
     }
 
     let cutoverSnapshot = false;
-    if ((key === 'hoc_app_db' || key === 'database') && payloadToStore && typeof payloadToStore === 'object' && isSnapshotDomainCutoverEnabled()) {
-      // Domain rows must be durable before their arrays are removed from the KV
-      // payload. A relational write failure keeps the full canonical snapshot.
-      const synced = await runRelationalSync(payloadToStore, currentPool);
-      if (!synced) throw new Error('Domain table write failed; retained the full canonical snapshot.');
+    const isSnapshotKey = key === 'hoc_app_db' || key === 'database';
+    const snapshotCutover = isSnapshotDomainCutoverEnabled();
+    const ordersCutover = isOrdersSqlCutoverEnabled();
+    if (isSnapshotKey && payloadToStore && typeof payloadToStore === 'object' && (snapshotCutover || ordersCutover)) {
+      // Persist relational data before removing only the domains whose own
+      // fail-closed cutover gates are active. An Orders flag never changes any
+      // other domain's gate or compaction behavior.
+      const synced = snapshotCutover
+        ? await runRelationalSync(payloadToStore, currentPool)
+        : await runRelationalSync(payloadToStore, currentPool, false, 'orders');
+      if (!synced) throw new Error('Relational write failed; retained the canonical snapshot.');
       const compactSnapshot = { ...(payloadToStore as any) };
-      for (const collection of ['products', 'categories', 'orders', 'enquiries', 'members', 'customers', 'crmCalls', 'crmVisits', 'notifications', 'crmContacts', 'crmProspects', 'crmOpportunities', 'crmFollowUps', 'crmTargets', ...AUXILIARY_DOMAIN_TABLES.map(([domain]) => domain), 'settings']) {
-        delete compactSnapshot[collection];
-      }
+      const compactDomains = snapshotCutover
+        ? ['products', 'categories', 'enquiries', 'members', 'customers', 'crmCalls', 'crmVisits', 'notifications', 'crmContacts', 'crmProspects', 'crmOpportunities', 'crmFollowUps', 'crmTargets', ...AUXILIARY_DOMAIN_TABLES.map(([domain]) => domain), 'settings']
+        : [];
+      if (ordersCutover) compactDomains.push('orders');
+      for (const collection of compactDomains) delete compactSnapshot[collection];
       payloadToStore = compactSnapshot;
-      cutoverSnapshot = true;
+      cutoverSnapshot = compactDomains.length > 0;
     }
 
     const jsonStr = JSON.stringify(payloadToStore);
