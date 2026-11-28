@@ -720,6 +720,29 @@ function selectDefaultOrderListPage(rows: any[]): any[] {
   return [...active, ...terminal.slice(0, 50)];
 }
 
+function orderListCursor(order: any): string {
+  const value = order?.createdAt || order?.updatedAt || 0;
+  const time = new Date(value).getTime();
+  return Buffer.from(JSON.stringify({ at: Number.isFinite(time) ? time : 0, id: String(order?.id || '') }), 'utf8').toString('base64url');
+}
+
+function decodeOrderListCursor(value: unknown): { at: number; id: string } | null {
+  if (typeof value !== 'string' || !value || /^\\d+$/.test(value)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(value, 'base64url').toString('utf8'));
+    const at = Number(parsed?.at);
+    return Number.isFinite(at) && typeof parsed?.id === 'string' ? { at, id: parsed.id } : null;
+  } catch {
+    return null;
+  }
+}
+
+function isAfterOrderListCursor(order: any, cursor: { at: number; id: string }): boolean {
+  const time = new Date(order?.createdAt || order?.updatedAt || 0).getTime();
+  const normalizedTime = Number.isFinite(time) ? time : 0;
+  return normalizedTime < cursor.at || (normalizedTime === cursor.at && String(order?.id || '').localeCompare(cursor.id) < 0);
+}
+
 function projectOrderListSummary<T>(value: T): T {
   if (Array.isArray(value)) return value.map(item => projectOrderListSummary(item)) as T;
   if (!value || typeof value !== 'object') return value;
@@ -6927,6 +6950,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       const pageSize = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
       const rawCursor = Number(req.query.cursor || 0);
       const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
+      const stableCursor = decodeOrderListCursor(req.query.cursor);
       const loadAllRunning = factoryBucket === 'running';
       const pendingFirst = req.query.pendingFirst === '1';
       let page: any[];
@@ -6965,16 +6989,26 @@ const oldName = order.responsibleMemberName || 'unassigned';
           const initialHistory = history.slice(0, pageSize);
           page = [...pending, ...initialHistory];
           hasMore = initialHistory.length < history.length;
-          nextCursor = hasMore ? String(initialHistory.length) : null;
+          nextCursor = hasMore && initialHistory.length ? orderListCursor(initialHistory[initialHistory.length - 1]) : null;
         } else {
-          page = history.slice(offset, offset + pageSize);
-          hasMore = offset + page.length < history.length;
-          nextCursor = hasMore ? String(offset + page.length) : null;
+          const remainingHistory = stableCursor
+            ? history.filter((order: any) => isAfterOrderListCursor(order, stableCursor))
+            : history.slice(offset);
+          page = remainingHistory.slice(0, pageSize);
+          hasMore = remainingHistory.length > page.length;
+          nextCursor = hasMore && page.length ? orderListCursor(page[page.length - 1]) : null;
         }
+      } else if (loadAllRunning) {
+        page = windowOrders;
+        hasMore = false;
+        nextCursor = null;
       } else {
-        page = loadAllRunning ? windowOrders : windowOrders.slice(offset, offset + pageSize);
-        hasMore = !loadAllRunning && offset + pageSize < windowOrders.length;
-        nextCursor = hasMore ? String(offset + pageSize) : null;
+        const remaining = stableCursor
+          ? windowOrders.filter((order: any) => isAfterOrderListCursor(order, stableCursor))
+          : windowOrders.slice(offset);
+        page = remaining.slice(0, pageSize);
+        hasMore = remaining.length > page.length;
+        nextCursor = hasMore && page.length ? orderListCursor(page[page.length - 1]) : null;
       }
       const visibleOrders = authRole === 'CUSTOMER'
         ? page.map((order: any) => projectOrderListSummary(sanitizeCustomerOrderNestedFinancials(order)))
