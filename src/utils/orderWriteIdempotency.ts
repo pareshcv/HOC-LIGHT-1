@@ -48,3 +48,20 @@ export function beginOrderWriteAttempt(scope: string, payload: unknown): { key: 
     }
   };
 }
+
+/** Adds the per-attempt key to any order mutation request; GETs pass through. */
+export async function fetchOrderWrite(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+  const method = String(init.method || 'GET').toUpperCase();
+  if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) return fetch(input, init);
+  let payload: unknown = init.body;
+  if (typeof init.body === 'string') {
+    try { payload = JSON.parse(init.body); } catch {}
+  }
+  const scope = `order-write:${method}:${String(input)}`;
+  const attempt = beginOrderWriteAttempt(scope, payload);
+  const headers = new Headers(init.headers || {});
+  headers.set('Idempotency-Key', attempt.key);
+  const response = await fetch(input, { ...init, headers });
+  attempt.settle(response.status);
+  return response;
+}
