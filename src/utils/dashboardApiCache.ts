@@ -11,6 +11,7 @@ type DashboardApiCacheEntry = {
   freshUntil: number;
   lastUsedAt: number;
   inFlight?: Promise<void>;
+  domains: string[];
 };
 
 const CACHE_TTL_MS = 30_000;
@@ -67,6 +68,33 @@ function buildResponse(entry: DashboardApiCacheEntry): Response {
   const headers = new Headers(entry.headers);
   const body = entry.status === 204 || entry.status === 304 ? null : entry.body;
   return new Response(body, { status: entry.status, statusText: entry.statusText, headers });
+}
+
+function cacheDomainsForPath(pathname: string): string[] {
+  const path = pathname.toLowerCase();
+  if (/\/(orders?|order-)/.test(path)) return ['orders', 'operations', 'accounting', 'notifications'];
+  if (/\/(enquiries|inquiries|enquiry|inquiry)(\/|$|-)/.test(path)) return ['enquiries', 'notifications'];
+  if (/\/crm\//.test(path)) return ['crm', 'notifications'];
+  if (/\/customers?(\/|$|-)/.test(path)) return ['crm', 'orders', 'notifications'];
+  if (/\/notifications?(\/|$)/.test(path)) return ['notifications'];
+  if (/\/(products?|catalogue|categories|brochure|wishlist)(\/|$|-)/.test(path)) return ['catalogue'];
+  if (/\/(stock|inventory|mounting-pcb|production|packing|dispatch)(\/|$|-)/.test(path)) return ['operations', 'orders'];
+  if (/\/(settings?|users?|members)(\/|$|-)/.test(path)) return ['settings'];
+  return ['global'];
+}
+
+function cacheDomainsForUrl(value: string): string[] {
+  try { return cacheDomainsForPath(new URL(value, window.location.origin).pathname); }
+  catch { return ['global']; }
+}
+
+function mutationDomainsForUrl(value: string): string[] {
+  return cacheDomainsForUrl(value);
+}
+
+function domainsOverlap(entryDomains: string[], changedDomains: string[]): boolean {
+  return entryDomains.includes('global') || changedDomains.includes('global')
+    || entryDomains.some(domain => changedDomains.includes(domain));
 }
 
 function notifyDashboardDataChanged(): void {
@@ -131,7 +159,7 @@ function restorePersistentCache(): void {
         statusText: String(item.statusText || 'OK'),
         headers: Array.isArray(item.headers) ? persistedHeaders(item.headers) : [['content-type', 'application/json']],
         requestHeaders: [], credentials: 'same-origin', updatedAt: Number(item.updatedAt),
-        freshUntil: 0, lastUsedAt: now - ACTIVE_WINDOW_MS - 1
+        freshUntil: 0, lastUsedAt: now - ACTIVE_WINDOW_MS - 1, domains: cacheDomainsForUrl(item.url)
       });
     }
     trimApiCache();
@@ -198,7 +226,8 @@ async function storeResponse(key: string, url: string, scope: string, requestHea
     credentials,
     updatedAt: now,
     freshUntil: now + CACHE_TTL_MS,
-    lastUsedAt: now
+    lastUsedAt: now,
+    domains: cacheDomainsForUrl(url)
   });
   trimApiCache();
   persistApiCache();
@@ -237,23 +266,25 @@ async function refreshEntry(key: string, entry: DashboardApiCacheEntry): Promise
   return refresh;
 }
 
-function refreshActiveEntries(force = false): void {
+function refreshActiveEntries(force = false, domains?: string[]): void {
   if (document.visibilityState === 'hidden') return;
   const now = Date.now();
   for (const [key, entry] of apiCache) {
+    if (domains && !domainsOverlap(entry.domains, domains)) continue;
     if (now - entry.lastUsedAt > ACTIVE_WINDOW_MS || entry.inFlight) continue;
     if (force || now >= entry.freshUntil) void refreshEntry(key, entry);
   }
 }
 
-function invalidateCurrentSessionCache(): void {
+function invalidateCurrentSessionCache(domains: string[] = ['global']): void {
+  const changedDomains = domains.length ? domains : ['global'];
   const now = Date.now();
   for (const entry of apiCache.values()) {
-    if (now - entry.lastUsedAt <= ACTIVE_WINDOW_MS) entry.freshUntil = 0;
+    if (now - entry.lastUsedAt <= ACTIVE_WINDOW_MS && domainsOverlap(entry.domains, changedDomains)) entry.freshUntil = 0;
   }
   if (persistentCacheScope) persistApiCache();
   notifyDashboardDataChanged();
-  window.setTimeout(() => refreshActiveEntries(true), 250);
+  window.setTimeout(() => refreshActiveEntries(true, changedDomains), 250);
 }
 
 function requestInfo(input: RequestInfo | URL, init: RequestInit) {
@@ -286,7 +317,7 @@ export function installDashboardApiCache(): void {
     try { url = new URL(info.rawUrl, window.location.origin); } catch { return nativeFetch(input, init); }
     const isSameOriginApi = url.origin === window.location.origin
       && (url.pathname === '/api' || url.pathname.startsWith('/api/'));
-    const cacheable = isSameOriginApi && info.method === 'GET'
+    const cacheable = isSameOriginApi && info.method === 'GET' && !info.explicitNoStore
       && !url.pathname.startsWith('/api/events/')
       && !url.pathname.startsWith('/api/auth/');
     if (!cacheable) {
@@ -295,7 +326,7 @@ export function installDashboardApiCache(): void {
       const isAlertAcknowledgement = /^\/api\/admin\/alerts\/[^/]+\/acknowledge$/.test(url.pathname);
       if (isSameOriginApi && info.method !== 'GET' && response.ok && !url.pathname.startsWith('/api/auth/')
         && !isSuggestionWrite && !isAlertAcknowledgement) {
-        invalidateCurrentSessionCache();
+        invalidateCurrentSessionCache(mutationDomainsForUrl(url.pathname));
       }
       return response;
     }
@@ -337,7 +368,11 @@ export function installDashboardApiCache(): void {
     }
   }
 
-  window.addEventListener('hoc-database-revision', () => invalidateCurrentSessionCache());
+  window.addEventListener('hoc-database-revision', (event: Event) => {
+    const detail = (event as CustomEvent<{ domains?: unknown }>).detail;
+    const domains = Array.isArray(detail?.domains) ? detail.domains.filter((domain): domain is string => typeof domain === 'string') : ['global'];
+    invalidateCurrentSessionCache(domains);
+  });
   window.setInterval(() => refreshActiveEntries(), 5000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') refreshActiveEntries();
