@@ -3217,7 +3217,7 @@ async function start() {
       const beforeNotifications = Array.isArray(db.notifications) ? db.notifications.length : 0;
       const beforeAuditLogs = Array.isArray(db.auditLogs) ? db.auditLogs.length : 0;
       const isRecent = (record: any) => {
-        const raw = record?.createdAt ?? record?.created_at ?? record?.timestamp;
+        const raw = record?.createdAt ?? record?.created_at ?? record?.timestamp ?? record?.date;
         const timestamp = raw == null || raw === '' ? Number.NaN : Date.parse(String(raw));
         return !Number.isFinite(timestamp) || timestamp >= cutoff;
       };
