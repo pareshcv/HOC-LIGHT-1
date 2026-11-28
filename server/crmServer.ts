@@ -83,6 +83,8 @@ import {
   loadOrdersFromRelational,
   loadNotificationsForUser,
   loadNotificationPageForUser,
+  loadCancellationNotificationCandidates,
+  loadRecentAuditLogsForRetention,
   loadNotificationForUserInSql,
   updateNotificationsReadStateInSql,
   startOrderListColumnBackfill,
@@ -12097,6 +12099,13 @@ const oldName = order.responsibleMemberName || 'unassigned';
   // NOTIFICATIONS SYSTEM & 72-HOUR CLEANUP
   // ==========================================
   router.get('/notifications', async (req: Request, res: Response) => {
+    const retentionCutoff = Date.now() - (72 * 60 * 60 * 1000);
+    const isWithinRetention = (value: any) => {
+      const raw = value?.createdAt ?? value?.created_at ?? value?.timestamp;
+      if (raw == null || raw === '') return false;
+      const time = typeof raw === 'number' ? raw : Date.parse(String(raw));
+      return Number.isFinite(time) && time >= retentionCutoff;
+    };
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user;
     if (!user?.userId) return res.status(401).json({ error: 'Authentication required.' });
@@ -12119,11 +12128,34 @@ const oldName = order.responsibleMemberName || 'unassigned';
       }
     }
 
-    const sqlPage = await loadNotificationPageForUser(userId, role, limit, cursor, offset);
+    const cancellationCandidatesSql = await loadCancellationNotificationCandidates(userId, role);
+    const cancellationCandidates = cancellationCandidatesSql || (db.notifications || []).filter((n: any) =>
+      n?.type === 'cancellation' && !n?.requestId && isWithinRetention(n) &&
+      (!n.recipientId || String(n.recipientId) === userId) &&
+      (!n.recipientRole || String(n.recipientRole).toUpperCase() === 'ALL' || String(n.recipientRole).toUpperCase() === role)
+    );
+    const excludedCancellationIds: string[] = [];
+    for (const n of cancellationCandidates) {
+      let visible = !['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'CUSTOMER'].includes(role);
+      if (visible) {
+        const cancelledOrder = (db.orders || []).find(order =>
+          String(order.masterOrderId || order.id) === String(n.masterOrderId || '') &&
+          (String(order.orderStatus || '').toLowerCase() === 'cancelled' || String(order.cancellationStatus || '').toUpperCase() === 'APPROVED')
+        );
+        if (cancelledOrder) {
+          const alert = (db.settings?.dashboardAlerts || []).find((item: any) =>
+            item?.eventType === 'ORDER_CANCELLED' && String(item.orderId || item.masterOrderId) === String(n.masterOrderId)
+          );
+          visible = Boolean(alert && Array.isArray(alert.recipientIds) && alert.recipientIds.includes(userId));
+        }
+      }
+      if (!visible && n.id) excludedCancellationIds.push(String(n.id));
+    }
+    const sqlPage = await loadNotificationPageForUser(userId, role, limit, cursor, offset, excludedCancellationIds);
     let notifs = [...(sqlPage?.records || db.notifications || [])].filter((n: any) => {
       const roleAllowed = !n.recipientRole || String(n.recipientRole).toUpperCase() === 'ALL' || String(n.recipientRole).toUpperCase() === role;
       const userAllowed = !n.recipientId || String(n.recipientId) === userId;
-      if (!roleAllowed || !userAllowed) return false;
+      if (!roleAllowed || !userAllowed || !isWithinRetention(n)) return false;
       // Completed-order cancellation alerts are scoped to their assigned departments.
       if (n.type === 'cancellation' && !n.requestId) {
         if (['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'CUSTOMER'].includes(role)) return false;
@@ -13197,9 +13229,16 @@ const oldName = order.responsibleMemberName || 'unassigned';
   // 11. AUDIT LOGS
   // ==========================================
 
-  router.get(['/audit-logs', '/crm/audit-logs'], requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.get(['/audit-logs', '/crm/audit-logs'], requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
-    let logs = [...(db.auditLogs || [])];
+    const retentionCutoff = Date.now() - (72 * 60 * 60 * 1000);
+    const sqlLogs = await loadRecentAuditLogsForRetention();
+    let logs = [...(sqlLogs || db.auditLogs || [])].filter((log: any) => {
+      const raw = log?.createdAt ?? log?.created_at ?? log?.timestamp;
+      if (raw == null || raw === '') return false;
+      const time = Date.parse(String(raw));
+      return Number.isFinite(time) && time >= retentionCutoff;
+    });
     const query = String(req.query.q || '').trim().toLowerCase();
     const actionType = String(req.query.actionType || 'ALL').toUpperCase();
     const repId = String(req.query.salesRepId || '').trim().toLowerCase();
