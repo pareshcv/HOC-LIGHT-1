@@ -752,6 +752,7 @@ function projectOrderListSummary<T>(value: T): T {
     if (normalized === 'data_json' || normalized === 'datajson') continue;
     if (/(?:timeline|history|auditlog|instructionhistory|pirevisions|sourceinquiry|stagephotos|factoryphotos|photoarrays)/i.test(key)) continue;
     if (/(?:photos|photo|images|image)/i.test(key) && Array.isArray(entry)) continue;
+    if (/(?:photos|photo|images|image)/i.test(key) && typeof entry === 'string' && (entry.length > 4096 || entry.startsWith('data:image/'))) continue;
     result[key] = projectOrderListSummary(entry);
   }
   return result as T;
