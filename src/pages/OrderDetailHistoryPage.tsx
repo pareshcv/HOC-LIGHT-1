@@ -166,6 +166,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           reason: holdReason.trim(),
+          version: Number(order.version) || 1,
           heldBy: currentActorName,
           heldByRole: currentActorRole
         })
@@ -195,6 +196,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           resumedBy: currentActorName,
+          version: Number(order.version) || 1,
           resumedByRole: currentActorRole,
           resumeNotes: resumeNotes.trim() || 'Operations resumed from hold'
         })
@@ -228,6 +230,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           type: 'CANCEL',
+          version: Number(order.version) || 1,
           reason: cancelReason.trim(),
           requestedBy: currentActorName,
           requestedByRole: currentActorRole
@@ -258,6 +261,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           decision,
+          version: Number(order.version) || 1,
           adminName: currentActorName,
           adminNotes: adminDecisionNotes.trim() || undefined
         })
