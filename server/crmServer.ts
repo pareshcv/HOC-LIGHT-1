@@ -8308,6 +8308,13 @@ identifier, password } = req.body;
     if (finishedStockChangeRequested === true && order.finishedStockChangeRequest?.status === 'POSTED') {
       return res.status(409).json({ error: 'A posted finished stock change is historical; create a new order for another conversion.' });
     }
+    const versionCheck = assertAndBumpOrderVersion(order, req.body?.version ?? req.body?.expectedVersion);
+    if (versionCheck.invalid) return res.status(400).json({ error: 'A valid order version is required.' });
+    if (!versionCheck.matched) return res.status(409).json({
+      error: 'Order was updated by another user. Please refresh.',
+      currentVersion: versionCheck.currentVersion,
+      order: presentStaffOrder(db, (req as any).user, order, String((req as any).user?.role || '').toUpperCase())
+    });
 
     if (Array.isArray(itemStockSplits) && itemStockSplits.length > 0 && Array.isArray(order.items)) {
       // Ensure all items in order have unique, persistent ids
@@ -14548,13 +14555,14 @@ identifier, password } = req.body;
       ? (db.customers || []).find(customer => String(customer.id) === String(customerId))
       : undefined;
     if (customerId && !selectedCustomer) return res.status(400).json({ error: 'Selected customer was not found.' });
+    const selectedRep = salesRepId !== undefined ? (db.salesReps || []).find((rep: any) => String(rep.id) === String(salesRepId)) : undefined;
+    if (salesRepId && !selectedRep) return res.status(400).json({ error: 'Selected sales representative was not found.' });
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const selectedShopName = selectedCustomer ? String(selectedCustomer.shopName || selectedCustomer.fullName || '').trim() : customerShopName;
     const previousItemSnapshot = JSON.stringify(order.items || []);
     const previousOrderRevisionSnapshot = createAccountingOrderRevisionSnapshot(order);
     applyOrderEditsAndAudit(order, { customerShopName: selectedShopName, items }, editorName, editorRole);
     if (salesRepId !== undefined) {
-      const selectedRep = (db.salesReps || []).find((rep: any) => String(rep.id) === String(salesRepId));
-      if (salesRepId && !selectedRep) return res.status(400).json({ error: 'Selected sales representative was not found.' });
       order.salesRepId = selectedRep?.id || '';
       order.salesRepName = selectedRep?.name || '';
       order.salesRepMobile = selectedRep?.mobile || '';
