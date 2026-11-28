@@ -89,7 +89,9 @@ import {
   loadNotificationForUserInSql,
   updateNotificationsReadStateInSql,
   startOrderListColumnBackfill,
-  isOrderListBackfillReady
+  isOrderListBackfillReady,
+  claimOrderWriteIdempotency,
+  completeOrderWriteIdempotency
 } from './mysqlAdapter';
 import {
   isEditableOrderSuggestionCategory,
@@ -1598,6 +1600,133 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     (req as any).user = { ...(req as any).user, name: identity.actorName };
     return orderAuditContext.run(identity, next);
   });
+
+  // Per-attempt idempotency for order writes. Requests without a key remain
+  // backward compatible; updated clients send Idempotency-Key on each attempt.
+  const ORDER_WRITE_IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
+  const orderWriteIdempotencyMemory = new Map<string, any>();
+  const orderWriteIdempotencyMiddleware = (req: Request, res: Response, next: any) => {
+    if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(String(req.method).toUpperCase())) return next();
+    const requestKey = String(req.get('Idempotency-Key') || req.body?.idempotencyKey || '').trim();
+    if (!requestKey) return next();
+    if (requestKey.length > 255) return res.status(400).json({ error: 'Idempotency-Key must be 255 characters or fewer.' });
+
+    const user: any = (req as any).user || {};
+    const actorId = String(user.userId || user.id || user.memberId || user.identifier || user.mobile || 'unknown').trim();
+    const operationScope = `${actorId}:${req.method.toUpperCase()}:${req.path}`.slice(0, 120);
+    const requestBody = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? { ...req.body } : req.body;
+    if (requestBody && typeof requestBody === 'object') delete (requestBody as any).idempotencyKey;
+    const requestHash = crypto.createHash('sha256')
+      .update(JSON.stringify({ actorId, method: req.method.toUpperCase(), path: req.path, body: requestBody }))
+      .digest('hex');
+    const fallbackKey = `${operationScope}\u0000${requestKey}`;
+
+    const persistFallback = async (record: any) => {
+      const db = getDatabase() as any;
+      const records = Array.isArray(db.orderWriteIdempotency) ? db.orderWriteIdempotency : (db.orderWriteIdempotency = []);
+      const index = records.findIndex((entry: any) => entry.requestKey === requestKey && entry.operationScope === operationScope);
+      if (index >= 0) records[index] = record;
+      else records.push(record);
+      orderWriteIdempotencyMemory.set(fallbackKey, record);
+      const saveResult = await globalSaveDatabase?.(db);
+      if (saveResult === false) throw new Error('Fallback idempotency record was not saved.');
+    };
+
+    const fallbackClaim = async () => {
+      const db = getDatabase() as any;
+      const now = Date.now();
+      const records = Array.isArray(db.orderWriteIdempotency) ? db.orderWriteIdempotency : (db.orderWriteIdempotency = []);
+      for (const [mapKey, record] of orderWriteIdempotencyMemory) {
+        if (now - Number(record.updatedAtMs || record.createdAtMs || 0) >= ORDER_WRITE_IDEMPOTENCY_TTL_MS) orderWriteIdempotencyMemory.delete(mapKey);
+      }
+      for (let index = records.length - 1; index >= 0; index--) {
+        const record = records[index];
+        const createdAtMs = Number(record.createdAtMs || Date.parse(record.createdAt || '')) || 0;
+        if (now - createdAtMs >= ORDER_WRITE_IDEMPOTENCY_TTL_MS) records.splice(index, 1);
+      }
+      let record = orderWriteIdempotencyMemory.get(fallbackKey) ||
+        records.find((entry: any) => entry.requestKey === requestKey && entry.operationScope === operationScope);
+      if (record) {
+        orderWriteIdempotencyMemory.set(fallbackKey, record);
+        if (record.requestHash !== requestHash) return { kind: 'key_conflict' as const };
+        if (record.responseJson) {
+          try { return { kind: 'replay' as const, status: Number(record.responseStatus) || 200, response: JSON.parse(record.responseJson) }; }
+          catch { return { kind: 'in_flight' as const }; }
+        }
+        return { kind: 'in_flight' as const };
+      }
+      if (records.length >= 10000) throw new Error('Order idempotency fallback is at capacity.');
+      record = {
+        requestKey, operationScope, requestHash, responseStatus: null, responseJson: null,
+        createdAt: new Date(now).toISOString(), createdAtMs: now, updatedAtMs: now
+      };
+      records.push(record);
+      orderWriteIdempotencyMemory.set(fallbackKey, record);
+      const saveResult = await globalSaveDatabase?.(db);
+      if (saveResult === false) throw new Error('Fallback idempotency claim was not saved.');
+      return { kind: 'claimed' as const };
+    };
+
+    void (async () => {
+      const sqlClaim = await claimOrderWriteIdempotency(requestKey, operationScope, requestHash);
+      const claim = sqlClaim || await fallbackClaim();
+      if (claim.kind === 'key_conflict') {
+        return res.status(409).json({ error: 'This Idempotency-Key was already used for a different order request. Start a new attempt.' });
+      }
+      if (claim.kind === 'in_flight') {
+        res.setHeader('Retry-After', '1');
+        return res.status(425).json({ error: 'This order request is still processing. Retry the same attempt with the same Idempotency-Key.', retryable: true });
+      }
+      if (claim.kind === 'replay') {
+        res.setHeader('Idempotency-Replayed', 'true');
+        return res.status(claim.status).json(claim.response);
+      }
+
+      const originalJson = res.json.bind(res);
+      let responseFinalized = false;
+      (res as any).json = (responseBody: any) => {
+        if (responseFinalized) return originalJson(responseBody);
+        responseFinalized = true;
+        const responseStatus = Number(res.statusCode) || 200;
+        let storedResponse = responseBody;
+        let storedStatus = responseStatus;
+        try {
+          const encoded = JSON.stringify(responseBody);
+          if (encoded && encoded.length > 1_000_000) {
+            storedStatus = 409;
+            storedResponse = { error: 'Order attempt completed; its response exceeded the replay storage limit. Refresh the order before continuing.', replayOutcomeUnavailable: true };
+          }
+        } catch {
+          storedStatus = 409;
+          storedResponse = { error: 'Order attempt completed; its response could not be replayed. Refresh the order before continuing.', replayOutcomeUnavailable: true };
+        }
+        const completion = sqlClaim
+          ? completeOrderWriteIdempotency(requestKey, operationScope, requestHash, storedStatus, storedResponse)
+          : (async () => {
+              const record = orderWriteIdempotencyMemory.get(fallbackKey);
+              if (!record) throw new Error('Fallback idempotency claim disappeared before completion.');
+              record.responseStatus = storedStatus;
+              record.responseJson = JSON.stringify(storedResponse);
+              record.updatedAtMs = Date.now();
+              await persistFallback(record);
+            })();
+        void completion.then(() => originalJson(responseBody)).catch(error => {
+          console.error('[Order Idempotency] Could not persist completed response:', error);
+          if (!res.headersSent) {
+            res.status(503);
+            return originalJson({ success: false, error: 'ORDER_IDEMPOTENCY_PERSISTENCE_FAILED', message: 'The order request may have completed. Refresh before retrying.', retryable: true });
+          }
+          return originalJson(responseBody);
+        });
+        return res;
+      };
+      next();
+    })().catch(error => {
+      console.error('[Order Idempotency] Request claim failed:', error);
+      if (!res.headersSent) return res.status(503).json({ error: 'ORDER_IDEMPOTENCY_UNAVAILABLE', message: 'The order request was not started because retry protection is unavailable.', retryable: true });
+    });
+  };
+  router.use(['/orders', '/admin/orders'], orderWriteIdempotencyMiddleware);
   router.get('/accounting/bank-details', requireRoles('ACCOUNTING', 'SALES_REPRESENTATIVE', 'SALES_HEAD', 'ADMIN', 'MAIN_ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     return res.json({ bankDetails: db.accountingBankDetails || null });
