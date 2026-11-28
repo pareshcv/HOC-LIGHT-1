@@ -83,12 +83,12 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   const loadOrders = async (isSilent = false) => {
     if (!isSilent) setOrdersLoading(true);
     try {
-      const res = await fetch('/api/orders?window=all');
+      const res = await fetch('/api/orders');
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data)) {
           const sorted = sortOrdersUniversally(data, 'NEWEST_FIRST');
-          setOrderSnapshot({ total: data.length, items: sorted.slice(0, 5), loaded: true });
+          setOrderSnapshot({ total: Number(res.headers.get('X-Orders-Total-Matches')) || data.length, items: sorted.slice(0, 5), loaded: true });
         }
       }
     } catch (e) {
