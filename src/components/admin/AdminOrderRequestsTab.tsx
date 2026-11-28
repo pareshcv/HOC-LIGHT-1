@@ -50,7 +50,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
   const loadData = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/orders');
+      const res = await fetch('/api/orders?window=all');
       if (res.ok) {
         const orderList: OrderRecord[] = await res.json();
         setOrders(orderList);
