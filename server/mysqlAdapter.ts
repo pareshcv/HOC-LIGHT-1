@@ -3840,6 +3840,168 @@ export async function recoverMissingMySQLRecords(
   };
 }
 
+export interface OrdersReconciliationPreflight {
+  timestamp: string;
+  isReadOnly: true;
+  mutationsPerformed: 0;
+  status: 'IN_SYNC' | 'DIVERGENT' | 'INCOMPLETE' | 'UNAVAILABLE';
+  schema: { versionColumnPresent: boolean; orderItemTombstonesPresent: boolean };
+  counts: {
+    snapshotOrders: number;
+    sqlOrders: number;
+    snapshotOrderItems: number;
+    sqlOrderItems: number;
+    snapshotOrderTombstones: number;
+    sqlOrderTombstones: number;
+    snapshotOrderItemTombstones: number;
+    sqlOrderItemTombstones: number;
+  };
+  mismatches: {
+    missingSqlOrderIds: string[];
+    missingSnapshotOrderIds: string[];
+    missingSqlOrderItemIds: string[];
+    missingSnapshotOrderItemIds: string[];
+    childParentMismatches: Array<{ id: string; snapshotOrderId: string; sqlOrderId: string }>;
+    fieldMismatches: Array<{ id: string; entity: 'order' | 'order_item'; field: string }>;
+    missingSqlOrderTombstoneIds: string[];
+    missingSnapshotOrderTombstoneIds: string[];
+    missingSqlOrderItemTombstoneIds: string[];
+    missingSnapshotOrderItemTombstoneIds: string[];
+    activeTombstoneOrderIds: string[];
+  };
+}
+
+/**
+ * Read-only parity preflight for Orders and Order Items. It never initializes
+ * MySQL, writes checkpoints, or saves/repairs the KV snapshot.
+ */
+export async function runOrdersReconciliationPreflight(snapshot: any): Promise<OrdersReconciliationPreflight> {
+  const report: OrdersReconciliationPreflight = {
+    timestamp: new Date().toISOString(),
+    isReadOnly: true,
+    mutationsPerformed: 0,
+    status: 'UNAVAILABLE',
+    schema: { versionColumnPresent: false, orderItemTombstonesPresent: false },
+    counts: {
+      snapshotOrders: 0, sqlOrders: 0, snapshotOrderItems: 0, sqlOrderItems: 0,
+      snapshotOrderTombstones: 0, sqlOrderTombstones: 0,
+      snapshotOrderItemTombstones: 0, sqlOrderItemTombstones: 0
+    },
+    mismatches: {
+      missingSqlOrderIds: [], missingSnapshotOrderIds: [],
+      missingSqlOrderItemIds: [], missingSnapshotOrderItemIds: [],
+      childParentMismatches: [], fieldMismatches: [],
+      missingSqlOrderTombstoneIds: [], missingSnapshotOrderTombstoneIds: [],
+      missingSqlOrderItemTombstoneIds: [], missingSnapshotOrderItemTombstoneIds: [],
+      activeTombstoneOrderIds: []
+    }
+  };
+  const currentPool = pool;
+  if (!currentPool) return report;
+
+  const cap = <T,>(values: T[]) => values.slice(0, 500);
+  const cleanIds = (values: any[]) => new Set(values.map(value => String(value || '').trim()).filter(Boolean));
+  const same = (left: any, right: any) => JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
+  try {
+    const snapshotOrders = Array.isArray(snapshot?.orders) ? snapshot.orders.filter((row: any) => row?.id) : [];
+    const snapshotOrderById = new Map(snapshotOrders.map((row: any) => [String(row.id).trim(), row]));
+    const snapshotItems = new Map<string, { orderId: string; item: any }>();
+    for (const order of snapshotOrders) {
+      if (!Array.isArray(order.items)) continue;
+      order.items.forEach((item: any, index: number) => {
+        const id = getStableOrderItemId(String(order.id), item, index);
+        if (!snapshotItems.has(id)) snapshotItems.set(id, { orderId: String(order.id), item });
+      });
+    }
+
+    const [columnRows]: any = await currentPool.execute(
+      "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'version' LIMIT 1"
+    );
+    report.schema.versionColumnPresent = Array.isArray(columnRows) && columnRows.length > 0;
+
+    const [orderRows]: any = await currentPool.query(
+      'SELECT id, order_status, total_amount, total_items, data_json, created_at, updated_at FROM orders'
+    );
+    const [itemRows]: any = await currentPool.query(
+      'SELECT id, order_id, quantity, unit_price, data_json FROM order_items'
+    );
+    const [tombstoneRows]: any = await currentPool.execute(
+      "SELECT id, entity_type FROM deleted_records WHERE entity_type IN ('order', 'order_item')"
+    );
+    const sqlOrderById = new Map<string, any>((Array.isArray(orderRows) ? orderRows : []).map((row: any) => [String(row.id).trim(), row]));
+    const sqlItems = new Map<string, any>((Array.isArray(itemRows) ? itemRows : []).map((row: any) => [String(row.id).trim(), row]));
+    const sqlOrderTombstones = cleanIds((Array.isArray(tombstoneRows) ? tombstoneRows : []).filter((row: any) => row.entity_type === 'order').map((row: any) => row.id));
+    const sqlItemTombstones = cleanIds((Array.isArray(tombstoneRows) ? tombstoneRows : []).filter((row: any) => row.entity_type === 'order_item').map((row: any) => row.id));
+    const snapshotOrderTombstones = cleanIds([
+      ...(Array.isArray(snapshot?.deletedOrderIds) ? snapshot.deletedOrderIds : []),
+      ...collectDeletedOrderIdsFromAuditLogs(Array.isArray(snapshot?.auditLogs) ? snapshot.auditLogs : [])
+    ]);
+    const snapshotItemTombstones = cleanIds(Array.isArray(snapshot?.deletedOrderItemIds) ? snapshot.deletedOrderItemIds : []);
+
+    report.schema.orderItemTombstonesPresent = sqlItemTombstones.size > 0 || snapshotItemTombstones.size > 0;
+    report.counts = {
+      snapshotOrders: snapshotOrderById.size, sqlOrders: sqlOrderById.size,
+      snapshotOrderItems: snapshotItems.size, sqlOrderItems: sqlItems.size,
+      snapshotOrderTombstones: snapshotOrderTombstones.size, sqlOrderTombstones: sqlOrderTombstones.size,
+      snapshotOrderItemTombstones: snapshotItemTombstones.size, sqlOrderItemTombstones: sqlItemTombstones.size
+    };
+
+    report.mismatches.missingSqlOrderIds = cap([...snapshotOrderById.keys()].filter(id => !sqlOrderById.has(id)));
+    report.mismatches.missingSnapshotOrderIds = cap([...sqlOrderById.keys()].filter(id => !snapshotOrderById.has(id)));
+    report.mismatches.missingSqlOrderItemIds = cap([...snapshotItems.keys()].filter(id => !sqlItems.has(id)));
+    report.mismatches.missingSnapshotOrderItemIds = cap([...sqlItems.keys()].filter(id => !snapshotItems.has(id)));
+
+    const fields = ['orderStatus', 'factoryStage', 'totalAmount', 'totalItems', 'createdAt', 'updatedAt'];
+    for (const [id, order] of snapshotOrderById) {
+      const sql = sqlOrderById.get(id);
+      if (!sql) continue;
+      let sqlData: any = null;
+      try { sqlData = JSON.parse(String(sql.data_json || 'null')); } catch {}
+      if (!sqlData || typeof sqlData !== 'object') {
+        report.mismatches.fieldMismatches.push({ id, entity: 'order', field: 'data_json' });
+        continue;
+      }
+      for (const field of fields) {
+        if (!same(order[field], sqlData[field])) report.mismatches.fieldMismatches.push({ id, entity: 'order', field });
+      }
+      const expectedStatus = String(order.orderStatus || order.status || order.factoryStage || 'PENDING').toUpperCase();
+      if (String(sql.order_status || '').toUpperCase() !== expectedStatus) report.mismatches.fieldMismatches.push({ id, entity: 'order', field: 'order_status' });
+      if (Number(sql.total_amount || 0) !== Number(order.totalAmount || 0)) report.mismatches.fieldMismatches.push({ id, entity: 'order', field: 'total_amount' });
+    }
+    for (const [id, source] of snapshotItems) {
+      const sql = sqlItems.get(id);
+      if (!sql) continue;
+      const orderId = String(sql.order_id || '');
+      if (orderId !== source.orderId) report.mismatches.childParentMismatches.push({ id, snapshotOrderId: source.orderId, sqlOrderId: orderId });
+      let sqlData: any = null;
+      try { sqlData = JSON.parse(String(sql.data_json || 'null')); } catch {}
+      if (!sqlData || typeof sqlData !== 'object') {
+        report.mismatches.fieldMismatches.push({ id, entity: 'order_item', field: 'data_json' });
+        continue;
+      }
+      for (const field of ['quantity', 'unitPrice', 'price', 'quotedPrice', 'taxPercentage', 'taxRate', 'taxAmount', 'gstAmount', 'totalAmount', 'totalPrice', 'amount']) {
+        if (!same(source.item?.[field], sqlData[field])) report.mismatches.fieldMismatches.push({ id, entity: 'order_item', field });
+      }
+      if (Number(sql.quantity || 0) !== Number(source.item?.quantity || 0)) report.mismatches.fieldMismatches.push({ id, entity: 'order_item', field: 'quantity_column' });
+      if (Number(sql.unit_price || 0) !== Number(source.item?.unitPrice || source.item?.price || 0)) report.mismatches.fieldMismatches.push({ id, entity: 'order_item', field: 'unit_price_column' });
+    }
+
+    report.mismatches.missingSqlOrderTombstoneIds = cap([...snapshotOrderTombstones].filter(id => !sqlOrderTombstones.has(id)));
+    report.mismatches.missingSnapshotOrderTombstoneIds = cap([...sqlOrderTombstones].filter(id => !snapshotOrderTombstones.has(id)));
+    report.mismatches.missingSqlOrderItemTombstoneIds = cap([...snapshotItemTombstones].filter(id => !sqlItemTombstones.has(id)));
+    report.mismatches.missingSnapshotOrderItemTombstoneIds = cap([...sqlItemTombstones].filter(id => !snapshotItemTombstones.has(id)));
+    report.mismatches.activeTombstoneOrderIds = cap([...sqlOrderTombstones].filter(id => sqlOrderById.has(id)));
+    const mismatchCount = Object.values(report.mismatches).reduce((sum, list) => sum + list.length, 0);
+    report.status = mismatchCount ? 'DIVERGENT'
+      : (!report.schema.versionColumnPresent || !report.schema.orderItemTombstonesPresent ? 'INCOMPLETE' : 'IN_SYNC');
+    return report;
+  } catch (error) {
+    console.error('[Orders Reconciliation] Read-only preflight failed:', error);
+    report.status = 'UNAVAILABLE';
+    return report;
+  }
+}
+
 // -------------------------------------------------------------
 // SAFE, READ-ONLY MYSQL RECONCILIATION DIAGNOSTIC
 // -------------------------------------------------------------
