@@ -2063,8 +2063,12 @@ function runRelationalSync(snapshot: any, pool: mysql.Pool, forceFull = false, o
     const synced = await syncRelationalTables(snapshot, pool, forceFull ? null : lastRelationalSnapshotSignatures, onlyCollection);
     if (synced) {
       const nextSignatures = buildRelationalSnapshotSignatures(snapshot, lastRelationalSnapshotSignatures);
-      if (onlyCollection) lastRelationalSnapshotSignatures?.set(onlyCollection, nextSignatures.get(onlyCollection) || new Map());
-      else lastRelationalSnapshotSignatures = nextSignatures;
+      if (onlyCollection) {
+        lastRelationalSnapshotSignatures ??= buildRelationalSnapshotSignatures({});
+        lastRelationalSnapshotSignatures.set(onlyCollection, nextSignatures.get(onlyCollection) || new Map());
+      } else {
+        lastRelationalSnapshotSignatures = nextSignatures;
+      }
     }
     return synced;
   });
