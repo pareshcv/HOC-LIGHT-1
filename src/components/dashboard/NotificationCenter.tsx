@@ -44,6 +44,7 @@ export const NotificationCenter: React.FC = () => {
   const [nextCursor, setNextCursor] = useState('');
   const [unreadCount, setUnreadCount] = useState(0);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const hasLoadedInitialPageRef = useRef(false);
 
   // Time-Group Expandable States (Requirement 5)
   const [show24to48h, setShow24to48h] = useState(false);
@@ -253,8 +254,11 @@ export const NotificationCenter: React.FC = () => {
               return true;
             });
           });
-          setHasMore(hasMoreHeader === null ? data.length === 100 : hasMoreHeader === 'true');
-          setNextCursor(cursorHeader);
+          if (!hasLoadedInitialPageRef.current) {
+            setHasMore(hasMoreHeader === null ? data.length === 100 : hasMoreHeader === 'true');
+            setNextCursor(cursorHeader);
+            hasLoadedInitialPageRef.current = true;
+          }
         }
       }
       if (alertResponse.ok) {
@@ -302,6 +306,7 @@ export const NotificationCenter: React.FC = () => {
       setUnreadCount(0);
       setNextCursor('');
       setHasMore(false);
+      hasLoadedInitialPageRef.current = false;
       setBlockingAlerts([]);
       setAlertStateReady(false);
       return;
@@ -646,6 +651,10 @@ export const NotificationCenter: React.FC = () => {
   const groupToday = notifications.filter(item => getIstCalendarDateString(item.createdAt) === todayIstStr);
   const groupYesterday = notifications.filter(item => getIstCalendarDateString(item.createdAt) === yesterdayIstStr);
   const groupPrevDay = notifications.filter(item => getIstCalendarDateString(item.createdAt) === prevDayIstStr);
+  const groupOlderHistory = notifications.filter(item => {
+    const day = getIstCalendarDateString(item.createdAt);
+    return day !== todayIstStr && day !== yesterdayIstStr && day !== prevDayIstStr;
+  });
 
   const mainNotificationContent = (
     <div className="space-y-3 text-xs">
@@ -814,6 +823,27 @@ export const NotificationCenter: React.FC = () => {
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {groupOlderHistory.length > 0 && (
+        <div className="pt-2 border-t border-slate-200 space-y-2">
+          <div className="flex items-center justify-between bg-slate-100 px-3 py-2 text-xs font-bold text-slate-800 rounded-xl border border-slate-300">
+            <span>Older history</span>
+            <span className="bg-slate-200 px-2 py-0.5 rounded-full text-[10px] font-black">{groupOlderHistory.length}</span>
+          </div>
+          <div className="space-y-2 max-h-64 overflow-y-auto pl-1">
+            {groupOlderHistory.map(item => (
+              <article key={item.id} onClick={() => openNotification(item)} className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 hover:bg-slate-100 transition-colors cursor-pointer">
+                <div className="flex items-start justify-between gap-2">
+                  <strong className="text-xs text-slate-900 font-semibold">{item.title}</strong>
+                  {item.read ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <span className="h-2 w-2 rounded-full bg-rose-600" />}
+                </div>
+                <p className="mt-1 text-xs text-slate-700 leading-normal">{item.message}</p>
+                <p className="mt-1 text-[10px] text-slate-400">{new Date(item.createdAt).toLocaleString()}</p>
+              </article>
+            ))}
+          </div>
         </div>
       )}
 
