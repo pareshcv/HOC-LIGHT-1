@@ -83,7 +83,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   const loadOrders = async (isSilent = false) => {
     if (!isSilent) setOrdersLoading(true);
     try {
-      const res = await fetch('/api/orders');
+      const res = await fetch('/api/orders?window=all');
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data)) {
