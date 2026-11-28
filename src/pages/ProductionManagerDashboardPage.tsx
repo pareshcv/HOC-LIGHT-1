@@ -542,6 +542,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          version: Number((stockCheckOrder as any).version) || 1,
           readyStockQty: totalReady,
           manufacturingQty: totalMake,
           itemStockSplits: itemSplits.map((it, idx) => ({
@@ -565,6 +566,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Failed to save ready stock check.');
       }
+      if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === stockCheckOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
       if (totalMake === 0) {
         alert(requestFinishedStockChange && totalReady > 0
           ? `100% Ready stock available (${totalReady} units). A separate Finished Stock Change JV was sent to Accounting; the order is routed directly to QC.`
@@ -594,6 +596,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          version: Number((acceptingMaterialOrder as any).version) || 1,
           notes: acceptMaterialNotes,
           updatedBy: memberUser?.name || 'Gopal Verma (Production Supervisor)'
         })
@@ -601,6 +604,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to accept materials');
+      if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === acceptingMaterialOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
       alert('Materials accepted! Assembly line is now actively In Production.');
       setActiveStage('in_production');
@@ -624,6 +628,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          version: Number((completingOrder as any).version) || 1,
           producedQuantity: pQty,
           notes: completeNotes,
           updatedBy: memberUser?.name || 'Gopal Verma (Production Supervisor)'
@@ -632,6 +637,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to complete production');
+      if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === completingOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
       alert(`Production assembly recorded (${pQty} units reported). QC / Accounting notified; original issued-based deliverable and billing totals remain unchanged.`);
       setActiveStage('qc_inspection');
@@ -658,6 +664,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          version: Number((qcOrder as any).version) || 1,
           status,
           ledTypeMatch: ledCheck,
           driverTypeMatch: driverCheck,
@@ -671,6 +678,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to complete QC');
+      if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === qcOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
       alert(status === 'MATCH' 
         ? 'QC Verification Passed! Order forwarded to Packing stage.' 
@@ -700,6 +708,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          version: Number((packingOrder as any).version) || 1,
           photoUrl: urls[0],
           photoUrls: urls,
           notes: 'Assembly packaging verified and boxed',
@@ -709,6 +718,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to save packing photo(s)');
+      if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === packingOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
       alert(`Packing complete with ${urls.length} photo(s)! Order moved to Delivery/Dispatch queue.`);
       setActiveStage('dispatch');
@@ -739,6 +749,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          version: Number((dispatchOrder as any).version) || 1,
           parcelPhotoUrl: parcelPhotos[0],
           parcelPhotoUrls: parcelPhotos,
           biltyPhotoUrl: isLocalDelivery ? '' : biltyPhoto,
@@ -751,6 +762,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to dispatch order');
+      if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === dispatchOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
       alert(`Order #${dispatchOrder.masterOrderId || dispatchOrder.id} dispatched with ${parcelPhotos.length} parcel photo(s)${biltyPhoto ? ' and bilty photo' : ''}!`);
       setActiveStage('completed');
