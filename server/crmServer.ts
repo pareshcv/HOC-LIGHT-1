@@ -12101,7 +12101,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
   router.get('/notifications', async (req: Request, res: Response) => {
     const retentionCutoff = Date.now() - (72 * 60 * 60 * 1000);
     const isWithinRetention = (value: any) => {
-      const raw = value?.createdAt ?? value?.created_at ?? value?.timestamp;
+      const raw = value?.createdAt ?? value?.created_at ?? value?.timestamp ?? value?.date;
       if (raw == null || raw === '') return false;
       const time = typeof raw === 'number' ? raw : Date.parse(String(raw));
       return Number.isFinite(time) && time >= retentionCutoff;
@@ -13234,7 +13234,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const retentionCutoff = Date.now() - (72 * 60 * 60 * 1000);
     const sqlLogs = await loadRecentAuditLogsForRetention();
     let logs = [...(sqlLogs || db.auditLogs || [])].filter((log: any) => {
-      const raw = log?.createdAt ?? log?.created_at ?? log?.timestamp;
+      const raw = log?.createdAt ?? log?.created_at ?? log?.timestamp ?? log?.date;
       if (raw == null || raw === '') return false;
       const time = Date.parse(String(raw));
       return Number.isFinite(time) && time >= retentionCutoff;
