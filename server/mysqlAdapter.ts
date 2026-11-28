@@ -2365,16 +2365,16 @@ export async function claimOrderWriteIdempotency(
     transactionOpen = true;
     if (Date.now() - lastOrderIdempotencyCleanupAt >= 60 * 60 * 1000) {
       await connection.execute(
-        "DELETE FROM order_write_idempotency WHERE created_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL 24 HOUR) LIMIT 5000"
+        "DELETE FROM order_write_idempotency WHERE created_at < DATE_SUB(NOW(), INTERVAL 24 HOUR) LIMIT 5000"
       );
       lastOrderIdempotencyCleanupAt = Date.now();
     }
     await connection.execute(
-      "DELETE FROM order_write_idempotency WHERE request_key = ? AND operation_scope = ? AND created_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL 24 HOUR)",
+      "DELETE FROM order_write_idempotency WHERE request_key = ? AND operation_scope = ? AND created_at < DATE_SUB(NOW(), INTERVAL 24 HOUR)",
       [requestKey, operationScope]
     );
     const [insertResult]: any = await connection.execute(
-      'INSERT IGNORE INTO order_write_idempotency (request_key, operation_scope, request_hash, response_status, response_json, created_at, updated_at) VALUES (?, ?, ?, NULL, NULL, UTC_TIMESTAMP(), UTC_TIMESTAMP())',
+      'INSERT IGNORE INTO order_write_idempotency (request_key, operation_scope, request_hash, response_status, response_json, created_at, updated_at) VALUES (?, ?, ?, NULL, NULL, NOW(), NOW())',
       [requestKey, operationScope, requestHash]
     );
     const [rows]: any = await connection.execute(
@@ -2421,7 +2421,7 @@ export async function completeOrderWriteIdempotency(
   const serialized = JSON.stringify(response);
   if (serialized === undefined) throw new Error('Order idempotency response could not be serialized.');
   const [result]: any = await pool.execute(
-    'UPDATE order_write_idempotency SET response_status = ?, response_json = ?, updated_at = UTC_TIMESTAMP() WHERE request_key = ? AND operation_scope = ? AND request_hash = ?',
+    'UPDATE order_write_idempotency SET response_status = ?, response_json = ?, updated_at = NOW() WHERE request_key = ? AND operation_scope = ? AND request_hash = ?',
     [responseStatus, serialized, requestKey, operationScope, requestHash]
   );
   if (!Number(result?.affectedRows)) {
