@@ -727,7 +727,7 @@ function orderListCursor(order: any): string {
 }
 
 function decodeOrderListCursor(value: unknown): { at: number; id: string } | null {
-  if (typeof value !== 'string' || !value || /^\\d+$/.test(value)) return null;
+  if (typeof value !== 'string' || !value || /^\d+$/.test(value)) return null;
   try {
     const parsed = JSON.parse(Buffer.from(value, 'base64url').toString('utf8'));
     const at = Number(parsed?.at);
