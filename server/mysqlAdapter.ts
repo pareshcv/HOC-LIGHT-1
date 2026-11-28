@@ -46,6 +46,10 @@ export interface MySQLConfig {
 }
 
 let pool: mysql.Pool | null = null;
+let ordersSqlSchemaReady = false;
+let ordersSnapshotBackfillReady = false;
+// Fail closed until every Orders route and required side effect uses the row-level transaction path.
+const ORDERS_SQL_WRITE_PATHS_READY = false;
 let lastFailedAttempt = 0;
 let lastErrorMsg: string | null = null;
 let lastAccessDeniedIp: string | null = null;
@@ -758,6 +762,14 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
         for (const createSql of migration.tables) await connection.query(createSql);
         await connection.execute('INSERT INTO hoc_schema_migrations (version, name, checksum) VALUES (?, ?, ?)', [migration.version, migration.name, checksum]);
       }
+      const [ordersVersionRows]: any = await connection.execute(
+        "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'version' LIMIT 1"
+      );
+      const [idempotencyTableRows]: any = await connection.execute(
+        "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'order_write_idempotency' LIMIT 1"
+      );
+      ordersSqlSchemaReady = Array.isArray(ordersVersionRows) && ordersVersionRows.length > 0 &&
+        Array.isArray(idempotencyTableRows) && idempotencyTableRows.length > 0;
     } finally {
       await connection.query("SELECT RELEASE_LOCK('hoc_schema_migrations')");
     }
@@ -2179,12 +2191,20 @@ async function startSnapshotDomainBackfill(snapshot: any, currentPool: mysql.Poo
   snapshotDomainBackfillRunning = true;
   void (async () => {
     try {
+      const orderDomainKey = `${SNAPSHOT_DOMAIN_BACKFILL_KEY}_orders`;
+      const [orderCheckpointRows]: any = await currentPool.execute(
+        'SELECT status FROM hoc_migration_checkpoints WHERE migration_key = ? LIMIT 1',
+        [orderDomainKey]
+      );
+      ordersSnapshotBackfillReady = String(orderCheckpointRows?.[0]?.status || '') === 'complete' &&
+        await hasSnapshotDomainParity(snapshot, currentPool, 'orders');
       const [checkpointRows]: any = await currentPool.execute(
         'SELECT status FROM hoc_migration_checkpoints WHERE migration_key = ? LIMIT 1',
         [SNAPSHOT_DOMAIN_BACKFILL_KEY]
       );
       if (String(checkpointRows?.[0]?.status || '') === 'complete' && await hasSnapshotDomainParity(snapshot, currentPool)) {
         snapshotDomainBackfillReady = true;
+        ordersSnapshotBackfillReady = await hasSnapshotDomainParity(snapshot, currentPool, 'orders');
         return;
       }
       await currentPool.execute(
@@ -2222,7 +2242,10 @@ async function startSnapshotDomainBackfill(snapshot: any, currentPool: mysql.Poo
           [domainKey]
         );
         const domainComplete = String(domainRows?.[0]?.status || '') === 'complete';
-        if (domainComplete && await hasSnapshotDomainParity(snapshot, currentPool, domain)) continue;
+        if (domainComplete && await hasSnapshotDomainParity(snapshot, currentPool, domain)) {
+          if (domain === 'orders') ordersSnapshotBackfillReady = true;
+          continue;
+        }
         await currentPool.execute(
           `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
            VALUES (?, 'start', 'running', 0)
@@ -2242,6 +2265,7 @@ async function startSnapshotDomainBackfill(snapshot: any, currentPool: mysql.Poo
            ON DUPLICATE KEY UPDATE checkpoint_value = 'complete', status = 'complete', processed_count = VALUES(processed_count)`,
           [domainKey, processed]
         );
+        if (domain === 'orders') ordersSnapshotBackfillReady = await hasSnapshotDomainParity(snapshot, currentPool, 'orders');
       }
       if (!(await hasSnapshotDomainParity(snapshot, currentPool))) {
         throw new Error('Snapshot-to-domain ID parity did not pass. Snapshot cutover remains disabled.');
@@ -2253,6 +2277,7 @@ async function startSnapshotDomainBackfill(snapshot: any, currentPool: mysql.Poo
         [SNAPSHOT_DOMAIN_BACKFILL_KEY, SNAPSHOT_DOMAIN_PARITY_TABLES.reduce((sum, [key]) => sum + (snapshot?.[key]?.length || 0), 0)]
       );
       snapshotDomainBackfillReady = true;
+      ordersSnapshotBackfillReady = await hasSnapshotDomainParity(snapshot, currentPool, 'orders');
       lastRelationalSnapshotSignatures = buildRelationalSnapshotSignatures(snapshot);
       console.info('[Hostinger MySQL] Snapshot-to-domain backfill completed with exact ID parity.');
     } catch (error) {
@@ -2275,6 +2300,24 @@ function isSnapshotDomainCutoverEnabled(): boolean {
   // Cutover defaults on only after exact ID parity succeeds. Set to 0 to keep
   // the legacy full snapshot as a rollback mode without changing the schema.
   return process.env.HOC_DOMAIN_SNAPSHOT_CUTOVER !== '0' && snapshotDomainBackfillReady;
+}
+
+/** Orders has its own fail-closed cutover gate; other domains never consult it. */
+export function isOrdersSqlCutoverEnabled(): boolean {
+  return process.env.HOC_SQL_CUTOVER_ORDERS === '1' &&
+    ordersSqlSchemaReady &&
+    ordersSnapshotBackfillReady &&
+    ORDERS_SQL_WRITE_PATHS_READY;
+}
+
+export function getOrdersSqlCutoverReadiness() {
+  return {
+    requested: process.env.HOC_SQL_CUTOVER_ORDERS === '1',
+    enabled: isOrdersSqlCutoverEnabled(),
+    schemaReady: ordersSqlSchemaReady,
+    snapshotParityReady: ordersSnapshotBackfillReady,
+    writePathCoverageReady: ORDERS_SQL_WRITE_PATHS_READY
+  };
 }
 
 export function isSnapshotDomainBackfillReady(): boolean {
