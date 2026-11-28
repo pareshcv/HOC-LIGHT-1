@@ -1356,12 +1356,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   };
 
   const handleWonDecision = async (orderId: string, makePi: boolean) => {
+    const currentOrder = orders.find(order => order.id === orderId);
     try {
       const res = await fetch(`/api/orders/${orderId}/won-decision`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           makePi,
+          version: Number(currentOrder?.version) || 1,
           userRole: 'SALES_REPRESENTATIVE',
           userName: salesRepUser?.name
         })
@@ -1378,6 +1380,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   };
 
   const handleVerifyPi = async (orderId: string, visibleToCustomer: boolean) => {
+    const currentOrder = orders.find(order => order.id === orderId);
     if (piApprovalInFlightRef.current.has(orderId)) return;
     piApprovalInFlightRef.current.add(orderId);
     setPiApprovalSubmitting(true);
@@ -1392,6 +1395,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         },
         body: JSON.stringify({
           decision: 'APPROVE',
+          version: Number(currentOrder?.version) || 1,
           visibleToCustomer,
           actorName: salesRepUser?.name || 'Sales Representative'
         })
