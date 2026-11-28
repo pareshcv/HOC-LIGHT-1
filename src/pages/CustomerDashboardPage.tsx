@@ -1,5 +1,5 @@
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
-import { beginOrderWriteAttempt } from '../utils/orderWriteIdempotency';
+import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
 import { onAppDataRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
@@ -333,16 +333,13 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
       totalQuantity: orderQuantity,
       notes: orderNotes
     };
-    const idempotencyAttempt = beginOrderWriteAttempt(`customer-order:${currentUser.id}`, orderPayload);
-
     try {
-      const res = await fetch('/api/orders', {
+      const res = await fetchOrderWrite('/api/orders', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyAttempt.key },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(orderPayload)
       });
 
-      idempotencyAttempt.settle(res.status);
       const data = await res.json();
       setOrderSubmitting(false);
 
