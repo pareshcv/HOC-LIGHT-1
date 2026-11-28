@@ -2301,6 +2301,45 @@ export async function loadNotificationPageForUser(
   }
 }
 
+export async function loadNotificationForUserInSql(
+  id: string,
+  userId: string,
+  role: string
+): Promise<{ ready: true; record: any | null } | null> {
+  const cleanId = String(id || '').trim();
+  const normalizedUserId = String(userId || '').trim();
+  const normalizedRole = String(role || '').trim().toUpperCase();
+  if (!isSnapshotDomainCutoverEnabled() || !cleanId || !normalizedUserId || !normalizedRole) return null;
+  try {
+    const currentPool = await initMySQLPool();
+    if (!currentPool) return null;
+    const [rows]: any = await currentPool.execute(
+      `SELECT data_json FROM notifications
+       WHERE id = ?
+         AND (recipient_id = '' OR recipient_id = ?)
+         AND (recipient_role = 'ALL' OR recipient_role = ?)
+       LIMIT 1`,
+      [cleanId, normalizedUserId, normalizedRole]
+    );
+    if (!Array.isArray(rows) || !rows.length) return { ready: true, record: null };
+    try {
+      const record = JSON.parse(String(rows[0].data_json || 'null'));
+      if (!record || typeof record !== 'object') return { ready: true, record: null };
+      const recordRecipient = String(record.recipientId || '');
+      const recordRole = String(record.recipientRole || 'ALL').toUpperCase();
+      if ((recordRecipient && recordRecipient !== normalizedUserId) || (recordRole !== 'ALL' && recordRole !== normalizedRole)) {
+        return { ready: true, record: null };
+      }
+      return { ready: true, record };
+    } catch {
+      return { ready: true, record: null };
+    }
+  } catch (error) {
+    console.error('[Hostinger MySQL] Targeted notification lookup failed:', error);
+    return null;
+  }
+}
+
 export async function updateNotificationsReadStateInSql(
   ids: string[],
   userId: string,
