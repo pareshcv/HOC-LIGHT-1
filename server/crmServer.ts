@@ -7340,7 +7340,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
         const { quotedPrice, unitPrice, price, totalPrice, amount: lineAmount, ...safeItem } = item;
         return safeItem;
       });
-      customerOrder.version = Number(order.version) || 1;
+      customerOrder.version = Number((order as any).version) || 1;
       const safeOrder = sanitizeCustomerOrderNestedFinancials(customerOrder);
       return res.json(visiblePi
         ? { ...safeOrder, customerVisiblePi: { revisionNumber: visiblePi.revisionNumber, piFileUrl: visiblePi.piFileUrl, createdAt: visiblePi.createdAt } }
