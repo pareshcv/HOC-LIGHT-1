@@ -32,6 +32,7 @@ import {
 import { 
   isMySQLConfigured, 
   getMySQLConfig,
+  isOrdersSqlCutoverEnabled,
   resetMySQLPool,
   saveToMySQL, 
   loadFromMySQL, 
@@ -1383,7 +1384,9 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
     // Atomic JSON file write using temporary file to prevent file corruption
     const tempFile = path.join(DB_DIR, `.hoc_db_write_${Date.now()}.tmp`);
     const startedAt = performance.now();
-    const serializedSnapshot = JSON.stringify(db);
+    const ordersCutover = isOrdersSqlCutoverEnabled();
+    const snapshotForPersistence = ordersCutover ? { ...db, orders: undefined } : db;
+    const serializedSnapshot = JSON.stringify(snapshotForPersistence);
     const serializedAt = performance.now();
     fs.writeFileSync(tempFile, serializedSnapshot, 'utf-8');
     fs.renameSync(tempFile, DB_FILE);
@@ -1396,7 +1399,7 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
 
     // Save instantly to Hostinger MySQL Database if configured
     if (isMySQLConfigured()) {
-      pendingWrite = saveToMySQL('hoc_app_db', db, serializedSnapshot);
+      pendingWrite = saveToMySQL('hoc_app_db', snapshotForPersistence, serializedSnapshot, ordersCutover ? db.orders : undefined);
       const context = persistenceRequestContext.getStore();
       if (context) context.writePromises.push(pendingWrite);
       pendingWrite.then(success => {
@@ -1424,7 +1427,7 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
 
     // Critical access-control changes are sent to Firestore only after MySQL
     // confirms the primary write.
-    if (syncCloud) scheduleFirestoreSync(db);
+    if (syncCloud) scheduleFirestoreSync(snapshotForPersistence);
   } catch (err) {
     console.error('Error saving database:', err);
     const context = persistenceRequestContext.getStore();
