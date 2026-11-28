@@ -45,6 +45,7 @@ import {
   logAdminAuditAction,
   testMySQLConnection,
   runMySQLReconciliationDiagnostic,
+  runOrdersReconciliationPreflight,
   persistOrderDeletionTombstonesFromAuditLogs,
   is72HourRetentionPurgeEnabled,
   run72HourRetentionCleanupSweep
@@ -1709,6 +1710,18 @@ app.get('/api/admin/mysql-reconciliation', requireAdminAuth, async (req: Request
   } catch (err: any) {
     console.error('[MySQL Reconciliation Endpoint Error]:', err);
     res.status(500).json({ error: err?.message || 'Reconciliation diagnostic failed' });
+  }
+});
+
+// Read-only Orders/Order Items parity preflight. Admin authorization is required;
+// the helper does not initialize MySQL or repair/save either data source.
+app.get('/api/admin/orders-reconciliation/preflight', requireAdminAuth, async (_req: Request, res: Response) => {
+  try {
+    const report = await runOrdersReconciliationPreflight(getDatabase());
+    res.json(report);
+  } catch (err: any) {
+    console.error('[Orders Reconciliation Endpoint Error]:', err);
+    res.status(500).json({ error: err?.message || 'Orders reconciliation preflight failed' });
   }
 });
 
