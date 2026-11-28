@@ -4,6 +4,7 @@ import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
+import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { getAppNavigationSnapshotValue, replaceAppNavigationSnapshot } from '../utils/appNavigationHistory';
 import { playSirenAlarm } from '../utils/sirenAlarm';
@@ -281,7 +282,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       if (!isBackground && orders.length === 0) {
         setLoading(true);
       }
-      const res = await fetch('/api/orders?window=initial&pendingFirst=1', {
+      const res = await fetchOrderWrite('/api/orders?window=initial&pendingFirst=1', {
         headers: getAuthHeaders(),
         credentials: 'same-origin'
       });
@@ -323,7 +324,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     try {
       const params = new URLSearchParams({ window: 'older', limit: '50', pendingFirst: '1' });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
-      const res = await fetch(`/api/orders?${params.toString()}`, {
+      const res = await fetchOrderWrite(`/api/orders?${params.toString()}`, {
         headers: getAuthHeaders(),
         credentials: 'same-origin'
       });
@@ -538,7 +539,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
     setSubmittingStockCheck(true);
     try {
-      const res = await fetch(`/api/orders/${stockCheckOrder.id}/production-stock-check`, {
+      const res = await fetchOrderWrite(`/api/orders/${stockCheckOrder.id}/production-stock-check`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -592,7 +593,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     if (!acceptingMaterialOrder) return;
     setSubmittingAcceptMaterial(true);
     try {
-      const res = await fetch(`/api/orders/${acceptingMaterialOrder.id}/production-accept-material`, {
+      const res = await fetchOrderWrite(`/api/orders/${acceptingMaterialOrder.id}/production-accept-material`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -624,7 +625,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
     setSubmittingComplete(true);
     try {
-      const res = await fetch(`/api/orders/${completingOrder.id}/production-complete`, {
+      const res = await fetchOrderWrite(`/api/orders/${completingOrder.id}/production-complete`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -660,7 +661,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
     setSubmittingQc(true);
     try {
-      const res = await fetch(`/api/orders/${qcOrder.id}/qc-verify`, {
+      const res = await fetchOrderWrite(`/api/orders/${qcOrder.id}/qc-verify`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -704,7 +705,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
     setSubmittingPacking(true);
     try {
-      const res = await fetch(`/api/orders/${packingOrder.id}/packing-done`, {
+      const res = await fetchOrderWrite(`/api/orders/${packingOrder.id}/packing-done`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -745,7 +746,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
     setSubmittingDispatch(true);
     try {
-      const res = await fetch(`/api/orders/${dispatchOrder.id}/dispatch-done`, {
+      const res = await fetchOrderWrite(`/api/orders/${dispatchOrder.id}/dispatch-done`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
