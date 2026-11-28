@@ -1165,14 +1165,17 @@ async function syncActivityRows(
   table: string,
   mapRow: (record: any) => any[]
 ): Promise<void> {
-  const records = Array.isArray(db?.[collection]) ? db[collection] : [];
+  const allRecords = Array.isArray(db?.[collection]) ? db[collection] : [];
+  const records = allRecords;
   const previousIds = previousSignatures?.get(collection);
   const currentIds = new Set(records.map((record: any) => String(record?.id || '').trim()).filter(Boolean));
   const removedIds = previousIds
     ? Array.from(previousIds.keys()).filter(id => !currentIds.has(id))
     : [];
   const rows = getChangedRelationalRecords(db, collection, previousSignatures)
-    .filter((record: any) => record?.id).map(mapRow);
+    .filter((record: any) => record?.id)
+    .filter((record: any) => !((collection === 'notifications' || collection === 'auditLogs') && isExpiredRetentionRecord(record)))
+    .map(mapRow);
   const columns = table === 'notifications'
     ? ['id', 'recipient_id', 'recipient_role', 'created_at', 'data_json']
     : ['id', 'user_id', 'customer_id', 'created_at', 'data_json'];
@@ -1180,12 +1183,40 @@ async function syncActivityRows(
   const connection = await currentPool.getConnection();
   try {
     await connection.beginTransaction();
-  if (previousIds) {
-    for (let offset = 0; offset < removedIds.length; offset += 200) {
-      const batch = removedIds.slice(offset, offset + 200);
-        await connection.execute(`DELETE FROM ${table} WHERE id IN (${batch.map(() => '?').join(', ')})`, batch);
+    if (table === 'notifications' && rows.length) {
+      // SQL is authoritative for per-user read state after cutover. Merge it
+      // into changed snapshot rows so a stale hoc_app_db copy cannot mark reads unread.
+      for (let offset = 0; offset < rows.length; offset += 200) {
+        const batchRows = rows.slice(offset, offset + 200);
+        const ids = batchRows.map((row: any[]) => String(row[0]));
+        const [storedRows]: any = await connection.execute(
+          `SELECT id, data_json FROM notifications WHERE id IN (${ids.map(() => '?').join(', ')}) FOR UPDATE`,
+          ids
+        );
+        const storedById = new Map<string, any>();
+        for (const stored of Array.isArray(storedRows) ? storedRows : []) {
+          try { storedById.set(String(stored.id), JSON.parse(String(stored.data_json || 'null'))); } catch {}
+        }
+        for (const row of batchRows) {
+          let incoming: any;
+          try { incoming = JSON.parse(String(row[4] || 'null')); } catch { continue; }
+          const persisted = storedById.get(String(row[0]));
+          if (!incoming || !persisted) continue;
+          for (const key of ['readBy', 'acknowledgedBy']) {
+            const values = [...(Array.isArray(incoming[key]) ? incoming[key] : []), ...(Array.isArray(persisted[key]) ? persisted[key] : [])];
+            if (values.length) incoming[key] = Array.from(new Set(values.map((value: any) => String(value))));
+          }
+          if (persisted.read === true) incoming.read = true;
+          row[4] = JSON.stringify(incoming);
+        }
+      }
     }
-  }
+    if (previousIds) {
+      for (let offset = 0; offset < removedIds.length; offset += 200) {
+        const batch = removedIds.slice(offset, offset + 200);
+        await connection.execute(`DELETE FROM ${table} WHERE id IN (${batch.map(() => '?').join(', ')})`, batch);
+      }
+    }
     await executeBulkUpsert(connection, table, columns, rows, updates);
     await connection.commit();
   } catch (error) {
@@ -1761,7 +1792,7 @@ export async function loadOrderListWindow(options: {
          ORDER BY created_at DESC, id DESC LIMIT ?`
       : `SELECT id, data_json, created_at FROM orders
          WHERE archived_at IS NULL AND order_status IN ('COMPLETED', 'CANCELLED', 'REJECTED')
-         ORDER BY created_at DESC, id DESC LIMIT ?`;
+         ORDER BY ${retentionCreatedAtSql} DESC, id DESC LIMIT ?`;
     const [resultRows]: any = options.window === 'older' && cursorAt
       ? await currentPool.execute(
           limitSql,
@@ -2175,6 +2206,7 @@ export async function loadNotificationsForUser(userId: string, role: string): Pr
       `SELECT data_json FROM notifications
         WHERE (recipient_id = '' OR recipient_id = ?)
           AND (recipient_role = 'ALL' OR recipient_role = ?)
+          AND ${retentionCreatedAtSql} >= UTC_TIMESTAMP() - INTERVAL 72 HOUR
         ORDER BY created_at DESC, id DESC`,
       [normalizedUserId, normalizedRole]
     );
@@ -2190,6 +2222,380 @@ export async function loadNotificationsForUser(userId: string, role: string): Pr
     console.error('[Hostinger MySQL] Scoped notification read failed; using the in-memory fallback:', error);
     return null;
   }
+}
+
+export interface NotificationPageCursor {
+  createdAt: string | null;
+  id: string;
+}
+
+const RETENTION_WINDOW_MS = 72 * 60 * 60 * 1000;
+
+function retentionRecordTime(record: any): number | null {
+  const raw = record?.createdAt ?? record?.created_at ?? record?.timestamp ?? record?.date;
+  if (raw == null || raw === '') return null;
+  const parsed = typeof raw === 'number' ? raw : Date.parse(String(raw));
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function isExpiredRetentionRecord(record: any): boolean {
+  const createdAt = retentionRecordTime(record);
+  return createdAt != null && createdAt < Date.now() - RETENTION_WINDOW_MS;
+}
+
+function notificationCursorDate(value: unknown): string | null {
+  if (value == null || value === '') return null;
+  const date = value instanceof Date ? value : new Date(String(value).replace(' ', 'T') + (String(value).includes('Z') ? '' : 'Z'));
+  return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 19).replace('T', ' ') : null;
+}
+
+const retentionCreatedAtSql = `COALESCE(created_at, CASE WHEN JSON_VALID(data_json) THEN STR_TO_DATE(REPLACE(LEFT(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.createdAt')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.timestamp')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.date'))), 19), 'T', ' '), '%Y-%m-%d %H:%i:%s') ELSE NULL END)`;
+
+export async function loadNotificationPageForUser(
+  userId: string,
+  role: string,
+  limit = 100,
+  cursor?: NotificationPageCursor | null,
+  offset = 0,
+  excludedIds: string[] = []
+): Promise<{ records: any[]; unreadCount: number; hasMore: boolean; nextCursor: NotificationPageCursor | null } | null> {
+  const normalizedUserId = String(userId || '').trim();
+  const normalizedRole = String(role || '').trim().toUpperCase();
+  if (!isSnapshotDomainCutoverEnabled() || !normalizedUserId || !normalizedRole) return null;
+  try {
+    const currentPool = await initMySQLPool();
+    if (!currentPool) return null;
+    const pageSize = Math.max(1, Math.min(100, Math.floor(Number(limit) || 100)));
+    const excluded = Array.from(new Set((excludedIds || []).map(id => String(id || '').trim()).filter(Boolean)));
+    const excludedSql = excluded.length ? ` AND id NOT IN (${excluded.map(() => '?').join(', ')})` : '';
+    const [countRows]: any = await currentPool.execute(
+      `SELECT COALESCE(SUM(CASE
+          WHEN JSON_TYPE(JSON_EXTRACT(data_json, '$.readBy')) = 'ARRAY'
+            THEN CASE WHEN JSON_CONTAINS(data_json, JSON_QUOTE(?), '$.readBy') = 1 THEN 0 ELSE 1 END
+          WHEN LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.read')), 'false')) IN ('true', '1') THEN 0
+          ELSE 1
+        END), 0) AS unread_count
+       FROM notifications
+       WHERE (recipient_id = '' OR recipient_id = ?)
+         AND (recipient_role = 'ALL' OR recipient_role = ?)
+         AND ${retentionCreatedAtSql} >= UTC_TIMESTAMP() - INTERVAL 72 HOUR${excludedSql}`, 
+      [normalizedUserId, normalizedUserId, normalizedRole, ...excluded]
+    );
+    let cursorSql = '';
+    const values: any[] = [normalizedUserId, normalizedRole, ...excluded];
+    if (cursor) {
+      const createdAt = notificationCursorDate(cursor.createdAt);
+      if (!createdAt) {
+        cursorSql = ` AND ${retentionCreatedAtSql} IS NULL AND id < ?`;
+        values.push(String(cursor.id));
+      } else {
+        cursorSql = ` AND (${retentionCreatedAtSql} < ? OR (${retentionCreatedAtSql} = ? AND id < ?))`;
+        values.push(createdAt, createdAt, String(cursor.id));
+      }
+    }
+    let pageSql = `SELECT id, created_at, data_json FROM notifications
+       WHERE (recipient_id = '' OR recipient_id = ?)
+         AND (recipient_role = 'ALL' OR recipient_role = ?)
+         AND ${retentionCreatedAtSql} >= UTC_TIMESTAMP() - INTERVAL 72 HOUR${excludedSql}${cursorSql}
+       ORDER BY ${retentionCreatedAtSql} DESC, id DESC LIMIT ?`;
+    values.push(pageSize + 1);
+    if (!cursor && offset > 0) {
+      pageSql += ' OFFSET ?';
+      values.push(Math.max(0, Math.floor(offset)));
+    }
+    const [rows]: any = await currentPool.execute(pageSql, values);
+    const candidates = Array.isArray(rows) ? rows : [];
+    const hasMore = candidates.length > pageSize;
+    const pageRows = candidates.slice(0, pageSize);
+    const records = pageRows.flatMap((row: any) => {
+      try {
+        const record = JSON.parse(String(row.data_json || 'null'));
+        if (!record || typeof record !== 'object') return [];
+        if (!record.createdAt && row.created_at) {
+          record.createdAt = row.created_at instanceof Date ? row.created_at.toISOString() : new Date(String(row.created_at).replace(' ', 'T') + (String(row.created_at).includes('Z') ? '' : 'Z')).toISOString();
+        }
+        return [record];
+      } catch { return []; }
+    });
+    const last = pageRows[pageRows.length - 1];
+    return {
+      records,
+      unreadCount: Number(countRows?.[0]?.unread_count || 0),
+      hasMore,
+      nextCursor: hasMore && last ? { createdAt: notificationCursorDate(last.created_at || (() => { try { const value = JSON.parse(String(last.data_json || 'null')); return value?.createdAt || value?.timestamp; } catch { return null; } })()), id: String(last.id) } : null
+    };
+  } catch (error) {
+    console.error('[Hostinger MySQL] Paginated notification read failed; using the in-memory fallback:', error);
+    return null;
+  }
+}
+
+export async function loadNotificationForUserInSql(
+  id: string,
+  userId: string,
+  role: string
+): Promise<{ ready: true; record: any | null } | null> {
+  const cleanId = String(id || '').trim();
+  const normalizedUserId = String(userId || '').trim();
+  const normalizedRole = String(role || '').trim().toUpperCase();
+  if (!isSnapshotDomainCutoverEnabled() || !cleanId || !normalizedUserId || !normalizedRole) return null;
+  try {
+    const currentPool = await initMySQLPool();
+    if (!currentPool) return null;
+    const [rows]: any = await currentPool.execute(
+      `SELECT data_json FROM notifications
+       WHERE id = ?
+         AND (recipient_id = '' OR recipient_id = ?)
+         AND (recipient_role = 'ALL' OR recipient_role = ?)
+         AND ${retentionCreatedAtSql} >= UTC_TIMESTAMP() - INTERVAL 72 HOUR
+       LIMIT 1`,
+      [cleanId, normalizedUserId, normalizedRole]
+    );
+    if (!Array.isArray(rows) || !rows.length) return { ready: true, record: null };
+    try {
+      const record = JSON.parse(String(rows[0].data_json || 'null'));
+      if (!record || typeof record !== 'object') return { ready: true, record: null };
+      const recordRecipient = String(record.recipientId || '');
+      const recordRole = String(record.recipientRole || 'ALL').toUpperCase();
+      if ((recordRecipient && recordRecipient !== normalizedUserId) || (recordRole !== 'ALL' && recordRole !== normalizedRole)) {
+        return { ready: true, record: null };
+      }
+      return { ready: true, record };
+    } catch {
+      return { ready: true, record: null };
+    }
+  } catch (error) {
+    console.error('[Hostinger MySQL] Targeted notification lookup failed:', error);
+    return null;
+  }
+}
+
+export async function updateNotificationsReadStateInSql(
+  ids: string[],
+  userId: string,
+  role: string,
+  acknowledge = false
+): Promise<number | null> {
+  const normalizedUserId = String(userId || '').trim();
+  const normalizedRole = String(role || '').trim().toUpperCase();
+  const cleanIds = Array.from(new Set((ids || []).map(id => String(id || '').trim()).filter(Boolean)));
+  if (!isSnapshotDomainCutoverEnabled() || !normalizedUserId || !normalizedRole) return null;
+  if (!cleanIds.length) return 0;
+  const currentPool = await initMySQLPool();
+  if (!currentPool) return null;
+  const connection = await currentPool.getConnection();
+  let changed = 0;
+  try {
+    await connection.beginTransaction();
+    for (let offset = 0; offset < cleanIds.length; offset += 200) {
+      const batch = cleanIds.slice(offset, offset + 200);
+      const [rows]: any = await connection.execute(
+        `SELECT id, recipient_id, recipient_role, data_json FROM notifications
+         WHERE id IN (${batch.map(() => '?').join(', ')})
+           AND (recipient_id = '' OR recipient_id = ?)
+           AND (recipient_role = 'ALL' OR recipient_role = ?)
+           AND (created_at >= UTC_TIMESTAMP() - INTERVAL 72 HOUR OR (created_at IS NULL AND JSON_VALID(data_json) AND STR_TO_DATE(REPLACE(LEFT(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.createdAt')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.timestamp')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.date'))), 19), 'T', ' '), '%Y-%m-%d %H:%i:%s') >= UTC_TIMESTAMP() - INTERVAL 72 HOUR))
+         FOR UPDATE`,
+        [...batch, normalizedUserId, normalizedRole]
+      );
+      for (const row of Array.isArray(rows) ? rows : []) {
+        let record: any;
+        try { record = JSON.parse(String(row.data_json || 'null')); } catch { continue; }
+        if (!record || typeof record !== 'object') continue;
+        const recordRecipient = String(record.recipientId || '');
+        const recordRole = String(record.recipientRole || 'ALL').toUpperCase();
+        if ((recordRecipient && recordRecipient !== normalizedUserId) || (recordRole !== 'ALL' && recordRole !== normalizedRole)) continue;
+        const readBy = Array.isArray(record.readBy) ? record.readBy.map((value: any) => String(value)) : [];
+        const acknowledgedBy = Array.isArray(record.acknowledgedBy) ? record.acknowledgedBy.map((value: any) => String(value)) : [];
+        let changedRecord = false;
+        if (!readBy.includes(normalizedUserId)) { readBy.push(normalizedUserId); changedRecord = true; }
+        if (acknowledge && !acknowledgedBy.includes(normalizedUserId)) { acknowledgedBy.push(normalizedUserId); changedRecord = true; }
+        if (!changedRecord) continue;
+        record.readBy = readBy;
+        record.read = true;
+        if (acknowledge) record.acknowledgedBy = acknowledgedBy;
+        const [result]: any = await connection.execute(
+          `UPDATE notifications SET data_json = ?
+           WHERE id = ? AND (recipient_id = '' OR recipient_id = ?)
+             AND (recipient_role = 'ALL' OR recipient_role = ?)
+             AND (created_at >= UTC_TIMESTAMP() - INTERVAL 72 HOUR OR (created_at IS NULL AND JSON_VALID(data_json) AND STR_TO_DATE(REPLACE(LEFT(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.createdAt')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.timestamp')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.date'))), 19), 'T', ' '), '%Y-%m-%d %H:%i:%s') >= UTC_TIMESTAMP() - INTERVAL 72 HOUR))`,
+          [JSON.stringify(record), String(row.id), normalizedUserId, normalizedRole]
+        );
+        changed += Number(result?.affectedRows || 0);
+      }
+    }
+    await connection.commit();
+    return changed;
+  } catch (error) {
+    await connection.rollback();
+    console.error('[Hostinger MySQL] Targeted notification read-state update failed:', error);
+    return null;
+  } finally {
+    connection.release();
+  }
+}
+
+export async function loadCancellationNotificationCandidates(userId: string, role: string): Promise<any[] | null> {
+  const normalizedUserId = String(userId || '').trim();
+  const normalizedRole = String(role || '').trim().toUpperCase();
+  if (!isSnapshotDomainCutoverEnabled() || !normalizedUserId || !normalizedRole) return null;
+  try {
+    const currentPool = await initMySQLPool();
+    if (!currentPool) return null;
+    const [rows]: any = await currentPool.execute(
+      `SELECT id, data_json FROM notifications
+       WHERE (recipient_id = '' OR recipient_id = ?)
+         AND (recipient_role = 'ALL' OR recipient_role = ?)
+         AND ${retentionCreatedAtSql} >= UTC_TIMESTAMP() - INTERVAL 72 HOUR
+         AND JSON_VALID(data_json)
+         AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.type')) = 'cancellation'
+         AND (JSON_EXTRACT(data_json, '$.requestId') IS NULL OR JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.requestId')) = '')
+       ORDER BY ${retentionCreatedAtSql} DESC, id DESC`,
+      [normalizedUserId, normalizedRole]
+    );
+    return (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
+      try {
+        const record = JSON.parse(String(row.data_json || 'null'));
+        return record && typeof record === 'object' ? [{ ...record, id: String(row.id) }] : [];
+      } catch { return []; }
+    });
+  } catch (error) {
+    console.error('[Hostinger MySQL] Cancellation visibility read failed; using KV visibility candidates:', error);
+    return null;
+  }
+}
+
+export async function loadRecentAuditLogsForRetention(): Promise<any[] | null> {
+  if (!isSnapshotDomainCutoverEnabled()) return null;
+  try {
+    const currentPool = await initMySQLPool();
+    if (!currentPool) return null;
+    const [rows]: any = await currentPool.execute(
+      `SELECT id, created_at, data_json FROM audit_logs
+       WHERE COALESCE(created_at, CASE WHEN JSON_VALID(data_json) THEN STR_TO_DATE(REPLACE(LEFT(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.createdAt')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.timestamp')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.date'))), 19), 'T', ' '), '%Y-%m-%d %H:%i:%s') ELSE NULL END) >= UTC_TIMESTAMP() - INTERVAL 72 HOUR
+       ORDER BY COALESCE(created_at, CASE WHEN JSON_VALID(data_json) THEN STR_TO_DATE(REPLACE(LEFT(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.createdAt')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.timestamp')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.date'))), 19), 'T', ' '), '%Y-%m-%d %H:%i:%s') ELSE NULL END) DESC, id DESC`
+    );
+    const cutoff = Date.now() - RETENTION_WINDOW_MS;
+    return (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
+      try {
+        const record = JSON.parse(String(row.data_json || 'null'));
+        if (!record || typeof record !== 'object') return [];
+        const createdAt = retentionRecordTime(record) ?? (row.created_at ? new Date(row.created_at).getTime() : null);
+        if (createdAt == null || createdAt < cutoff) return [];
+        if (!record.createdAt && row.created_at) record.createdAt = new Date(row.created_at).toISOString();
+        return [record];
+      } catch { return []; }
+    });
+  } catch (error) {
+    console.error('[Hostinger MySQL] Recent audit-log read failed; using the in-memory fallback:', error);
+    return null;
+  }
+}
+
+let retentionCleanupPromise: Promise<{ notifications: number; auditLogs: number; enabled: boolean }> | null = null;
+
+export function is72HourRetentionPurgeEnabled(): boolean {
+  return process.env.HOC_ENABLE_72H_RETENTION_PURGE === 'true'
+    && process.env.HOC_RETENTION_PURGE_ENV === 'live'
+    && process.env.HOC_RETENTION_PURGE_CONFIRM_DATABASE === getMySQLConfig().database
+    && Boolean(process.env.HOC_RETENTION_PURGE_CONFIRM_DATABASE);
+}
+
+/** Persist order deletion tombstones from audit rows without modifying business tables. */
+export async function persistOrderDeletionTombstonesFromAuditLogs(auditLogs: any[]): Promise<number> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool) throw new Error('MySQL unavailable; cannot safely purge audit logs before tombstones are durable.');
+  const ids = Array.from(collectDeletedOrderIdsFromAuditLogs(auditLogs));
+  let persisted = 0;
+  for (let offset = 0; offset < ids.length; offset += 250) {
+    const batch = ids.slice(offset, offset + 250);
+    const [result]: any = await currentPool.execute(
+      `INSERT INTO deleted_records (id, entity_type) VALUES ${batch.map(() => '(?, ?)').join(', ')}
+       ON DUPLICATE KEY UPDATE entity_type = VALUES(entity_type)`,
+      batch.flatMap(id => [id, 'order'])
+    );
+    persisted += Number(result?.affectedRows || 0);
+  }
+  return persisted;
+}
+
+/**
+ * Sweep only notifications and audit_logs. Physical deletion is opt-in and
+ * every operation is bounded to 250 rows under a cross-process MySQL lock.
+ */
+export async function run72HourRetentionCleanupSweep(): Promise<{ notifications: number; auditLogs: number; enabled: boolean }> {
+  if (!is72HourRetentionPurgeEnabled()) return { notifications: 0, auditLogs: 0, enabled: false };
+  if (retentionCleanupPromise) return retentionCleanupPromise;
+  retentionCleanupPromise = (async () => {
+    const currentPool = await initMySQLPool();
+    if (!currentPool) return { notifications: 0, auditLogs: 0, enabled: true };
+    const connection = await currentPool.getConnection();
+    let locked = false;
+    const totals = { notifications: 0, auditLogs: 0, enabled: true };
+    try {
+      const [lockRows]: any = await connection.query("SELECT GET_LOCK('hoc_72h_notification_audit_retention', 0) AS acquired");
+      locked = Number(lockRows?.[0]?.acquired) === 1;
+      if (!locked) return totals;
+      for (const [table, totalKey] of [['notifications', 'notifications'], ['audit_logs', 'auditLogs']] as const) {
+        let zeroDeleteRetries = 0;
+        while (true) {
+          const [rows]: any = await connection.query(
+            `SELECT id, created_at, data_json FROM ${table}
+             WHERE COALESCE(created_at, CASE WHEN JSON_VALID(data_json) THEN STR_TO_DATE(REPLACE(LEFT(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.createdAt')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.timestamp')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.date'))), 19), 'T', ' '), '%Y-%m-%d %H:%i:%s') ELSE NULL END) < UTC_TIMESTAMP() - INTERVAL 72 HOUR
+             ORDER BY created_at ASC, id ASC LIMIT 250`
+          );
+          const candidates = Array.isArray(rows) ? rows : [];
+          if (!candidates.length) break;
+          // SQL has already applied the UTC cutoff. NULL created_at rows only qualify
+          // when their valid JSON createdAt/timestamp could be parsed as an older date.
+          const expired = candidates;
+          if (table === 'audit_logs') {
+            const tombstones: any[] = [];
+            for (const row of expired) {
+              try {
+                const record = JSON.parse(String(row.data_json || 'null'));
+                const details = String(record?.details || row.details || '');
+                const match = details.match(/Deleted Order #([^\s(]+)/i);
+                if (match?.[1]) tombstones.push({ details, id: match[1].trim() });
+              } catch {}
+            }
+            const ids = Array.from(new Set(tombstones.map((entry: any) => entry.id).filter(Boolean)));
+            for (let offset = 0; offset < ids.length; offset += 250) {
+              const batch = ids.slice(offset, offset + 250);
+              await connection.execute(
+                `INSERT INTO deleted_records (id, entity_type) VALUES ${batch.map(() => '(?, ?)').join(', ')}
+                 ON DUPLICATE KEY UPDATE entity_type = VALUES(entity_type)`,
+                batch.flatMap(id => [id, 'order'])
+              );
+            }
+          }
+          const ids = expired.map((row: any) => String(row.id || '').trim()).filter(Boolean);
+          if (!ids.length) break;
+          const [result]: any = await connection.execute(
+            `DELETE FROM ${table} WHERE id IN (${ids.map(() => '?').join(', ')})
+               AND ${retentionCreatedAtSql} < UTC_TIMESTAMP() - INTERVAL 72 HOUR LIMIT 250`,
+            ids
+          );
+          const deleted = Number(result?.affectedRows || 0);
+          totals[totalKey] += deleted;
+          if (deleted === 0) {
+            zeroDeleteRetries += 1;
+            if (zeroDeleteRetries >= 3) break;
+          } else {
+            zeroDeleteRetries = 0;
+          }
+          await new Promise(resolve => setTimeout(resolve, 100));
+        }
+      }
+      return totals;
+    } finally {
+      if (locked) {
+        try { await connection.query("SELECT RELEASE_LOCK('hoc_72h_notification_audit_retention')"); } catch {}
+      }
+      connection.release();
+    }
+  })().finally(() => { retentionCleanupPromise = null; });
+  return retentionCleanupPromise;
 }
 
 function scheduleRelationalSnapshotSync(snapshot: any, pool: mysql.Pool): void {
@@ -2357,7 +2763,7 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise
         customers: filterDeletedCustomerRecords(Array.isArray(db.customers) ? db.customers : [], deletedCustomerIds),
         members: filterDeletedRecords(Array.isArray(db.members) ? db.members : [], deletedMemberIds),
         salesReps: filterDeletedRecords(Array.isArray(db.salesReps) ? db.salesReps : [], deletedSalesRepIds),
-        deletedCustomerIds: Array.from(deletedCustomerIds),
+      deletedCustomerIds: Array.from(deletedCustomerIds),
         deletedMemberIds: Array.from(deletedMemberIds),
         deletedSalesRepIds: Array.from(deletedSalesRepIds),
         deletedOrderIds: Array.from(deletedOrderIds)
@@ -3009,6 +3415,11 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
     }
 
     const snapshotMissing = !kvDb;
+    if (is72HourRetentionPurgeEnabled()) {
+      // Before retention can remove old audit rows, make legacy Deleted Order
+      // audit references durable in deleted_records.
+      await persistOrderDeletionTombstonesFromAuditLogs(baseDb.auditLogs);
+    }
 
     // Merge products by ID. Full per-product relational JSON wins on conflicts;
     // snapshot-only properties remain intact through the shallow merge helper.
@@ -3105,7 +3516,7 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
       ),
       crmCalls: mergeRelationalRecords(baseDb.crmCalls, relationalCalls, snapshotMissing),
       crmVisits: mergeRelationalRecords(baseDb.crmVisits, relationalVisits, snapshotMissing),
-      notifications: mergeRelationalRecords(baseDb.notifications, relationalNotifications, snapshotMissing),
+      notifications: mergeRelationalRecords(baseDb.notifications, relationalNotifications, snapshotMissing).filter((record: any) => !isExpiredRetentionRecord(record)),
       crmContacts: mergeRelationalRecords(baseDb.crmContacts, relationalContacts, snapshotMissing),
       crmProspects: mergeRelationalRecords(baseDb.crmProspects, relationalProspects, snapshotMissing),
       crmOpportunities: mergeRelationalRecords(baseDb.crmOpportunities, relationalOpportunities, snapshotMissing),
@@ -3120,6 +3531,8 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
             )
           : mergeRelationalRecords(baseDb[collection], relationalAuxiliary[collection], snapshotMissing)
       ])),
+      auditLogs: mergeRelationalRecords(baseDb.auditLogs, relationalAuxiliary.auditLogs, snapshotMissing)
+        .filter((record: any) => !isExpiredRetentionRecord(record)),
       deletedCustomerIds: Array.from(deletedCustomerIds),
       deletedMemberIds: Array.from(deletedMemberIds),
       deletedSalesRepIds: Array.from(deletedSalesRepIds),

@@ -82,6 +82,11 @@ import {
   loadOrdersForSalesScope,
   loadOrdersFromRelational,
   loadNotificationsForUser,
+  loadNotificationPageForUser,
+  loadCancellationNotificationCandidates,
+  loadRecentAuditLogsForRetention,
+  loadNotificationForUserInSql,
+  updateNotificationsReadStateInSql,
   startOrderListColumnBackfill,
   isOrderListBackfillReady
 } from './mysqlAdapter';
@@ -698,6 +703,59 @@ function redactOrderTimelineData<T>(value: T, allowTimeline: boolean): T {
   for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
     if (key.toLowerCase() !== 'instructionhistory' && /(?:timeline|history|auditlog)/i.test(key)) continue;
     result[key] = redactOrderTimelineData(entry, false);
+  }
+  return result as T;
+}
+
+function selectDefaultOrderListPage(rows: any[]): any[] {
+  const sorted = [...(rows || [])].sort((a, b) =>
+    new Date(b.createdAt || b.updatedAt || 0).getTime() - new Date(a.createdAt || a.updatedAt || 0).getTime() ||
+    String(b.id).localeCompare(String(a.id))
+  );
+  const active: any[] = [];
+  const terminal: any[] = [];
+  for (const order of sorted) {
+    const status = String(order?.orderStatus || order?.status || '').toLowerCase();
+    if (isOrderCancelled(order) || ['completed', 'rejected', 'cancelled'].includes(status) || order?.factoryStage === 'completed') terminal.push(order);
+    else active.push(order);
+  }
+  return [...active, ...terminal.slice(0, 50)];
+}
+
+function orderListCursor(order: any): string {
+  const value = order?.createdAt || order?.updatedAt || 0;
+  const time = new Date(value).getTime();
+  return Buffer.from(JSON.stringify({ at: Number.isFinite(time) ? time : 0, id: String(order?.id || '') }), 'utf8').toString('base64url');
+}
+
+function decodeOrderListCursor(value: unknown): { at: number; id: string } | null {
+  if (typeof value !== 'string' || !value || /^\d+$/.test(value)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(value, 'base64url').toString('utf8'));
+    const at = Number(parsed?.at);
+    return Number.isFinite(at) && typeof parsed?.id === 'string' ? { at, id: parsed.id } : null;
+  } catch {
+    return null;
+  }
+}
+
+function isAfterOrderListCursor(order: any, cursor: { at: number; id: string }): boolean {
+  const time = new Date(order?.createdAt || order?.updatedAt || 0).getTime();
+  const normalizedTime = Number.isFinite(time) ? time : 0;
+  return normalizedTime < cursor.at || (normalizedTime === cursor.at && String(order?.id || '').localeCompare(cursor.id) < 0);
+}
+
+function projectOrderListSummary<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(item => projectOrderListSummary(item)) as T;
+  if (!value || typeof value !== 'object') return value;
+  const result: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    const normalized = key.toLowerCase();
+    if (normalized === 'data_json' || normalized === 'datajson') continue;
+    if (/(?:timeline|history|auditlog|instructionhistory|pirevisions|sourceinquiry|stagephotos|factoryphotos|photoarrays)/i.test(key)) continue;
+    if (/(?:photos|photo|images|image)/i.test(key) && Array.isArray(entry)) continue;
+    if (/(?:photos|photo|images|image)/i.test(key) && typeof entry === 'string' && (entry.length > 4096 || entry.startsWith('data:image/'))) continue;
+    result[key] = projectOrderListSummary(entry);
   }
   return result as T;
 }
@@ -6895,6 +6953,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       const pageSize = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
       const rawCursor = Number(req.query.cursor || 0);
       const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
+      const stableCursor = decodeOrderListCursor(req.query.cursor);
       const loadAllRunning = factoryBucket === 'running';
       const pendingFirst = req.query.pendingFirst === '1';
       let page: any[];
@@ -6933,26 +6992,40 @@ const oldName = order.responsibleMemberName || 'unassigned';
           const initialHistory = history.slice(0, pageSize);
           page = [...pending, ...initialHistory];
           hasMore = initialHistory.length < history.length;
-          nextCursor = hasMore ? String(initialHistory.length) : null;
+          nextCursor = hasMore && initialHistory.length ? orderListCursor(initialHistory[initialHistory.length - 1]) : null;
         } else {
-          page = history.slice(offset, offset + pageSize);
-          hasMore = offset + page.length < history.length;
-          nextCursor = hasMore ? String(offset + page.length) : null;
+          const remainingHistory = stableCursor
+            ? history.filter((order: any) => isAfterOrderListCursor(order, stableCursor))
+            : history.slice(offset);
+          page = remainingHistory.slice(0, pageSize);
+          hasMore = remainingHistory.length > page.length;
+          nextCursor = hasMore && page.length ? orderListCursor(page[page.length - 1]) : null;
         }
+      } else if (loadAllRunning) {
+        page = windowOrders;
+        hasMore = false;
+        nextCursor = null;
       } else {
-        page = loadAllRunning ? windowOrders : windowOrders.slice(offset, offset + pageSize);
-        hasMore = !loadAllRunning && offset + pageSize < windowOrders.length;
-        nextCursor = hasMore ? String(offset + pageSize) : null;
+        const remaining = stableCursor
+          ? windowOrders.filter((order: any) => isAfterOrderListCursor(order, stableCursor))
+          : windowOrders.slice(offset);
+        page = remaining.slice(0, pageSize);
+        hasMore = remaining.length > page.length;
+        nextCursor = hasMore && page.length ? orderListCursor(page[page.length - 1]) : null;
       }
       const visibleOrders = authRole === 'CUSTOMER'
-        ? page.map((order: any) => sanitizeCustomerOrderNestedFinancials(order))
-        : page.map((order: any) => presentStaffOrder(db, authUser, order, authRole));
+        ? page.map((order: any) => projectOrderListSummary(sanitizeCustomerOrderNestedFinancials(order)))
+        : page.map((order: any) => projectOrderListSummary(presentStaffOrder(db, authUser, order, authRole)));
       return res.json({ orders: visibleOrders, totalMatches: windowOrders.length, statusCounts, factoryOrderCounts, dashboardStageCounts, hasMore, nextCursor });
     }
 
+    res.setHeader('X-Orders-Total-Matches', String(filtered.length));
     if (authRole === 'CUSTOMER') {
       const customerFinancialMaster = db.settings?.customerFinancialDataEnabled !== false;
-      const sanitized = filtered.map((order: any) => {
+      const customerOrders = String(req.query.window || '').toLowerCase() === 'all'
+        ? filtered
+        : selectDefaultOrderListPage(filtered);
+      const sanitized = customerOrders.map((order: any) => {
         const visiblePi = customerFinancialMaster
           ? (order.piRevisions || []).find((revision: any) => revision.isCurrentApproved && revision.visibleToCustomer === true)
           : undefined;
@@ -6968,13 +7041,15 @@ const oldName = order.responsibleMemberName || 'unassigned';
           return safeItem;
         });
         const safeOrder = sanitizeCustomerOrderNestedFinancials(customerOrder);
-        return visiblePi
+        return projectOrderListSummary(visiblePi
           ? { ...safeOrder, customerVisiblePi: { revisionNumber: visiblePi.revisionNumber, piFileUrl: visiblePi.piFileUrl, createdAt: visiblePi.createdAt } }
-          : safeOrder;
+          : safeOrder);
       });
       return res.json(sanitized);
     }
-    return res.json(filtered.map((order: any) => presentStaffOrder(db, authUser, order, authRole)));
+    const allRequested = String(req.query.window || '').toLowerCase() === 'all';
+    const defaultOrders = allRequested ? filtered : selectDefaultOrderListPage(filtered);
+    return res.json(defaultOrders.map((order: any) => projectOrderListSummary(presentStaffOrder(db, authUser, order, authRole))));
   });
 
   router.get('/orders/master-tracking', requireRoles('ACCOUNTING'), async (req: Request, res: Response) => {
@@ -12024,40 +12099,64 @@ const oldName = order.responsibleMemberName || 'unassigned';
   // NOTIFICATIONS SYSTEM & 72-HOUR CLEANUP
   // ==========================================
   router.get('/notifications', async (req: Request, res: Response) => {
+    const retentionCutoff = Date.now() - (72 * 60 * 60 * 1000);
+    const isWithinRetention = (value: any) => {
+      const raw = value?.createdAt ?? value?.created_at ?? value?.timestamp ?? value?.date;
+      if (raw == null || raw === '') return false;
+      const time = typeof raw === 'number' ? raw : Date.parse(String(raw));
+      return Number.isFinite(time) && time >= retentionCutoff;
+    };
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user;
     if (!user?.userId) return res.status(401).json({ error: 'Authentication required.' });
     const role = String(user.role || '').toUpperCase();
     const userId = String(user.userId);
-    let notificationRecords = db.notifications || [];
-    const scopedNotifications = await loadNotificationsForUser(userId, role);
-    if (scopedNotifications) notificationRecords = scopedNotifications;
-
-    // 72-Hour Notification Cleanup: Automatically remove non-acknowledgment notifications older than 72 hours
-    const CUTOFF_72H = Date.now() - (72 * 60 * 60 * 1000);
-    if (Array.isArray(notificationRecords)) {
-      notificationRecords = notificationRecords.filter(n => {
-        if (!n.createdAt) return true;
-        const t = new Date(n.createdAt).getTime();
-        if (isNaN(t)) return true;
-        if (t >= CUTOFF_72H) return true;
-        // Preserve unacknowledged required-acknowledgment notices
-        if (n.requiresAcknowledgement) {
-          const isUnacknowledged = !Array.isArray(n.acknowledgedBy) || n.acknowledgedBy.length === 0;
-          if (isUnacknowledged) return true;
+    const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 100));
+    const offset = Math.max(0, Math.floor(Number(req.query.offset) || 0));
+    const encodeCursor = (value: { createdAt: string | null; id: string } | null) =>
+      value ? Buffer.from(JSON.stringify(value), 'utf8').toString('base64url') : '';
+    let cursor: { createdAt: string | null; id: string } | null = null;
+    if (req.query.cursor) {
+      try {
+        const parsed = JSON.parse(Buffer.from(String(req.query.cursor), 'base64url').toString('utf8'));
+        if (!parsed || typeof parsed.id !== 'string' || !(parsed.createdAt === null || typeof parsed.createdAt === 'string')) {
+          return res.status(400).json({ error: 'Invalid notification cursor.' });
         }
-        return false;
-      });
+        cursor = { createdAt: parsed.createdAt, id: parsed.id };
+      } catch {
+        return res.status(400).json({ error: 'Invalid notification cursor.' });
+      }
     }
 
-    let notifs = [...notificationRecords];
-    notifs = notifs.filter(n => {
-      const roleAllowed = !n.recipientRole || n.recipientRole === 'ALL' || String(n.recipientRole).toUpperCase() === role;
+    const cancellationCandidatesSql = await loadCancellationNotificationCandidates(userId, role);
+    const cancellationCandidates = cancellationCandidatesSql || (db.notifications || []).filter((n: any) =>
+      n?.type === 'cancellation' && !n?.requestId && isWithinRetention(n) &&
+      (!n.recipientId || String(n.recipientId) === userId) &&
+      (!n.recipientRole || String(n.recipientRole).toUpperCase() === 'ALL' || String(n.recipientRole).toUpperCase() === role)
+    );
+    const excludedCancellationIds: string[] = [];
+    for (const n of cancellationCandidates) {
+      let visible = !['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'CUSTOMER'].includes(role);
+      if (visible) {
+        const cancelledOrder = (db.orders || []).find(order =>
+          String(order.masterOrderId || order.id) === String(n.masterOrderId || '') &&
+          (String(order.orderStatus || '').toLowerCase() === 'cancelled' || String(order.cancellationStatus || '').toUpperCase() === 'APPROVED')
+        );
+        if (cancelledOrder) {
+          const alert = (db.settings?.dashboardAlerts || []).find((item: any) =>
+            item?.eventType === 'ORDER_CANCELLED' && String(item.orderId || item.masterOrderId) === String(n.masterOrderId)
+          );
+          visible = Boolean(alert && Array.isArray(alert.recipientIds) && alert.recipientIds.includes(userId));
+        }
+      }
+      if (!visible && n.id) excludedCancellationIds.push(String(n.id));
+    }
+    const sqlPage = await loadNotificationPageForUser(userId, role, limit, cursor, offset, excludedCancellationIds);
+    let notifs = [...(sqlPage?.records || db.notifications || [])].filter((n: any) => {
+      const roleAllowed = !n.recipientRole || String(n.recipientRole).toUpperCase() === 'ALL' || String(n.recipientRole).toUpperCase() === role;
       const userAllowed = !n.recipientId || String(n.recipientId) === userId;
-      if (!roleAllowed || !userAllowed) return false;
-      // Pending customer cancellation requests carry requestId and are meant
-      // for Main Admin. Only completed-order cancellation alerts have the
-      // department-specific filtering and must stay hidden from Admin.
+      if (!roleAllowed || !userAllowed || !isWithinRetention(n)) return false;
+      // Completed-order cancellation alerts are scoped to their assigned departments.
       if (n.type === 'cancellation' && !n.requestId) {
         if (['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'CUSTOMER'].includes(role)) return false;
         const cancelledOrder = (db.orders || []).find(order =>
@@ -12071,14 +12170,43 @@ const oldName = order.responsibleMemberName || 'unassigned';
       }
       return true;
     });
-    const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 100));
-    const offset = Math.max(0, Number(req.query.offset) || 0);
-    notifs.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
-    const sliced = notifs.slice(offset, offset + limit);
-    return res.json(sliced.map(n => ({
+    notifs.sort((a: any, b: any) =>
+      (new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()) ||
+      String(b.id || '').localeCompare(String(a.id || ''))
+    );
+    const unreadCount = sqlPage
+      ? sqlPage.unreadCount
+      : notifs.filter((n: any) => Array.isArray(n.readBy) ? !n.readBy.map(String).includes(userId) : !Boolean(n.read)).length;
+
+    let hasMore = Boolean(sqlPage?.hasMore);
+    let pageRows: any[];
+    let nextCursor = sqlPage?.nextCursor || null;
+    if (sqlPage) {
+      pageRows = notifs.slice(0, limit);
+    } else {
+      if (cursor) {
+        const cursorTime = cursor.createdAt ? Date.parse(cursor.createdAt) : Number.NEGATIVE_INFINITY;
+        notifs = notifs.filter((n: any) => {
+          const time = Date.parse(String(n.createdAt || ''));
+          const normalizedTime = Number.isFinite(time) ? time : Number.NEGATIVE_INFINITY;
+          return normalizedTime < cursorTime ||
+            (normalizedTime === cursorTime && String(n.id || '').localeCompare(cursor.id) < 0);
+        });
+      }
+      hasMore = notifs.length > limit + (cursor ? 0 : offset);
+      pageRows = notifs.slice(cursor ? 0 : offset, (cursor ? 0 : offset) + limit);
+      const last = pageRows[pageRows.length - 1];
+      nextCursor = hasMore && last
+        ? { createdAt: last.createdAt ? new Date(last.createdAt).toISOString() : null, id: String(last.id || '') }
+        : null;
+    }
+    res.setHeader('X-Notification-Unread-Count', String(unreadCount));
+    res.setHeader('X-Notification-Has-More', String(hasMore));
+    res.setHeader('X-Notification-Next-Cursor', encodeCursor(nextCursor));
+    return res.json(pageRows.map((n: any) => ({
       ...n,
-      read: Array.isArray(n.readBy) ? n.readBy.includes(userId) : Boolean(n.read),
-      acknowledged: Array.isArray(n.acknowledgedBy) && n.acknowledgedBy.includes(userId)
+      read: Array.isArray(n.readBy) ? n.readBy.map(String).includes(userId) : Boolean(n.read),
+      acknowledged: Array.isArray(n.acknowledgedBy) && n.acknowledgedBy.map(String).includes(userId)
     })));
   });
 
@@ -12143,49 +12271,29 @@ const oldName = order.responsibleMemberName || 'unassigned';
   });
 
   // Batch Mark Notifications as Read by Context / Section
-  router.post('/notifications/mark-read-by-context', (req: Request, res: Response) => {
+  router.post('/notifications/mark-read-by-context', async (req: Request, res: Response) => {
     const user = (req as any).user;
-    const userId = user?.userId || user?.id;
-    const userRole = user?.role;
-
-    if (!userId) {
-      return res.status(400).json({ error: 'User identity required' });
-    }
-
-    const { orderId, enquiryId, targetDepartment, targetStage } = req.body;
-    const db = ensureCrmDataInitialized(getDatabase());
-    if (!db.notifications) db.notifications = [];
-    let markedCount = 0;
-
-    db.notifications.forEach((notif: any) => {
-      const isTarget = (!notif.recipientId || String(notif.recipientId) === String(userId)) &&
-                       (!notif.recipientRole || notif.recipientRole === 'ALL' || String(notif.recipientRole).toUpperCase() === String(userRole).toUpperCase());
-      if (!isTarget) return;
-
-      let match = false;
-      if (orderId && (String(notif.masterOrderId) === String(orderId) || String(notif.orderId) === String(orderId))) match = true;
-      if (enquiryId && String(notif.enquiryId) === String(enquiryId)) match = true;
-      if (targetDepartment && notif.targetDepartment === targetDepartment) match = true;
-      if (targetStage && notif.targetStage === targetStage) match = true;
-
-      if (match) {
-        if (!notif.readBy) notif.readBy = [];
-        if (!notif.readBy.includes(userId)) {
-          notif.readBy.push(userId);
-          notif.read = true;
-          markedCount++;
-        }
-      }
-    });
-
-    if (markedCount > 0) {
-      saveDatabase(db);
-    }
-
+    const userId = String(user?.userId || user?.id || '');
+    const role = String(user?.role || '').toUpperCase();
+    if (!userId) return res.status(401).json({ error: 'Authentication required.' });
+    const { orderId, enquiryId, targetDepartment, targetStage } = req.body || {};
+    const hasCriteria = Boolean(orderId || enquiryId || targetDepartment || targetStage);
+    if (!hasCriteria) return res.status(400).json({ error: 'At least one notification context is required.' });
+    const records = await loadNotificationsForUser(userId, role);
+    if (!records) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
+    const ids = records.filter((notif: any) =>
+      (orderId && (String(notif.masterOrderId || '') === String(orderId) || String(notif.orderId || '') === String(orderId))) ||
+      (enquiryId && String(notif.enquiryId || '') === String(enquiryId)) ||
+      (targetDepartment && String(notif.targetDepartment || '') === String(targetDepartment)) ||
+      (targetStage && String(notif.targetStage || '') === String(targetStage))
+    ).filter((notif: any) => !Array.isArray(notif.readBy) || !notif.readBy.map(String).includes(userId))
+      .map((notif: any) => String(notif.id || '')).filter(Boolean);
+    const markedCount = await updateNotificationsReadStateInSql(ids, userId, role);
+    if (markedCount === null) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
     return res.json({ success: true, markedCount });
   });
 
-  router.post('/notifications/mark-read-by-category', (req: Request, res: Response) => {
+  router.post('/notifications/mark-read-by-category', async (req: Request, res: Response) => {
     const user = (req as any).user;
     const userId = String(user?.userId || user?.id || '');
     const role = String(user?.role || '').toUpperCase();
@@ -12197,12 +12305,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
     ]);
     if (!userId) return res.status(401).json({ error: 'Authentication required.' });
     if (!allowedCategories.has(category)) return res.status(400).json({ error: 'Invalid notification category.' });
-    const db = ensureCrmDataInitialized(getDatabase());
-    if (!Array.isArray(db.notifications)) db.notifications = [];
+    const records = await loadNotificationsForUser(userId, role);
+    if (!records) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
     const matchesCategory = (notif: any): boolean => {
-      const nRole = String(notif.recipientRole || '').toUpperCase();
-      if (notif.recipientId && String(notif.recipientId) !== userId) return false;
-      if (nRole && nRole !== 'ALL' && nRole !== role) return false;
       const type = String(notif.type || '').toLowerCase();
       const title = String(notif.title || '').toLowerCase();
       const hasOrder = Boolean(notif.masterOrderId || notif.orderId);
@@ -12225,17 +12330,11 @@ const oldName = order.responsibleMemberName || 'unassigned';
         default: return false;
       }
     };
-    let markedCount = 0;
-    for (const notif of db.notifications) {
-      if (!matchesCategory(notif)) continue;
-      if (!Array.isArray(notif.readBy)) notif.readBy = [];
-      if (!notif.readBy.includes(userId)) {
-        notif.readBy.push(userId);
-        notif.read = true;
-        markedCount++;
-      }
-    }
-    if (markedCount) saveDatabase(db);
+    const ids = records.filter(matchesCategory)
+      .filter((notif: any) => !Array.isArray(notif.readBy) || !notif.readBy.map(String).includes(userId))
+      .map((notif: any) => String(notif.id || '')).filter(Boolean);
+    const markedCount = await updateNotificationsReadStateInSql(ids, userId, role);
+    if (markedCount === null) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
     return res.json({ success: true, markedCount, category });
   });
 
@@ -12316,40 +12415,30 @@ const oldName = order.responsibleMemberName || 'unassigned';
     });
   });
 
-  router.post('/notifications/:id/read', (req: Request, res: Response) => {
-    const db = ensureCrmDataInitialized(getDatabase());
-    const { id } = req.params;
-
+  router.post('/notifications/:id/read', async (req: Request, res: Response) => {
     const user = (req as any).user;
     if (!user?.userId) return res.status(401).json({ error: 'Authentication required.' });
     const userId = String(user.userId);
-    const notif = (db.notifications || []).find(n => n.id === id &&
-      (!n.recipientId || String(n.recipientId) === userId) &&
-      (!n.recipientRole || n.recipientRole === 'ALL' || String(n.recipientRole).toUpperCase() === String(user.role || '').toUpperCase()));
-    if (notif) {
-      if (!Array.isArray(notif.readBy)) notif.readBy = [];
-      if (!notif.readBy.includes(userId)) notif.readBy.push(userId);
-      saveDatabase(db);
-    }
-
-    return res.json({ success: true });
+    const role = String(user.role || '').toUpperCase();
+    const found = await loadNotificationForUserInSql(req.params.id, userId, role);
+    if (!found) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
+    if (!found.record) return res.status(404).json({ error: 'Notification not found.' });
+    const markedCount = await updateNotificationsReadStateInSql([String(found.record.id)], userId, role);
+    if (markedCount === null) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
+    return res.json({ success: true, markedCount });
   });
 
-  router.post('/notifications/:id/acknowledge', (req: Request, res: Response) => {
-    const db = ensureCrmDataInitialized(getDatabase());
+  router.post('/notifications/:id/acknowledge', async (req: Request, res: Response) => {
     const user = (req as any).user;
     if (!user?.userId) return res.status(401).json({ error: 'Authentication required.' });
     const userId = String(user.userId);
-    const notif = (db.notifications || []).find(n => n.id === req.params.id &&
-      (!n.recipientId || String(n.recipientId) === userId) &&
-      (!n.recipientRole || n.recipientRole === 'ALL' || String(n.recipientRole).toUpperCase() === String(user.role || '').toUpperCase()));
-    if (!notif) return res.status(404).json({ error: 'Notification not found.' });
-    if (!Array.isArray(notif.acknowledgedBy)) notif.acknowledgedBy = [];
-    if (!notif.acknowledgedBy.includes(userId)) notif.acknowledgedBy.push(userId);
-    if (!Array.isArray(notif.readBy)) notif.readBy = [];
-    if (!notif.readBy.includes(userId)) notif.readBy.push(userId);
-    saveDatabase(db);
-    return res.json({ success: true });
+    const role = String(user.role || '').toUpperCase();
+    const found = await loadNotificationForUserInSql(req.params.id, userId, role);
+    if (!found) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
+    if (!found.record) return res.status(404).json({ error: 'Notification not found.' });
+    const markedCount = await updateNotificationsReadStateInSql([String(found.record.id)], userId, role, true);
+    if (markedCount === null) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
+    return res.json({ success: true, markedCount });
   });
 
   // Document & Photo Upload endpoints
@@ -13140,9 +13229,16 @@ const oldName = order.responsibleMemberName || 'unassigned';
   // 11. AUDIT LOGS
   // ==========================================
 
-  router.get(['/audit-logs', '/crm/audit-logs'], requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.get(['/audit-logs', '/crm/audit-logs'], requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
-    let logs = [...(db.auditLogs || [])];
+    const retentionCutoff = Date.now() - (72 * 60 * 60 * 1000);
+    const sqlLogs = await loadRecentAuditLogsForRetention();
+    let logs = [...(sqlLogs || db.auditLogs || [])].filter((log: any) => {
+      const raw = log?.createdAt ?? log?.created_at ?? log?.timestamp ?? log?.date;
+      if (raw == null || raw === '') return false;
+      const time = Date.parse(String(raw));
+      return Number.isFinite(time) && time >= retentionCutoff;
+    });
     const query = String(req.query.q || '').trim().toLowerCase();
     const actionType = String(req.query.actionType || 'ALL').toUpperCase();
     const repId = String(req.query.salesRepId || '').trim().toLowerCase();

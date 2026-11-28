@@ -44,7 +44,10 @@ import {
   recoverMissingMySQLRecords,
   logAdminAuditAction,
   testMySQLConnection,
-  runMySQLReconciliationDiagnostic
+  runMySQLReconciliationDiagnostic,
+  persistOrderDeletionTombstonesFromAuditLogs,
+  is72HourRetentionPurgeEnabled,
+  run72HourRetentionCleanupSweep
 } from './server/mysqlAdapter';
 import { registerPageDesignRoutes } from './server/pageDesignRoutes';
 import {
@@ -3198,6 +3201,40 @@ async function start() {
     mysqlStartupReady = false;
     console.error('[Database Startup] Background initialization failed:', startupError);
   });
+
+  // Physical 72-hour retention is opt-in. A preview remains inert unless its
+  // environment explicitly declares the live purge gate and matching database.
+  const retentionCleanupTimer = setInterval(async () => {
+    if (!mysqlStartupReady || !is72HourRetentionPurgeEnabled()) return;
+    try {
+      const db: any = getDatabase();
+      // Save tombstones found in the legacy KV snapshot before the SQL purge can
+      // remove the corresponding audit rows used by older reconciliation code.
+      await persistOrderDeletionTombstonesFromAuditLogs(Array.isArray(db.auditLogs) ? db.auditLogs : []);
+      const result = await run72HourRetentionCleanupSweep();
+      if (!result.enabled) return;
+      const cutoff = Date.now() - (72 * 60 * 60 * 1000);
+      const beforeNotifications = Array.isArray(db.notifications) ? db.notifications.length : 0;
+      const beforeAuditLogs = Array.isArray(db.auditLogs) ? db.auditLogs.length : 0;
+      const isRecent = (record: any) => {
+        const raw = record?.createdAt ?? record?.created_at ?? record?.timestamp ?? record?.date;
+        const timestamp = raw == null || raw === '' ? Number.NaN : Date.parse(String(raw));
+        return !Number.isFinite(timestamp) || timestamp >= cutoff;
+      };
+      if (Array.isArray(db.notifications)) db.notifications = db.notifications.filter(isRecent);
+      if (Array.isArray(db.auditLogs)) db.auditLogs = db.auditLogs.filter(isRecent);
+      const trimmed = beforeNotifications !== db.notifications.length || beforeAuditLogs !== db.auditLogs.length;
+      if (trimmed) await saveDatabase(db);
+      console.info('[Retention72h] Sweep complete', {
+        notificationsDeleted: result.notifications,
+        auditLogsDeleted: result.auditLogs,
+        kvSnapshotTrimmed: trimmed
+      });
+    } catch (error: any) {
+      console.error('[Retention72h] Cleanup sweep failed safely:', error?.message || error);
+    }
+  }, 45 * 60 * 1000);
+  retentionCleanupTimer.unref?.();
 
   // Flush queued snapshot writes before Hostinger stops the process for a restart
   // or redeployment. The handler exits normally after the durable writes finish.

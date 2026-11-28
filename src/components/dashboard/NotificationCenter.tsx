@@ -41,7 +41,10 @@ export const NotificationCenter: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [busyId, setBusyId] = useState('');
   const [hasMore, setHasMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState('');
+  const [unreadCount, setUnreadCount] = useState(0);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const hasLoadedInitialPageRef = useRef(false);
 
   // Time-Group Expandable States (Requirement 5)
   const [show24to48h, setShow24to48h] = useState(false);
@@ -228,14 +231,23 @@ export const NotificationCenter: React.FC = () => {
     try {
       const requestOptions: RequestInit = { headers: authHeaders, credentials: 'same-origin' };
       const [response, alertResponse] = await Promise.all([
-        fetch('/api/notifications?limit=100&offset=0', requestOptions),
+        fetch('/api/notifications?limit=100', requestOptions),
         fetch(`/api/admin/alerts?role=${encodeURIComponent(String(identity.role))}`, requestOptions)
       ]);
       if (response.ok) {
         const data = await response.json();
+        const unreadHeader = Number(response.headers.get('X-Notification-Unread-Count'));
+        const hasMoreHeader = response.headers.get('X-Notification-Has-More');
+        const cursorHeader = response.headers.get('X-Notification-Next-Cursor') || '';
+        if (Number.isFinite(unreadHeader)) setUnreadCount(unreadHeader);
         if (Array.isArray(data)) {
+          const retentionCutoff = Date.now() - (72 * 60 * 60 * 1000);
+          const recent = (item: DashboardNotification) => {
+            const timestamp = Date.parse(String(item.createdAt || ''));
+            return Number.isFinite(timestamp) && timestamp >= retentionCutoff;
+          };
           setNotifications(previous => {
-            const merged = [...data, ...previous];
+            const merged = [...data, ...previous].filter(recent);
             const seenKeys = new Set<string>();
             return merged.filter((item: DashboardNotification) => {
               const titleKey = String(item.title || '').trim().toLowerCase();
@@ -247,7 +259,11 @@ export const NotificationCenter: React.FC = () => {
               return true;
             });
           });
-          setHasMore(data.length === 100);
+          if (!hasLoadedInitialPageRef.current) {
+            setHasMore(hasMoreHeader === null ? data.length === 100 : hasMoreHeader === 'true');
+            setNextCursor(cursorHeader);
+            hasLoadedInitialPageRef.current = true;
+          }
         }
       }
       if (alertResponse.ok) {
@@ -261,21 +277,35 @@ export const NotificationCenter: React.FC = () => {
   }, [identity, authHeaders]);
 
   const loadOlder = async () => {
-    if (!identity || !hasMore || loadingOlder) return;
+    if (!identity || !hasMore || !nextCursor || loadingOlder) return;
     setLoadingOlder(true);
     try {
-      const response = await fetch(`/api/notifications?limit=100&offset=${notifications.length}`, {
+      const response = await fetch(`/api/notifications?limit=100&cursor=${encodeURIComponent(nextCursor)}`, {
         headers: authHeaders,
         credentials: 'same-origin'
       });
       if (!response.ok) throw new Error('Could not load notification history');
       const data = await response.json();
+      const unreadHeader = Number(response.headers.get('X-Notification-Unread-Count'));
+      const hasMoreHeader = response.headers.get('X-Notification-Has-More');
+      const cursorHeader = response.headers.get('X-Notification-Next-Cursor') || '';
+      if (Number.isFinite(unreadHeader)) setUnreadCount(unreadHeader);
       if (Array.isArray(data)) {
-        setNotifications(previous => {
-          const existingIds = new Set(previous.map(item => item.id));
-          return [...previous, ...data.filter((item: DashboardNotification) => !existingIds.has(item.id))];
+        const retentionCutoff = Date.now() - (72 * 60 * 60 * 1000);
+        const recent = data.filter((item: DashboardNotification) => {
+          const timestamp = Date.parse(String(item.createdAt || ''));
+          return Number.isFinite(timestamp) && timestamp >= retentionCutoff;
         });
-        setHasMore(data.length === 100);
+        setNotifications(previous => {
+          const freshPrevious = previous.filter(item => {
+            const timestamp = Date.parse(String(item.createdAt || ''));
+            return Number.isFinite(timestamp) && timestamp >= retentionCutoff;
+          });
+          const existingIds = new Set(freshPrevious.map(item => item.id));
+          return [...freshPrevious, ...recent.filter((item: DashboardNotification) => !existingIds.has(item.id))];
+        });
+        setHasMore(hasMoreHeader === null ? data.length === 100 : hasMoreHeader === 'true');
+        setNextCursor(cursorHeader);
       }
     } catch {
       // Keep existing history
@@ -287,7 +317,10 @@ export const NotificationCenter: React.FC = () => {
   useEffect(() => {
     if (!identity) {
       setNotifications([]);
+      setUnreadCount(0);
+      setNextCursor('');
       setHasMore(false);
+      hasLoadedInitialPageRef.current = false;
       setBlockingAlerts([]);
       setAlertStateReady(false);
       return;
@@ -311,6 +344,18 @@ export const NotificationCenter: React.FC = () => {
     window.addEventListener('hoc-notifications-read', refreshReadState);
     return () => window.removeEventListener('hoc-notifications-read', refreshReadState);
   }, [identity?.role, load]);
+
+  useEffect(() => {
+    if (!identity) return;
+    const refreshNotificationState = (event: Event) => {
+      const domains = (event as CustomEvent<{ domains?: string[] }>).detail?.domains;
+      if (!Array.isArray(domains) || domains.includes('global') || domains.includes('orders') || domains.includes('notifications')) {
+        void load();
+      }
+    };
+    window.addEventListener('hoc-database-revision', refreshNotificationState);
+    return () => window.removeEventListener('hoc-database-revision', refreshNotificationState);
+  }, [identity, load]);
 
   useEffect(() => {
     const openNotifications = () => setOpen(true);
@@ -539,7 +584,7 @@ export const NotificationCenter: React.FC = () => {
   const pending = pendingAlert || notifications.find(n => n.requiresAcknowledgement && !n.acknowledged);
   const blockingPending = alertStateReady ? pending : null;
   const pendingColor = pendingAlert ? 'cancellation' : (pending?.colorVariant || 'cancellation');
-  const unread = notifications.filter(n => !n.read).length;
+  const unread = unreadCount;
 
   const acknowledge = async (notification: DashboardNotification) => {
     setBusyId(notification.id);
@@ -620,6 +665,15 @@ export const NotificationCenter: React.FC = () => {
   const groupToday = notifications.filter(item => getIstCalendarDateString(item.createdAt) === todayIstStr);
   const groupYesterday = notifications.filter(item => getIstCalendarDateString(item.createdAt) === yesterdayIstStr);
   const groupPrevDay = notifications.filter(item => getIstCalendarDateString(item.createdAt) === prevDayIstStr);
+  const groupOlderHistory = notifications.filter(item => {
+    const day = getIstCalendarDateString(item.createdAt);
+    return day !== todayIstStr && day !== yesterdayIstStr && day !== prevDayIstStr;
+  });
+  const groupedOlderHistory = Object.entries(groupOlderHistory.reduce((groups: Record<string, DashboardNotification[]>, item) => {
+    const day = getIstCalendarDateString(item.createdAt);
+    (groups[day] ||= []).push(item);
+    return groups;
+  }, {})).sort(([left], [right]) => right.localeCompare(left));
 
   const mainNotificationContent = (
     <div className="space-y-3 text-xs">
@@ -788,6 +842,35 @@ export const NotificationCenter: React.FC = () => {
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {groupOlderHistory.length > 0 && (
+        <div className="pt-2 border-t border-slate-200 space-y-2">
+          <div className="flex items-center justify-between bg-slate-100 px-3 py-2 text-xs font-bold text-slate-800 rounded-xl border border-slate-300">
+            <span>Older history</span>
+            <span className="bg-slate-200 px-2 py-0.5 rounded-full text-[10px] font-black">{groupOlderHistory.length}</span>
+          </div>
+          <div className="space-y-2 max-h-64 overflow-y-auto pl-1">
+            {groupedOlderHistory.map(([day, dayNotifications]) => (
+              <div key={day} className="space-y-2">
+                <div className="flex items-center justify-between bg-slate-100 px-3 py-2 text-xs font-bold text-slate-800 rounded-xl border border-slate-300">
+                  <span>{day} (Asia/Kolkata)</span>
+                  <span className="bg-slate-200 px-2 py-0.5 rounded-full text-[10px] font-black">{dayNotifications.length}</span>
+                </div>
+                {dayNotifications.map(item => (
+                  <article key={item.id} onClick={() => openNotification(item)} className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 hover:bg-slate-100 transition-colors cursor-pointer">
+                    <div className="flex items-start justify-between gap-2">
+                      <strong className="text-xs text-slate-900 font-semibold">{item.title}</strong>
+                      {item.read ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <span className="h-2 w-2 rounded-full bg-rose-600" />}
+                    </div>
+                    <p className="mt-1 text-xs text-slate-700 leading-normal">{item.message}</p>
+                    <p className="mt-1 text-[10px] text-slate-400">{new Date(item.createdAt).toLocaleString()}</p>
+                  </article>
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
