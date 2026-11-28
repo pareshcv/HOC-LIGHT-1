@@ -3025,8 +3025,8 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false, ordersSn
     let cutoverSnapshot = false;
     const isSnapshotKey = key === 'hoc_app_db' || key === 'database';
     const snapshotCutover = isSnapshotDomainCutoverEnabled();
-    const ordersCutover = isOrdersSqlCutoverEnabled();
-    if (isSnapshotKey && ordersCutover && Array.isArray(ordersSnapshot)) {
+    const ordersCutover = isOrdersSqlCutoverEnabled() && Array.isArray(ordersSnapshot);
+    if (isSnapshotKey && ordersCutover && !snapshotCutover && Array.isArray(ordersSnapshot)) {
       const orderSyncSnapshot = { orders: ordersSnapshot };
       if (!(await runRelationalSync(orderSyncSnapshot, currentPool, false, 'orders'))) {
         throw new Error('Orders SQL write failed; retained the canonical snapshot.');
