@@ -2343,6 +2343,92 @@ export function getOrdersSqlCutoverReadiness() {
   };
 }
 
+export type OrderWriteIdempotencyClaim =
+  | { kind: 'claimed' }
+  | { kind: 'replay'; status: number; response: any }
+  | { kind: 'in_flight' }
+  | { kind: 'key_conflict' };
+
+/** Returns null while the startup-gated SQL idempotency table is unavailable. */
+export async function claimOrderWriteIdempotency(
+  requestKey: string,
+  operationScope: string,
+  requestHash: string
+): Promise<OrderWriteIdempotencyClaim | null> {
+  if (!pool || !ordersSqlSchemaReady) return null;
+
+  const connection = await pool.getConnection();
+  let transactionOpen = false;
+  try {
+    await connection.beginTransaction();
+    transactionOpen = true;
+    await connection.execute(
+      "DELETE FROM order_write_idempotency WHERE request_key = ? AND operation_scope = ? AND created_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL 24 HOUR)",
+      [requestKey, operationScope]
+    );
+    const [insertResult]: any = await connection.execute(
+      'INSERT IGNORE INTO order_write_idempotency (request_key, operation_scope, request_hash, response_status, response_json, created_at, updated_at) VALUES (?, ?, ?, NULL, NULL, UTC_TIMESTAMP(), UTC_TIMESTAMP())',
+      [requestKey, operationScope, requestHash]
+    );
+    const [rows]: any = await connection.execute(
+      'SELECT request_hash, response_status, response_json FROM order_write_idempotency WHERE request_key = ? AND operation_scope = ? FOR UPDATE',
+      [requestKey, operationScope]
+    );
+    const row = Array.isArray(rows) ? rows[0] : null;
+    if (!row) throw new Error('Order idempotency claim was not readable after insert.');
+    let result: OrderWriteIdempotencyClaim;
+    if (String(row.request_hash) !== requestHash) {
+      result = { kind: 'key_conflict' };
+    } else if (Number(insertResult?.affectedRows) === 1) {
+      result = { kind: 'claimed' };
+    } else if (row.response_json !== null && row.response_json !== undefined) {
+      let response: any;
+      try { response = JSON.parse(String(row.response_json)); } catch { response = null; }
+      result = response === null
+        ? { kind: 'in_flight' }
+        : { kind: 'replay', status: Number(row.response_status) || 200, response };
+    } else {
+      result = { kind: 'in_flight' };
+    }
+    await connection.commit();
+    transactionOpen = false;
+    return result;
+  } catch (error) {
+    if (transactionOpen) {
+      try { await connection.rollback(); } catch {}
+    }
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+export async function completeOrderWriteIdempotency(
+  requestKey: string,
+  operationScope: string,
+  requestHash: string,
+  responseStatus: number,
+  response: any
+): Promise<void> {
+  if (!pool || !ordersSqlSchemaReady) throw new Error('Order SQL idempotency storage is not ready.');
+  const serialized = JSON.stringify(response);
+  if (serialized === undefined) throw new Error('Order idempotency response could not be serialized.');
+  const [result]: any = await pool.execute(
+    'UPDATE order_write_idempotency SET response_status = ?, response_json = ?, updated_at = UTC_TIMESTAMP() WHERE request_key = ? AND operation_scope = ? AND request_hash = ?',
+    [responseStatus, serialized, requestKey, operationScope, requestHash]
+  );
+  if (!Number(result?.affectedRows)) {
+    const [rows]: any = await pool.execute(
+      'SELECT response_json FROM order_write_idempotency WHERE request_key = ? AND operation_scope = ? AND request_hash = ? LIMIT 1',
+      [requestKey, operationScope, requestHash]
+    );
+    if (!Array.isArray(rows) || !rows.length || rows[0].response_json === null) {
+      throw new Error('Order idempotency response could not be durably recorded.');
+    }
+  }
+}
+
+
 export function isSnapshotDomainBackfillReady(): boolean {
   return snapshotDomainBackfillReady;
 }
