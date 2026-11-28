@@ -2232,7 +2232,7 @@ export interface NotificationPageCursor {
 const RETENTION_WINDOW_MS = 72 * 60 * 60 * 1000;
 
 function retentionRecordTime(record: any): number | null {
-  const raw = record?.createdAt ?? record?.created_at ?? record?.timestamp;
+  const raw = record?.createdAt ?? record?.created_at ?? record?.timestamp ?? record?.date;
   if (raw == null || raw === '') return null;
   const parsed = typeof raw === 'number' ? raw : Date.parse(String(raw));
   return Number.isFinite(parsed) ? parsed : null;
@@ -2249,7 +2249,7 @@ function notificationCursorDate(value: unknown): string | null {
   return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 19).replace('T', ' ') : null;
 }
 
-const retentionCreatedAtSql = `COALESCE(created_at, CASE WHEN JSON_VALID(data_json) THEN STR_TO_DATE(LEFT(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.createdAt')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.timestamp'))), 19), '%Y-%m-%dT%H:%i:%s') ELSE NULL END)`;
+const retentionCreatedAtSql = `COALESCE(created_at, CASE WHEN JSON_VALID(data_json) THEN STR_TO_DATE(REPLACE(LEFT(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.createdAt')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.timestamp')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.date'))), 19), 'T', ' '), '%Y-%m-%d %H:%i:%s') ELSE NULL END)`;
 
 export async function loadNotificationPageForUser(
   userId: string,
@@ -2394,7 +2394,7 @@ export async function updateNotificationsReadStateInSql(
          WHERE id IN (${batch.map(() => '?').join(', ')})
            AND (recipient_id = '' OR recipient_id = ?)
            AND (recipient_role = 'ALL' OR recipient_role = ?)
-           AND (created_at >= UTC_TIMESTAMP() - INTERVAL 72 HOUR OR (created_at IS NULL AND JSON_VALID(data_json) AND STR_TO_DATE(LEFT(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.createdAt')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.timestamp'))), 19), '%Y-%m-%dT%H:%i:%s') >= UTC_TIMESTAMP() - INTERVAL 72 HOUR))
+           AND (created_at >= UTC_TIMESTAMP() - INTERVAL 72 HOUR OR (created_at IS NULL AND JSON_VALID(data_json) AND STR_TO_DATE(REPLACE(LEFT(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.createdAt')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.timestamp')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.date'))), 19), 'T', ' '), '%Y-%m-%d %H:%i:%s') >= UTC_TIMESTAMP() - INTERVAL 72 HOUR))
          FOR UPDATE`,
         [...batch, normalizedUserId, normalizedRole]
       );
@@ -2418,7 +2418,7 @@ export async function updateNotificationsReadStateInSql(
           `UPDATE notifications SET data_json = ?
            WHERE id = ? AND (recipient_id = '' OR recipient_id = ?)
              AND (recipient_role = 'ALL' OR recipient_role = ?)
-             AND (created_at >= UTC_TIMESTAMP() - INTERVAL 72 HOUR OR (created_at IS NULL AND JSON_VALID(data_json) AND STR_TO_DATE(LEFT(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.createdAt')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.timestamp'))), 19), '%Y-%m-%dT%H:%i:%s') >= UTC_TIMESTAMP() - INTERVAL 72 HOUR))`,
+             AND (created_at >= UTC_TIMESTAMP() - INTERVAL 72 HOUR OR (created_at IS NULL AND JSON_VALID(data_json) AND STR_TO_DATE(REPLACE(LEFT(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.createdAt')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.timestamp')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.date'))), 19), 'T', ' '), '%Y-%m-%d %H:%i:%s') >= UTC_TIMESTAMP() - INTERVAL 72 HOUR))`,
           [JSON.stringify(record), String(row.id), normalizedUserId, normalizedRole]
         );
         changed += Number(result?.affectedRows || 0);
@@ -2472,8 +2472,8 @@ export async function loadRecentAuditLogsForRetention(): Promise<any[] | null> {
     if (!currentPool) return null;
     const [rows]: any = await currentPool.execute(
       `SELECT id, created_at, data_json FROM audit_logs
-       WHERE COALESCE(created_at, CASE WHEN JSON_VALID(data_json) THEN STR_TO_DATE(LEFT(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.createdAt')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.timestamp'))), 19), '%Y-%m-%dT%H:%i:%s') ELSE NULL END) >= UTC_TIMESTAMP() - INTERVAL 72 HOUR
-       ORDER BY COALESCE(created_at, CASE WHEN JSON_VALID(data_json) THEN STR_TO_DATE(LEFT(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.createdAt')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.timestamp'))), 19), '%Y-%m-%dT%H:%i:%s') ELSE NULL END) DESC, id DESC`
+       WHERE COALESCE(created_at, CASE WHEN JSON_VALID(data_json) THEN STR_TO_DATE(REPLACE(LEFT(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.createdAt')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.timestamp')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.date'))), 19), 'T', ' '), '%Y-%m-%d %H:%i:%s') ELSE NULL END) >= UTC_TIMESTAMP() - INTERVAL 72 HOUR
+       ORDER BY COALESCE(created_at, CASE WHEN JSON_VALID(data_json) THEN STR_TO_DATE(REPLACE(LEFT(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.createdAt')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.timestamp')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.date'))), 19), 'T', ' '), '%Y-%m-%d %H:%i:%s') ELSE NULL END) DESC, id DESC`
     );
     const cutoff = Date.now() - RETENTION_WINDOW_MS;
     return (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
@@ -2540,7 +2540,7 @@ export async function run72HourRetentionCleanupSweep(): Promise<{ notifications:
         while (true) {
           const [rows]: any = await connection.query(
             `SELECT id, created_at, data_json FROM ${table}
-             WHERE COALESCE(created_at, CASE WHEN JSON_VALID(data_json) THEN STR_TO_DATE(LEFT(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.createdAt')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.timestamp'))), 19), '%Y-%m-%dT%H:%i:%s') ELSE NULL END) < UTC_TIMESTAMP() - INTERVAL 72 HOUR
+             WHERE COALESCE(created_at, CASE WHEN JSON_VALID(data_json) THEN STR_TO_DATE(REPLACE(LEFT(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.createdAt')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.timestamp')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.date'))), 19), 'T', ' '), '%Y-%m-%d %H:%i:%s') ELSE NULL END) < UTC_TIMESTAMP() - INTERVAL 72 HOUR
              ORDER BY created_at ASC, id ASC LIMIT 250`
           );
           const candidates = Array.isArray(rows) ? rows : [];
@@ -2554,7 +2554,7 @@ export async function run72HourRetentionCleanupSweep(): Promise<{ notifications:
               try {
                 const record = JSON.parse(String(row.data_json || 'null'));
                 const details = String(record?.details || row.details || '');
-                const match = details.match(/Deleted Order #([^\\s(]+)/i);
+                const match = details.match(/Deleted Order #([^\s(]+)/i);
                 if (match?.[1]) tombstones.push({ details, id: match[1].trim() });
               } catch {}
             }
