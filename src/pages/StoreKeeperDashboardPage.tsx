@@ -545,6 +545,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          version: Number((issuingOrder as any).version) || 1,
           issueType,
           issuedQuantity: actualQty,
           itemIssuedSplits: itemIssueSplits.map(s => ({
@@ -563,6 +564,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to issue material');
+      if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === issuingOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
       alert(`Materials successfully issued (${actualQty} units) with ${issuePhotos.length} photo(s)! ${
         issuingOrder.orderSource === 'DIRECT_SKD' || issuingOrder.factoryDivision === 'RAW_MATERIAL'
@@ -636,6 +638,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          version: Number((packingOrder as any).version) || 1,
           photoUrl: urls[0],
           photoUrls: urls,
           notes: 'SKD Packaging verified and boxed',
@@ -645,6 +648,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to complete packing');
+      if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === packingOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
       alert(`Packing complete with ${urls.length} photo(s)! Order moved to Delivery/Dispatch queue (Billing Pending in Accounting).`);
       setActiveStage('dispatch');
@@ -675,6 +679,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          version: Number((dispatchOrder as any).version) || 1,
           parcelPhotoUrl: parcelPhotos[0],
           parcelPhotoUrls: parcelPhotos,
           biltyPhotoUrl: isLocalDelivery ? '' : biltyPhoto,
@@ -687,6 +692,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to dispatch order');
+      if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === dispatchOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
       alert(`Order #${dispatchOrder.masterOrderId || dispatchOrder.id} dispatched with ${parcelPhotos.length} parcel photo(s)${biltyPhoto ? ' and bilty photo' : ''}!`);
       setActiveStage('completed');
