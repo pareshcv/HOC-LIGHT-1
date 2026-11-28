@@ -705,6 +705,35 @@ function redactOrderTimelineData<T>(value: T, allowTimeline: boolean): T {
   return result as T;
 }
 
+function selectDefaultOrderListPage(rows: any[]): any[] {
+  const sorted = [...(rows || [])].sort((a, b) =>
+    new Date(b.createdAt || b.updatedAt || 0).getTime() - new Date(a.createdAt || a.updatedAt || 0).getTime() ||
+    String(b.id).localeCompare(String(a.id))
+  );
+  const active: any[] = [];
+  const terminal: any[] = [];
+  for (const order of sorted) {
+    const status = String(order?.orderStatus || order?.status || '').toLowerCase();
+    if (isOrderCancelled(order) || ['completed', 'rejected', 'cancelled'].includes(status) || order?.factoryStage === 'completed') terminal.push(order);
+    else active.push(order);
+  }
+  return [...active, ...terminal.slice(0, 50)];
+}
+
+function projectOrderListSummary<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(item => projectOrderListSummary(item)) as T;
+  if (!value || typeof value !== 'object') return value;
+  const result: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    const normalized = key.toLowerCase();
+    if (normalized === 'data_json' || normalized === 'datajson') continue;
+    if (/(?:timeline|history|auditlog|instructionhistory|pirevisions|sourceinquiry|stagephotos|factoryphotos|photoarrays)/i.test(key)) continue;
+    if (/(?:photos|photo|images|image)/i.test(key) && Array.isArray(entry)) continue;
+    result[key] = projectOrderListSummary(entry);
+  }
+  return result as T;
+}
+
 function presentStaffOrder(db: any, user: any, order: any, authRole: string): any {
   const permission = hasOrderAccountingDataPermission(db, user);
   const role = String(user?.role || '').toUpperCase();
@@ -6948,14 +6977,17 @@ const oldName = order.responsibleMemberName || 'unassigned';
         nextCursor = hasMore ? String(offset + pageSize) : null;
       }
       const visibleOrders = authRole === 'CUSTOMER'
-        ? page.map((order: any) => sanitizeCustomerOrderNestedFinancials(order))
-        : page.map((order: any) => presentStaffOrder(db, authUser, order, authRole));
+        ? page.map((order: any) => projectOrderListSummary(sanitizeCustomerOrderNestedFinancials(order)))
+        : page.map((order: any) => projectOrderListSummary(presentStaffOrder(db, authUser, order, authRole)));
       return res.json({ orders: visibleOrders, totalMatches: windowOrders.length, statusCounts, factoryOrderCounts, dashboardStageCounts, hasMore, nextCursor });
     }
 
     if (authRole === 'CUSTOMER') {
       const customerFinancialMaster = db.settings?.customerFinancialDataEnabled !== false;
-      const sanitized = filtered.map((order: any) => {
+      const customerOrders = String(req.query.window || '').toLowerCase() === 'all'
+        ? filtered
+        : selectDefaultOrderListPage(filtered);
+      const sanitized = customerOrders.map((order: any) => {
         const visiblePi = customerFinancialMaster
           ? (order.piRevisions || []).find((revision: any) => revision.isCurrentApproved && revision.visibleToCustomer === true)
           : undefined;
@@ -6971,13 +7003,15 @@ const oldName = order.responsibleMemberName || 'unassigned';
           return safeItem;
         });
         const safeOrder = sanitizeCustomerOrderNestedFinancials(customerOrder);
-        return visiblePi
+        return projectOrderListSummary(visiblePi
           ? { ...safeOrder, customerVisiblePi: { revisionNumber: visiblePi.revisionNumber, piFileUrl: visiblePi.piFileUrl, createdAt: visiblePi.createdAt } }
-          : safeOrder;
+          : safeOrder);
       });
       return res.json(sanitized);
     }
-    return res.json(filtered.map((order: any) => presentStaffOrder(db, authUser, order, authRole)));
+    const allRequested = String(req.query.window || '').toLowerCase() === 'all';
+    const defaultOrders = allRequested ? filtered : selectDefaultOrderListPage(filtered);
+    return res.json(defaultOrders.map((order: any) => projectOrderListSummary(presentStaffOrder(db, authUser, order, authRole))));
   });
 
   router.get('/orders/master-tracking', requireRoles('ACCOUNTING'), async (req: Request, res: Response) => {
