@@ -165,63 +165,75 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
   const lastKnownRevisionAtRef = React.useRef<string>('');
 
   // Fetch remote data from server
-  const fetchRemoteData = useCallback(async () => {
-    try {
-      const adminToken = safeLocalStorage.getItem('hoc_admin_token') || safeSessionStorage.getItem('hoc_admin_token');
-      const authHeaders: Record<string, string> = adminToken ? { 'Authorization': `Bearer ${adminToken}` } : {};
+  const remoteDataRequestRef = React.useRef<Promise<void> | null>(null);
 
-      const settingsFetchOptions: RequestInit = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-        ? { signal: AbortSignal.timeout(10000) }
-        : {};
-      const settingsPromise = fetch('/api/settings', settingsFetchOptions)
-        .then(response => response.ok ? response.json() : null)
-        .then(remoteSettings => {
-          if (!remoteSettings) return;
-          const normalizedSettings = { ...remoteSettings };
-          if (normalizedSettings.hocDivisionPoint1 === '36 Catalogue Models ready for rapid project dispatch') {
-            normalizedSettings.hocDivisionPoint1 = 'Complete Catalogue Models ready for rapid project dispatch';
+  const fetchRemoteData = useCallback(() => {
+    if (remoteDataRequestRef.current) return remoteDataRequestRef.current;
+
+    const request = (async () => {
+        try {
+          const adminToken = safeLocalStorage.getItem('hoc_admin_token') || safeSessionStorage.getItem('hoc_admin_token');
+          const authHeaders: Record<string, string> = adminToken ? { 'Authorization': `Bearer ${adminToken}` } : {};
+
+          const settingsFetchOptions: RequestInit = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+            ? { signal: AbortSignal.timeout(10000) }
+            : {};
+          const settingsPromise = fetch('/api/settings', settingsFetchOptions)
+            .then(response => response.ok ? response.json() : null)
+            .then(remoteSettings => {
+              if (!remoteSettings) return;
+              const normalizedSettings = { ...remoteSettings };
+              if (normalizedSettings.hocDivisionPoint1 === '36 Catalogue Models ready for rapid project dispatch') {
+                normalizedSettings.hocDivisionPoint1 = 'Complete Catalogue Models ready for rapid project dispatch';
+              }
+              if (normalizedSettings.heroExploreBtnText === 'Explore All 36+ Products') {
+                normalizedSettings.heroExploreBtnText = 'Explore All Products';
+              }
+              if (!normalizedSettings.whatsappTemplate || normalizedSettings.whatsappTemplate.includes('I am interested in inquiry for:') || normalizedSettings.whatsappTemplate.includes('Hello HOC Light & Lacto Enterprise')) {
+                normalizedSettings.whatsappTemplate = 'Hello!  Lacto Enterprise,\\n\\nI am interested in your Products \\n\\nPlease share your Products catelogue.\\n\\nThank you.';
+              }
+              setSettings(normalizedSettings);
+              setSettingsRemoteLoaded(true);
+              safeLocalStorage.setItem('hoc_settings', JSON.stringify(normalizedSettings));
+            })
+            .catch(err => console.warn('Website settings unavailable; safe theme fallback will be used:', err))
+            .finally(() => { setSettingsLoaded(true); setSettingsRemoteLoaded(true); });
+
+          const [prodRes, catRes, enqRes] = await Promise.allSettled([
+            fetch('/api/products', { headers: authHeaders }).then(r => r.ok ? r.json() : null),
+            fetch('/api/categories').then(r => r.ok ? r.json() : null),
+            adminToken
+              ? fetch('/api/enquiries', { headers: authHeaders }).then(r => r.ok ? r.json() : [])
+              : Promise.resolve([]),
+          ]);
+
+          if (prodRes.status === 'fulfilled' && prodRes.value && prodRes.value.length > 0) {
+            setProducts(prodRes.value);
+            safeLocalStorage.setItem('hoc_products', JSON.stringify(prodRes.value));
           }
-          if (normalizedSettings.heroExploreBtnText === 'Explore All 36+ Products') {
-            normalizedSettings.heroExploreBtnText = 'Explore All Products';
+          if (catRes.status === 'fulfilled' && catRes.value && catRes.value.length > 0) {
+            setCategories(catRes.value);
+            safeLocalStorage.setItem('hoc_categories', JSON.stringify(catRes.value));
           }
-          if (!normalizedSettings.whatsappTemplate || normalizedSettings.whatsappTemplate.includes('I am interested in inquiry for:') || normalizedSettings.whatsappTemplate.includes('Hello HOC Light & Lacto Enterprise')) {
-            normalizedSettings.whatsappTemplate = 'Hello!  Lacto Enterprise,\\n\\nI am interested in your Products \\n\\nPlease share your Products catelogue.\\n\\nThank you.';
+          if (enqRes.status === 'fulfilled' && enqRes.value) {
+            setEnquiries(enqRes.value);
+            safeLocalStorage.setItem('hoc_enquiries', JSON.stringify(enqRes.value));
           }
-          setSettings(normalizedSettings);
+          setStartupDataReady(true);
+          // Keep the shared request in flight until settings also settles.
+          await settingsPromise;
+        } catch (err) {
+          console.warn('API sync fallback to local store:', err);
+          setSettingsLoaded(true);
           setSettingsRemoteLoaded(true);
-          safeLocalStorage.setItem('hoc_settings', JSON.stringify(normalizedSettings));
-        })
-        .catch(err => console.warn('Website settings unavailable; safe theme fallback will be used:', err))
-        .finally(() => { setSettingsLoaded(true); setSettingsRemoteLoaded(true); });
-      void settingsPromise;
-
-      const [prodRes, catRes, enqRes] = await Promise.allSettled([
-        fetch('/api/products', { headers: authHeaders }).then(r => r.ok ? r.json() : null),
-        fetch('/api/categories').then(r => r.ok ? r.json() : null),
-        adminToken
-          ? fetch('/api/enquiries', { headers: authHeaders }).then(r => r.ok ? r.json() : [])
-          : Promise.resolve([]),
-      ]);
-
-      if (prodRes.status === 'fulfilled' && prodRes.value && prodRes.value.length > 0) {
-        setProducts(prodRes.value);
-        safeLocalStorage.setItem('hoc_products', JSON.stringify(prodRes.value));
-      }
-      if (catRes.status === 'fulfilled' && catRes.value && catRes.value.length > 0) {
-        setCategories(catRes.value);
-        safeLocalStorage.setItem('hoc_categories', JSON.stringify(catRes.value));
-      }
-      if (enqRes.status === 'fulfilled' && enqRes.value) {
-        setEnquiries(enqRes.value);
-        safeLocalStorage.setItem('hoc_enquiries', JSON.stringify(enqRes.value));
-      }
-      setStartupDataReady(true);
-    } catch (err) {
-      console.warn('API sync fallback to local store:', err);
-      setSettingsLoaded(true);
-      setSettingsRemoteLoaded(true);
-      setStartupDataReady(true);
-    }
+          setStartupDataReady(true);
+        }
+    })();
+    const trackedRequest = request.finally(() => {
+      if (remoteDataRequestRef.current === trackedRequest) remoteDataRequestRef.current = null;
+    });
+    remoteDataRequestRef.current = trackedRequest;
+    return trackedRequest;
   }, []);
 
   // Initial load

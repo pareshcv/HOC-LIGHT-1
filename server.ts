@@ -142,7 +142,21 @@ app.get('/api/events/database-revision', authenticateToken, (req: Request, res: 
   if (sessionToken) databaseRevisionSubscribers.set(res, { tokenHash: sessionTokenHash(sessionToken), identities });
   res.write('event: revision\ndata: ' + JSON.stringify({ ...getDbRevisionInfo(), domains: ['global'] }) + '\n\n');
   const heartbeat = setInterval(() => { try { res.write(': keep-alive\n\n'); } catch {} }, 25000);
-  req.on('close', () => { clearInterval(heartbeat); databaseRevisionSubscribers.delete(res); });
+  let cleanedUp = false;
+  const cleanup = () => {
+    if (cleanedUp) return;
+    cleanedUp = true;
+    clearInterval(heartbeat);
+    databaseRevisionSubscribers.delete(res);
+  };
+  res.on('close', cleanup);
+  res.on('error', cleanup);
+  req.on('close', () => {
+    // IncomingMessage 'close' also follows a normally completed GET request.
+    // Keep the SSE subscription alive unless the response connection actually closed.
+    if (req.complete && !res.destroyed) return;
+    cleanup();
+  });
 });
 
 // A database-backed API response is not reported as successful until the
