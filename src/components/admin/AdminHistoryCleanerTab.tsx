@@ -80,7 +80,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
   });
   const refreshArchiveList = async () => {
     const [activeResponse, archiveResponse] = await Promise.all([
-      fetch('/api/orders', { headers: archiveHeaders() }),
+      fetch('/api/orders?window=all', { headers: archiveHeaders() }),
       fetch('/api/orders/archived', { headers: archiveHeaders() })
     ]);
     if (!activeResponse.ok || !archiveResponse.ok) throw new Error('Could not load archive records');
