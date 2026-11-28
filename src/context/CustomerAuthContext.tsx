@@ -871,13 +871,23 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
     };
     const onUnavailable = () => setSessionReconnecting(true);
     const onAvailable = () => setSessionReconnecting(false);
+    const onSessionRevoked = () => {
+      if (invalidLogoutStarted.current) return;
+      invalidLogoutStarted.current = true;
+      silentLogout();
+    };
+    const onAccountPermissionsChanged = () => { void validateCurrentSession(); };
     window.addEventListener('hoc:session-invalid', onInvalid);
     window.addEventListener('hoc:session-unavailable', onUnavailable);
     window.addEventListener('hoc:session-available', onAvailable);
+    window.addEventListener('hoc:session-revoked', onSessionRevoked);
+    window.addEventListener('hoc:account-permissions-changed', onAccountPermissionsChanged);
     return () => {
       window.removeEventListener('hoc:session-invalid', onInvalid);
       window.removeEventListener('hoc:session-unavailable', onUnavailable);
       window.removeEventListener('hoc:session-available', onAvailable);
+      window.removeEventListener('hoc:session-revoked', onSessionRevoked);
+      window.removeEventListener('hoc:account-permissions-changed', onAccountPermissionsChanged);
     };
   }, []);
 
@@ -907,8 +917,11 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    // 3-second heartbeat to detect deletion/deactivation while user is browsing
-    const interval = setInterval(validateCurrentSession, 3000);
+    // Protected API calls still validate the session on the server. This
+    // browser check is a slower fallback, with an immediate check on tab return.
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') validateCurrentSession();
+    }, 30000);
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);

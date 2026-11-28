@@ -19,6 +19,21 @@ let backgroundRefreshListenersInstalled = false;
 let refreshChannel: BroadcastChannel | null = null;
 let revisionStreamStarted = false;
 let revisionStreamAbort: AbortController | null = null;
+let lastSeenDatabaseRevision = 0;
+let lastSeenDatabaseRevisionAt = '';
+
+function dispatchDatabaseRevision(detail: unknown, rebroadcast = false): void {
+  const revision = Number((detail as { revision?: number } | null)?.revision);
+  const revisionAt = String((detail as { lastModified?: string } | null)?.lastModified || '');
+  if (Number.isFinite(revision)) {
+    const serverRestarted = Boolean(revisionAt && lastSeenDatabaseRevisionAt && revisionAt > lastSeenDatabaseRevisionAt);
+    if (!serverRestarted && revision <= lastSeenDatabaseRevision) return;
+    lastSeenDatabaseRevision = revision;
+    if (revisionAt) lastSeenDatabaseRevisionAt = revisionAt;
+  }
+  window.dispatchEvent(new CustomEvent(DATA_REVISION_EVENT, { detail }));
+  if (rebroadcast) broadcastAcrossTabs(DATA_REVISION_EVENT, detail);
+}
 
 function scheduleBackgroundRefresh(): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -69,7 +84,7 @@ function setupCrossTabRefresh(): void {
     refreshChannel = new BroadcastChannel('hoc-app-data-refresh');
     refreshChannel.onmessage = event => {
       if (event.data?.type === DATA_REVISION_EVENT) {
-        window.dispatchEvent(new CustomEvent(DATA_REVISION_EVENT, { detail: event.data.detail }));
+        dispatchDatabaseRevision(event.data.detail);
       } else if (event.data?.type === MANUAL_REFRESH_EVENT) {
         window.dispatchEvent(new Event(MANUAL_REFRESH_EVENT));
       }
@@ -80,7 +95,7 @@ function setupCrossTabRefresh(): void {
     if (event.key !== 'hoc-app-data-refresh' || !event.newValue) return;
     try {
       const message = JSON.parse(event.newValue);
-      if (message.type === DATA_REVISION_EVENT) window.dispatchEvent(new CustomEvent(DATA_REVISION_EVENT, { detail: message.detail }));
+      if (message.type === DATA_REVISION_EVENT) dispatchDatabaseRevision(message.detail);
       if (message.type === MANUAL_REFRESH_EVENT) window.dispatchEvent(new Event(MANUAL_REFRESH_EVENT));
     } catch {}
   });
@@ -101,9 +116,11 @@ function startDatabaseRevisionStream(): void {
   if (revisionStreamStarted || typeof window === 'undefined' || typeof fetch === 'undefined') return;
   revisionStreamStarted = true;
   let stopped = false;
+  let retryAttempt = 0;
   const connect = async () => {
     while (!stopped) {
       revisionStreamAbort = new AbortController();
+      let connectedAt = 0;
       try {
         const response = await fetch('/api/events/database-revision', {
           headers: getStaffAuthHeaders(),
@@ -112,6 +129,7 @@ function startDatabaseRevisionStream(): void {
           signal: revisionStreamAbort.signal
         });
         if (!response.ok || !response.body) throw new Error('Database refresh stream unavailable');
+        connectedAt = Date.now();
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
         let buffer = '';
@@ -122,19 +140,37 @@ function startDatabaseRevisionStream(): void {
           const frames = buffer.split('\n\n');
           buffer = frames.pop() || '';
           for (const frame of frames) {
+            const eventName = frame.split('\n').find(line => line.startsWith('event:'))?.slice(6).trim();
             const dataLine = frame.split('\n').find(line => line.startsWith('data:'));
             if (!dataLine) continue;
+            if (eventName === 'session-revoked') {
+              window.dispatchEvent(new Event('hoc:session-revoked'));
+              continue;
+            }
+            if (eventName === 'account-permissions-changed') {
+              try {
+                const detail = JSON.parse(dataLine.slice(5).trim());
+                window.dispatchEvent(new Event('hoc:account-permissions-changed'));
+                window.dispatchEvent(new CustomEvent(DATA_REVISION_EVENT, { detail }));
+              } catch {}
+              continue;
+            }
+            if (eventName && eventName !== 'revision') continue;
             try {
               const detail = JSON.parse(dataLine.slice(5).trim());
-              window.dispatchEvent(new CustomEvent(DATA_REVISION_EVENT, { detail }));
-              broadcastAcrossTabs(DATA_REVISION_EVENT, detail);
+              dispatchDatabaseRevision(detail, true);
             } catch {}
           }
         }
       } catch {
         if (stopped) return;
       }
-      if (!stopped) await new Promise(resolve => window.setTimeout(resolve, 3000));
+      if (!stopped) {
+        retryAttempt = connectedAt && Date.now() - connectedAt >= 15000 ? 0 : retryAttempt + 1;
+        const backoffMs = Math.min(30000, 1000 * (2 ** Math.min(retryAttempt, 5)));
+        const jitteredMs = backoffMs * (0.75 + Math.random() * 0.5);
+        await new Promise(resolve => window.setTimeout(resolve, jitteredMs));
+      }
     }
   };
   window.addEventListener('beforeunload', () => {
@@ -191,11 +227,10 @@ export function requestManualAppRefresh(): void {
   broadcastAcrossTabs(MANUAL_REFRESH_EVENT);
 }
 
-export function publishDatabaseRevision(revision: number): void {
+export function publishDatabaseRevision(revision: number, lastModified?: string): void {
   if (typeof window === 'undefined') return;
-  const detail = { revision };
-  window.dispatchEvent(new CustomEvent(DATA_REVISION_EVENT, { detail }));
-  broadcastAcrossTabs(DATA_REVISION_EVENT, detail);
+  const detail = { revision, ...(lastModified ? { lastModified } : {}) };
+  dispatchDatabaseRevision(detail, true);
 }
 
 export function onManualAppRefresh(callback: RefreshCallback): () => void {

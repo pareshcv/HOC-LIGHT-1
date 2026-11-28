@@ -1,7 +1,7 @@
 import { hasTaxableGeneratedPi } from '../src/utils/proformaInvoiceCalculator';
 import { STAGE_PHOTO_ERROR } from '../src/utils/stagePhotoDimensions';
 import { isValidStagePhotoUpload } from './stagePhotoUpload';
-import { activeSessions, AuthSession, configureLegacySessions, persistSession, findSession, listSessions, revokeSession, revokeMatchingSessions, SessionStoreUnavailable } from './sessionStore';
+import { activeSessions, AuthSession, cacheActiveSession, configureLegacySessions, notifyAccountPermissionsChanged, persistSession, findSession, listSessions, revokeSession, revokeMatchingSessions, SessionStoreUnavailable } from './sessionStore';
 export { activeSessions } from './sessionStore';
 export type { AuthSession } from './sessionStore';
 import { orderAuditContext, resolveOrderAuditIdentity } from './orderAuditContext';
@@ -1335,13 +1335,13 @@ export async function authenticateToken(req: Request, res: Response, next: () =>
         const party = sessionIsPcbJobWorkParty
           ? ((db as any).mountingPcbParties || []).find((record: any) => record.id === userId || (userPayload?.identifier && normalizeMobileDigits(record.phone || record.mobile || record.memberId) === normalizeMobileDigits(userPayload.identifier)))
           : null;
-        if (party && userPayload.userId !== party.id) { userPayload.userId = party.id; activeSessions.set(token, userPayload); }
+        if (party && userPayload.userId !== party.id) { userPayload.userId = party.id; cacheActiveSession(token, userPayload); }
 
         if (!sessionIsCustomer && member && ['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(member.role)) {
           userPayload.role = member.role;
           userPayload.name = member.name;
           userPayload.identifier = member.memberId;
-          activeSessions.set(token, userPayload);
+          cacheActiveSession(token, userPayload);
         }
 
         const isMemberInactive = member && member.status === 'inactive';
@@ -1399,7 +1399,7 @@ export function requireRoles(...roles: string[]) {
 
 export function createCrmRouter(
   getDatabase: () => ExtendedDatabase,
-  saveDatabase: (db: ExtendedDatabase) => void
+  saveDatabase: (db: ExtendedDatabase) => Promise<boolean> | void
 ): Router {
   globalGetDatabase = getDatabase;
   globalSaveDatabase = saveDatabase;
@@ -13367,6 +13367,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const originalMemberId = String(member.memberId || '').trim();
     const originalMemberMobile = String(member.mobile || '').trim();
     const linkedSalesRep = findSalesRepForMember(db, member);
+    const accountingPermissionChanged = canViewAccountingData !== undefined
+      && Boolean(member.canViewAccountingData) !== Boolean(canViewAccountingData);
 
     const isMainAdmin = member.role === 'MAIN_ADMIN' || member.memberId === 'admin' || member.id === 'member-admin-1';
     const targetPass = newPassword || password;
@@ -13518,7 +13520,13 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
 
     logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `Updated member details: ${member.name} (${member.memberId})`, getClientIp(req));
-    saveDatabase(db);
+    const saveCompleted = await saveDatabase(db);
+    if (saveCompleted !== false && accountingPermissionChanged) {
+      notifyAccountPermissionsChanged([
+        member.id, member.memberId, member.mobile, originalMemberId, originalMemberMobile,
+        linkedSalesRep?.id, linkedSalesRep?.employeeId, linkedSalesRep?.mobile, linkedSalesRep?.email
+      ]);
+    }
 
     return res.json({ success: true, member: sanitizeUser(member) });
   });

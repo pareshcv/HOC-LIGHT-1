@@ -120,6 +120,8 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
 
   const [enquiries, setEnquiries] = useState<EnquiryRecord[]>(() => {
     try {
+      const adminToken = safeLocalStorage.getItem('hoc_admin_token') || safeSessionStorage.getItem('hoc_admin_token');
+      if (!adminToken) return [];
       const saved = safeLocalStorage.getItem('hoc_enquiries');
       if (saved) {
         const parsed = JSON.parse(saved);
@@ -160,64 +162,78 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
   const [activeGalleryIndex, setActiveGalleryIndex] = useState<number>(0);
 
   const lastKnownRevisionRef = React.useRef<number>(0);
-  const [realtimeConnected, setRealtimeConnected] = useState<boolean>(true);
+  const lastKnownRevisionAtRef = React.useRef<string>('');
 
   // Fetch remote data from server
-  const fetchRemoteData = useCallback(async () => {
-    try {
-      const adminToken = safeLocalStorage.getItem('hoc_admin_token');
-      const authHeaders: Record<string, string> = adminToken ? { 'Authorization': `Bearer ${adminToken}` } : {};
+  const remoteDataRequestRef = React.useRef<Promise<void> | null>(null);
 
-      const settingsFetchOptions: RequestInit = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-        ? { signal: AbortSignal.timeout(10000) }
-        : {};
-      const settingsPromise = fetch('/api/settings', settingsFetchOptions)
-        .then(response => response.ok ? response.json() : null)
-        .then(remoteSettings => {
-          if (!remoteSettings) return;
-          const normalizedSettings = { ...remoteSettings };
-          if (normalizedSettings.hocDivisionPoint1 === '36 Catalogue Models ready for rapid project dispatch') {
-            normalizedSettings.hocDivisionPoint1 = 'Complete Catalogue Models ready for rapid project dispatch';
+  const fetchRemoteData = useCallback(() => {
+    if (remoteDataRequestRef.current) return remoteDataRequestRef.current;
+
+    const request = (async () => {
+        try {
+          const adminToken = safeLocalStorage.getItem('hoc_admin_token') || safeSessionStorage.getItem('hoc_admin_token');
+          const authHeaders: Record<string, string> = adminToken ? { 'Authorization': `Bearer ${adminToken}` } : {};
+
+          const settingsFetchOptions: RequestInit = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+            ? { signal: AbortSignal.timeout(10000) }
+            : {};
+          const settingsPromise = fetch('/api/settings', settingsFetchOptions)
+            .then(response => response.ok ? response.json() : null)
+            .then(remoteSettings => {
+              if (!remoteSettings) return;
+              const normalizedSettings = { ...remoteSettings };
+              if (normalizedSettings.hocDivisionPoint1 === '36 Catalogue Models ready for rapid project dispatch') {
+                normalizedSettings.hocDivisionPoint1 = 'Complete Catalogue Models ready for rapid project dispatch';
+              }
+              if (normalizedSettings.heroExploreBtnText === 'Explore All 36+ Products') {
+                normalizedSettings.heroExploreBtnText = 'Explore All Products';
+              }
+              if (!normalizedSettings.whatsappTemplate || normalizedSettings.whatsappTemplate.includes('I am interested in inquiry for:') || normalizedSettings.whatsappTemplate.includes('Hello HOC Light & Lacto Enterprise')) {
+                normalizedSettings.whatsappTemplate = 'Hello!  Lacto Enterprise,\\n\\nI am interested in your Products \\n\\nPlease share your Products catelogue.\\n\\nThank you.';
+              }
+              setSettings(normalizedSettings);
+              setSettingsRemoteLoaded(true);
+              safeLocalStorage.setItem('hoc_settings', JSON.stringify(normalizedSettings));
+            })
+            .catch(err => console.warn('Website settings unavailable; safe theme fallback will be used:', err))
+            .finally(() => { setSettingsLoaded(true); setSettingsRemoteLoaded(true); });
+
+          const [prodRes, catRes, enqRes] = await Promise.allSettled([
+            fetch('/api/products', { headers: authHeaders }).then(r => r.ok ? r.json() : null),
+            fetch('/api/categories').then(r => r.ok ? r.json() : null),
+            adminToken
+              ? fetch('/api/enquiries', { headers: authHeaders }).then(r => r.ok ? r.json() : [])
+              : Promise.resolve([]),
+          ]);
+
+          if (prodRes.status === 'fulfilled' && prodRes.value && prodRes.value.length > 0) {
+            setProducts(prodRes.value);
+            safeLocalStorage.setItem('hoc_products', JSON.stringify(prodRes.value));
           }
-          if (normalizedSettings.heroExploreBtnText === 'Explore All 36+ Products') {
-            normalizedSettings.heroExploreBtnText = 'Explore All Products';
+          if (catRes.status === 'fulfilled' && catRes.value && catRes.value.length > 0) {
+            setCategories(catRes.value);
+            safeLocalStorage.setItem('hoc_categories', JSON.stringify(catRes.value));
           }
-          if (!normalizedSettings.whatsappTemplate || normalizedSettings.whatsappTemplate.includes('I am interested in inquiry for:') || normalizedSettings.whatsappTemplate.includes('Hello HOC Light & Lacto Enterprise')) {
-            normalizedSettings.whatsappTemplate = 'Hello!  Lacto Enterprise,\\n\\nI am interested in your Products \\n\\nPlease share your Products catelogue.\\n\\nThank you.';
+          if (enqRes.status === 'fulfilled' && enqRes.value) {
+            setEnquiries(enqRes.value);
+            safeLocalStorage.setItem('hoc_enquiries', JSON.stringify(enqRes.value));
           }
-          setSettings(normalizedSettings);
+          setStartupDataReady(true);
+          // Keep the shared request in flight until settings also settles.
+          await settingsPromise;
+        } catch (err) {
+          console.warn('API sync fallback to local store:', err);
+          setSettingsLoaded(true);
           setSettingsRemoteLoaded(true);
-          safeLocalStorage.setItem('hoc_settings', JSON.stringify(normalizedSettings));
-        })
-        .catch(err => console.warn('Website settings unavailable; safe theme fallback will be used:', err))
-        .finally(() => { setSettingsLoaded(true); setSettingsRemoteLoaded(true); });
-      void settingsPromise;
-
-      const [prodRes, catRes, enqRes] = await Promise.allSettled([
-        fetch('/api/products', { headers: authHeaders }).then(r => r.ok ? r.json() : null),
-        fetch('/api/categories').then(r => r.ok ? r.json() : null),
-        fetch('/api/enquiries', { headers: authHeaders }).then(r => r.ok ? r.json() : []),
-      ]);
-
-      if (prodRes.status === 'fulfilled' && prodRes.value && prodRes.value.length > 0) {
-        setProducts(prodRes.value);
-        safeLocalStorage.setItem('hoc_products', JSON.stringify(prodRes.value));
-      }
-      if (catRes.status === 'fulfilled' && catRes.value && catRes.value.length > 0) {
-        setCategories(catRes.value);
-        safeLocalStorage.setItem('hoc_categories', JSON.stringify(catRes.value));
-      }
-      if (enqRes.status === 'fulfilled' && enqRes.value) {
-        setEnquiries(enqRes.value);
-        safeLocalStorage.setItem('hoc_enquiries', JSON.stringify(enqRes.value));
-      }
-      setStartupDataReady(true);
-    } catch (err) {
-      console.warn('API sync fallback to local store:', err);
-      setSettingsLoaded(true);
-      setSettingsRemoteLoaded(true);
-      setStartupDataReady(true);
-    }
+          setStartupDataReady(true);
+        }
+    })();
+    const trackedRequest = request.finally(() => {
+      if (remoteDataRequestRef.current === trackedRequest) remoteDataRequestRef.current = null;
+    });
+    remoteDataRequestRef.current = trackedRequest;
+    return trackedRequest;
   }, []);
 
   // Initial load
@@ -228,8 +244,8 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
   // A user pull-to-refresh refreshes shared catalogue state without reloading the app shell.
   useEffect(() => onManualAppRefresh(() => { void fetchRemoteData(); }), [fetchRemoteData]);
 
-  // Poll the lightweight DB revision endpoint every 3.5 seconds. When it changes,
-  // quietly ask active data screens to refetch in place while preserving scroll and UI state.
+  // Use targeted revision events for active synchronization and retain a slower
+  // revision poll as recovery when the event stream is unavailable.
   useEffect(() => {
     let checking = false;
     let disposed = false;
@@ -240,13 +256,16 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
         const res = await fetch('/api/db-version', { cache: 'no-store' });
         if (res.ok) {
           const data = await res.json();
-          setRealtimeConnected(true);
-          if (Number.isFinite(data.revision) && data.revision > lastKnownRevisionRef.current) {
+          const revisionAt = String(data.lastModified || '');
+          const serverRestarted = Boolean(revisionAt && lastKnownRevisionAtRef.current
+            && revisionAt > lastKnownRevisionAtRef.current);
+          if (Number.isFinite(data.revision) && (serverRestarted || data.revision > lastKnownRevisionRef.current)) {
             const previousRevision = lastKnownRevisionRef.current;
             lastKnownRevisionRef.current = data.revision;
+            if (revisionAt) lastKnownRevisionAtRef.current = revisionAt;
             if (previousRevision > 0) {
               await fetchRemoteData();
-              publishDatabaseRevision(data.revision);
+              publishDatabaseRevision(data.revision, revisionAt);
             }
           }
         }
@@ -257,11 +276,39 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
       }
     };
 
+    const onDatabaseRevision = (event: Event) => {
+      if (disposed) return;
+      const detail = (event as CustomEvent<{ revision?: number; lastModified?: string; domains?: string[] }>).detail;
+      const revision = Number(detail?.revision);
+      const previousRevision = lastKnownRevisionRef.current;
+      const revisionAt = String(detail?.lastModified || '');
+      const serverRestarted = Boolean(revisionAt && lastKnownRevisionAtRef.current
+        && revisionAt > lastKnownRevisionAtRef.current);
+      if (Number.isFinite(revision)) {
+        if (previousRevision > 0 && !serverRestarted && revision <= previousRevision) return;
+        lastKnownRevisionRef.current = revision;
+        if (revisionAt) lastKnownRevisionAtRef.current = revisionAt;
+      }
+      const domains = detail?.domains;
+      if (Array.isArray(domains) && !domains.includes('global')
+        && !domains.some(domain => ['catalogue', 'enquiries', 'settings'].includes(domain))) return;
+      if (previousRevision > 0) void fetchRemoteData();
+    };
+
+    window.addEventListener('hoc-database-revision', onDatabaseRevision);
     void checkDbVersion();
-    const interval = window.setInterval(() => { void checkDbVersion(); }, 3500);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void checkDbVersion();
+    }, 30000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void checkDbVersion();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       disposed = true;
       window.clearInterval(interval);
+      window.removeEventListener('hoc-database-revision', onDatabaseRevision);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [fetchRemoteData]);
 
