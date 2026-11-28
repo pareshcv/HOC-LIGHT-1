@@ -1321,6 +1321,22 @@ async function syncRelationalTables(
           }
         }
 
+        const incomingItemIds = orderItemRows.map((row: any[]) => String(row[0]));
+        if (new Set(incomingItemIds).size !== incomingItemIds.length) {
+          throw new Error('Duplicate order item IDs were submitted across the changed orders.');
+        }
+        const existingOrderIdByItemId = new Map<string, string>();
+        for (let offset = 0; offset < incomingItemIds.length; offset += 200) {
+          const batch = incomingItemIds.slice(offset, offset + 200);
+          const [ownerRows]: any = await orderConnection.execute(
+            `SELECT id, order_id FROM order_items WHERE id IN (${batch.map(() => '?').join(', ')}) FOR UPDATE`,
+            batch
+          );
+          for (const row of Array.isArray(ownerRows) ? ownerRows : []) {
+            existingOrderIdByItemId.set(String(row.id), String(row.order_id || ''));
+          }
+        }
+
         const retainedItemIdsByOrder = new Map<string, Set<string>>();
         for (const order of changedOrders) {
           if (!order?.id || !Array.isArray(order.items)) continue;
@@ -1333,6 +1349,10 @@ async function syncRelationalTables(
             const itemId = getStableOrderItemId(orderId, item, index);
             if (!suppliedId && existingIds.size > 0 && !existingIds.has(itemId)) {
               throw new Error(`Order item ID is required to safely match an existing line for order ${orderId}.`);
+            }
+            const existingOrderId = existingOrderIdByItemId.get(itemId);
+            if (existingOrderId && existingOrderId !== orderId) {
+              throw new Error(`Order item ID ${itemId} belongs to a different order.`);
             }
             if (retainedIds.has(itemId)) {
               throw new Error(`Duplicate order item ID ${itemId} for order ${orderId}.`);
