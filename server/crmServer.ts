@@ -780,6 +780,22 @@ function assertAndBumpOrderVersion(order: any, expectedVersion: unknown): { matc
   return { matched: true, invalid: false, currentVersion };
 }
 
+
+function checkAndBumpOrderVersionRequest(req: Request, res: Response, db: any, order: any): boolean {
+  const result = assertAndBumpOrderVersion(order, req.body?.version ?? req.body?.expectedVersion);
+  if (result.invalid) {
+    res.status(400).json({ error: 'A valid order version is required.' });
+    return false;
+  }
+  if (!result.matched) {
+    const user = (req as any).user;
+    const role = String(user?.role || '').toUpperCase();
+    res.status(409).json({ error: 'Order was updated by another user. Please refresh.', currentVersion: result.currentVersion, order: presentStaffOrder(db, user, order, role) });
+    return false;
+  }
+  return true;
+}
+
 function presentStaffOrder(db: any, user: any, order: any, authRole: string): any {
   const permission = hasOrderAccountingDataPermission(db, user);
   const role = String(user?.role || '').toUpperCase();
@@ -6246,7 +6262,8 @@ identifier, password } = req.body;
     }
     if (String(order.responsibleMemberId || '') === targetId) return res.json({ success: true, order, unchanged: true });
     
-const oldName = order.responsibleMemberName || 'unassigned';
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    const oldName = order.responsibleMemberName || 'unassigned';
     order.responsibleMemberId = member ? String(member.id) : undefined;
     order.responsibleMemberName = member ? String(member.name) : undefined;
     order.responsibleDepartment = member ? String(member.role) : undefined;
@@ -6274,6 +6291,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (!isTerminalCancelledOrder(order) && order.orderStatus !== 'completed' && order.factoryStage !== 'completed') {
       return res.status(409).json({ error: 'Only completed or cancelled orders may be archived.' });
     }
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const actor = String((req as any).user?.name || 'Main Admin');
     order.archivedAt = new Date().toISOString();
     order.archivedBy = actor;
@@ -6288,6 +6306,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const order = (db.orders || []).find(o => o.id === req.params.id || o.masterOrderId === req.params.id);
     if (!order) return res.status(404).json({ error: 'Order not found.' });
     if (!order.archivedAt) return res.json({ success: true, order, unchanged: true });
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const actor = String((req as any).user?.name || 'Main Admin');
     order.archivedAt = undefined;
     order.archivedBy = undefined;
@@ -7477,6 +7496,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(409).json({ error: 'Cancelled orders cannot be advanced.' });
     }
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const piReq = Boolean(makePi);
     order.piRequired = piReq;
     order.orderStatus = 'confirmed';
@@ -7705,6 +7725,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(403).json({ error: 'This order is assigned to a different Sales Representative.' });
     }
 
+    if (!['APPROVE', 'REJECT'].includes(String(decision))) return res.status(400).json({ error: 'Invalid decision: must be APPROVE or REJECT.' });
+    if (decision === 'REJECT' && (!reason || !String(reason).trim())) return res.status(400).json({ error: 'Rejection reason is mandatory.' });
     if (decision === 'APPROVE' && order.piStatus === 'PI_APPROVED') {
       // A retry after a successful approval is already complete. Avoid repeating
       // notifications, audit entries, and a full database snapshot write.
@@ -7715,6 +7737,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       });
     }
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const repName = actingUser?.name || actorName || order.salesRepName || 'Sales Representative';
 
     if (decision === 'APPROVE') {
@@ -7959,6 +7982,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       order.noBiltyRequired = isLocal;
     }
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     order.factoryStage = stage;
     if (['qc', 'qc_inspection', 'billing', 'packing', 'packed', 'parcel_packed', 'dispatch', 'completed'].includes(stage)) {
       queueOrderForAccountingBilling(db, order, `entered factory stage ${stage}`);
@@ -8062,6 +8086,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       ? (db.customers || []).find(customer => String(customer.id) === String(customerId))
       : undefined;
     if (customerId && !selectedCustomer) return res.status(400).json({ error: 'Selected customer was not found.' });
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const selectedShopName = selectedCustomer ? String(selectedCustomer.shopName || selectedCustomer.fullName || '').trim() : customerShopName;
     const previousItemSnapshot = JSON.stringify(order.items || []);
     const previousOrderRevisionSnapshot = createAccountingOrderRevisionSnapshot(order);
@@ -8173,6 +8198,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(400).json({ error: 'Invalid division. Must be PRODUCTION_LINE or RAW_MATERIAL.' });
     }
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected');
     const totalQty = activeItems.length > 0
       ? activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0)
@@ -8522,6 +8548,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(409).json({ error: 'Cancelled orders cannot issue materials.' });
     }
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const isDirectSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
     const activeItems = (order.items || []).filter((i: any) => !i.isRejected && i.status !== 'rejected' && !i.rejected);
     
@@ -8735,7 +8762,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
     // Actual issued quantity becomes the new "toManufactureQty" of the order and its items!
     if (order.materialIssuedQty !== undefined) {
-      order.toManufactureQty = order.materialIssuedQty;
+      if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    order.toManufactureQty = order.materialIssuedQty;
     }
 
     if (Array.isArray(order.items)) {
@@ -8798,6 +8826,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     order.assemblyNotes = String(notes || '').trim();
 
     const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected');
@@ -8879,6 +8908,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(400).json({ error: 'Mandatory Packing Photo Missing: Please attach at least one photo of the packed parcel.' });
     }
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     order.packingPhotoUrl = allPackingPhotos[0];
     order.packingPhotoUrls = allPackingPhotos;
     order.factoryStage = 'dispatch';
@@ -8948,6 +8978,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       });
     }
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     order.parcelPhotoUrl = allParcelPhotos[0];
     order.parcelPhotoUrls = allParcelPhotos;
     order.parcelLabelPhoto = allParcelPhotos[0];
@@ -9189,6 +9220,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       : (parseInt(String(order.totalQuantity).replace(/[^0-9]/g, '')) || 100);
     const accQty = Number(acceptedQuantity) > 0 ? Math.min(Number(acceptedQuantity), totalQty) : totalQty;
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     // Admin Approval Gate: Partial acceptance requires Main Admin approval
     if (acceptanceType === 'PARTIAL' && !isAdminApproved) {
       const approvalReq: OrderApprovalRequest = {
@@ -9312,6 +9344,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
 
     const qty = Number(issuedQuantity) || order.acceptedQuantity || 0;
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     order.materialStatus = issueType === 'SHORTAGE' ? 'SHORTAGE' : (issueType === 'PARTIAL' ? 'PARTIAL_ISSUED' : 'FULL_ISSUED');
     order.materialIssuedPhoto = allMaterialPhotos[0];
     order.materialIssuedPhotos = allMaterialPhotos;
@@ -9412,6 +9445,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
+    if (!['START', 'COMPLETE'].includes(String(action))) return res.status(400).json({ error: 'Production action must be START or COMPLETE.' });
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     if (action === 'START') {
       order.productionStatus = 'STARTED';
       order.factoryStage = 'in_production';
@@ -9473,6 +9508,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
+    if (!['MATCH', 'MISMATCH'].includes(String(status))) return res.status(400).json({ error: 'QC status must be MATCH or MISMATCH.' });
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     if (status === 'MATCH') {
       queueOrderForAccountingBilling(db, order, 'passed Quality Control');
       order.qcStatus = 'PASSED';
@@ -11698,6 +11735,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (!order) {
       return res.status(404).json({ error: 'Associated Master Order not found.' });
     }
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     // Capture the department position before cancellation makes it terminal.
     const previousStage = String(order.factoryStage || '');
     const previousDivision = String(order.factoryDivision || '');
@@ -13802,6 +13840,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const operatorName = orderAuditContext.getStore()?.actorName || heldBy || 'Team Member';
     const operatorRole = orderAuditContext.getStore()?.actorRole || heldByRole || 'OPERATIONS';
     const cleanReason = String(reason).trim();
@@ -13850,6 +13889,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const operatorName = orderAuditContext.getStore()?.actorName || resumedBy || 'Team Member';
     const operatorRole = orderAuditContext.getStore()?.actorRole || resumedByRole || 'OPERATIONS';
     const oldReason = order.holdReason;
@@ -13932,6 +13972,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       'CANCEL': 'PENDING_CANCELLATION'
     };
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const approvalReq: OrderApprovalRequest = {
       id: `appr-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       orderId: order.id,
@@ -14010,10 +14051,12 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(400).json({ error: 'No pending approval request found on this order.' });
     }
 
+    if (!['APPROVE', 'REJECT', 'DECLINE'].includes(String(decision))) return res.status(400).json({ error: 'Decision must be APPROVE or REJECT.' });
     const currentReq = order.pendingApproval || [...(order.approvalHistory || [])].reverse().find(request => request.status === 'PENDING');
     if (!currentReq || currentReq.status !== 'PENDING') {
       return res.status(409).json({ error: 'No pending approval request remains for this order.' });
     }
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     // Keep the active workflow position before cancellation makes the order terminal.
     const activeStageBeforeDecision = String(order.factoryStage || '').toLowerCase();
     const activeDivisionBeforeDecision = String(order.factoryDivision || '').toUpperCase();
@@ -14433,6 +14476,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
     const reason = String(req.body?.reason || '').trim();
     if (!reason) return res.status(400).json({ error: 'A cancellation reason is required.' });
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const previousStage = String(order.factoryStage || '');
     const previousDivision = String(order.factoryDivision || '');
     const actor = (req as any).user || {};
