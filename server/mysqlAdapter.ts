@@ -48,6 +48,7 @@ export interface MySQLConfig {
 let pool: mysql.Pool | null = null;
 let ordersSqlSchemaReady = false;
 let ordersSnapshotBackfillReady = false;
+let lastOrderIdempotencyCleanupAt = 0;
 // Fail closed until every Orders route and required side effect uses the row-level transaction path.
 const ORDERS_SQL_WRITE_PATHS_READY = false;
 let lastFailedAttempt = 0;
@@ -2362,6 +2363,12 @@ export async function claimOrderWriteIdempotency(
   try {
     await connection.beginTransaction();
     transactionOpen = true;
+    if (Date.now() - lastOrderIdempotencyCleanupAt >= 60 * 60 * 1000) {
+      await connection.execute(
+        "DELETE FROM order_write_idempotency WHERE created_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL 24 HOUR) LIMIT 5000"
+      );
+      lastOrderIdempotencyCleanupAt = Date.now();
+    }
     await connection.execute(
       "DELETE FROM order_write_idempotency WHERE request_key = ? AND operation_scope = ? AND created_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL 24 HOUR)",
       [requestKey, operationScope]
