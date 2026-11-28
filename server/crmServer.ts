@@ -1604,6 +1604,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
   // Per-attempt idempotency for order writes. Requests without a key remain
   // backward compatible; updated clients send Idempotency-Key on each attempt.
   const ORDER_WRITE_IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
+  const ORDER_WRITE_IDEMPOTENCY_MAX_RECORDS = 1000;
+  const ORDER_WRITE_IDEMPOTENCY_MAX_REPLAY_BYTES = 32_000;
   const orderWriteIdempotencyMemory = new Map<string, any>();
   const orderWriteIdempotencyMiddleware = (req: Request, res: Response, next: any) => {
     if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(String(req.method).toUpperCase())) return next();
@@ -1655,7 +1657,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
         }
         return { kind: 'in_flight' as const };
       }
-      if (records.length >= 10000) throw new Error('Order idempotency fallback is at capacity.');
+      if (records.length >= ORDER_WRITE_IDEMPOTENCY_MAX_RECORDS) throw new Error('Order idempotency fallback is at capacity.');
       record = {
         requestKey, operationScope, requestHash, responseStatus: null, responseJson: null,
         createdAt: new Date(now).toISOString(), createdAtMs: now, updatedAtMs: now
@@ -1692,7 +1694,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
         let storedStatus = responseStatus;
         try {
           const encoded = JSON.stringify(responseBody);
-          if (encoded && encoded.length > 1_000_000) {
+          if (encoded && encoded.length > ORDER_WRITE_IDEMPOTENCY_MAX_REPLAY_BYTES) {
             storedStatus = 409;
             storedResponse = { error: 'Order attempt completed; its response exceeded the replay storage limit. Refresh the order before continuing.', replayOutcomeUnavailable: true };
           }
