@@ -2537,6 +2537,7 @@ export async function run72HourRetentionCleanupSweep(): Promise<{ notifications:
       locked = Number(lockRows?.[0]?.acquired) === 1;
       if (!locked) return totals;
       for (const [table, totalKey] of [['notifications', 'notifications'], ['audit_logs', 'auditLogs']] as const) {
+        let zeroDeleteRetries = 0;
         while (true) {
           const [rows]: any = await connection.query(
             `SELECT id, created_at, data_json FROM ${table}
@@ -2571,12 +2572,18 @@ export async function run72HourRetentionCleanupSweep(): Promise<{ notifications:
           const ids = expired.map((row: any) => String(row.id || '').trim()).filter(Boolean);
           if (!ids.length) break;
           const [result]: any = await connection.execute(
-            `DELETE FROM ${table} WHERE id IN (${ids.map(() => '?').join(', ')}) LIMIT 250`,
+            `DELETE FROM ${table} WHERE id IN (${ids.map(() => '?').join(', ')})
+               AND ${retentionCreatedAtSql} < UTC_TIMESTAMP() - INTERVAL 72 HOUR LIMIT 250`,
             ids
           );
           const deleted = Number(result?.affectedRows || 0);
           totals[totalKey] += deleted;
-          if (deleted === 0) break;
+          if (deleted === 0) {
+            zeroDeleteRetries += 1;
+            if (zeroDeleteRetries >= 3) break;
+          } else {
+            zeroDeleteRetries = 0;
+          }
           await new Promise(resolve => setTimeout(resolve, 100));
         }
       }
