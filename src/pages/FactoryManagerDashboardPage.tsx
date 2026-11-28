@@ -512,6 +512,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          version: Number((routingOrder as any).version) || 1,
           division: selectedDivision,
           notes: routingNotes,
           updatedBy: memberUser?.name || 'Kishore Patel (Factory Head)'
@@ -520,6 +521,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to route order');
+      if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === routingOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
       const targetDept = selectedDivision === 'PRODUCTION_LINE' ? 'Production Line' : 'Store Keeper (SKD Line)';
       const toastText = `Order #${routingOrder.masterOrderId || routingOrder.id} successfully diverted to ${targetDept}!`;
