@@ -1,4 +1,5 @@
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../utils/orderItemTax';
+import { beginOrderWriteAttempt } from '../utils/orderWriteIdempotency';
 import { useEnsureQueueRows } from '../hooks/useEnsureQueueRows';
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
@@ -703,12 +704,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       needChangeInPi: needChangeInPi || generatePiHere,
       generatePiHere
     };
+    const idempotencyAttempt = beginOrderWriteAttempt(`order-edit:${orderToSave.id}`, payload);
     setIsSavingOrderEdit(true);
     setEditingOrder(null);
     reportBackgroundAction({ kind: 'info', title: 'Saving order update', message: 'The update is being saved in the background. You can continue working; a result message will appear when it finishes.' });
     void (async () => {
       try {
-        const res = await fetch(endpoint, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        const res = await fetch(endpoint, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyAttempt.key }, body: JSON.stringify(payload) });
+        idempotencyAttempt.settle(res.status);
         const data = await res.json();
         if (!res.ok || !data.success) throw new Error(data.error || (res.status === 409 ? 'Order changed elsewhere. Refresh and reopen it before saving.' : 'Failed to update order.'));
         if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === orderToSave.id ? { ...o, version: Number(data.order.version) || 1 } : o));
@@ -1338,11 +1341,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const updateOrderStatus = async (orderId: string, orderStatus: 'pending' | 'confirmed' | 'dispatched' | 'completed') => {
     try {
       const currentOrder = orders.find(o => o.id === orderId);
+      const payload = { orderStatus, version: Number((currentOrder as any)?.version) || 1 };
+      const idempotencyAttempt = beginOrderWriteAttempt(`order-status:${orderId}`, payload);
       const res = await fetch(`/api/orders/${orderId}/status`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orderStatus, version: Number((currentOrder as any)?.version) || 1 })
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyAttempt.key },
+        body: JSON.stringify(payload)
       });
+      idempotencyAttempt.settle(res.status);
       const data = await res.json().catch(() => ({} as any));
       if (res.status === 409) {
         alert(data.error || 'Order changed elsewhere. Refresh the order before trying again.');
