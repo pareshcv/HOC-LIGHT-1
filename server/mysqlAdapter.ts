@@ -1180,12 +1180,40 @@ async function syncActivityRows(
   const connection = await currentPool.getConnection();
   try {
     await connection.beginTransaction();
-  if (previousIds) {
-    for (let offset = 0; offset < removedIds.length; offset += 200) {
-      const batch = removedIds.slice(offset, offset + 200);
-        await connection.execute(`DELETE FROM ${table} WHERE id IN (${batch.map(() => '?').join(', ')})`, batch);
+    if (table === 'notifications' && rows.length) {
+      // SQL is authoritative for per-user read state after cutover. Merge it
+      // into changed snapshot rows so a stale hoc_app_db copy cannot mark reads unread.
+      for (let offset = 0; offset < rows.length; offset += 200) {
+        const batchRows = rows.slice(offset, offset + 200);
+        const ids = batchRows.map((row: any[]) => String(row[0]));
+        const [storedRows]: any = await connection.execute(
+          `SELECT id, data_json FROM notifications WHERE id IN (${ids.map(() => '?').join(', ')}) FOR UPDATE`,
+          ids
+        );
+        const storedById = new Map<string, any>();
+        for (const stored of Array.isArray(storedRows) ? storedRows : []) {
+          try { storedById.set(String(stored.id), JSON.parse(String(stored.data_json || 'null'))); } catch {}
+        }
+        for (const row of batchRows) {
+          let incoming: any;
+          try { incoming = JSON.parse(String(row[4] || 'null')); } catch { continue; }
+          const persisted = storedById.get(String(row[0]));
+          if (!incoming || !persisted) continue;
+          for (const key of ['readBy', 'acknowledgedBy']) {
+            const values = [...(Array.isArray(incoming[key]) ? incoming[key] : []), ...(Array.isArray(persisted[key]) ? persisted[key] : [])];
+            if (values.length) incoming[key] = Array.from(new Set(values.map((value: any) => String(value))));
+          }
+          if (persisted.read === true) incoming.read = true;
+          row[4] = JSON.stringify(incoming);
+        }
+      }
     }
-  }
+    if (previousIds) {
+      for (let offset = 0; offset < removedIds.length; offset += 200) {
+        const batch = removedIds.slice(offset, offset + 200);
+        await connection.execute(`DELETE FROM ${table} WHERE id IN (${batch.map(() => '?').join(', ')})`, batch);
+      }
+    }
     await executeBulkUpsert(connection, table, columns, rows, updates);
     await connection.commit();
   } catch (error) {
@@ -2189,6 +2217,150 @@ export async function loadNotificationsForUser(userId: string, role: string): Pr
   } catch (error) {
     console.error('[Hostinger MySQL] Scoped notification read failed; using the in-memory fallback:', error);
     return null;
+  }
+}
+
+export interface NotificationPageCursor {
+  createdAt: string | null;
+  id: string;
+}
+
+function notificationCursorDate(value: unknown): string | null {
+  if (value == null || value === '') return null;
+  const date = value instanceof Date ? value : new Date(String(value).replace(' ', 'T') + (String(value).includes('Z') ? '' : 'Z'));
+  return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 19).replace('T', ' ') : null;
+}
+
+export async function loadNotificationPageForUser(
+  userId: string,
+  role: string,
+  limit = 100,
+  cursor?: NotificationPageCursor | null,
+  offset = 0
+): Promise<{ records: any[]; unreadCount: number; hasMore: boolean; nextCursor: NotificationPageCursor | null } | null> {
+  const normalizedUserId = String(userId || '').trim();
+  const normalizedRole = String(role || '').trim().toUpperCase();
+  if (!isSnapshotDomainCutoverEnabled() || !normalizedUserId || !normalizedRole) return null;
+  try {
+    const currentPool = await initMySQLPool();
+    if (!currentPool) return null;
+    const pageSize = Math.max(1, Math.min(100, Math.floor(Number(limit) || 100)));
+    const [countRows]: any = await currentPool.execute(
+      `SELECT COALESCE(SUM(CASE
+          WHEN JSON_TYPE(JSON_EXTRACT(data_json, '$.readBy')) = 'ARRAY'
+            THEN CASE WHEN JSON_CONTAINS(data_json, JSON_QUOTE(?), '$.readBy') = 1 THEN 0 ELSE 1 END
+          WHEN LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.read')), 'false')) IN ('true', '1') THEN 0
+          ELSE 1
+        END), 0) AS unread_count
+       FROM notifications
+       WHERE (recipient_id = '' OR recipient_id = ?)
+         AND (recipient_role = 'ALL' OR recipient_role = ?)`,
+      [normalizedUserId, normalizedUserId, normalizedRole]
+    );
+    let cursorSql = '';
+    const values: any[] = [normalizedUserId, normalizedRole];
+    if (cursor) {
+      const createdAt = notificationCursorDate(cursor.createdAt);
+      if (!createdAt) {
+        cursorSql = ' AND created_at IS NULL AND id < ?';
+        values.push(String(cursor.id));
+      } else {
+        cursorSql = ' AND (created_at < ? OR (created_at = ? AND id < ?) OR created_at IS NULL)';
+        values.push(createdAt, createdAt, String(cursor.id));
+      }
+    }
+    let pageSql = `SELECT id, created_at, data_json FROM notifications
+       WHERE (recipient_id = '' OR recipient_id = ?)
+         AND (recipient_role = 'ALL' OR recipient_role = ?)${cursorSql}
+       ORDER BY created_at DESC, id DESC LIMIT ?`;
+    values.push(pageSize + 1);
+    if (!cursor && offset > 0) {
+      pageSql += ' OFFSET ?';
+      values.push(Math.max(0, Math.floor(offset)));
+    }
+    const [rows]: any = await currentPool.execute(pageSql, values);
+    const candidates = Array.isArray(rows) ? rows : [];
+    const hasMore = candidates.length > pageSize;
+    const pageRows = candidates.slice(0, pageSize);
+    const records = pageRows.flatMap((row: any) => {
+      try {
+        const record = JSON.parse(String(row.data_json || 'null'));
+        return record && typeof record === 'object' ? [record] : [];
+      } catch { return []; }
+    });
+    const last = pageRows[pageRows.length - 1];
+    return {
+      records,
+      unreadCount: Number(countRows?.[0]?.unread_count || 0),
+      hasMore,
+      nextCursor: hasMore && last ? { createdAt: notificationCursorDate(last.created_at), id: String(last.id) } : null
+    };
+  } catch (error) {
+    console.error('[Hostinger MySQL] Paginated notification read failed; using the in-memory fallback:', error);
+    return null;
+  }
+}
+
+export async function updateNotificationsReadStateInSql(
+  ids: string[],
+  userId: string,
+  role: string,
+  acknowledge = false
+): Promise<number | null> {
+  const normalizedUserId = String(userId || '').trim();
+  const normalizedRole = String(role || '').trim().toUpperCase();
+  const cleanIds = Array.from(new Set((ids || []).map(id => String(id || '').trim()).filter(Boolean)));
+  if (!isSnapshotDomainCutoverEnabled() || !normalizedUserId || !normalizedRole) return null;
+  if (!cleanIds.length) return 0;
+  const currentPool = await initMySQLPool();
+  if (!currentPool) return null;
+  const connection = await currentPool.getConnection();
+  let changed = 0;
+  try {
+    await connection.beginTransaction();
+    for (let offset = 0; offset < cleanIds.length; offset += 200) {
+      const batch = cleanIds.slice(offset, offset + 200);
+      const [rows]: any = await connection.execute(
+        `SELECT id, recipient_id, recipient_role, data_json FROM notifications
+         WHERE id IN (${batch.map(() => '?').join(', ')})
+           AND (recipient_id = '' OR recipient_id = ?)
+           AND (recipient_role = 'ALL' OR recipient_role = ?)
+         FOR UPDATE`,
+        [...batch, normalizedUserId, normalizedRole]
+      );
+      for (const row of Array.isArray(rows) ? rows : []) {
+        let record: any;
+        try { record = JSON.parse(String(row.data_json || 'null')); } catch { continue; }
+        if (!record || typeof record !== 'object') continue;
+        const recordRecipient = String(record.recipientId || '');
+        const recordRole = String(record.recipientRole || 'ALL').toUpperCase();
+        if ((recordRecipient && recordRecipient !== normalizedUserId) || (recordRole !== 'ALL' && recordRole !== normalizedRole)) continue;
+        const readBy = Array.isArray(record.readBy) ? record.readBy.map((value: any) => String(value)) : [];
+        const acknowledgedBy = Array.isArray(record.acknowledgedBy) ? record.acknowledgedBy.map((value: any) => String(value)) : [];
+        let changedRecord = false;
+        if (!readBy.includes(normalizedUserId)) { readBy.push(normalizedUserId); changedRecord = true; }
+        if (acknowledge && !acknowledgedBy.includes(normalizedUserId)) { acknowledgedBy.push(normalizedUserId); changedRecord = true; }
+        if (!changedRecord) continue;
+        record.readBy = readBy;
+        record.read = true;
+        if (acknowledge) record.acknowledgedBy = acknowledgedBy;
+        const [result]: any = await connection.execute(
+          `UPDATE notifications SET data_json = ?
+           WHERE id = ? AND (recipient_id = '' OR recipient_id = ?)
+             AND (recipient_role = 'ALL' OR recipient_role = ?)`,
+          [JSON.stringify(record), String(row.id), normalizedUserId, normalizedRole]
+        );
+        changed += Number(result?.affectedRows || 0);
+      }
+    }
+    await connection.commit();
+    return changed;
+  } catch (error) {
+    await connection.rollback();
+    console.error('[Hostinger MySQL] Targeted notification read-state update failed:', error);
+    return null;
+  } finally {
+    connection.release();
   }
 }
 
