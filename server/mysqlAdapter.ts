@@ -2763,8 +2763,6 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise
         customers: filterDeletedCustomerRecords(Array.isArray(db.customers) ? db.customers : [], deletedCustomerIds),
         members: filterDeletedRecords(Array.isArray(db.members) ? db.members : [], deletedMemberIds),
         salesReps: filterDeletedRecords(Array.isArray(db.salesReps) ? db.salesReps : [], deletedSalesRepIds),
-        auditLogs: mergeRelationalRecords(baseDb.auditLogs, relationalAuxiliary.auditLogs, snapshotMissing)
-        .filter((record: any) => !isExpiredRetentionRecord(record)),
       deletedCustomerIds: Array.from(deletedCustomerIds),
         deletedMemberIds: Array.from(deletedMemberIds),
         deletedSalesRepIds: Array.from(deletedSalesRepIds),
@@ -3533,6 +3531,8 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
             )
           : mergeRelationalRecords(baseDb[collection], relationalAuxiliary[collection], snapshotMissing)
       ])),
+      auditLogs: mergeRelationalRecords(baseDb.auditLogs, relationalAuxiliary.auditLogs, snapshotMissing)
+        .filter((record: any) => !isExpiredRetentionRecord(record)),
       deletedCustomerIds: Array.from(deletedCustomerIds),
       deletedMemberIds: Array.from(deletedMemberIds),
       deletedSalesRepIds: Array.from(deletedSalesRepIds),
