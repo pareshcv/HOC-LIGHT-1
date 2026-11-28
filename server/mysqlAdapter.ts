@@ -84,9 +84,16 @@ function relationalRecordFingerprint(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value) || 'null').digest('hex');
 }
 
-function buildRelationalSnapshotSignatures(db: any): RelationalSnapshotSignatures {
+function buildRelationalSnapshotSignatures(
+  db: any,
+  previous: RelationalSnapshotSignatures | null = null
+): RelationalSnapshotSignatures {
   const signatures: RelationalSnapshotSignatures = new Map();
   for (const collection of RELATIONAL_COLLECTIONS) {
+    if (!Array.isArray(db?.[collection]) && previous?.has(collection)) {
+      signatures.set(collection, previous.get(collection)!);
+      continue;
+    }
     const records = Array.isArray(db?.[collection]) ? db[collection] : [];
     signatures.set(collection, new Map(records
       .filter((record: any) => record?.id)
@@ -2054,7 +2061,11 @@ let relationalSyncChain: Promise<unknown> = Promise.resolve();
 function runRelationalSync(snapshot: any, pool: mysql.Pool, forceFull = false, onlyCollection?: string): Promise<boolean> {
   const pending = relationalSyncChain.then(async () => {
     const synced = await syncRelationalTables(snapshot, pool, forceFull ? null : lastRelationalSnapshotSignatures, onlyCollection);
-    if (synced && !onlyCollection) lastRelationalSnapshotSignatures = buildRelationalSnapshotSignatures(snapshot);
+    if (synced) {
+      const nextSignatures = buildRelationalSnapshotSignatures(snapshot, lastRelationalSnapshotSignatures);
+      if (onlyCollection) lastRelationalSnapshotSignatures?.set(onlyCollection, nextSignatures.get(onlyCollection) || new Map());
+      else lastRelationalSnapshotSignatures = nextSignatures;
+    }
     return synced;
   });
   relationalSyncChain = pending.then(() => undefined, () => undefined);
@@ -3032,7 +3043,11 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise
     // the requester. Relational tables are secondary indexes; refresh them in
     // a coalescing background queue so large index rebuilds do not hold the
     // order/inquiry response open.
-    if (!cutoverSnapshot && (key === 'hoc_app_db' || key === 'database') && payloadToStore && typeof payloadToStore === 'object') {
+    if (
+      (!cutoverSnapshot || (ordersCutover && !snapshotCutover)) &&
+      (key === 'hoc_app_db' || key === 'database') &&
+      payloadToStore && typeof payloadToStore === 'object'
+    ) {
       scheduleRelationalSnapshotSync(payloadToStore, currentPool);
     }
 
