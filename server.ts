@@ -3207,7 +3207,7 @@ async function start() {
   const retentionCleanupTimer = setInterval(async () => {
     if (!mysqlStartupReady || !is72HourRetentionPurgeEnabled()) return;
     try {
-      const db = getDatabase();
+      const db: any = getDatabase();
       // Save tombstones found in the legacy KV snapshot before the SQL purge can
       // remove the corresponding audit rows used by older reconciliation code.
       await persistOrderDeletionTombstonesFromAuditLogs(Array.isArray(db.auditLogs) ? db.auditLogs : []);
