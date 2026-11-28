@@ -8308,13 +8308,17 @@ identifier, password } = req.body;
     if (finishedStockChangeRequested === true && order.finishedStockChangeRequest?.status === 'POSTED') {
       return res.status(409).json({ error: 'A posted finished stock change is historical; create a new order for another conversion.' });
     }
-    const versionCheck = assertAndBumpOrderVersion(order, req.body?.version ?? req.body?.expectedVersion);
-    if (versionCheck.invalid) return res.status(400).json({ error: 'A valid order version is required.' });
-    if (!versionCheck.matched) return res.status(409).json({
-      error: 'Order was updated by another user. Please refresh.',
-      currentVersion: versionCheck.currentVersion,
-      order: presentStaffOrder(db, (req as any).user, order, String((req as any).user?.role || '').toUpperCase())
-    });
+    const currentOrderVersion = Number(order.version) || 1;
+    const expectedOrderVersion = req.body?.version ?? req.body?.expectedVersion;
+    if (expectedOrderVersion !== undefined && expectedOrderVersion !== null) {
+      const parsedExpectedVersion = Number(expectedOrderVersion);
+      if (!Number.isInteger(parsedExpectedVersion) || parsedExpectedVersion < 1) return res.status(400).json({ error: 'A valid order version is required.' });
+      if (parsedExpectedVersion !== currentOrderVersion) return res.status(409).json({
+        error: 'Order was updated by another user. Please refresh.',
+        currentVersion: currentOrderVersion,
+        order: presentStaffOrder(db, (req as any).user, order, String((req as any).user?.role || '').toUpperCase())
+      });
+    }
 
     if (Array.isArray(itemStockSplits) && itemStockSplits.length > 0 && Array.isArray(order.items)) {
       // Ensure all items in order have unique, persistent ids
@@ -8531,6 +8535,7 @@ identifier, password } = req.body;
     if (String(notes || '').trim()) (order as any).productionStockCheckInstructions = String(notes).trim();
     appendWorkflowInstruction(order, notes, 'PRODUCTION_STOCK_CHECK', 'Production stock check / material request', updatedBy || 'System', 'PRODUCTION_TEAM');
     appendWorkflowInstruction(order, finishedStockChangeNotes, 'FINISHED_STOCK_CHANGE', 'Finished stock change', updatedBy || 'System', 'PRODUCTION_TEAM');
+    order.version = currentOrderVersion + 1;
     saveDatabase(db);
 
     return res.json({
