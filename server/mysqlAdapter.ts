@@ -1304,14 +1304,60 @@ async function syncRelationalTables(
         await executeBulkUpsert(orderConnection, 'orders',
           ['id', 'customer_id', 'sales_rep_id', 'reference_mobile', 'shop_name', 'mobile', 'status', 'order_status', 'terminal_at', 'archived_at', 'total_amount', 'total_items', 'data_json'],
           orderRows, ['customer_id', 'sales_rep_id', 'reference_mobile', 'shop_name', 'mobile', 'status', 'order_status', 'terminal_at', 'archived_at', 'total_amount', 'total_items', 'data_json']);
+
         const changedOrderIds = changedOrders.map((order: any) => String(order?.id || '')).filter(Boolean);
+        const existingItemIdsByOrder = new Map<string, Set<string>>();
         for (let offset = 0; offset < changedOrderIds.length; offset += 200) {
           const batch = changedOrderIds.slice(offset, offset + 200);
-          await orderConnection.execute(`DELETE FROM order_items WHERE order_id IN (${batch.map(() => '?').join(', ')})`, batch);
+          const [existingRows]: any = await orderConnection.execute(
+            `SELECT id, order_id FROM order_items WHERE order_id IN (${batch.map(() => '?').join(', ')}) FOR UPDATE`,
+            batch
+          );
+          for (const row of Array.isArray(existingRows) ? existingRows : []) {
+            const orderId = String(row.order_id || '');
+            const ids = existingItemIdsByOrder.get(orderId) || new Set<string>();
+            ids.add(String(row.id));
+            existingItemIdsByOrder.set(orderId, ids);
+          }
         }
+
+        const retainedItemIdsByOrder = new Map<string, Set<string>>();
+        for (const order of changedOrders) {
+          if (!order?.id || !Array.isArray(order.items)) continue;
+          const orderId = String(order.id);
+          const existingIds = existingItemIdsByOrder.get(orderId) || new Set<string>();
+          const retainedIds = new Set<string>();
+          for (let index = 0; index < order.items.length; index++) {
+            const item = order.items[index];
+            const suppliedId = String(item?.id || '').trim();
+            const itemId = getStableOrderItemId(orderId, item, index);
+            if (!suppliedId && existingIds.size > 0 && !existingIds.has(itemId)) {
+              throw new Error(`Order item ID is required to safely match an existing line for order ${orderId}.`);
+            }
+            if (retainedIds.has(itemId)) {
+              throw new Error(`Duplicate order item ID ${itemId} for order ${orderId}.`);
+            }
+            retainedIds.add(itemId);
+          }
+          retainedItemIdsByOrder.set(orderId, retainedIds);
+        }
+
         await executeBulkUpsert(orderConnection, 'order_items',
           ['id', 'order_id', 'product_id', 'model_number', 'item_name', 'quantity', 'unit_price', 'wattage', 'data_json'],
           orderItemRows, ['order_id', 'product_id', 'model_number', 'item_name', 'quantity', 'unit_price', 'wattage', 'data_json']);
+
+        for (const [orderId, existingIds] of existingItemIdsByOrder) {
+          const retainedIds = retainedItemIdsByOrder.get(orderId);
+          if (!retainedIds) continue;
+          const removedIds = Array.from(existingIds).filter(id => !retainedIds.has(id));
+          for (let offset = 0; offset < removedIds.length; offset += 200) {
+            const batch = removedIds.slice(offset, offset + 200);
+            await orderConnection.execute(
+              `DELETE FROM order_items WHERE order_id = ? AND id IN (${batch.map(() => '?').join(', ')})`,
+              [orderId, ...batch]
+            );
+          }
+        }
         await orderConnection.commit();
       } catch (error) {
         await orderConnection.rollback();
