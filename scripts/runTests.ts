@@ -1877,7 +1877,7 @@ tests.push({
 });
 
 tests.push({
-  name: 'stage photo upload checks dimensions in JPEG bytes before storage',
+  name: 'stage photo upload enforces the upgraded 1920 × 2560 JPEG frame',
   run: () => {
     const photo = (width: number, height: number) => {
       const jpeg = Buffer.from([
@@ -1886,9 +1886,9 @@ tests.push({
       ]);
       return 'data:image/jpeg;base64,' + jpeg.toString('base64');
     };
-    assert.equal(isValidStagePhotoUpload(photo(1620, 2160)), true);
+    assert.equal(isValidStagePhotoUpload(photo(1920, 2560)), true);
     assert.equal(isValidStagePhotoUpload(photo(800, 1067)), false);
-    assert.equal(isValidStagePhotoUpload(photo(2160, 1620)), false);
+    assert.equal(isValidStagePhotoUpload(photo(2560, 1920)), false);
     assert.equal(isValidStagePhotoUpload('data:image/jpeg;base64,AAAA'), false);
   }
 });
