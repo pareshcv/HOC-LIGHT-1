@@ -2206,7 +2206,7 @@ app.post('/api/upload/generated-pi', async (req: Request, res: Response) => {
 
   const { dataUrl, name } = req.body || {};
   const imageMatch = typeof dataUrl === 'string'
-    ? /^data:(image\\/(?:png|jpeg|webp));base64,([a-z0-9+/=]+)$/i.exec(dataUrl)
+    ? /^data:(image\/(?:png|jpeg|webp));base64,([a-z0-9+/=]+)$/i.exec(dataUrl)
     : null;
   if (!imageMatch) return res.status(400).json({ error: 'A generated PNG, JPEG, or WebP image is required.' });
   const imageBytes = Buffer.from(imageMatch[2], 'base64');
