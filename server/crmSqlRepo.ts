@@ -260,6 +260,8 @@ export function buildCrmListQuery(options: CrmListOptions): { sql: string; count
   if (options.customerId) {
     if (collection === 'enquiries') {
       filters.push("JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.customerId')) = ?");
+    } else if (collection === 'notifications') {
+      filters.push('recipient_id = ?');
     } else {
       filters.push('customer_id = ?');
     }
@@ -444,6 +446,12 @@ function recordFromRow(collection: CrmSqlCollection, row: any): any | null {
 function isRecordAllowed(collection: CrmSqlCollection, actor: any, db: any, record: any): boolean {
   const role = normalizeRole(actor?.role);
   if (['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(role)) return true;
+  if (collection === 'notifications') {
+    return Boolean(actor?.userId &&
+      (!record?.recipientId || String(record.recipientId) === String(actor.userId)) &&
+      (!record?.recipientRole || String(record.recipientRole).toUpperCase() === 'ALL' ||
+        String(record.recipientRole).toUpperCase() === role));
+  }
   if (role === 'CUSTOMER') return Boolean(actor?.userId && String(record?.customerId || '') === String(actor.userId));
   if (!actor?.userId) return false;
   if (canAccessSalesRecord(db || {}, actor, record, ['userId', 'assignedSalesRepId', 'salesRepId', 'createdById', 'repId'])) return true;
@@ -568,8 +576,10 @@ export function createCrmSqlRepository(dependencies: CrmSqlRepositoryDependencie
   const transaction = dependencies.transaction ||
     ((operation: (connection: CrmSqlConnection) => Promise<any>) =>
       withCrmTransaction(connection => operation(connection as any)));
-  const claim = dependencies.claim || claimOrderWriteIdempotency;
-  const complete = dependencies.complete || completeOrderWriteIdempotency;
+  const claim = dependencies.claim || ((requestKey: string, scope: string, hash: string, options: { connection: CrmSqlConnection }) =>
+    claimOrderWriteIdempotency(requestKey, scope, hash, { connection: options.connection as any }));
+  const complete = dependencies.complete || ((requestKey: string, scope: string, hash: string, status: number, response: any, options: { connection: CrmSqlConnection }) =>
+    completeOrderWriteIdempotency(requestKey, scope, hash, status, response, { connection: options.connection as any }));
 
   const listCrmRecords = async (options: CrmListOptions): Promise<CrmPage> => {
     const query = buildCrmListQuery(options);
@@ -633,7 +643,7 @@ export function createCrmSqlRepository(dependencies: CrmSqlRepositoryDependencie
     const requestKey = String(options.requestKey || '').trim();
     if (!id) throw new TypeError('A CRM record ID is required.');
     if (!requestKey) throw new TypeError('A per-attempt CRM idempotency key is required.');
-    if (!CRM_SQL_COLLECTIONS.includes(options.collection) || ['auditLogs', 'notifications'].includes(options.collection)) {
+    if (!CRM_SQL_COLLECTIONS.includes(options.collection)) {
       throw new TypeError('Unsupported CRM mutation collection.');
     }
     const operationScope = 'crm_' + options.collection + '_write';
