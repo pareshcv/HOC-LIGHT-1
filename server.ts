@@ -2764,7 +2764,7 @@ app.post('/api/settings/pwa-icon', requireAdminAuth, async (req: Request, res: R
     const isCustom = !resetToDefault;
     const isValidCappedPwaIcon = (value: unknown): value is string => {
       if (typeof value !== 'string') return false;
-      const match = /^data:(image\\/(?:png|jpeg|webp));base64,([a-z0-9+/=]+)$/i.exec(value);
+      const match = /^data:(image\/(?:png|jpeg|webp));base64,([a-z0-9+/=]+)$/i.exec(value);
       if (!match) return false;
       const bytes = Buffer.from(match[2], 'base64');
       if (!bytes.length || bytes.length > 409600) return false;
