@@ -1384,7 +1384,8 @@ async function syncRelationalTables(
           String(order.id), order.customerId || '', String(order.salesRepId || ''), normalizeOrderReferenceMobile(order.referenceId), order.shopName || '', order.mobile || '',
           orderStatus, orderStatus, terminalAt, order.archivedAt ? new Date(order.archivedAt) : null,
           Number(order.totalAmount || 0),
-          Number(order.totalItems || (order.items ? order.items.length : 0)), JSON.stringify(orderHeader)
+          Number(order.totalItems || (order.items ? order.items.length : 0)),
+          Number(order.version) || 1, JSON.stringify(orderHeader)
         ]);
         if (Array.isArray(order.items)) {
           order.items.forEach((item: any, itemIndex: number) => {
@@ -1400,11 +1401,32 @@ async function syncRelationalTables(
       const orderConnection = await currentPool.getConnection();
       try {
         await orderConnection.beginTransaction();
-        await executeBulkUpsert(orderConnection, 'orders',
-          ['id', 'customer_id', 'sales_rep_id', 'reference_mobile', 'shop_name', 'mobile', 'status', 'order_status', 'terminal_at', 'archived_at', 'total_amount', 'total_items', 'data_json'],
-          orderRows, ['customer_id', 'sales_rep_id', 'reference_mobile', 'shop_name', 'mobile', 'status', 'order_status', 'terminal_at', 'archived_at', 'total_amount', 'total_items', 'data_json']);
-
         const changedOrderIds = changedOrders.map((order: any) => String(order?.id || '')).filter(Boolean);
+        const currentVersionById = new Map<string, number>();
+        for (let offset = 0; offset < changedOrderIds.length; offset += 200) {
+          const batch = changedOrderIds.slice(offset, offset + 200);
+          const [versionRows]: any = await orderConnection.execute(
+            `SELECT id, version FROM orders WHERE id IN (${batch.map(() => '?').join(', ')}) FOR UPDATE`,
+            batch
+          );
+          for (const row of Array.isArray(versionRows) ? versionRows : []) {
+            currentVersionById.set(String(row.id), Number(row.version) || 1);
+          }
+        }
+        for (const order of changedOrders) {
+          if (!order?.id) continue;
+          const id = String(order.id);
+          const currentVersion = currentVersionById.get(id);
+          const nextVersion = Number(order.version) || 1;
+          if (currentVersion === undefined) {
+            if (nextVersion !== 1) throw new Error(`New order ${id} must start at version 1.`);
+          } else if (nextVersion !== currentVersion + 1) {
+            throw new Error(`Order ${id} version conflict: expected ${currentVersion + 1}, received ${nextVersion}.`);
+          }
+        }
+        await executeBulkUpsert(orderConnection, 'orders',
+          ['id', 'customer_id', 'sales_rep_id', 'reference_mobile', 'shop_name', 'mobile', 'status', 'order_status', 'terminal_at', 'archived_at', 'total_amount', 'total_items', 'version', 'data_json'],
+          orderRows, ['customer_id', 'sales_rep_id', 'reference_mobile', 'shop_name', 'mobile', 'status', 'order_status', 'terminal_at', 'archived_at', 'total_amount', 'total_items', 'version', 'data_json']);
         const existingItemIdsByOrder = new Map<string, Set<string>>();
         for (let offset = 0; offset < changedOrderIds.length; offset += 200) {
           const batch = changedOrderIds.slice(offset, offset + 200);
@@ -1989,7 +2011,8 @@ export function saveToMySQL(
   key: string,
   value: any,
   serializedSnapshot?: string,
-  ordersSnapshot?: any[]
+  ordersSnapshot?: any[],
+  relationalOnly = false
 ): Promise<boolean> {
   let stableValue: any;
   let stableOrders: any[] | undefined;
@@ -2004,7 +2027,7 @@ export function saveToMySQL(
   const queuedAt = Date.now();
   return enqueueMySQLWrite(async () => {
     const queueWaitMs = Date.now() - queuedAt;
-    const saved = await saveToMySQLNow(key, stableValue, false, stableOrders);
+    const saved = await saveToMySQLNow(key, stableValue, false, stableOrders, relationalOnly);
     if (queueWaitMs >= 1000) {
       console.warn('[Hostinger MySQL Perf] Snapshot write queue wait', JSON.stringify({ key, queueWaitMs }));
     }
@@ -2969,7 +2992,7 @@ function scheduleRelationalSnapshotSync(snapshot: any, pool: mysql.Pool): void {
   setTimeout(run, 0);
 }
 
-async function saveToMySQLNow(key: string, value: any, isRetry = false, ordersSnapshot?: any[]): Promise<boolean> {
+async function saveToMySQLNow(key: string, value: any, isRetry = false, ordersSnapshot?: any[], relationalOnly = false): Promise<boolean> {
   const currentPool = await initMySQLPool(isRetry);
   if (!currentPool) return false;
   const persistenceStartedAt = Date.now();
@@ -3115,10 +3138,18 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false, ordersSn
       }
     }
 
-    let cutoverSnapshot = false;
     const isSnapshotKey = key === 'hoc_app_db' || key === 'database';
     const snapshotCutover = isSnapshotDomainCutoverEnabled();
     const ordersCutover = isOrdersSqlCutoverEnabled() && Array.isArray(ordersSnapshot);
+    if (relationalOnly) {
+      if (!isSnapshotKey || !ordersCutover || !payloadToStore || typeof payloadToStore !== 'object') {
+        throw new Error('Orders relational-only persistence is not enabled or has no order snapshot.');
+      }
+      const synced = await runRelationalSync(payloadToStore, currentPool, false);
+      if (!synced) throw new Error('Relational transaction failed; no hoc_app_db snapshot was written.');
+      return true;
+    }
+    let cutoverSnapshot = false;
     if (isSnapshotKey && ordersCutover && !snapshotCutover && Array.isArray(ordersSnapshot)) {
       const orderSyncSnapshot = { orders: ordersSnapshot };
       if (!(await runRelationalSync(orderSyncSnapshot, currentPool, false, 'orders'))) {
@@ -3189,7 +3220,7 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false, ordersSn
       resetMySQLPool();
       if (!isRetry) {
         console.log(`[Hostinger MySQL] Pool closed or connection lost. Retrying save to "${key}" with fresh connection pool...`);
-        return saveToMySQLNow(key, value, true);
+        return saveToMySQLNow(key, value, true, ordersSnapshot, relationalOnly);
       }
     }
     return false;
