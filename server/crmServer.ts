@@ -1972,7 +1972,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     const orderId = order.masterOrderId || order.id;
     const orderIdMatches = (record: any) => String(record.orderId || '') === String(order.id) ||
       String(record.masterOrderId || '') === String(orderId);
-    const latestPostedJournal = (db.stockJvRecords || []).find((record: any) =>
+    const latestPostedJournal: any = (db.stockJvRecords || []).find((record: any) =>
       orderIdMatches(record) &&
       record.recordType !== 'FINISHED_STOCK_CHANGE' && record.recordType !== 'PCB_MOUNTING_USAGE' &&
       record.postedBy !== 'Store Keeper Pending' &&
@@ -1987,7 +1987,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       const invoiceNumber = String(order.invoiceNumber || '').trim();
       const invoiceAmount = order.invoiceAmount ?? order.finalInvoiceAmount ?? order.billedAmount ?? order.totalAmount;
       if (!Array.isArray(order.billingHistory)) order.billingHistory = [];
-      const priorInvoice = order.billingHistory.find((entry: any) =>
+      const priorInvoice: any = order.billingHistory.find((entry: any) =>
         String(entry.invoiceNumber || '').trim() === invoiceNumber &&
         Number(entry.invoiceAmount || 0) === Number(invoiceAmount || 0)
       );
