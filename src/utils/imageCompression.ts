@@ -224,8 +224,8 @@ export async function compressImageForUpload(
   const source: HTMLImageElement | HTMLCanvasElement = isCanvasSource(input)
     ? input
     : await loadImage(input);
-  const sourceWidth = isCanvasSource(source) ? source.width : source.naturalWidth || source.width;
-  const sourceHeight = isCanvasSource(source) ? source.height : source.naturalHeight || source.height;
+  const sourceWidth = isCanvasSource(input) ? input.width : (source as HTMLImageElement).naturalWidth || source.width;
+  const sourceHeight = isCanvasSource(input) ? input.height : (source as HTMLImageElement).naturalHeight || source.height;
   if (!sourceWidth || !sourceHeight) throw new Error('The selected image has no readable pixels.');
 
   const crop = getSourceRect(sourceWidth, sourceHeight, preset);
