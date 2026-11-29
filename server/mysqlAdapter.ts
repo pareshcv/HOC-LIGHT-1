@@ -2139,7 +2139,15 @@ function runRelationalSync(snapshot: any, pool: mysql.Pool, forceFull = false, o
         lastRelationalSnapshotSignatures ??= buildRelationalSnapshotSignatures({});
         lastRelationalSnapshotSignatures.set(onlyCollection, nextSignatures.get(onlyCollection) || new Map());
         if (includeOrderSideEffects) {
-          lastRelationalSnapshotSignatures.set('auditLogs', nextSignatures.get('auditLogs') || new Map());
+          const orderAuditSignatures = new Map(lastRelationalSnapshotSignatures.get('auditLogs') || []);
+          for (const record of (Array.isArray(snapshot?.auditLogs) ? snapshot.auditLogs : [])) {
+            const isOrderAudit = /order/i.test([record?.action, record?.details, record?.description, record?.masterOrderId, record?.orderId]
+              .map(value => String(value || '')).join(' '));
+            if (record?.id && isOrderAudit) {
+              orderAuditSignatures.set(String(record.id).trim(), relationalRecordFingerprint(record));
+            }
+          }
+          lastRelationalSnapshotSignatures.set('auditLogs', orderAuditSignatures);
         }
       } else {
         lastRelationalSnapshotSignatures = nextSignatures;
