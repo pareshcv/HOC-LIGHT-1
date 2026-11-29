@@ -4,6 +4,7 @@ import html2canvas from 'html2canvas';
 import { calculatePi, calculatePiForDocument, type PiLineInput, type PiPaymentMode } from '../../utils/proformaInvoiceCalculator';
 import { parseSignedMoneyDraft, sanitizeSignedMoneyDraft } from '../../utils/signedMoneyInput';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../../utils/orderItemTax';
+import { compressImageDataUrlForUpload } from '../../utils/imageCompression';
 
 type BankDetails = {
   accountHolder: string;
@@ -150,7 +151,10 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
       if (Math.ceil(image.slice(image.indexOf(',') + 1).length * 0.75) > 15 * 1024 * 1024) {
         throw new Error('PI image is larger than the 15 MB upload limit. Reduce the invoice content and try again.');
       }
-      const filename = `PI-${referenceId.replace(/[^a-zA-Z0-9-]/g, '-')}.png`;
+      const preparedImage = await compressImageDataUrlForUpload(image, { preset: 'document', maxDimension: 2560 });
+      image = preparedImage.dataUrl;
+      const extension = preparedImage.mimeType === 'image/webp' ? '.webp' : preparedImage.mimeType === 'image/jpeg' ? '.jpg' : '.png';
+      const filename = `PI-${referenceId.replace(/[^a-zA-Z0-9-]/g, '-')}${extension}`;
       const token = ['hoc_admin_token', 'hoc_member_token', 'hoc_rep_token', 'hoc_customer_token']
         .map(key => { try { return localStorage.getItem(key); } catch { return null; } })
         .find(Boolean);
@@ -168,7 +172,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
         setError(uploadData?.error || `PI image upload failed (HTTP ${uploadResponse.status}). Please retry.`);
         return;
       }
-      const photo = new File([await (await fetch(image)).blob()], filename, { type: 'image/png' });
+      const photo = new File([preparedImage.blob], filename, { type: preparedImage.mimeType });
       onGenerated(uploadData.url, filename, {
         paymentMode, bankPercent: paymentMode === 'bank' ? 100 : paymentMode === 'cash' ? 0 : bankPercent,
         bankAmount: totals.bankPayableTotal, cashAmount: totals.cashPayableTotal,
