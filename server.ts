@@ -33,6 +33,7 @@ import {
   isMySQLConfigured, 
   getMySQLConfig,
   isOrdersSqlCutoverEnabled,
+  isCrmSqlCutoverEnabled,
   resetMySQLPool,
   saveToMySQL, 
   loadFromMySQL, 
@@ -51,6 +52,7 @@ import {
   is72HourRetentionPurgeEnabled,
   run72HourRetentionCleanupSweep
 } from './server/mysqlAdapter';
+import { handleApiEnquirySqlRoute } from './server/crmEnquiryHandlers';
 import { registerPageDesignRoutes } from './server/pageDesignRoutes';
 import {
   loadPersistentMySQLConfig,
@@ -130,6 +132,13 @@ function broadcastDatabaseRevision(revision: number, lastModified: string, domai
   for (const subscriber of databaseRevisionSubscribers.keys()) {
     try { subscriber.write(frame); } catch { databaseRevisionSubscribers.delete(subscriber); }
   }
+}
+
+function notifyCrmEnquirySqlCommit(database: any, domains: string[]): void {
+  if (isOrdersSqlCutoverEnabled()) refreshOrdersSqlCutoverCache(database);
+  dbRevision++;
+  dbLastModified = new Date().toISOString();
+  broadcastDatabaseRevision(dbRevision, dbLastModified, domains);
 }
 
 onSessionRevoked((tokenHash) => {
@@ -3069,12 +3078,14 @@ app.delete('/api/brochure', async (req: Request, res: Response) => {
 });
 
 // Enquiries (Secured: Private customer & enquiry data accessible only to authenticated Admin)
-app.get('/api/enquiries', requireAdminAuth, (req: Request, res: Response) => {
+app.get('/api/enquiries', requireAdminAuth, async (req: Request, res: Response) => {
+  if (isCrmSqlCutoverEnabled()) return handleApiEnquirySqlRoute(req, res, { getDatabase, onCommit: notifyCrmEnquirySqlCommit });
   const db = getDatabase();
   res.json(db.enquiries || []);
 });
 
-app.post('/api/enquiries', (req: Request, res: Response) => {
+app.post('/api/enquiries', async (req: Request, res: Response) => {
+  if (isCrmSqlCutoverEnabled()) return handleApiEnquirySqlRoute(req, res, { getDatabase, onCommit: notifyCrmEnquirySqlCommit });
   const db = getDatabase();
   const now = new Date();
   const newEnquiry: EnquiryRecord = {
@@ -3127,7 +3138,8 @@ app.post('/api/enquiries', (req: Request, res: Response) => {
   res.status(201).json(newEnquiry);
 });
 
-app.delete('/api/enquiries/:id', requireAdminAuth, (req: Request, res: Response) => {
+app.delete('/api/enquiries/:id', requireAdminAuth, async (req: Request, res: Response) => {
+  if (isCrmSqlCutoverEnabled()) return handleApiEnquirySqlRoute(req, res, { getDatabase, onCommit: notifyCrmEnquirySqlCommit });
   const db = getDatabase();
   const targetId = String(req.params.id).trim();
   const target = (db.enquiries || []).find(e => String(e.id).trim() === targetId);

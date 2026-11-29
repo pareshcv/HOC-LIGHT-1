@@ -77,6 +77,9 @@ export interface CrmListOptions {
   cursor?: string | null;
   status?: string;
   customerId?: string;
+  salesRepId?: string;
+  month?: string;
+  query?: string;
   slim?: boolean;
 }
 
@@ -85,6 +88,7 @@ export interface CrmPage<T = any> {
   totalMatches: number;
   hasMore: boolean;
   nextCursor: string | null;
+  statusCounts?: Record<string, number>;
 }
 
 export interface CrmWriteOptions {
@@ -92,6 +96,9 @@ export interface CrmWriteOptions {
   record: any;
   requestKey: string;
   expectedVersion?: number;
+  idempotencyPayload?: any;
+  incrementProductEnquiryCountId?: string;
+  clearEnquiryTombstone?: boolean;
   auditLogs?: any[];
   notifications?: any[];
   deletedBy?: string;
@@ -260,7 +267,7 @@ function buildActivityScope(actor: any, db: any, collection?: CrmSqlCollection):
   return { sql: '(' + clauses.join(' OR ') + ')', params };
 }
 
-export function buildCrmListQuery(options: CrmListOptions): { sql: string; countSql: string; params: any[]; countParams: any[]; limit: number } {
+export function buildCrmListQuery(options: CrmListOptions): { sql: string; countSql: string; statusCountsSql: string | null; params: any[]; countParams: any[]; limit: number } {
   if (!CRM_SQL_COLLECTIONS.includes(options.collection)) throw new TypeError('Unsupported CRM collection.');
   const collection = options.collection;
   const table = TABLES[collection];
@@ -286,8 +293,46 @@ export function buildCrmListQuery(options: CrmListOptions): { sql: string; count
     params.push(String(options.customerId));
   }
 
+  if (options.salesRepId && collection === 'enquiries') {
+    const repId = String(options.salesRepId);
+    const rep = (options.scopeDatabase?.salesReps || []).find((item: any) => String(item?.id || '') === repId);
+    const mobile = String(rep?.mobile || '').replace(/\D/g, '');
+    const clauses = ["JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.salesRepId')) = ?"];
+    const repParams: any[] = [repId];
+    if (mobile) {
+      clauses.push("REGEXP_REPLACE(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.referenceId')), '[^0-9]', '') = ?");
+      repParams.push(mobile);
+    }
+    filters.push('(' + clauses.join(' OR ') + ')');
+    params.push(...repParams);
+  }
+
+  if (options.month && collection === 'enquiries' && /^\d{4}-\d{2}$/.test(options.month)) {
+    const start = options.month + '-01 00:00:00';
+    const year = Number(options.month.slice(0, 4));
+    const month = Number(options.month.slice(5, 7));
+    const next = month === 12 ? `${year + 1}-01-01 00:00:00` : `${year}-${String(month + 1).padStart(2, '0')}-01 00:00:00`;
+    filters.push('created_at >= ? AND created_at < ?');
+    params.push(start, next);
+  }
+
+  if (options.query && collection === 'enquiries') {
+    const query = String(options.query).trim();
+    if (query) {
+      const like = '%' + query.toLowerCase() + '%';
+      const digits = query.replace(/\D/g, '');
+      filters.push("(LOWER(CONCAT_WS(' ', id, customer_name, mobile, email, shop_name, status, JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.message')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.productName')), JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.modelNumber')))) LIKE ? OR EXISTS (SELECT 1 FROM enquiry_entries qe WHERE qe.enquiry_id = enquiries.id AND LOWER(CAST(qe.data_json AS CHAR)) LIKE ?)" +
+        (digits ? " OR REGEXP_REPLACE(mobile, '[^0-9]', '') LIKE ?" : '') + ')');
+      params.push(like, like);
+      if (digits) params.push('%' + digits + '%');
+    }
+  }
+
   const baseWhere = filters.join(' AND ');
   const countSql = 'SELECT COUNT(*) AS totalMatches FROM ' + table + ' WHERE ' + baseWhere;
+  const statusCountsSql = collection === 'enquiries'
+    ? "SELECT LOWER(COALESCE(status, 'pending')) AS status, COUNT(*) AS count FROM enquiries WHERE " + baseWhere + ' GROUP BY LOWER(COALESCE(status, \'pending\'))'
+    : null;
   const pageFilters = [...filters];
   const pageParams = [...params];
   if (options.cursor) {
@@ -313,7 +358,7 @@ export function buildCrmListQuery(options: CrmListOptions): { sql: string; count
     ' WHERE ' + pageFilters.join(' AND ') +
     ' ORDER BY created_at DESC, id DESC LIMIT ?';
   pageParams.push(limit + 1);
-  return { sql, countSql, params: pageParams, countParams: params, limit };
+  return { sql, countSql, statusCountsSql, params: pageParams, countParams: params, limit };
 }
 
 function mediaReferences(record: any): Array<{ path: string; value: string }> {
@@ -599,8 +644,34 @@ export function createCrmSqlRepository(dependencies: CrmSqlRepositoryDependencie
     return transaction(async connection => {
       const [countRows]: any = await connection.execute(query.countSql, query.countParams);
       const totalMatches = Number(countRows?.[0]?.totalMatches || 0);
+      const statusCounts: Record<string, number> = {};
+      if (query.statusCountsSql) {
+        const [statusRows]: any = await connection.execute(query.statusCountsSql, query.countParams);
+        for (const row of Array.isArray(statusRows) ? statusRows : []) statusCounts[String(row.status || 'pending')] = Number(row.count || 0);
+      }
       const [rows]: any = await connection.execute(query.sql, query.params);
       const records = Array.isArray(rows) ? rows.map((row: any) => recordFromRow(options.collection, row)).filter(Boolean) : [];
+      if (options.collection === 'enquiries' && options.slim === false && records.length) {
+        const ids = records.map((record: any) => String(record.id));
+        const [entryRows]: any = await connection.execute(
+          'SELECT enquiry_id, entry_type, entry_position, data_json FROM enquiry_entries WHERE enquiry_id IN (' + placeholders(ids) + ') ORDER BY enquiry_id, entry_type, entry_position',
+          ids
+        );
+        const grouped = new Map<string, { inquiryItems: any[]; convertedOrderItems: any[] }>();
+        for (const row of Array.isArray(entryRows) ? entryRows : []) {
+          const id = String(row.enquiry_id);
+          const group = grouped.get(id) || { inquiryItems: [], convertedOrderItems: [] };
+          const key = String(row.entry_type) === 'CONVERTED_ORDER' ? 'convertedOrderItems' : 'inquiryItems';
+          group[key][Number(row.entry_position)] = parseJson(row.data_json);
+          grouped.set(id, group);
+        }
+        for (const record of records as any[]) {
+          const entries = grouped.get(String(record.id));
+          if (!entries) continue;
+          record.inquiryItems = entries.inquiryItems.filter(value => value !== undefined);
+          record.convertedOrderItems = entries.convertedOrderItems.filter(value => value !== undefined);
+        }
+      }
       const allowed = records.filter((record: any) => isRecordAllowed(options.collection, options.actor, options.scopeDatabase, record));
       const pageRecords = (options.slim === false ? allowed : allowed.map(slimRecord));
       const hasMore = pageRecords.length > query.limit;
@@ -609,7 +680,7 @@ export function createCrmSqlRepository(dependencies: CrmSqlRepositoryDependencie
       const nextCursor = hasMore && lastRow
         ? encodeCrmCursor(normalizeDate(lastRow.created_at), String(lastRow.id))
         : null;
-      return { records: page, totalMatches, hasMore, nextCursor };
+      return { records: page, totalMatches, hasMore, nextCursor, statusCounts };
     });
   };
 
@@ -660,7 +731,7 @@ export function createCrmSqlRepository(dependencies: CrmSqlRepositoryDependencie
       throw new TypeError('Unsupported CRM mutation collection.');
     }
     const operationScope = 'crm_' + options.collection + '_write';
-    const requestHash = createStableHash({
+    const requestHash = createStableHash(options.idempotencyPayload ?? {
       operation: 'upsert',
       collection: options.collection,
       record: options.record,
@@ -698,6 +769,15 @@ export function createCrmSqlRepository(dependencies: CrmSqlRepositoryDependencie
         updatedAt: new Date().toISOString()
       };
       await writeRecord(connection, options.collection, record);
+      if (options.collection === 'enquiries' && options.clearEnquiryTombstone) {
+        await connection.execute("DELETE FROM deleted_records WHERE id = ? AND entity_type = 'enquiry'", [id]);
+      }
+      if (options.collection === 'enquiries' && options.incrementProductEnquiryCountId) {
+        await connection.execute(
+          "UPDATE products SET data_json = JSON_SET(CASE WHEN JSON_VALID(data_json) THEN data_json ELSE JSON_OBJECT() END, '$.enquiriesCount', COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(CASE WHEN JSON_VALID(data_json) THEN data_json ELSE JSON_OBJECT() END, '$.enquiriesCount')) AS UNSIGNED), 0) + 1) WHERE id = ?",
+          [String(options.incrementProductEnquiryCountId)]
+        );
+      }
       await insertRelatedRows(connection, 'auditLogs', options.auditLogs || []);
       await insertRelatedRows(connection, 'notifications', options.notifications || []);
       const response: CrmWriteResult = {
@@ -721,7 +801,7 @@ export function createCrmSqlRepository(dependencies: CrmSqlRepositoryDependencie
     }
     const entityType = getEntityType(options.collection);
     const operationScope = 'crm_' + options.collection + '_delete';
-    const requestHash = createStableHash({ operation: 'delete', collection: options.collection, id, expectedVersion: options.expectedVersion });
+    const requestHash = createStableHash(options.idempotencyPayload ?? { operation: 'delete', collection: options.collection, id, expectedVersion: options.expectedVersion });
     return transaction(async connection => {
       const claimResult = await claim(requestKey, operationScope, requestHash, { connection });
       idempotencyClaimError(claimResult);

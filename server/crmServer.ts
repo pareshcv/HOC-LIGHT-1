@@ -21,6 +21,7 @@ import { getInquiryPiHistory } from '../src/utils/inquiryPiHistory';
 import { formatUniversalItemLine, editedOrderItemLine } from '../src/utils/universalOrderItemUtils';
 import { createCrmReportPdf } from './crmReportPdf';
 import { canAccessSalesRecord, salesScopeIds, publicCustomer, sessionDisplayName } from './crmScope';
+import { createCrmEnquiryDraftMiddleware, getCrmEnquiryDraftDatabase, interceptCrmEnquirySnapshotSave } from './crmEnquiryHandlers';
 import { indianDateKey, isValidFollowupDate } from '../src/utils/followupUtils';
 import { getApprovedPi, getApprovedPiPaymentBreakdown, approvedPiReference } from '../src/utils/accountingProvenance';
 import { Router, Request, Response } from 'express';
@@ -93,6 +94,7 @@ import {
   isOrderListBackfillReady,
   claimOrderWriteIdempotency,
   completeOrderWriteIdempotency,
+  isCrmSqlCutoverEnabled,
   evaluateConversionGateState,
   withCrmTransaction,
   persistOrdersWithinTransaction,
@@ -1384,13 +1386,14 @@ export async function authenticateToken(req: Request, res: Response, next: () =>
   const isCustomerVerificationRoute = req.method === 'POST' && req.path === '/auth/customer/verify-account';
   const isLogoutRoute = req.method === 'POST' && req.path.endsWith('/logout');
   const isEnquiryConversionRoute = req.method === 'POST' && /^\/crm\/enquiries\/[^/]+\/convert-to-order\/?$/.test(String(req.path || ''));
+  const isCrmEnquiryRoute = isCrmSqlCutoverEnabled() && /^\/crm\/(?:enquiries|inquiries|inquiry-pis)(?:\/|$)/.test(String(req.path || '')) && !isEnquiryConversionRoute;
   const requiresLockCheck = credentialLoginRoute || isCustomerVerificationRoute || req.path === '/auth/validate-session' || Boolean(token);
   const getDb = isEnquiryConversionRoute
     ? (globalGetDatabaseReadOnly || globalGetDatabase)
     : globalGetDatabase;
   const currentDb = requiresLockCheck && getDb ? getDb() : null;
-  if (currentDb && !isEnquiryConversionRoute && migrateLegacyPcbJobWorkMembers(currentDb) && globalSaveDatabase) await globalSaveDatabase(currentDb);
-  if (currentDb && !isEnquiryConversionRoute && clearExpiredGlobalAccessLock(currentDb) && globalSaveDatabase) {
+  if (currentDb && !isEnquiryConversionRoute && migrateLegacyPcbJobWorkMembers(currentDb) && globalSaveDatabase && !isCrmEnquiryRoute) await globalSaveDatabase(currentDb);
+  if (currentDb && !isEnquiryConversionRoute && clearExpiredGlobalAccessLock(currentDb) && globalSaveDatabase && !isCrmEnquiryRoute) {
     await globalSaveDatabase(currentDb);
   }
   const loginLocked = isGlobalAccessLockActive(currentDb);
@@ -1515,6 +1518,12 @@ export function createCrmRouter(
   ) => void,
   getDatabaseReadOnly?: () => ExtendedDatabase
 ): Router {
+  const sourceGetDatabase = getDatabase;
+  const sourceSaveDatabase = saveDatabase;
+  getDatabase = () => getCrmEnquiryDraftDatabase() || sourceGetDatabase();
+  saveDatabase = (database: ExtendedDatabase) => interceptCrmEnquirySnapshotSave(database)
+    ? Promise.resolve(true)
+    : sourceSaveDatabase(database);
   globalGetDatabase = getDatabase;
   globalGetDatabaseReadOnly = getDatabaseReadOnly || getDatabase;
   globalSaveDatabase = saveDatabase;
@@ -1597,9 +1606,22 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
   const wrapRoute = (handler: any) => (req: Request, res: Response, next: any) => {
     try { Promise.resolve(handler(req, res, next)).catch(next); } catch (error) { next(error); }
   };
+  const enquirySqlCutover = createCrmEnquiryDraftMiddleware({ getDatabase: sourceGetDatabase, onCommit: onSqlCommit });
   for (const method of ['get', 'post', 'put', 'patch', 'delete'] as const) {
     const original = (router[method] as any).bind(router);
-    (router as any)[method] = (route: string, ...handlers: any[]) => original(route, ...handlers.map(wrapRoute));
+    (router as any)[method] = (route: string, ...handlers: any[]) => {
+      const wrappedHandlers = handlers.map(wrapRoute);
+      const isEnquiryRoute = /^\/crm\/(?:enquiries(?:\/|$)|inquiries\/[^/]+\/pi(?:\/|$)|inquiry-pis(?:\/|$))/.test(String(route || ''));
+      if (!isEnquiryRoute) return original(route, ...wrappedHandlers);
+      return original(route, (req: Request, res: Response, next: any) => {
+        const runHandlers = (index = 0): void => {
+          if (index >= wrappedHandlers.length) { next(); return; }
+          wrappedHandlers[index](req, res, () => runHandlers(index + 1));
+        };
+        if (!isCrmSqlCutoverEnabled()) return runHandlers();
+        return enquirySqlCutover(req, res, () => runHandlers());
+      });
+    };
   }
   router.use(authenticateToken);
   router.use((req: Request, res: Response, next: () => void) => {
@@ -13629,6 +13651,10 @@ identifier, password } = req.body;
     res.setHeader('Content-Disposition', `attachment; filename="inquiries_export_${Date.now()}.csv"`);
     return res.send(csvContent);
   });
+
+  // The SQL cutover middleware serves this detail route when enabled. Keep the
+  // legacy router's not-found behavior when the cutover is disabled.
+  router.get('/crm/enquiries/:id', (_req: Request, _res: Response, next: any) => next());
 
   // ==========================================
   // 10. CRM ANALYTICS & DASHBOARD METRICS
