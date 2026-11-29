@@ -3158,7 +3158,16 @@ app.get('/robots.txt', (req: Request, res: Response) => {
 });
 
 // CRM, Customer Auth, Sales Reps, Orders & Dynamic Routing
-app.use('/api', createCrmRouter(() => getDatabase() as any, (db) => saveDatabase(db as any)));
+app.use('/api', createCrmRouter(
+  () => getDatabase() as any,
+  (db) => saveDatabase(db as any),
+  (db, domains) => {
+    refreshOrdersSqlCutoverCache(db);
+    dbRevision++;
+    dbLastModified = new Date().toISOString();
+    broadcastDatabaseRevision(dbRevision, dbLastModified, domains);
+  }
+));
 
 // JSON 404 handler for undefined /api routes so they never fall through to Vite SPA HTML
 app.all('/api/*', (req: Request, res: Response) => {
