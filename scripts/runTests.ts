@@ -2036,7 +2036,8 @@ tests.push({
         collection: 'crmCalls',
         record: { id: 'call-1', userId: 'rep-1', notes: 'updated' },
         requestKey: 'attempt-conflict',
-        expectedVersion: 1
+        expectedVersion: 1,
+        actor: { role: 'MAIN_ADMIN', userId: 'admin-1' }
       }),
       (error: any) => error instanceof CrmRecordConflictError &&
         error.statusCode === 409 && Number(error.currentRecord?.version) === 2
@@ -2046,7 +2047,8 @@ tests.push({
       collection: 'crmCalls',
       record: { id: 'call-1', userId: 'rep-1', notes: 'updated' },
       requestKey: 'attempt-success',
-      expectedVersion: 2
+      expectedVersion: 2,
+      actor: { role: 'MAIN_ADMIN', userId: 'admin-1' }
     });
     assert.equal(result.record.version, 3);
     const write = writes.find(item => /^INSERT INTO crm_calls/.test(item.sql));
