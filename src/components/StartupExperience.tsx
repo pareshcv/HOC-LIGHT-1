@@ -513,7 +513,7 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
     setUploadingSceneId(sceneId);
     setMessage('');
     try {
-      const isPhotoImage = ['image/jpeg', 'image/png', 'image/bmp'].includes(mediaMimeType);
+      const isPhotoImage = ['image/jpeg', 'image/png', 'image/webp', 'image/bmp'].includes(mediaMimeType);
       setMessage(isPhotoImage ? 'Optimizing photo...' : 'Preparing media...');
       const dataUrl = isPhotoImage
         ? (await compressImageForUpload(file, { preset: 'document' })).dataUrl
