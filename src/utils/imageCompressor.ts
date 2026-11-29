@@ -27,19 +27,14 @@ export const compressImageFile = async (
   if (!file.type.startsWith('image/')) {
     throw new Error('Only image files (JPEG, PNG, WebP) are supported.');
   }
-  try {
-    const result = await compressImageForUpload(file, {
-      preset: 'document',
-      maxDimension: maxWidth,
-      maxWidth,
-      maxHeight: maxWidth,
-      maxQuality: quality
-    });
-    return result.dataUrl;
-  } catch {
-    // Keep the old graceful fallback for image formats the browser cannot decode.
-    return readAsDataUrl(file);
-  }
+  const result = await compressImageForUpload(file, {
+    preset: 'document',
+    maxDimension: maxWidth,
+    maxWidth,
+    maxHeight: maxWidth,
+    maxQuality: quality
+  });
+  return result.dataUrl;
 };
 
 export const compressMultipleImageFiles = async (
@@ -50,19 +45,14 @@ export const compressMultipleImageFiles = async (
   const quality = options.quality || 0.75;
   const results: string[] = [];
   for (const file of files) {
-    try {
-      const result = await compressImageForUpload(file, {
-        preset: 'document',
-        maxDimension,
-        maxWidth: options.maxWidth || maxDimension,
-        maxHeight: options.maxHeight || maxDimension,
-        maxQuality: quality
-      });
-      results.push(result.dataUrl);
-    } catch (error) {
-      console.warn('Failed to compress file:', file.name, error);
-      results.push(await readAsDataUrl(file));
-    }
+    const result = await compressImageForUpload(file, {
+      preset: 'document',
+      maxDimension,
+      maxWidth: options.maxWidth || maxDimension,
+      maxHeight: options.maxHeight || maxDimension,
+      maxQuality: quality
+    });
+    results.push(result.dataUrl);
   }
   return results;
 };
