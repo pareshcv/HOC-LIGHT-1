@@ -1419,6 +1419,27 @@ function getDatabase(): DatabaseSchema {
   return initialized as any;
 }
 
+function getDatabaseReadOnlyForConversion(): DatabaseSchema {
+  try {
+    if (fs.existsSync(DB_FILE)) {
+      const snapshot = JSON.parse(fs.readFileSync(DB_FILE, 'utf-8')) as DatabaseSchema;
+      if (isOrdersSqlCutoverEnabled() && ordersSqlCutoverCache) {
+        for (const key of ORDERS_SQL_OVERLAY_KEYS) {
+          if (ordersSqlCutoverCache[key] !== undefined) {
+            (snapshot as any)[key] = JSON.parse(JSON.stringify(ordersSqlCutoverCache[key]));
+          }
+        }
+      }
+      return snapshot;
+    }
+  } catch (error) {
+    console.warn('[CRM Conversion] Read-only preflight snapshot was unavailable:', error);
+  }
+  return {
+    products: [], categories: [], settings: {}, enquiries: [], members: [], salesReps: [], customers: [], orders: []
+  } as any;
+}
+
 // Real-Time Database Revision Counter & Timestamp
 let dbRevision = 1;
 let dbLastModified = new Date().toISOString();
@@ -3158,7 +3179,34 @@ app.get('/robots.txt', (req: Request, res: Response) => {
 });
 
 // CRM, Customer Auth, Sales Reps, Orders & Dynamic Routing
-app.use('/api', createCrmRouter(() => getDatabase() as any, (db) => saveDatabase(db as any)));
+app.use('/api', createCrmRouter(
+  () => getDatabase() as any,
+  (db) => saveDatabase(db as any),
+  (db, domains, changes) => {
+    if (isOrdersSqlCutoverEnabled() && changes) {
+      const next: Record<string, any> = { ...(ordersSqlCutoverCache || {}) };
+      for (const [key, rows] of [
+        ['orders', [changes.order]],
+        ['enquiries', [changes.enquiry]],
+        ['auditLogs', changes.auditLogs],
+        ['notifications', changes.notifications]
+      ] as const) {
+        const incoming = (rows || []).filter((row: any) => row?.id);
+        if (!incoming.length) continue;
+        const existing = Array.isArray(next[key]) ? next[key] : (Array.isArray((db as any)[key]) ? (db as any)[key] : []);
+        const incomingIds = new Set(incoming.map((row: any) => String(row.id)));
+        next[key] = [...incoming, ...existing.filter((row: any) => !incomingIds.has(String(row?.id || '')))];
+      }
+      ordersSqlCutoverCache = next;
+    } else if (isOrdersSqlCutoverEnabled()) {
+      refreshOrdersSqlCutoverCache(db);
+    }
+    dbRevision++;
+    dbLastModified = new Date().toISOString();
+    broadcastDatabaseRevision(dbRevision, dbLastModified, domains);
+  },
+  () => getDatabaseReadOnlyForConversion() as any
+));
 
 // JSON 404 handler for undefined /api routes so they never fall through to Vite SPA HTML
 app.all('/api/*', (req: Request, res: Response) => {

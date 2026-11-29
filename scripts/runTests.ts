@@ -13,7 +13,7 @@ import { getLoginEnterAction } from '../src/utils/loginKeyboardUtils';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
 import { cloneSnapshotForPersistence, mergeRelationalRecords, mergeRelationalSettings } from '../server/persistenceUtils';
-import { buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs } from '../server/mysqlAdapter';
+import { buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs, evaluateConversionGateState } from '../server/mysqlAdapter';
 import { normalizeOrderSuggestionType, normalizeOrderSuggestionValue, searchSuggestionCandidates } from '../server/orderItemSuggestionUtils';
 import { formatUniversalItemLine, getAlternatingOrderCardClass, getSupplyTypeBadgeKey, isOrderCancelled, resolveOrderItemSuggestionInput } from '../src/utils/universalOrderItemUtils';
 import { getOrderStatusDistribution, getOrderStatusPresentation } from '../src/utils/crmOrderStatusUtils';
@@ -1921,6 +1921,76 @@ tests.push({
       () => buildOrderItemSyncPlan('order-1', [{ id: 'line-from-other-order' }], new Set(), new Map([['line-from-other-order', 'order-2']])),
       /belongs to a different order/
     );
+  }
+});
+
+tests.push({
+  name: 'enquiry conversion gates fail closed for either mixed cutover state',
+  run: async () => {
+    const previousCrmGate = process.env.HOC_SQL_CUTOVER_CRM;
+    const previousOrdersGate = process.env.HOC_SQL_CUTOVER_ORDERS;
+    const setGate = (key: string, value: string | undefined) => {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    };
+    const db: any = {
+      customers: [], salesReps: [], members: [],
+      enquiries: [{ id: 'inq-gate-guard', salesRepId: 'rep-gate-guard', status: 'new' }],
+      orders: [], auditLogs: [], notifications: [], settings: {}
+    };
+    const original = JSON.stringify(db);
+    let saveCalls = 0;
+    let mutableDatabaseReads = 0;
+    const getMutableDatabase = () => {
+      mutableDatabaseReads++;
+      return db;
+    };
+    const getReadOnlyDatabase = () => db;
+    const app = express();
+    app.use(express.json());
+    app.use('/api', createCrmRouter(getMutableDatabase, () => { saveCalls++; }, undefined, getReadOnlyDatabase));
+    const server = app.listen(0, '127.0.0.1');
+    const token = 'admin-enquiry-gate-guard-token';
+    try {
+      await new Promise<void>(resolve => server.once('listening', resolve));
+      const address = server.address();
+      assert(address && typeof address === 'object');
+      activeSessions.set(token, {
+        token, userId: 'admin-enquiry-gate-guard', role: 'MAIN_ADMIN',
+        name: 'Gate Test Admin', createdAt: Date.now()
+      });
+      for (const [crm, orders, expected] of [
+        ['false', '0', 'legacy'],
+        ['true', '1', 'sql_atomic'],
+        ['true', '0', 'fail_closed_503'],
+        ['false', '1', 'fail_closed_503']
+      ] as const) {
+        setGate('HOC_SQL_CUTOVER_CRM', crm);
+        setGate('HOC_SQL_CUTOVER_ORDERS', orders);
+        assert.equal(evaluateConversionGateState(), expected);
+        if (expected !== 'fail_closed_503') continue;
+        const response = await fetch(
+          'http://127.0.0.1:' + address.port + '/api/crm/enquiries/inq-gate-guard/convert-to-order',
+          {
+            method: 'POST',
+            headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+            body: JSON.stringify({})
+          }
+        );
+        assert.equal(response.status, 503);
+        assert.deepEqual(await response.json(), {
+          error: 'Atomic inquiry conversion is unavailable unless HOC_SQL_CUTOVER_CRM and HOC_SQL_CUTOVER_ORDERS are both enabled together.'
+        });
+        assert.equal(JSON.stringify(db), original);
+        assert.equal(saveCalls, 0);
+        assert.equal(mutableDatabaseReads, 0);
+      }
+    } finally {
+      activeSessions.delete(token);
+      setGate('HOC_SQL_CUTOVER_CRM', previousCrmGate);
+      setGate('HOC_SQL_CUTOVER_ORDERS', previousOrdersGate);
+      await new Promise<void>(resolve => server.close(() => resolve()));
+    }
   }
 });
 
