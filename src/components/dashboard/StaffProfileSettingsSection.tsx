@@ -241,7 +241,7 @@ export const StaffProfileSettingsSection: React.FC<StaffProfileSettingsSectionPr
               </button>
             </div>
 
-            <input disabled={photoProcessing}
+            <input
               type="file"
               ref={fileInputRef}
               disabled={photoProcessing} onChange={handlePhotoUpload}
@@ -313,7 +313,7 @@ export const StaffProfileSettingsSection: React.FC<StaffProfileSettingsSectionPr
             )}
 
             {photoProcessing && <p className="text-xs text-slate-500">Optimizing photo…</p>}
-          {profileError && (
+            {profileError && (
               <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs flex items-start gap-2.5 animate-in fade-in">
                 <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                 <span className="font-semibold">{profileError}</span>
