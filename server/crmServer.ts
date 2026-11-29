@@ -8440,17 +8440,8 @@ identifier, password } = req.body;
     if (finishedStockChangeRequested === true && order.finishedStockChangeRequest?.status === 'POSTED') {
       return res.status(409).json({ error: 'A posted finished stock change is historical; create a new order for another conversion.' });
     }
-    const currentOrderVersion = Number(order.version) || 1;
-    const expectedOrderVersion = req.body?.version ?? req.body?.expectedVersion;
-    if (expectedOrderVersion !== undefined && expectedOrderVersion !== null) {
-      const parsedExpectedVersion = Number(expectedOrderVersion);
-      if (!Number.isInteger(parsedExpectedVersion) || parsedExpectedVersion < 1) return res.status(400).json({ error: 'A valid order version is required.' });
-      if (parsedExpectedVersion !== currentOrderVersion) return res.status(409).json({
-        error: 'Order was updated by another user. Please refresh.',
-        currentVersion: currentOrderVersion,
-        order: presentStaffOrder(db, (req as any).user, order, String((req as any).user?.role || '').toUpperCase())
-      });
-    }
+    const orderBeforeVersionCheck = JSON.parse(JSON.stringify(order));
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
 
     if (Array.isArray(itemStockSplits) && itemStockSplits.length > 0 && Array.isArray(order.items)) {
       // Ensure all items in order have unique, persistent ids
@@ -8524,8 +8515,14 @@ identifier, password } = req.body;
       : undefined;
     const requestFinishedChange = finishedStockChangeRequested === true;
     const cleanFinishedChangeNotes = String(finishedStockChangeNotes || '').trim();
-    if (requestFinishedChange && rQty <= 0) return res.status(400).json({ error: 'Finished stock change requires at least one ready finished piece.' });
-    if (requestFinishedChange && cleanFinishedChangeNotes.length < 5) return res.status(400).json({ error: 'Describe the finished stock change (at least 5 characters).' });
+    if (requestFinishedChange && rQty <= 0) {
+      Object.assign(order, orderBeforeVersionCheck);
+      return res.status(400).json({ error: 'Finished stock change requires at least one ready finished piece.' });
+    }
+    if (requestFinishedChange && cleanFinishedChangeNotes.length < 5) {
+      Object.assign(order, orderBeforeVersionCheck);
+      return res.status(400).json({ error: 'Describe the finished stock change (at least 5 characters).' });
+    }
     const finishedOrderKey = order.masterOrderId || order.id;
     if (requestFinishedChange) {
       const finishedItems = activeItems.filter((item: any) => (Number(item.readyStockQty) || 0) > 0).map((item: any) => ({
@@ -14503,9 +14500,9 @@ identifier, password } = req.body;
     if (isTerminalCancelledOrder(parentOrder) || String(reqItem.status).toUpperCase() === 'CANCELLED') {
       return res.status(409).json({ error: 'Cancelled orders cannot issue materials.' });
     }
-    if (parentOrder && !checkAndBumpOrderVersionRequest(req, res, db, parentOrder)) return;
-
     const issueQty = Number(issuedQuantity) || 0;
+    if (!Number.isFinite(issueQty) || issueQty <= 0) return res.status(400).json({ error: 'Enter a valid positive issue quantity.' });
+    if (parentOrder && !checkAndBumpOrderVersionRequest(req, res, db, parentOrder)) return;
     reqItem.issuedQuantity += issueQty;
     reqItem.balanceQuantity = Math.max(0, reqItem.requestedQuantity - reqItem.issuedQuantity);
     reqItem.issuedBy = issuedBy || 'Store Keeper';
