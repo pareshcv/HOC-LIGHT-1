@@ -14,6 +14,7 @@ import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
 import { cloneSnapshotForPersistence, mergeRelationalRecords, mergeRelationalSettings } from '../server/persistenceUtils';
 import { buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs, evaluateConversionGateState } from '../server/mysqlAdapter';
+import { buildCrmListQuery, compareCrmParity, createCrmSqlRepository, CrmRecordConflictError, encodeCrmCursor } from '../server/crmSqlRepo';
 import { normalizeOrderSuggestionType, normalizeOrderSuggestionValue, searchSuggestionCandidates } from '../server/orderItemSuggestionUtils';
 import { formatUniversalItemLine, getAlternatingOrderCardClass, getSupplyTypeBadgeKey, isOrderCancelled, resolveOrderItemSuggestionInput } from '../src/utils/universalOrderItemUtils';
 import { getOrderStatusDistribution, getOrderStatusPresentation } from '../src/utils/crmOrderStatusUtils';
@@ -1991,6 +1992,108 @@ tests.push({
       setGate('HOC_SQL_CUTOVER_ORDERS', previousOrdersGate);
       await new Promise<void>(resolve => server.close(() => resolve()));
     }
+  }
+});
+
+
+tests.push({
+  name: 'CRM SQL repository reads fail closed without a KV fallback',
+  run: async () => {
+    let fallbackCalls = 0;
+    const repository = createCrmSqlRepository({
+      transaction: async () => { throw new Error('SQL read failed'); }
+    });
+    await assert.rejects(
+      () => repository.listCrmRecords({
+        collection: 'crmVisits',
+        actor: { userId: 'rep-1', role: 'SALES_REPRESENTATIVE' },
+        scopeDatabase: { members: [], salesReps: [{ id: 'rep-1' }], customers: [] }
+      }),
+      /SQL read failed/
+    );
+    assert.equal(fallbackCalls, 0);
+  }
+});
+
+tests.push({
+  name: 'CRM SQL repository checks data_json version and increments it on upsert',
+  run: async () => {
+    const writes: Array<{ sql: string; values: any[] }> = [];
+    const connection = {
+      execute: async (sql: string, values: any[] = []) => {
+        if (/^SELECT id, data_json FROM crm_calls/.test(sql)) {
+          return [[{ id: 'call-1', data_json: JSON.stringify({ id: 'call-1', version: 2, userId: 'rep-1' }) }], []];
+        }
+        writes.push({ sql, values });
+        return [{ affectedRows: 1 }, []];
+      }
+    };
+    const repository = createCrmSqlRepository({
+      transaction: async operation => operation(connection as any),
+      claim: async () => ({ kind: 'claimed' }),
+      complete: async () => {}
+    });
+    await assert.rejects(
+      () => repository.upsertCrmRecord({
+        collection: 'crmCalls',
+        record: { id: 'call-1', userId: 'rep-1', notes: 'updated' },
+        requestKey: 'attempt-conflict',
+        expectedVersion: 1
+      }),
+      (error: any) => error instanceof CrmRecordConflictError &&
+        error.statusCode === 409 && Number(error.currentRecord?.version) === 2
+    );
+    assert.equal(writes.length, 0, 'conflict must not write the CRM row');
+    const result = await repository.upsertCrmRecord({
+      collection: 'crmCalls',
+      record: { id: 'call-1', userId: 'rep-1', notes: 'updated' },
+      requestKey: 'attempt-success',
+      expectedVersion: 2
+    });
+    assert.equal(result.record.version, 3);
+    const write = writes.find(item => /^INSERT INTO crm_calls/.test(item.sql));
+    assert(write, 'the targeted CRM table row must be upserted');
+    assert.equal(JSON.parse(String(write.values[4])).version, 3);
+  }
+});
+
+tests.push({
+  name: 'CRM cursor query has stable ordering and representative scope',
+  run: () => {
+    const cursor = encodeCrmCursor('2026-10-12T08:15:00.000Z', 'visit-100');
+    const query = buildCrmListQuery({
+      collection: 'crmVisits',
+      actor: { userId: 'rep-9', role: 'SALES_REPRESENTATIVE' },
+      scopeDatabase: { members: [], salesReps: [{ id: 'rep-9' }], customers: [] },
+      cursor,
+      limit: 25
+    });
+    assert.match(query.sql, /user_id IN \\(\\?\\)/);
+    assert.match(query.sql, /created_at < \\? OR created_at IS NULL OR \\(created_at = \\? AND id < \\?\\)/);
+    assert.match(query.sql, /ORDER BY created_at DESC, id DESC LIMIT \\?/);
+    assert.deepEqual(query.params.slice(-4), ['2026-10-12T08:15:00.000Z', '2026-10-12T08:15:00.000Z', 'visit-100', 26]);
+  }
+});
+
+tests.push({
+  name: 'CRM read-only reconciliation compares IDs, ownership, status, media, and tombstones',
+  run: () => {
+    const kv = {
+      enquiries: [{
+        id: 'enq-1', status: 'pending', salesRepId: 'rep-1', customerId: 'customer-1',
+        visitPhotoPath: 'uploads/visit-1.jpg', gpsLocation: '23.02,72.57'
+      }],
+      crmCalls: [], crmVisits: [], crmContacts: [], crmProspects: [],
+      crmOpportunities: [], crmFollowUps: [], crmTargets: [], auditLogs: [], notifications: []
+    };
+    const sql = JSON.parse(JSON.stringify(kv));
+    const matching = compareCrmParity(kv, sql, ['enq-deleted'], ['enq-deleted']);
+    assert.equal(matching.matches, true);
+    sql.enquiries[0].status = 'converted';
+    const mismatch = compareCrmParity(kv, sql, ['enq-deleted'], []);
+    assert.equal(mismatch.matches, false);
+    assert.deepEqual(mismatch.collections.find(group => group.collection === 'enquiries')?.mismatchedIds, ['enq-1']);
+    assert.deepEqual(mismatch.kvOnlyTombstoneIds, ['enq-deleted']);
   }
 });
 
