@@ -276,6 +276,7 @@ export async function compressImageForUpload(
 
 /** Compatibility wrapper for older data-URL upload handlers. */
 export interface CompressionOptions {
+  preset?: ImageUploadPreset;
   maxDimension?: number;
   maxWidth?: number;
   maxHeight?: number;
@@ -289,7 +290,7 @@ export async function compressImageFile(
   options: CompressionOptions = {}
 ): Promise<{ dataUrl: string; blob: Blob; sizeKb: number; width: number; height: number; sizeBytes: number; mimeType: string }> {
   const result = await compressImageForUpload(fileOrBlob, {
-    preset: 'document',
+    preset: options.preset || 'document',
     maxDimension: options.maxDimension,
     maxWidth: options.maxWidth,
     maxHeight: options.maxHeight,
