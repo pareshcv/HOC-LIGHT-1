@@ -1382,11 +1382,12 @@ export async function authenticateToken(req: Request, res: Response, next: () =>
   ].includes(req.path);
   const isCustomerVerificationRoute = req.method === 'POST' && req.path === '/auth/customer/verify-account';
   const isLogoutRoute = req.method === 'POST' && req.path.endsWith('/logout');
+  const isEnquiryConversionRoute = req.method === 'POST' && /^\\/crm\\/enquiries\\/[^/]+\\/convert-to-order\\/?$/.test(String(req.path || ''));
   const requiresLockCheck = credentialLoginRoute || isCustomerVerificationRoute || req.path === '/auth/validate-session' || Boolean(token);
   const getDb = globalGetDatabase;
   const currentDb = requiresLockCheck && getDb ? getDb() : null;
-  if (currentDb && migrateLegacyPcbJobWorkMembers(currentDb) && globalSaveDatabase) await globalSaveDatabase(currentDb);
-  if (currentDb && clearExpiredGlobalAccessLock(currentDb) && globalSaveDatabase) {
+  if (currentDb && !isEnquiryConversionRoute && migrateLegacyPcbJobWorkMembers(currentDb) && globalSaveDatabase) await globalSaveDatabase(currentDb);
+  if (currentDb && !isEnquiryConversionRoute && clearExpiredGlobalAccessLock(currentDb) && globalSaveDatabase) {
     await globalSaveDatabase(currentDb);
   }
   const loginLocked = isGlobalAccessLockActive(currentDb);
@@ -1423,7 +1424,7 @@ export async function authenticateToken(req: Request, res: Response, next: () =>
 
   if (userPayload) {
     const getDb = globalGetDatabase;
-    const db = getDb ? ensureCrmDataInitialized(getDb()) : null;
+    const db = getDb ? (isEnquiryConversionRoute ? getDb() : ensureCrmDataInitialized(getDb())) : null;
     
     if (db) {
       const userId = userPayload.userId;
