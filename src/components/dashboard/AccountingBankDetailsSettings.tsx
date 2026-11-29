@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { compressImageForUpload } from '../../utils/imageCompression';
 
 export type AccountingBankDetails = {
   accountHolder: string;
@@ -57,12 +58,8 @@ export const AccountingBankDetailsSettings: React.FC = () => {
     setUploadingQr(true);
     setMessage('');
     try {
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read the QR image.'));
-        reader.onerror = () => reject(new Error('Could not read the QR image.'));
-        reader.readAsDataURL(file);
-      });
+      setMessage('Optimizing QR image…');
+      const dataUrl = (await compressImageForUpload(file, { preset: 'document' })).dataUrl;
       const response = await fetch('/api/upload', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -128,7 +125,7 @@ export const AccountingBankDetailsSettings: React.FC = () => {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <label className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold cursor-pointer">
-              {uploadingQr ? 'Uploading QR…' : details.qrCodeUrl ? 'Replace QR code' : 'Upload QR code'}
+              {uploadingQr ? 'Optimizing / uploading QR…' : details.qrCodeUrl ? 'Replace QR code' : 'Upload QR code'}
               <input type="file" accept="image/*" className="sr-only" disabled={uploadingQr}
                 onChange={event => { void uploadQr(event.target.files?.[0]); event.currentTarget.value = ''; }} />
             </label>
