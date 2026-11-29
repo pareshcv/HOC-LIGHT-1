@@ -999,7 +999,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
               <div><label className="text-xs font-bold text-slate-700">Notes / Discussion</label><textarea rows={3} value={visitForm.notes} onChange={e => setVisitForm({ ...visitForm, notes: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></div>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => { closeVisitCamera(); setShowVisitModal(false); setEditingVisitId(null); }} data-theme-button="danger" className="rounded-xl border border-rose-700 bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700">Cancel</button>
-                <button type="submit" disabled={photoProcessing} className="rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white disabled:cursor-wait disabled:opacity-60">{photoProcessing ? 'Preparing Photo…' : editingVisitId ? 'Save Changes' : 'Save Visit'}</button>
+                <button type="submit" disabled={photoProcessing} className="rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white disabled:cursor-wait disabled:opacity-60">{photoProcessing ? 'Optimizing photo…' : editingVisitId ? 'Save Changes' : 'Save Visit'}</button>
               </div>
             </form>
           </div>
