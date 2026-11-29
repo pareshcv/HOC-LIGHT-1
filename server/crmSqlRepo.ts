@@ -105,6 +105,7 @@ export interface CrmWriteOptions {
   deletedBy?: string;
   actor?: any;
   scopeDatabase?: any;
+  relatedUpserts?: CrmWriteOptions[];
 }
 
 export interface CrmWriteResult {
@@ -832,6 +833,44 @@ export function createCrmSqlRepository(dependencies: CrmSqlRepositoryDependencie
         'ON DUPLICATE KEY UPDATE entity_type = VALUES(entity_type), deleted_at = NOW(), deleted_by = VALUES(deleted_by)',
         [id, entityType, String(options.deletedBy || 'system')]
       );
+      for (const related of options.relatedUpserts || []) {
+        const relatedId = String(related.record?.id || '').trim();
+        const relatedKey = String(related.requestKey || '').trim();
+        if (!relatedId || !relatedKey || !CRM_SQL_COLLECTIONS.includes(related.collection)) {
+          throw new TypeError('Related CRM mutations require a supported collection, ID, and idempotency key.');
+        }
+        const relatedScope = 'crm_' + related.collection + '_write';
+        const relatedHash = createStableHash(related.idempotencyPayload ?? { operation: 'upsert', collection: related.collection, record: related.record });
+        const relatedClaim = await claim(relatedKey, relatedScope, relatedHash, { connection });
+        idempotencyClaimError(relatedClaim);
+        const relatedIdempotency = relatedClaim as OrderWriteIdempotencyClaim;
+        if (relatedIdempotency.kind === 'replay') continue;
+        const [relatedRows]: any = await connection.execute(
+          'SELECT id, data_json FROM ' + TABLES[related.collection] + ' WHERE id = ? FOR UPDATE', [relatedId]
+        );
+        const relatedRow = Array.isArray(relatedRows) ? relatedRows[0] : null;
+        const relatedCurrent = relatedRow ? recordFromRow(related.collection, relatedRow) : null;
+        if (!relatedCurrent) throw new CrmRecordNotFoundError();
+        if (related.actor && !isRecordAllowed(related.collection, related.actor, related.scopeDatabase, relatedCurrent)) {
+          throw new CrmRecordAccessError();
+        }
+        if (related.expectedVersion !== undefined && Number(related.expectedVersion) !== Number(relatedCurrent.version || 0)) {
+          throw new CrmRecordConflictError(relatedCurrent);
+        }
+        const relatedRecord = {
+          ...related.record, id: relatedId,
+          version: Number(relatedCurrent.version || 0) + 1,
+          updatedAt: new Date().toISOString()
+        };
+        await writeRecord(connection, related.collection, relatedRecord);
+        await insertRelatedRows(connection, 'auditLogs', related.auditLogs || []);
+        await insertRelatedRows(connection, 'notifications', related.notifications || []);
+        const relatedResponse: CrmWriteResult = {
+          record: relatedRecord, replayed: false,
+          postCommit: { collection: related.collection, id: relatedId, deleted: false, record: relatedRecord }
+        };
+        await complete(relatedKey, relatedScope, relatedHash, 200, relatedResponse, { connection });
+      }
       await insertRelatedRows(connection, 'auditLogs', options.auditLogs || []);
       await insertRelatedRows(connection, 'notifications', options.notifications || []);
       const response: CrmWriteResult = {

@@ -158,6 +158,54 @@ function afterCommit(dependencies: ActivityDependencies, collection: ActivityCol
   }
 }
 
+function afterDeleteCommit(
+  dependencies: ActivityDependencies,
+  collection: ActivityCollection,
+  record: any,
+  auditLogs: any[],
+  followUps: any[],
+  replayed: boolean
+): void {
+  if (replayed) return;
+  const database = dependencies.getDatabase();
+  updateMemory(database, collection, record, true, auditLogs);
+  const updatedAt = new Date().toISOString();
+  for (const followUp of followUps) {
+    updateMemory(database, 'crmFollowUps', {
+      ...followUp, status: 'Cancelled',
+      version: Number(followUp.version || 0) + 1, updatedAt
+    }, false, []);
+  }
+  try {
+    const domains = [collection, 'auditLogs', ...(followUps.length ? ['crmFollowUps'] : [])];
+    dependencies.onCommit?.(database, domains);
+  } catch (error: any) {
+    console.error('[CRM SQL Cutover] Post-commit activity notification failed:', error?.message || error);
+  }
+}
+
+async function linkedPendingFollowUps(
+  request: Request,
+  collection: ActivityCollection,
+  id: string,
+  dependencies: ActivityDependencies,
+  repository: NonNullable<ActivityDependencies['repository']>
+): Promise<any[]> {
+  if (!['crmCalls', 'crmVisits'].includes(collection)) return [];
+  const records: any[] = [];
+  let cursor: string | null = null;
+  do {
+    const page = await repository.listCrmRecords({
+      collection: 'crmFollowUps', actor: actorFor(request),
+      scopeDatabase: dependencies.getDatabase(), limit: 100, cursor, slim: false
+    });
+    records.push(...page.records);
+    cursor = page.hasMore ? page.nextCursor : null;
+    if (page.hasMore && !cursor) throw new CrmSqlUnavailableError('CRM follow-up pagination did not return a continuation cursor.');
+  } while (cursor);
+  return records.filter((row: any) => String(row.sourceActivityId || '') === id && row.status === 'Pending');
+}
+
 function statusError(response: Response, message: string, status = 400): boolean {
   response.status(status).json({ error: message });
   return true;
@@ -312,12 +360,22 @@ export async function handleCrmActivitySqlRoute(
       let record = { ...current };
       if (method === 'DELETE') {
         const auditLogs = [makeAudit(request, collection, 'DELETED', id)];
+        const linkedFollowUps = await linkedPendingFollowUps(request, collection, id, dependencies, repository);
+        const relatedUpserts = linkedFollowUps.map((followUp: any, index: number) => ({
+          collection: 'crmFollowUps' as const,
+          record: { ...followUp, status: 'Cancelled' },
+          requestKey: requestToken.slice(0, 150) + ':cancel:' + String(followUp.id || index).slice(-80),
+          expectedVersion: followUp.version === undefined ? undefined : Number(followUp.version),
+          idempotencyPayload: { ...idempotencyPayload(request), operation: 'cancel-linked-follow-up', id: followUp.id, activityId: id },
+          actor: user, scopeDatabase: dependencies.getDatabase()
+        }));
         const result = await repository.deleteCrmRecordWithTombstone({
           collection, record: { ...current, id }, requestKey: requestToken, expectedVersion,
-          idempotencyPayload: idempotencyPayload(request), actor: user, scopeDatabase: dependencies.getDatabase(),
-          deletedBy: String(user.userId || user.id || user.name || 'system'), auditLogs
+          idempotencyPayload: { ...idempotencyPayload(request), linkedFollowUpIds: linkedFollowUps.map((row: any) => row.id) },
+          actor: user, scopeDatabase: dependencies.getDatabase(),
+          deletedBy: String(user.userId || user.id || user.name || 'system'), auditLogs, relatedUpserts
         });
-        afterCommit(dependencies, collection, result.record || current, true, auditLogs, result.replayed);
+        afterDeleteCommit(dependencies, collection, result.record || current, auditLogs, linkedFollowUps, result.replayed);
         response.json({ success: true });
         return true;
       }

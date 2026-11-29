@@ -2421,6 +2421,64 @@ tests.push({
   }
 });
 
+
+tests.push({
+  name: 'CRM call and linked follow-up rows commit together through one SQL transaction',
+  run: async () => {
+    let transactions = 0;
+    const writes: string[] = [];
+    const connection = {
+      execute: async (sql: string) => {
+        if (/^SELECT id, data_json FROM crm_(?:calls|followups)/.test(sql)) return [[], []];
+        writes.push(sql);
+        return [{ affectedRows: 1 }, []];
+      }
+    };
+    const repository = createCrmSqlRepository({
+      transaction: async operation => { transactions++; return operation(connection as any); },
+      claim: async () => ({ kind: 'claimed' }),
+      complete: async () => {}
+    });
+    const results = await repository.upsertCrmRecords([
+      { collection: 'crmCalls', record: { id: 'call-batch-1', userId: 'rep-a', shopName: 'Shop A', purpose: 'Call' }, requestKey: 'batch-parent', requireAbsent: true },
+      { collection: 'crmFollowUps', record: { id: 'fup-batch-1', userId: 'rep-a', sourceActivityId: 'call-batch-1', status: 'Pending' }, requestKey: 'batch-child', requireAbsent: true }
+    ]);
+    assert.equal(transactions, 1);
+    assert.equal(results.length, 2);
+    assert(writes.some(sql => sql.startsWith('INSERT INTO crm_calls')));
+    assert(writes.some(sql => sql.startsWith('INSERT INTO crm_followups')));
+  }
+});
+
+tests.push({
+  name: 'CRM activity deletion tombstones the activity and atomically cancels linked pending follow-ups',
+  run: async () => {
+    const followUp = { id: 'fup-linked', userId: 'rep-a', sourceActivityId: 'call-delete', status: 'Pending', version: 2 };
+    let deleteOptions: any;
+    const repository: any = {
+      listCrmRecords: async () => ({ records: [followUp], totalMatches: 1, hasMore: false, nextCursor: null }),
+      getCrmRecord: async () => ({ id: 'call-delete', userId: 'rep-a', version: 1 }),
+      upsertCrmRecords: async () => [],
+      upsertCrmRecord: async () => { throw new Error('Unexpected upsert'); },
+      deleteCrmRecordWithTombstone: async (options: any) => { deleteOptions = options; return { record: options.record, replayed: false }; }
+    };
+    const live: any = { crmCalls: [{ id: 'call-delete' }], crmFollowUps: [followUp], auditLogs: [] };
+    const response: any = { status(code: number) { this.statusCode = code; return this; }, json(value: any) { this.body = value; return this; } };
+    await handleCrmActivitySqlRoute('crmCalls', {
+      method: 'DELETE', path: '/crm/calls/call-delete', params: { id: 'call-delete' },
+      body: {}, query: {}, user: { userId: 'rep-a', role: 'SALES_REPRESENTATIVE' },
+      get: () => 'delete-attempt'
+    } as any, response, { enabled: () => true, getDatabase: () => live, repository });
+    assert.equal(deleteOptions.relatedUpserts.length, 1);
+    assert.equal(deleteOptions.relatedUpserts[0].record.status, 'Cancelled');
+    assert.equal(deleteOptions.relatedUpserts[0].expectedVersion, 2);
+    assert.equal(live.crmCalls.length, 0);
+    assert.equal(live.crmFollowUps[0].status, 'Cancelled');
+    assert.equal(live.deletedRecordIds.includes('call-delete'), true);
+    assert.equal(response.body.success, true);
+  }
+});
+
 async function runAllTests() {
   console.log('\nHOC Lighting isolated regression suite\n');
   let passed = 0;
