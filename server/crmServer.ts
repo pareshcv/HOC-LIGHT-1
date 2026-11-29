@@ -82,6 +82,7 @@ import {
   loadOrdersForSalesScope,
   loadOrdersFromRelational,
   loadNotificationsForUser,
+  isSnapshotDomainCutoverEnabled,
   loadNotificationPageForUser,
   loadCancellationNotificationCandidates,
   loadRecentAuditLogsForRetention,
@@ -748,17 +749,18 @@ function isAfterOrderListCursor(order: any, cursor: { at: number; id: string }):
   return normalizedTime < cursor.at || (normalizedTime === cursor.at && String(order?.id || '').localeCompare(cursor.id) < 0);
 }
 
-function projectOrderListSummary<T>(value: T): T {
-  if (Array.isArray(value)) return value.map(item => projectOrderListSummary(item)) as T;
+function projectOrderListSummary<T>(value: T, preserveInstructionHistory = false): T {
+  if (Array.isArray(value)) return value.map(item => projectOrderListSummary(item, preserveInstructionHistory)) as T;
   if (!value || typeof value !== 'object') return value;
   const result: Record<string, unknown> = {};
   for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
     const normalized = key.toLowerCase();
     if (normalized === 'data_json' || normalized === 'datajson') continue;
-    if (/(?:timeline|history|auditlog|instructionhistory|pirevisions|sourceinquiry|stagephotos|factoryphotos|photoarrays)/i.test(key)) continue;
+    if (/(?:timeline|history|auditlog|instructionhistory|pirevisions|sourceinquiry|stagephotos|factoryphotos|photoarrays)/i.test(key) &&
+        !(preserveInstructionHistory && normalized === 'instructionhistory')) continue;
     if (/(?:photos|photo|images|image)/i.test(key) && Array.isArray(entry)) continue;
     if (/(?:photos|photo|images|image)/i.test(key) && typeof entry === 'string' && (entry.length > 4096 || entry.startsWith('data:image/'))) continue;
-    result[key] = projectOrderListSummary(entry);
+    result[key] = projectOrderListSummary(entry, preserveInstructionHistory);
   }
   const source = value as Record<string, unknown>;
   if ('orderStatus' in source || 'factoryStage' in source || 'customerId' in source || 'masterOrderId' in source || 'orderSource' in source) {
@@ -7185,7 +7187,10 @@ identifier, password } = req.body;
       }
       const visibleOrders = authRole === 'CUSTOMER'
         ? page.map((order: any) => projectOrderListSummary(sanitizeCustomerOrderNestedFinancials(order)))
-        : page.map((order: any) => projectOrderListSummary(presentStaffOrder(db, authUser, order, authRole)));
+        : page.map((order: any) => projectOrderListSummary(
+            presentStaffOrder(db, authUser, order, authRole),
+            hasOrderHistoryTimelinePermission(db, authUser)
+          ));
       return res.json({ orders: visibleOrders, totalMatches: windowOrders.length, statusCounts, factoryOrderCounts, dashboardStageCounts, hasMore, nextCursor });
     }
 
@@ -12502,7 +12507,14 @@ identifier, password } = req.body;
     const { orderId, enquiryId, targetDepartment, targetStage } = req.body || {};
     const hasCriteria = Boolean(orderId || enquiryId || targetDepartment || targetStage);
     if (!hasCriteria) return res.status(400).json({ error: 'At least one notification context is required.' });
-    const records = await loadNotificationsForUser(userId, role);
+    const notificationDb = ensureCrmDataInitialized(getDatabase());
+    const useNotificationSql = isSnapshotDomainCutoverEnabled();
+    const records = useNotificationSql
+      ? await loadNotificationsForUser(userId, role)
+      : (notificationDb.notifications || []).filter((notif: any) =>
+          (!notif.recipientId || String(notif.recipientId) === userId) &&
+          (!notif.recipientRole || String(notif.recipientRole).toUpperCase() === 'ALL' || String(notif.recipientRole).toUpperCase() === role)
+        );
     if (!records) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
     const ids = records.filter((notif: any) =>
       (orderId && (String(notif.masterOrderId || '') === String(orderId) || String(notif.orderId || '') === String(orderId))) ||
@@ -12511,8 +12523,24 @@ identifier, password } = req.body;
       (targetStage && String(notif.targetStage || '') === String(targetStage))
     ).filter((notif: any) => !Array.isArray(notif.readBy) || !notif.readBy.map(String).includes(userId))
       .map((notif: any) => String(notif.id || '')).filter(Boolean);
-    const markedCount = await updateNotificationsReadStateInSql(ids, userId, role);
-    if (markedCount === null) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
+    let markedCount: number;
+    if (useNotificationSql) {
+      const updated = await updateNotificationsReadStateInSql(ids, userId, role);
+      if (updated === null) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
+      markedCount = updated;
+    } else {
+      const selected = new Set(ids);
+      markedCount = 0;
+      for (const notification of notificationDb.notifications || []) {
+        if (!selected.has(String(notification.id || ''))) continue;
+        const readBy = Array.isArray(notification.readBy) ? notification.readBy : (notification.readBy = []);
+        if (!readBy.map(String).includes(userId)) {
+          readBy.push(userId);
+          markedCount++;
+        }
+      }
+      if (markedCount) saveDatabase(notificationDb);
+    }
     return res.json({ success: true, markedCount });
   });
 
@@ -12528,7 +12556,14 @@ identifier, password } = req.body;
     ]);
     if (!userId) return res.status(401).json({ error: 'Authentication required.' });
     if (!allowedCategories.has(category)) return res.status(400).json({ error: 'Invalid notification category.' });
-    const records = await loadNotificationsForUser(userId, role);
+    const notificationDb = ensureCrmDataInitialized(getDatabase());
+    const useNotificationSql = isSnapshotDomainCutoverEnabled();
+    const records = useNotificationSql
+      ? await loadNotificationsForUser(userId, role)
+      : (notificationDb.notifications || []).filter((notif: any) =>
+          (!notif.recipientId || String(notif.recipientId) === userId) &&
+          (!notif.recipientRole || String(notif.recipientRole).toUpperCase() === 'ALL' || String(notif.recipientRole).toUpperCase() === role)
+        );
     if (!records) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
     const matchesCategory = (notif: any): boolean => {
       const type = String(notif.type || '').toLowerCase();
@@ -12556,8 +12591,24 @@ identifier, password } = req.body;
     const ids = records.filter(matchesCategory)
       .filter((notif: any) => !Array.isArray(notif.readBy) || !notif.readBy.map(String).includes(userId))
       .map((notif: any) => String(notif.id || '')).filter(Boolean);
-    const markedCount = await updateNotificationsReadStateInSql(ids, userId, role);
-    if (markedCount === null) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
+    let markedCount: number;
+    if (useNotificationSql) {
+      const updated = await updateNotificationsReadStateInSql(ids, userId, role);
+      if (updated === null) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
+      markedCount = updated;
+    } else {
+      const selected = new Set(ids);
+      markedCount = 0;
+      for (const notification of notificationDb.notifications || []) {
+        if (!selected.has(String(notification.id || ''))) continue;
+        const readBy = Array.isArray(notification.readBy) ? notification.readBy : (notification.readBy = []);
+        if (!readBy.map(String).includes(userId)) {
+          readBy.push(userId);
+          markedCount++;
+        }
+      }
+      if (markedCount) saveDatabase(notificationDb);
+    }
     return res.json({ success: true, markedCount, category });
   });
 
