@@ -3183,8 +3183,8 @@ app.use('/api', createCrmRouter(
   () => getDatabase() as any,
   (db) => saveDatabase(db as any),
   (db, domains, changes) => {
-    if (isOrdersSqlCutoverEnabled() && ordersSqlCutoverCache && changes) {
-      const next: Record<string, any> = { ...ordersSqlCutoverCache };
+    if (isOrdersSqlCutoverEnabled() && changes) {
+      const next: Record<string, any> = { ...(ordersSqlCutoverCache || {}) };
       for (const [key, rows] of [
         ['orders', [changes.order]],
         ['enquiries', [changes.enquiry]],
