@@ -197,6 +197,7 @@ async function main(): Promise<void> {
       if (!decision.apply) { counts.skipped++; continue; }
       const applied = await applyCrmBackfillRecord(collection, incoming);
       if (applied.apply) counts.applied++;
+      else if (applied.reason === 'tombstone') counts.tombstoned++;
       else counts.skipped++;
     }
   }
