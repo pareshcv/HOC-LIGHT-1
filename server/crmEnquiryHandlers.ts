@@ -99,10 +99,16 @@ function adminActor(req: Request): any {
   return { ...user, role: 'MAIN_ADMIN', userId: user.userId || user.id || user.email || 'crm-internal' };
 }
 
-function enquiryScopeActor(actor: any): any {
+function enquiryScopeActor(actor: any, req?: Request): any {
   const role = String(actor?.role || '').toUpperCase().replace(/[\s-]+/g, '_');
   if (['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'CUSTOMER', 'SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(role)) return actor;
-  return actor?.userId || actor?.id ? { ...actor, role: 'MAIN_ADMIN' } : actor;
+  const path = String(req?.path || '');
+  const isAccountingPiRoute = role === 'ACCOUNTING' && (
+    (req?.method.toUpperCase() === 'GET' && /\/crm\/inquiry-pis\/?$/.test(path)) ||
+    /\/crm\/(?:enquiries|inquiries)\/[^/]+\/(?:pi|inquiry-pi)\/?$/.test(path)
+  );
+  if (isAccountingPiRoute) return { ...actor, allowEnquiryPi: true };
+  return actor?.userId || actor?.id ? { ...actor, role: 'CRM_UNAUTHORIZED' } : actor;
 }
 
 function responseError(res: Response, error: any): void {
@@ -171,13 +177,15 @@ async function persistDraft(context: DraftContext, repository = defaultRepositor
     throw new CrmSqlUnavailableError('An enquiry request must change exactly one enquiry record.');
   }
   const req = context.request;
-  const actor: any = enquiryScopeActor((req as any).user || undefined);
+  const actor: any = enquiryScopeActor((req as any).user || undefined, req);
   const scopeDatabase = context.liveDatabase;
   const key = requestKey(req);
   if (key.length > 255) throw new CrmIdempotencyError(400, 'Idempotency-Key must be 255 characters or fewer.');
   const body: any = req.body || {};
+  const targetId = String((removed[0] || changed[0])?.id || '');
+  const priorRecord = before.get(targetId);
   const expectedVersion = body.version === undefined && body.expectedVersion === undefined
-    ? undefined
+    ? Number(priorRecord?.version || 0)
     : Number(body.version ?? body.expectedVersion);
   if (expectedVersion !== undefined && !Number.isFinite(expectedVersion)) {
     throw new CrmIdempotencyError(400, 'version must be a valid number.');
@@ -192,6 +200,7 @@ async function persistDraft(context: DraftContext, repository = defaultRepositor
     collection: 'enquiries' as const,
     requestKey: key,
     expectedVersion,
+    requireAbsent: !priorRecord,
     auditLogs,
     notifications,
     actor,
@@ -238,7 +247,31 @@ export function createCrmEnquiryDraftMiddleware(dependencies: EnquiryHandlerDepe
     if (!listPath && !detailMatch && !draftPath) return next();
 
     const user: any = (req as any).user;
+    const role = String(user?.role || '').toUpperCase().replace(/[\s-]+/g, '_');
+    const isAdmin = ['MAIN_ADMIN','ADMIN','SUPER_ADMIN'].includes(role);
+    const isSales = ['SALES_REPRESENTATIVE','SALES_HEAD'].includes(role);
+    const isPiRoute = /\/crm\/(?:enquiries|inquiries)\/[^/]+\/(?:pi|inquiry-pi)\/?$/.test(req.path);
+    const isAccountingPiRoute = role === 'ACCOUNTING' && (isPiRoute || (method === 'GET' && /\/crm\/inquiry-pis\/?$/.test(req.path)));
+    if (method === 'GET' && /\/crm\/inquiry-pis\/?$/.test(req.path) && !(isAdmin || isSales || role === 'ACCOUNTING')) {
+      return res.status(user ? 403 : 401).json({ error: 'Your role is not authorized to access inquiry PI records.' });
+    }
     if ((listPath || detailMatch) && !user) return res.status(401).json({ error: 'Authentication required to access enquiries.' });
+    if ((listPath || detailMatch) && user && !(isAdmin || isSales || role === 'CUSTOMER')) {
+      return res.status(403).json({ error: 'Your role is not authorized to access inquiry records.' });
+    }
+    if (method === 'POST' && req.path === '/crm/enquiries' && user) {
+      if (!(isAdmin || isSales || role === 'CUSTOMER')) return res.status(403).json({ error: 'Your role is not authorized to create inquiries.' });
+      const requestedCustomerId = String((req.body as any)?.customerId || '').trim();
+      if (role === 'CUSTOMER' && requestedCustomerId && requestedCustomerId !== String(user.userId || user.id || '')) {
+        return res.status(403).json({ error: 'Customer accounts can submit inquiries only for their own account.' });
+      }
+    }
+    const isEnquiryMutation = ['POST','PUT','PATCH','DELETE'].includes(method) && req.path !== '/crm/enquiries';
+    if (isEnquiryMutation && !user) return res.status(401).json({ error: 'Authentication required to update inquiries.' });
+    if (isEnquiryMutation && role === 'CUSTOMER') return res.status(403).json({ error: 'Customer accounts cannot change inquiry workflow records.' });
+    if (isEnquiryMutation && role === 'ACCOUNTING' && !isAccountingPiRoute) return res.status(403).json({ error: 'Accounting access is limited to inquiry PI actions.' });
+    if (isEnquiryMutation && req.path.includes('/pi-decision') && !(isAdmin || isSales)) return res.status(403).json({ error: 'Only authorized sales staff or administrators can decide an inquiry PI.' });
+    if (isEnquiryMutation && !(isAdmin || isSales || isAccountingPiRoute)) return res.status(403).json({ error: 'Your role is not authorized to update inquiries.' });
     if (method === 'DELETE' && /^\/crm\/enquiries\/[^/]+\/?$/.test(req.path) && !['MAIN_ADMIN', 'ADMIN'].includes(String(user?.role || '').toUpperCase())) {
       return res.status(user ? 403 : 401).json({ error: user ? 'Forbidden: Access restricted to MAIN_ADMIN, ADMIN.' : 'Authentication required. Please log in.' });
     }
@@ -247,7 +280,7 @@ export function createCrmEnquiryDraftMiddleware(dependencies: EnquiryHandlerDepe
       void (async () => {
         try {
           const database = dependencies.getDatabase();
-          const actor = enquiryScopeActor((req as any).user || {});
+          const actor = enquiryScopeActor((req as any).user || {}, req);
           if (detailMatch) {
             const id = decodeURIComponent(detailMatch[1]);
             const record = await repository.getCrmRecord('enquiries', id, actor, database);
@@ -307,7 +340,7 @@ export function createCrmEnquiryDraftMiddleware(dependencies: EnquiryHandlerDepe
     void (async () => {
       try {
         const liveDatabase = dependencies.getDatabase();
-        const actor: any = enquiryScopeActor((req as any).user || {});
+        const actor: any = enquiryScopeActor((req as any).user || {}, req);
         const allRecords = await listAllEnquiries(method === 'GET' ? actor : adminActor(req), liveDatabase, repository);
         const deletionMatch = method === 'DELETE' && req.path.match(/^\/crm\/enquiries\/([^/]+)\/?$/);
         if (deletionMatch && !allRecords.some(record => String(record.id) === decodeURIComponent(deletionMatch[1]))) {
@@ -390,7 +423,7 @@ export async function handleApiEnquirySqlRoute(
       const key = requestKey(req);
       if (key.length > 255) return res.status(400).json({ error: 'Idempotency-Key must be 255 characters or fewer.' });
       const result = await repository.upsertCrmRecord({
-        collection: 'enquiries', record: enquiry, requestKey: key,
+        collection: 'enquiries', record: enquiry, requestKey: key, requireAbsent: true,
         idempotencyPayload: idempotencyPayload(req), notifications: [notification],
         incrementProductEnquiryCountId: enquiry.productId ? String(enquiry.productId) : undefined,
         clearEnquiryTombstone: true
@@ -449,3 +482,4 @@ export async function handleApiEnquirySqlRoute(
     responseError(res, error);
   }
 }
+

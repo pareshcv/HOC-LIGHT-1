@@ -96,6 +96,7 @@ export interface CrmWriteOptions {
   record: any;
   requestKey: string;
   expectedVersion?: number;
+  requireAbsent?: boolean;
   idempotencyPayload?: any;
   incrementProductEnquiryCountId?: string;
   clearEnquiryTombstone?: boolean;
@@ -215,6 +216,8 @@ function buildEnquiryScope(actor: any, db: any): { sql: string; params: any[] } 
       params: [String(actor.userId)]
     };
   }
+  if (role === 'ACCOUNTING' && actor?.allowEnquiryPi === true) return { sql: '1 = 1', params: [] };
+  if (!['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(role)) return { sql: '1 = 0', params: [] };
   const scope = representativeContext(actor, db);
   if (!scope.ids.length && !scope.mobiles.length && !scope.customerIds.length) return { sql: '1 = 0', params: [] };
   const clauses: string[] = [];
@@ -509,6 +512,7 @@ function recordFromRow(collection: CrmSqlCollection, row: any): any | null {
 function isRecordAllowed(collection: CrmSqlCollection, actor: any, db: any, record: any): boolean {
   const role = normalizeRole(actor?.role);
   if (['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(role)) return true;
+  if (collection === 'enquiries' && role === 'ACCOUNTING' && actor?.allowEnquiryPi === true) return true;
   if (collection === 'notifications') {
     return Boolean(actor?.userId &&
       (!record?.recipientId || String(record.recipientId) === String(actor.userId)) &&
@@ -516,6 +520,7 @@ function isRecordAllowed(collection: CrmSqlCollection, actor: any, db: any, reco
         String(record.recipientRole).toUpperCase() === role));
   }
   if (role === 'CUSTOMER') return Boolean(actor?.userId && String(record?.customerId || '') === String(actor.userId));
+  if (collection === 'enquiries' && !['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(role)) return false;
   if (!actor?.userId) return false;
   if (canAccessSalesRecord(db || {}, actor, record, ['userId', 'assignedSalesRepId', 'salesRepId', 'createdById', 'repId'])) return true;
   if (collection === 'enquiries') {
@@ -762,6 +767,10 @@ export function createCrmSqlRepository(dependencies: CrmSqlRepositoryDependencie
           : null;
         throw new CrmRecordConflictError(permittedCurrent);
       }
+      if (options.requireAbsent && current) {
+        const permittedCurrent = options.actor && isRecordAllowed(options.collection, options.actor, options.scopeDatabase, current) ? current : null;
+        throw new CrmRecordConflictError(permittedCurrent, 'This CRM record ID already exists. Refresh and retry.');
+      }
       const record = {
         ...options.record,
         id,
@@ -894,3 +903,4 @@ export const getCrmRecord = defaultCrmSqlRepository.getCrmRecord;
 export const upsertCrmRecord = defaultCrmSqlRepository.upsertCrmRecord;
 export const deleteCrmRecordWithTombstone = defaultCrmSqlRepository.deleteCrmRecordWithTombstone;
 export const applyCrmBackfillRecord = defaultCrmSqlRepository.applyCrmBackfillRecord;
+

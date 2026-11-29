@@ -5838,7 +5838,7 @@ identifier, password } = req.body;
     logAudit(db, 'Main Admin', 'super_admin', 'ADMIN_ACTION',
       `Removed duplicate Inquiry #${id} (${deleted.customerShopName || deleted.customerName}); matching inquiry retained.`, getClientIp(req));
     saveDatabase(db);
-    deleteEnquiryFromMySQL(id).catch(() => {});
+    if (!isCrmSqlCutoverEnabled()) deleteEnquiryFromMySQL(id).catch(() => {});
     return res.json({ success: true, message: `Duplicate inquiry #${id} removed; its matching inquiry remains.` });
   });
 
@@ -16344,3 +16344,4 @@ identifier, password } = req.body;
   });
   return router;
 }
+

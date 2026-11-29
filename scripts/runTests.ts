@@ -2120,7 +2120,7 @@ tests.push({
     };
     const request: any = {
       method: 'PUT', path: '/crm/enquiries/enq-sql-1/status', params: { id: 'enq-sql-1' },
-      body: { status: 'contacted', version: 4 }, query: {}, user: { userId: 'admin-1', role: 'MAIN_ADMIN' },
+      body: { status: 'contacted' }, query: {}, user: { userId: 'admin-1', role: 'MAIN_ADMIN' },
       get: () => '', ip: '127.0.0.1', socket: { remoteAddress: '127.0.0.1' }
     };
     const middleware = createCrmEnquiryDraftMiddleware({ enabled: () => true, getDatabase: () => live, repository });
@@ -2217,6 +2217,21 @@ tests.push({
 });
 
 tests.push({
+  name: 'CRM enquiry scope fails closed for unknown roles and limits Accounting to PI routes',
+  run: () => {
+    const scopeDatabase = { members: [], salesReps: [{ id: 'staff-1' }], customers: [] };
+    const unknown = buildCrmListQuery({
+      collection: 'enquiries', actor: { userId: 'staff-1', role: 'CRM_UNAUTHORIZED' }, scopeDatabase, limit: 10
+    });
+    const accountingPi = buildCrmListQuery({
+      collection: 'enquiries', actor: { userId: 'acct-1', role: 'ACCOUNTING', allowEnquiryPi: true }, scopeDatabase, limit: 10
+    });
+    assert.match(unknown.sql, /WHERE 1 = 0/);
+    assert.match(accountingPi.sql, /WHERE 1 = 1/);
+  }
+});
+
+tests.push({
   name: 'CRM cutover disabled keeps request on the legacy route without SQL access',
   run: () => {
     let nextCalled = false;
@@ -2262,6 +2277,7 @@ void runAllTests().catch(error => {
   console.error('Fatal test runner error:', error);
   process.exitCode = 1;
 });
+
 
 
 
