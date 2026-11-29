@@ -2573,6 +2573,13 @@ function buildPwaManifest(db: DatabaseSchema) {
   const shortName = db.settings?.pwaAppShortName || 'HOC Light';
   const themeColor = db.settings?.pwaThemeColor || '#0f172a';
   const bgColor = db.settings?.pwaBgColor || '#ffffff';
+  const icon192Url = db.settings?.pwaAppIcon192Url || '/icons/icon-192.png';
+  const icon512Url = db.settings?.pwaAppIconUrl || '/icons/icon-512.png';
+  const maskableIconUrl = db.settings?.pwaAppMaskableIconUrl || '/icons/icon-maskable.png';
+  const iconMimeType = (url: string) => {
+    const pathname = url.toLowerCase().split('?')[0].split('#')[0];
+    return pathname.endsWith('.webp') ? 'image/webp' : pathname.endsWith('.jpg') || pathname.endsWith('.jpeg') ? 'image/jpeg' : 'image/png';
+  };
 
   return {
     id: '/',
@@ -2588,21 +2595,21 @@ function buildPwaManifest(db: DatabaseSchema) {
     categories: ['business', 'shopping', 'utilities'],
     icons: [
       {
-        src: db.settings?.pwaAppIcon192Url || '/icons/icon-192.png',
+        src: icon192Url,
         sizes: '192x192',
-        type: 'image/png',
+        type: iconMimeType(icon192Url),
         purpose: 'any'
       },
       {
-        src: db.settings?.pwaAppIconUrl || '/icons/icon-512.png',
+        src: icon512Url,
         sizes: '512x512',
-        type: 'image/png',
+        type: iconMimeType(icon512Url),
         purpose: 'any'
       },
       {
-        src: db.settings?.pwaAppMaskableIconUrl || '/icons/icon-maskable.png',
+        src: maskableIconUrl,
         sizes: '512x512',
-        type: 'image/png',
+        type: iconMimeType(maskableIconUrl),
         purpose: 'maskable'
       }
     ]
@@ -2755,8 +2762,19 @@ app.post('/api/settings/pwa-icon', requireAdminAuth, async (req: Request, res: R
     const { icon192Base64, icon512Base64, maskableBase64, appleTouchBase64, appName, appShortName, resetToDefault } = req.body;
     const db = getDatabase();
     const isCustom = !resetToDefault;
-    if (isCustom && (![icon192Base64, icon512Base64, maskableBase64, appleTouchBase64].every(value => typeof value === 'string' && value.startsWith('data:image/png;base64,')))) {
-      return res.status(400).json({ success: false, error: 'INVALID_ICON_SET', message: 'Select an image and generate all required PNG icon sizes before saving.' });
+    const isValidCappedPwaIcon = (value: unknown): value is string => {
+      if (typeof value !== 'string') return false;
+      const match = /^data:(image\\/(?:png|jpeg|webp));base64,([a-z0-9+/=]+)$/i.exec(value);
+      if (!match) return false;
+      const bytes = Buffer.from(match[2], 'base64');
+      if (!bytes.length || bytes.length > 409600) return false;
+      const mimeType = match[1].toLowerCase();
+      if (mimeType === 'image/png') return bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+      if (mimeType === 'image/jpeg') return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+      return bytes.subarray(0, 4).toString('ascii') === 'RIFF' && bytes.subarray(8, 12).toString('ascii') === 'WEBP';
+    };
+    if (isCustom && ![icon192Base64, icon512Base64, maskableBase64, appleTouchBase64].every(isValidCappedPwaIcon)) {
+      return res.status(400).json({ success: false, error: 'INVALID_ICON_SET', message: 'Every generated PWA icon must be a valid PNG, JPEG, or WebP image no larger than 400 KB.' });
     }
 
     const iconUrls = isCustom ? {
