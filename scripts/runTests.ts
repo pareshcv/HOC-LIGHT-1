@@ -2724,7 +2724,12 @@ tests.push({
     const converted = {
       id: 'pros-replay', userId: 'rep-a', userName: 'Rep A', shopName: 'Shop A',
       mobile: '9876543210', stage: 'Converted', convertedCustomerId: 'cust-replay',
-      conversionRequestKey: 'same-conversion-attempt', convertedAt: '2026-11-29T10:00:00.000Z'
+      conversionRequestKey: 'same-conversion-attempt',
+      conversionRequestFingerprint: JSON.stringify({
+        operation: 'converted', actorId: 'admin-a', method: 'POST',
+        path: '/crm/prospects/pros-replay/convert', body: {}
+      }),
+      convertedAt: '2026-11-29T10:00:00.000Z'
     };
     let writes = 0;
     const repository: any = {
