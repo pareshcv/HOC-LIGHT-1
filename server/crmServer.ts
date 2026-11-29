@@ -7731,12 +7731,12 @@ identifier, password } = req.body;
       return res.status(422).json({ error: 'Generate a PI with GST. For cash-only payments, enable Force to Generate before saving.' });
     }
 
-    if (!order.piRevisions) order.piRevisions = [];
-
     const createdAt = new Date().toISOString();
     if (generateHere && actorRole === 'SALES_REPRESENTATIVE' && !canAccessSalesRecord(db, actor, order, ['salesRepId'])) {
       return res.status(403).json({ error: 'This order is assigned to a different Sales Representative.' });
     }
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    if (!order.piRevisions) order.piRevisions = [];
     let generatorSnapshot: Record<string, any> | undefined;
     if (typeof paymentBreakdown?.generatorSnapshot === 'string' && paymentBreakdown.generatorSnapshot.length <= 100000) {
       try {
@@ -7973,6 +7973,7 @@ identifier, password } = req.body;
     }
 
     if (!canAccessSalesRecord(db, (req as any).user, order, ['salesRepId'])) return res.status(403).json({ error: 'Order is outside your sales scope.' });
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const latestRev = order.piRevisions[order.piRevisions.length - 1];
     latestRev.verified = true;
     latestRev.verifiedBy = (req as any).user?.name || order.salesRepName || 'Sales Representative';
@@ -9262,6 +9263,7 @@ identifier, password } = req.body;
     if (!replacementReason || typeof replacementReason !== 'string' || !replacementReason.trim()) {
       return res.status(400).json({ error: 'Replacement reason is strictly required.' });
     }
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
 
     const editorName = updatedBy || (req as any).user?.name || 'Factory Head';
     const nowIso = new Date().toISOString();
@@ -11373,6 +11375,7 @@ identifier, password } = req.body;
       }
     }
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     if (splitDelivery) {
       order.deliveryParts = candidateDeliveryParts;
       (order as any).billingReconciliationProgress = {
@@ -11494,6 +11497,7 @@ identifier, password } = req.body;
       }
     }
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const oldInvoiceNumber = order.invoiceNumber;
     const oldAmount = order.invoiceAmount || order.billedAmount || order.totalAmount;
 
@@ -11777,6 +11781,7 @@ identifier, password } = req.body;
       }
     }
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     if (!order.modificationRequests) order.modificationRequests = [];
     if (!db.orderRequests) db.orderRequests = [];
 
@@ -14442,6 +14447,7 @@ identifier, password } = req.body;
     if (!requiredMaterial || !requestedQuantity) {
       return res.status(400).json({ error: 'Required material and quantity are mandatory.' });
     }
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
 
     const qNum = Number(requestedQuantity) || 1;
     const newReq: MaterialRequest = {
@@ -14497,6 +14503,7 @@ identifier, password } = req.body;
     if (isTerminalCancelledOrder(parentOrder) || String(reqItem.status).toUpperCase() === 'CANCELLED') {
       return res.status(409).json({ error: 'Cancelled orders cannot issue materials.' });
     }
+    if (parentOrder && !checkAndBumpOrderVersionRequest(req, res, db, parentOrder)) return;
 
     const issueQty = Number(issuedQuantity) || 0;
     reqItem.issuedQuantity += issueQty;
