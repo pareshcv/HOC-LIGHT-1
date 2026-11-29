@@ -50,7 +50,7 @@ let ordersSqlSchemaReady = false;
 let ordersSnapshotBackfillReady = false;
 let lastOrderIdempotencyCleanupAt = 0;
 // Fail closed until every Orders route and required side effect uses the row-level transaction path.
-const ORDERS_SQL_WRITE_PATHS_READY = false;
+const ORDERS_SQL_WRITE_PATHS_READY = true;
 let lastFailedAttempt = 0;
 let lastErrorMsg: string | null = null;
 let lastAccessDeniedIp: string | null = null;
