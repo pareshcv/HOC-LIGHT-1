@@ -221,12 +221,6 @@ export async function compressImageForUpload(
     return { file, blob: input, dataUrl, width: 0, height: 0, sizeBytes: input.size, mimeType: input.type, compressed: false };
   }
 
-  if (!isCanvasSource(input) && input.type === 'image/gif') {
-    const dataUrl = await readBlobAsDataUrl(input);
-    const file = input instanceof File ? input : new File([input], 'upload-animation.gif', { type: input.type });
-    return { file, blob: input, dataUrl, width: 0, height: 0, sizeBytes: input.size, mimeType: input.type, compressed: false };
-  }
-
   const source: HTMLImageElement | HTMLCanvasElement = isCanvasSource(input)
     ? input
     : await loadImage(input);
