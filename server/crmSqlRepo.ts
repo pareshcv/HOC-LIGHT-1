@@ -500,20 +500,6 @@ function activityOwner(record: any): string {
     record?.repId || record?.actorId || '');
 }
 
-function toEnquiryEntryRows(record: any): any[][] {
-  const rows: any[][] = [];
-  for (const [entryType, entries] of [
-    ['INQUIRY', record.inquiryItems],
-    ['CONVERTED_ORDER', record.convertedOrderItems]
-  ] as const) {
-    if (!Array.isArray(entries)) continue;
-    entries.forEach((entry: any, entryPosition: number) => {
-      rows.push([String(record.id), entryType, entryPosition, JSON.stringify(entry)]);
-    });
-  }
-  return rows;
-}
-
 async function insertRelatedRows(connection: CrmSqlConnection, collection: 'auditLogs' | 'notifications', records: any[]): Promise<void> {
   const table = TABLES[collection];
   for (const record of records) {
@@ -553,7 +539,7 @@ async function writeRecord(connection: CrmSqlConnection, collection: CrmSqlColle
       'shop_name = VALUES(shop_name), status = VALUES(status), data_json = VALUES(data_json)',
       [String(record.id), String(record.customerName || record.name || ''), String(record.mobile || ''),
         String(record.email || ''), String(record.shopName || ''), String(record.status || 'new'),
-        JSON.stringify(header), dateForSql(record)]
+        JSON.stringify(header), dateForSql(record) || new Date().toISOString()]
     );
     for (const [entryType, key] of [
       ['INQUIRY', 'inquiryItems'],
@@ -564,9 +550,6 @@ async function writeRecord(connection: CrmSqlConnection, collection: CrmSqlColle
         'DELETE FROM enquiry_entries WHERE enquiry_id = ? AND entry_type = ?',
         [String(record.id), entryType]
       );
-      record[key].forEach((entry: any, entryPosition: number) => {
-        void entryPosition;
-      });
       const entries = record[key].map((entry: any, entryPosition: number) => [
         String(record.id), entryType, entryPosition, JSON.stringify(entry)
       ]);
