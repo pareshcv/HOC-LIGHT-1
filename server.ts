@@ -90,10 +90,14 @@ let persistenceStartup: Promise<void> | null = null;
 interface PersistenceRequestContext {
   writePromises: Promise<boolean>[];
   domains: string[];
+  rollbackSnapshot?: Record<string, unknown>;
+  databaseRef?: Record<string, any>;
 }
 
 function classifyRevisionDomains(req: Request): string[] {
   const path = String(req.path || '').toLowerCase();
+  if (/\/enquiries\/[^/]+\/convert-to-order(?:\/|$)/.test(path)) return ['orders', 'enquiries', 'notifications'];
+  if (/\/material-requests\/[^/]+\/issue(?:\/|$)/.test(path)) return ['orders', 'operations', 'notifications'];
   if (/\/(orders?|order-)/.test(path)) return ['orders', 'notifications'];
   if (/\/(enquiries|inquiries|enquiry|inquiry)(\/|$|-)/.test(path)) return ['enquiries', 'notifications'];
   if (/\/crm\//.test(path)) return ['crm', 'notifications'];
@@ -183,6 +187,12 @@ app.use((req: Request, res: Response, next: NextFunction) => {
     }
 
     const confirmationStartedAt = Date.now();
+    const restoreOrderRequestState = () => {
+      if (!context?.databaseRef || !context.rollbackSnapshot) return;
+      for (const [key, value] of Object.entries(context.rollbackSnapshot)) {
+        context.databaseRef[key] = value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+      }
+    };
     const logSlowPersistenceConfirmation = (outcome: 'confirmed' | 'failed') => {
       const durationMs = Date.now() - confirmationStartedAt;
       if (durationMs >= 1000) {
@@ -198,6 +208,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
         originalJson(body);
         return;
       }
+      restoreOrderRequestState();
       originalStatus(503);
       originalJson({
         success: false,
@@ -207,6 +218,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
     }).catch((error) => {
       logSlowPersistenceConfirmation('failed');
       console.error('[Database API] Save confirmation failed:', error);
+      restoreOrderRequestState();
       originalStatus(503);
       originalJson({
         success: false,
@@ -217,7 +229,30 @@ app.use((req: Request, res: Response, next: NextFunction) => {
     return res;
   }) as Response['json'];
 
-  persistenceRequestContext.run({ writePromises: [], domains: classifyRevisionDomains(req) }, () => next());
+  const domains = classifyRevisionDomains(req);
+  const context: PersistenceRequestContext = { writePromises: [], domains };
+  if (isOrdersSqlCutoverEnabled() && domains.includes('orders')) {
+    try {
+      const baseline = getDatabase() as any;
+      const rollbackKeys = [
+        'orders', 'auditLogs', 'deletedOrderIds', 'notifications', 'stockGeneral',
+        'materialRequests', 'enquiries', 'proformaInvoices', 'orderRequests',
+        'approvalRequests', 'stockJvRecords', 'settings'
+      ];
+      context.rollbackSnapshot = Object.fromEntries(rollbackKeys.map(key => [
+        key, baseline[key] === undefined ? undefined : JSON.parse(JSON.stringify(baseline[key]))
+      ]));
+    } catch (error) {
+      console.error('[Orders SQL Cutover] Could not capture request rollback state:', error);
+      res.status(503).json({
+        success: false,
+        error: 'ORDER_ROLLBACK_SNAPSHOT_UNAVAILABLE',
+        message: 'Could not safely start this order update.'
+      });
+      return;
+    }
+  }
+  persistenceRequestContext.run(context, () => next());
 });
 
 // Do not serve API reads or writes from deployment-local defaults while the
@@ -1383,7 +1418,10 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
       // Only requests classified as order mutations enter the narrow relational
       // transaction. Other domains continue through their legacy persistence path.
       pendingWrite = saveToMySQL('hoc_app_db', db, undefined, (db as any).orders, true);
-      if (requestContext) requestContext.writePromises.push(pendingWrite);
+      if (requestContext) {
+        requestContext.databaseRef = db as any;
+        requestContext.writePromises.push(pendingWrite);
+      }
       const changedDomains = ['orders'];
       pendingWrite.then(success => {
         if (!success) return;
