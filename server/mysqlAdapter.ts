@@ -2238,7 +2238,8 @@ let relationalSyncChain: Promise<unknown> = Promise.resolve();
 
 function runRelationalSync(snapshot: any, pool: mysql.Pool, forceFull = false, onlyCollection?: string, includeOrderSideEffects = false): Promise<boolean> {
   const pending = relationalSyncChain.then(async () => {
-    const synced = await syncRelationalTables(snapshot, pool, forceFull ? null : lastRelationalSnapshotSignatures, onlyCollection, includeOrderSideEffects);
+    const previousSignatures = forceFull ? null : lastRelationalSnapshotSignatures;
+    const synced = await syncRelationalTables(snapshot, pool, previousSignatures, onlyCollection, includeOrderSideEffects);
     if (synced) {
       const nextSignatures = buildRelationalSnapshotSignatures(snapshot, lastRelationalSnapshotSignatures);
       if (onlyCollection) {
@@ -2247,7 +2248,7 @@ function runRelationalSync(snapshot: any, pool: mysql.Pool, forceFull = false, o
         if (includeOrderSideEffects) {
           const orderIds = new Set<string>();
           const enquiryIds = new Set<string>();
-          const changedOrders = getChangedRelationalRecords(snapshot, 'orders', forceFull ? null : lastRelationalSnapshotSignatures)
+          const changedOrders = getChangedRelationalRecords(snapshot, 'orders', previousSignatures)
             .map((order: any) => order);
           for (const order of changedOrders) {
             for (const value of [order?.id, order?.masterOrderId, order?.orderId]) {
@@ -2269,14 +2270,14 @@ function runRelationalSync(snapshot: any, pool: mysql.Pool, forceFull = false, o
           for (const collection of ['stockGeneral', 'materialRequests', 'notifications'] as const) {
             const prior = lastRelationalSnapshotSignatures.get(collection) || new Map<string, string>();
             const next = new Map(prior);
-            for (const record of getChangedRelationalRecords(snapshot, collection, forceFull ? null : lastRelationalSnapshotSignatures).filter(isLinked)) {
+            for (const record of getChangedRelationalRecords(snapshot, collection, previousSignatures).filter(isLinked)) {
               if (record?.id) next.set(String(record.id).trim(), relationalRecordFingerprint(record));
             }
             lastRelationalSnapshotSignatures.set(collection, next);
           }
           const priorEnquiries = lastRelationalSnapshotSignatures.get('enquiries') || new Map<string, string>();
           const nextEnquiries = new Map(priorEnquiries);
-          const changedEnquiries = getChangedRelationalRecords(snapshot, 'enquiries', forceFull ? null : lastRelationalSnapshotSignatures)
+          const changedEnquiries = getChangedRelationalRecords(snapshot, 'enquiries', previousSignatures)
             .filter((record: any) => enquiryIds.has(String(record?.id || '').trim()) || orderIds.has(String(record?.wonOrderId || '').trim()));
           for (const record of changedEnquiries) {
             if (record?.id) nextEnquiries.set(String(record.id).trim(), relationalRecordFingerprint(record));
@@ -2284,7 +2285,7 @@ function runRelationalSync(snapshot: any, pool: mysql.Pool, forceFull = false, o
           lastRelationalSnapshotSignatures.set('enquiries', nextEnquiries);
 
           const orderAuditSignatures = new Map(lastRelationalSnapshotSignatures.get('auditLogs') || []);
-          const changedOrderAudit = getChangedRelationalRecords(snapshot, 'auditLogs', forceFull ? null : lastRelationalSnapshotSignatures)
+          const changedOrderAudit = getChangedRelationalRecords(snapshot, 'auditLogs', previousSignatures)
             .filter((record: any) => /order/i.test([record?.action, record?.details, record?.description, record?.masterOrderId, record?.orderId]
               .map(value => String(value || '')).join(' ')));
           for (const record of changedOrderAudit) {
