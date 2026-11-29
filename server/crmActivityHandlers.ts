@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { STAGE_PHOTO_ERROR } from '../src/utils/stagePhotoDimensions';
 import { isValidFollowupDate } from '../src/utils/followupUtils';
 import { isValidStagePhotoUpload } from './stagePhotoUpload';
+import { canAccessSalesRecord } from './crmScope';
 import {
   CrmIdempotencyError,
   CrmRecordAccessError,
@@ -41,6 +42,14 @@ const KEY_BY_COLLECTION: Record<ActivityCollection, 'calls' | 'visits' | 'follow
 
 function actorFor(request: Request): any {
   return (request as any).user || {};
+}
+
+function customerIsAccessible(database: any, actor: any, customerId: string): boolean {
+  const customer = (database?.customers || []).find((row: any) => String(row?.id || '') === customerId);
+  const contact = (database?.crmContacts || []).find((row: any) => String(row?.id || '') === customerId);
+  return customer
+    ? canAccessSalesRecord(database, actor, customer, ['assignedSalesRepId'])
+    : Boolean(contact && canAccessSalesRecord(database, actor, contact, ['userId']));
 }
 
 function requestKey(request: Request): string {
@@ -217,6 +226,7 @@ export async function handleCrmActivitySqlRoute(
       if (collection === 'crmCalls') {
         const { customerId, shopName, contactPerson, mobileNumber, city, state, purpose, outcome, notes, productInterest, nextFollowUpDate, linkedEnquiryId, linkedOrderId } = body;
         if (!shopName || !purpose) return statusError(response, 'Shop name and purpose are required.');
+        if (customerId && !customerIsAccessible(dependencies.getDatabase(), user, String(customerId))) return statusError(response, 'Customer is outside your sales scope.', 403);
         record = {
           id: newId('call'), customerId: customerId || '', shopName, contactPerson: contactPerson || '',
           mobileNumber: mobileNumber || '', city: city || '', state: state || '', purpose,
@@ -228,6 +238,7 @@ export async function handleCrmActivitySqlRoute(
       } else if (collection === 'crmVisits') {
         const { customerId, shopName, contactPerson, mobileNumber, city, state, area, nearbyLocation, purpose, response: visitResponse, interestStatus, orderStatus, nextVisitRequired, conversationQuality, notes, photoUrl, productInterest, followUpDate, gpsLocation } = body;
         if (!shopName || !area) return statusError(response, 'Shop name and area are required.');
+        if (customerId && !customerIsAccessible(dependencies.getDatabase(), user, String(customerId))) return statusError(response, 'Customer is outside your sales scope.', 403);
         if (!photoUrl || !gpsLocation || !Number.isFinite(Number(gpsLocation.latitude)) || !Number.isFinite(Number(gpsLocation.longitude)) || !gpsLocation.capturedAt) return statusError(response, 'A live GPS-stamped shop photo is required.');
         if (!isValidStagePhotoUpload(photoUrl)) return statusError(response, STAGE_PHOTO_ERROR, 422);
         record = {
@@ -314,6 +325,7 @@ export async function handleCrmActivitySqlRoute(
       if (collection === 'crmCalls') {
         const { customerId, shopName, contactPerson, mobileNumber, city, state, purpose, outcome, notes, productInterest, nextFollowUpDate } = body;
         if (!shopName || !purpose) return statusError(response, 'Shop name and purpose are required.');
+        if (customerId && !customerIsAccessible(dependencies.getDatabase(), user, String(customerId))) return statusError(response, 'Customer is outside your sales scope.', 403);
         Object.assign(record, {
           customerId: customerId || '', shopName, contactPerson: contactPerson || '',
           mobileNumber: mobileNumber || '', city: city || '', state: state || '', purpose,
@@ -323,6 +335,7 @@ export async function handleCrmActivitySqlRoute(
       } else if (collection === 'crmVisits') {
         const { customerId, shopName, contactPerson, mobileNumber, city, state, area, nearbyLocation, purpose, response: visitResponse, interestStatus, orderStatus, nextVisitRequired, conversationQuality, notes, photoUrl, productInterest, followUpDate, gpsLocation } = body;
         if (!shopName || !area) return statusError(response, 'Shop name and area are required.');
+        if (customerId && !customerIsAccessible(dependencies.getDatabase(), user, String(customerId))) return statusError(response, 'Customer is outside your sales scope.', 403);
         if (followUpDate && !isValidFollowupDate(followUpDate)) return statusError(response, 'Invalid follow-up date.');
         if (photoUrl && photoUrl !== current.photoUrl && !isValidStagePhotoUpload(photoUrl)) return statusError(response, STAGE_PHOTO_ERROR, 422);
         Object.assign(record, {

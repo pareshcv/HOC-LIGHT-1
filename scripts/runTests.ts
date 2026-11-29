@@ -2279,10 +2279,17 @@ tests.push({
     };
     try {
       const call = await invoke('crmCalls', '/crm/calls', { shopName: 'Shop A', purpose: 'Visit', nextFollowUpDate: '' });
+      const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 11, 8, 10, 0, 7, 128, 1, 1, 0x11, 0, 0xff, 0xd9]);
+      const visit = await invoke('crmVisits', '/crm/visits', {
+        shopName: 'Shop A', area: 'West', photoUrl: 'data:image/jpeg;base64,' + jpeg.toString('base64'),
+        gpsLocation: { latitude: 23.02, longitude: 72.57, capturedAt: '2026-11-20T10:00:00.000Z' }
+      });
       const followup = await invoke('crmFollowUps', '/crm/followups', { shopName: 'Shop A', dueDate: '2026-12-01' });
       assert.equal(call.statusCode, 200);
+      assert.equal(visit.statusCode, 200);
       assert.equal(followup.statusCode, 200);
       assert.equal(live.crmCalls.length, 1);
+      assert.equal(live.crmVisits.length, 1);
       assert.equal(live.crmFollowUps.length, 1);
       assert.equal(snapshotWrites, 0, 'the SQL handler must never call saveDatabase');
       assert.equal(live.crmCalls[0].version, 1);
@@ -2309,7 +2316,7 @@ tests.push({
       method: 'PUT', path: '/crm/calls/call-conflict', params: { id: 'call-conflict' },
       body: { shopName: 'Shop A', purpose: 'New', version: 3 }, query: {},
       user: { userId: 'admin-a', role: 'MAIN_ADMIN' }, get: () => 'attempt-conflict'
-    } as any, response, { getDatabase: () => ({ salesReps: [], customers: [] }), repository });
+    } as any, response, { enabled: () => true, getDatabase: () => ({ salesReps: [], customers: [] }), repository });
     assert.equal(response.statusCode, 409);
     assert.deepEqual(response.body.currentRecord, current);
   }
@@ -2331,7 +2338,7 @@ tests.push({
     await handleCrmActivitySqlRoute('crmVisits', {
       method: 'GET', path: '/crm/visits', params: {}, query: { cursor, limit: '25', slim: 'true' },
       user: { userId: 'rep-a', role: 'SALES_REPRESENTATIVE' }
-    } as any, response, { getDatabase: () => ({ salesReps: [{ id: 'rep-a' }], members: [], customers: [] }), repository });
+    } as any, response, { enabled: () => true, getDatabase: () => ({ salesReps: [{ id: 'rep-a' }], members: [], customers: [] }), repository });
     assert.equal(options.collection, 'crmVisits');
     assert.equal(options.cursor, cursor);
     assert.equal(options.limit, 25);
@@ -2363,7 +2370,7 @@ tests.push({
       method: 'PUT', path: '/crm/visits/visit-media', params: { id: 'visit-media' },
       body: { shopName: 'Shop A', area: 'West', notes: 'Updated' }, query: {},
       user: { userId: 'rep-a', role: 'SALES_REPRESENTATIVE' }, get: () => 'visit-media-attempt'
-    } as any, response, { getDatabase: () => ({ salesReps: [{ id: 'rep-a' }], customers: [], crmVisits: [] }), repository });
+    } as any, response, { enabled: () => true, getDatabase: () => ({ salesReps: [{ id: 'rep-a' }], customers: [], crmVisits: [] }), repository });
     assert.equal(written.photoUrl, stored.photoUrl);
     assert.deepEqual(written.gpsLocation, stored.gpsLocation);
     assert.equal(response.body.visit.photoUrl, stored.photoUrl);
@@ -2385,7 +2392,7 @@ tests.push({
     await handleCrmActivitySqlRoute('crmCalls', {
       method: 'GET', path: '/crm/calls', params: {}, query: {},
       user: { userId: 'admin-a', role: 'MAIN_ADMIN' }
-    } as any, response, { getDatabase: () => ({ crmCalls: [{ id: 'kv-stale' }] }), repository });
+    } as any, response, { enabled: () => true, getDatabase: () => ({ crmCalls: [{ id: 'kv-stale' }] }), repository });
     assert.equal(calls, 1);
     assert.equal(response.statusCode, 503);
     assert.equal(JSON.stringify(response.body).includes('kv-stale'), false);
