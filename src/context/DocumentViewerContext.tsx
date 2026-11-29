@@ -1,4 +1,4 @@
-import { prepareStagePhotoDownload } from '../utils/stagePhoto';
+import { triggerStoredFileDownload } from '../utils/storedFileDownload';
 import { createPortal } from 'react-dom';
 import galleryStyles from './gallery.css?inline';
 import React, { createContext, useContext, useState, useRef, useCallback, useEffect, ReactNode } from 'react';
@@ -482,95 +482,67 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
     }
   };
 
+  const getStoredFileExtension = useCallback(() => {
+    if (isPdf) return '.pdf';
+    const sourceName = currentDocument?.fileName || (() => {
+      try {
+        return decodeURIComponent(new URL(getFullMediaUrl(activeUrl), window.location.href).pathname.split('/').pop() || '');
+      } catch {
+        return '';
+      }
+    })();
+    const match = /\\.(webp|jpe?g|png|gif|bmp)$/i.exec(sourceName);
+    if (match) return '.' + match[1].toLowerCase();
+    return currentDocument?.documentType === 'PI' || currentDocument?.documentType === 'INVOICE' ? '.jpg' : '.jpg';
+  }, [activeUrl, currentDocument?.documentType, currentDocument?.fileName, isPdf]);
+
   const handleDownload = async () => {
     if (!activeUrl) return;
-    const stagePhoto = !isPdf && ['PHOTO', 'PARCEL', 'BILTY', 'MATERIAL_ISSUE', 'QC'].includes(currentDocument?.documentType || '');
-    let revoke: (() => void) | undefined;
-    let objectUrl: string | undefined;
+    let revokeMedia: (() => void) | undefined;
+    let revokeDownload: (() => void) | undefined;
     try {
       const media = await loadAuthenticatedMedia(activeUrl);
-      revoke = media.revoke;
+      revokeMedia = media.revoke;
       const response = await fetch(media.src);
       if (!response.ok) throw new Error('Unable to download the original photo.');
-      const original = await response.blob();
-      const blob = stagePhoto ? await prepareStagePhotoDownload(original) : original;
-      objectUrl = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = objectUrl;
-      const ext = isPdf ? '.pdf' : stagePhoto ? '.jpg' : blob.type === 'image/png' ? '.png' : blob.type === 'image/webp' ? '.webp' : '.jpg';
+      const storedBlob = await response.blob();
       const cleanTitle = (currentDocument?.title || 'photo').replace(/[^a-zA-Z0-9_-]/g, '_');
-      link.download = `${cleanTitle}${imageList.length > 1 ? `-${currentIndex + 1}` : ''}${ext}`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
+      const ext = getStoredFileExtension();
+      const fileName = `${cleanTitle}${imageList.length > 1 ? `-${currentIndex + 1}` : ''}${ext}`;
+      revokeDownload = triggerStoredFileDownload(storedBlob, fileName);
       setDownloaded(true);
       setTimeout(() => setDownloaded(false), 2500);
     } catch {
       const original = getFullMediaUrl(activeUrl);
-      if (!stagePhoto && !isPrivateMediaUrl(original) && /^https?:\/\//i.test(original) && new URL(original).origin !== window.location.origin) {
+      if (!isPrivateMediaUrl(original) && /^https?:\\/\\//i.test(original) && new URL(original).origin !== window.location.origin) {
         window.open(original, '_blank', 'noopener,noreferrer');
       } else {
         setCopyFeedback('Could not download the original file. Please try again.');
       }
     } finally {
-      revoke?.();
-      if (objectUrl) {
-        const downloadUrl = objectUrl;
-        setTimeout(() => URL.revokeObjectURL(downloadUrl), 30_000);
-      }
+      revokeMedia?.();
+      if (revokeDownload) setTimeout(revokeDownload, 30_000);
     }
   };
 
-  // Helper: Convert active URL into an actual File object for sending as real photocopy
+  // Helper: Return the exact stored file bytes for sharing; never render through canvas.
   const getPhotocopyFile = async (): Promise<File | null> => {
     if (currentDocument?.shareFile && imageList.length <= 1) return currentDocument.shareFile;
     if (!activeUrl) return null;
     const cleanTitle = (currentDocument?.title || 'photocopy').replace(/[^a-zA-Z0-9_-]/g, '_');
-    const ext = isPdf ? '.pdf' : '.jpg';
-    const fileName = `${cleanTitle}${imageList.length > 1 ? `-${currentIndex + 1}` : ''}${ext}`;
-
+    const fileName = `${cleanTitle}${imageList.length > 1 ? `-${currentIndex + 1}` : ''}${getStoredFileExtension()}`;
+    const media = await loadAuthenticatedMedia(activeUrl);
     try {
-      const sourceUrl = viewerUrl || activeUrl;
-      if (sourceUrl.startsWith('data:') || sourceUrl.startsWith('blob:')) {
-        const res = await fetch(sourceUrl);
-        const blob = await res.blob();
-        return new File([blob], fileName, { type: blob.type || (isPdf ? 'application/pdf' : 'image/jpeg') });
-      }
-
-      const res = await fetch(sourceUrl, { mode: 'cors' }).catch(() => null);
-      if (res && res.ok) {
-        const blob = await res.blob();
-        return new File([blob], fileName, { type: blob.type || (isPdf ? 'application/pdf' : 'image/jpeg') });
-      }
-
-      // Fallback via Canvas if remote CORS permits drawing
-      if (!isPdf) {
-        const img = new Image();
-        img.crossOrigin = 'anonymous';
-        const loaded = await new Promise<boolean>((resolve) => {
-          img.onload = () => resolve(true);
-          img.onerror = () => resolve(false);
-          img.src = activeUrl;
-        });
-
-        if (loaded) {
-          const canvas = document.createElement('canvas');
-          canvas.width = img.naturalWidth || img.width || 800;
-          canvas.height = img.naturalHeight || img.height || 600;
-          const ctx = canvas.getContext('2d');
-          if (ctx) {
-            ctx.drawImage(img, 0, 0);
-            const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.95));
-            if (blob) {
-              return new File([blob], fileName, { type: 'image/jpeg' });
-            }
-          }
-        }
-      }
-    } catch (e) {
-      console.warn('Photocopy file conversion note:', e);
+      const response = await fetch(media.src);
+      if (!response.ok) return null;
+      const storedBlob = await response.blob();
+      return new File([storedBlob], fileName, { type: storedBlob.type || (isPdf ? 'application/pdf' : 'application/octet-stream') });
+    } catch (error) {
+      console.warn('Could not read the stored photocopy file:', error);
+      return null;
+    } finally {
+      media.revoke?.();
     }
-    return null;
   };
 
   // Primary Action: Google Drive Style "Send as photocopy"
@@ -627,48 +599,21 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
     try {
       if (!isPdf && navigator.clipboard && 'write' in navigator.clipboard) {
         const file = await getPhotocopyFile();
-        if (file) {
-          try {
-            let pngBlob: Blob;
-            if (file.type === 'image/png') {
-              pngBlob = file;
-            } else {
-              const objectUrl = URL.createObjectURL(file);
-              try {
-                const image = new Image();
-                image.src = objectUrl;
-                await new Promise<void>((resolve, reject) => {
-                  image.onload = () => resolve();
-                  image.onerror = () => reject(new Error('Could not decode the image for clipboard copy.'));
-                });
-                const canvas = document.createElement('canvas');
-                canvas.width = image.naturalWidth;
-                canvas.height = image.naturalHeight;
-                const context = canvas.getContext('2d');
-                if (!context) throw new Error('Could not prepare image clipboard data.');
-                context.drawImage(image, 0, 0);
-                pngBlob = await new Promise<Blob>((resolve, reject) =>
-                  canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not encode image clipboard data.')), 'image/png')
-                );
-              } finally {
-                URL.revokeObjectURL(objectUrl);
-              }
-            }
-            await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
-            setCopyFeedback('Photocopy image copied to clipboard.');
-            setIsPreparingCopy(false);
-            setTimeout(() => setCopyFeedback(null), 3500);
-            return;
-          } catch (clipErr) {
-            console.warn('Direct image clipboard item write error:', clipErr);
-          }
+        if (file && file.type.startsWith('image/')) {
+          await navigator.clipboard.write([new ClipboardItem({ [file.type]: file })]);
+          setCopyFeedback('Photocopy image copied to clipboard.');
+          setIsPreparingCopy(false);
+          setTimeout(() => setCopyFeedback(null), 3500);
+          return;
         }
       }
-      setCopyFeedback('Could not copy the document image. No link was copied.');
+      setCopyFeedback('This browser cannot copy the stored image format to the clipboard. The stored file was not converted.');
+      setIsPreparingCopy(false);
+      setTimeout(() => setCopyFeedback(null), 3500);
+    } catch {
+      setCopyFeedback('Could not copy the stored image. The stored file was not converted.');
       setIsPreparingCopy(false);
       setTimeout(() => setCopyFeedback(null), 3000);
-    } catch {
-      setIsPreparingCopy(false);
     }
   };
 
