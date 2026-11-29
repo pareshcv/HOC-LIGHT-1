@@ -491,7 +491,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
         return '';
       }
     })();
-    const match = /\\.(webp|jpe?g|png|gif|bmp)$/i.exec(sourceName);
+    const match = /\.(webp|jpe?g|png|gif|bmp)$/i.exec(sourceName);
     if (match) return '.' + match[1].toLowerCase();
     return currentDocument?.documentType === 'PI' || currentDocument?.documentType === 'INVOICE' ? '.jpg' : '.jpg';
   }, [activeUrl, currentDocument?.documentType, currentDocument?.fileName, isPdf]);
@@ -514,7 +514,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
       setTimeout(() => setDownloaded(false), 2500);
     } catch {
       const original = getFullMediaUrl(activeUrl);
-      if (!isPrivateMediaUrl(original) && /^https?:\\/\\//i.test(original) && new URL(original).origin !== window.location.origin) {
+      if (!isPrivateMediaUrl(original) && /^https?:\/\//i.test(original) && new URL(original).origin !== window.location.origin) {
         window.open(original, '_blank', 'noopener,noreferrer');
       } else {
         setCopyFeedback('Could not download the original file. Please try again.');
