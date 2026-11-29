@@ -30,11 +30,6 @@ const TABLES: Record<CrmSqlCollection, string> = {
   notifications: 'notifications'
 };
 
-const CRM_TOMBSTONE_TYPES = new Set([
-  'enquiry', 'crm_call', 'crm_visit', 'crm_contact', 'crm_prospect',
-  'crm_opportunity', 'crm_followup', 'crm_target'
-]);
-
 export class CrmRecordConflictError extends Error {
   readonly statusCode = 409;
   constructor(readonly currentRecord: any | null, message = 'The CRM record changed. Reload it and retry.') {
@@ -219,8 +214,16 @@ function buildEnquiryScope(actor: any, db: any): { sql: string; params: any[] } 
   return { sql: '(' + clauses.join(' OR ') + ')', params };
 }
 
-function buildActivityScope(actor: any, db: any): { sql: string; params: any[] } {
+function buildActivityScope(actor: any, db: any, collection?: CrmSqlCollection): { sql: string; params: any[] } {
   const role = normalizeRole(actor?.role);
+  if (collection === 'notifications') {
+    if (['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(role)) return { sql: '1 = 1', params: [] };
+    if (!actor?.userId) return { sql: '1 = 0', params: [] };
+    return {
+      sql: "(recipient_id = '' OR recipient_id = ?) AND (recipient_role = 'ALL' OR recipient_role = ?)",
+      params: [String(actor.userId), role]
+    };
+  }
   if (['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(role)) return { sql: '1 = 1', params: [] };
   if (!actor?.userId) return { sql: '1 = 0', params: [] };
   if (role === 'CUSTOMER') return { sql: 'customer_id = ?', params: [String(actor.userId)] };
@@ -246,7 +249,7 @@ export function buildCrmListQuery(options: CrmListOptions): { sql: string; count
   const limit = Math.max(1, Math.min(100, Math.floor(Number(options.limit) || 50)));
   const scope = collection === 'enquiries'
     ? buildEnquiryScope(options.actor, options.scopeDatabase)
-    : buildActivityScope(options.actor, options.scopeDatabase);
+    : buildActivityScope(options.actor, options.scopeDatabase, collection);
   const filters: string[] = [scope.sql];
   const params: any[] = [...scope.params];
 
@@ -283,7 +286,9 @@ export function buildCrmListQuery(options: CrmListOptions): { sql: string; count
     : "CASE WHEN JSON_VALID(data_json) THEN JSON_REMOVE(data_json, '$.inquiryItems', '$.convertedOrderItems', '$.items', '$.photos', '$.visitPhotos', '$.photoUrl', '$.gpsLocation') ELSE data_json END AS data_json";
   const projection = collection === 'enquiries'
     ? 'id, customer_name, mobile, email, shop_name, status, created_at, ' + slimProjection
-    : 'id, user_id, customer_id, created_at, ' + slimProjection;
+    : collection === 'notifications'
+      ? 'id, recipient_id, recipient_role, created_at, ' + slimProjection
+      : 'id, user_id, customer_id, created_at, ' + slimProjection;
   const sql = 'SELECT ' + projection + ' FROM ' + table +
     ' WHERE ' + pageFilters.join(' AND ') +
     ' ORDER BY created_at DESC, id DESC LIMIT ?';
@@ -426,6 +431,9 @@ function recordFromRow(collection: CrmSqlCollection, row: any): any | null {
     if (!output.mobile && row.mobile) output.mobile = row.mobile;
     if (!output.email && row.email) output.email = row.email;
     if (!output.shopName && row.shop_name) output.shopName = row.shop_name;
+  } else if (collection === 'notifications') {
+    if (!output.recipientId && row.recipient_id) output.recipientId = row.recipient_id;
+    if (!output.recipientRole && row.recipient_role) output.recipientRole = row.recipient_role;
   } else {
     if (!output.userId && row.user_id) output.userId = row.user_id;
     if (!output.customerId && row.customer_id) output.customerId = row.customer_id;
@@ -502,8 +510,12 @@ async function insertRelatedRows(connection: CrmSqlConnection, collection: 'audi
   }
 }
 
-async function writeRecord(connection: CrmSqlConnection, collection: CrmSqlCollection, record: any, isNew: boolean): Promise<void> {
+async function writeRecord(connection: CrmSqlConnection, collection: CrmSqlCollection, record: any): Promise<void> {
   const table = TABLES[collection];
+  if (collection === 'auditLogs' || collection === 'notifications') {
+    await insertRelatedRows(connection, collection, [record]);
+    return;
+  }
   if (collection === 'enquiries') {
     const header = { ...record };
     delete header.inquiryItems;
@@ -587,7 +599,9 @@ export function createCrmSqlRepository(dependencies: CrmSqlRepositoryDependencie
     const [rows]: any = await connection.execute(
       'SELECT id, ' + (collection === 'enquiries'
         ? 'customer_name, mobile, email, shop_name, status, created_at, data_json'
-        : 'user_id, customer_id, created_at, data_json') +
+        : collection === 'notifications'
+          ? 'recipient_id, recipient_role, created_at, data_json'
+          : 'user_id, customer_id, created_at, data_json') +
       ' FROM ' + TABLES[collection] + ' WHERE id = ? LIMIT 1',
       [String(id)]
     );
@@ -653,7 +667,7 @@ export function createCrmSqlRepository(dependencies: CrmSqlRepositoryDependencie
         version: Number(current?.version || 0) + 1,
         updatedAt: new Date().toISOString()
       };
-      await writeRecord(connection, options.collection, record, !current);
+      await writeRecord(connection, options.collection, record);
       await insertRelatedRows(connection, 'auditLogs', options.auditLogs || []);
       await insertRelatedRows(connection, 'notifications', options.notifications || []);
       const response: CrmWriteResult = {
@@ -717,7 +731,7 @@ export function createCrmSqlRepository(dependencies: CrmSqlRepositoryDependencie
   const applyCrmBackfillRecord = async (collection: CrmSqlCollection, incoming: any): Promise<CrmBackfillDecision> => {
     const id = String(incoming?.id || '').trim();
     if (!id) throw new TypeError('Backfill records require an ID.');
-    if (!CRM_SQL_COLLECTIONS.includes(collection) || ['auditLogs', 'notifications'].includes(collection)) {
+    if (!CRM_SQL_COLLECTIONS.includes(collection)) {
       throw new TypeError('Unsupported CRM backfill collection.');
     }
     const contentHash = createStableHash({ collection, incoming });
@@ -748,7 +762,7 @@ export function createCrmSqlRepository(dependencies: CrmSqlRepositoryDependencie
             ? Math.max(Number(current.version || 0) + 1, Number(incoming.version || 1))
             : Math.max(1, Number(incoming.version || 1))
         };
-        await writeRecord(connection, collection, record, !current);
+        await writeRecord(connection, collection, record);
       }
       await complete(requestKey, operationScope, contentHash, 200, decision, { connection });
       return decision;
