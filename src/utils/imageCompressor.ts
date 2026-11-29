@@ -10,18 +10,9 @@ export interface ImageCompressionOptions {
   quality?: number;
 }
 
-function readAsDataUrl(file: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read image.'));
-    reader.onerror = () => reject(new Error('Could not read image.'));
-    reader.readAsDataURL(file);
-  });
-}
-
 export const compressImageFile = async (
   file: File,
-  maxWidth = 500,
+  maxWidth = 2560,
   quality = 0.82
 ): Promise<string> => {
   if (!file.type.startsWith('image/')) {
@@ -41,7 +32,7 @@ export const compressMultipleImageFiles = async (
   files: File[],
   options: ImageCompressionOptions = {}
 ): Promise<string[]> => {
-  const maxDimension = options.maxWidth || options.maxHeight || 1200;
+  const maxDimension = options.maxWidth || options.maxHeight || 2560;
   const quality = options.quality || 0.75;
   const results: string[] = [];
   for (const file of files) {
