@@ -351,7 +351,7 @@ export function buildCrmListQuery(options: CrmListOptions): { sql: string; count
 
   const slimProjection = options.slim === false
     ? 'data_json'
-    : "CASE WHEN JSON_VALID(data_json) THEN JSON_REMOVE(data_json, '$.inquiryItems', '$.convertedOrderItems', '$.items', '$.photos', '$.visitPhotos', '$.photoUrl', '$.gpsLocation') ELSE data_json END AS data_json";
+    : "CASE WHEN JSON_VALID(data_json) THEN JSON_REMOVE(data_json, '$.inquiryItems', '$.convertedOrderItems', '$.items', '$.photos', '$.visitPhotos') ELSE data_json END AS data_json";
   const projection = collection === 'enquiries'
     ? 'id, customer_name, mobile, email, shop_name, status, created_at, ' + slimProjection
     : collection === 'notifications'
@@ -535,7 +535,7 @@ function isRecordAllowed(collection: CrmSqlCollection, actor: any, db: any, reco
 
 function slimRecord(record: any): any {
   const output = { ...record };
-  for (const key of ['inquiryItems', 'convertedOrderItems', 'items', 'photos', 'visitPhotos', 'photoUrl', 'gpsLocation']) {
+  for (const key of ['inquiryItems', 'convertedOrderItems', 'items', 'photos', 'visitPhotos']) {
     delete output[key];
   }
   return output;
@@ -727,77 +727,68 @@ export function createCrmSqlRepository(dependencies: CrmSqlRepositoryDependencie
     return record;
   });
 
-  const upsertCrmRecord = async (options: CrmWriteOptions): Promise<CrmWriteResult> => {
-    const id = String(options.record?.id || '').trim();
-    const requestKey = String(options.requestKey || '').trim();
-    if (!id) throw new TypeError('A CRM record ID is required.');
-    if (!requestKey) throw new TypeError('A per-attempt CRM idempotency key is required.');
-    if (!CRM_SQL_COLLECTIONS.includes(options.collection)) {
-      throw new TypeError('Unsupported CRM mutation collection.');
-    }
-    const operationScope = 'crm_' + options.collection + '_write';
-    const requestHash = createStableHash(options.idempotencyPayload ?? {
-      operation: 'upsert',
-      collection: options.collection,
-      record: options.record,
-      expectedVersion: options.expectedVersion
-    });
-
+  const upsertCrmRecords = async (writes: CrmWriteOptions[]): Promise<CrmWriteResult[]> => {
+    if (!Array.isArray(writes) || writes.length === 0) throw new TypeError('At least one CRM mutation is required.');
     return transaction(async connection => {
-      const claimResult = await claim(requestKey, operationScope, requestHash, { connection });
-      idempotencyClaimError(claimResult);
-      const idempotency = claimResult as OrderWriteIdempotencyClaim;
-      if (idempotency.kind === 'replay') {
-        return { ...(idempotency.response || {}), replayed: true };
-      }
-
-      const [rows]: any = await connection.execute(
-        'SELECT id, data_json FROM ' + TABLES[options.collection] + ' WHERE id = ? FOR UPDATE',
-        [id]
-      );
-      const currentRow = Array.isArray(rows) ? rows[0] : null;
-      const current = currentRow ? recordFromRow(options.collection, currentRow) : null;
-      if (options.actor && current && !isRecordAllowed(options.collection, options.actor, options.scopeDatabase, current)) {
-        throw new CrmRecordAccessError();
-      }
-      if (options.expectedVersion !== undefined && Number(options.expectedVersion) !== Number(current?.version || 0)) {
-        const permittedCurrent = current && options.actor &&
-          isRecordAllowed(options.collection, options.actor, options.scopeDatabase, current)
-          ? current
-          : null;
-        throw new CrmRecordConflictError(permittedCurrent);
-      }
-      if (options.requireAbsent && current) {
-        const permittedCurrent = options.actor && isRecordAllowed(options.collection, options.actor, options.scopeDatabase, current) ? current : null;
-        throw new CrmRecordConflictError(permittedCurrent, 'This CRM record ID already exists. Refresh and retry.');
-      }
-      const record = {
-        ...options.record,
-        id,
-        version: Number(current?.version || 0) + 1,
-        updatedAt: new Date().toISOString()
-      };
-      await writeRecord(connection, options.collection, record);
-      if (options.collection === 'enquiries' && options.clearEnquiryTombstone) {
-        await connection.execute("DELETE FROM deleted_records WHERE id = ? AND entity_type = 'enquiry'", [id]);
-      }
-      if (options.collection === 'enquiries' && options.incrementProductEnquiryCountId) {
-        await connection.execute(
-          "UPDATE products SET data_json = JSON_SET(CASE WHEN JSON_VALID(data_json) THEN data_json ELSE JSON_OBJECT() END, '$.enquiriesCount', COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(CASE WHEN JSON_VALID(data_json) THEN data_json ELSE JSON_OBJECT() END, '$.enquiriesCount')) AS UNSIGNED), 0) + 1) WHERE id = ?",
-          [String(options.incrementProductEnquiryCountId)]
+      const results: CrmWriteResult[] = [];
+      for (const options of writes) {
+        const id = String(options.record?.id || '').trim();
+        const requestKey = String(options.requestKey || '').trim();
+        if (!id) throw new TypeError('A CRM record ID is required.');
+        if (!requestKey) throw new TypeError('A per-attempt CRM idempotency key is required.');
+        if (!CRM_SQL_COLLECTIONS.includes(options.collection)) throw new TypeError('Unsupported CRM mutation collection.');
+        const operationScope = 'crm_' + options.collection + '_write';
+        const requestHash = createStableHash(options.idempotencyPayload ?? {
+          operation: 'upsert', collection: options.collection, record: options.record, expectedVersion: options.expectedVersion
+        });
+        const claimResult = await claim(requestKey, operationScope, requestHash, { connection });
+        idempotencyClaimError(claimResult);
+        const idempotency = claimResult as OrderWriteIdempotencyClaim;
+        if (idempotency.kind === 'replay') {
+          results.push({ ...(idempotency.response || {}), replayed: true } as CrmWriteResult);
+          continue;
+        }
+        const [rows]: any = await connection.execute(
+          'SELECT id, data_json FROM ' + TABLES[options.collection] + ' WHERE id = ? FOR UPDATE', [id]
         );
+        const currentRow = Array.isArray(rows) ? rows[0] : null;
+        const current = currentRow ? recordFromRow(options.collection, currentRow) : null;
+        if (options.actor && current && !isRecordAllowed(options.collection, options.actor, options.scopeDatabase, current)) {
+          throw new CrmRecordAccessError();
+        }
+        if (options.expectedVersion !== undefined && Number(options.expectedVersion) !== Number(current?.version || 0)) {
+          const permittedCurrent = current && options.actor && isRecordAllowed(options.collection, options.actor, options.scopeDatabase, current) ? current : null;
+          throw new CrmRecordConflictError(permittedCurrent);
+        }
+        if (options.requireAbsent && current) {
+          const permittedCurrent = options.actor && isRecordAllowed(options.collection, options.actor, options.scopeDatabase, current) ? current : null;
+          throw new CrmRecordConflictError(permittedCurrent, 'This CRM record ID already exists. Refresh and retry.');
+        }
+        const record = { ...options.record, id, version: Number(current?.version || 0) + 1, updatedAt: new Date().toISOString() };
+        await writeRecord(connection, options.collection, record);
+        if (options.collection === 'enquiries' && options.clearEnquiryTombstone) {
+          await connection.execute("DELETE FROM deleted_records WHERE id = ? AND entity_type = 'enquiry'", [id]);
+        }
+        if (options.collection === 'enquiries' && options.incrementProductEnquiryCountId) {
+          await connection.execute(
+            "UPDATE products SET data_json = JSON_SET(CASE WHEN JSON_VALID(data_json) THEN data_json ELSE JSON_OBJECT() END, '$.enquiriesCount', COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(CASE WHEN JSON_VALID(data_json) THEN data_json ELSE JSON_OBJECT() END, '$.enquiriesCount')) AS UNSIGNED), 0) + 1) WHERE id = ?",
+            [String(options.incrementProductEnquiryCountId)]
+          );
+        }
+        await insertRelatedRows(connection, 'auditLogs', options.auditLogs || []);
+        await insertRelatedRows(connection, 'notifications', options.notifications || []);
+        const response: CrmWriteResult = {
+          record, replayed: false, postCommit: { collection: options.collection, id, deleted: false, record }
+        };
+        await complete(requestKey, operationScope, requestHash, 200, response, { connection });
+        results.push(response);
       }
-      await insertRelatedRows(connection, 'auditLogs', options.auditLogs || []);
-      await insertRelatedRows(connection, 'notifications', options.notifications || []);
-      const response: CrmWriteResult = {
-        record,
-        replayed: false,
-        postCommit: { collection: options.collection, id, deleted: false, record }
-      };
-      await complete(requestKey, operationScope, requestHash, 200, response, { connection });
-      return response;
+      return results;
     });
   };
+
+  const upsertCrmRecord = async (options: CrmWriteOptions): Promise<CrmWriteResult> =>
+    (await upsertCrmRecords([options]))[0];
 
   const deleteCrmRecordWithTombstone = async (
     options: CrmWriteOptions
@@ -894,13 +885,14 @@ export function createCrmSqlRepository(dependencies: CrmSqlRepositoryDependencie
     });
   };
 
-  return { listCrmRecords, getCrmRecord, upsertCrmRecord, deleteCrmRecordWithTombstone, applyCrmBackfillRecord };
+  return { listCrmRecords, getCrmRecord, upsertCrmRecord, upsertCrmRecords, deleteCrmRecordWithTombstone, applyCrmBackfillRecord };
 }
 
 const defaultCrmSqlRepository = createCrmSqlRepository();
 export const listCrmRecords = defaultCrmSqlRepository.listCrmRecords;
 export const getCrmRecord = defaultCrmSqlRepository.getCrmRecord;
 export const upsertCrmRecord = defaultCrmSqlRepository.upsertCrmRecord;
+export const upsertCrmRecords = defaultCrmSqlRepository.upsertCrmRecords;
 export const deleteCrmRecordWithTombstone = defaultCrmSqlRepository.deleteCrmRecordWithTombstone;
 export const applyCrmBackfillRecord = defaultCrmSqlRepository.applyCrmBackfillRecord;
 

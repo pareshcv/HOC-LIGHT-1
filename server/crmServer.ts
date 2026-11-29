@@ -22,6 +22,7 @@ import { formatUniversalItemLine, editedOrderItemLine } from '../src/utils/unive
 import { createCrmReportPdf } from './crmReportPdf';
 import { canAccessSalesRecord, salesScopeIds, publicCustomer, sessionDisplayName } from './crmScope';
 import { createCrmEnquiryDraftMiddleware, getCrmEnquiryDraftDatabase, interceptCrmEnquirySnapshotSave } from './crmEnquiryHandlers';
+import { handleCrmActivitySqlRoute } from './crmActivityHandlers';
 import { indianDateKey, isValidFollowupDate } from '../src/utils/followupUtils';
 import { getApprovedPi, getApprovedPiPaymentBreakdown, approvedPiReference } from '../src/utils/accountingProvenance';
 import { Router, Request, Response } from 'express';
@@ -15569,6 +15570,7 @@ identifier, password } = req.body;
 
   // Calling Register
   router.get('/crm/calls', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+    if (isCrmSqlCutoverEnabled()) return handleCrmActivitySqlRoute('crmCalls', req, res, { getDatabase: sourceGetDatabase, onCommit: onSqlCommit });
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
@@ -15635,6 +15637,7 @@ identifier, password } = req.body;
   });
 
   router.post('/crm/calls', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    if (isCrmSqlCutoverEnabled()) return handleCrmActivitySqlRoute('crmCalls', req, res, { getDatabase: sourceGetDatabase, onCommit: onSqlCommit });
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const { customerId, shopName, contactPerson, mobileNumber, city, state, purpose, outcome, notes, productInterest, nextFollowUpDate, linkedEnquiryId, linkedOrderId } = req.body;
@@ -15675,6 +15678,7 @@ identifier, password } = req.body;
 
 
   router.put('/crm/calls/:id', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    if (isCrmSqlCutoverEnabled()) return handleCrmActivitySqlRoute('crmCalls', req, res, { getDatabase: sourceGetDatabase, onCommit: onSqlCommit });
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const call = (db.crmCalls || []).find((row: any) => row.id === req.params.id);
@@ -15695,6 +15699,7 @@ identifier, password } = req.body;
   });
 
   router.delete('/crm/calls/:id', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    if (isCrmSqlCutoverEnabled()) return handleCrmActivitySqlRoute('crmCalls', req, res, { getDatabase: sourceGetDatabase, onCommit: onSqlCommit });
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const index = (db.crmCalls || []).findIndex((row: any) => row.id === req.params.id);
@@ -15708,6 +15713,7 @@ identifier, password } = req.body;
 
   // Shop Visit Register
   router.get('/crm/visits', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+    if (isCrmSqlCutoverEnabled()) return handleCrmActivitySqlRoute('crmVisits', req, res, { getDatabase: sourceGetDatabase, onCommit: onSqlCommit });
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
@@ -15720,6 +15726,7 @@ identifier, password } = req.body;
   });
 
   router.post('/crm/visits', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    if (isCrmSqlCutoverEnabled()) return handleCrmActivitySqlRoute('crmVisits', req, res, { getDatabase: sourceGetDatabase, onCommit: onSqlCommit });
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const { customerId, shopName, contactPerson, mobileNumber, city, state, area, nearbyLocation, purpose, response, interestStatus, orderStatus, nextVisitRequired, conversationQuality, notes, photoUrl, productInterest, followUpDate, gpsLocation } = req.body;
@@ -15767,6 +15774,7 @@ identifier, password } = req.body;
   });
 
   router.put('/crm/visits/:id', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    if (isCrmSqlCutoverEnabled()) return handleCrmActivitySqlRoute('crmVisits', req, res, { getDatabase: sourceGetDatabase, onCommit: onSqlCommit });
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const visit = (db.crmVisits || []).find((row: any) => row.id === req.params.id);
@@ -15790,6 +15798,7 @@ identifier, password } = req.body;
   });
 
   router.delete('/crm/visits/:id', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    if (isCrmSqlCutoverEnabled()) return handleCrmActivitySqlRoute('crmVisits', req, res, { getDatabase: sourceGetDatabase, onCommit: onSqlCommit });
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const index = (db.crmVisits || []).findIndex((row: any) => row.id === req.params.id);
@@ -15942,6 +15951,7 @@ identifier, password } = req.body;
 
   // Follow-up Center
   router.get('/crm/followups', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+    if (isCrmSqlCutoverEnabled()) return handleCrmActivitySqlRoute('crmFollowUps', req, res, { getDatabase: sourceGetDatabase, onCommit: onSqlCommit });
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
@@ -15955,6 +15965,7 @@ identifier, password } = req.body;
   });
 
   router.post('/crm/followups', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    if (isCrmSqlCutoverEnabled()) return handleCrmActivitySqlRoute('crmFollowUps', req, res, { getDatabase: sourceGetDatabase, onCommit: onSqlCommit });
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const { title, description, customerId, shopName, dueDate, type } = req.body;
@@ -15981,6 +15992,7 @@ identifier, password } = req.body;
   });
 
   router.put('/crm/followups/:id/status', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    if (isCrmSqlCutoverEnabled()) return handleCrmActivitySqlRoute('crmFollowUps', req, res, { getDatabase: sourceGetDatabase, onCommit: onSqlCommit });
     const db = ensureCrmDataInitialized(getDatabase());
     const fupId = req.params.id;
     const fup = (db.crmFollowUps || []).find((f: any) => f.id === fupId);

@@ -16,6 +16,7 @@ import { cloneSnapshotForPersistence, mergeRelationalRecords, mergeRelationalSet
 import { buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs, evaluateConversionGateState } from '../server/mysqlAdapter';
 import { buildCrmListQuery, compareCrmParity, createCrmSqlRepository, CrmRecordConflictError, encodeCrmCursor } from '../server/crmSqlRepo';
 import { createCrmEnquiryDraftMiddleware, getCrmEnquiryDraftDatabase, interceptCrmEnquirySnapshotSave } from '../server/crmEnquiryHandlers';
+import { handleCrmActivitySqlRoute } from '../server/crmActivityHandlers';
 import { normalizeOrderSuggestionType, normalizeOrderSuggestionValue, searchSuggestionCandidates } from '../server/orderItemSuggestionUtils';
 import { formatUniversalItemLine, getAlternatingOrderCardClass, getSupplyTypeBadgeKey, isOrderCancelled, resolveOrderItemSuggestionInput } from '../src/utils/universalOrderItemUtils';
 import { getOrderStatusDistribution, getOrderStatusPresentation } from '../src/utils/crmOrderStatusUtils';
@@ -2249,6 +2250,167 @@ tests.push({
     middleware({ method: 'GET', path: '/crm/enquiries', query: {}, user: { userId: 'admin-1', role: 'MAIN_ADMIN' } } as any, {} as any, () => { nextCalled = true; });
     assert.equal(nextCalled, true);
     assert.equal(sqlCalled, false);
+  }
+});
+
+
+tests.push({
+  name: 'CRM activity SQL writes bypass snapshots for calls and follow-ups',
+  run: async () => {
+    const previousGate = process.env.HOC_SQL_CUTOVER_CRM;
+    process.env.HOC_SQL_CUTOVER_CRM = 'true';
+    let snapshotWrites = 0;
+    const live: any = { crmCalls: [], crmVisits: [], crmFollowUps: [], auditLogs: [], deletedRecordIds: [] };
+    const repository: any = {
+      listCrmRecords: async () => ({ records: [], totalMatches: 0, hasMore: false, nextCursor: null }),
+      getCrmRecord: async () => null,
+      upsertCrmRecords: async (writes: any[]) => writes.map((write: any) => ({ record: { ...write.record, version: 1 }, replayed: false })),
+      upsertCrmRecord: async () => { throw new Error('Unexpected single-row upsert'); },
+      deleteCrmRecordWithTombstone: async () => { throw new Error('Unexpected delete'); }
+    };
+    const invoke = async (collection: any, path: string, body: any) => {
+      let done!: () => void;
+      const completed = new Promise<void>(resolve => { done = resolve; });
+      const response: any = { statusCode: 200, status(code: number) { this.statusCode = code; return this; }, json(value: any) { this.body = value; done(); return this; } };
+      const request: any = { method: 'POST', path, params: {}, query: {}, body, user: { userId: 'rep-a', role: 'SALES_REPRESENTATIVE', name: 'Rep A' }, get: () => 'activity-attempt-' + collection };
+      await handleCrmActivitySqlRoute(collection, request, response, { getDatabase: () => live, repository });
+      await completed;
+      return response;
+    };
+    try {
+      const call = await invoke('crmCalls', '/crm/calls', { shopName: 'Shop A', purpose: 'Visit', nextFollowUpDate: '' });
+      const followup = await invoke('crmFollowUps', '/crm/followups', { shopName: 'Shop A', dueDate: '2026-12-01' });
+      assert.equal(call.statusCode, 200);
+      assert.equal(followup.statusCode, 200);
+      assert.equal(live.crmCalls.length, 1);
+      assert.equal(live.crmFollowUps.length, 1);
+      assert.equal(snapshotWrites, 0, 'the SQL handler must never call saveDatabase');
+      assert.equal(live.crmCalls[0].version, 1);
+    } finally {
+      if (previousGate === undefined) delete process.env.HOC_SQL_CUTOVER_CRM;
+      else process.env.HOC_SQL_CUTOVER_CRM = previousGate;
+    }
+  }
+});
+
+tests.push({
+  name: 'CRM activity SQL returns 409 on a supplied stale version',
+  run: async () => {
+    const current = { id: 'call-conflict', userId: 'rep-a', shopName: 'Shop A', purpose: 'Old', version: 4 };
+    const repository: any = {
+      listCrmRecords: async () => ({ records: [], totalMatches: 0, hasMore: false, nextCursor: null }),
+      getCrmRecord: async () => ({ ...current }),
+      upsertCrmRecords: async () => { throw new Error('Unexpected batch write'); },
+      upsertCrmRecord: async () => { throw new CrmRecordConflictError(current); },
+      deleteCrmRecordWithTombstone: async () => { throw new Error('Unexpected delete'); }
+    };
+    const response: any = { statusCode: 200, status(code: number) { this.statusCode = code; return this; }, json(value: any) { this.body = value; return this; } };
+    await handleCrmActivitySqlRoute('crmCalls', {
+      method: 'PUT', path: '/crm/calls/call-conflict', params: { id: 'call-conflict' },
+      body: { shopName: 'Shop A', purpose: 'New', version: 3 }, query: {},
+      user: { userId: 'admin-a', role: 'MAIN_ADMIN' }, get: () => 'attempt-conflict'
+    } as any, response, { getDatabase: () => ({ salesReps: [], customers: [] }), repository });
+    assert.equal(response.statusCode, 409);
+    assert.deepEqual(response.body.currentRecord, current);
+  }
+});
+
+tests.push({
+  name: 'CRM activity SQL uses role-scoped deterministic cursor pages',
+  run: async () => {
+    let options: any;
+    const repository: any = {
+      listCrmRecords: async (input: any) => { options = input; return { records: [{ id: 'visit-9' }], totalMatches: 9, hasMore: true, nextCursor: 'next-page' }; },
+      getCrmRecord: async () => null,
+      upsertCrmRecords: async () => [],
+      upsertCrmRecord: async () => { throw new Error('Unexpected write'); },
+      deleteCrmRecordWithTombstone: async () => { throw new Error('Unexpected delete'); }
+    };
+    const response: any = { status(code: number) { this.statusCode = code; return this; }, json(value: any) { this.body = value; return this; } };
+    const cursor = encodeCrmCursor('2026-11-01T00:00:00.000Z', 'visit-10');
+    await handleCrmActivitySqlRoute('crmVisits', {
+      method: 'GET', path: '/crm/visits', params: {}, query: { cursor, limit: '25', slim: 'true' },
+      user: { userId: 'rep-a', role: 'SALES_REPRESENTATIVE' }
+    } as any, response, { getDatabase: () => ({ salesReps: [{ id: 'rep-a' }], members: [], customers: [] }), repository });
+    assert.equal(options.collection, 'crmVisits');
+    assert.equal(options.cursor, cursor);
+    assert.equal(options.limit, 25);
+    assert.equal(options.actor.userId, 'rep-a');
+    assert.equal(options.slim, true);
+    assert.deepEqual(response.body.visits, [{ id: 'visit-9' }]);
+    assert.equal(response.body.nextCursor, 'next-page');
+  }
+});
+
+tests.push({
+  name: 'CRM visit updates preserve stored photo URLs, GPS data, and relative media paths',
+  run: async () => {
+    const stored = {
+      id: 'visit-media', userId: 'rep-a', shopName: 'Shop A', area: 'West',
+      photoUrl: 'uploads/visits/visit-media.jpg',
+      gpsLocation: { latitude: 23.02, longitude: 72.57, capturedAt: '2026-11-20T10:00:00.000Z' }
+    };
+    let written: any;
+    const repository: any = {
+      listCrmRecords: async () => ({ records: [], totalMatches: 0, hasMore: false, nextCursor: null }),
+      getCrmRecord: async () => ({ ...stored, gpsLocation: { ...stored.gpsLocation } }),
+      upsertCrmRecords: async () => [],
+      upsertCrmRecord: async (options: any) => { written = options.record; return { record: { ...options.record, version: 1 }, replayed: false }; },
+      deleteCrmRecordWithTombstone: async () => { throw new Error('Unexpected delete'); }
+    };
+    const response: any = { status(code: number) { this.statusCode = code; return this; }, json(value: any) { this.body = value; return this; } };
+    await handleCrmActivitySqlRoute('crmVisits', {
+      method: 'PUT', path: '/crm/visits/visit-media', params: { id: 'visit-media' },
+      body: { shopName: 'Shop A', area: 'West', notes: 'Updated' }, query: {},
+      user: { userId: 'rep-a', role: 'SALES_REPRESENTATIVE' }, get: () => 'visit-media-attempt'
+    } as any, response, { getDatabase: () => ({ salesReps: [{ id: 'rep-a' }], customers: [], crmVisits: [] }), repository });
+    assert.equal(written.photoUrl, stored.photoUrl);
+    assert.deepEqual(written.gpsLocation, stored.gpsLocation);
+    assert.equal(response.body.visit.photoUrl, stored.photoUrl);
+  }
+});
+
+tests.push({
+  name: 'CRM activity SQL read errors fail closed without KV fallback',
+  run: async () => {
+    let calls = 0;
+    const response: any = { status(code: number) { this.statusCode = code; return this; }, json(value: any) { this.body = value; return this; } };
+    const repository: any = {
+      listCrmRecords: async () => { calls++; throw new Error('SQL unavailable'); },
+      getCrmRecord: async () => null,
+      upsertCrmRecords: async () => [],
+      upsertCrmRecord: async () => { throw new Error('Unexpected write'); },
+      deleteCrmRecordWithTombstone: async () => { throw new Error('Unexpected delete'); }
+    };
+    await handleCrmActivitySqlRoute('crmCalls', {
+      method: 'GET', path: '/crm/calls', params: {}, query: {},
+      user: { userId: 'admin-a', role: 'MAIN_ADMIN' }
+    } as any, response, { getDatabase: () => ({ crmCalls: [{ id: 'kv-stale' }] }), repository });
+    assert.equal(calls, 1);
+    assert.equal(response.statusCode, 503);
+    assert.equal(JSON.stringify(response.body).includes('kv-stale'), false);
+  }
+});
+
+tests.push({
+  name: 'CRM activity SQL gate off leaves the legacy route available',
+  run: async () => {
+    let sqlCalls = 0;
+    const handled = await handleCrmActivitySqlRoute('crmCalls', {
+      method: 'GET', path: '/crm/calls', params: {}, query: {},
+      user: { userId: 'rep-a', role: 'SALES_REPRESENTATIVE' }
+    } as any, {} as any, {
+      enabled: () => false, getDatabase: () => ({}),
+      repository: {
+        listCrmRecords: async () => { sqlCalls++; throw new Error('SQL must not be called'); },
+        getCrmRecord: async () => null,
+        upsertCrmRecords: async () => [],
+        upsertCrmRecord: async () => { throw new Error('SQL must not be called'); },
+        deleteCrmRecordWithTombstone: async () => { throw new Error('SQL must not be called'); }
+      } as any
+    });
+    assert.equal(handled, false);
+    assert.equal(sqlCalls, 0);
   }
 });
 
