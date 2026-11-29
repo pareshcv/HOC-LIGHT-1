@@ -2205,12 +2205,19 @@ app.post('/api/upload/generated-pi', async (req: Request, res: Response) => {
   }
 
   const { dataUrl, name } = req.body || {};
-  const prefix = 'data:image/png;base64,';
-  const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-  if (typeof dataUrl !== 'string' || !dataUrl.startsWith(prefix) ||
-      !Buffer.from(dataUrl.slice(prefix.length, prefix.length + 12), 'base64').subarray(0, 8).equals(pngSignature)) {
-    return res.status(400).json({ error: 'A generated PNG image is required.' });
-  }
+  const imageMatch = typeof dataUrl === 'string'
+    ? /^data:(image\\/(?:png|jpeg|webp));base64,([a-z0-9+/=]+)$/i.exec(dataUrl)
+    : null;
+  if (!imageMatch) return res.status(400).json({ error: 'A generated PNG, JPEG, or WebP image is required.' });
+  const imageBytes = Buffer.from(imageMatch[2], 'base64');
+  const imageMime = imageMatch[1].toLowerCase();
+  const validSignature = imageMime === 'image/png'
+    ? imageBytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+    : imageMime === 'image/jpeg'
+      ? imageBytes[0] === 0xff && imageBytes[1] === 0xd8 && imageBytes[2] === 0xff
+      : imageBytes.subarray(0, 4).toString('ascii') === 'RIFF' && imageBytes.subarray(8, 12).toString('ascii') === 'WEBP';
+  if (!validSignature) return res.status(400).json({ error: 'Generated PI image data is invalid.' });
+  if (imageBytes.length > 409600) return res.status(413).json({ error: 'Generated PI images must be 400 KB or smaller.' });
 
   try {
     const reference = typeof name === 'string' ? name.replace(/^PI-/i, '') : '';
