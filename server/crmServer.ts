@@ -92,7 +92,11 @@ import {
   startOrderListColumnBackfill,
   isOrderListBackfillReady,
   claimOrderWriteIdempotency,
-  completeOrderWriteIdempotency
+  completeOrderWriteIdempotency,
+  evaluateConversionGateState,
+  withCrmTransaction,
+  persistOrdersWithinTransaction,
+  markRelationalSnapshotCommitted
 } from './mysqlAdapter';
 import {
   isEditableOrderSuggestionCategory,
@@ -1497,7 +1501,8 @@ export function requireRoles(...roles: string[]) {
 
 export function createCrmRouter(
   getDatabase: () => ExtendedDatabase,
-  saveDatabase: (db: ExtendedDatabase) => Promise<boolean> | void
+  saveDatabase: (db: ExtendedDatabase) => Promise<boolean> | void,
+  onSqlCommit?: (db: ExtendedDatabase, domains: string[]) => void
 ): Router {
   globalGetDatabase = getDatabase;
   globalSaveDatabase = saveDatabase;
@@ -4872,280 +4877,459 @@ identifier, password } = req.body;
   });
 
   // Convert Inquiry to Factory Order with Spec Modifications, PI Decision & Instructions
-  router.post('/crm/enquiries/:id/convert-to-order', (req: Request, res: Response) => {
-    const db = ensureCrmDataInitialized(getDatabase());
+  router.post('/crm/enquiries/:id/convert-to-order', async (req: Request, res: Response) => {
     const { id } = req.params;
-    const {
-      items,
-      makePi,
-      piInstructions,
-      factoryInstructions,
-      shareInstructions,
-      notes,
-      readyStockQty = 0,
-      toManufactureQty,
-      convertedBy,
-      convertedRole = 'sales_rep',
-      deliveryTimeline,
-      emergencyProduction
-    } = req.body;
-
-    const enquiry = (db.enquiries || []).find(e => e.id === id);
-    if (!enquiry) {
-      return res.status(404).json({ error: 'Inquiry record not found.' });
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+    const actor: any = (req as any).user || {};
+    const actorRole = normalizeRole(actor.role);
+    if (!id || id.length > 255) return res.status(400).json({ error: 'A valid inquiry ID is required.' });
+    if (!['MAIN_ADMIN', 'SALES_HEAD', 'SALES_REPRESENTATIVE'].includes(actorRole)) {
+      return res.status(403).json({ error: 'You are not allowed to convert this inquiry.' });
     }
 
-    // Lockdown: Prevent duplicate conversion (idempotent handling)
-    if (enquiry.status === 'converted' && enquiry.wonOrderId) {
-      const existingOrder = (db.orders || []).find(o => o.id === enquiry.wonOrderId);
-      if (existingOrder) {
-        return res.json({ success: true, order: existingOrder, message: `Inquiry already converted to Order #${enquiry.wonOrderId}.` });
+    // These reads are used only for preflight authorization; gate evaluation happens before initialization or mutation.
+    const preflightDb = getDatabase();
+    const preflightEnquiry = (preflightDb.enquiries || []).find((entry: any) => String(entry?.id || '') === String(id));
+    if (preflightEnquiry && actorRole !== 'MAIN_ADMIN' &&
+        !canAccessSalesRecord(preflightDb, { ...actor, role: actorRole }, preflightEnquiry, ['salesRepId', 'assignedSalesRepId'])) {
+      return res.status(403).json({ error: 'You are not allowed to convert this inquiry.' });
+    }
+
+    const conversionGateState = evaluateConversionGateState();
+    if (conversionGateState === 'fail_closed_503') {
+      return res.status(503).json({
+        error: 'Atomic inquiry conversion is unavailable unless HOC_SQL_CUTOVER_CRM and HOC_SQL_CUTOVER_ORDERS are both enabled together.'
+      });
+    }
+
+    const { items, makePi, piInstructions, factoryInstructions, shareInstructions, notes,
+      readyStockQty = 0, toManufactureQty, convertedBy, convertedRole = 'sales_rep',
+      deliveryTimeline, emergencyProduction } = body;
+
+    const performConversion = (db: ExtendedDatabase): any => {
+      const existingAuditIds = new Set((db.auditLogs || []).map((entry: any) => String(entry?.id || '')));
+      const existingNotificationIds = new Set((db.notifications || []).map((entry: any) => String(entry?.id || '')));
+      const enquiry = (db.enquiries || []).find(e => e.id === id);
+      if (!enquiry) {
+        return { status: 404, body: { error: 'Inquiry record not found.' }, changed: false };
       }
-      return res.status(400).json({ error: `This inquiry has already been converted to Order #${enquiry.wonOrderId}. Duplicate orders cannot be created.` });
-    }
-
-    const now = new Date();
-    const { dateStr, timeStr } = getIndianDateTime(now);
-    const orderId = generateEnterpriseOrderId(db, now);
-
-    let orderItems = Array.isArray(items) && items.length > 0 ? items : (enquiry.inquiryItems || []);
-    // Preserve ALL items including rejected items with isRejected: true flag and full supplyType retention
-    orderItems = orderItems.map((it: any, idx: number) => {
-      const origInqItem = Array.isArray(enquiry.inquiryItems) ? enquiry.inquiryItems[idx] : null;
-      let supplyType = (it as any)?.supplyType || (it as any)?.supply_type || (it as any)?.supplyPrefix || 
-        ((it as any)?.supplyMode === 'skd' ? 'SKD' : (it as any)?.supplyMode === 'housing' ? 'Housing' : undefined) ||
-        (it as any)?.itemType || 
-        (origInqItem as any)?.supplyType || (origInqItem as any)?.supply_type || (origInqItem as any)?.supplyPrefix ||
-        ((origInqItem as any)?.supplyMode === 'skd' ? 'SKD' : (origInqItem as any)?.supplyMode === 'housing' ? 'Housing' : undefined) ||
-        (origInqItem as any)?.itemType;
-      if (!supplyType) {
-        const textToCheck = [it.variant, it.description, it.productName, it.modelNumber, origInqItem?.variant, origInqItem?.description, enquiry.selectedVariant, enquiry.message].filter(Boolean).join(' ');
-        if (/\b(?:Housing)\b/i.test(textToCheck)) {
-          supplyType = 'Housing';
-        } else if (/\b(?:SKD)\b/i.test(textToCheck)) {
-          supplyType = 'SKD';
-        } else {
-          supplyType = 'Finish';
+  
+      // Lockdown: Prevent duplicate conversion (idempotent handling)
+      if (enquiry.status === 'converted' && enquiry.wonOrderId) {
+        const existingOrder = (db.orders || []).find(o => o.id === enquiry.wonOrderId);
+        if (existingOrder) {
+          return { status: 200, body: { success: true, order: existingOrder, message: `Inquiry already converted to Order #${enquiry.wonOrderId}.` }, changed: false };
         }
+        return { status: 400, body: { error: `This inquiry has already been converted to Order #${enquiry.wonOrderId}. Duplicate orders cannot be created.` }, changed: false };
       }
-      const quotedPrice = it.quotedPrice !== undefined && String(it.quotedPrice).trim() !== ''
-        ? String(it.quotedPrice).trim()
-        : (origInqItem?.quotedPrice !== undefined && String(origInqItem.quotedPrice).trim() !== '' ? String(origInqItem.quotedPrice).trim() : undefined);
-
-      return {
-        ...it,
-        supplyType: supplyType,
-        itemType: supplyType,
-        unit: it.unit || origInqItem?.unit || 'PCS',
-        quotedPrice: quotedPrice,
-        isRejected: Boolean(it.isRejected || it.status === 'rejected'),
-        status: (it.isRejected || it.status === 'rejected') ? 'rejected' : 'active'
+  
+      const now = new Date();
+      const { dateStr, timeStr } = getIndianDateTime(now);
+      const orderId = generateEnterpriseOrderId(db, now);
+  
+      let orderItems = Array.isArray(items) && items.length > 0 ? items : (enquiry.inquiryItems || []);
+      // Preserve ALL items including rejected items with isRejected: true flag and full supplyType retention
+      orderItems = orderItems.map((it: any, idx: number) => {
+        const origInqItem = Array.isArray(enquiry.inquiryItems) ? enquiry.inquiryItems[idx] : null;
+        let supplyType = (it as any)?.supplyType || (it as any)?.supply_type || (it as any)?.supplyPrefix || 
+          ((it as any)?.supplyMode === 'skd' ? 'SKD' : (it as any)?.supplyMode === 'housing' ? 'Housing' : undefined) ||
+          (it as any)?.itemType || 
+          (origInqItem as any)?.supplyType || (origInqItem as any)?.supply_type || (origInqItem as any)?.supplyPrefix ||
+          ((origInqItem as any)?.supplyMode === 'skd' ? 'SKD' : (origInqItem as any)?.supplyMode === 'housing' ? 'Housing' : undefined) ||
+          (origInqItem as any)?.itemType;
+        if (!supplyType) {
+          const textToCheck = [it.variant, it.description, it.productName, it.modelNumber, origInqItem?.variant, origInqItem?.description, enquiry.selectedVariant, enquiry.message].filter(Boolean).join(' ');
+          if (/\b(?:Housing)\b/i.test(textToCheck)) {
+            supplyType = 'Housing';
+          } else if (/\b(?:SKD)\b/i.test(textToCheck)) {
+            supplyType = 'SKD';
+          } else {
+            supplyType = 'Finish';
+          }
+        }
+        const quotedPrice = it.quotedPrice !== undefined && String(it.quotedPrice).trim() !== ''
+          ? String(it.quotedPrice).trim()
+          : (origInqItem?.quotedPrice !== undefined && String(origInqItem.quotedPrice).trim() !== '' ? String(origInqItem.quotedPrice).trim() : undefined);
+  
+        return {
+          ...it,
+          supplyType: supplyType,
+          itemType: supplyType,
+          unit: it.unit || origInqItem?.unit || 'PCS',
+          quotedPrice: quotedPrice,
+          isRejected: Boolean(it.isRejected || it.status === 'rejected'),
+          status: (it.isRejected || it.status === 'rejected') ? 'rejected' : 'active'
+        };
+      });
+  
+      if (orderItems.length === 0) {
+        orderItems = [{
+          productName: enquiry.productName || enquiry.productModel || 'Standard Factory Order Item',
+          modelNumber: enquiry.modelNumber || 'HOC-STD-01',
+          variant: enquiry.selectedVariant || 'Standard',
+          quantity: typeof enquiry.quantity === 'number' ? enquiry.quantity : (parseInt(String(enquiry.quantity), 10) || 100),
+          quotedPrice: (enquiry as any).quotedPrice ? String((enquiry as any).quotedPrice).trim() : undefined,
+          isRejected: false,
+          status: 'active'
+        }];
+      }
+  
+      // Active items only for manufacture calculations
+      const activeItems = orderItems.filter((it: any) => !it.isRejected && it.status !== 'rejected');
+      const totalQty = activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0);
+      const readyQty = Math.min(totalQty, Math.max(0, Number(readyStockQty) || 0));
+      const prodQty = typeof toManufactureQty === 'number' ? Math.max(0, toManufactureQty) : Math.max(0, totalQty - readyQty);
+  
+      const assignedRep = (enquiry.salesRepId ? db.salesReps.find(r => r.id === enquiry.salesRepId) : null) || db.salesReps.find(r => r.status === 'active');
+      if (!assignedRep) return { status: 409, body: { error: 'No active sales representative exists in the database.' }, changed: false };
+  
+      const isPiRequired = Boolean(makePi ?? req.body.piRequired);
+      const timelineVal = deliveryTimeline !== undefined ? Number(deliveryTimeline) : 4;
+      const isEmergency = Boolean(emergencyProduction);
+      const orderDueDate = new Date(now.getTime() + timelineVal * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  
+      const newOrder: OrderRecord = {
+        id: orderId,
+        masterOrderId: orderId,
+        inquiryId: id,
+        customerId: enquiry.customerId || `cust-${Date.now()}`,
+        customerName: enquiry.customerName || enquiry.customerShopName || 'Direct Customer',
+        customerShopName: enquiry.customerShopName || enquiry.companyName || enquiry.customerName || 'Direct Enterprise Client',
+        customerMobile: enquiry.customerMobile || enquiry.customerPhone || enquiry.visitorPhone || '',
+        customerCity: enquiry.city || '',
+        salesRepId: assignedRep.id,
+        salesRepName: assignedRep.name,
+        salesRepMobile: assignedRep.mobile,
+        referenceId: assignedRep.mobile,
+        items: orderItems,
+        totalQuantity: `${totalQty} Units`,
+        totalOrderedQty: totalQty,
+        totalDeliverableQty: totalQty,
+        acceptedQuantity: totalQty,
+        readyStockQty: readyQty,
+        toManufactureQty: prodQty,
+        orderStatus: 'pending',
+        date: dateStr,
+        time: timeStr,
+        createdAt: now.toISOString(),
+        piRequired: isPiRequired,
+        piStatus: isPiRequired ? 'PI_PENDING' : 'PI_NOT_REQUIRED',
+        piInstructions: isPiRequired ? (piInstructions ? String(piInstructions).trim() : '') : undefined,
+        factoryInstructions: (() => {
+          const cleanFact = factoryInstructions ? String(factoryInstructions).trim() : undefined;
+          const cleanShare = shareInstructions ? String(shareInstructions).trim() : undefined;
+          const cleanNote = notes ? String(notes).trim() : undefined;
+          const isLineList = (str?: string) => str ? /^#1\s*(\[|\w+|-|\(|\d)/i.test(str.trim()) || (str.includes('#1 ') && str.includes('#2 ') && !str.includes('📝 Instructions:')) : false;
+  
+          if (cleanFact && !isLineList(cleanFact)) return cleanFact;
+          if (cleanShare && !isLineList(cleanShare)) return cleanShare;
+          if (cleanNote && !isLineList(cleanNote)) return cleanNote;
+          if (enquiry.shareInstructions && !isLineList(enquiry.shareInstructions)) return String(enquiry.shareInstructions).trim();
+          if (enquiry.orderInstructions && !isLineList(enquiry.orderInstructions)) return String(enquiry.orderInstructions).trim();
+  
+          if (enquiry.message) {
+            const match = enquiry.message.match(/(?:\*Order Instructions:\*|📝 Instructions:)\s*([^\n|]+)/i);
+            if (match && match[1] && match[1].trim() && !isLineList(match[1])) {
+              return match[1].trim();
+            }
+          }
+          return undefined;
+        })(),
+        shareInstructions: (() => {
+          const cleanFact = factoryInstructions ? String(factoryInstructions).trim() : undefined;
+          const cleanShare = shareInstructions ? String(shareInstructions).trim() : undefined;
+          const cleanNote = notes ? String(notes).trim() : undefined;
+          const isLineList = (str?: string) => str ? /^#1\s*(\[|\w+|-|\(|\d)/i.test(str.trim()) || (str.includes('#1 ') && str.includes('#2 ') && !str.includes('📝 Instructions:')) : false;
+  
+          if (cleanShare && !isLineList(cleanShare)) return cleanShare;
+          if (cleanFact && !isLineList(cleanFact)) return cleanFact;
+          if (cleanNote && !isLineList(cleanNote)) return cleanNote;
+          if (enquiry.shareInstructions && !isLineList(enquiry.shareInstructions)) return String(enquiry.shareInstructions).trim();
+          if (enquiry.orderInstructions && !isLineList(enquiry.orderInstructions)) return String(enquiry.orderInstructions).trim();
+  
+          if (enquiry.message) {
+            const match = enquiry.message.match(/(?:\*Order Instructions:\*|📝 Instructions:)\s*([^\n|]+)/i);
+            if (match && match[1] && match[1].trim() && !isLineList(match[1])) {
+              return match[1].trim();
+            }
+          }
+          return undefined;
+        })(),
+        notes: (() => {
+          const cleanFact = factoryInstructions ? String(factoryInstructions).trim() : undefined;
+          const cleanShare = shareInstructions ? String(shareInstructions).trim() : undefined;
+          const cleanNote = notes ? String(notes).trim() : undefined;
+          const isLineList = (str?: string) => str ? /^#1\s*(\[|\w+|-|\(|\d)/i.test(str.trim()) || (str.includes('#1 ') && str.includes('#2 ') && !str.includes('📝 Instructions:')) : false;
+  
+          if (cleanNote && !isLineList(cleanNote)) return cleanNote;
+          if (cleanFact && !isLineList(cleanFact)) return cleanFact;
+          if (cleanShare && !isLineList(cleanShare)) return cleanShare;
+          if (enquiry.shareInstructions && !isLineList(enquiry.shareInstructions)) return String(enquiry.shareInstructions).trim();
+          if (enquiry.orderInstructions && !isLineList(enquiry.orderInstructions)) return String(enquiry.orderInstructions).trim();
+  
+          if (enquiry.message) {
+            const match = enquiry.message.match(/(?:\*Order Instructions:\*|📝 Instructions:)\s*([^\n|]+)/i);
+            if (match && match[1] && match[1].trim() && !isLineList(match[1])) {
+              return match[1].trim();
+            }
+          }
+          return undefined;
+        })(),
+        factoryStage: isPiRequired ? 'new_order' : 'order_confirmed',
+        billingStatus: 'NOT_TRIGGERED',
+        approvalPendingStatus: 'NONE',
+        deliveryTimeline: timelineVal,
+        emergencyProduction: isEmergency,
+        dueDate: orderDueDate,
+        inquiryPiFileUrl: enquiry.inquiryPiFileUrl,
+        inquiryPiFileName: enquiry.inquiryPiFileName,
+        orderAuditTrail: [],
+        stockJvRecords: [],
+        holdHistory: []
       };
-    });
-
-    if (orderItems.length === 0) {
-      orderItems = [{
-        productName: enquiry.productName || enquiry.productModel || 'Standard Factory Order Item',
-        modelNumber: enquiry.modelNumber || 'HOC-STD-01',
-        variant: enquiry.selectedVariant || 'Standard',
-        quantity: typeof enquiry.quantity === 'number' ? enquiry.quantity : (parseInt(String(enquiry.quantity), 10) || 100),
-        quotedPrice: (enquiry as any).quotedPrice ? String((enquiry as any).quotedPrice).trim() : undefined,
-        isRejected: false,
-        status: 'active'
-      }];
-    }
-
-    // Active items only for manufacture calculations
-    const activeItems = orderItems.filter((it: any) => !it.isRejected && it.status !== 'rejected');
-    const totalQty = activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0);
-    const readyQty = Math.min(totalQty, Math.max(0, Number(readyStockQty) || 0));
-    const prodQty = typeof toManufactureQty === 'number' ? Math.max(0, toManufactureQty) : Math.max(0, totalQty - readyQty);
-
-    const assignedRep = (enquiry.salesRepId ? db.salesReps.find(r => r.id === enquiry.salesRepId) : null) || db.salesReps.find(r => r.status === 'active');
-    if (!assignedRep) return res.status(409).json({ error: 'No active sales representative exists in the database.' });
-
-    const isPiRequired = Boolean(makePi ?? req.body.piRequired);
-    const timelineVal = deliveryTimeline !== undefined ? Number(deliveryTimeline) : 4;
-    const isEmergency = Boolean(emergencyProduction);
-    const orderDueDate = new Date(now.getTime() + timelineVal * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-
-    const newOrder: OrderRecord = {
-      id: orderId,
-      masterOrderId: orderId,
-      inquiryId: id,
-      customerId: enquiry.customerId || `cust-${Date.now()}`,
-      customerName: enquiry.customerName || enquiry.customerShopName || 'Direct Customer',
-      customerShopName: enquiry.customerShopName || enquiry.companyName || enquiry.customerName || 'Direct Enterprise Client',
-      customerMobile: enquiry.customerMobile || enquiry.customerPhone || enquiry.visitorPhone || '',
-      customerCity: enquiry.city || '',
-      salesRepId: assignedRep.id,
-      salesRepName: assignedRep.name,
-      salesRepMobile: assignedRep.mobile,
-      referenceId: assignedRep.mobile,
-      items: orderItems,
-      totalQuantity: `${totalQty} Units`,
-      totalOrderedQty: totalQty,
-      totalDeliverableQty: totalQty,
-      acceptedQuantity: totalQty,
-      readyStockQty: readyQty,
-      toManufactureQty: prodQty,
-      orderStatus: 'pending',
-      date: dateStr,
-      time: timeStr,
-      createdAt: now.toISOString(),
-      piRequired: isPiRequired,
-      piStatus: isPiRequired ? 'PI_PENDING' : 'PI_NOT_REQUIRED',
-      piInstructions: isPiRequired ? (piInstructions ? String(piInstructions).trim() : '') : undefined,
-      factoryInstructions: (() => {
-        const cleanFact = factoryInstructions ? String(factoryInstructions).trim() : undefined;
-        const cleanShare = shareInstructions ? String(shareInstructions).trim() : undefined;
-        const cleanNote = notes ? String(notes).trim() : undefined;
-        const isLineList = (str?: string) => str ? /^#1\s*(\[|\w+|-|\(|\d)/i.test(str.trim()) || (str.includes('#1 ') && str.includes('#2 ') && !str.includes('📝 Instructions:')) : false;
-
-        if (cleanFact && !isLineList(cleanFact)) return cleanFact;
-        if (cleanShare && !isLineList(cleanShare)) return cleanShare;
-        if (cleanNote && !isLineList(cleanNote)) return cleanNote;
-        if (enquiry.shareInstructions && !isLineList(enquiry.shareInstructions)) return String(enquiry.shareInstructions).trim();
-        if (enquiry.orderInstructions && !isLineList(enquiry.orderInstructions)) return String(enquiry.orderInstructions).trim();
-
-        if (enquiry.message) {
-          const match = enquiry.message.match(/(?:\*Order Instructions:\*|📝 Instructions:)\s*([^\n|]+)/i);
-          if (match && match[1] && match[1].trim() && !isLineList(match[1])) {
-            return match[1].trim();
-          }
-        }
-        return undefined;
-      })(),
-      shareInstructions: (() => {
-        const cleanFact = factoryInstructions ? String(factoryInstructions).trim() : undefined;
-        const cleanShare = shareInstructions ? String(shareInstructions).trim() : undefined;
-        const cleanNote = notes ? String(notes).trim() : undefined;
-        const isLineList = (str?: string) => str ? /^#1\s*(\[|\w+|-|\(|\d)/i.test(str.trim()) || (str.includes('#1 ') && str.includes('#2 ') && !str.includes('📝 Instructions:')) : false;
-
-        if (cleanShare && !isLineList(cleanShare)) return cleanShare;
-        if (cleanFact && !isLineList(cleanFact)) return cleanFact;
-        if (cleanNote && !isLineList(cleanNote)) return cleanNote;
-        if (enquiry.shareInstructions && !isLineList(enquiry.shareInstructions)) return String(enquiry.shareInstructions).trim();
-        if (enquiry.orderInstructions && !isLineList(enquiry.orderInstructions)) return String(enquiry.orderInstructions).trim();
-
-        if (enquiry.message) {
-          const match = enquiry.message.match(/(?:\*Order Instructions:\*|📝 Instructions:)\s*([^\n|]+)/i);
-          if (match && match[1] && match[1].trim() && !isLineList(match[1])) {
-            return match[1].trim();
-          }
-        }
-        return undefined;
-      })(),
-      notes: (() => {
-        const cleanFact = factoryInstructions ? String(factoryInstructions).trim() : undefined;
-        const cleanShare = shareInstructions ? String(shareInstructions).trim() : undefined;
-        const cleanNote = notes ? String(notes).trim() : undefined;
-        const isLineList = (str?: string) => str ? /^#1\s*(\[|\w+|-|\(|\d)/i.test(str.trim()) || (str.includes('#1 ') && str.includes('#2 ') && !str.includes('📝 Instructions:')) : false;
-
-        if (cleanNote && !isLineList(cleanNote)) return cleanNote;
-        if (cleanFact && !isLineList(cleanFact)) return cleanFact;
-        if (cleanShare && !isLineList(cleanShare)) return cleanShare;
-        if (enquiry.shareInstructions && !isLineList(enquiry.shareInstructions)) return String(enquiry.shareInstructions).trim();
-        if (enquiry.orderInstructions && !isLineList(enquiry.orderInstructions)) return String(enquiry.orderInstructions).trim();
-
-        if (enquiry.message) {
-          const match = enquiry.message.match(/(?:\*Order Instructions:\*|📝 Instructions:)\s*([^\n|]+)/i);
-          if (match && match[1] && match[1].trim() && !isLineList(match[1])) {
-            return match[1].trim();
-          }
-        }
-        return undefined;
-      })(),
-      factoryStage: isPiRequired ? 'new_order' : 'order_confirmed',
-      billingStatus: 'NOT_TRIGGERED',
-      approvalPendingStatus: 'NONE',
-      deliveryTimeline: timelineVal,
-      emergencyProduction: isEmergency,
-      dueDate: orderDueDate,
-      inquiryPiFileUrl: enquiry.inquiryPiFileUrl,
-      inquiryPiFileName: enquiry.inquiryPiFileName,
-      orderAuditTrail: [],
-      stockJvRecords: [],
-      holdHistory: []
+  
+      // Prepend initial Inquiry audit record if present or create one
+      appendOrderAudit(
+        newOrder,
+        'INQUIRY_SUBMITTED',
+        'Original Inquiry Linked',
+        `Inquiry ${id} received from ${enquiry.customerName || enquiry.customerShopName} (${enquiry.customerMobile || 'N/A'}). Note: ${enquiry.message || 'No additional message'}`,
+        enquiry.customerName || 'Customer',
+        'CUSTOMER'
+      );
+  
+      appendOrderAudit(
+        newOrder,
+        'ORDER_PLACED',
+        'Inquiry Converted to Factory Order',
+        `Inquiry ${id} converted to Factory Order ${orderId} by ${convertedBy || assignedRep.name}. PI Decision: ${isPiRequired ? 'PI Required (Pending)' : 'Direct to Factory Floor'}. [Ready: ${readyQty}, Fresh: ${prodQty}, Total: ${totalQty}]`,
+        convertedBy || assignedRep.name,
+        convertedRole === 'admin' ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE',
+        { inquiryId: id, isPiRequired, piInstructions, factoryInstructions, readyQty, prodQty, totalQty }
+      );
+  
+      if (!db.orders) db.orders = [];
+      newOrder.instructionHistory = (enquiry.instructionHistory || []).map(entry => ({ ...entry, sourceId: enquiry.id, sourceType: 'ENQUIRY' as const }));
+      appendWorkflowInstruction(newOrder, piInstructions || enquiry.inquiryPiInstructions, 'ORDER_PI', 'Order PI instructions', convertedBy || assignedRep.name, convertedRole === 'admin' ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE');
+      appendWorkflowInstruction(newOrder, newOrder.factoryInstructions, 'FACTORY_ROUTING', 'Factory / delivery instructions', convertedBy || assignedRep.name, convertedRole === 'admin' ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE');
+      // Snapshot the original inquiry context onto the order for its History view.
+      newOrder.sourceInquiryItems = Array.isArray(enquiry.inquiryItems) ? JSON.parse(JSON.stringify(enquiry.inquiryItems)) : [];
+      newOrder.sourceInquiryPiHistory = getInquiryPiHistory(enquiry);
+      newOrder.sourceInquiryTimeline = Array.isArray(enquiry.timelineEvents) ? JSON.parse(JSON.stringify(enquiry.timelineEvents)) : [];
+      db.orders.unshift(newOrder);
+  
+      // Update enquiry record and save linked order ID
+      enquiry.status = 'converted';
+      enquiry.wonOrderId = orderId;
+      enquiry.convertedAt = now.toISOString();
+      enquiry.convertedBy = convertedBy || assignedRep.name;
+      enquiry.convertedOrderItems = orderItems;
+      appendInquiryTimelineEvent(enquiry, 'INQUIRY_CONVERTED_TO_ORDER', 'Inquiry converted to order', `Inquiry #${id} converted to Order #${orderId}.`, enquiry.convertedBy, convertedRole, { orderId });
+      newOrder.sourceInquiryTimeline = JSON.parse(JSON.stringify(enquiry.timelineEvents || []));
+  
+      logAudit(
+        db,
+        convertedBy || assignedRep.name,
+        convertedRole === 'admin' ? 'super_admin' : 'sales_rep',
+        'ORDER_PLACED',
+        `Inquiry ${id} successfully converted to order ${orderId} (${newOrder.customerShopName})`,
+        getClientIp(req)
+      );
+  
+      // Notifications
+      if (!db.notifications) db.notifications = [];
+      if (isPiRequired) {
+        db.notifications.unshift({
+          id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          recipientRole: 'ACCOUNTING',
+          title: `Proforma Invoice Required: ${orderId}`,
+          message: `Commercial PI requested for ${newOrder.customerShopName} (${totalQty} units). Instructions: ${piInstructions || 'Standard Rates'}`,
+          type: 'pi',
+          masterOrderId: orderId,
+          read: false,
+          createdAt: now.toISOString()
+        });
+      } else {
+        db.notifications.unshift({
+          id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          recipientRole: 'FACTORY_MANAGER',
+          title: `New Production Order: ${orderId}`,
+          message: `Direct factory order for ${newOrder.customerShopName}. Fresh production needed: ${prodQty} pcs (Ready stock: ${readyQty} pcs).`,
+          type: 'factory',
+          masterOrderId: orderId,
+          read: false,
+          createdAt: now.toISOString()
+        });
+      }
+  
+      recordOrderEntryContext(db, newOrder, 'INQUIRY_CONVERSION', true);
+      return {
+        status: 200,
+        body: { success: true, order: newOrder, enquiry },
+        changed: true,
+        order: newOrder,
+        enquiry,
+        auditLogs: (db.auditLogs || []).filter((entry: any) => !existingAuditIds.has(String(entry?.id || ''))),
+        notifications: (db.notifications || []).filter((entry: any) => !existingNotificationIds.has(String(entry?.id || '')))
+      };
     };
 
-    // Prepend initial Inquiry audit record if present or create one
-    appendOrderAudit(
-      newOrder,
-      'INQUIRY_SUBMITTED',
-      'Original Inquiry Linked',
-      `Inquiry ${id} received from ${enquiry.customerName || enquiry.customerShopName} (${enquiry.customerMobile || 'N/A'}). Note: ${enquiry.message || 'No additional message'}`,
-      enquiry.customerName || 'Customer',
-      'CUSTOMER'
-    );
-
-    appendOrderAudit(
-      newOrder,
-      'ORDER_PLACED',
-      'Inquiry Converted to Factory Order',
-      `Inquiry ${id} converted to Factory Order ${orderId} by ${convertedBy || assignedRep.name}. PI Decision: ${isPiRequired ? 'PI Required (Pending)' : 'Direct to Factory Floor'}. [Ready: ${readyQty}, Fresh: ${prodQty}, Total: ${totalQty}]`,
-      convertedBy || assignedRep.name,
-      convertedRole === 'admin' ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE',
-      { inquiryId: id, isPiRequired, piInstructions, factoryInstructions, readyQty, prodQty, totalQty }
-    );
-
-    if (!db.orders) db.orders = [];
-    newOrder.instructionHistory = (enquiry.instructionHistory || []).map(entry => ({ ...entry, sourceId: enquiry.id, sourceType: 'ENQUIRY' as const }));
-    appendWorkflowInstruction(newOrder, piInstructions || enquiry.inquiryPiInstructions, 'ORDER_PI', 'Order PI instructions', convertedBy || assignedRep.name, convertedRole === 'admin' ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE');
-    appendWorkflowInstruction(newOrder, newOrder.factoryInstructions, 'FACTORY_ROUTING', 'Factory / delivery instructions', convertedBy || assignedRep.name, convertedRole === 'admin' ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE');
-    // Snapshot the original inquiry context onto the order for its History view.
-    newOrder.sourceInquiryItems = Array.isArray(enquiry.inquiryItems) ? JSON.parse(JSON.stringify(enquiry.inquiryItems)) : [];
-    newOrder.sourceInquiryPiHistory = getInquiryPiHistory(enquiry);
-    newOrder.sourceInquiryTimeline = Array.isArray(enquiry.timelineEvents) ? JSON.parse(JSON.stringify(enquiry.timelineEvents)) : [];
-    db.orders.unshift(newOrder);
-
-    // Update enquiry record and save linked order ID
-    enquiry.status = 'converted';
-    enquiry.wonOrderId = orderId;
-    enquiry.convertedAt = now.toISOString();
-    enquiry.convertedBy = convertedBy || assignedRep.name;
-    enquiry.convertedOrderItems = orderItems;
-    appendInquiryTimelineEvent(enquiry, 'INQUIRY_CONVERTED_TO_ORDER', 'Inquiry converted to order', `Inquiry #${id} converted to Order #${orderId}.`, enquiry.convertedBy, convertedRole, { orderId });
-    newOrder.sourceInquiryTimeline = JSON.parse(JSON.stringify(enquiry.timelineEvents || []));
-
-    logAudit(
-      db,
-      convertedBy || assignedRep.name,
-      convertedRole === 'admin' ? 'super_admin' : 'sales_rep',
-      'ORDER_PLACED',
-      `Inquiry ${id} successfully converted to order ${orderId} (${newOrder.customerShopName})`,
-      getClientIp(req)
-    );
-
-    // Notifications
-    if (!db.notifications) db.notifications = [];
-    if (isPiRequired) {
-      db.notifications.unshift({
-        id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-        recipientRole: 'ACCOUNTING',
-        title: `Proforma Invoice Required: ${orderId}`,
-        message: `Commercial PI requested for ${newOrder.customerShopName} (${totalQty} units). Instructions: ${piInstructions || 'Standard Rates'}`,
-        type: 'pi',
-        masterOrderId: orderId,
-        read: false,
-        createdAt: now.toISOString()
-      });
-    } else {
-      db.notifications.unshift({
-        id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-        recipientRole: 'FACTORY_MANAGER',
-        title: `New Production Order: ${orderId}`,
-        message: `Direct factory order for ${newOrder.customerShopName}. Fresh production needed: ${prodQty} pcs (Ready stock: ${readyQty} pcs).`,
-        type: 'factory',
-        masterOrderId: orderId,
-        read: false,
-        createdAt: now.toISOString()
-      });
+    if (conversionGateState === 'legacy') {
+      const db = ensureCrmDataInitialized(preflightDb);
+      const result = performConversion(db);
+      if (result.changed) saveDatabase(db);
+      return res.status(result.status).json(result.body);
     }
 
-    recordOrderEntryContext(db, newOrder, 'INQUIRY_CONVERSION', true);
-    saveDatabase(db);
-    return res.json({ success: true, order: newOrder, enquiry });
+    const requestBody = { ...body };
+    delete (requestBody as any).idempotencyKey;
+    const actorId = String(actor.userId || actor.id || actor.memberId || actor.identifier || actor.mobile || 'unknown').trim();
+    const requestHash = crypto.createHash('sha256')
+      .update(JSON.stringify({ actorId, id, body: requestBody }))
+      .digest('hex');
+    const providedKey = String(req.get('Idempotency-Key') || body.idempotencyKey || '').trim();
+    if (providedKey.length > 255) return res.status(400).json({ error: 'Idempotency-Key must be 255 characters or fewer.' });
+    const requestKey = providedKey || `crm-${crypto.createHash('sha256').update(`${actorId}:${id}:${requestHash}`).digest('hex')}`;
+
+    const fail = (status: number, response: any): never => {
+      const error: any = new Error(String(response?.error || 'Inquiry conversion failed.'));
+      error.httpStatus = status;
+      error.httpBody = response;
+      throw error;
+    };
+
+    let transactionResult: any;
+    try {
+      transactionResult = await withCrmTransaction(async (connection) => {
+        const claim = await claimOrderWriteIdempotency(requestKey, 'crm_conversion', requestHash, { connection });
+        if (!claim) fail(503, { error: 'SQL conversion idempotency storage is not ready.' });
+        if (claim.kind === 'key_conflict') fail(409, { error: 'Idempotency-Key was already used for a different conversion request.' });
+        if (claim.kind === 'in_flight') fail(409, { error: 'This conversion attempt is already in progress. Retry with the same Idempotency-Key.' });
+        if (claim.kind === 'replay') return { response: claim.response, replay: true, changed: false };
+
+        const [enquiryRows]: any = await connection.execute(
+          'SELECT id, status, data_json FROM enquiries WHERE id = ? FOR UPDATE',
+          [String(id)]
+        );
+        const storedEnquiry = Array.isArray(enquiryRows) ? enquiryRows[0] : null;
+        if (!storedEnquiry) fail(404, { error: 'Inquiry record not found.' });
+
+        let authoritativeEnquiry: any;
+        try { authoritativeEnquiry = JSON.parse(String(storedEnquiry.data_json || '{}')); }
+        catch { fail(503, { error: 'Stored inquiry data could not be read safely.' }); }
+        authoritativeEnquiry = {
+          ...authoritativeEnquiry,
+          id: String(storedEnquiry.id),
+          status: String(storedEnquiry.status || authoritativeEnquiry.status || 'new')
+        };
+        const currentVersion = Math.max(1, Number(authoritativeEnquiry.version) || 1);
+        if (body.version !== undefined && body.version !== null && String(body.version).trim() !== '') {
+          const requestedVersion = Number(body.version);
+          if (!Number.isFinite(requestedVersion)) fail(400, { error: 'Inquiry version must be a valid number.' });
+          if (requestedVersion !== currentVersion) {
+            if (actorRole !== 'MAIN_ADMIN' &&
+                !canAccessSalesRecord(preflightDb, { ...actor, role: actorRole }, authoritativeEnquiry, ['salesRepId', 'assignedSalesRepId'])) {
+              fail(403, { error: 'You are not allowed to access this inquiry.' });
+            }
+            fail(409, { error: 'Inquiry was updated by another user. Refresh and retry.', currentRecord: authoritativeEnquiry });
+          }
+        }
+        if (actorRole !== 'MAIN_ADMIN' &&
+            !canAccessSalesRecord(preflightDb, { ...actor, role: actorRole }, authoritativeEnquiry, ['salesRepId', 'assignedSalesRepId'])) {
+          fail(403, { error: 'You are not allowed to convert this inquiry.' });
+        }
+
+        const [entryRows]: any = await connection.execute(
+          'SELECT entry_type, entry_position, data_json FROM enquiry_entries WHERE enquiry_id = ? ORDER BY entry_type, entry_position FOR UPDATE',
+          [String(id)]
+        );
+        const inquiryItems: any[] = [];
+        const convertedItems: any[] = [];
+        for (const entry of Array.isArray(entryRows) ? entryRows : []) {
+          let value: any;
+          try { value = JSON.parse(String(entry.data_json || 'null')); } catch { continue; }
+          if (String(entry.entry_type).toUpperCase() === 'INQUIRY') inquiryItems[Number(entry.entry_position) || 0] = value;
+          if (String(entry.entry_type).toUpperCase() === 'CONVERTED_ORDER') convertedItems[Number(entry.entry_position) || 0] = value;
+        }
+        if (inquiryItems.length) authoritativeEnquiry.inquiryItems = inquiryItems;
+        if (convertedItems.length) authoritativeEnquiry.convertedOrderItems = convertedItems;
+
+        const workingDb = ensureCrmDataInitialized(JSON.parse(JSON.stringify(preflightDb)) as ExtendedDatabase);
+        workingDb.enquiries = (workingDb.enquiries || []).filter((entry: any) => String(entry?.id || '') !== String(id));
+        workingDb.enquiries.unshift(authoritativeEnquiry);
+
+        if (authoritativeEnquiry.status === 'converted' && authoritativeEnquiry.wonOrderId) {
+          const [orderRows]: any = await connection.execute(
+            'SELECT data_json FROM orders WHERE id = ? LIMIT 1 FOR UPDATE',
+            [String(authoritativeEnquiry.wonOrderId)]
+          );
+          const storedOrder = Array.isArray(orderRows) ? orderRows[0] : null;
+          if (storedOrder) {
+            let existingOrder: any;
+            try { existingOrder = JSON.parse(String(storedOrder.data_json || '{}')); }
+            catch { existingOrder = {}; }
+            existingOrder.id = String(authoritativeEnquiry.wonOrderId);
+            const [itemRows]: any = await connection.execute(
+              'SELECT data_json FROM order_items WHERE order_id = ? ORDER BY id',
+              [String(authoritativeEnquiry.wonOrderId)]
+            );
+            existingOrder.items = (Array.isArray(itemRows) ? itemRows : []).map((item: any) => {
+              try { return JSON.parse(String(item.data_json || '{}')); } catch { return {}; }
+            });
+            workingDb.orders = (workingDb.orders || []).filter((order: any) => String(order?.id || '') !== existingOrder.id);
+            workingDb.orders.unshift(existingOrder);
+          }
+        }
+
+        const result = performConversion(workingDb);
+        if (result.status !== 200) fail(result.status, result.body);
+        if (!result.changed) {
+          await completeOrderWriteIdempotency(requestKey, 'crm_conversion', requestHash, 200, result.body, { connection });
+          return { response: result.body, replay: false, changed: false };
+        }
+
+        result.enquiry.version = currentVersion + 1;
+        const [existingOrderRows]: any = await connection.execute(
+          'SELECT id FROM orders WHERE id = ? FOR UPDATE',
+          [String(result.order.id)]
+        );
+        if (Array.isArray(existingOrderRows) && existingOrderRows.length) {
+          fail(409, { error: 'Generated order ID already exists. Refresh and retry the conversion.' });
+        }
+        const relationalSnapshot = {
+          orders: [result.order],
+          enquiries: [result.enquiry],
+          auditLogs: result.auditLogs,
+          notifications: result.notifications
+        };
+        await persistOrdersWithinTransaction(relationalSnapshot, connection);
+        await completeOrderWriteIdempotency(requestKey, 'crm_conversion', requestHash, 200, result.body, { connection });
+        return { response: result.body, replay: false, changed: true, relationalSnapshot, result };
+      });
+
+      if (transactionResult.changed) {
+        const liveDb = getDatabase();
+        liveDb.orders = Array.isArray(liveDb.orders) ? liveDb.orders : [];
+        liveDb.enquiries = Array.isArray(liveDb.enquiries) ? liveDb.enquiries : [];
+        liveDb.auditLogs = Array.isArray(liveDb.auditLogs) ? liveDb.auditLogs : [];
+        liveDb.notifications = Array.isArray(liveDb.notifications) ? liveDb.notifications : [];
+        liveDb.orders = [transactionResult.result.order, ...liveDb.orders.filter((order: any) => String(order?.id || '') !== String(transactionResult.result.order.id))];
+        liveDb.enquiries = [transactionResult.result.enquiry, ...liveDb.enquiries.filter((entry: any) => String(entry?.id || '') !== String(transactionResult.result.enquiry.id))];
+        const auditIds = new Set(liveDb.auditLogs.map((entry: any) => String(entry?.id || '')));
+        const notificationIds = new Set(liveDb.notifications.map((entry: any) => String(entry?.id || '')));
+        liveDb.auditLogs = [...transactionResult.result.auditLogs.filter((entry: any) => !auditIds.has(String(entry?.id || ''))), ...liveDb.auditLogs];
+        liveDb.notifications = [...transactionResult.result.notifications.filter((entry: any) => !notificationIds.has(String(entry?.id || ''))), ...liveDb.notifications];
+        markRelationalSnapshotCommitted(transactionResult.relationalSnapshot);
+        try { onSqlCommit?.(liveDb, ['orders', 'enquiries', 'notifications']); } catch (error) {
+          console.error('[CRM SQL Cutover] Post-commit revision notification failed:', error);
+        }
+      }
+      return res.status(200).json(transactionResult.response);
+    } catch (error: any) {
+      const status = Number(error?.httpStatus) || 503;
+      const response = error?.httpBody || { error: 'Atomic inquiry conversion failed; no conversion changes were committed.' };
+      return res.status(status).json(response);
+    }
   });
 
   // Direct Factory Order (Create Order Directly Without Prior Inquiry by Authorized Sales Rep or Admin)
