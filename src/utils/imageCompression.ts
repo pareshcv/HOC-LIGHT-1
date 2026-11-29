@@ -268,6 +268,23 @@ export async function compressImageForUpload(
   throw new Error('Could not prepare an image within the 400 KB upload limit.');
 }
 
+/** Normalizes a data URL through the upload compressor before any server request. */
+export async function compressImageDataUrlForUpload(
+  dataUrl: string,
+  options: CompressImageForUploadOptions = {}
+): Promise<ImageUploadResult> {
+  const match = /^data:([^;,]+);base64,([a-z0-9+/=]+)$/i.exec(dataUrl);
+  if (!match) throw new Error('The upload data must be a base64 data URL.');
+  const mimeType = match[1].toLowerCase();
+  const blob = dataUrlToBlob(dataUrl);
+  const extension = mimeType === 'image/webp' ? 'webp'
+    : mimeType === 'image/jpeg' || mimeType === 'image/jpg' ? 'jpg'
+      : mimeType === 'image/png' ? 'png'
+        : mimeType === 'application/pdf' ? 'pdf' : 'bin';
+  const file = new File([blob], 'upload.' + extension, { type: mimeType });
+  return compressImageForUpload(file, options);
+}
+
 /** Compatibility wrapper for older data-URL upload handlers. */
 export interface CompressionOptions {
   preset?: ImageUploadPreset;

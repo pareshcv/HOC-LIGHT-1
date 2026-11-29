@@ -54,7 +54,7 @@ export async function encodeStagePhoto(canvas: HTMLCanvasElement): Promise<{
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = 'high';
   context.drawImage(canvas, 0, 0, preview.width, preview.height);
-  const thumbnailDataUrl = preview.toDataURL('image/jpeg', 0.73);
+  const thumbnailDataUrl = (await compressImageForUpload(preview, { preset: 'document', maxDimension: 320, maxBytes: 80 * 1024 })).dataUrl;
   return {
     dataUrl: result.dataUrl,
     thumbnailDataUrl,

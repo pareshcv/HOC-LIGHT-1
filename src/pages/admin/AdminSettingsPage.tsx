@@ -3,7 +3,7 @@ import { useCatalogue } from '../../context/CatalogueContext';
 import { DynamicBrandLogo } from '../../components/logos/DynamicBrandLogo';
 import { SectionCustomizationManager } from '../../components/admin/SectionCustomizationManager';
 import { safeSettingsValue } from '../../utils/safeSettingsValue';
-import { compressImageForUpload } from '../../utils/imageCompression';
+import { compressImageDataUrlForUpload, compressImageForUpload } from '../../utils/imageCompression';
 import { ThemeController } from './ThemeController';
 import { StartupPreviewSettingsPanel } from '../../components/StartupExperience';
 import { 
@@ -480,11 +480,11 @@ export const AdminSettingsPage: React.FC = () => {
         throw new Error('Select a custom app icon first.');
       }
       const iconSet = resetToDefault ? {} : {
-        icon192Base64: await renderPwaPng(pwaIconBase64, 192),
-        icon512Base64: await renderPwaPng(pwaIconBase64, 512),
+        icon192Base64: (await compressImageDataUrlForUpload(await renderPwaPng(pwaIconBase64, 192), { preset: 'document', maxDimension: 512 })).dataUrl,
+        icon512Base64: (await compressImageDataUrlForUpload(await renderPwaPng(pwaIconBase64, 512), { preset: 'document', maxDimension: 512 })).dataUrl,
         // Keep 30% of the previous 18% safe-area padding (5.4% per edge).
-        maskableBase64: await renderPwaPng(pwaIconBase64, 512, 0.18 * 0.3),
-        appleTouchBase64: await renderPwaPng(pwaIconBase64, 180)
+        maskableBase64: (await compressImageDataUrlForUpload(await renderPwaPng(pwaIconBase64, 512, 0.18 * 0.3), { preset: 'document', maxDimension: 512 })).dataUrl,
+        appleTouchBase64: (await compressImageDataUrlForUpload(await renderPwaPng(pwaIconBase64, 180), { preset: 'document', maxDimension: 512 })).dataUrl,
       };
       const res = await fetch('/api/settings/pwa-icon', {
         method: 'POST',

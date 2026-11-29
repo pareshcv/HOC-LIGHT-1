@@ -144,30 +144,26 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
     setReturnVoucherPhotoName('');
     setUploadingVoucherPhoto(true);
     setReturnError('');
-    const reader = new FileReader();
-    reader.onload = async () => {
-      try {
-        const token = localStorage.getItem('hoc_member_token') || '';
-        const response = await fetch('/api/mounting-pcb/party-return-photo', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-          body: JSON.stringify({ dataUrl: (await compressImageFile(file)).dataUrl, thumbnailDataUrl: (await compressImageFile(file, { maxDimension: 320, quality: 0.72, targetMaxBytes: 80 * 1024 })).dataUrl, name: `pcb_return_${Date.now()}_${file.name}` })
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok || !result.url) throw new Error(result.message || result.error || 'Could not upload voucher photo.');
-        setReturnVoucherPhotoUrl(result.url);
-        setReturnVoucherPhotoName(file.name);
-      } catch (error: any) {
-        setReturnError(error?.message || 'Could not upload voucher photo.');
-      } finally {
-        setUploadingVoucherPhoto(false);
-      }
-    };
-    reader.onerror = () => {
-      setReturnError('Could not read voucher photo.');
+    try {
+      const [compressed, thumbnail] = await Promise.all([
+        compressImageFile(file, { preset: 'document', maxWidth: 2560, maxHeight: 2560 }),
+        compressImageFile(file, { preset: 'document', maxWidth: 320, maxHeight: 320, quality: 0.72, targetMaxBytes: 80 * 1024 })
+      ]);
+      const token = localStorage.getItem('hoc_member_token') || '';
+      const response = await fetch('/api/mounting-pcb/party-return-photo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ dataUrl: compressed.dataUrl, thumbnailDataUrl: thumbnail.dataUrl, name: `pcb_return_${Date.now()}_${file.name}` })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.url) throw new Error(result.message || result.error || 'Could not upload voucher photo.');
+      setReturnVoucherPhotoUrl(result.url);
+      setReturnVoucherPhotoName(file.name);
+    } catch (error: any) {
+      setReturnError(error?.message || 'Could not upload voucher photo.');
+    } finally {
       setUploadingVoucherPhoto(false);
-    };
-    reader.readAsDataURL(file);
+    }
   };
 
   const saveReturn = async (event: React.FormEvent) => {

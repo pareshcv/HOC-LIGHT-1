@@ -15505,7 +15505,7 @@ identifier, password } = req.body;
     if (!shopName || !area) {
       return res.status(400).json({ error: 'Shop name and area are required.' });
     }
-    if (!photoUrl || !String(photoUrl).startsWith('data:image/jpeg;base64,') || !gpsLocation || !Number.isFinite(Number(gpsLocation.latitude)) || !Number.isFinite(Number(gpsLocation.longitude)) || !gpsLocation.capturedAt) return res.status(400).json({ error: 'A live GPS-stamped shop photo is required.' });
+    if (!photoUrl || !gpsLocation || !Number.isFinite(Number(gpsLocation.latitude)) || !Number.isFinite(Number(gpsLocation.longitude)) || !gpsLocation.capturedAt) return res.status(400).json({ error: 'A live GPS-stamped shop photo is required.' });
     if (!isValidStagePhotoUpload(photoUrl)) return res.status(422).json({ error: STAGE_PHOTO_ERROR });
     const linkedContact = customerId ? updateLinkedCrmContact(db, user, customerId, { shopName, contactPerson, mobileNumber, city, state, area }) : upsertCrmContact(db, user, { shopName, contactPerson, mobileNumber, city, state, area });
     const resolvedCustomerId = customerId || linkedContact?.id || '';
