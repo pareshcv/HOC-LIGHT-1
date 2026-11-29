@@ -2245,13 +2245,50 @@ function runRelationalSync(snapshot: any, pool: mysql.Pool, forceFull = false, o
         lastRelationalSnapshotSignatures ??= buildRelationalSnapshotSignatures({});
         lastRelationalSnapshotSignatures.set(onlyCollection, nextSignatures.get(onlyCollection) || new Map());
         if (includeOrderSideEffects) {
-          const orderAuditSignatures = new Map(lastRelationalSnapshotSignatures.get('auditLogs') || []);
-          for (const record of (Array.isArray(snapshot?.auditLogs) ? snapshot.auditLogs : [])) {
-            const isOrderAudit = /order/i.test([record?.action, record?.details, record?.description, record?.masterOrderId, record?.orderId]
-              .map(value => String(value || '')).join(' '));
-            if (record?.id && isOrderAudit) {
-              orderAuditSignatures.set(String(record.id).trim(), relationalRecordFingerprint(record));
+          const orderIds = new Set<string>();
+          const enquiryIds = new Set<string>();
+          const changedOrders = getChangedRelationalRecords(snapshot, 'orders', forceFull ? null : lastRelationalSnapshotSignatures)
+            .map((order: any) => order);
+          for (const order of changedOrders) {
+            for (const value of [order?.id, order?.masterOrderId, order?.orderId]) {
+              const id = String(value || '').trim();
+              if (id) orderIds.add(id);
             }
+            for (const value of [order?.sourceInquiryId, order?.sourceEnquiryId, order?.inquiryId, order?.enquiryId]) {
+              const id = String(value || '').trim();
+              if (id) enquiryIds.add(id);
+            }
+            for (const event of Array.isArray(order?.orderAuditTrail) ? order.orderAuditTrail : []) {
+              const id = String(event?.metadata?.inquiryId || event?.metadata?.enquiryId || '').trim();
+              if (id) enquiryIds.add(id);
+            }
+          }
+          const isLinked = (record: any) =>
+            orderIds.has(String(record?.masterOrderId || '').trim()) ||
+            orderIds.has(String(record?.orderId || '').trim());
+          for (const collection of ['stockGeneral', 'materialRequests', 'notifications'] as const) {
+            const prior = lastRelationalSnapshotSignatures.get(collection) || new Map<string, string>();
+            const next = new Map(prior);
+            for (const record of getChangedRelationalRecords(snapshot, collection, forceFull ? null : lastRelationalSnapshotSignatures).filter(isLinked)) {
+              if (record?.id) next.set(String(record.id).trim(), relationalRecordFingerprint(record));
+            }
+            lastRelationalSnapshotSignatures.set(collection, next);
+          }
+          const priorEnquiries = lastRelationalSnapshotSignatures.get('enquiries') || new Map<string, string>();
+          const nextEnquiries = new Map(priorEnquiries);
+          const changedEnquiries = getChangedRelationalRecords(snapshot, 'enquiries', forceFull ? null : lastRelationalSnapshotSignatures)
+            .filter((record: any) => enquiryIds.has(String(record?.id || '').trim()) || orderIds.has(String(record?.wonOrderId || '').trim()));
+          for (const record of changedEnquiries) {
+            if (record?.id) nextEnquiries.set(String(record.id).trim(), relationalRecordFingerprint(record));
+          }
+          lastRelationalSnapshotSignatures.set('enquiries', nextEnquiries);
+
+          const orderAuditSignatures = new Map(lastRelationalSnapshotSignatures.get('auditLogs') || []);
+          const changedOrderAudit = getChangedRelationalRecords(snapshot, 'auditLogs', forceFull ? null : lastRelationalSnapshotSignatures)
+            .filter((record: any) => /order/i.test([record?.action, record?.details, record?.description, record?.masterOrderId, record?.orderId]
+              .map(value => String(value || '')).join(' ')));
+          for (const record of changedOrderAudit) {
+            if (record?.id) orderAuditSignatures.set(String(record.id).trim(), relationalRecordFingerprint(record));
           }
           lastRelationalSnapshotSignatures.set('auditLogs', orderAuditSignatures);
         }
@@ -2501,7 +2538,7 @@ async function startSnapshotDomainBackfill(snapshot: any, currentPool: mysql.Poo
   })();
 }
 
-function isSnapshotDomainCutoverEnabled(): boolean {
+export function isSnapshotDomainCutoverEnabled(): boolean {
   // Cutover defaults on only after exact ID parity succeeds. Set to 0 to keep
   // the legacy full snapshot as a rollback mode without changing the schema.
   return process.env.HOC_DOMAIN_SNAPSHOT_CUTOVER !== '0' && snapshotDomainBackfillReady;
