@@ -2593,7 +2593,7 @@ export function isCrmSqlCutoverEnabled(): boolean {
 /** Resolves conversion persistence from the effective, fail-closed domain gates. */
 export function evaluateConversionGateState(): ConversionGateState {
   const crmEnabled = isCrmSqlCutoverEnabled();
-  const ordersEnabled = isOrdersSqlCutoverEnabled();
+  const ordersEnabled = process.env.HOC_SQL_CUTOVER_ORDERS === '1';
   if (!crmEnabled && !ordersEnabled) return 'legacy';
   if (crmEnabled && ordersEnabled) return 'sql_atomic';
   return 'fail_closed_503';
