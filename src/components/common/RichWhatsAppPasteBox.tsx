@@ -12,7 +12,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 import html2canvas from 'html2canvas';
-import { compressImageFile } from '../../utils/imageCompression';
+import { compressImageDataUrlForUpload, compressImageFile } from '../../utils/imageCompression';
 
 export interface RichWhatsAppPasteBoxProps {
   onFileSelect: (url: string, fileName: string, fileType?: string) => void;
@@ -104,17 +104,19 @@ export const RichWhatsAppPasteBox: React.FC<RichWhatsAppPasteBoxProps> = ({
   };
 
   // Upload succeeds only when the server returns a file that can be previewed.
-  const uploadDataUrl = async (dataUrl: string, name: string): Promise<string> => {
+  const uploadDataUrl = async (dataUrl: string, name: string): Promise<{ url: string; fileName: string }> => {
+    const prepared = await compressImageDataUrlForUpload(dataUrl, { preset: 'document', maxDimension: 2560 });
+    const extension = prepared.file.name.match(/\\.[^.]+$/)?.[0] || '';
+    const fileName = extension ? name.replace(/\\.[^.]+$/, '') + extension : name;
     const res = await fetch('/api/upload', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ dataUrl, name })
+      body: JSON.stringify({ dataUrl: prepared.dataUrl, name: fileName })
     });
     const d = await res.json().catch(() => ({}));
     if (!res.ok || !d.url) throw new Error(d.error || 'The document upload failed.');
-    const mimeType = dataUrl.slice(5, dataUrl.indexOf(';'));
-    await verifyPreview(d.url, mimeType);
-    return d.url;
+    await verifyPreview(d.url, prepared.mimeType);
+    return { url: d.url, fileName };
   };
 
   const readFileAsDataUrl = (file: File): Promise<string> => new Promise((resolve, reject) => {
@@ -138,8 +140,8 @@ export const RichWhatsAppPasteBox: React.FC<RichWhatsAppPasteBoxProps> = ({
       const dataUrl = file.type.startsWith('image/')
         ? (await compressImageFile(file, { preset: 'document', maxDimension: 2560, quality: 0.86 })).dataUrl
         : await readFileAsDataUrl(file);
-      const finalUrl = await uploadDataUrl(dataUrl, file.name);
-      onFileSelect(finalUrl, file.name, file.type.startsWith('image/') ? 'image' : 'pdf');
+      const uploaded = await uploadDataUrl(dataUrl, file.name);
+      onFileSelect(uploaded.url, uploaded.fileName, file.type.startsWith('image/') ? 'image' : 'pdf');
       setStatusNote(`✓ ${file.type.startsWith('image/') ? 'Image' : 'PDF document'} attached: ${file.name}`);
     } catch (err) {
       console.error('File process error:', err);
@@ -190,8 +192,8 @@ export const RichWhatsAppPasteBox: React.FC<RichWhatsAppPasteBoxProps> = ({
           setTimeout(async () => {
             try {
               const { dataUrl, name } = await renderTableToImage(rowsArr);
-              const finalUrl = await uploadDataUrl(dataUrl, name);
-              onFileSelect(finalUrl, name, 'image');
+              const uploaded = await uploadDataUrl(dataUrl, name);
+              onFileSelect(uploaded.url, uploaded.fileName, 'image');
               setStatusNote(`✓ Pasted Excel Table (${rowsArr.length} rows) converted to document!`);
               setPasteInputText('');
             } catch (renderErr) {
@@ -211,8 +213,8 @@ export const RichWhatsAppPasteBox: React.FC<RichWhatsAppPasteBoxProps> = ({
       setTimeout(async () => {
         try {
           const { dataUrl, name } = await renderTableToImage(textRows);
-          const finalUrl = await uploadDataUrl(dataUrl, name);
-          onFileSelect(finalUrl, name, 'image');
+          const uploaded = await uploadDataUrl(dataUrl, name);
+          onFileSelect(uploaded.url, uploaded.fileName, 'image');
           setStatusNote('✓ Pasted text saved as document!');
           setPasteInputText('');
         } catch (renderErr) {
@@ -247,8 +249,8 @@ export const RichWhatsAppPasteBox: React.FC<RichWhatsAppPasteBoxProps> = ({
         const timestamp = new Date().toISOString().replace(/[-:T.]/g, '').slice(0, 14);
         const screenshotName = `Pasted_Screenshot_${timestamp}.png`;
         const compressed = await compressImageFile(file, { maxDimension: 1200, quality: 0.82 });
-        const finalUrl = await uploadDataUrl(compressed.dataUrl, screenshotName);
-        onFileSelect(finalUrl, screenshotName, 'image');
+        const uploaded = await uploadDataUrl(compressed.dataUrl, screenshotName);
+        onFileSelect(uploaded.url, uploaded.fileName, 'image');
         setPastedTableData(null);
         setPasteInputText('');
         setStatusNote('✓ Screenshot image attached!');
@@ -281,8 +283,8 @@ export const RichWhatsAppPasteBox: React.FC<RichWhatsAppPasteBoxProps> = ({
           setTimeout(async () => {
             try {
               const { dataUrl, name } = await renderTableToImage(rowsArr);
-              const finalUrl = await uploadDataUrl(dataUrl, name);
-              onFileSelect(finalUrl, name, 'image');
+              const uploaded = await uploadDataUrl(dataUrl, name);
+              onFileSelect(uploaded.url, uploaded.fileName, 'image');
               setStatusNote(`✓ Pasted Table (${rowsArr.length} rows) converted to document!`);
               setPasteInputText('');
             } catch (renderErr) {
