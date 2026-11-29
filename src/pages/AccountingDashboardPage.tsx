@@ -384,6 +384,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [editInvoiceAmount, setEditInvoiceAmount] = useState('');
   const [editInvoicePdfUrl, setEditInvoicePdfUrl] = useState('');
   const [editInvoiceFileName, setEditInvoiceFileName] = useState('');
+  const [optimizingEditInvoice, setOptimizingEditInvoice] = useState(false);
   const [editInvoiceDate, setEditInvoiceDate] = useState('');
   const [editBillingNotes, setEditBillingNotes] = useState('');
   const [editBillingSubmitting, setEditBillingSubmitting] = useState(false);
@@ -3856,7 +3857,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   ) : (
                     <label className="flex flex-col items-center justify-center p-4 border-2 border-dashed border-slate-300 hover:border-amber-400 rounded-2xl cursor-pointer bg-slate-50 hover:bg-amber-50/30 transition-all text-center">
                       <Upload className="w-5 h-5 text-amber-500 mb-1" />
-                      <span className="text-xs font-bold text-slate-800">Upload or Replace Invoice Document (PDF / Image)</span>
+                      <span className="text-xs font-bold text-slate-800">{optimizingEditInvoice ? 'Optimizing invoice image…' : 'Upload or Replace Invoice Document (PDF / Image)'}</span>
                       <span className="text-[10px] text-slate-400 mt-0.5">Click or drag file here</span>
                       <input
                         type="file"
@@ -3866,6 +3867,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                           const file = e.target.files?.[0];
                           if (!file) return;
                           setEditInvoiceFileName(file.name);
+                          setOptimizingEditInvoice(file.type.startsWith('image/'));
                           try {
                             const dataUrl = file.type.startsWith('image/')
                               ? (await compressImageForUpload(file, { preset: 'document' })).dataUrl
@@ -3885,6 +3887,8 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                           } catch (error: any) {
                             setEditInvoiceFileName('');
                             alert(error?.message || 'Could not upload invoice document.');
+                          } finally {
+                            setOptimizingEditInvoice(false);
                           }
                         }}
                       />
