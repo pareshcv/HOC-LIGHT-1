@@ -46,6 +46,14 @@ export class CrmRecordAccessError extends Error {
   }
 }
 
+export class CrmRecordNotFoundError extends Error {
+  readonly statusCode = 404;
+  constructor() {
+    super('The CRM record was not found.');
+    this.name = 'CrmRecordNotFoundError';
+  }
+}
+
 export class CrmIdempotencyError extends Error {
   constructor(readonly statusCode: number, message: string) {
     super(message);
@@ -264,7 +272,7 @@ export function buildCrmListQuery(options: CrmListOptions): { sql: string; count
   const params: any[] = [...scope.params];
 
   if (options.status && collection === 'enquiries') {
-    filters.push('LOWER(COALESCE(status, \\'\\')) = LOWER(?)');
+    filters.push("LOWER(COALESCE(status, '')) = LOWER(?)");
     params.push(options.status);
   }
   if (options.customerId) {
@@ -403,7 +411,7 @@ export function compareCrmParity(
 
 export interface CrmBackfillDecision {
   apply: boolean;
-  reason: 'missing' | 'sql_newer_or_equal' | 'kv_newer';
+  reason: 'missing' | 'sql_newer_or_equal' | 'kv_newer' | 'tombstone';
 }
 
 export function shouldApplyCrmBackfill(
@@ -411,7 +419,7 @@ export function shouldApplyCrmBackfill(
   current: any | null,
   hasTombstone: boolean
 ): CrmBackfillDecision {
-  if (hasTombstone) return { apply: false, reason: 'sql_newer_or_equal' };
+  if (hasTombstone) return { apply: false, reason: 'tombstone' };
   if (!current) return { apply: true, reason: 'missing' };
   const incomingVersion = Number(incoming?.version);
   const currentVersion = Number(current?.version);
@@ -547,9 +555,21 @@ async function writeRecord(connection: CrmSqlConnection, collection: CrmSqlColle
         String(record.email || ''), String(record.shopName || ''), String(record.status || 'new'),
         JSON.stringify(header), dateForSql(record)]
     );
-    if (Array.isArray(record.inquiryItems) || Array.isArray(record.convertedOrderItems)) {
-      await connection.execute('DELETE FROM enquiry_entries WHERE enquiry_id = ?', [String(record.id)]);
-      const entries = toEnquiryEntryRows(record);
+    for (const [entryType, key] of [
+      ['INQUIRY', 'inquiryItems'],
+      ['CONVERTED_ORDER', 'convertedOrderItems']
+    ] as const) {
+      if (!Array.isArray(record[key])) continue;
+      await connection.execute(
+        'DELETE FROM enquiry_entries WHERE enquiry_id = ? AND entry_type = ?',
+        [String(record.id), entryType]
+      );
+      record[key].forEach((entry: any, entryPosition: number) => {
+        void entryPosition;
+      });
+      const entries = record[key].map((entry: any, entryPosition: number) => [
+        String(record.id), entryType, entryPosition, JSON.stringify(entry)
+      ]);
       for (const row of entries) {
         await connection.execute(
           'INSERT INTO enquiry_entries (enquiry_id, entry_type, entry_position, data_json) VALUES (?, ?, ?, ?) ' +
@@ -682,7 +702,8 @@ export function createCrmSqlRepository(dependencies: CrmSqlRepositoryDependencie
         throw new CrmRecordAccessError();
       }
       if (options.expectedVersion !== undefined && Number(options.expectedVersion) !== Number(current?.version || 0)) {
-        const permittedCurrent = current && (!options.actor || isRecordAllowed(options.collection, options.actor, options.scopeDatabase, current))
+        const permittedCurrent = current && options.actor &&
+          isRecordAllowed(options.collection, options.actor, options.scopeDatabase, current)
           ? current
           : null;
         throw new CrmRecordConflictError(permittedCurrent);
@@ -738,7 +759,7 @@ export function createCrmSqlRepository(dependencies: CrmSqlRepositoryDependencie
           : null;
         throw new CrmRecordConflictError(permittedCurrent);
       }
-      if (!current) throw new CrmRecordConflictError(null, 'The CRM record no longer exists.');
+      if (!current) throw new CrmRecordNotFoundError();
       await connection.execute('DELETE FROM ' + TABLES[options.collection] + ' WHERE id = ?', [id]);
       if (options.collection === 'enquiries') {
         await connection.execute('DELETE FROM enquiry_entries WHERE enquiry_id = ?', [id]);
@@ -776,8 +797,8 @@ export function createCrmSqlRepository(dependencies: CrmSqlRepositoryDependencie
       if (idempotency.kind === 'replay') return idempotency.response as CrmBackfillDecision;
 
       const [tombstoneRows]: any = await connection.execute(
-        'SELECT id FROM deleted_records WHERE id = ? AND entity_type = ? FOR UPDATE',
-        [id, getEntityType(collection)]
+        'SELECT id FROM deleted_records WHERE id = ? FOR UPDATE',
+        [id]
       );
       const [rows]: any = await connection.execute(
         'SELECT id, data_json FROM ' + TABLES[collection] + ' WHERE id = ? FOR UPDATE',
