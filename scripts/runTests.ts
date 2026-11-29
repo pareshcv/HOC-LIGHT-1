@@ -1940,9 +1940,15 @@ tests.push({
     };
     const original = JSON.stringify(db);
     let saveCalls = 0;
+    let mutableDatabaseReads = 0;
+    const getMutableDatabase = () => {
+      mutableDatabaseReads++;
+      return db;
+    };
+    const getReadOnlyDatabase = () => db;
     const app = express();
     app.use(express.json());
-    app.use('/api', createCrmRouter(() => db, () => { saveCalls++; }));
+    app.use('/api', createCrmRouter(getMutableDatabase, () => { saveCalls++; }, undefined, getReadOnlyDatabase));
     const server = app.listen(0, '127.0.0.1');
     const token = 'admin-enquiry-gate-guard-token';
     try {
@@ -1977,6 +1983,7 @@ tests.push({
         });
         assert.equal(JSON.stringify(db), original);
         assert.equal(saveCalls, 0);
+        assert.equal(mutableDatabaseReads, 0);
       }
     } finally {
       activeSessions.delete(token);
