@@ -8664,7 +8664,6 @@ identifier, password } = req.body;
     if (String(notes || '').trim()) (order as any).productionStockCheckInstructions = String(notes).trim();
     appendWorkflowInstruction(order, notes, 'PRODUCTION_STOCK_CHECK', 'Production stock check / material request', updatedBy || 'System', 'PRODUCTION_TEAM');
     appendWorkflowInstruction(order, finishedStockChangeNotes, 'FINISHED_STOCK_CHANGE', 'Finished stock change', updatedBy || 'System', 'PRODUCTION_TEAM');
-    order.version = currentOrderVersion + 1;
     saveDatabase(db);
 
     return res.json({
