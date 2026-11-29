@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { withReadOnlyMySQLConnection } from '../server/mysqlAdapter';
 import {
   applyCrmBackfillRecord,
@@ -152,7 +153,7 @@ async function main(): Promise<void> {
       mode: 'dry-run',
       readOnly: true,
       plannedCollections: CRM_SQL_COLLECTIONS.length,
-      parityMatches: data.report.matches,
+      parityMatches: data.report.matches && data.unclassifiedKvTombstoneCount === 0,
       collectionCounts: data.report.collections.map(item => ({
         collection: item.collection,
         kvCount: item.kvCount,
