@@ -1,6 +1,6 @@
 // @ts-nocheck
 import assert from 'node:assert/strict';
-import { compressImageForUpload } from '../src/utils/imageCompression';
+import { compressImageDataUrlForUpload, compressImageForUpload } from '../src/utils/imageCompression';
 
 let byteFactor = 0.08;
 const sourceByUrl = new Map<string, any>();
@@ -96,6 +96,11 @@ try {
   const preserved = await compressImageForUpload(small, { preset: 'document' });
   assert.equal(preserved.compressed, false, 'already-small images avoid re-encoding');
   assert.equal(preserved.file, small, 'already-small images retain original bytes');
+
+  const oversizedDataUrl = 'data:image/jpeg;base64,' + Buffer.alloc(450 * 1024, 17).toString('base64');
+  const normalizedDataUrl = await compressImageDataUrlForUpload(oversizedDataUrl, { preset: 'document', maxDimension: 2560 });
+  assert(normalizedDataUrl.sizeBytes <= 409600, 'base64 image uploads use the shared hard cap');
+  assert.equal(normalizedDataUrl.mimeType, 'image/webp', 'large image data URLs are normalized to the negotiated output format');
 
   const pdf = new File([new Uint8Array([37, 80, 68, 70])], 'invoice.pdf', { type: 'application/pdf' });
   const untouchedPdf = await compressImageForUpload(pdf, { preset: 'document' });
