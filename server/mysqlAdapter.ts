@@ -1331,9 +1331,13 @@ async function syncRelationalTables(
   currentPool: mysql.Pool,
   previousSignatures: RelationalSnapshotSignatures | null,
   onlyCollection?: string,
-  includeOrderSideEffects = false
+  includeOrderSideEffects = false,
+  transactionOptions: { connection?: mysql.PoolConnection } = {}
 ): Promise<boolean> {
   try {
+    if (transactionOptions.connection && onlyCollection !== 'orders') {
+      throw new Error('A caller-owned connection may only be used for the Orders-only relational write path.');
+    }
     if ((!onlyCollection || onlyCollection === 'products') && Array.isArray(db.products)) {
       const rows = getChangedRelationalRecords(db, 'products', previousSignatures).filter((p: any) => p?.id).map((p: any) => [
         String(p.id), p.modelNumber || '', p.name || '', p.categoryId || '', p.categoryName || '',
@@ -1428,9 +1432,10 @@ async function syncRelationalTables(
           });
         }
       }
-      const orderConnection = await currentPool.getConnection();
+      const ownsOrderConnection = !transactionOptions.connection;
+      const orderConnection = transactionOptions.connection || await currentPool.getConnection();
       try {
-        await orderConnection.beginTransaction();
+        if (ownsOrderConnection) await orderConnection.beginTransaction();
         const changedOrderIds = changedOrders.map((order: any) => String(order?.id || '')).filter(Boolean);
         const currentVersionById = new Map<string, number>();
         for (let offset = 0; offset < changedOrderIds.length; offset += 200) {
@@ -1655,12 +1660,14 @@ async function syncRelationalTables(
             );
           }
         }
-        await orderConnection.commit();
+        if (ownsOrderConnection) await orderConnection.commit();
       } catch (error) {
-        await orderConnection.rollback();
+        if (ownsOrderConnection) {
+          try { await orderConnection.rollback(); } catch {}
+        }
         throw error;
       } finally {
-        orderConnection.release();
+        if (ownsOrderConnection) orderConnection.release();
       }
     }
 
@@ -2578,6 +2585,42 @@ export function isOrdersSqlCutoverEnabled(): boolean {
     ORDERS_SQL_WRITE_PATHS_READY;
 }
 
+export type ConversionGateState = 'legacy' | 'sql_atomic' | 'fail_closed_503';
+
+/** CRM uses an independent, default-off cutover switch. */
+export function isCrmSqlCutoverEnabled(): boolean {
+  return process.env.HOC_SQL_CUTOVER_CRM === 'true';
+}
+
+/** Resolves conversion persistence from the effective, fail-closed domain gates. */
+export function evaluateConversionGateState(): ConversionGateState {
+  const crmEnabled = isCrmSqlCutoverEnabled();
+  const ordersEnabled = isOrdersSqlCutoverEnabled();
+  if (!crmEnabled && !ordersEnabled) return 'legacy';
+  if (crmEnabled && ordersEnabled) return 'sql_atomic';
+  return 'fail_closed_503';
+}
+
+/** Runs a short CRM transaction using the shared MySQL pool. */
+export async function withCrmTransaction<T>(
+  operation: (connection: mysql.PoolConnection) => Promise<T>
+): Promise<T> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool) throw new Error('MySQL is unavailable for CRM persistence.');
+  const connection = await currentPool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const result = await operation(connection);
+    await connection.commit();
+    return result;
+  } catch (error) {
+    try { await connection.rollback(); } catch {}
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
 export function getOrdersSqlCutoverReadiness() {
   return {
     requested: process.env.HOC_SQL_CUTOVER_ORDERS === '1',
@@ -2598,15 +2641,19 @@ export type OrderWriteIdempotencyClaim =
 export async function claimOrderWriteIdempotency(
   requestKey: string,
   operationScope: string,
-  requestHash: string
+  requestHash: string,
+  transactionOptions: { connection?: mysql.PoolConnection } = {}
 ): Promise<OrderWriteIdempotencyClaim | null> {
   if (!pool || !ordersSqlSchemaReady) return null;
 
-  const connection = await pool.getConnection();
+  const ownsConnection = !transactionOptions.connection;
+  const connection = transactionOptions.connection || await pool.getConnection();
   let transactionOpen = false;
   try {
-    await connection.beginTransaction();
-    transactionOpen = true;
+    if (ownsConnection) {
+      await connection.beginTransaction();
+      transactionOpen = true;
+    }
     if (Date.now() - lastOrderIdempotencyCleanupAt >= 60 * 60 * 1000) {
       await connection.execute(
         "DELETE FROM order_write_idempotency WHERE created_at < DATE_SUB(NOW(), INTERVAL 24 HOUR) LIMIT 5000"
@@ -2641,16 +2688,18 @@ export async function claimOrderWriteIdempotency(
     } else {
       result = { kind: 'in_flight' };
     }
-    await connection.commit();
-    transactionOpen = false;
+    if (ownsConnection) {
+      await connection.commit();
+      transactionOpen = false;
+    }
     return result;
   } catch (error) {
-    if (transactionOpen) {
+    if (ownsConnection && transactionOpen) {
       try { await connection.rollback(); } catch {}
     }
     throw error;
   } finally {
-    connection.release();
+    if (ownsConnection) connection.release();
   }
 }
 
@@ -2659,17 +2708,19 @@ export async function completeOrderWriteIdempotency(
   operationScope: string,
   requestHash: string,
   responseStatus: number,
-  response: any
+  response: any,
+  transactionOptions: { connection?: mysql.PoolConnection } = {}
 ): Promise<void> {
   if (!pool || !ordersSqlSchemaReady) throw new Error('Order SQL idempotency storage is not ready.');
   const serialized = JSON.stringify(response);
   if (serialized === undefined) throw new Error('Order idempotency response could not be serialized.');
-  const [result]: any = await pool.execute(
+  const executor = transactionOptions.connection || pool;
+  const [result]: any = await executor.execute(
     'UPDATE order_write_idempotency SET response_status = ?, response_json = ?, updated_at = NOW() WHERE request_key = ? AND operation_scope = ? AND request_hash = ?',
     [responseStatus, serialized, requestKey, operationScope, requestHash]
   );
   if (!Number(result?.affectedRows)) {
-    const [rows]: any = await pool.execute(
+    const [rows]: any = await executor.execute(
       'SELECT response_json FROM order_write_idempotency WHERE request_key = ? AND operation_scope = ? AND request_hash = ? LIMIT 1',
       [requestKey, operationScope, requestHash]
     );
