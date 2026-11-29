@@ -219,7 +219,7 @@ export async function handleCrmPipelineSqlRoute(
   request: Request,
   response: Response,
   dependencies: PipelineDependencies
-): Promise<boolean> {
+): Promise<any> {
   if (!(dependencies.enabled || isCrmSqlCutoverEnabled)()) return false;
   const repository = dependencies.repository || defaultRepository;
   const actor = actorFor(request);
@@ -236,6 +236,21 @@ export async function handleCrmPipelineSqlRoute(
 
     if (collection === 'crmTargets' && method === 'GET' && path === '/crm/targets') {
       const database = dependencies.getDatabase();
+      const q: any = request.query || {};
+      const cursor = String(q.cursor || '');
+      const paged = q.cursor !== undefined || q.limit !== undefined || String(q.slim || '').toLowerCase() === 'true';
+      if (cursor) {
+        try { decodeCrmCursor(cursor); }
+        catch { return invalid(response, 'Invalid CRM target pagination cursor.'); }
+      }
+      if (paged) {
+        const page = await repository.listCrmRecords({
+          collection, actor, scopeDatabase: database,
+          limit: Math.max(1, Math.min(100, Number(q.limit) || 50)),
+          cursor: cursor || null, slim: String(q.slim || '').toLowerCase() !== 'false'
+        });
+        return response.json({ targets: page.records, totalMatches: page.totalMatches, hasMore: page.hasMore, nextCursor: page.nextCursor });
+      }
       const targets = await listAll(collection, actor, database, repository);
       const month = indianDateKey().slice(0, 7);
       const current = targets.filter((row: any) => String(row.month || '') === month);

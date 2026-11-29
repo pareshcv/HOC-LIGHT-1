@@ -2565,7 +2565,7 @@ tests.push({
   run: async () => {
     let options: any;
     const repository: any = {
-      listCrmRecords: async (value: any) => { options = value; return { records: [{ id: 'contact-9' }], totalMatches: 9, hasMore: true, nextCursor: 'next-contact' };
+      listCrmRecords: async (value: any) => { options = value; return { records: [{ id: 'contact-9' }], totalMatches: 9, hasMore: true, nextCursor: 'next-contact' }; },
       getCrmRecord: async () => null,
       upsertCrmRecord: async () => { throw new Error('Unexpected write'); }
     };
@@ -2583,6 +2583,16 @@ tests.push({
     assert.equal(options.slim, true);
     assert.equal(response.body.contacts[0].id, 'contact-9');
     assert.equal(response.body.nextCursor, 'next-contact');
+
+    const targetResponse: any = { status(code: number) { this.statusCode = code; return this; }, json(value: any) { this.body = value; return this; } };
+    await handleCrmPipelineSqlRoute('crmTargets', {
+      method: 'GET', path: '/crm/targets', params: {},
+      query: { cursor, limit: '20', slim: 'true' },
+      user: { userId: 'admin-a', role: 'MAIN_ADMIN' }
+    } as any, targetResponse, { enabled: () => true, getDatabase: () => ({ salesReps: [] }), repository });
+    assert.equal(options.collection, 'crmTargets');
+    assert.equal(options.cursor, cursor);
+    assert.equal(targetResponse.body.targets[0].id, 'contact-9');
   }
 });
 
