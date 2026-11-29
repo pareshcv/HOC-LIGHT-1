@@ -106,6 +106,7 @@ export interface CrmWriteOptions {
   actor?: any;
   scopeDatabase?: any;
   relatedUpserts?: CrmWriteOptions[];
+  relatedCustomers?: any[];
 }
 
 export interface CrmWriteResult {
@@ -622,6 +623,18 @@ async function writeRecord(connection: CrmSqlConnection, collection: CrmSqlColle
   );
 }
 
+async function writeCustomerRecord(connection: CrmSqlConnection, customer: any): Promise<void> {
+  const id = String(customer?.id || '').trim();
+  if (!id) throw new TypeError('Related customer rows require an ID.');
+  await connection.execute(
+    'INSERT INTO customers (id, shop_name, owner_name, mobile, email, status, data_json) VALUES (?, ?, ?, ?, ?, ?, ?) ' +
+    'ON DUPLICATE KEY UPDATE shop_name = VALUES(shop_name), owner_name = VALUES(owner_name), mobile = VALUES(mobile), ' +
+    'email = VALUES(email), status = VALUES(status), data_json = VALUES(data_json)',
+    [id, String(customer.shopName || ''), String(customer.ownerName || customer.name || customer.fullName || ''),
+      String(customer.mobile || ''), String(customer.email || ''), String(customer.status || 'approved'), JSON.stringify(customer)]
+  );
+}
+
 function getEntityType(collection: CrmSqlCollection): string {
   const map: Record<string, string> = {
     enquiries: 'enquiry',
@@ -767,6 +780,9 @@ export function createCrmSqlRepository(dependencies: CrmSqlRepositoryDependencie
         }
         const record = { ...options.record, id, version: Number(current?.version || 0) + 1, updatedAt: new Date().toISOString() };
         await writeRecord(connection, options.collection, record);
+        for (const customer of options.relatedCustomers || []) {
+          await writeCustomerRecord(connection, customer);
+        }
         if (options.collection === 'enquiries' && options.clearEnquiryTombstone) {
           await connection.execute("DELETE FROM deleted_records WHERE id = ? AND entity_type = 'enquiry'", [id]);
         }

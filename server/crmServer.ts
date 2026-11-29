@@ -23,6 +23,7 @@ import { createCrmReportPdf } from './crmReportPdf';
 import { canAccessSalesRecord, salesScopeIds, publicCustomer, sessionDisplayName } from './crmScope';
 import { createCrmEnquiryDraftMiddleware, getCrmEnquiryDraftDatabase, interceptCrmEnquirySnapshotSave } from './crmEnquiryHandlers';
 import { handleCrmActivitySqlRoute } from './crmActivityHandlers';
+import { handleCrmPipelineSqlRoute } from './crmPipelineHandlers';
 import { indianDateKey, isValidFollowupDate } from '../src/utils/followupUtils';
 import { getApprovedPi, getApprovedPiPaymentBreakdown, approvedPiReference } from '../src/utils/accountingProvenance';
 import { Router, Request, Response } from 'express';
@@ -15521,6 +15522,7 @@ identifier, password } = req.body;
   };
 
   router.get('/crm/contacts', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+    if (isCrmSqlCutoverEnabled()) return handleCrmPipelineSqlRoute('crmContacts', req, res, { getDatabase: sourceGetDatabase, onCommit: onSqlCommit });
     const db = ensureCrmDataInitialized(getDatabase());
     const actor = (req as any).user || {};
     const role = String(actor.role || '').toUpperCase();
@@ -15813,6 +15815,7 @@ identifier, password } = req.body;
 
   // Prospect Management
   router.get('/crm/prospects', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+    if (isCrmSqlCutoverEnabled()) return handleCrmPipelineSqlRoute('crmProspects', req, res, { getDatabase: sourceGetDatabase, onCommit: onSqlCommit });
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
@@ -15826,6 +15829,7 @@ identifier, password } = req.body;
   });
 
   router.post('/crm/prospects', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    if (isCrmSqlCutoverEnabled()) return handleCrmPipelineSqlRoute('crmProspects', req, res, { getDatabase: sourceGetDatabase, onCommit: onSqlCommit });
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const { fullName, shopName, mobile, area, city, businessType, notes, priority } = req.body;
@@ -15853,6 +15857,7 @@ identifier, password } = req.body;
   });
 
   router.post('/crm/prospects/:id/convert', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    if (isCrmSqlCutoverEnabled()) return handleCrmPipelineSqlRoute('crmProspects', req, res, { getDatabase: sourceGetDatabase, onCommit: onSqlCommit });
     const db = ensureCrmDataInitialized(getDatabase());
     const prospectId = req.params.id;
     const prospect = (db.crmProspects || []).find((p: any) => p.id === prospectId);
@@ -15894,6 +15899,7 @@ identifier, password } = req.body;
 
   // Opportunity Pipeline
   router.get('/crm/opportunities', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+    if (isCrmSqlCutoverEnabled()) return handleCrmPipelineSqlRoute('crmOpportunities', req, res, { getDatabase: sourceGetDatabase, onCommit: onSqlCommit });
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
@@ -15907,6 +15913,7 @@ identifier, password } = req.body;
   });
 
   router.post('/crm/opportunities', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    if (isCrmSqlCutoverEnabled()) return handleCrmPipelineSqlRoute('crmOpportunities', req, res, { getDatabase: sourceGetDatabase, onCommit: onSqlCommit });
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const { customerId, shopName, stage, priority, estimatedValue, lostReason } = req.body;
@@ -15932,6 +15939,7 @@ identifier, password } = req.body;
   });
 
   router.put('/crm/opportunities/:id', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    if (isCrmSqlCutoverEnabled()) return handleCrmPipelineSqlRoute('crmOpportunities', req, res, { getDatabase: sourceGetDatabase, onCommit: onSqlCommit });
     const db = ensureCrmDataInitialized(getDatabase());
     const oppId = req.params.id;
     const opp = (db.crmOpportunities || []).find((o: any) => o.id === oppId);
@@ -16187,11 +16195,13 @@ identifier, password } = req.body;
   });
 
   router.get('/crm/targets', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    if (isCrmSqlCutoverEnabled()) return handleCrmPipelineSqlRoute('crmTargets', req, res, { getDatabase: sourceGetDatabase, onCommit: onSqlCommit });
     const db = ensureCrmDataInitialized(getDatabase());
     return res.json({ targets: db.salesReps.filter(r => canAccessSalesRecord(db, (req as any).user, { userId: r.id })).map(r => ({ id: r.id, name: r.name, monthlyTarget: r.monthlyTarget ?? 30 })) });
   });
 
   router.put('/crm/targets', requireRoles('MAIN_ADMIN', 'ADMIN', 'SALES_HEAD'), (req: Request, res: Response) => {
+    if (isCrmSqlCutoverEnabled()) return handleCrmPipelineSqlRoute('crmTargets', req, res, { getDatabase: sourceGetDatabase, onCommit: onSqlCommit });
     const db = ensureCrmDataInitialized(getDatabase());
     const { repId, monthlyTarget } = req.body;
     const rep = (db.salesReps || []).find((r: any) => r.id === repId);
