@@ -1,6 +1,6 @@
-export const STAGE_PHOTO_WIDTH = 1620;
-export const STAGE_PHOTO_HEIGHT = 2160;
-export const STAGE_PHOTO_ERROR = 'The photo must be a 1620 × 2160 JPEG. Refresh the app and capture or select the photo again.';
+export const STAGE_PHOTO_WIDTH = 1920;
+export const STAGE_PHOTO_HEIGHT = 2560;
+export const STAGE_PHOTO_ERROR = 'The photo must be a 1920 × 2560 3:4 image under 400 KB. Refresh the app and capture or select the photo again.';
 
 /** Read the dimensions stored in the JPEG frame, before decoding pixel data. */
 export function isStagePhotoJpeg(bytes: Uint8Array): boolean {
