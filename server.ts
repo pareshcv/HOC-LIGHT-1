@@ -1377,6 +1377,24 @@ export function getDbRevisionInfo() {
 function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
   let pendingWrite: Promise<boolean> = Promise.resolve(true);
   try {
+    if (isOrdersSqlCutoverEnabled()) {
+      // Orders cutover writes changed relational rows only. Do not serialize or
+      // persist hoc_app_db locally or to hoc_kv_store on this path.
+      pendingWrite = saveToMySQL('hoc_app_db', db, undefined, (db as any).orders, true);
+      const context = persistenceRequestContext.getStore();
+      if (context) context.writePromises.push(pendingWrite);
+      const changedDomains = context?.domains || ['orders', 'notifications'];
+      pendingWrite.then(success => {
+        if (!success) return;
+        dbRevision++;
+        dbLastModified = new Date().toISOString();
+        broadcastDatabaseRevision(dbRevision, dbLastModified, changedDomains);
+      }).catch(err => {
+        console.error('[Orders SQL Cutover] Relational persistence failed:', err?.message || err);
+      });
+      return pendingWrite;
+    }
+
     if (!fs.existsSync(DB_DIR)) {
       fs.mkdirSync(DB_DIR, { recursive: true });
     }
