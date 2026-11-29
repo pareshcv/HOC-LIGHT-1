@@ -15,6 +15,7 @@ import { addDeletedRecordIds, filterDeletedRecords } from '../server/customerDel
 import { cloneSnapshotForPersistence, mergeRelationalRecords, mergeRelationalSettings } from '../server/persistenceUtils';
 import { buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs, evaluateConversionGateState } from '../server/mysqlAdapter';
 import { buildCrmListQuery, compareCrmParity, createCrmSqlRepository, CrmRecordConflictError, encodeCrmCursor } from '../server/crmSqlRepo';
+import { createCrmEnquiryDraftMiddleware, getCrmEnquiryDraftDatabase, interceptCrmEnquirySnapshotSave } from '../server/crmEnquiryHandlers';
 import { normalizeOrderSuggestionType, normalizeOrderSuggestionValue, searchSuggestionCandidates } from '../server/orderItemSuggestionUtils';
 import { formatUniversalItemLine, getAlternatingOrderCardClass, getSupplyTypeBadgeKey, isOrderCancelled, resolveOrderItemSuggestionInput } from '../src/utils/universalOrderItemUtils';
 import { getOrderStatusDistribution, getOrderStatusPresentation } from '../src/utils/crmOrderStatusUtils';
@@ -2097,6 +2098,160 @@ tests.push({
   }
 });
 
+tests.push({
+  name: 'CRM enquiry SQL draft bypasses snapshot saves and commits before updating memory',
+  run: async () => {
+    const sqlRecord: any = { id: 'enq-sql-1', status: 'pending', version: 4, createdAt: '2026-10-20T10:00:00.000Z', salesRepId: 'rep-1', inquiryItems: [] };
+    const live: any = { enquiries: [{ id: 'enq-sql-1', status: 'stale' }], auditLogs: [], notifications: [], products: [], salesReps: [], customers: [] };
+    let writeOptions: any = null;
+    let legacySnapshotWrite = false;
+    const repository: any = {
+      listCrmRecords: async () => ({ records: [{ ...sqlRecord }], totalMatches: 1, hasMore: false, nextCursor: null }),
+      getCrmRecord: async () => ({ ...sqlRecord }),
+      upsertCrmRecord: async (options: any) => { writeOptions = options; return { record: { ...options.record, version: 5 }, replayed: false }; },
+      deleteCrmRecordWithTombstone: async () => { throw new Error('Unexpected delete'); }
+    };
+    let finish!: () => void;
+    const completed = new Promise<void>(resolve => { finish = resolve; });
+    const response: any = {
+      statusCode: 200,
+      status(code: number) { this.statusCode = code; return this; },
+      json(value: any) { this.body = value; finish(); return this; }
+    };
+    const request: any = {
+      method: 'PUT', path: '/crm/enquiries/enq-sql-1/status', params: { id: 'enq-sql-1' },
+      body: { status: 'contacted' }, query: {}, user: { userId: 'admin-1', role: 'MAIN_ADMIN' },
+      get: () => '', ip: '127.0.0.1', socket: { remoteAddress: '127.0.0.1' }
+    };
+    const middleware = createCrmEnquiryDraftMiddleware({ enabled: () => true, getDatabase: () => live, repository });
+    middleware(request, response, () => {
+      const draft = getCrmEnquiryDraftDatabase();
+      assert.equal(draft.enquiries[0].status, 'pending', 'the route draft must originate from SQL, not stale KV');
+      draft.enquiries[0].status = 'contacted';
+      const intercepted = interceptCrmEnquirySnapshotSave(draft);
+      if (!intercepted) legacySnapshotWrite = true;
+      assert.equal(intercepted, true);
+      response.json({ success: true, enquiry: draft.enquiries[0] });
+    });
+    await completed;
+    assert.equal(legacySnapshotWrite, false, 'CRM writes must bypass the full snapshot saver');
+    assert.equal(writeOptions.expectedVersion, 4);
+    assert.equal(writeOptions.record.status, 'contacted');
+    assert.equal(response.body.enquiry.version, 5);
+    assert.equal(live.enquiries[0].status, 'contacted', 'in-memory state changes only after repository commit resolves');
+  }
+});
+
+tests.push({
+  name: 'CRM enquiry SQL version mismatch returns 409 with permitted current record',
+  run: async () => {
+    const current = { id: 'enq-conflict', status: 'contacted', version: 7 };
+    const repository: any = {
+      listCrmRecords: async () => ({ records: [{ ...current }], totalMatches: 1, hasMore: false, nextCursor: null }),
+      getCrmRecord: async () => ({ ...current }),
+      upsertCrmRecord: async () => { throw new CrmRecordConflictError(current); },
+      deleteCrmRecordWithTombstone: async () => { throw new Error('Unexpected delete'); }
+    };
+    let finish!: () => void;
+    const completed = new Promise<void>(resolve => { finish = resolve; });
+    const response: any = { statusCode: 200, status(code: number) { this.statusCode = code; return this; }, json(value: any) { this.body = value; finish(); return this; } };
+    const request: any = {
+      method: 'PUT', path: '/crm/enquiries/enq-conflict/status', params: { id: 'enq-conflict' },
+      body: { status: 'followup_1', version: 6 }, query: {}, user: { userId: 'admin-1', role: 'MAIN_ADMIN' },
+      get: () => '', ip: '127.0.0.1', socket: { remoteAddress: '127.0.0.1' }
+    };
+    createCrmEnquiryDraftMiddleware({ enabled: () => true, getDatabase: () => ({ enquiries: [current], auditLogs: [], notifications: [] }), repository })(request, response, () => {
+      const draft = getCrmEnquiryDraftDatabase();
+      draft.enquiries[0].status = 'followup_1';
+      interceptCrmEnquirySnapshotSave(draft);
+      response.json({ success: true, enquiry: draft.enquiries[0] });
+    });
+    await completed;
+    assert.equal(response.statusCode, 409);
+    assert.deepEqual(response.body.currentRecord, current);
+  }
+});
+
+tests.push({
+  name: 'CRM enquiry cursor SQL is deterministic and applies representative ownership scope',
+  run: () => {
+    const cursor = encodeCrmCursor('2026-10-20T10:00:00.000Z', 'enq-20');
+    const query = buildCrmListQuery({
+      collection: 'enquiries', actor: { userId: 'rep-1', role: 'SALES_REPRESENTATIVE' },
+      scopeDatabase: { members: [], salesReps: [{ id: 'rep-1', mobile: '9876543210' }], customers: [] },
+      cursor, limit: 20, slim: true, status: 'pending'
+    });
+    assert.match(query.sql, /JSON_UNQUOTE\(JSON_EXTRACT\(data_json, '\$\.salesRepId'\)\) IN/);
+    assert.match(query.sql, /created_at < \? OR created_at IS NULL OR \(created_at = \? AND id < \?\)/);
+    assert.match(query.sql, /ORDER BY created_at DESC, id DESC LIMIT \?/);
+    assert.match(query.sql, /JSON_REMOVE\(data_json, '\$\.inquiryItems'/);
+    assert.deepEqual(query.params.slice(-4), ['2026-10-20T10:00:00.000Z', '2026-10-20T10:00:00.000Z', 'enq-20', 21]);
+  }
+});
+
+tests.push({
+  name: 'CRM enquiry SQL read failures return 503 without KV fallback',
+  run: async () => {
+    let finish!: () => void;
+    const completed = new Promise<void>(resolve => { finish = resolve; });
+    const response: any = { statusCode: 200, status(code: number) { this.statusCode = code; return this; }, json(value: any) { this.body = value; finish(); return this; } };
+    let queryCount = 0;
+    const middleware = createCrmEnquiryDraftMiddleware({
+      enabled: () => true,
+      getDatabase: () => ({ enquiries: [{ id: 'kv-stale', status: 'pending' }], salesReps: [], customers: [] }),
+      repository: {
+        listCrmRecords: async () => { queryCount++; throw new Error('SQL unavailable'); },
+        getCrmRecord: async () => null,
+        upsertCrmRecord: async () => { throw new Error('Unexpected write'); },
+        deleteCrmRecordWithTombstone: async () => { throw new Error('Unexpected delete'); }
+      } as any
+    });
+    middleware({ method: 'GET', path: '/crm/enquiries', query: {}, user: { userId: 'admin-1', role: 'MAIN_ADMIN' } } as any, response, () => {
+      throw new Error('SQL read must not fall through to the legacy handler');
+    });
+    await completed;
+    assert.equal(queryCount, 1);
+    assert.equal(response.statusCode, 503);
+    assert.notEqual(JSON.stringify(response.body).includes('kv-stale'), true);
+  }
+});
+
+tests.push({
+  name: 'CRM enquiry scope fails closed for unknown roles and limits Accounting to PI routes',
+  run: () => {
+    const scopeDatabase = { members: [], salesReps: [{ id: 'staff-1' }], customers: [] };
+    const unknown = buildCrmListQuery({
+      collection: 'enquiries', actor: { userId: 'staff-1', role: 'CRM_UNAUTHORIZED' }, scopeDatabase, limit: 10
+    });
+    const accountingPi = buildCrmListQuery({
+      collection: 'enquiries', actor: { userId: 'acct-1', role: 'ACCOUNTING', allowEnquiryPi: true }, scopeDatabase, limit: 10
+    });
+    assert.match(unknown.sql, /WHERE 1 = 0/);
+    assert.match(accountingPi.sql, /WHERE 1 = 1/);
+  }
+});
+
+tests.push({
+  name: 'CRM cutover disabled keeps request on the legacy route without SQL access',
+  run: () => {
+    let nextCalled = false;
+    let sqlCalled = false;
+    const middleware = createCrmEnquiryDraftMiddleware({
+      enabled: () => false,
+      getDatabase: () => ({ enquiries: [] }),
+      repository: {
+        listCrmRecords: async () => { sqlCalled = true; throw new Error('Unexpected SQL read'); },
+        getCrmRecord: async () => null,
+        upsertCrmRecord: async () => { sqlCalled = true; throw new Error('Unexpected SQL write'); },
+        deleteCrmRecordWithTombstone: async () => { sqlCalled = true; throw new Error('Unexpected SQL delete'); }
+      } as any
+    });
+    middleware({ method: 'GET', path: '/crm/enquiries', query: {}, user: { userId: 'admin-1', role: 'MAIN_ADMIN' } } as any, {} as any, () => { nextCalled = true; });
+    assert.equal(nextCalled, true);
+    assert.equal(sqlCalled, false);
+  }
+});
+
 async function runAllTests() {
   console.log('\nHOC Lighting isolated regression suite\n');
   let passed = 0;
@@ -2122,6 +2277,7 @@ void runAllTests().catch(error => {
   console.error('Fatal test runner error:', error);
   process.exitCode = 1;
 });
+
 
 
 
