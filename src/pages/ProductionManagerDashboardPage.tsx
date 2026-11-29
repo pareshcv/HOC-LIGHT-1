@@ -4,6 +4,7 @@ import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
+import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { getAppNavigationSnapshotValue, replaceAppNavigationSnapshot } from '../utils/appNavigationHistory';
 import { playSirenAlarm } from '../utils/sirenAlarm';
@@ -281,7 +282,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       if (!isBackground && orders.length === 0) {
         setLoading(true);
       }
-      const res = await fetch('/api/orders?window=initial&pendingFirst=1', {
+      const res = await fetchOrderWrite('/api/orders?window=initial&pendingFirst=1', {
         headers: getAuthHeaders(),
         credentials: 'same-origin'
       });
@@ -323,7 +324,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     try {
       const params = new URLSearchParams({ window: 'older', limit: '50', pendingFirst: '1' });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
-      const res = await fetch(`/api/orders?${params.toString()}`, {
+      const res = await fetchOrderWrite(`/api/orders?${params.toString()}`, {
         headers: getAuthHeaders(),
         credentials: 'same-origin'
       });
@@ -538,10 +539,11 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
     setSubmittingStockCheck(true);
     try {
-      const res = await fetch(`/api/orders/${stockCheckOrder.id}/production-stock-check`, {
+      const res = await fetchOrderWrite(`/api/orders/${stockCheckOrder.id}/production-stock-check`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          version: Number((stockCheckOrder as any).version) || 1,
           readyStockQty: totalReady,
           manufacturingQty: totalMake,
           itemStockSplits: itemSplits.map((it, idx) => ({
@@ -565,6 +567,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Failed to save ready stock check.');
       }
+      if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === stockCheckOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
       if (totalMake === 0) {
         alert(requestFinishedStockChange && totalReady > 0
           ? `100% Ready stock available (${totalReady} units). A separate Finished Stock Change JV was sent to Accounting; the order is routed directly to QC.`
@@ -590,10 +593,11 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     if (!acceptingMaterialOrder) return;
     setSubmittingAcceptMaterial(true);
     try {
-      const res = await fetch(`/api/orders/${acceptingMaterialOrder.id}/production-accept-material`, {
+      const res = await fetchOrderWrite(`/api/orders/${acceptingMaterialOrder.id}/production-accept-material`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          version: Number((acceptingMaterialOrder as any).version) || 1,
           notes: acceptMaterialNotes,
           updatedBy: memberUser?.name || 'Gopal Verma (Production Supervisor)'
         })
@@ -601,6 +605,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to accept materials');
+      if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === acceptingMaterialOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
       alert('Materials accepted! Assembly line is now actively In Production.');
       setActiveStage('in_production');
@@ -620,10 +625,11 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
     setSubmittingComplete(true);
     try {
-      const res = await fetch(`/api/orders/${completingOrder.id}/production-complete`, {
+      const res = await fetchOrderWrite(`/api/orders/${completingOrder.id}/production-complete`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          version: Number((completingOrder as any).version) || 1,
           producedQuantity: pQty,
           notes: completeNotes,
           updatedBy: memberUser?.name || 'Gopal Verma (Production Supervisor)'
@@ -632,6 +638,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to complete production');
+      if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === completingOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
       alert(`Production assembly recorded (${pQty} units reported). QC / Accounting notified; original issued-based deliverable and billing totals remain unchanged.`);
       setActiveStage('qc_inspection');
@@ -654,10 +661,11 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
     setSubmittingQc(true);
     try {
-      const res = await fetch(`/api/orders/${qcOrder.id}/qc-verify`, {
+      const res = await fetchOrderWrite(`/api/orders/${qcOrder.id}/qc-verify`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          version: Number((qcOrder as any).version) || 1,
           status,
           ledTypeMatch: ledCheck,
           driverTypeMatch: driverCheck,
@@ -671,6 +679,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to complete QC');
+      if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === qcOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
       alert(status === 'MATCH' 
         ? 'QC Verification Passed! Order forwarded to Packing stage.' 
@@ -696,10 +705,11 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
     setSubmittingPacking(true);
     try {
-      const res = await fetch(`/api/orders/${packingOrder.id}/packing-done`, {
+      const res = await fetchOrderWrite(`/api/orders/${packingOrder.id}/packing-done`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          version: Number((packingOrder as any).version) || 1,
           photoUrl: urls[0],
           photoUrls: urls,
           notes: 'Assembly packaging verified and boxed',
@@ -709,6 +719,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to save packing photo(s)');
+      if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === packingOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
       alert(`Packing complete with ${urls.length} photo(s)! Order moved to Delivery/Dispatch queue.`);
       setActiveStage('dispatch');
@@ -735,10 +746,11 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
     setSubmittingDispatch(true);
     try {
-      const res = await fetch(`/api/orders/${dispatchOrder.id}/dispatch-done`, {
+      const res = await fetchOrderWrite(`/api/orders/${dispatchOrder.id}/dispatch-done`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          version: Number((dispatchOrder as any).version) || 1,
           parcelPhotoUrl: parcelPhotos[0],
           parcelPhotoUrls: parcelPhotos,
           biltyPhotoUrl: isLocalDelivery ? '' : biltyPhoto,
@@ -751,6 +763,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to dispatch order');
+      if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === dispatchOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
       alert(`Order #${dispatchOrder.masterOrderId || dispatchOrder.id} dispatched with ${parcelPhotos.length} parcel photo(s)${biltyPhoto ? ' and bilty photo' : ''}!`);
       setActiveStage('completed');

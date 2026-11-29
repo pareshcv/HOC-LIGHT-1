@@ -4,6 +4,7 @@ import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
+import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { getAppNavigationSnapshotValue, replaceAppNavigationSnapshot } from '../utils/appNavigationHistory';
 import { playSirenAlarm } from '../utils/sirenAlarm';
@@ -197,7 +198,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   const changeResponsible = async (order: OrderRecord, memberId: string) => {
     setAssigningResponsible(true);
     try {
-      const res = await fetch('/api/orders/' + order.id + '/assign-responsible', {
+      const res = await fetchOrderWrite('/api/orders/' + order.id + '/assign-responsible', {
         method: 'POST', headers: getStaffHeader(), body: JSON.stringify({ memberId })
       });
       const body = await res.json();
@@ -211,7 +212,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   useEffect(() => {
     const token = localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_admin_token');
     if (!token) return;
-    fetch('/api/orders/assignable-members', { headers: { Authorization: 'Bearer ' + token } })
+    fetchOrderWrite('/api/orders/assignable-members', { headers: { Authorization: 'Bearer ' + token } })
       .then(response => response.ok ? response.json() : [])
       .then(rows => setAssignableMembers(Array.isArray(rows) ? rows : []))
       .catch(() => setAssignableMembers([]));
@@ -236,7 +237,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     }
     setSubmittingCancellation(true);
     try {
-      const res = await fetch(`/api/orders/${cancellingOrder.id}/request-approval`, {
+      const res = await fetchOrderWrite(`/api/orders/${cancellingOrder.id}/request-approval`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -339,7 +340,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
       // pendingFirst returns every non-terminal actionable order before paging terminal history.
       // That already includes the running factory queue, so a second factoryBucket=running
       // request only repeats the same full server scan and adds load without adding records.
-      const res = await fetch('/api/orders?window=initial&pendingFirst=1', {
+      const res = await fetchOrderWrite('/api/orders?window=initial&pendingFirst=1', {
         headers: getAuthHeaders(),
         credentials: 'same-origin'
       });
@@ -383,7 +384,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     try {
       const params = new URLSearchParams({ window: 'older', limit: '50', pendingFirst: '1' });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
-      const res = await fetch(`/api/orders?${params.toString()}`, {
+      const res = await fetchOrderWrite(`/api/orders?${params.toString()}`, {
         headers: getAuthHeaders(),
         credentials: 'same-origin'
       });
@@ -508,10 +509,11 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     setFeedbackMsg('');
 
     try {
-      const res = await fetch(`/api/orders/${routingOrder.id}/route-division`, {
+      const res = await fetchOrderWrite(`/api/orders/${routingOrder.id}/route-division`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          version: Number((routingOrder as any).version) || 1,
           division: selectedDivision,
           notes: routingNotes,
           updatedBy: memberUser?.name || 'Kishore Patel (Factory Head)'
@@ -520,6 +522,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to route order');
+      if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === routingOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
       const targetDept = selectedDivision === 'PRODUCTION_LINE' ? 'Production Line' : 'Store Keeper (SKD Line)';
       const toastText = `Order #${routingOrder.masterOrderId || routingOrder.id} successfully diverted to ${targetDept}!`;

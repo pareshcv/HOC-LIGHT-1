@@ -32,6 +32,7 @@ import {
 import { 
   isMySQLConfigured, 
   getMySQLConfig,
+  isOrdersSqlCutoverEnabled,
   resetMySQLPool,
   saveToMySQL, 
   loadFromMySQL, 
@@ -45,6 +46,7 @@ import {
   logAdminAuditAction,
   testMySQLConnection,
   runMySQLReconciliationDiagnostic,
+  runOrdersReconciliationPreflight,
   persistOrderDeletionTombstonesFromAuditLogs,
   is72HourRetentionPurgeEnabled,
   run72HourRetentionCleanupSweep
@@ -85,13 +87,31 @@ app.use(express.json({ limit: '150mb' }));
 app.use(express.urlencoded({ extended: true, limit: '150mb' }));
 let mysqlStartupReady = false;
 let persistenceStartup: Promise<void> | null = null;
+let ordersSqlCutoverCache: Record<string, any> | null = null;
 interface PersistenceRequestContext {
   writePromises: Promise<boolean>[];
   domains: string[];
+  rollbackSnapshot?: Record<string, unknown>;
+  databaseRef?: Record<string, any>;
+}
+const ORDERS_SQL_OVERLAY_KEYS = [
+  'orders', 'auditLogs', 'deletedOrderIds', 'notifications',
+  'stockGeneral', 'materialRequests', 'enquiries', 'settings'
+] as const;
+
+function refreshOrdersSqlCutoverCache(db: any): void {
+  if (!isOrdersSqlCutoverEnabled() || !db || typeof db !== 'object') return;
+  const next: Record<string, any> = { ...(ordersSqlCutoverCache || {}) };
+  for (const key of ORDERS_SQL_OVERLAY_KEYS) {
+    next[key] = db[key] === undefined ? undefined : JSON.parse(JSON.stringify(db[key]));
+  }
+  ordersSqlCutoverCache = next;
 }
 
 function classifyRevisionDomains(req: Request): string[] {
   const path = String(req.path || '').toLowerCase();
+  if (/\/enquiries\/[^/]+\/convert-to-order(?:\/|$)/.test(path)) return ['orders', 'enquiries', 'notifications'];
+  if (/\/material-requests\/[^/]+\/issue(?:\/|$)/.test(path)) return ['orders', 'operations', 'notifications'];
   if (/\/(orders?|order-)/.test(path)) return ['orders', 'notifications'];
   if (/\/(enquiries|inquiries|enquiry|inquiry)(\/|$|-)/.test(path)) return ['enquiries', 'notifications'];
   if (/\/crm\//.test(path)) return ['crm', 'notifications'];
@@ -176,11 +196,18 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 
     // In resilient local storage mode without an active remote MySQL connection,
     // local disk persistence is already completed synchronously.
-    if (!getMySQLStatusInfo().connected) {
+    if (!getMySQLStatusInfo().connected &&
+        !(isOrdersSqlCutoverEnabled() && context.domains.includes('orders'))) {
       return originalJson(body);
     }
 
     const confirmationStartedAt = Date.now();
+    const restoreOrderRequestState = () => {
+      if (!context?.databaseRef || !context.rollbackSnapshot) return;
+      for (const [key, value] of Object.entries(context.rollbackSnapshot)) {
+        context.databaseRef[key] = value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+      }
+    };
     const logSlowPersistenceConfirmation = (outcome: 'confirmed' | 'failed') => {
       const durationMs = Date.now() - confirmationStartedAt;
       if (durationMs >= 1000) {
@@ -196,6 +223,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
         originalJson(body);
         return;
       }
+      restoreOrderRequestState();
       originalStatus(503);
       originalJson({
         success: false,
@@ -205,6 +233,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
     }).catch((error) => {
       logSlowPersistenceConfirmation('failed');
       console.error('[Database API] Save confirmation failed:', error);
+      restoreOrderRequestState();
       originalStatus(503);
       originalJson({
         success: false,
@@ -215,7 +244,30 @@ app.use((req: Request, res: Response, next: NextFunction) => {
     return res;
   }) as Response['json'];
 
-  persistenceRequestContext.run({ writePromises: [], domains: classifyRevisionDomains(req) }, () => next());
+  const domains = classifyRevisionDomains(req);
+  const context: PersistenceRequestContext = { writePromises: [], domains };
+  if (isOrdersSqlCutoverEnabled() && domains.includes('orders')) {
+    try {
+      const baseline = getDatabase() as any;
+      const rollbackKeys = [
+        'orders', 'auditLogs', 'deletedOrderIds', 'notifications', 'stockGeneral',
+        'materialRequests', 'enquiries', 'proformaInvoices', 'orderRequests',
+        'approvalRequests', 'stockJvRecords', 'settings'
+      ];
+      context.rollbackSnapshot = Object.fromEntries(rollbackKeys.map(key => [
+        key, baseline[key] === undefined ? undefined : JSON.parse(JSON.stringify(baseline[key]))
+      ]));
+    } catch (error) {
+      console.error('[Orders SQL Cutover] Could not capture request rollback state:', error);
+      res.status(503).json({
+        success: false,
+        error: 'ORDER_ROLLBACK_SNAPSHOT_UNAVAILABLE',
+        message: 'Could not safely start this order update.'
+      });
+      return;
+    }
+  }
+  persistenceRequestContext.run(context, () => next());
 });
 
 // Do not serve API reads or writes from deployment-local defaults while the
@@ -1331,7 +1383,13 @@ function getDatabase(): DatabaseSchema {
           parsed.settings.whatsappTemplate = 'Hello!  Lacto Enterprise,\n\nI am interested in your Products \n\nPlease share your Products catelogue.\n\nThank you.';
         }
       }
-      return ensureCrmDataInitialized(parsed) as any;
+      const hydrated = ensureCrmDataInitialized(parsed) as any;
+      if (isOrdersSqlCutoverEnabled() && ordersSqlCutoverCache) {
+        for (const key of ORDERS_SQL_OVERLAY_KEYS) {
+          if (ordersSqlCutoverCache[key] !== undefined) hydrated[key] = JSON.parse(JSON.stringify(ordersSqlCutoverCache[key]));
+        }
+      }
+      return hydrated;
     } else {
       console.log(`[CMS Storage] Deployment initialization: Starting with default data snapshot (MySQL will hydrate if configured).`);
     }
@@ -1375,6 +1433,29 @@ export function getDbRevisionInfo() {
 function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
   let pendingWrite: Promise<boolean> = Promise.resolve(true);
   try {
+    const requestContext = persistenceRequestContext.getStore();
+    const isOrderMutationRequest = Boolean(requestContext?.domains.includes('orders'));
+    if (isOrdersSqlCutoverEnabled() && isOrderMutationRequest) {
+      // Only requests classified as order mutations enter the narrow relational
+      // transaction. Other domains continue through their legacy persistence path.
+      pendingWrite = saveToMySQL('hoc_app_db', db, undefined, (db as any).orders, true);
+      if (requestContext) {
+        requestContext.databaseRef = db as any;
+        requestContext.writePromises.push(pendingWrite);
+      }
+      const changedDomains = ['orders'];
+      pendingWrite.then(success => {
+        if (!success) return;
+        refreshOrdersSqlCutoverCache(db);
+        dbRevision++;
+        dbLastModified = new Date().toISOString();
+        broadcastDatabaseRevision(dbRevision, dbLastModified, changedDomains);
+      }).catch(err => {
+        console.error('[Orders SQL Cutover] Relational persistence failed:', err?.message || err);
+      });
+      return pendingWrite;
+    }
+
     if (!fs.existsSync(DB_DIR)) {
       fs.mkdirSync(DB_DIR, { recursive: true });
     }
@@ -1382,7 +1463,9 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
     // Atomic JSON file write using temporary file to prevent file corruption
     const tempFile = path.join(DB_DIR, `.hoc_db_write_${Date.now()}.tmp`);
     const startedAt = performance.now();
-    const serializedSnapshot = JSON.stringify(db);
+    const ordersCutover = isOrdersSqlCutoverEnabled();
+    const snapshotForPersistence = ordersCutover ? { ...db, orders: undefined } : db;
+    const serializedSnapshot = JSON.stringify(snapshotForPersistence);
     const serializedAt = performance.now();
     fs.writeFileSync(tempFile, serializedSnapshot, 'utf-8');
     fs.renameSync(tempFile, DB_FILE);
@@ -1395,7 +1478,7 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
 
     // Save instantly to Hostinger MySQL Database if configured
     if (isMySQLConfigured()) {
-      pendingWrite = saveToMySQL('hoc_app_db', db, serializedSnapshot);
+      pendingWrite = saveToMySQL('hoc_app_db', snapshotForPersistence, serializedSnapshot, ordersCutover ? (db as any).orders : undefined);
       const context = persistenceRequestContext.getStore();
       if (context) context.writePromises.push(pendingWrite);
       pendingWrite.then(success => {
@@ -1419,11 +1502,15 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
     }
 
     const changedDomains = persistenceRequestContext.getStore()?.domains || ['global'];
-    pendingWrite.then(success => { if (success) broadcastDatabaseRevision(savedRevision, savedAt, changedDomains); }).catch(() => {});
+    pendingWrite.then(success => {
+      if (!success) return;
+      refreshOrdersSqlCutoverCache(db);
+      broadcastDatabaseRevision(savedRevision, savedAt, changedDomains);
+    }).catch(() => {});
 
     // Critical access-control changes are sent to Firestore only after MySQL
     // confirms the primary write.
-    if (syncCloud) scheduleFirestoreSync(db);
+    if (syncCloud) scheduleFirestoreSync(snapshotForPersistence);
   } catch (err) {
     console.error('Error saving database:', err);
     const context = persistenceRequestContext.getStore();
@@ -1492,6 +1579,7 @@ async function initHostingerMySQLSync(): Promise<boolean> {
 
     if (state.hasRemoteSnapshot || state.hasRelationalData) {
       const consolidatedDb = state.db;
+      if (isOrdersSqlCutoverEnabled()) refreshOrdersSqlCutoverCache(consolidatedDb);
       createLocalSnapshot('pre_mysql_hydrate');
       const tempFile = path.join(DB_DIR, `.hoc_db_hydrate_${Date.now()}.tmp`);
       fs.writeFileSync(tempFile, JSON.stringify(consolidatedDb, null, 2), 'utf-8');
@@ -1709,6 +1797,18 @@ app.get('/api/admin/mysql-reconciliation', requireAdminAuth, async (req: Request
   } catch (err: any) {
     console.error('[MySQL Reconciliation Endpoint Error]:', err);
     res.status(500).json({ error: err?.message || 'Reconciliation diagnostic failed' });
+  }
+});
+
+// Read-only Orders/Order Items parity preflight. Admin authorization is required;
+// the helper does not initialize MySQL or repair/save either data source.
+app.get('/api/admin/orders-reconciliation/preflight', requireAdminAuth, async (_req: Request, res: Response) => {
+  try {
+    const report = await runOrdersReconciliationPreflight(getDatabase());
+    res.json(report);
+  } catch (err: any) {
+    console.error('[Orders Reconciliation Endpoint Error]:', err);
+    res.status(500).json({ error: err?.message || 'Orders reconciliation preflight failed' });
   }
 });
 

@@ -4,6 +4,7 @@ import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
+import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { getAppNavigationSnapshotValue, replaceAppNavigationSnapshot } from '../utils/appNavigationHistory';
 import { playSirenAlarm } from '../utils/sirenAlarm';
@@ -290,7 +291,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       if (!isBackground && orders.length === 0) {
         setLoading(true);
       }
-      const res = await fetch('/api/orders?window=initial&pendingFirst=1', {
+      const res = await fetchOrderWrite('/api/orders?window=initial&pendingFirst=1', {
         headers: getAuthHeaders(),
         credentials: 'same-origin'
       });
@@ -330,7 +331,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     try {
       const params = new URLSearchParams({ window: 'older', limit: '50', pendingFirst: '1' });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
-      const res = await fetch(`/api/orders?${params.toString()}`, {
+      const res = await fetchOrderWrite(`/api/orders?${params.toString()}`, {
         headers: getAuthHeaders(),
         credentials: 'same-origin'
       });
@@ -541,10 +542,11 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       const sumSplits = itemIssueSplits.reduce((acc, s) => acc + (s.isRejected ? 0 : s.issuedQty), 0);
       const actualQty = issueType === 'PARTIAL' ? (sumSplits > 0 ? sumSplits : Math.max(1, Number(issuedQuantity) || 1)) : targetQty;
 
-      const res = await fetch(`/api/orders/${issuingOrder.id}/store-issue-material`, {
+      const res = await fetchOrderWrite(`/api/orders/${issuingOrder.id}/store-issue-material`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          version: Number((issuingOrder as any).version) || 1,
           issueType,
           issuedQuantity: actualQty,
           itemIssuedSplits: itemIssueSplits.map(s => ({
@@ -563,6 +565,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to issue material');
+      if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === issuingOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
       alert(`Materials successfully issued (${actualQty} units) with ${issuePhotos.length} photo(s)! ${
         issuingOrder.orderSource === 'DIRECT_SKD' || issuingOrder.factoryDivision === 'RAW_MATERIAL'
@@ -598,7 +601,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
     setSubmittingCancellation(true);
     try {
-      const res = await fetch(`/api/orders/${cancellingOrder.id}/request-approval`, {
+      const res = await fetchOrderWrite(`/api/orders/${cancellingOrder.id}/request-approval`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -632,10 +635,11 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     setSubmittingPacking(true);
 
     try {
-      const res = await fetch(`/api/orders/${packingOrder.id}/packing-done`, {
+      const res = await fetchOrderWrite(`/api/orders/${packingOrder.id}/packing-done`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          version: Number((packingOrder as any).version) || 1,
           photoUrl: urls[0],
           photoUrls: urls,
           notes: 'SKD Packaging verified and boxed',
@@ -645,6 +649,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to complete packing');
+      if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === packingOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
       alert(`Packing complete with ${urls.length} photo(s)! Order moved to Delivery/Dispatch queue (Billing Pending in Accounting).`);
       setActiveStage('dispatch');
@@ -671,10 +676,11 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     setSubmittingDispatch(true);
 
     try {
-      const res = await fetch(`/api/orders/${dispatchOrder.id}/dispatch-done`, {
+      const res = await fetchOrderWrite(`/api/orders/${dispatchOrder.id}/dispatch-done`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          version: Number((dispatchOrder as any).version) || 1,
           parcelPhotoUrl: parcelPhotos[0],
           parcelPhotoUrls: parcelPhotos,
           biltyPhotoUrl: isLocalDelivery ? '' : biltyPhoto,
@@ -687,6 +693,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to dispatch order');
+      if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === dispatchOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
       alert(`Order #${dispatchOrder.masterOrderId || dispatchOrder.id} dispatched with ${parcelPhotos.length} parcel photo(s)${biltyPhoto ? ' and bilty photo' : ''}!`);
       setActiveStage('completed');

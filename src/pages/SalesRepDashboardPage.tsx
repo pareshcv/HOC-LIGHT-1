@@ -1,4 +1,5 @@
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../utils/orderItemTax';
+import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
 import { useEnsureQueueRows } from '../hooks/useEnsureQueueRows';
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
@@ -481,7 +482,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     if (!salesRepUser?.id) return;
     let active = true;
     const params = new URLSearchParams({ window: 'monthly-summary', salesRepId: salesRepUser.id });
-    fetch(`/api/orders?${params.toString()}`, { cache: 'no-store' })
+    fetchOrderWrite(`/api/orders?${params.toString()}`, { cache: 'no-store' })
       .then(response => response.ok ? response.json() : null)
       .then(payload => { if (active && Array.isArray(payload?.months)) setMonthlyOrderSummaries(payload.months); })
       .catch(() => { if (active) setMonthlyOrderSummaries([]); });
@@ -685,6 +686,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     const isRunningEdit = !isPendingFactoryAcceptance(orderToSave);
     const endpoint = isRunningEdit ? `/api/admin/orders/${orderToSave.id}/modify-items` : `/api/orders/${orderToSave.id}/edit-pre-factory`;
     const payload = isRunningEdit ? {
+      version: Number((orderToSave as any).version) || 1,
       items: sanitizedItems,
       customerId: editCustomerId === '__current__' ? undefined : editCustomerId,
       updatedBy: salesRepUser?.name || 'Sales Rep',
@@ -692,6 +694,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       needChangeInPi: needChangeInPi || generatePiHere,
       generatePiHere
     } : {
+      version: Number((orderToSave as any).version) || 1,
       items: sanitizedItems,
       customerId: editCustomerId === '__current__' ? undefined : editCustomerId,
       factoryInstructions: editOrderInstructions.trim() || undefined,
@@ -706,9 +709,10 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     reportBackgroundAction({ kind: 'info', title: 'Saving order update', message: 'The update is being saved in the background. You can continue working; a result message will appear when it finishes.' });
     void (async () => {
       try {
-        const res = await fetch(endpoint, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-        const data = await res.json();
-        if (!res.ok || !data.success) throw new Error(data.error || 'Failed to update order.');
+        const res = await fetchOrderWrite(endpoint, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+          const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.error || (res.status === 409 ? 'Order changed elsewhere. Refresh and reopen it before saving.' : 'Failed to update order.'));
+        if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === orderToSave.id ? { ...o, version: Number(data.order.version) || 1 } : o));
         reportBackgroundAction({ kind: 'success', title: 'Order updated', message: `Order #${orderToSave.masterOrderId || orderToSave.id} was saved successfully.` });
         if (generatePiHere) {
           setPiFlowTarget({
@@ -1106,7 +1110,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       const [custRes, inqRes, ordRes] = await Promise.all([
         fetch(`/api/customers?salesRepId=${encodeURIComponent(salesRepUser.id)}&limit=50${searchQuery.trim() ? `&q=${encodeURIComponent(searchQuery.trim())}` : ''}`).catch(() => null),
         fetch(`/api/crm/enquiries?salesRepId=${encodeURIComponent(salesRepUser.id)}&limit=50${searchQuery.trim() ? `&q=${encodeURIComponent(searchQuery.trim())}` : ''}`).catch(() => null),
-        fetch(`/api/orders?salesRepId=${encodeURIComponent(salesRepUser.id)}&window=initial&limit=50&pendingFirst=1`).catch(() => null)
+        fetchOrderWrite(`/api/orders?salesRepId=${encodeURIComponent(salesRepUser.id)}&window=initial&limit=50&pendingFirst=1`).catch(() => null)
       ]);
 
       if (custRes) {
@@ -1177,7 +1181,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     try {
       const params = new URLSearchParams({ salesRepId: salesRepUser.id, window: 'older', limit: '50', pendingFirst: '1' });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
-      const res = await fetch(`/api/orders?${params.toString()}`);
+      const res = await fetchOrderWrite(`/api/orders?${params.toString()}`);
       if (!res.ok) return res.status >= 500 ? null : false;
       const payload = await res.json();
       const page: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
@@ -1334,26 +1338,34 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
   const updateOrderStatus = async (orderId: string, orderStatus: 'pending' | 'confirmed' | 'dispatched' | 'completed') => {
     try {
-      const res = await fetch(`/api/orders/${orderId}/status`, {
+      const currentOrder = orders.find(o => o.id === orderId);
+      const payload = { orderStatus, version: Number((currentOrder as any)?.version) || 1 };
+      const res = await fetchOrderWrite(`/api/orders/${orderId}/status`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orderStatus })
+        body: JSON.stringify(payload)
       });
-      if (res.ok) {
-        setOrders(prev => prev.map(o => o.id === orderId ? { ...o, orderStatus } : o));
+      const data = await res.json().catch(() => ({} as any));
+      if (res.status === 409) {
+        alert(data.error || 'Order changed elsewhere. Refresh the order before trying again.');
+        return;
       }
+      if (!res.ok) throw new Error(data.error || 'Failed to update order status');
+      setOrders(prev => prev.map(o => o.id === orderId ? { ...o, orderStatus, version: Number(data.order?.version) || (Number((currentOrder as any)?.version) || 1) + 1 } : o));
     } catch {
       alert('Failed to update order status');
     }
   };
 
   const handleWonDecision = async (orderId: string, makePi: boolean) => {
+    const currentOrder = orders.find(order => order.id === orderId);
     try {
-      const res = await fetch(`/api/orders/${orderId}/won-decision`, {
+      const res = await fetchOrderWrite(`/api/orders/${orderId}/won-decision`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           makePi,
+          version: Number(currentOrder?.version) || 1,
           userRole: 'SALES_REPRESENTATIVE',
           userName: salesRepUser?.name
         })
@@ -1370,13 +1382,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   };
 
   const handleVerifyPi = async (orderId: string, visibleToCustomer: boolean) => {
+    const currentOrder = orders.find(order => order.id === orderId);
     if (piApprovalInFlightRef.current.has(orderId)) return;
     piApprovalInFlightRef.current.add(orderId);
     setPiApprovalSubmitting(true);
 
     try {
       const authToken = localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_rep_token') || '';
-      const res = await fetch(`/api/orders/${orderId}/pi-decision`, {
+      const res = await fetchOrderWrite(`/api/orders/${orderId}/pi-decision`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1384,6 +1397,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         },
         body: JSON.stringify({
           decision: 'APPROVE',
+          version: Number(currentOrder?.version) || 1,
           visibleToCustomer,
           actorName: salesRepUser?.name || 'Sales Representative'
         })
@@ -1418,7 +1432,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     setPiRejectSubmitting(true);
     setPiRejectError('');
     try {
-      const res = await fetch(`/api/orders/${rejectingPiOrder.id}/pi-decision`, {
+      const res = await fetchOrderWrite(`/api/orders/${rejectingPiOrder.id}/pi-decision`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1509,7 +1523,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
   const handleShareApprovedPiWhatsApp = async (order: OrderRecord) => {
     try {
-      const res = await fetch(`/api/orders/${order.id}/pi/share-data`);
+      const res = await fetchOrderWrite(`/api/orders/${order.id}/pi/share-data`);
       const data = await res.json();
       if (res.ok && data.success) {
         // STRICT ZERO-SLOP RULE: Strictly the uploaded PI link and exact accounting message!

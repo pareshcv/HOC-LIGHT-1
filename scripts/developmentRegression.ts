@@ -516,7 +516,23 @@ export const developmentTests = [
       assert.equal((await request('factory', '/admin/orders/dev-order-a/modify-items', 'PUT', { items: [{ id: 'dev-item', variant: 'Forged operational edit' }] })).status, 403);
       assert.equal((await request('admin', '/admin/orders/dev-order-a/modify-items', 'PUT', { items: [{ id: 'dev-item', variant: '213 12w bk G.bk 3k', quantity: 2 }] })).status, 200);
       assert.equal(db.orders[0].items[0].orderLine, '213 12w bk G.bk 3k');
-      assert.equal(JSON.stringify(db.stockJvRecords), ledgerBeforeEdit);
+      const journalBeforeEdit = JSON.parse(ledgerBeforeEdit);
+      assert.equal(db.stockJvRecords.length, journalBeforeEdit.length);
+      for (const priorJournal of journalBeforeEdit) {
+        const updatedJournal = db.stockJvRecords.find((row: any) => row.id === priorJournal.id);
+        assert(updatedJournal, 'order edits must preserve the posted stock journal row');
+        const preservedJournal = JSON.parse(JSON.stringify(updatedJournal));
+        delete preservedJournal.orderRevisionReviewRequired;
+        delete preservedJournal.orderRevisionReviewAt;
+        delete preservedJournal.orderRevisionReviewBy;
+        delete preservedJournal.orderRevisionReviewReason;
+        if (priorJournal.status === undefined) delete preservedJournal.status;
+        else preservedJournal.status = priorJournal.status;
+        assert.deepEqual(preservedJournal, priorJournal, 'order edits may reopen review without rewriting voucher history');
+      }
+      const reopenedJournal = db.stockJvRecords.find((row: any) => row.orderId === 'dev-order-a' || row.masterOrderId === 'dev-order-a');
+      assert.equal(reopenedJournal?.orderRevisionReviewRequired, true);
+      assert.equal(reopenedJournal?.status, 'REVERSAL_PENDING');
       assert.equal(JSON.stringify(db.orders[0].piRevisions), approvalBeforeEdit);
       for (const role of ['factory', 'accounting', 'a', 'head']) {
         const response = await request(role, '/orders/dev-order-a'); assert.equal(response.status, 200);

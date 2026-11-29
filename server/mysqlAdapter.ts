@@ -46,6 +46,11 @@ export interface MySQLConfig {
 }
 
 let pool: mysql.Pool | null = null;
+let ordersSqlSchemaReady = false;
+let ordersSnapshotBackfillReady = false;
+let lastOrderIdempotencyCleanupAt = 0;
+// Fail closed until every Orders route and required side effect uses the row-level transaction path.
+const ORDERS_SQL_WRITE_PATHS_READY = true;
 let lastFailedAttempt = 0;
 let lastErrorMsg: string | null = null;
 let lastAccessDeniedIp: string | null = null;
@@ -80,9 +85,16 @@ function relationalRecordFingerprint(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value) || 'null').digest('hex');
 }
 
-function buildRelationalSnapshotSignatures(db: any): RelationalSnapshotSignatures {
+function buildRelationalSnapshotSignatures(
+  db: any,
+  previous: RelationalSnapshotSignatures | null = null
+): RelationalSnapshotSignatures {
   const signatures: RelationalSnapshotSignatures = new Map();
   for (const collection of RELATIONAL_COLLECTIONS) {
+    if (!Array.isArray(db?.[collection]) && previous?.has(collection)) {
+      signatures.set(collection, previous.get(collection)!);
+      continue;
+    }
     const records = Array.isArray(db?.[collection]) ? db[collection] : [];
     signatures.set(collection, new Map(records
       .filter((record: any) => record?.id)
@@ -688,17 +700,52 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
     const [lockRows]: any = await connection.query("SELECT GET_LOCK('hoc_schema_migrations', 10) AS acquired");
     if (Number(lockRows?.[0]?.acquired) !== 1) throw new Error('Could not acquire the schema migration lock.');
     try {
-      const migrations = [{
+      const orderSchemaMigrationEnabled = process.env.HOC_ENABLE_ORDERS_SCHEMA_MIGRATION === '1';
+      const migrations: Array<{
+        version: number;
+        name: string;
+        statements: readonly (readonly [string, string, string])[];
+        columns: readonly (readonly [string, string, string])[];
+        tables: readonly string[];
+      }> = [{
         version: 1,
         name: 'add_domain_list_filter_indexes',
         statements: [
           ['members', 'idx_members_role_status', 'CREATE INDEX idx_members_role_status ON members (role, status, id)'],
           ['customers', 'idx_customers_status_mobile', 'CREATE INDEX idx_customers_status_mobile ON customers (status, mobile, id)'],
           ['enquiries', 'idx_enquiries_status_created', 'CREATE INDEX idx_enquiries_status_created ON enquiries (status, created_at, id)']
-        ] as const
+        ],
+        columns: [],
+        tables: []
       }];
+      if (orderSchemaMigrationEnabled) {
+        migrations.push({
+          version: 2,
+          name: 'add_orders_version_and_write_idempotency',
+          statements: [],
+          columns: [['orders', 'version', 'INT NOT NULL DEFAULT 1']],
+          tables: [`
+            CREATE TABLE IF NOT EXISTS order_write_idempotency (
+              request_key VARCHAR(255) NOT NULL,
+              operation_scope VARCHAR(120) NOT NULL,
+              request_hash CHAR(64) NOT NULL,
+              response_status SMALLINT UNSIGNED NULL,
+              response_json LONGTEXT NULL,
+              created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+              PRIMARY KEY (request_key, operation_scope),
+              INDEX idx_order_write_idempotency_created (created_at)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+          `]
+        });
+      }
       for (const migration of migrations) {
-        const checksum = createHash('sha256').update(migration.statements.map((entry) => entry[2]).join('\n')).digest('hex');
+        const checksumInput = [
+          ...migration.statements.map((entry) => entry[2]),
+          ...migration.columns.map(([table, column, definition]) => `ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`),
+          ...migration.tables
+        ].join('\n');
+        const checksum = createHash('sha256').update(checksumInput).digest('hex');
         const [appliedRows]: any = await connection.execute('SELECT checksum FROM hoc_schema_migrations WHERE version = ?', [migration.version]);
         if (appliedRows.length) {
           if (String(appliedRows[0].checksum) !== checksum) throw new Error(`Migration ${migration.version} checksum does not match the applied migration.`);
@@ -711,8 +758,26 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
           );
           if (!indexRows.length) await connection.query(createSql);
         }
+        for (const [tableName, columnName, definition] of migration.columns) {
+          const [columnRows]: any = await connection.execute(
+            'SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ? LIMIT 1',
+            [tableName, columnName]
+          );
+          if (!Array.isArray(columnRows) || columnRows.length === 0) {
+            await connection.query(`ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${definition}`);
+          }
+        }
+        for (const createSql of migration.tables) await connection.query(createSql);
         await connection.execute('INSERT INTO hoc_schema_migrations (version, name, checksum) VALUES (?, ?, ?)', [migration.version, migration.name, checksum]);
       }
+      const [ordersVersionRows]: any = await connection.execute(
+        "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'version' LIMIT 1"
+      );
+      const [idempotencyTableRows]: any = await connection.execute(
+        "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'order_write_idempotency' LIMIT 1"
+      );
+      ordersSqlSchemaReady = Array.isArray(ordersVersionRows) && ordersVersionRows.length > 0 &&
+        Array.isArray(idempotencyTableRows) && idempotencyTableRows.length > 0;
     } finally {
       await connection.query("SELECT RELEASE_LOCK('hoc_schema_migrations')");
     }
@@ -1227,11 +1292,46 @@ async function syncActivityRows(
   }
 }
 
+export interface OrderItemSyncPlan {
+  retainedIds: string[];
+  removedIds: string[];
+}
+
+/** Resolve child row identity without ever treating array position as a replacement ID. */
+export function buildOrderItemSyncPlan(
+  orderIdValue: string,
+  items: any[],
+  existingIds: ReadonlySet<string>,
+  existingOrderIdByItemId: ReadonlyMap<string, string>
+): OrderItemSyncPlan {
+  const orderId = String(orderIdValue || '').trim();
+  if (!orderId) throw new Error('Order ID is required to reconcile order items.');
+  const retained = new Set<string>();
+  for (let index = 0; index < items.length; index++) {
+    const item = items[index];
+    const suppliedId = String(item?.id || '').trim();
+    const itemId = getStableOrderItemId(orderId, item, index);
+    if (!suppliedId && existingIds.size > 0 && !existingIds.has(itemId)) {
+      throw new Error(`Order item ID is required to safely match an existing line for order ${orderId}.`);
+    }
+    if (existingOrderIdByItemId.has(itemId) && existingOrderIdByItemId.get(itemId) !== orderId) {
+      throw new Error(`Order item ID ${itemId} belongs to a different order.`);
+    }
+    if (retained.has(itemId)) throw new Error(`Duplicate order item ID ${itemId} for order ${orderId}.`);
+    retained.add(itemId);
+  }
+  return {
+    retainedIds: Array.from(retained),
+    removedIds: Array.from(existingIds).filter(id => !retained.has(id))
+  };
+}
+
 async function syncRelationalTables(
   db: any,
   currentPool: mysql.Pool,
   previousSignatures: RelationalSnapshotSignatures | null,
-  onlyCollection?: string
+  onlyCollection?: string,
+  includeOrderSideEffects = false
 ): Promise<boolean> {
   try {
     if ((!onlyCollection || onlyCollection === 'products') && Array.isArray(db.products)) {
@@ -1274,7 +1374,36 @@ async function syncRelationalTables(
     if ((!onlyCollection || onlyCollection === 'orders') && Array.isArray(db.orders)) {
       const orderRows: any[][] = [];
       const orderItemRows: any[][] = [];
-      const changedOrders = getChangedRelationalRecords(db, 'orders', previousSignatures);
+      const orderAuditRecords = includeOrderSideEffects && Array.isArray(db.auditLogs)
+        ? getChangedRelationalRecords(db, 'auditLogs', previousSignatures).filter((record: any) =>
+            /order/i.test([record?.action, record?.details, record?.description, record?.masterOrderId, record?.orderId].map(value => String(value || '')).join(' '))
+          )
+        : [];
+      const orderTombstoneIds = new Set<string>([
+        ...(includeOrderSideEffects && Array.isArray(db.deletedOrderIds) ? db.deletedOrderIds : []).map((id: any) => String(id || '').trim()).filter(Boolean),
+        ...collectDeletedOrderIdsFromAuditLogs(orderAuditRecords)
+      ]);
+      const changedOrders = getChangedRelationalRecords(db, 'orders', previousSignatures)
+        .filter((order: any) => !orderTombstoneIds.has(String(order?.id || '').trim()));
+      const orderRelatedIds = new Set<string>();
+      const linkedEnquiryIds = new Set<string>();
+      for (const order of changedOrders) {
+        for (const value of [order?.id, order?.masterOrderId, order?.orderId]) {
+          const id = String(value || '').trim();
+          if (id) orderRelatedIds.add(id);
+        }
+        for (const value of [order?.sourceInquiryId, order?.sourceEnquiryId, order?.inquiryId, order?.enquiryId]) {
+          const id = String(value || '').trim();
+          if (id) linkedEnquiryIds.add(id);
+        }
+        for (const event of Array.isArray(order?.orderAuditTrail) ? order.orderAuditTrail : []) {
+          const id = String(event?.metadata?.inquiryId || event?.metadata?.enquiryId || '').trim();
+          if (id) linkedEnquiryIds.add(id);
+        }
+      }
+      const isOrderLinkedRecord = (record: any) =>
+        orderRelatedIds.has(String(record?.masterOrderId || '').trim()) ||
+        orderRelatedIds.has(String(record?.orderId || '').trim());
       for (const order of changedOrders) {
         if (!order?.id) continue;
         const terminalStatus = getOrderTerminalStatus(order);
@@ -1285,7 +1414,8 @@ async function syncRelationalTables(
           String(order.id), order.customerId || '', String(order.salesRepId || ''), normalizeOrderReferenceMobile(order.referenceId), order.shopName || '', order.mobile || '',
           orderStatus, orderStatus, terminalAt, order.archivedAt ? new Date(order.archivedAt) : null,
           Number(order.totalAmount || 0),
-          Number(order.totalItems || (order.items ? order.items.length : 0)), JSON.stringify(orderHeader)
+          Number(order.totalItems || (order.items ? order.items.length : 0)),
+          Number(order.version) || 1, JSON.stringify(orderHeader)
         ]);
         if (Array.isArray(order.items)) {
           order.items.forEach((item: any, itemIndex: number) => {
@@ -1301,17 +1431,230 @@ async function syncRelationalTables(
       const orderConnection = await currentPool.getConnection();
       try {
         await orderConnection.beginTransaction();
-        await executeBulkUpsert(orderConnection, 'orders',
-          ['id', 'customer_id', 'sales_rep_id', 'reference_mobile', 'shop_name', 'mobile', 'status', 'order_status', 'terminal_at', 'archived_at', 'total_amount', 'total_items', 'data_json'],
-          orderRows, ['customer_id', 'sales_rep_id', 'reference_mobile', 'shop_name', 'mobile', 'status', 'order_status', 'terminal_at', 'archived_at', 'total_amount', 'total_items', 'data_json']);
         const changedOrderIds = changedOrders.map((order: any) => String(order?.id || '')).filter(Boolean);
+        const currentVersionById = new Map<string, number>();
         for (let offset = 0; offset < changedOrderIds.length; offset += 200) {
           const batch = changedOrderIds.slice(offset, offset + 200);
-          await orderConnection.execute(`DELETE FROM order_items WHERE order_id IN (${batch.map(() => '?').join(', ')})`, batch);
+          const [versionRows]: any = await orderConnection.execute(
+            `SELECT id, version FROM orders WHERE id IN (${batch.map(() => '?').join(', ')}) FOR UPDATE`,
+            batch
+          );
+          for (const row of Array.isArray(versionRows) ? versionRows : []) {
+            currentVersionById.set(String(row.id), Number(row.version) || 1);
+          }
         }
+        for (const order of changedOrders) {
+          if (!order?.id) continue;
+          const id = String(order.id);
+          const currentVersion = currentVersionById.get(id);
+          const nextVersion = Number(order.version) || 1;
+          if (currentVersion === undefined) {
+            if (nextVersion !== 1) throw new Error(`New order ${id} must start at version 1.`);
+          } else if (nextVersion !== currentVersion + 1) {
+            throw new Error(`Order ${id} version conflict: expected ${currentVersion + 1}, received ${nextVersion}.`);
+          }
+        }
+        await executeBulkUpsert(orderConnection, 'orders',
+          ['id', 'customer_id', 'sales_rep_id', 'reference_mobile', 'shop_name', 'mobile', 'status', 'order_status', 'terminal_at', 'archived_at', 'total_amount', 'total_items', 'version', 'data_json'],
+          orderRows, ['customer_id', 'sales_rep_id', 'reference_mobile', 'shop_name', 'mobile', 'status', 'order_status', 'terminal_at', 'archived_at', 'total_amount', 'total_items', 'version', 'data_json']);
+        const existingItemIdsByOrder = new Map<string, Set<string>>();
+        for (let offset = 0; offset < changedOrderIds.length; offset += 200) {
+          const batch = changedOrderIds.slice(offset, offset + 200);
+          const [existingRows]: any = await orderConnection.execute(
+            `SELECT id, order_id FROM order_items WHERE order_id IN (${batch.map(() => '?').join(', ')}) FOR UPDATE`,
+            batch
+          );
+          for (const row of Array.isArray(existingRows) ? existingRows : []) {
+            const orderId = String(row.order_id || '');
+            const ids = existingItemIdsByOrder.get(orderId) || new Set<string>();
+            ids.add(String(row.id));
+            existingItemIdsByOrder.set(orderId, ids);
+          }
+        }
+
+        const incomingItemIds = orderItemRows.map((row: any[]) => String(row[0]));
+        if (new Set(incomingItemIds).size !== incomingItemIds.length) {
+          throw new Error('Duplicate order item IDs were submitted across the changed orders.');
+        }
+        const existingOrderIdByItemId = new Map<string, string>();
+        for (let offset = 0; offset < incomingItemIds.length; offset += 200) {
+          const batch = incomingItemIds.slice(offset, offset + 200);
+          const [ownerRows]: any = await orderConnection.execute(
+            `SELECT id, order_id FROM order_items WHERE id IN (${batch.map(() => '?').join(', ')}) FOR UPDATE`,
+            batch
+          );
+          for (const row of Array.isArray(ownerRows) ? ownerRows : []) {
+            existingOrderIdByItemId.set(String(row.id), String(row.order_id || ''));
+          }
+        }
+
+        const retainedItemIdsByOrder = new Map<string, Set<string>>();
+        for (const order of changedOrders) {
+          if (!order?.id || !Array.isArray(order.items)) continue;
+          const orderId = String(order.id);
+          const existingIds = existingItemIdsByOrder.get(orderId) || new Set<string>();
+          const plan = buildOrderItemSyncPlan(orderId, order.items, existingIds, existingOrderIdByItemId);
+          retainedItemIdsByOrder.set(orderId, new Set(plan.retainedIds));
+        }
+
         await executeBulkUpsert(orderConnection, 'order_items',
           ['id', 'order_id', 'product_id', 'model_number', 'item_name', 'quantity', 'unit_price', 'wattage', 'data_json'],
           orderItemRows, ['order_id', 'product_id', 'model_number', 'item_name', 'quantity', 'unit_price', 'wattage', 'data_json']);
+
+        for (const [orderId, existingIds] of existingItemIdsByOrder) {
+          const retainedIds = retainedItemIdsByOrder.get(orderId);
+          if (!retainedIds) continue;
+          const removedIds = Array.from(existingIds).filter(id => !retainedIds.has(id));
+          for (let offset = 0; offset < removedIds.length; offset += 200) {
+            const batch = removedIds.slice(offset, offset + 200);
+            await orderConnection.execute(
+              `DELETE FROM order_items WHERE order_id = ? AND id IN (${batch.map(() => '?').join(', ')})`,
+              [orderId, ...batch]
+            );
+          }
+        }
+        if (includeOrderSideEffects) {
+          const auditRows = orderAuditRecords.filter((record: any) => record?.id).map((record: any) => [
+            String(record.id),
+            String(record.userId || record.user || record.userName || ''),
+            String(record.orderId || record.masterOrderId || ''),
+            toSqlDateOrNull(record.timestamp || record.createdAt || record.date),
+            JSON.stringify(record)
+          ]);
+          await executeBulkUpsert(orderConnection, 'audit_logs',
+            ['id', 'user_id', 'customer_id', 'created_at', 'data_json'],
+            auditRows, ['user_id', 'customer_id', 'created_at', 'data_json']);
+
+          for (const [collection, table] of [['stockGeneral', 'stock_general'], ['materialRequests', 'material_requests']] as const) {
+            const records = (Array.isArray(db[collection]) ? getChangedRelationalRecords(db, collection, previousSignatures) : [])
+              .filter((record: any) => record?.id && isOrderLinkedRecord(record));
+            const rows = records.map((record: any) => [
+              String(record.id),
+              String(record.userId || record.createdById || record.requesterId || record.postedById || ''),
+              String(record.customerId || record.partyId || record.masterOrderId || record.orderId || ''),
+              toSqlDateOrNull(record.timestamp || record.createdAt || record.date || record.postedAt || record.updatedAt || record.issuedAt),
+              JSON.stringify(record)
+            ]);
+            await executeBulkUpsert(orderConnection, table,
+              ['id', 'user_id', 'customer_id', 'created_at', 'data_json'],
+              rows, ['user_id', 'customer_id', 'created_at', 'data_json']);
+          }
+
+          for (const [collection, table] of [
+            ['orderRequests', 'order_requests'],
+            ['approvalRequests', 'approval_requests'],
+            ['stockJvRecords', 'stock_jv_records']
+          ] as const) {
+            const records = (Array.isArray(db[collection]) ? getChangedRelationalRecords(db, collection, previousSignatures) : [])
+              .filter((record: any) => record?.id && isOrderLinkedRecord(record));
+            const rows = records.map((record: any) => [
+              String(record.id),
+              String(record.userId || record.createdById || record.requesterId || record.postedById || ''),
+              String(record.customerId || record.partyId || record.masterOrderId || record.orderId || ''),
+              toSqlDateOrNull(record.timestamp || record.createdAt || record.date || record.postedAt || record.updatedAt || record.issuedAt),
+              JSON.stringify(record)
+            ]);
+            await executeBulkUpsert(orderConnection, table,
+              ['id', 'user_id', 'customer_id', 'created_at', 'data_json'],
+              rows, ['user_id', 'customer_id', 'created_at', 'data_json']);
+          }
+          if (db.settings && Object.prototype.hasOwnProperty.call(db.settings, 'dashboardAlerts')) {
+            await executeBulkUpsert(orderConnection, 'settings',
+              ['setting_key', 'setting_value'],
+              [['dashboardAlerts', JSON.stringify(db.settings.dashboardAlerts)]],
+              ['setting_value']);
+          }
+
+          const orderNotifications = (Array.isArray(db.notifications) ? getChangedRelationalRecords(db, 'notifications', previousSignatures) : [])
+            .filter((record: any) => record?.id && isOrderLinkedRecord(record) && !isExpiredRetentionRecord(record));
+          const notificationRows = orderNotifications.map((record: any) => [
+            String(record.id), String(record.recipientId || ''),
+            String(record.recipientRole || 'ALL').toUpperCase(),
+            toSqlDateOrNull(record.createdAt), JSON.stringify(record)
+          ]);
+          if (notificationRows.length) {
+            for (let offset = 0; offset < notificationRows.length; offset += 200) {
+              const batchRows = notificationRows.slice(offset, offset + 200);
+              const ids = batchRows.map((row: any[]) => String(row[0]));
+              const [storedRows]: any = await orderConnection.execute(
+                `SELECT id, data_json FROM notifications WHERE id IN (${ids.map(() => '?').join(', ')}) FOR UPDATE`,
+                ids
+              );
+              const storedById = new Map<string, any>();
+              for (const stored of Array.isArray(storedRows) ? storedRows : []) {
+                try { storedById.set(String(stored.id), JSON.parse(String(stored.data_json || 'null'))); } catch {}
+              }
+              for (const row of batchRows) {
+                let incoming: any;
+                try { incoming = JSON.parse(String(row[4] || 'null')); } catch { continue; }
+                const persisted = storedById.get(String(row[0]));
+                if (!incoming || !persisted) continue;
+                for (const key of ['readBy', 'acknowledgedBy']) {
+                  const values = [...(Array.isArray(incoming[key]) ? incoming[key] : []), ...(Array.isArray(persisted[key]) ? persisted[key] : [])];
+                  if (values.length) incoming[key] = Array.from(new Set(values.map((value: any) => String(value))));
+                }
+                if (persisted.read === true) incoming.read = true;
+                row[4] = JSON.stringify(incoming);
+              }
+              await executeBulkUpsert(orderConnection, 'notifications',
+                ['id', 'recipient_id', 'recipient_role', 'created_at', 'data_json'],
+                batchRows, ['recipient_id', 'recipient_role', 'created_at', 'data_json']);
+            }
+          }
+
+          const linkedEnquiries = (Array.isArray(db.enquiries) ? getChangedRelationalRecords(db, 'enquiries', previousSignatures) : [])
+            .filter((entry: any) => entry?.id && (
+              linkedEnquiryIds.has(String(entry.id)) ||
+              orderRelatedIds.has(String(entry.wonOrderId || '').trim())
+            ));
+          if (linkedEnquiries.length) {
+            const enquiryRows = linkedEnquiries.map((entry: any) => {
+              const { inquiryItems: _inquiryItems, convertedOrderItems: _convertedOrderItems, ...enquiryHeader } = entry;
+              return [
+                String(entry.id), entry.customerName || entry.name || '', entry.mobile || '', entry.email || '',
+                entry.shopName || '', entry.status || 'new', JSON.stringify(enquiryHeader)
+              ];
+            });
+            const entryRows: any[][] = [];
+            for (const enquiry of linkedEnquiries) {
+              for (const [entryType, entries] of [
+                ['INQUIRY', enquiry.inquiryItems],
+                ['CONVERTED_ORDER', enquiry.convertedOrderItems]
+              ] as const) {
+                if (!Array.isArray(entries)) continue;
+                entries.forEach((entry: any, entryPosition: number) => {
+                  entryRows.push([String(enquiry.id), entryType, entryPosition, JSON.stringify(entry)]);
+                });
+              }
+            }
+            await executeBulkUpsert(orderConnection, 'enquiries',
+              ['id', 'customer_name', 'mobile', 'email', 'shop_name', 'status', 'data_json'],
+              enquiryRows, ['customer_name', 'mobile', 'email', 'shop_name', 'status', 'data_json']);
+            for (const enquiry of linkedEnquiries) {
+              await orderConnection.execute('DELETE FROM enquiry_entries WHERE enquiry_id = ?', [String(enquiry.id)]);
+            }
+            await executeBulkUpsert(orderConnection, 'enquiry_entries',
+              ['enquiry_id', 'entry_type', 'entry_position', 'data_json'], entryRows, ['data_json']);
+          }
+
+          const tombstoneIds = Array.from(orderTombstoneIds);
+          for (let offset = 0; offset < tombstoneIds.length; offset += 250) {
+            const batch = tombstoneIds.slice(offset, offset + 250);
+            await orderConnection.execute(
+              `INSERT INTO deleted_records (id, entity_type) VALUES ${batch.map(() => '(?, ?)').join(', ')}
+               ON DUPLICATE KEY UPDATE entity_type = VALUES(entity_type)`,
+              batch.flatMap(id => [id, 'order'])
+            );
+            await orderConnection.execute(
+              `DELETE FROM order_items WHERE order_id IN (${batch.map(() => '?').join(', ')})`,
+              batch
+            );
+            await orderConnection.execute(
+              `DELETE FROM orders WHERE id IN (${batch.map(() => '?').join(', ')})`,
+              batch
+            );
+          }
+        }
         await orderConnection.commit();
       } catch (error) {
         await orderConnection.rollback();
@@ -1627,7 +1970,7 @@ async function hydrateOrderItems(currentPool: mysql.Pool, orders: any[]): Promis
 /** Read one customer's order history from relational headers and item rows. */
 export async function loadOrdersForCustomer(customerId: string): Promise<any[] | null> {
   const normalizedCustomerId = String(customerId || '').trim();
-  if (!isSnapshotDomainCutoverEnabled() || !normalizedCustomerId) return null;
+  if (!isOrdersSqlCutoverEnabled() || !normalizedCustomerId) return null;
   const currentPool = await initMySQLPool();
   if (!currentPool) return null;
 
@@ -1656,7 +1999,7 @@ export async function loadOrdersForCustomer(customerId: string): Promise<any[] |
 
 /** Read the staff order dashboard from relational order headers and entries after cutover. */
 export async function loadOrdersFromRelational(): Promise<any[] | null> {
-  if (!isSnapshotDomainCutoverEnabled()) return null;
+  if (!isOrdersSqlCutoverEnabled()) return null;
   if (!isOrderListBackfillReady()) {
     void startOrderListColumnBackfill();
     return null;
@@ -1692,7 +2035,7 @@ export async function loadOrdersForSalesScope(options: {
   customerIds?: string[];
   referenceMobiles?: string[];
 }): Promise<any[] | null> {
-  if (!isSnapshotDomainCutoverEnabled()) return null;
+  if (!isOrdersSqlCutoverEnabled()) return null;
   if (!isOrderListBackfillReady()) {
     void startOrderListColumnBackfill();
     return null;
@@ -1748,6 +2091,7 @@ export async function loadOrderListWindow(options: {
   cursor?: string | null;
   now?: Date;
 }): Promise<OrderListWindowResult | null> {
+  if (!isOrdersSqlCutoverEnabled()) return null;
   const currentPool = await initMySQLPool();
   if (!currentPool) return null;
   const limit = Math.max(1, Math.min(50, Math.floor(options.limit || 50)));
@@ -1835,11 +2179,19 @@ export async function loadOrderListWindow(options: {
   }
 }
 
-export function saveToMySQL(key: string, value: any, serializedSnapshot?: string): Promise<boolean> {
+export function saveToMySQL(
+  key: string,
+  value: any,
+  serializedSnapshot?: string,
+  ordersSnapshot?: any[],
+  relationalOnly = false
+): Promise<boolean> {
   let stableValue: any;
+  let stableOrders: any[] | undefined;
   try {
     // Capture the exact request-time snapshot before it enters the async queue.
     stableValue = serializedSnapshot === undefined ? cloneSnapshotForPersistence(value) : JSON.parse(serializedSnapshot);
+    stableOrders = ordersSnapshot === undefined ? undefined : JSON.parse(JSON.stringify(ordersSnapshot));
   } catch (error) {
     console.error(`[Hostinger MySQL] Refusing to queue unserializable snapshot for key "${key}".`, error);
     return Promise.resolve(false);
@@ -1847,7 +2199,7 @@ export function saveToMySQL(key: string, value: any, serializedSnapshot?: string
   const queuedAt = Date.now();
   return enqueueMySQLWrite(async () => {
     const queueWaitMs = Date.now() - queuedAt;
-    const saved = await saveToMySQLNow(key, stableValue);
+    const saved = await saveToMySQLNow(key, stableValue, false, stableOrders, relationalOnly);
     if (queueWaitMs >= 1000) {
       console.warn('[Hostinger MySQL Perf] Snapshot write queue wait', JSON.stringify({ key, queueWaitMs }));
     }
@@ -1909,10 +2261,67 @@ let relationalSnapshotSyncRunning = false;
 let relationalSnapshotRetryCount = 0;
 let relationalSyncChain: Promise<unknown> = Promise.resolve();
 
-function runRelationalSync(snapshot: any, pool: mysql.Pool, forceFull = false, onlyCollection?: string): Promise<boolean> {
+function runRelationalSync(snapshot: any, pool: mysql.Pool, forceFull = false, onlyCollection?: string, includeOrderSideEffects = false): Promise<boolean> {
   const pending = relationalSyncChain.then(async () => {
-    const synced = await syncRelationalTables(snapshot, pool, forceFull ? null : lastRelationalSnapshotSignatures, onlyCollection);
-    if (synced && !onlyCollection) lastRelationalSnapshotSignatures = buildRelationalSnapshotSignatures(snapshot);
+    const previousSignatures = forceFull ? null : lastRelationalSnapshotSignatures;
+    const synced = await syncRelationalTables(snapshot, pool, previousSignatures, onlyCollection, includeOrderSideEffects);
+    if (synced) {
+      const nextSignatures = buildRelationalSnapshotSignatures(snapshot, lastRelationalSnapshotSignatures);
+      if (onlyCollection) {
+        lastRelationalSnapshotSignatures ??= buildRelationalSnapshotSignatures({});
+        lastRelationalSnapshotSignatures.set(onlyCollection, nextSignatures.get(onlyCollection) || new Map());
+        if (includeOrderSideEffects) {
+          const orderIds = new Set<string>();
+          const enquiryIds = new Set<string>();
+          const changedOrders = getChangedRelationalRecords(snapshot, 'orders', previousSignatures)
+            .map((order: any) => order);
+          for (const order of changedOrders) {
+            for (const value of [order?.id, order?.masterOrderId, order?.orderId]) {
+              const id = String(value || '').trim();
+              if (id) orderIds.add(id);
+            }
+            for (const value of [order?.sourceInquiryId, order?.sourceEnquiryId, order?.inquiryId, order?.enquiryId]) {
+              const id = String(value || '').trim();
+              if (id) enquiryIds.add(id);
+            }
+            for (const event of Array.isArray(order?.orderAuditTrail) ? order.orderAuditTrail : []) {
+              const id = String(event?.metadata?.inquiryId || event?.metadata?.enquiryId || '').trim();
+              if (id) enquiryIds.add(id);
+            }
+          }
+          const isLinked = (record: any) =>
+            orderIds.has(String(record?.masterOrderId || '').trim()) ||
+            orderIds.has(String(record?.orderId || '').trim());
+          for (const collection of ['stockGeneral', 'materialRequests', 'notifications', 'orderRequests', 'approvalRequests', 'stockJvRecords'] as const) {
+            const prior = lastRelationalSnapshotSignatures.get(collection) || new Map<string, string>();
+            const next = new Map(prior);
+            for (const record of getChangedRelationalRecords(snapshot, collection, previousSignatures).filter(isLinked)) {
+              if (record?.id) next.set(String(record.id).trim(), relationalRecordFingerprint(record));
+            }
+            lastRelationalSnapshotSignatures.set(collection, next);
+          }
+          const priorEnquiries = lastRelationalSnapshotSignatures.get('enquiries') || new Map<string, string>();
+          const nextEnquiries = new Map(priorEnquiries);
+          const changedEnquiries = getChangedRelationalRecords(snapshot, 'enquiries', previousSignatures)
+            .filter((record: any) => enquiryIds.has(String(record?.id || '').trim()) || orderIds.has(String(record?.wonOrderId || '').trim()));
+          for (const record of changedEnquiries) {
+            if (record?.id) nextEnquiries.set(String(record.id).trim(), relationalRecordFingerprint(record));
+          }
+          lastRelationalSnapshotSignatures.set('enquiries', nextEnquiries);
+
+          const orderAuditSignatures = new Map(lastRelationalSnapshotSignatures.get('auditLogs') || []);
+          const changedOrderAudit = getChangedRelationalRecords(snapshot, 'auditLogs', previousSignatures)
+            .filter((record: any) => /order/i.test([record?.action, record?.details, record?.description, record?.masterOrderId, record?.orderId]
+              .map(value => String(value || '')).join(' ')));
+          for (const record of changedOrderAudit) {
+            if (record?.id) orderAuditSignatures.set(String(record.id).trim(), relationalRecordFingerprint(record));
+          }
+          lastRelationalSnapshotSignatures.set('auditLogs', orderAuditSignatures);
+        }
+      } else {
+        lastRelationalSnapshotSignatures = nextSignatures;
+      }
+    }
     return synced;
   });
   relationalSyncChain = pending.then(() => undefined, () => undefined);
@@ -2050,12 +2459,20 @@ async function startSnapshotDomainBackfill(snapshot: any, currentPool: mysql.Poo
   snapshotDomainBackfillRunning = true;
   void (async () => {
     try {
+      const orderDomainKey = `${SNAPSHOT_DOMAIN_BACKFILL_KEY}_orders`;
+      const [orderCheckpointRows]: any = await currentPool.execute(
+        'SELECT status FROM hoc_migration_checkpoints WHERE migration_key = ? LIMIT 1',
+        [orderDomainKey]
+      );
+      ordersSnapshotBackfillReady = String(orderCheckpointRows?.[0]?.status || '') === 'complete' &&
+        await hasSnapshotDomainParity(snapshot, currentPool, 'orders');
       const [checkpointRows]: any = await currentPool.execute(
         'SELECT status FROM hoc_migration_checkpoints WHERE migration_key = ? LIMIT 1',
         [SNAPSHOT_DOMAIN_BACKFILL_KEY]
       );
       if (String(checkpointRows?.[0]?.status || '') === 'complete' && await hasSnapshotDomainParity(snapshot, currentPool)) {
         snapshotDomainBackfillReady = true;
+        ordersSnapshotBackfillReady = await hasSnapshotDomainParity(snapshot, currentPool, 'orders');
         return;
       }
       await currentPool.execute(
@@ -2093,7 +2510,10 @@ async function startSnapshotDomainBackfill(snapshot: any, currentPool: mysql.Poo
           [domainKey]
         );
         const domainComplete = String(domainRows?.[0]?.status || '') === 'complete';
-        if (domainComplete && await hasSnapshotDomainParity(snapshot, currentPool, domain)) continue;
+        if (domainComplete && await hasSnapshotDomainParity(snapshot, currentPool, domain)) {
+          if (domain === 'orders') ordersSnapshotBackfillReady = true;
+          continue;
+        }
         await currentPool.execute(
           `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
            VALUES (?, 'start', 'running', 0)
@@ -2113,6 +2533,7 @@ async function startSnapshotDomainBackfill(snapshot: any, currentPool: mysql.Poo
            ON DUPLICATE KEY UPDATE checkpoint_value = 'complete', status = 'complete', processed_count = VALUES(processed_count)`,
           [domainKey, processed]
         );
+        if (domain === 'orders') ordersSnapshotBackfillReady = await hasSnapshotDomainParity(snapshot, currentPool, 'orders');
       }
       if (!(await hasSnapshotDomainParity(snapshot, currentPool))) {
         throw new Error('Snapshot-to-domain ID parity did not pass. Snapshot cutover remains disabled.');
@@ -2124,6 +2545,7 @@ async function startSnapshotDomainBackfill(snapshot: any, currentPool: mysql.Poo
         [SNAPSHOT_DOMAIN_BACKFILL_KEY, SNAPSHOT_DOMAIN_PARITY_TABLES.reduce((sum, [key]) => sum + (snapshot?.[key]?.length || 0), 0)]
       );
       snapshotDomainBackfillReady = true;
+      ordersSnapshotBackfillReady = await hasSnapshotDomainParity(snapshot, currentPool, 'orders');
       lastRelationalSnapshotSignatures = buildRelationalSnapshotSignatures(snapshot);
       console.info('[Hostinger MySQL] Snapshot-to-domain backfill completed with exact ID parity.');
     } catch (error) {
@@ -2142,11 +2564,121 @@ async function startSnapshotDomainBackfill(snapshot: any, currentPool: mysql.Poo
   })();
 }
 
-function isSnapshotDomainCutoverEnabled(): boolean {
+export function isSnapshotDomainCutoverEnabled(): boolean {
   // Cutover defaults on only after exact ID parity succeeds. Set to 0 to keep
   // the legacy full snapshot as a rollback mode without changing the schema.
   return process.env.HOC_DOMAIN_SNAPSHOT_CUTOVER !== '0' && snapshotDomainBackfillReady;
 }
+
+/** Orders has its own fail-closed cutover gate; other domains never consult it. */
+export function isOrdersSqlCutoverEnabled(): boolean {
+  return process.env.HOC_SQL_CUTOVER_ORDERS === '1' &&
+    ordersSqlSchemaReady &&
+    ordersSnapshotBackfillReady &&
+    ORDERS_SQL_WRITE_PATHS_READY;
+}
+
+export function getOrdersSqlCutoverReadiness() {
+  return {
+    requested: process.env.HOC_SQL_CUTOVER_ORDERS === '1',
+    enabled: isOrdersSqlCutoverEnabled(),
+    schemaReady: ordersSqlSchemaReady,
+    snapshotParityReady: ordersSnapshotBackfillReady,
+    writePathCoverageReady: ORDERS_SQL_WRITE_PATHS_READY
+  };
+}
+
+export type OrderWriteIdempotencyClaim =
+  | { kind: 'claimed' }
+  | { kind: 'replay'; status: number; response: any }
+  | { kind: 'in_flight' }
+  | { kind: 'key_conflict' };
+
+/** Returns null while the startup-gated SQL idempotency table is unavailable. */
+export async function claimOrderWriteIdempotency(
+  requestKey: string,
+  operationScope: string,
+  requestHash: string
+): Promise<OrderWriteIdempotencyClaim | null> {
+  if (!pool || !ordersSqlSchemaReady) return null;
+
+  const connection = await pool.getConnection();
+  let transactionOpen = false;
+  try {
+    await connection.beginTransaction();
+    transactionOpen = true;
+    if (Date.now() - lastOrderIdempotencyCleanupAt >= 60 * 60 * 1000) {
+      await connection.execute(
+        "DELETE FROM order_write_idempotency WHERE created_at < DATE_SUB(NOW(), INTERVAL 24 HOUR) LIMIT 5000"
+      );
+      lastOrderIdempotencyCleanupAt = Date.now();
+    }
+    await connection.execute(
+      "DELETE FROM order_write_idempotency WHERE request_key = ? AND operation_scope = ? AND created_at < DATE_SUB(NOW(), INTERVAL 24 HOUR)",
+      [requestKey, operationScope]
+    );
+    const [insertResult]: any = await connection.execute(
+      'INSERT IGNORE INTO order_write_idempotency (request_key, operation_scope, request_hash, response_status, response_json, created_at, updated_at) VALUES (?, ?, ?, NULL, NULL, NOW(), NOW())',
+      [requestKey, operationScope, requestHash]
+    );
+    const [rows]: any = await connection.execute(
+      'SELECT request_hash, response_status, response_json FROM order_write_idempotency WHERE request_key = ? AND operation_scope = ? FOR UPDATE',
+      [requestKey, operationScope]
+    );
+    const row = Array.isArray(rows) ? rows[0] : null;
+    if (!row) throw new Error('Order idempotency claim was not readable after insert.');
+    let result: OrderWriteIdempotencyClaim;
+    if (String(row.request_hash) !== requestHash) {
+      result = { kind: 'key_conflict' };
+    } else if (Number(insertResult?.affectedRows) === 1) {
+      result = { kind: 'claimed' };
+    } else if (row.response_json !== null && row.response_json !== undefined) {
+      let response: any;
+      try { response = JSON.parse(String(row.response_json)); } catch { response = null; }
+      result = response === null
+        ? { kind: 'in_flight' }
+        : { kind: 'replay', status: Number(row.response_status) || 200, response };
+    } else {
+      result = { kind: 'in_flight' };
+    }
+    await connection.commit();
+    transactionOpen = false;
+    return result;
+  } catch (error) {
+    if (transactionOpen) {
+      try { await connection.rollback(); } catch {}
+    }
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+export async function completeOrderWriteIdempotency(
+  requestKey: string,
+  operationScope: string,
+  requestHash: string,
+  responseStatus: number,
+  response: any
+): Promise<void> {
+  if (!pool || !ordersSqlSchemaReady) throw new Error('Order SQL idempotency storage is not ready.');
+  const serialized = JSON.stringify(response);
+  if (serialized === undefined) throw new Error('Order idempotency response could not be serialized.');
+  const [result]: any = await pool.execute(
+    'UPDATE order_write_idempotency SET response_status = ?, response_json = ?, updated_at = NOW() WHERE request_key = ? AND operation_scope = ? AND request_hash = ?',
+    [responseStatus, serialized, requestKey, operationScope, requestHash]
+  );
+  if (!Number(result?.affectedRows)) {
+    const [rows]: any = await pool.execute(
+      'SELECT response_json FROM order_write_idempotency WHERE request_key = ? AND operation_scope = ? AND request_hash = ? LIMIT 1',
+      [requestKey, operationScope, requestHash]
+    );
+    if (!Array.isArray(rows) || !rows.length || rows[0].response_json === null) {
+      throw new Error('Order idempotency response could not be durably recorded.');
+    }
+  }
+}
+
 
 export function isSnapshotDomainBackfillReady(): boolean {
   return snapshotDomainBackfillReady;
@@ -2681,13 +3213,29 @@ function scheduleRelationalSnapshotSync(snapshot: any, pool: mysql.Pool): void {
   setTimeout(run, 0);
 }
 
-async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise<boolean> {
+async function saveToMySQLNow(key: string, value: any, isRetry = false, ordersSnapshot?: any[], relationalOnly = false): Promise<boolean> {
   const currentPool = await initMySQLPool(isRetry);
   if (!currentPool) return false;
   const persistenceStartedAt = Date.now();
 
   try {
     let payloadToStore = value;
+
+    // The Orders-only path exits before generic tombstone merges or any other
+    // domain synchronization. Orders, order_items, order-linked audit rows,
+    // and order tombstones commit together inside the Orders transaction.
+    if (relationalOnly) {
+      const ordersCutover = isOrdersSqlCutoverEnabled() && Array.isArray(ordersSnapshot);
+      if ((key !== 'hoc_app_db' && key !== 'database') || !ordersCutover || !payloadToStore || typeof payloadToStore !== 'object') {
+        throw new Error('Orders relational-only persistence is not enabled or has no order snapshot.');
+      }
+      if (!lastRelationalSnapshotSignatures) {
+        throw new Error('Orders relational cutover requires initialized row signatures; refusing a broad first-sync/backfill.');
+      }
+      const synced = await runRelationalSync(payloadToStore, currentPool, false, 'orders', true);
+      if (!synced) throw new Error('Atomic Orders relational transaction failed; no snapshot was written.');
+      return true;
+    }
 
     // Safety guard: prevent JSON/KV from overwriting or dropping newer relational records
     if ((key === 'hoc_app_db' || key === 'database') && value && typeof value === 'object' && Array.isArray(value.products) && hasRelationalCollectionChanged(value, 'products', lastRelationalSnapshotSignatures)) {
@@ -2827,18 +3375,32 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise
       }
     }
 
+    const isSnapshotKey = key === 'hoc_app_db' || key === 'database';
+    const snapshotCutover = isSnapshotDomainCutoverEnabled();
+    const ordersCutover = isOrdersSqlCutoverEnabled() && Array.isArray(ordersSnapshot);
     let cutoverSnapshot = false;
-    if ((key === 'hoc_app_db' || key === 'database') && payloadToStore && typeof payloadToStore === 'object' && isSnapshotDomainCutoverEnabled()) {
-      // Domain rows must be durable before their arrays are removed from the KV
-      // payload. A relational write failure keeps the full canonical snapshot.
-      const synced = await runRelationalSync(payloadToStore, currentPool);
-      if (!synced) throw new Error('Domain table write failed; retained the full canonical snapshot.');
-      const compactSnapshot = { ...(payloadToStore as any) };
-      for (const collection of ['products', 'categories', 'orders', 'enquiries', 'members', 'customers', 'crmCalls', 'crmVisits', 'notifications', 'crmContacts', 'crmProspects', 'crmOpportunities', 'crmFollowUps', 'crmTargets', ...AUXILIARY_DOMAIN_TABLES.map(([domain]) => domain), 'settings']) {
-        delete compactSnapshot[collection];
+    if (isSnapshotKey && ordersCutover && !snapshotCutover && Array.isArray(ordersSnapshot)) {
+      const orderSyncSnapshot = { orders: ordersSnapshot };
+      if (!(await runRelationalSync(orderSyncSnapshot, currentPool, false, 'orders'))) {
+        throw new Error('Orders SQL write failed; retained the canonical snapshot.');
       }
+    }
+    if (isSnapshotKey && payloadToStore && typeof payloadToStore === 'object' && (snapshotCutover || ordersCutover)) {
+      // Persist relational data before removing only the domains whose own
+      // fail-closed cutover gates are active. An Orders flag never changes any
+      // other domain's gate or compaction behavior.
+      const synced = snapshotCutover
+        ? await runRelationalSync(payloadToStore, currentPool)
+        : await runRelationalSync(payloadToStore, currentPool, false, 'orders');
+      if (!synced) throw new Error('Relational write failed; retained the canonical snapshot.');
+      const compactSnapshot = { ...(payloadToStore as any) };
+      const compactDomains = snapshotCutover
+        ? ['products', 'categories', 'enquiries', 'members', 'customers', 'crmCalls', 'crmVisits', 'notifications', 'crmContacts', 'crmProspects', 'crmOpportunities', 'crmFollowUps', 'crmTargets', ...AUXILIARY_DOMAIN_TABLES.map(([domain]) => domain), 'settings']
+        : [];
+      if (ordersCutover) compactDomains.push('orders');
+      for (const collection of compactDomains) delete compactSnapshot[collection];
       payloadToStore = compactSnapshot;
-      cutoverSnapshot = true;
+      cutoverSnapshot = compactDomains.length > 0;
     }
 
     const jsonStr = JSON.stringify(payloadToStore);
@@ -2851,7 +3413,11 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise
     // the requester. Relational tables are secondary indexes; refresh them in
     // a coalescing background queue so large index rebuilds do not hold the
     // order/inquiry response open.
-    if (!cutoverSnapshot && (key === 'hoc_app_db' || key === 'database') && payloadToStore && typeof payloadToStore === 'object') {
+    if (
+      (!cutoverSnapshot || (ordersCutover && !snapshotCutover)) &&
+      (key === 'hoc_app_db' || key === 'database') &&
+      payloadToStore && typeof payloadToStore === 'object'
+    ) {
       scheduleRelationalSnapshotSync(payloadToStore, currentPool);
     }
 
@@ -2883,7 +3449,7 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise
       resetMySQLPool();
       if (!isRetry) {
         console.log(`[Hostinger MySQL] Pool closed or connection lost. Retrying save to "${key}" with fresh connection pool...`);
-        return saveToMySQLNow(key, value, true);
+        return saveToMySQLNow(key, value, true, ordersSnapshot, relationalOnly);
       }
     }
     return false;
@@ -3772,6 +4338,168 @@ export async function recoverMissingMySQLRecords(
     newTotalProducts: currentProducts.length,
     newTotalEnquiries: currentEnquiries.length
   };
+}
+
+export interface OrdersReconciliationPreflight {
+  timestamp: string;
+  isReadOnly: true;
+  mutationsPerformed: 0;
+  status: 'IN_SYNC' | 'DIVERGENT' | 'INCOMPLETE' | 'UNAVAILABLE';
+  schema: { versionColumnPresent: boolean; orderItemTombstonesPresent: boolean };
+  counts: {
+    snapshotOrders: number;
+    sqlOrders: number;
+    snapshotOrderItems: number;
+    sqlOrderItems: number;
+    snapshotOrderTombstones: number;
+    sqlOrderTombstones: number;
+    snapshotOrderItemTombstones: number;
+    sqlOrderItemTombstones: number;
+  };
+  mismatches: {
+    missingSqlOrderIds: string[];
+    missingSnapshotOrderIds: string[];
+    missingSqlOrderItemIds: string[];
+    missingSnapshotOrderItemIds: string[];
+    childParentMismatches: Array<{ id: string; snapshotOrderId: string; sqlOrderId: string }>;
+    fieldMismatches: Array<{ id: string; entity: 'order' | 'order_item'; field: string }>;
+    missingSqlOrderTombstoneIds: string[];
+    missingSnapshotOrderTombstoneIds: string[];
+    missingSqlOrderItemTombstoneIds: string[];
+    missingSnapshotOrderItemTombstoneIds: string[];
+    activeTombstoneOrderIds: string[];
+  };
+}
+
+/**
+ * Read-only parity preflight for Orders and Order Items. It never initializes
+ * MySQL, writes checkpoints, or saves/repairs the KV snapshot.
+ */
+export async function runOrdersReconciliationPreflight(snapshot: any): Promise<OrdersReconciliationPreflight> {
+  const report: OrdersReconciliationPreflight = {
+    timestamp: new Date().toISOString(),
+    isReadOnly: true,
+    mutationsPerformed: 0,
+    status: 'UNAVAILABLE',
+    schema: { versionColumnPresent: false, orderItemTombstonesPresent: false },
+    counts: {
+      snapshotOrders: 0, sqlOrders: 0, snapshotOrderItems: 0, sqlOrderItems: 0,
+      snapshotOrderTombstones: 0, sqlOrderTombstones: 0,
+      snapshotOrderItemTombstones: 0, sqlOrderItemTombstones: 0
+    },
+    mismatches: {
+      missingSqlOrderIds: [], missingSnapshotOrderIds: [],
+      missingSqlOrderItemIds: [], missingSnapshotOrderItemIds: [],
+      childParentMismatches: [], fieldMismatches: [],
+      missingSqlOrderTombstoneIds: [], missingSnapshotOrderTombstoneIds: [],
+      missingSqlOrderItemTombstoneIds: [], missingSnapshotOrderItemTombstoneIds: [],
+      activeTombstoneOrderIds: []
+    }
+  };
+  const currentPool = pool;
+  if (!currentPool) return report;
+
+  const cap = <T,>(values: T[]) => values.slice(0, 500);
+  const cleanIds = (values: any[]): Set<string> => new Set<string>(values.map(value => String(value || '').trim()).filter(Boolean));
+  const same = (left: any, right: any) => JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
+  try {
+    const snapshotOrders = Array.isArray(snapshot?.orders) ? snapshot.orders.filter((row: any) => row?.id) : [];
+    const snapshotOrderById = new Map<string, any>(snapshotOrders.map((row: any) => [String(row.id).trim(), row] as [string, any]));
+    const snapshotItems = new Map<string, { orderId: string; item: any }>();
+    for (const order of snapshotOrders) {
+      if (!Array.isArray(order.items)) continue;
+      order.items.forEach((item: any, index: number) => {
+        const id = getStableOrderItemId(String(order.id), item, index);
+        if (!snapshotItems.has(id)) snapshotItems.set(id, { orderId: String(order.id), item });
+      });
+    }
+
+    const [columnRows]: any = await currentPool.execute(
+      "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'version' LIMIT 1"
+    );
+    report.schema.versionColumnPresent = Array.isArray(columnRows) && columnRows.length > 0;
+
+    const [orderRows]: any = await currentPool.query(
+      'SELECT id, order_status, total_amount, total_items, data_json, created_at, updated_at FROM orders'
+    );
+    const [itemRows]: any = await currentPool.query(
+      'SELECT id, order_id, quantity, unit_price, data_json FROM order_items'
+    );
+    const [tombstoneRows]: any = await currentPool.execute(
+      "SELECT id, entity_type FROM deleted_records WHERE entity_type IN ('order', 'order_item')"
+    );
+    const sqlOrderById = new Map<string, any>((Array.isArray(orderRows) ? orderRows : []).map((row: any) => [String(row.id).trim(), row] as [string, any]));
+    const sqlItems = new Map<string, any>((Array.isArray(itemRows) ? itemRows : []).map((row: any) => [String(row.id).trim(), row] as [string, any]));
+    const sqlOrderTombstones = cleanIds((Array.isArray(tombstoneRows) ? tombstoneRows : []).filter((row: any) => row.entity_type === 'order').map((row: any) => row.id));
+    const sqlItemTombstones = cleanIds((Array.isArray(tombstoneRows) ? tombstoneRows : []).filter((row: any) => row.entity_type === 'order_item').map((row: any) => row.id));
+    const snapshotOrderTombstones = cleanIds([
+      ...(Array.isArray(snapshot?.deletedOrderIds) ? snapshot.deletedOrderIds : []),
+      ...collectDeletedOrderIdsFromAuditLogs(Array.isArray(snapshot?.auditLogs) ? snapshot.auditLogs : [])
+    ]);
+    const snapshotItemTombstones = cleanIds(Array.isArray(snapshot?.deletedOrderItemIds) ? snapshot.deletedOrderItemIds : []);
+
+    report.schema.orderItemTombstonesPresent = sqlItemTombstones.size > 0 || snapshotItemTombstones.size > 0;
+    report.counts = {
+      snapshotOrders: snapshotOrderById.size, sqlOrders: sqlOrderById.size,
+      snapshotOrderItems: snapshotItems.size, sqlOrderItems: sqlItems.size,
+      snapshotOrderTombstones: snapshotOrderTombstones.size, sqlOrderTombstones: sqlOrderTombstones.size,
+      snapshotOrderItemTombstones: snapshotItemTombstones.size, sqlOrderItemTombstones: sqlItemTombstones.size
+    };
+
+    report.mismatches.missingSqlOrderIds = cap([...snapshotOrderById.keys()].filter(id => !sqlOrderById.has(id)));
+    report.mismatches.missingSnapshotOrderIds = cap([...sqlOrderById.keys()].filter(id => !snapshotOrderById.has(id)));
+    report.mismatches.missingSqlOrderItemIds = cap([...snapshotItems.keys()].filter(id => !sqlItems.has(id)));
+    report.mismatches.missingSnapshotOrderItemIds = cap([...sqlItems.keys()].filter(id => !snapshotItems.has(id)));
+
+    const fields = ['orderStatus', 'factoryStage', 'totalAmount', 'totalItems', 'createdAt', 'updatedAt'];
+    for (const [id, order] of snapshotOrderById) {
+      const sql = sqlOrderById.get(id);
+      if (!sql) continue;
+      let sqlData: any = null;
+      try { sqlData = JSON.parse(String(sql.data_json || 'null')); } catch {}
+      if (!sqlData || typeof sqlData !== 'object') {
+        report.mismatches.fieldMismatches.push({ id, entity: 'order', field: 'data_json' });
+        continue;
+      }
+      for (const field of fields) {
+        if (!same(order[field], sqlData[field])) report.mismatches.fieldMismatches.push({ id, entity: 'order', field });
+      }
+      const expectedStatus = String(order.orderStatus || order.status || order.factoryStage || 'PENDING').toUpperCase();
+      if (String(sql.order_status || '').toUpperCase() !== expectedStatus) report.mismatches.fieldMismatches.push({ id, entity: 'order', field: 'order_status' });
+      if (Number(sql.total_amount || 0) !== Number(order.totalAmount || 0)) report.mismatches.fieldMismatches.push({ id, entity: 'order', field: 'total_amount' });
+    }
+    for (const [id, source] of snapshotItems) {
+      const sql = sqlItems.get(id);
+      if (!sql) continue;
+      const orderId = String(sql.order_id || '');
+      if (orderId !== source.orderId) report.mismatches.childParentMismatches.push({ id, snapshotOrderId: source.orderId, sqlOrderId: orderId });
+      let sqlData: any = null;
+      try { sqlData = JSON.parse(String(sql.data_json || 'null')); } catch {}
+      if (!sqlData || typeof sqlData !== 'object') {
+        report.mismatches.fieldMismatches.push({ id, entity: 'order_item', field: 'data_json' });
+        continue;
+      }
+      for (const field of ['quantity', 'unitPrice', 'price', 'quotedPrice', 'taxPercentage', 'taxRate', 'taxAmount', 'gstAmount', 'totalAmount', 'totalPrice', 'amount']) {
+        if (!same(source.item?.[field], sqlData[field])) report.mismatches.fieldMismatches.push({ id, entity: 'order_item', field });
+      }
+      if (Number(sql.quantity || 0) !== Number(source.item?.quantity || 0)) report.mismatches.fieldMismatches.push({ id, entity: 'order_item', field: 'quantity_column' });
+      if (Number(sql.unit_price || 0) !== Number(source.item?.unitPrice || source.item?.price || 0)) report.mismatches.fieldMismatches.push({ id, entity: 'order_item', field: 'unit_price_column' });
+    }
+
+    report.mismatches.missingSqlOrderTombstoneIds = cap([...snapshotOrderTombstones].filter(id => !sqlOrderTombstones.has(id)));
+    report.mismatches.missingSnapshotOrderTombstoneIds = cap([...sqlOrderTombstones].filter(id => !snapshotOrderTombstones.has(id)));
+    report.mismatches.missingSqlOrderItemTombstoneIds = cap([...snapshotItemTombstones].filter(id => !sqlItemTombstones.has(id)));
+    report.mismatches.missingSnapshotOrderItemTombstoneIds = cap([...sqlItemTombstones].filter(id => !snapshotItemTombstones.has(id)));
+    report.mismatches.activeTombstoneOrderIds = cap([...sqlOrderTombstones].filter(id => sqlOrderById.has(id)));
+    const mismatchCount = Object.values(report.mismatches).reduce((sum, list) => sum + list.length, 0);
+    report.status = mismatchCount ? 'DIVERGENT'
+      : (!report.schema.versionColumnPresent || !report.schema.orderItemTombstonesPresent ? 'INCOMPLETE' : 'IN_SYNC');
+    return report;
+  } catch (error) {
+    console.error('[Orders Reconciliation] Read-only preflight failed:', error);
+    report.status = 'UNAVAILABLE';
+    return report;
+  }
 }
 
 // -------------------------------------------------------------

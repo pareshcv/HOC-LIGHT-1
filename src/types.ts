@@ -873,6 +873,8 @@ export interface InquiryItemRow {
 
 export interface OrderRecord {
   id: string;
+  /** Monotonic optimistic-concurrency token; legacy records are treated as version 1. */
+  version?: number;
   customerId: string;
   customerName: string;
   customerShopName: string;

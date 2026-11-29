@@ -82,6 +82,7 @@ import {
   loadOrdersForSalesScope,
   loadOrdersFromRelational,
   loadNotificationsForUser,
+  isSnapshotDomainCutoverEnabled,
   loadNotificationPageForUser,
   loadCancellationNotificationCandidates,
   loadRecentAuditLogsForRetention,
@@ -89,7 +90,9 @@ import {
   loadNotificationForUserInSql,
   updateNotificationsReadStateInSql,
   startOrderListColumnBackfill,
-  isOrderListBackfillReady
+  isOrderListBackfillReady,
+  claimOrderWriteIdempotency,
+  completeOrderWriteIdempotency
 } from './mysqlAdapter';
 import {
   isEditableOrderSuggestionCategory,
@@ -746,19 +749,55 @@ function isAfterOrderListCursor(order: any, cursor: { at: number; id: string }):
   return normalizedTime < cursor.at || (normalizedTime === cursor.at && String(order?.id || '').localeCompare(cursor.id) < 0);
 }
 
-function projectOrderListSummary<T>(value: T): T {
-  if (Array.isArray(value)) return value.map(item => projectOrderListSummary(item)) as T;
+function projectOrderListSummary<T>(value: T, preserveInstructionHistory = false): T {
+  if (Array.isArray(value)) return value.map(item => projectOrderListSummary(item, preserveInstructionHistory)) as T;
   if (!value || typeof value !== 'object') return value;
   const result: Record<string, unknown> = {};
   for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
     const normalized = key.toLowerCase();
     if (normalized === 'data_json' || normalized === 'datajson') continue;
-    if (/(?:timeline|history|auditlog|instructionhistory|pirevisions|sourceinquiry|stagephotos|factoryphotos|photoarrays)/i.test(key)) continue;
+    if (/(?:timeline|history|auditlog|instructionhistory|pirevisions|sourceinquiry|stagephotos|factoryphotos|photoarrays)/i.test(key) &&
+        !(preserveInstructionHistory && normalized === 'instructionhistory')) continue;
     if (/(?:photos|photo|images|image)/i.test(key) && Array.isArray(entry)) continue;
     if (/(?:photos|photo|images|image)/i.test(key) && typeof entry === 'string' && (entry.length > 4096 || entry.startsWith('data:image/'))) continue;
-    result[key] = projectOrderListSummary(entry);
+    result[key] = projectOrderListSummary(entry, preserveInstructionHistory);
+  }
+  const source = value as Record<string, unknown>;
+  if ('orderStatus' in source || 'factoryStage' in source || 'customerId' in source || 'masterOrderId' in source || 'orderSource' in source) {
+    result.version = Number(source.version) || 1;
   }
   return result as T;
+}
+
+function assertAndBumpOrderVersion(order: any, expectedVersion: unknown): { matched: boolean; invalid: boolean; currentVersion: number } {
+  const currentVersion = Number(order?.version) || 1;
+  if (expectedVersion !== undefined && expectedVersion !== null) {
+    const parsedExpectedVersion = Number(expectedVersion);
+    if (!Number.isInteger(parsedExpectedVersion) || parsedExpectedVersion < 1) {
+      return { matched: false, invalid: true, currentVersion };
+    }
+    if (parsedExpectedVersion !== currentVersion) {
+      return { matched: false, invalid: false, currentVersion };
+    }
+  }
+  order.version = currentVersion + 1;
+  return { matched: true, invalid: false, currentVersion };
+}
+
+
+function checkAndBumpOrderVersionRequest(req: Request, res: Response, db: any, order: any): boolean {
+  const result = assertAndBumpOrderVersion(order, req.body?.version ?? req.body?.expectedVersion);
+  if (result.invalid) {
+    res.status(400).json({ error: 'A valid order version is required.' });
+    return false;
+  }
+  if (!result.matched) {
+    const user = (req as any).user;
+    const role = String(user?.role || '').toUpperCase();
+    res.status(409).json({ error: 'Order was updated by another user. Please refresh.', currentVersion: result.currentVersion, order: presentStaffOrder(db, user, order, role) });
+    return false;
+  }
+  return true;
 }
 
 function presentStaffOrder(db: any, user: any, order: any, authRole: string): any {
@@ -770,7 +809,7 @@ function presentStaffOrder(db: any, user: any, order: any, authRole: string): an
         includeAccountingData: permission,
         includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
       });
-  return redactOrderTimelineData(withAccounting, hasOrderHistoryTimelinePermission(db, user));
+  return { ...redactOrderTimelineData(withAccounting, hasOrderHistoryTimelinePermission(db, user)), version: Number(order?.version) || 1 };
 }
 
 
@@ -1563,6 +1602,135 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     (req as any).user = { ...(req as any).user, name: identity.actorName };
     return orderAuditContext.run(identity, next);
   });
+
+  // Per-attempt idempotency for order writes. Requests without a key remain
+  // backward compatible; updated clients send Idempotency-Key on each attempt.
+  const ORDER_WRITE_IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
+  const ORDER_WRITE_IDEMPOTENCY_MAX_RECORDS = 1000;
+  const ORDER_WRITE_IDEMPOTENCY_MAX_REPLAY_BYTES = 32_000;
+  const orderWriteIdempotencyMemory = new Map<string, any>();
+  const orderWriteIdempotencyMiddleware = (req: Request, res: Response, next: any) => {
+    if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(String(req.method).toUpperCase())) return next();
+    const requestKey = String(req.get('Idempotency-Key') || req.body?.idempotencyKey || '').trim();
+    if (!requestKey) return next();
+    if (requestKey.length > 255) return res.status(400).json({ error: 'Idempotency-Key must be 255 characters or fewer.' });
+
+    const user: any = (req as any).user || {};
+    const actorId = String(user.userId || user.id || user.memberId || user.identifier || user.mobile || 'unknown').trim();
+    const operationScope = crypto.createHash('sha256').update(`${actorId}:${req.method.toUpperCase()}:${req.path}`).digest('hex');
+    const requestBody = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? { ...req.body } : req.body;
+    if (requestBody && typeof requestBody === 'object') delete (requestBody as any).idempotencyKey;
+    const requestHash = crypto.createHash('sha256')
+      .update(JSON.stringify({ actorId, method: req.method.toUpperCase(), path: req.path, body: requestBody }))
+      .digest('hex');
+    const fallbackKey = `${operationScope}\u0000${requestKey}`;
+
+    const persistFallback = async (record: any) => {
+      const db = getDatabase() as any;
+      const records = Array.isArray(db.orderWriteIdempotency) ? db.orderWriteIdempotency : (db.orderWriteIdempotency = []);
+      const index = records.findIndex((entry: any) => entry.requestKey === requestKey && entry.operationScope === operationScope);
+      if (index >= 0) records[index] = record;
+      else records.push(record);
+      orderWriteIdempotencyMemory.set(fallbackKey, record);
+      const saveResult = await globalSaveDatabase?.(db);
+      if (saveResult === false) throw new Error('Fallback idempotency record was not saved.');
+    };
+
+    const fallbackClaim = async () => {
+      const db = getDatabase() as any;
+      const now = Date.now();
+      const records = Array.isArray(db.orderWriteIdempotency) ? db.orderWriteIdempotency : (db.orderWriteIdempotency = []);
+      for (const [mapKey, record] of orderWriteIdempotencyMemory) {
+        if (now - Number(record.updatedAtMs || record.createdAtMs || 0) >= ORDER_WRITE_IDEMPOTENCY_TTL_MS) orderWriteIdempotencyMemory.delete(mapKey);
+      }
+      for (let index = records.length - 1; index >= 0; index--) {
+        const record = records[index];
+        const createdAtMs = Number(record.createdAtMs || Date.parse(record.createdAt || '')) || 0;
+        if (now - createdAtMs >= ORDER_WRITE_IDEMPOTENCY_TTL_MS) records.splice(index, 1);
+      }
+      let record = orderWriteIdempotencyMemory.get(fallbackKey) ||
+        records.find((entry: any) => entry.requestKey === requestKey && entry.operationScope === operationScope);
+      if (record) {
+        orderWriteIdempotencyMemory.set(fallbackKey, record);
+        if (record.requestHash !== requestHash) return { kind: 'key_conflict' as const };
+        if (record.responseJson) {
+          try { return { kind: 'replay' as const, status: Number(record.responseStatus) || 200, response: JSON.parse(record.responseJson) }; }
+          catch { return { kind: 'in_flight' as const }; }
+        }
+        return { kind: 'in_flight' as const };
+      }
+      if (records.length >= ORDER_WRITE_IDEMPOTENCY_MAX_RECORDS) throw new Error('Order idempotency fallback is at capacity.');
+      record = {
+        requestKey, operationScope, requestHash, responseStatus: null, responseJson: null,
+        createdAt: new Date(now).toISOString(), createdAtMs: now, updatedAtMs: now
+      };
+      records.push(record);
+      orderWriteIdempotencyMemory.set(fallbackKey, record);
+      const saveResult = await globalSaveDatabase?.(db);
+      if (saveResult === false) throw new Error('Fallback idempotency claim was not saved.');
+      return { kind: 'claimed' as const };
+    };
+
+    void (async () => {
+      const sqlClaim = await claimOrderWriteIdempotency(requestKey, operationScope, requestHash);
+      const claim = sqlClaim || await fallbackClaim();
+      if (claim.kind === 'key_conflict') {
+        return res.status(409).json({ error: 'This Idempotency-Key was already used for a different order request. Start a new attempt.' });
+      }
+      if (claim.kind === 'in_flight') {
+        res.setHeader('Retry-After', '1');
+        return res.status(425).json({ error: 'This order request is still processing. Retry the same attempt with the same Idempotency-Key.', retryable: true });
+      }
+      if (claim.kind === 'replay') {
+        res.setHeader('Idempotency-Replayed', 'true');
+        return res.status(claim.status).json(claim.response);
+      }
+
+      const originalJson = res.json.bind(res);
+      let responseFinalized = false;
+      (res as any).json = (responseBody: any) => {
+        if (responseFinalized) return originalJson(responseBody);
+        responseFinalized = true;
+        const responseStatus = Number(res.statusCode) || 200;
+        let storedResponse = responseBody;
+        let storedStatus = responseStatus;
+        try {
+          const encoded = JSON.stringify(responseBody);
+          if (encoded && encoded.length > ORDER_WRITE_IDEMPOTENCY_MAX_REPLAY_BYTES) {
+            storedStatus = 409;
+            storedResponse = { error: 'Order attempt completed; its response exceeded the replay storage limit. Refresh the order before continuing.', replayOutcomeUnavailable: true };
+          }
+        } catch {
+          storedStatus = 409;
+          storedResponse = { error: 'Order attempt completed; its response could not be replayed. Refresh the order before continuing.', replayOutcomeUnavailable: true };
+        }
+        const completion = sqlClaim
+          ? completeOrderWriteIdempotency(requestKey, operationScope, requestHash, storedStatus, storedResponse)
+          : (async () => {
+              const record = orderWriteIdempotencyMemory.get(fallbackKey);
+              if (!record) throw new Error('Fallback idempotency claim disappeared before completion.');
+              record.responseStatus = storedStatus;
+              record.responseJson = JSON.stringify(storedResponse);
+              record.updatedAtMs = Date.now();
+              await persistFallback(record);
+            })();
+        void completion.then(() => originalJson(responseBody)).catch(error => {
+          console.error('[Order Idempotency] Could not persist completed response:', error);
+          if (!res.headersSent) {
+            res.status(503);
+            return originalJson({ success: false, error: 'ORDER_IDEMPOTENCY_PERSISTENCE_FAILED', message: 'The order request may have completed. Refresh before retrying.', retryable: true });
+          }
+          return originalJson(responseBody);
+        });
+        return res;
+      };
+      next();
+    })().catch(error => {
+      console.error('[Order Idempotency] Request claim failed:', error);
+      if (!res.headersSent) return res.status(503).json({ error: 'ORDER_IDEMPOTENCY_UNAVAILABLE', message: 'The order request was not started because retry protection is unavailable.', retryable: true });
+    });
+  };
+  router.use(['/orders', '/admin/orders'], orderWriteIdempotencyMiddleware);
   router.get('/accounting/bank-details', requireRoles('ACCOUNTING', 'SALES_REPRESENTATIVE', 'SALES_HEAD', 'ADMIN', 'MAIN_ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     return res.json({ bankDetails: db.accountingBankDetails || null });
@@ -1806,7 +1974,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     const orderId = order.masterOrderId || order.id;
     const orderIdMatches = (record: any) => String(record.orderId || '') === String(order.id) ||
       String(record.masterOrderId || '') === String(orderId);
-    const latestPostedJournal = (db.stockJvRecords || []).find((record: any) =>
+    const latestPostedJournal: any = (db.stockJvRecords || []).find((record: any) =>
       orderIdMatches(record) &&
       record.recordType !== 'FINISHED_STOCK_CHANGE' && record.recordType !== 'PCB_MOUNTING_USAGE' &&
       record.postedBy !== 'Store Keeper Pending' &&
@@ -1821,7 +1989,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       const invoiceNumber = String(order.invoiceNumber || '').trim();
       const invoiceAmount = order.invoiceAmount ?? order.finalInvoiceAmount ?? order.billedAmount ?? order.totalAmount;
       if (!Array.isArray(order.billingHistory)) order.billingHistory = [];
-      const priorInvoice = order.billingHistory.find((entry: any) =>
+      const priorInvoice: any = order.billingHistory.find((entry: any) =>
         String(entry.invoiceNumber || '').trim() === invoiceNumber &&
         Number(entry.invoiceAmount || 0) === Number(invoiceAmount || 0)
       );
@@ -6227,7 +6395,8 @@ identifier, password } = req.body;
     }
     if (String(order.responsibleMemberId || '') === targetId) return res.json({ success: true, order, unchanged: true });
     
-const oldName = order.responsibleMemberName || 'unassigned';
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    const oldName = order.responsibleMemberName || 'unassigned';
     order.responsibleMemberId = member ? String(member.id) : undefined;
     order.responsibleMemberName = member ? String(member.name) : undefined;
     order.responsibleDepartment = member ? String(member.role) : undefined;
@@ -6255,6 +6424,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (!isTerminalCancelledOrder(order) && order.orderStatus !== 'completed' && order.factoryStage !== 'completed') {
       return res.status(409).json({ error: 'Only completed or cancelled orders may be archived.' });
     }
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const actor = String((req as any).user?.name || 'Main Admin');
     order.archivedAt = new Date().toISOString();
     order.archivedBy = actor;
@@ -6269,6 +6439,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const order = (db.orders || []).find(o => o.id === req.params.id || o.masterOrderId === req.params.id);
     if (!order) return res.status(404).json({ error: 'Order not found.' });
     if (!order.archivedAt) return res.json({ success: true, order, unchanged: true });
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const actor = String((req as any).user?.name || 'Main Admin');
     order.archivedAt = undefined;
     order.archivedBy = undefined;
@@ -7016,7 +7187,11 @@ const oldName = order.responsibleMemberName || 'unassigned';
       }
       const visibleOrders = authRole === 'CUSTOMER'
         ? page.map((order: any) => projectOrderListSummary(sanitizeCustomerOrderNestedFinancials(order)))
-        : page.map((order: any) => projectOrderListSummary(presentStaffOrder(db, authUser, order, authRole)));
+        : page.map((order: any) => projectOrderListSummary(
+            presentStaffOrder(db, authUser, order, authRole),
+            hasOrderHistoryTimelinePermission(db, authUser) ||
+              ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
+          ));
       return res.json({ orders: visibleOrders, totalMatches: windowOrders.length, statusCounts, factoryOrderCounts, dashboardStageCounts, hasMore, nextCursor });
     }
 
@@ -7050,7 +7225,11 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
     const allRequested = String(req.query.window || '').toLowerCase() === 'all';
     const defaultOrders = allRequested ? filtered : selectDefaultOrderListPage(filtered);
-    return res.json(defaultOrders.map((order: any) => projectOrderListSummary(presentStaffOrder(db, authUser, order, authRole))));
+    return res.json(defaultOrders.map((order: any) => projectOrderListSummary(
+      presentStaffOrder(db, authUser, order, authRole),
+      hasOrderHistoryTimelinePermission(db, authUser) ||
+        ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
+    )));
   });
 
   router.get('/orders/master-tracking', requireRoles('ACCOUNTING'), async (req: Request, res: Response) => {
@@ -7321,6 +7500,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
         const { quotedPrice, unitPrice, price, totalPrice, amount: lineAmount, ...safeItem } = item;
         return safeItem;
       });
+      customerOrder.version = Number((order as any).version) || 1;
       const safeOrder = sanitizeCustomerOrderNestedFinancials(customerOrder);
       return res.json(visiblePi
         ? { ...safeOrder, customerVisiblePi: { revisionNumber: visiblePi.revisionNumber, piFileUrl: visiblePi.piFileUrl, createdAt: visiblePi.createdAt } }
@@ -7358,6 +7538,16 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(404).json({ error: 'Order not found.' });
     }
 
+    const authUser = (req as any).user;
+    const authRole = String(authUser?.role || '').toUpperCase();
+    const versionCheck = assertAndBumpOrderVersion(order, req.body?.version ?? req.body?.expectedVersion);
+    if (versionCheck.invalid) return res.status(400).json({ error: 'A valid order version is required.' });
+    if (!versionCheck.matched) return res.status(409).json({
+      error: 'Order was updated by another user. Please refresh.',
+      currentVersion: versionCheck.currentVersion,
+      order: presentStaffOrder(db, authUser, order, authRole)
+    });
+
     const previousStatus = order.orderStatus;
     order.orderStatus = orderStatus;
     appendOrderAudit(order, 'ORDER_STATUS_UPDATED', 'Order Status Updated', `Order status changed from ${previousStatus || 'unset'} to ${orderStatus}.`, 'System', 'SYSTEM', { previousStatus, orderStatus });
@@ -7377,6 +7567,16 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (!order) {
       return res.status(404).json({ error: 'Order not found.' });
     }
+
+    const authUser = (req as any).user;
+    const authRole = String(authUser?.role || '').toUpperCase();
+    const versionCheck = assertAndBumpOrderVersion(order, req.body?.version ?? req.body?.expectedVersion);
+    if (versionCheck.invalid) return res.status(400).json({ error: 'A valid order version is required.' });
+    if (!versionCheck.matched) return res.status(409).json({
+      error: 'Order was updated by another user. Please refresh.',
+      currentVersion: versionCheck.currentVersion,
+      order: presentStaffOrder(db, authUser, order, authRole)
+    });
 
     const previousItemSnapshot = JSON.stringify(order.items || []);
     const previousOrderRevisionSnapshot = createAccountingOrderRevisionSnapshot(order);
@@ -7437,6 +7637,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(409).json({ error: 'Cancelled orders cannot be advanced.' });
     }
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const piReq = Boolean(makePi);
     order.piRequired = piReq;
     order.orderStatus = 'confirmed';
@@ -7540,12 +7741,12 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(422).json({ error: 'Generate a PI with GST. For cash-only payments, enable Force to Generate before saving.' });
     }
 
-    if (!order.piRevisions) order.piRevisions = [];
-
     const createdAt = new Date().toISOString();
     if (generateHere && actorRole === 'SALES_REPRESENTATIVE' && !canAccessSalesRecord(db, actor, order, ['salesRepId'])) {
       return res.status(403).json({ error: 'This order is assigned to a different Sales Representative.' });
     }
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    if (!order.piRevisions) order.piRevisions = [];
     let generatorSnapshot: Record<string, any> | undefined;
     if (typeof paymentBreakdown?.generatorSnapshot === 'string' && paymentBreakdown.generatorSnapshot.length <= 100000) {
       try {
@@ -7665,6 +7866,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(403).json({ error: 'This order is assigned to a different Sales Representative.' });
     }
 
+    if (!['APPROVE', 'REJECT'].includes(String(decision))) return res.status(400).json({ error: 'Invalid decision: must be APPROVE or REJECT.' });
+    if (decision === 'REJECT' && (!reason || !String(reason).trim())) return res.status(400).json({ error: 'Rejection reason is mandatory.' });
     if (decision === 'APPROVE' && order.piStatus === 'PI_APPROVED') {
       // A retry after a successful approval is already complete. Avoid repeating
       // notifications, audit entries, and a full database snapshot write.
@@ -7675,6 +7878,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       });
     }
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const repName = actingUser?.name || actorName || order.salesRepName || 'Sales Representative';
 
     if (decision === 'APPROVE') {
@@ -7779,6 +7983,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
 
     if (!canAccessSalesRecord(db, (req as any).user, order, ['salesRepId'])) return res.status(403).json({ error: 'Order is outside your sales scope.' });
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const latestRev = order.piRevisions[order.piRevisions.length - 1];
     latestRev.verified = true;
     latestRev.verifiedBy = (req as any).user?.name || order.salesRepName || 'Sales Representative';
@@ -7919,6 +8124,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       order.noBiltyRequired = isLocal;
     }
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     order.factoryStage = stage;
     if (['qc', 'qc_inspection', 'billing', 'packing', 'packed', 'parcel_packed', 'dispatch', 'completed'].includes(stage)) {
       queueOrderForAccountingBilling(db, order, `entered factory stage ${stage}`);
@@ -8022,6 +8228,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       ? (db.customers || []).find(customer => String(customer.id) === String(customerId))
       : undefined;
     if (customerId && !selectedCustomer) return res.status(400).json({ error: 'Selected customer was not found.' });
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const selectedShopName = selectedCustomer ? String(selectedCustomer.shopName || selectedCustomer.fullName || '').trim() : customerShopName;
     const previousItemSnapshot = JSON.stringify(order.items || []);
     const previousOrderRevisionSnapshot = createAccountingOrderRevisionSnapshot(order);
@@ -8133,6 +8340,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(400).json({ error: 'Invalid division. Must be PRODUCTION_LINE or RAW_MATERIAL.' });
     }
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected');
     const totalQty = activeItems.length > 0
       ? activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0)
@@ -8242,6 +8450,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (finishedStockChangeRequested === true && order.finishedStockChangeRequest?.status === 'POSTED') {
       return res.status(409).json({ error: 'A posted finished stock change is historical; create a new order for another conversion.' });
     }
+    const orderBeforeVersionCheck = JSON.parse(JSON.stringify(order));
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
 
     if (Array.isArray(itemStockSplits) && itemStockSplits.length > 0 && Array.isArray(order.items)) {
       // Ensure all items in order have unique, persistent ids
@@ -8315,8 +8525,14 @@ const oldName = order.responsibleMemberName || 'unassigned';
       : undefined;
     const requestFinishedChange = finishedStockChangeRequested === true;
     const cleanFinishedChangeNotes = String(finishedStockChangeNotes || '').trim();
-    if (requestFinishedChange && rQty <= 0) return res.status(400).json({ error: 'Finished stock change requires at least one ready finished piece.' });
-    if (requestFinishedChange && cleanFinishedChangeNotes.length < 5) return res.status(400).json({ error: 'Describe the finished stock change (at least 5 characters).' });
+    if (requestFinishedChange && rQty <= 0) {
+      Object.assign(order, orderBeforeVersionCheck);
+      return res.status(400).json({ error: 'Finished stock change requires at least one ready finished piece.' });
+    }
+    if (requestFinishedChange && cleanFinishedChangeNotes.length < 5) {
+      Object.assign(order, orderBeforeVersionCheck);
+      return res.status(400).json({ error: 'Describe the finished stock change (at least 5 characters).' });
+    }
     const finishedOrderKey = order.masterOrderId || order.id;
     if (requestFinishedChange) {
       const finishedItems = activeItems.filter((item: any) => (Number(item.readyStockQty) || 0) > 0).map((item: any) => ({
@@ -8482,6 +8698,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(409).json({ error: 'Cancelled orders cannot issue materials.' });
     }
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const isDirectSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
     const activeItems = (order.items || []).filter((i: any) => !i.isRejected && i.status !== 'rejected' && !i.rejected);
     
@@ -8695,7 +8912,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
     // Actual issued quantity becomes the new "toManufactureQty" of the order and its items!
     if (order.materialIssuedQty !== undefined) {
-      order.toManufactureQty = order.materialIssuedQty;
+      if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    order.toManufactureQty = order.materialIssuedQty;
     }
 
     if (Array.isArray(order.items)) {
@@ -8758,6 +8976,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     order.assemblyNotes = String(notes || '').trim();
 
     const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected');
@@ -8839,6 +9058,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(400).json({ error: 'Mandatory Packing Photo Missing: Please attach at least one photo of the packed parcel.' });
     }
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     order.packingPhotoUrl = allPackingPhotos[0];
     order.packingPhotoUrls = allPackingPhotos;
     order.factoryStage = 'dispatch';
@@ -8908,6 +9128,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       });
     }
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     order.parcelPhotoUrl = allParcelPhotos[0];
     order.parcelPhotoUrls = allParcelPhotos;
     order.parcelLabelPhoto = allParcelPhotos[0];
@@ -9048,6 +9269,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (!replacementReason || typeof replacementReason !== 'string' || !replacementReason.trim()) {
       return res.status(400).json({ error: 'Replacement reason is strictly required.' });
     }
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
 
     const editorName = updatedBy || (req as any).user?.name || 'Factory Head';
     const nowIso = new Date().toISOString();
@@ -9149,6 +9371,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       : (parseInt(String(order.totalQuantity).replace(/[^0-9]/g, '')) || 100);
     const accQty = Number(acceptedQuantity) > 0 ? Math.min(Number(acceptedQuantity), totalQty) : totalQty;
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     // Admin Approval Gate: Partial acceptance requires Main Admin approval
     if (acceptanceType === 'PARTIAL' && !isAdminApproved) {
       const approvalReq: OrderApprovalRequest = {
@@ -9272,6 +9495,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
 
     const qty = Number(issuedQuantity) || order.acceptedQuantity || 0;
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     order.materialStatus = issueType === 'SHORTAGE' ? 'SHORTAGE' : (issueType === 'PARTIAL' ? 'PARTIAL_ISSUED' : 'FULL_ISSUED');
     order.materialIssuedPhoto = allMaterialPhotos[0];
     order.materialIssuedPhotos = allMaterialPhotos;
@@ -9372,6 +9596,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
+    if (!['START', 'COMPLETE'].includes(String(action))) return res.status(400).json({ error: 'Production action must be START or COMPLETE.' });
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     if (action === 'START') {
       order.productionStatus = 'STARTED';
       order.factoryStage = 'in_production';
@@ -9433,6 +9659,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
+    if (!['MATCH', 'MISMATCH'].includes(String(status))) return res.status(400).json({ error: 'QC status must be MATCH or MISMATCH.' });
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     if (status === 'MATCH') {
       queueOrderForAccountingBilling(db, order, 'passed Quality Control');
       order.qcStatus = 'PASSED';
@@ -11153,6 +11381,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       }
     }
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     if (splitDelivery) {
       order.deliveryParts = candidateDeliveryParts;
       (order as any).billingReconciliationProgress = {
@@ -11274,6 +11503,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       }
     }
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const oldInvoiceNumber = order.invoiceNumber;
     const oldAmount = order.invoiceAmount || order.billedAmount || order.totalAmount;
 
@@ -11557,6 +11787,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       }
     }
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     if (!order.modificationRequests) order.modificationRequests = [];
     if (!db.orderRequests) db.orderRequests = [];
 
@@ -11658,6 +11889,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (!order) {
       return res.status(404).json({ error: 'Associated Master Order not found.' });
     }
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     // Capture the department position before cancellation makes it terminal.
     const previousStage = String(order.factoryStage || '');
     const previousDivision = String(order.factoryDivision || '');
@@ -12280,7 +12512,14 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const { orderId, enquiryId, targetDepartment, targetStage } = req.body || {};
     const hasCriteria = Boolean(orderId || enquiryId || targetDepartment || targetStage);
     if (!hasCriteria) return res.status(400).json({ error: 'At least one notification context is required.' });
-    const records = await loadNotificationsForUser(userId, role);
+    const notificationDb = ensureCrmDataInitialized(getDatabase());
+    const useNotificationSql = isSnapshotDomainCutoverEnabled();
+    const records = useNotificationSql
+      ? await loadNotificationsForUser(userId, role)
+      : (notificationDb.notifications || []).filter((notif: any) =>
+          (!notif.recipientId || String(notif.recipientId) === userId) &&
+          (!notif.recipientRole || String(notif.recipientRole).toUpperCase() === 'ALL' || String(notif.recipientRole).toUpperCase() === role)
+        );
     if (!records) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
     const ids = records.filter((notif: any) =>
       (orderId && (String(notif.masterOrderId || '') === String(orderId) || String(notif.orderId || '') === String(orderId))) ||
@@ -12289,8 +12528,24 @@ const oldName = order.responsibleMemberName || 'unassigned';
       (targetStage && String(notif.targetStage || '') === String(targetStage))
     ).filter((notif: any) => !Array.isArray(notif.readBy) || !notif.readBy.map(String).includes(userId))
       .map((notif: any) => String(notif.id || '')).filter(Boolean);
-    const markedCount = await updateNotificationsReadStateInSql(ids, userId, role);
-    if (markedCount === null) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
+    let markedCount: number;
+    if (useNotificationSql) {
+      const updated = await updateNotificationsReadStateInSql(ids, userId, role);
+      if (updated === null) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
+      markedCount = updated;
+    } else {
+      const selected = new Set(ids);
+      markedCount = 0;
+      for (const notification of notificationDb.notifications || []) {
+        if (!selected.has(String(notification.id || ''))) continue;
+        const readBy = Array.isArray(notification.readBy) ? notification.readBy : (notification.readBy = []);
+        if (!readBy.map(String).includes(userId)) {
+          readBy.push(userId);
+          markedCount++;
+        }
+      }
+      if (markedCount) saveDatabase(notificationDb);
+    }
     return res.json({ success: true, markedCount });
   });
 
@@ -12306,7 +12561,14 @@ const oldName = order.responsibleMemberName || 'unassigned';
     ]);
     if (!userId) return res.status(401).json({ error: 'Authentication required.' });
     if (!allowedCategories.has(category)) return res.status(400).json({ error: 'Invalid notification category.' });
-    const records = await loadNotificationsForUser(userId, role);
+    const notificationDb = ensureCrmDataInitialized(getDatabase());
+    const useNotificationSql = isSnapshotDomainCutoverEnabled();
+    const records = useNotificationSql
+      ? await loadNotificationsForUser(userId, role)
+      : (notificationDb.notifications || []).filter((notif: any) =>
+          (!notif.recipientId || String(notif.recipientId) === userId) &&
+          (!notif.recipientRole || String(notif.recipientRole).toUpperCase() === 'ALL' || String(notif.recipientRole).toUpperCase() === role)
+        );
     if (!records) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
     const matchesCategory = (notif: any): boolean => {
       const type = String(notif.type || '').toLowerCase();
@@ -12334,8 +12596,24 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const ids = records.filter(matchesCategory)
       .filter((notif: any) => !Array.isArray(notif.readBy) || !notif.readBy.map(String).includes(userId))
       .map((notif: any) => String(notif.id || '')).filter(Boolean);
-    const markedCount = await updateNotificationsReadStateInSql(ids, userId, role);
-    if (markedCount === null) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
+    let markedCount: number;
+    if (useNotificationSql) {
+      const updated = await updateNotificationsReadStateInSql(ids, userId, role);
+      if (updated === null) return res.status(503).json({ error: 'Notification storage is not ready for targeted updates.' });
+      markedCount = updated;
+    } else {
+      const selected = new Set(ids);
+      markedCount = 0;
+      for (const notification of notificationDb.notifications || []) {
+        if (!selected.has(String(notification.id || ''))) continue;
+        const readBy = Array.isArray(notification.readBy) ? notification.readBy : (notification.readBy = []);
+        if (!readBy.map(String).includes(userId)) {
+          readBy.push(userId);
+          markedCount++;
+        }
+      }
+      if (markedCount) saveDatabase(notificationDb);
+    }
     return res.json({ success: true, markedCount, category });
   });
 
@@ -13762,6 +14040,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const operatorName = orderAuditContext.getStore()?.actorName || heldBy || 'Team Member';
     const operatorRole = orderAuditContext.getStore()?.actorRole || heldByRole || 'OPERATIONS';
     const cleanReason = String(reason).trim();
@@ -13810,6 +14089,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const operatorName = orderAuditContext.getStore()?.actorName || resumedBy || 'Team Member';
     const operatorRole = orderAuditContext.getStore()?.actorRole || resumedByRole || 'OPERATIONS';
     const oldReason = order.holdReason;
@@ -13892,6 +14172,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       'CANCEL': 'PENDING_CANCELLATION'
     };
 
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const approvalReq: OrderApprovalRequest = {
       id: `appr-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       orderId: order.id,
@@ -13970,10 +14251,12 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(400).json({ error: 'No pending approval request found on this order.' });
     }
 
+    if (!['APPROVE', 'REJECT', 'DECLINE'].includes(String(decision))) return res.status(400).json({ error: 'Decision must be APPROVE or REJECT.' });
     const currentReq = order.pendingApproval || [...(order.approvalHistory || [])].reverse().find(request => request.status === 'PENDING');
     if (!currentReq || currentReq.status !== 'PENDING') {
       return res.status(409).json({ error: 'No pending approval request remains for this order.' });
     }
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     // Keep the active workflow position before cancellation makes the order terminal.
     const activeStageBeforeDecision = String(order.factoryStage || '').toLowerCase();
     const activeDivisionBeforeDecision = String(order.factoryDivision || '').toUpperCase();
@@ -14216,6 +14499,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (!requiredMaterial || !requestedQuantity) {
       return res.status(400).json({ error: 'Required material and quantity are mandatory.' });
     }
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
 
     const qNum = Number(requestedQuantity) || 1;
     const newReq: MaterialRequest = {
@@ -14271,8 +14555,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (isTerminalCancelledOrder(parentOrder) || String(reqItem.status).toUpperCase() === 'CANCELLED') {
       return res.status(409).json({ error: 'Cancelled orders cannot issue materials.' });
     }
-
     const issueQty = Number(issuedQuantity) || 0;
+    if (!Number.isFinite(issueQty) || issueQty <= 0) return res.status(400).json({ error: 'Enter a valid positive issue quantity.' });
+    if (parentOrder && !checkAndBumpOrderVersionRequest(req, res, db, parentOrder)) return;
     reqItem.issuedQuantity += issueQty;
     reqItem.balanceQuantity = Math.max(0, reqItem.requestedQuantity - reqItem.issuedQuantity);
     reqItem.issuedBy = issuedBy || 'Store Keeper';
@@ -14393,6 +14678,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
     const reason = String(req.body?.reason || '').trim();
     if (!reason) return res.status(400).json({ error: 'A cancellation reason is required.' });
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const previousStage = String(order.factoryStage || '');
     const previousDivision = String(order.factoryDivision || '');
     const actor = (req as any).user || {};
@@ -14464,13 +14750,14 @@ const oldName = order.responsibleMemberName || 'unassigned';
       ? (db.customers || []).find(customer => String(customer.id) === String(customerId))
       : undefined;
     if (customerId && !selectedCustomer) return res.status(400).json({ error: 'Selected customer was not found.' });
+    const selectedRep = salesRepId !== undefined ? (db.salesReps || []).find((rep: any) => String(rep.id) === String(salesRepId)) : undefined;
+    if (salesRepId && !selectedRep) return res.status(400).json({ error: 'Selected sales representative was not found.' });
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const selectedShopName = selectedCustomer ? String(selectedCustomer.shopName || selectedCustomer.fullName || '').trim() : customerShopName;
     const previousItemSnapshot = JSON.stringify(order.items || []);
     const previousOrderRevisionSnapshot = createAccountingOrderRevisionSnapshot(order);
     applyOrderEditsAndAudit(order, { customerShopName: selectedShopName, items }, editorName, editorRole);
     if (salesRepId !== undefined) {
-      const selectedRep = (db.salesReps || []).find((rep: any) => String(rep.id) === String(salesRepId));
-      if (salesRepId && !selectedRep) return res.status(400).json({ error: 'Selected sales representative was not found.' });
       order.salesRepId = selectedRep?.id || '';
       order.salesRepName = selectedRep?.name || '';
       order.salesRepMobile = selectedRep?.mobile || '';

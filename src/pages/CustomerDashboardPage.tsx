@@ -1,4 +1,5 @@
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
+import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
 import { onAppDataRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
@@ -318,25 +319,25 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
     setOrderSubmitting(true);
 
     const product = products.find(p => p.id === selectedProductId) || products[0];
-
+    const orderPayload = {
+      customerId: currentUser.id,
+      items: [
+        {
+          productId: product?.id,
+          productName: product?.name || 'LED Luminaire',
+          modelNumber: product?.modelNumber || '101',
+          quantity: orderQuantity,
+          notes: orderNotes
+        }
+      ],
+      totalQuantity: orderQuantity,
+      notes: orderNotes
+    };
     try {
-      const res = await fetch('/api/orders', {
+      const res = await fetchOrderWrite('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          customerId: currentUser.id,
-          items: [
-            {
-              productId: product?.id,
-              productName: product?.name || 'LED Luminaire',
-              modelNumber: product?.modelNumber || '101',
-              quantity: orderQuantity,
-              notes: orderNotes
-            }
-          ],
-          totalQuantity: orderQuantity,
-          notes: orderNotes
-        })
+        body: JSON.stringify(orderPayload)
       });
 
       const data = await res.json();
