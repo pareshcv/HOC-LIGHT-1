@@ -38,6 +38,14 @@ export class CrmRecordConflictError extends Error {
   }
 }
 
+export class CrmRecordAccessError extends Error {
+  readonly statusCode = 403;
+  constructor() {
+    super('You do not have access to this CRM record.');
+    this.name = 'CrmRecordAccessError';
+  }
+}
+
 export class CrmIdempotencyError extends Error {
   constructor(readonly statusCode: number, message: string) {
     super(message);
@@ -79,6 +87,8 @@ export interface CrmWriteOptions {
   auditLogs?: any[];
   notifications?: any[];
   deletedBy?: string;
+  actor?: any;
+  scopeDatabase?: any;
 }
 
 export interface CrmWriteResult {
@@ -668,8 +678,14 @@ export function createCrmSqlRepository(dependencies: CrmSqlRepositoryDependencie
       );
       const currentRow = Array.isArray(rows) ? rows[0] : null;
       const current = currentRow ? recordFromRow(options.collection, currentRow) : null;
+      if (options.actor && current && !isRecordAllowed(options.collection, options.actor, options.scopeDatabase, current)) {
+        throw new CrmRecordAccessError();
+      }
       if (options.expectedVersion !== undefined && Number(options.expectedVersion) !== Number(current?.version || 0)) {
-        throw new CrmRecordConflictError(current);
+        const permittedCurrent = current && (!options.actor || isRecordAllowed(options.collection, options.actor, options.scopeDatabase, current))
+          ? current
+          : null;
+        throw new CrmRecordConflictError(permittedCurrent);
       }
       const record = {
         ...options.record,
@@ -713,8 +729,14 @@ export function createCrmSqlRepository(dependencies: CrmSqlRepositoryDependencie
       );
       const row = Array.isArray(rows) ? rows[0] : null;
       const current = row ? recordFromRow(options.collection, row) : null;
+      if (options.actor && current && !isRecordAllowed(options.collection, options.actor, options.scopeDatabase, current)) {
+        throw new CrmRecordAccessError();
+      }
       if (options.expectedVersion !== undefined && Number(options.expectedVersion) !== Number(current?.version || 0)) {
-        throw new CrmRecordConflictError(current);
+        const permittedCurrent = current && (!options.actor || isRecordAllowed(options.collection, options.actor, options.scopeDatabase, current))
+          ? current
+          : null;
+        throw new CrmRecordConflictError(permittedCurrent);
       }
       if (!current) throw new CrmRecordConflictError(null, 'The CRM record no longer exists.');
       await connection.execute('DELETE FROM ' + TABLES[options.collection] + ' WHERE id = ?', [id]);
