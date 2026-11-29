@@ -38,7 +38,7 @@ export const PhotoUploadInput: React.FC<PhotoUploadInputProps> = ({
     setCompressing(true);
     try {
       const [fullImage, thumbnail] = await Promise.all([
-        compressImageFile(file, { maxDimension: 1920, quality: 0.82 }),
+        compressImageFile(file, { preset: 'document', maxDimension: 2560, quality: 0.86 }),
         compressImageFile(file, { maxDimension: 320, quality: 0.72, targetMaxBytes: 80 * 1024 })
       ]);
       const response = await fetch('/api/upload', {
@@ -158,7 +158,7 @@ export const PhotoUploadInput: React.FC<PhotoUploadInputProps> = ({
                 {compressing ? (
                   <span className="animate-pulse flex items-center gap-1.5">
                     <Upload className="w-3.5 h-3.5 animate-bounce text-amber-600" />
-                    Processing Photo...
+                    Optimizing photo…
                   </span>
                 ) : (
                   <>
