@@ -87,6 +87,7 @@ app.use(express.json({ limit: '150mb' }));
 app.use(express.urlencoded({ extended: true, limit: '150mb' }));
 let mysqlStartupReady = false;
 let persistenceStartup: Promise<void> | null = null;
+let ordersSqlCutoverCache: any[] | null = null;
 interface PersistenceRequestContext {
   writePromises: Promise<boolean>[];
   domains: string[];
@@ -1368,7 +1369,11 @@ function getDatabase(): DatabaseSchema {
           parsed.settings.whatsappTemplate = 'Hello!  Lacto Enterprise,\n\nI am interested in your Products \n\nPlease share your Products catelogue.\n\nThank you.';
         }
       }
-      return ensureCrmDataInitialized(parsed) as any;
+      const hydrated = ensureCrmDataInitialized(parsed) as any;
+      if (isOrdersSqlCutoverEnabled() && Array.isArray(ordersSqlCutoverCache)) {
+        hydrated.orders = JSON.parse(JSON.stringify(ordersSqlCutoverCache));
+      }
+      return hydrated;
     } else {
       console.log(`[CMS Storage] Deployment initialization: Starting with default data snapshot (MySQL will hydrate if configured).`);
     }
@@ -1425,6 +1430,7 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
       const changedDomains = ['orders'];
       pendingWrite.then(success => {
         if (!success) return;
+        ordersSqlCutoverCache = JSON.parse(JSON.stringify((db as any).orders || []));
         dbRevision++;
         dbLastModified = new Date().toISOString();
         broadcastDatabaseRevision(dbRevision, dbLastModified, changedDomains);
@@ -1553,6 +1559,9 @@ async function initHostingerMySQLSync(): Promise<boolean> {
 
     if (state.hasRemoteSnapshot || state.hasRelationalData) {
       const consolidatedDb = state.db;
+      if (isOrdersSqlCutoverEnabled() && Array.isArray(consolidatedDb.orders)) {
+        ordersSqlCutoverCache = JSON.parse(JSON.stringify(consolidatedDb.orders));
+      }
       createLocalSnapshot('pre_mysql_hydrate');
       const tempFile = path.join(DB_DIR, `.hoc_db_hydrate_${Date.now()}.tmp`);
       fs.writeFileSync(tempFile, JSON.stringify(consolidatedDb, null, 2), 'utf-8');
