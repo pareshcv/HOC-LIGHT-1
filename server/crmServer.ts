@@ -7225,7 +7225,11 @@ identifier, password } = req.body;
     }
     const allRequested = String(req.query.window || '').toLowerCase() === 'all';
     const defaultOrders = allRequested ? filtered : selectDefaultOrderListPage(filtered);
-    return res.json(defaultOrders.map((order: any) => projectOrderListSummary(presentStaffOrder(db, authUser, order, authRole))));
+    return res.json(defaultOrders.map((order: any) => projectOrderListSummary(
+      presentStaffOrder(db, authUser, order, authRole),
+      hasOrderHistoryTimelinePermission(db, authUser) ||
+        ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
+    )));
   });
 
   router.get('/orders/master-tracking', requireRoles('ACCOUNTING'), async (req: Request, res: Response) => {
