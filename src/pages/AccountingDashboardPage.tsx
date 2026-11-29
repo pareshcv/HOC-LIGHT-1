@@ -67,7 +67,7 @@ import { useHorizontalScrollRetention } from '../hooks/useHorizontalScrollRetent
 import { PipelineDistributionCards, DistributionCardItem } from '../components/dashboard/PipelineDistributionCards';
 import { OrderItemMatrixTable } from '../components/dashboard/OrderItemMatrixTable';
 import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
-import { compressImageFile } from '../utils/imageCompression';
+import { compressImageFile, compressImageForUpload } from '../utils/imageCompression';
 import { ProformaInvoiceMatrixView } from '../components/dashboard/ProformaInvoiceMatrixView';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
@@ -682,7 +682,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
     try {
       if (file.type.startsWith('image/')) {
-        const compressed = await compressImageFile(file, { maxDimension: 1080, quality: 0.82 });
+        const compressed = await compressImageFile(file, { preset: 'document', maxDimension: 2560, quality: 0.86 });
         const thumbnail = await compressImageFile(file, { maxDimension: 320, quality: 0.72, targetMaxBytes: 80 * 1024 });
         const res = await fetch('/api/upload', {
           method: 'POST',
@@ -3866,17 +3866,26 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                           const file = e.target.files?.[0];
                           if (!file) return;
                           setEditInvoiceFileName(file.name);
-                          const reader = new FileReader();
-                          reader.onload = async () => {
+                          try {
+                            const dataUrl = file.type.startsWith('image/')
+                              ? (await compressImageForUpload(file, { preset: 'document' })).dataUrl
+                              : await new Promise<string>((resolve, reject) => {
+                                  const reader = new FileReader();
+                                  reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read the invoice file.'));
+                                  reader.onerror = () => reject(new Error('Could not read the invoice file.'));
+                                  reader.readAsDataURL(file);
+                                });
                             const res = await fetch('/api/upload', {
                               method: 'POST',
                               headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify({ dataUrl: reader.result, name: `inv_${Date.now()}_${file.name}` })
+                              body: JSON.stringify({ dataUrl, name: `inv_${Date.now()}_${file.name}` })
                             });
                             const d = await res.json();
                             if (d.url) setEditInvoicePdfUrl(d.url);
-                          };
-                          reader.readAsDataURL(file);
+                          } catch (error: any) {
+                            setEditInvoiceFileName('');
+                            alert(error?.message || 'Could not upload invoice document.');
+                          }
                         }}
                       />
                     </label>
