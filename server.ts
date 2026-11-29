@@ -196,7 +196,8 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 
     // In resilient local storage mode without an active remote MySQL connection,
     // local disk persistence is already completed synchronously.
-    if (!getMySQLStatusInfo().connected) {
+    if (!getMySQLStatusInfo().connected &&
+        !(isOrdersSqlCutoverEnabled() && context.domains.includes('orders'))) {
       return originalJson(body);
     }
 
