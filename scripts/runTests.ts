@@ -2068,9 +2068,9 @@ tests.push({
       cursor,
       limit: 25
     });
-    assert.match(query.sql, /user_id IN \\(\\?\\)/);
-    assert.match(query.sql, /created_at < \\? OR created_at IS NULL OR \\(created_at = \\? AND id < \\?\\)/);
-    assert.match(query.sql, /ORDER BY created_at DESC, id DESC LIMIT \\?/);
+    assert.match(query.sql, /user_id IN \(\?\)/);
+    assert.match(query.sql, /created_at < \? OR created_at IS NULL OR \(created_at = \? AND id < \?\)/);
+    assert.match(query.sql, /ORDER BY created_at DESC, id DESC LIMIT \?/);
     assert.deepEqual(query.params.slice(-4), ['2026-10-12T08:15:00.000Z', '2026-10-12T08:15:00.000Z', 'visit-100', 26]);
   }
 });
