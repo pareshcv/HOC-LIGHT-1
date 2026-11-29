@@ -526,7 +526,8 @@ export const developmentTests = [
         delete preservedJournal.orderRevisionReviewAt;
         delete preservedJournal.orderRevisionReviewBy;
         delete preservedJournal.orderRevisionReviewReason;
-        preservedJournal.status = priorJournal.status;
+        if (priorJournal.status === undefined) delete preservedJournal.status;
+        else preservedJournal.status = priorJournal.status;
         assert.deepEqual(preservedJournal, priorJournal, 'order edits may reopen review without rewriting voucher history');
       }
       const reopenedJournal = db.stockJvRecords.find((row: any) => row.orderId === 'dev-order-a' || row.masterOrderId === 'dev-order-a');
