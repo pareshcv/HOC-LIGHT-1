@@ -1262,6 +1262,7 @@ function getLegacySessionFilePath(): string | null {
 }
 
 export let globalGetDatabase: (() => any) | null = null;
+let globalGetDatabaseReadOnly: (() => any) | null = null;
 let globalSaveDatabase: ((db: any) => void | Promise<unknown>) | null = null;
 
 // Compatibility export for callers; MySQL is written explicitly and awaited.
@@ -1384,7 +1385,9 @@ export async function authenticateToken(req: Request, res: Response, next: () =>
   const isLogoutRoute = req.method === 'POST' && req.path.endsWith('/logout');
   const isEnquiryConversionRoute = req.method === 'POST' && /^\/crm\/enquiries\/[^/]+\/convert-to-order\/?$/.test(String(req.path || ''));
   const requiresLockCheck = credentialLoginRoute || isCustomerVerificationRoute || req.path === '/auth/validate-session' || Boolean(token);
-  const getDb = globalGetDatabase;
+  const getDb = isEnquiryConversionRoute
+    ? (globalGetDatabaseReadOnly || globalGetDatabase)
+    : globalGetDatabase;
   const currentDb = requiresLockCheck && getDb ? getDb() : null;
   if (currentDb && !isEnquiryConversionRoute && migrateLegacyPcbJobWorkMembers(currentDb) && globalSaveDatabase) await globalSaveDatabase(currentDb);
   if (currentDb && !isEnquiryConversionRoute && clearExpiredGlobalAccessLock(currentDb) && globalSaveDatabase) {
@@ -1423,7 +1426,9 @@ export async function authenticateToken(req: Request, res: Response, next: () =>
   }
 
   if (userPayload) {
-    const getDb = globalGetDatabase;
+    const getDb = isEnquiryConversionRoute
+      ? (globalGetDatabaseReadOnly || globalGetDatabase)
+      : globalGetDatabase;
     const db = getDb ? (isEnquiryConversionRoute ? getDb() : ensureCrmDataInitialized(getDb())) : null;
     
     if (db) {
@@ -1503,10 +1508,17 @@ export function requireRoles(...roles: string[]) {
 export function createCrmRouter(
   getDatabase: () => ExtendedDatabase,
   saveDatabase: (db: ExtendedDatabase) => Promise<boolean> | void,
-  onSqlCommit?: (db: ExtendedDatabase, domains: string[]) => void
+  onSqlCommit?: (
+    db: ExtendedDatabase,
+    domains: string[],
+    changes?: { order: any; enquiry: any; auditLogs: any[]; notifications: any[] }
+  ) => void,
+  getDatabaseReadOnly?: () => ExtendedDatabase
 ): Router {
   globalGetDatabase = getDatabase;
+  globalGetDatabaseReadOnly = getDatabaseReadOnly || getDatabase;
   globalSaveDatabase = saveDatabase;
+  const readOnlyDatabase = getDatabaseReadOnly || getDatabase;
   // Do not initialize and save application defaults while the server is being
   // constructed. Hostinger's MySQL snapshot must be loaded before any boot-time
   // write is allowed, otherwise defaults can replace the persisted snapshot.
@@ -1603,7 +1615,9 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     return res.status(403).json({ error: 'PCB job-work party accounts can access only their own PCB job-work portal.' });
   });
   router.use((req: Request, _res: Response, next: () => void) => {
-    const identity = resolveOrderAuditIdentity(getDatabase(), (req as any).user);
+    const isConversionRequest = req.method === 'POST' && /^\/crm\/enquiries\/[^/]+\/convert-to-order\/?$/.test(String(req.path || ''));
+    const identityDb = isConversionRequest ? readOnlyDatabase() : getDatabase();
+    const identity = resolveOrderAuditIdentity(identityDb, (req as any).user);
     if (!identity) return next();
     (req as any).user = { ...(req as any).user, name: identity.actorName };
     return orderAuditContext.run(identity, next);
@@ -4889,7 +4903,7 @@ identifier, password } = req.body;
     }
 
     // These reads are used only for preflight authorization; gate evaluation happens before initialization or mutation.
-    const preflightDb = getDatabase();
+    const preflightDb = readOnlyDatabase();
     const preflightEnquiry = (preflightDb.enquiries || []).find((entry: any) => String(entry?.id || '') === String(id));
     if (preflightEnquiry && actorRole !== 'MAIN_ADMIN' &&
         !canAccessSalesRecord(preflightDb, { ...actor, role: actorRole }, preflightEnquiry, ['salesRepId', 'assignedSalesRepId'])) {
@@ -5307,30 +5321,26 @@ identifier, password } = req.body;
         await completeOrderWriteIdempotency(requestKey, 'crm_conversion', requestHash, 200, result.body, { connection });
         return { response: result.body, replay: false, changed: true, relationalSnapshot, result };
       });
-
-      if (transactionResult.changed) {
-        const liveDb = getDatabase();
-        liveDb.orders = Array.isArray(liveDb.orders) ? liveDb.orders : [];
-        liveDb.enquiries = Array.isArray(liveDb.enquiries) ? liveDb.enquiries : [];
-        liveDb.auditLogs = Array.isArray(liveDb.auditLogs) ? liveDb.auditLogs : [];
-        liveDb.notifications = Array.isArray(liveDb.notifications) ? liveDb.notifications : [];
-        liveDb.orders = [transactionResult.result.order, ...liveDb.orders.filter((order: any) => String(order?.id || '') !== String(transactionResult.result.order.id))];
-        liveDb.enquiries = [transactionResult.result.enquiry, ...liveDb.enquiries.filter((entry: any) => String(entry?.id || '') !== String(transactionResult.result.enquiry.id))];
-        const auditIds = new Set(liveDb.auditLogs.map((entry: any) => String(entry?.id || '')));
-        const notificationIds = new Set(liveDb.notifications.map((entry: any) => String(entry?.id || '')));
-        liveDb.auditLogs = [...transactionResult.result.auditLogs.filter((entry: any) => !auditIds.has(String(entry?.id || ''))), ...liveDb.auditLogs];
-        liveDb.notifications = [...transactionResult.result.notifications.filter((entry: any) => !notificationIds.has(String(entry?.id || ''))), ...liveDb.notifications];
-        markRelationalSnapshotCommitted(transactionResult.relationalSnapshot);
-        try { onSqlCommit?.(liveDb, ['orders', 'enquiries', 'notifications']); } catch (error) {
-          console.error('[CRM SQL Cutover] Post-commit revision notification failed:', error);
-        }
-      }
-      return res.status(200).json(transactionResult.response);
     } catch (error: any) {
       const status = Number(error?.httpStatus) || 503;
       const response = error?.httpBody || { error: 'Atomic inquiry conversion failed; no conversion changes were committed.' };
       return res.status(status).json(response);
     }
+
+    if (transactionResult.changed) {
+      try {
+        markRelationalSnapshotCommitted(transactionResult.relationalSnapshot);
+        onSqlCommit?.(preflightDb, ['orders', 'enquiries', 'notifications'], {
+          order: transactionResult.result.order,
+          enquiry: transactionResult.result.enquiry,
+          auditLogs: transactionResult.result.auditLogs,
+          notifications: transactionResult.result.notifications
+        });
+      } catch (error) {
+        console.error('[CRM SQL Cutover] Post-commit cache or revision update failed:', error);
+      }
+    }
+    return res.status(200).json(transactionResult.response);
   });
 
   // Direct Factory Order (Create Order Directly Without Prior Inquiry by Authorized Sales Rep or Admin)
