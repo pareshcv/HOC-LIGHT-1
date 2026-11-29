@@ -106,8 +106,8 @@ export const RichWhatsAppPasteBox: React.FC<RichWhatsAppPasteBoxProps> = ({
   // Upload succeeds only when the server returns a file that can be previewed.
   const uploadDataUrl = async (dataUrl: string, name: string): Promise<{ url: string; fileName: string }> => {
     const prepared = await compressImageDataUrlForUpload(dataUrl, { preset: 'document', maxDimension: 2560 });
-    const extension = prepared.file.name.match(/\\.[^.]+$/)?.[0] || '';
-    const fileName = extension ? name.replace(/\\.[^.]+$/, '') + extension : name;
+    const extension = prepared.file.name.match(/\.[^.]+$/)?.[0] || '';
+    const fileName = extension ? name.replace(/\.[^.]+$/, '') + extension : name;
     const res = await fetch('/api/upload', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
