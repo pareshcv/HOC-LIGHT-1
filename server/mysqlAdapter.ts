@@ -186,6 +186,44 @@ export function isMySQLConfigured(): boolean {
   );
 }
 
+/**
+ * Opens a dedicated DDL-free connection for strictly read-only maintenance commands.
+ * The next transaction is marked READ ONLY by MySQL before user queries run.
+ */
+export async function withReadOnlyMySQLConnection<T>(
+  operation: (connection: Awaited<ReturnType<typeof mysql.createConnection>>) => Promise<T>
+): Promise<T> {
+  const config = getMySQLConfig();
+  if (!isMySQLConfigured()) {
+    throw new Error('MySQL configuration is incomplete; read-only SQL access is unavailable.');
+  }
+
+  const connection = await mysql.createConnection({
+    host: config.host,
+    user: config.user,
+    password: config.password,
+    database: config.database,
+    port: config.port,
+    connectTimeout: 5000,
+    enableKeepAlive: true,
+    keepAliveInitialDelay: 10000,
+    multipleStatements: false
+  });
+
+  try {
+    await connection.query('SET TRANSACTION READ ONLY');
+    await connection.beginTransaction();
+    const result = await operation(connection);
+    await connection.commit();
+    return result;
+  } catch (error) {
+    try { await connection.rollback(); } catch {}
+    throw error;
+  } finally {
+    await connection.end();
+  }
+}
+
 // Live Connection Test for Admin Panel
 export async function testMySQLConnection(customConfig?: Partial<PersistentMySQLConfig>): Promise<{
   success: boolean;
