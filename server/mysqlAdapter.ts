@@ -1385,6 +1385,25 @@ async function syncRelationalTables(
       ]);
       const changedOrders = getChangedRelationalRecords(db, 'orders', previousSignatures)
         .filter((order: any) => !orderTombstoneIds.has(String(order?.id || '').trim()));
+      const orderRelatedIds = new Set<string>();
+      const linkedEnquiryIds = new Set<string>();
+      for (const order of changedOrders) {
+        for (const value of [order?.id, order?.masterOrderId, order?.orderId]) {
+          const id = String(value || '').trim();
+          if (id) orderRelatedIds.add(id);
+        }
+        for (const value of [order?.sourceInquiryId, order?.sourceEnquiryId, order?.inquiryId, order?.enquiryId]) {
+          const id = String(value || '').trim();
+          if (id) linkedEnquiryIds.add(id);
+        }
+        for (const event of Array.isArray(order?.orderAuditTrail) ? order.orderAuditTrail : []) {
+          const id = String(event?.metadata?.inquiryId || event?.metadata?.enquiryId || '').trim();
+          if (id) linkedEnquiryIds.add(id);
+        }
+      }
+      const isOrderLinkedRecord = (record: any) =>
+        orderRelatedIds.has(String(record?.masterOrderId || '').trim()) ||
+        orderRelatedIds.has(String(record?.orderId || '').trim());
       for (const order of changedOrders) {
         if (!order?.id) continue;
         const terminalStatus = getOrderTerminalStatus(order);
@@ -1505,6 +1524,93 @@ async function syncRelationalTables(
           await executeBulkUpsert(orderConnection, 'audit_logs',
             ['id', 'user_id', 'customer_id', 'created_at', 'data_json'],
             auditRows, ['user_id', 'customer_id', 'created_at', 'data_json']);
+
+          for (const [collection, table] of [['stockGeneral', 'stock_general'], ['materialRequests', 'material_requests']] as const) {
+            const records = (Array.isArray(db[collection]) ? getChangedRelationalRecords(db, collection, previousSignatures) : [])
+              .filter((record: any) => record?.id && isOrderLinkedRecord(record));
+            const rows = records.map((record: any) => [
+              String(record.id),
+              String(record.userId || record.createdById || record.requesterId || record.postedById || ''),
+              String(record.customerId || record.partyId || record.masterOrderId || record.orderId || ''),
+              toSqlDateOrNull(record.timestamp || record.createdAt || record.date || record.postedAt || record.updatedAt || record.issuedAt),
+              JSON.stringify(record)
+            ]);
+            await executeBulkUpsert(orderConnection, table,
+              ['id', 'user_id', 'customer_id', 'created_at', 'data_json'],
+              rows, ['user_id', 'customer_id', 'created_at', 'data_json']);
+          }
+
+          const orderNotifications = (Array.isArray(db.notifications) ? getChangedRelationalRecords(db, 'notifications', previousSignatures) : [])
+            .filter((record: any) => record?.id && isOrderLinkedRecord(record) && !isExpiredRetentionRecord(record));
+          const notificationRows = orderNotifications.map((record: any) => [
+            String(record.id), String(record.recipientId || ''),
+            String(record.recipientRole || 'ALL').toUpperCase(),
+            toSqlDateOrNull(record.createdAt), JSON.stringify(record)
+          ]);
+          if (notificationRows.length) {
+            for (let offset = 0; offset < notificationRows.length; offset += 200) {
+              const batchRows = notificationRows.slice(offset, offset + 200);
+              const ids = batchRows.map((row: any[]) => String(row[0]));
+              const [storedRows]: any = await orderConnection.execute(
+                `SELECT id, data_json FROM notifications WHERE id IN (${ids.map(() => '?').join(', ')}) FOR UPDATE`,
+                ids
+              );
+              const storedById = new Map<string, any>();
+              for (const stored of Array.isArray(storedRows) ? storedRows : []) {
+                try { storedById.set(String(stored.id), JSON.parse(String(stored.data_json || 'null'))); } catch {}
+              }
+              for (const row of batchRows) {
+                let incoming: any;
+                try { incoming = JSON.parse(String(row[4] || 'null')); } catch { continue; }
+                const persisted = storedById.get(String(row[0]));
+                if (!incoming || !persisted) continue;
+                for (const key of ['readBy', 'acknowledgedBy']) {
+                  const values = [...(Array.isArray(incoming[key]) ? incoming[key] : []), ...(Array.isArray(persisted[key]) ? persisted[key] : [])];
+                  if (values.length) incoming[key] = Array.from(new Set(values.map((value: any) => String(value))));
+                }
+                if (persisted.read === true) incoming.read = true;
+                row[4] = JSON.stringify(incoming);
+              }
+              await executeBulkUpsert(orderConnection, 'notifications',
+                ['id', 'recipient_id', 'recipient_role', 'created_at', 'data_json'],
+                batchRows, ['recipient_id', 'recipient_role', 'created_at', 'data_json']);
+            }
+          }
+
+          const linkedEnquiries = (Array.isArray(db.enquiries) ? getChangedRelationalRecords(db, 'enquiries', previousSignatures) : [])
+            .filter((entry: any) => entry?.id && (
+              linkedEnquiryIds.has(String(entry.id)) ||
+              orderRelatedIds.has(String(entry.wonOrderId || '').trim())
+            ));
+          if (linkedEnquiries.length) {
+            const enquiryRows = linkedEnquiries.map((entry: any) => {
+              const { inquiryItems: _inquiryItems, convertedOrderItems: _convertedOrderItems, ...enquiryHeader } = entry;
+              return [
+                String(entry.id), entry.customerName || entry.name || '', entry.mobile || '', entry.email || '',
+                entry.shopName || '', entry.status || 'new', JSON.stringify(enquiryHeader)
+              ];
+            });
+            const entryRows: any[][] = [];
+            for (const enquiry of linkedEnquiries) {
+              for (const [entryType, entries] of [
+                ['INQUIRY', enquiry.inquiryItems],
+                ['CONVERTED_ORDER', enquiry.convertedOrderItems]
+              ] as const) {
+                if (!Array.isArray(entries)) continue;
+                entries.forEach((entry: any, entryPosition: number) => {
+                  entryRows.push([String(enquiry.id), entryType, entryPosition, JSON.stringify(entry)]);
+                });
+              }
+            }
+            await executeBulkUpsert(orderConnection, 'enquiries',
+              ['id', 'customer_name', 'mobile', 'email', 'shop_name', 'status', 'data_json'],
+              enquiryRows, ['customer_name', 'mobile', 'email', 'shop_name', 'status', 'data_json']);
+            for (const enquiry of linkedEnquiries) {
+              await orderConnection.execute('DELETE FROM enquiry_entries WHERE enquiry_id = ?', [String(enquiry.id)]);
+            }
+            await executeBulkUpsert(orderConnection, 'enquiry_entries',
+              ['enquiry_id', 'entry_type', 'entry_position', 'data_json'], entryRows, ['data_json']);
+          }
 
           const tombstoneIds = Array.from(orderTombstoneIds);
           for (let offset = 0; offset < tombstoneIds.length; offset += 250) {
@@ -3059,6 +3165,9 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false, ordersSn
       const ordersCutover = isOrdersSqlCutoverEnabled() && Array.isArray(ordersSnapshot);
       if ((key !== 'hoc_app_db' && key !== 'database') || !ordersCutover || !payloadToStore || typeof payloadToStore !== 'object') {
         throw new Error('Orders relational-only persistence is not enabled or has no order snapshot.');
+      }
+      if (!lastRelationalSnapshotSignatures) {
+        throw new Error('Orders relational cutover requires initialized row signatures; refusing a broad first-sync/backfill.');
       }
       const synced = await runRelationalSync(payloadToStore, currentPool, false, 'orders', true);
       if (!synced) throw new Error('Atomic Orders relational transaction failed; no snapshot was written.');
