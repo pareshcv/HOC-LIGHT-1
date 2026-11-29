@@ -96,7 +96,7 @@ interface PersistenceRequestContext {
 }
 const ORDERS_SQL_OVERLAY_KEYS = [
   'orders', 'auditLogs', 'deletedOrderIds', 'notifications',
-  'stockGeneral', 'materialRequests', 'enquiries'
+  'stockGeneral', 'materialRequests', 'enquiries', 'settings'
 ] as const;
 
 function refreshOrdersSqlCutoverCache(db: any): void {
