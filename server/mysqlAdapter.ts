@@ -2332,6 +2332,66 @@ function runRelationalSync(snapshot: any, pool: mysql.Pool, forceFull = false, o
   relationalSyncChain = pending.then(() => undefined, () => undefined);
   return pending;
 }
+export async function persistOrdersWithinTransaction(
+  snapshot: any,
+  connection: mysql.PoolConnection
+): Promise<void> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool) throw new Error('MySQL is unavailable for Orders persistence.');
+  const persisted = await syncRelationalTables(
+    snapshot,
+    currentPool,
+    lastRelationalSnapshotSignatures,
+    'orders',
+    true,
+    { connection }
+  );
+  if (!persisted) throw new Error('Orders SQL write failed inside the caller-owned transaction.');
+}
+
+/** Records successfully committed conversion rows in the in-memory sync signatures. */
+export function markRelationalSnapshotCommitted(snapshot: any): void {
+  const nextSignatures = buildRelationalSnapshotSignatures(snapshot);
+  if (!lastRelationalSnapshotSignatures) lastRelationalSnapshotSignatures = new Map();
+  for (const collection of ['orders', 'enquiries', 'auditLogs', 'notifications']) {
+    const next = nextSignatures.get(collection);
+    if (!next?.size) continue;
+    const merged = new Map(lastRelationalSnapshotSignatures.get(collection) || []);
+    for (const [id, fingerprint] of next) merged.set(id, fingerprint);
+    lastRelationalSnapshotSignatures.set(collection, merged);
+  }
+}
+
+export async function persistOrdersWithinTransaction(
+  snapshot: any,
+  connection: mysql.PoolConnection
+): Promise<void> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool) throw new Error('MySQL is unavailable for Orders persistence.');
+  const persisted = await syncRelationalTables(
+    snapshot,
+    currentPool,
+    lastRelationalSnapshotSignatures,
+    'orders',
+    true,
+    { connection }
+  );
+  if (!persisted) throw new Error('Orders SQL write failed inside the caller-owned transaction.');
+}
+
+/** Records successfully committed conversion rows in the in-memory sync signatures. */
+export function markRelationalSnapshotCommitted(snapshot: any): void {
+  const nextSignatures = buildRelationalSnapshotSignatures(snapshot);
+  if (!lastRelationalSnapshotSignatures) lastRelationalSnapshotSignatures = new Map();
+  for (const collection of ['orders', 'enquiries', 'auditLogs', 'notifications']) {
+    const next = nextSignatures.get(collection);
+    if (!next?.size) continue;
+    const merged = new Map(lastRelationalSnapshotSignatures.get(collection) || []);
+    for (const [id, fingerprint] of next) merged.set(id, fingerprint);
+    lastRelationalSnapshotSignatures.set(collection, merged);
+  }
+}
+
 const SNAPSHOT_DOMAIN_BACKFILL_KEY = 'snapshot_domain_backfill_v1';
 let snapshotDomainBackfillReady = false;
 let snapshotDomainBackfillRunning = false;
