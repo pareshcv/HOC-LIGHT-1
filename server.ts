@@ -87,12 +87,25 @@ app.use(express.json({ limit: '150mb' }));
 app.use(express.urlencoded({ extended: true, limit: '150mb' }));
 let mysqlStartupReady = false;
 let persistenceStartup: Promise<void> | null = null;
-let ordersSqlCutoverCache: any[] | null = null;
+let ordersSqlCutoverCache: Record<string, any> | null = null;
 interface PersistenceRequestContext {
   writePromises: Promise<boolean>[];
   domains: string[];
   rollbackSnapshot?: Record<string, unknown>;
   databaseRef?: Record<string, any>;
+}
+const ORDERS_SQL_OVERLAY_KEYS = [
+  'orders', 'auditLogs', 'deletedOrderIds', 'notifications',
+  'stockGeneral', 'materialRequests', 'enquiries'
+] as const;
+
+function refreshOrdersSqlCutoverCache(db: any): void {
+  if (!isOrdersSqlCutoverEnabled() || !db || typeof db !== 'object') return;
+  const next: Record<string, any> = { ...(ordersSqlCutoverCache || {}) };
+  for (const key of ORDERS_SQL_OVERLAY_KEYS) {
+    next[key] = db[key] === undefined ? undefined : JSON.parse(JSON.stringify(db[key]));
+  }
+  ordersSqlCutoverCache = next;
 }
 
 function classifyRevisionDomains(req: Request): string[] {
@@ -1370,8 +1383,10 @@ function getDatabase(): DatabaseSchema {
         }
       }
       const hydrated = ensureCrmDataInitialized(parsed) as any;
-      if (isOrdersSqlCutoverEnabled() && Array.isArray(ordersSqlCutoverCache)) {
-        hydrated.orders = JSON.parse(JSON.stringify(ordersSqlCutoverCache));
+      if (isOrdersSqlCutoverEnabled() && ordersSqlCutoverCache) {
+        for (const key of ORDERS_SQL_OVERLAY_KEYS) {
+          if (ordersSqlCutoverCache[key] !== undefined) hydrated[key] = JSON.parse(JSON.stringify(ordersSqlCutoverCache[key]));
+        }
       }
       return hydrated;
     } else {
@@ -1430,7 +1445,7 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
       const changedDomains = ['orders'];
       pendingWrite.then(success => {
         if (!success) return;
-        ordersSqlCutoverCache = JSON.parse(JSON.stringify((db as any).orders || []));
+        refreshOrdersSqlCutoverCache(db);
         dbRevision++;
         dbLastModified = new Date().toISOString();
         broadcastDatabaseRevision(dbRevision, dbLastModified, changedDomains);
@@ -1486,7 +1501,11 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
     }
 
     const changedDomains = persistenceRequestContext.getStore()?.domains || ['global'];
-    pendingWrite.then(success => { if (success) broadcastDatabaseRevision(savedRevision, savedAt, changedDomains); }).catch(() => {});
+    pendingWrite.then(success => {
+      if (!success) return;
+      refreshOrdersSqlCutoverCache(db);
+      broadcastDatabaseRevision(savedRevision, savedAt, changedDomains);
+    }).catch(() => {});
 
     // Critical access-control changes are sent to Firestore only after MySQL
     // confirms the primary write.
@@ -1559,9 +1578,7 @@ async function initHostingerMySQLSync(): Promise<boolean> {
 
     if (state.hasRemoteSnapshot || state.hasRelationalData) {
       const consolidatedDb = state.db;
-      if (isOrdersSqlCutoverEnabled() && Array.isArray(consolidatedDb.orders)) {
-        ordersSqlCutoverCache = JSON.parse(JSON.stringify(consolidatedDb.orders));
-      }
+      if (isOrdersSqlCutoverEnabled()) refreshOrdersSqlCutoverCache(consolidatedDb);
       createLocalSnapshot('pre_mysql_hydrate');
       const tempFile = path.join(DB_DIR, `.hoc_db_hydrate_${Date.now()}.tmp`);
       fs.writeFileSync(tempFile, JSON.stringify(consolidatedDb, null, 2), 'utf-8');
