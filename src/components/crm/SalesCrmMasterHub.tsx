@@ -430,7 +430,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       ctx.fillStyle = '#fff';
       ctx.font = `500 ${Math.max(5, Math.round(mapHeight * 0.035))}px sans-serif`;
       ctx.fillText(`OpenFreeMap © OpenMapTiles · © OpenStreetMap${nearbyLocation ? ' · © OSM contributors' : ''}`, mapX + 4, mapY + mapHeight - 4, mapWidth - 8);
-      setVisitForm(prev => ({ ...prev, gpsLocation: capturedGps, photoUrl: encodePhotoJpeg(canvas) }));
+      setVisitForm(prev => ({ ...prev, gpsLocation: capturedGps, photoUrl: await encodePhotoJpeg(canvas) }));
       closeVisitCamera();
       setPhotoProcessing(false);
       setCameraError('');
