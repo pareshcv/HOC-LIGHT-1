@@ -1330,7 +1330,8 @@ async function syncRelationalTables(
   db: any,
   currentPool: mysql.Pool,
   previousSignatures: RelationalSnapshotSignatures | null,
-  onlyCollection?: string
+  onlyCollection?: string,
+  includeOrderSideEffects = false
 ): Promise<boolean> {
   try {
     if ((!onlyCollection || onlyCollection === 'products') && Array.isArray(db.products)) {
@@ -1373,7 +1374,17 @@ async function syncRelationalTables(
     if ((!onlyCollection || onlyCollection === 'orders') && Array.isArray(db.orders)) {
       const orderRows: any[][] = [];
       const orderItemRows: any[][] = [];
-      const changedOrders = getChangedRelationalRecords(db, 'orders', previousSignatures);
+      const orderAuditRecords = includeOrderSideEffects && Array.isArray(db.auditLogs)
+        ? getChangedRelationalRecords(db, 'auditLogs', previousSignatures).filter((record: any) =>
+            /order/i.test([record?.action, record?.details, record?.description, record?.masterOrderId, record?.orderId].map(value => String(value || '')).join(' '))
+          )
+        : [];
+      const orderTombstoneIds = new Set<string>([
+        ...(includeOrderSideEffects && Array.isArray(db.deletedOrderIds) ? db.deletedOrderIds : []).map((id: any) => String(id || '').trim()).filter(Boolean),
+        ...collectDeletedOrderIdsFromAuditLogs(orderAuditRecords)
+      ]);
+      const changedOrders = getChangedRelationalRecords(db, 'orders', previousSignatures)
+        .filter((order: any) => !orderTombstoneIds.has(String(order?.id || '').trim()));
       for (const order of changedOrders) {
         if (!order?.id) continue;
         const terminalStatus = getOrderTerminalStatus(order);
@@ -1480,6 +1491,36 @@ async function syncRelationalTables(
             await orderConnection.execute(
               `DELETE FROM order_items WHERE order_id = ? AND id IN (${batch.map(() => '?').join(', ')})`,
               [orderId, ...batch]
+            );
+          }
+        }
+        if (includeOrderSideEffects) {
+          const auditRows = orderAuditRecords.filter((record: any) => record?.id).map((record: any) => [
+            String(record.id),
+            String(record.userId || record.user || record.userName || ''),
+            String(record.orderId || record.masterOrderId || ''),
+            toSqlDateOrNull(record.timestamp || record.createdAt || record.date),
+            JSON.stringify(record)
+          ]);
+          await executeBulkUpsert(orderConnection, 'audit_logs',
+            ['id', 'user_id', 'customer_id', 'created_at', 'data_json'],
+            auditRows, ['user_id', 'customer_id', 'created_at', 'data_json']);
+
+          const tombstoneIds = Array.from(orderTombstoneIds);
+          for (let offset = 0; offset < tombstoneIds.length; offset += 250) {
+            const batch = tombstoneIds.slice(offset, offset + 250);
+            await orderConnection.execute(
+              `INSERT INTO deleted_records (id, entity_type) VALUES ${batch.map(() => '(?, ?)').join(', ')}
+               ON DUPLICATE KEY UPDATE entity_type = VALUES(entity_type)`,
+              batch.flatMap(id => [id, 'order'])
+            );
+            await orderConnection.execute(
+              `DELETE FROM order_items WHERE order_id IN (${batch.map(() => '?').join(', ')})`,
+              batch
+            );
+            await orderConnection.execute(
+              `DELETE FROM orders WHERE id IN (${batch.map(() => '?').join(', ')})`,
+              batch
             );
           }
         }
@@ -2089,14 +2130,17 @@ let relationalSnapshotSyncRunning = false;
 let relationalSnapshotRetryCount = 0;
 let relationalSyncChain: Promise<unknown> = Promise.resolve();
 
-function runRelationalSync(snapshot: any, pool: mysql.Pool, forceFull = false, onlyCollection?: string): Promise<boolean> {
+function runRelationalSync(snapshot: any, pool: mysql.Pool, forceFull = false, onlyCollection?: string, includeOrderSideEffects = false): Promise<boolean> {
   const pending = relationalSyncChain.then(async () => {
-    const synced = await syncRelationalTables(snapshot, pool, forceFull ? null : lastRelationalSnapshotSignatures, onlyCollection);
+    const synced = await syncRelationalTables(snapshot, pool, forceFull ? null : lastRelationalSnapshotSignatures, onlyCollection, includeOrderSideEffects);
     if (synced) {
       const nextSignatures = buildRelationalSnapshotSignatures(snapshot, lastRelationalSnapshotSignatures);
       if (onlyCollection) {
         lastRelationalSnapshotSignatures ??= buildRelationalSnapshotSignatures({});
         lastRelationalSnapshotSignatures.set(onlyCollection, nextSignatures.get(onlyCollection) || new Map());
+        if (includeOrderSideEffects) {
+          lastRelationalSnapshotSignatures.set('auditLogs', nextSignatures.get('auditLogs') || new Map());
+        }
       } else {
         lastRelationalSnapshotSignatures = nextSignatures;
       }
@@ -3000,6 +3044,19 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false, ordersSn
   try {
     let payloadToStore = value;
 
+    // The Orders-only path exits before generic tombstone merges or any other
+    // domain synchronization. Orders, order_items, order-linked audit rows,
+    // and order tombstones commit together inside the Orders transaction.
+    if (relationalOnly) {
+      const ordersCutover = isOrdersSqlCutoverEnabled() && Array.isArray(ordersSnapshot);
+      if ((key !== 'hoc_app_db' && key !== 'database') || !ordersCutover || !payloadToStore || typeof payloadToStore !== 'object') {
+        throw new Error('Orders relational-only persistence is not enabled or has no order snapshot.');
+      }
+      const synced = await runRelationalSync(payloadToStore, currentPool, false, 'orders', true);
+      if (!synced) throw new Error('Atomic Orders relational transaction failed; no snapshot was written.');
+      return true;
+    }
+
     // Safety guard: prevent JSON/KV from overwriting or dropping newer relational records
     if ((key === 'hoc_app_db' || key === 'database') && value && typeof value === 'object' && Array.isArray(value.products) && hasRelationalCollectionChanged(value, 'products', lastRelationalSnapshotSignatures)) {
       try {
@@ -3141,14 +3198,6 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false, ordersSn
     const isSnapshotKey = key === 'hoc_app_db' || key === 'database';
     const snapshotCutover = isSnapshotDomainCutoverEnabled();
     const ordersCutover = isOrdersSqlCutoverEnabled() && Array.isArray(ordersSnapshot);
-    if (relationalOnly) {
-      if (!isSnapshotKey || !ordersCutover || !payloadToStore || typeof payloadToStore !== 'object') {
-        throw new Error('Orders relational-only persistence is not enabled or has no order snapshot.');
-      }
-      const synced = await runRelationalSync(payloadToStore, currentPool, false);
-      if (!synced) throw new Error('Relational transaction failed; no hoc_app_db snapshot was written.');
-      return true;
-    }
     let cutoverSnapshot = false;
     if (isSnapshotKey && ordersCutover && !snapshotCutover && Array.isArray(ordersSnapshot)) {
       const orderSyncSnapshot = { orders: ordersSnapshot };
