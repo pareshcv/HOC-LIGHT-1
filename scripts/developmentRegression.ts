@@ -521,7 +521,7 @@ export const developmentTests = [
       for (const priorJournal of journalBeforeEdit) {
         const updatedJournal = db.stockJvRecords.find((row: any) => row.id === priorJournal.id);
         assert(updatedJournal, 'order edits must preserve the posted stock journal row');
-        const preservedJournal = { ...updatedJournal };
+        const preservedJournal = JSON.parse(JSON.stringify(updatedJournal));
         delete preservedJournal.orderRevisionReviewRequired;
         delete preservedJournal.orderRevisionReviewAt;
         delete preservedJournal.orderRevisionReviewBy;
