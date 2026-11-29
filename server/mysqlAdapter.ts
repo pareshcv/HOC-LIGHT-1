@@ -1540,6 +1540,31 @@ async function syncRelationalTables(
               rows, ['user_id', 'customer_id', 'created_at', 'data_json']);
           }
 
+          for (const [collection, table] of [
+            ['orderRequests', 'order_requests'],
+            ['approvalRequests', 'approval_requests'],
+            ['stockJvRecords', 'stock_jv_records']
+          ] as const) {
+            const records = (Array.isArray(db[collection]) ? getChangedRelationalRecords(db, collection, previousSignatures) : [])
+              .filter((record: any) => record?.id && isOrderLinkedRecord(record));
+            const rows = records.map((record: any) => [
+              String(record.id),
+              String(record.userId || record.createdById || record.requesterId || record.postedById || ''),
+              String(record.customerId || record.partyId || record.masterOrderId || record.orderId || ''),
+              toSqlDateOrNull(record.timestamp || record.createdAt || record.date || record.postedAt || record.updatedAt || record.issuedAt),
+              JSON.stringify(record)
+            ]);
+            await executeBulkUpsert(orderConnection, table,
+              ['id', 'user_id', 'customer_id', 'created_at', 'data_json'],
+              rows, ['user_id', 'customer_id', 'created_at', 'data_json']);
+          }
+          if (db.settings && Object.prototype.hasOwnProperty.call(db.settings, 'dashboardAlerts')) {
+            await executeBulkUpsert(orderConnection, 'settings',
+              ['setting_key', 'setting_value'],
+              [['dashboardAlerts', JSON.stringify(db.settings.dashboardAlerts)]],
+              ['setting_value']);
+          }
+
           const orderNotifications = (Array.isArray(db.notifications) ? getChangedRelationalRecords(db, 'notifications', previousSignatures) : [])
             .filter((record: any) => record?.id && isOrderLinkedRecord(record) && !isExpiredRetentionRecord(record));
           const notificationRows = orderNotifications.map((record: any) => [
@@ -2267,7 +2292,7 @@ function runRelationalSync(snapshot: any, pool: mysql.Pool, forceFull = false, o
           const isLinked = (record: any) =>
             orderIds.has(String(record?.masterOrderId || '').trim()) ||
             orderIds.has(String(record?.orderId || '').trim());
-          for (const collection of ['stockGeneral', 'materialRequests', 'notifications'] as const) {
+          for (const collection of ['stockGeneral', 'materialRequests', 'notifications', 'orderRequests', 'approvalRequests', 'stockJvRecords'] as const) {
             const prior = lastRelationalSnapshotSignatures.get(collection) || new Map<string, string>();
             const next = new Map(prior);
             for (const record of getChangedRelationalRecords(snapshot, collection, previousSignatures).filter(isLinked)) {
