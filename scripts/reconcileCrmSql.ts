@@ -136,9 +136,14 @@ async function main(): Promise<void> {
       report: compareCrmParity(
         legacyCollections(snapshot),
         sql.collections,
-        Array.isArray(snapshot.deletedRecordIds) ? snapshot.deletedRecordIds.map(String) : [],
+        (Array.isArray(snapshot.deletedRecordIds) ? snapshot.deletedRecordIds.map(String) : [])
+          .filter((id: string) => sql.tombstones.includes(id)),
         sql.tombstones
-      )
+      ),
+      unclassifiedKvTombstoneCount: new Set(
+        (Array.isArray(snapshot.deletedRecordIds) ? snapshot.deletedRecordIds.map(String) : [])
+          .filter((id: string) => !sql.tombstones.includes(id))
+      ).size
     };
   });
 
@@ -154,9 +159,11 @@ async function main(): Promise<void> {
         sqlCount: item.sqlCount
       })),
       tombstoneCounts: {
-        kv: data.report.kvTombstoneCount,
-        sql: data.report.sqlTombstoneCount
-      }
+        kvClassified: data.report.kvTombstoneCount,
+        sqlCrm: data.report.sqlTombstoneCount,
+        kvUnclassified: data.unclassifiedKvTombstoneCount
+      },
+      tombstoneParity: data.unclassifiedKvTombstoneCount ? 'indeterminate' : 'comparable'
     }, null, 2));
     return;
   }
@@ -165,9 +172,12 @@ async function main(): Promise<void> {
     console.log(JSON.stringify({
       mode: 'reconcile',
       readOnly: true,
-      ...data.report
+      ...data.report,
+      unclassifiedKvTombstoneCount: data.unclassifiedKvTombstoneCount,
+      tombstoneParity: data.unclassifiedKvTombstoneCount ? 'indeterminate' : 'comparable',
+      matches: data.report.matches && data.unclassifiedKvTombstoneCount === 0
     }, null, 2));
-    if (!data.report.matches) process.exitCode = 2;
+    if (!data.report.matches || data.unclassifiedKvTombstoneCount) process.exitCode = 2;
     return;
   }
 
@@ -198,7 +208,7 @@ async function main(): Promise<void> {
   }, null, 2));
 }
 
-if (process.argv[1] && process.argv[1].replace(/\\/g, '/').endsWith('/scripts/reconcileCrmSql.ts')) {
+if (process.argv[1] && (process.argv[1].replace(/\\/g, '/').endsWith('/scripts/reconcileCrmSql.ts') || process.argv[1] === 'scripts/reconcileCrmSql.ts')) {
   main().catch(error => {
     console.error('CRM SQL reconciliation failed:', error?.message || error);
     process.exitCode = 1;
