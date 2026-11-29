@@ -59,8 +59,8 @@ export const ProductImageUploader: React.FC<ProductImageUploaderProps> = ({
       setProcessStatus(`Optimizing ${fileArray.length} photo${fileArray.length > 1 ? 's' : ''}...`);
       
       const compressedDataUrls = await compressMultipleImageFiles(fileArray, {
-        maxWidth: 1200,
-        maxHeight: 1200,
+        maxWidth: 2560,
+        maxHeight: 2560,
         quality: 0.75
       });
 

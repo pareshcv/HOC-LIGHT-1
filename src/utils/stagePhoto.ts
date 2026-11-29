@@ -1,6 +1,7 @@
+import { compressImageForUpload } from './imageCompression';
 import { isStagePhotoJpeg, STAGE_PHOTO_WIDTH as WIDTH, STAGE_PHOTO_HEIGHT as HEIGHT } from './stagePhotoDimensions';
 
-// Destination rectangle in fractions of the 3:4 frame, shared by preview and JPEG.
+// Destination rectangle in fractions of the 3:4 frame, shared by preview and output.
 export function stagePhotoRect(width: number, height: number, zoom: number, x: number, y: number) {
   const scale = Math.max(WIDTH / width, HEIGHT / height) * zoom;
   const w = width * scale / WIDTH;
@@ -21,38 +22,50 @@ export function frameStagePhoto(source: HTMLVideoElement | HTMLImageElement, zoo
   const rect = stagePhotoRect(width, height, zoom, x, y);
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.filter = 'contrast(1.03)';
   ctx.drawImage(source, rect.left * WIDTH, rect.top * HEIGHT, rect.w * WIDTH, rect.h * HEIGHT);
   return canvas;
 }
 
-export function encodePhotoJpeg(canvas: HTMLCanvasElement) {
-  if (canvas.width !== WIDTH || canvas.height !== HEIGHT) throw new Error('Expected a 1620 × 2160 photo.');
-  let quality = 0.92;
-  let dataUrl = canvas.toDataURL('image/jpeg', quality);
-  let attempts = 0;
-  while (dataUrl.length * 0.75 > 300 * 1024 && quality > 0.4 && attempts < 14) {
-    quality = Math.max(0.4, quality - 0.04);
-    dataUrl = canvas.toDataURL('image/jpeg', quality);
-    attempts++;
-  }
-  if (dataUrl.length * 0.75 > 400 * 1024) {
-    throw new Error('Photo could not be compressed below the 400 KB upload limit.');
-  }
-  return dataUrl;
+/** Encodes a fixed 3:4 stage frame under the shared 400 KB hard cap. */
+export async function encodePhotoJpeg(canvas: HTMLCanvasElement): Promise<string> {
+  if (canvas.width !== WIDTH || canvas.height !== HEIGHT) throw new Error('Expected a 1920 × 2560 photo.');
+  const result = await compressImageForUpload(canvas, { preset: 'photo-3:4' });
+  return result.dataUrl;
 }
 
-export function encodeStagePhoto(canvas: HTMLCanvasElement) {
-  const dataUrl = encodePhotoJpeg(canvas);
+export async function encodeStagePhoto(canvas: HTMLCanvasElement): Promise<{
+  dataUrl: string;
+  thumbnailDataUrl: string;
+  width: number;
+  height: number;
+  mimeType: string;
+  sizeBytes: number;
+}> {
+  if (canvas.width !== WIDTH || canvas.height !== HEIGHT) throw new Error('Expected a 1920 × 2560 photo.');
+  const result = await compressImageForUpload(canvas, { preset: 'photo-3:4' });
   const preview = document.createElement('canvas');
   preview.width = 240;
   preview.height = 320;
-  preview.getContext('2d')!.drawImage(canvas, 0, 0, 240, 320);
-  return { dataUrl, thumbnailDataUrl: preview.toDataURL('image/jpeg', 0.73) };
+  const context = preview.getContext('2d');
+  if (!context) throw new Error('Unable to prepare photo preview.');
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(canvas, 0, 0, preview.width, preview.height);
+  const thumbnailDataUrl = preview.toDataURL('image/jpeg', 0.73);
+  return {
+    dataUrl: result.dataUrl,
+    thumbnailDataUrl,
+    width: result.width,
+    height: result.height,
+    mimeType: result.mimeType,
+    sizeBytes: result.sizeBytes
+  };
 }
 
-/** Preserve original JPEG bytes when possible. Pad legacy frames to retain the full document. */
+/** Preserve original JPEG bytes when possible; pad legacy frames to retain full content. */
 export async function prepareStagePhotoDownload(blob: Blob): Promise<Blob> {
   if (isStagePhotoJpeg(new Uint8Array(await blob.arrayBuffer()))) return blob;
   const url = URL.createObjectURL(blob);
@@ -70,6 +83,7 @@ export async function prepareStagePhotoDownload(blob: Blob): Promise<Blob> {
     const height = image.naturalHeight * scale;
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(image, (WIDTH - width) / 2, (HEIGHT - height) / 2, width, height);
     const result = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.96));

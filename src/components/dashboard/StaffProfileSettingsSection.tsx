@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { UserAvatar } from '../common/UserAvatar';
 import { safeLocalStorage } from '../../utils/safeStorage';
+import { compressImageForUpload } from '../../utils/imageCompression';
 
 interface StaffProfileSettingsSectionProps {
   roleName?: string;
@@ -48,6 +49,7 @@ export const StaffProfileSettingsSection: React.FC<StaffProfileSettingsSectionPr
   const [profileError, setProfileError] = useState<string>('');
   const [passLoading, setPassLoading] = useState<boolean>(false);
   const [profileLoading, setProfileLoading] = useState<boolean>(false);
+  const [photoProcessing, setPhotoProcessing] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -69,8 +71,10 @@ export const StaffProfileSettingsSection: React.FC<StaffProfileSettingsSectionPr
   }, [memberUser, salesRepUser, currentUser]);
 
   // Handle Photo Upload
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.currentTarget;
+    const file = input.files?.[0];
+    input.value = '';
     if (!file) return;
 
     if (file.size > 5 * 1024 * 1024) {
@@ -78,13 +82,17 @@ export const StaffProfileSettingsSection: React.FC<StaffProfileSettingsSectionPr
       return;
     }
 
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const base64String = reader.result as string;
+    setPhotoProcessing(true);
+    setProfileError('');
+    try {
+      const base64String = (await compressImageForUpload(file, { preset: 'document' })).dataUrl;
       setPhotoUrl(base64String);
-      setProfileSuccess('Photo preview updated! Click "Save Profile Details" to save changes.');
-    };
-    reader.readAsDataURL(file);
+      setProfileSuccess('Photo optimized. Click "Save Profile Details" to save changes.');
+    } catch (error: any) {
+      setProfileError(error?.message || 'Could not optimize the photo.');
+    } finally {
+      setPhotoProcessing(false);
+    }
   };
 
   // Save Profile Details
@@ -236,7 +244,7 @@ export const StaffProfileSettingsSection: React.FC<StaffProfileSettingsSectionPr
             <input
               type="file"
               ref={fileInputRef}
-              onChange={handlePhotoUpload}
+              disabled={photoProcessing} onChange={handlePhotoUpload}
               accept="image/*"
               className="hidden"
             />
@@ -304,6 +312,7 @@ export const StaffProfileSettingsSection: React.FC<StaffProfileSettingsSectionPr
               </div>
             )}
 
+            {photoProcessing && <p className="text-xs text-slate-500">Optimizing photo…</p>}
             {profileError && (
               <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs flex items-start gap-2.5 animate-in fade-in">
                 <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />

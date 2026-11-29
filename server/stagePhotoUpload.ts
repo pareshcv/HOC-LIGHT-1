@@ -1,9 +1,13 @@
-import { isStagePhotoJpeg } from '../src/utils/stagePhotoDimensions';
+import { isStagePhotoJpeg, isStagePhotoWebp } from '../src/utils/stagePhotoDimensions';
 
-const JPEG_PREFIX = 'data:image/jpeg;base64,';
+const MAX_STAGE_PHOTO_BYTES = 400 * 1024;
 
 export function isValidStagePhotoUpload(value: unknown): value is string {
-  return typeof value === 'string' && value.startsWith(JPEG_PREFIX) &&
-    value.length <= JPEG_PREFIX.length + 20 * 1024 * 1024 &&
-    isStagePhotoJpeg(Buffer.from(value.slice(JPEG_PREFIX.length), 'base64'));
+  if (typeof value !== 'string') return false;
+  const match = /^data:(image\/(?:jpeg|webp));base64,([a-z0-9+/=]+)$/i.exec(value);
+  if (!match) return false;
+  const mimeType = match[1].toLowerCase();
+  const bytes = Buffer.from(match[2], 'base64');
+  if (!bytes.length || bytes.length > MAX_STAGE_PHOTO_BYTES) return false;
+  return mimeType === 'image/jpeg' ? isStagePhotoJpeg(bytes) : isStagePhotoWebp(bytes);
 }

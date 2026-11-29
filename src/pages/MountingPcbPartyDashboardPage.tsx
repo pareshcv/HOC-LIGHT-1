@@ -266,7 +266,7 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
               </div>
               <input ref={cameraVoucherInputRef} type="file" accept="image/*" capture="environment" disabled={uploadingVoucherPhoto} onChange={handleVoucherPhotoSelection} className="hidden" />
               <input ref={galleryVoucherInputRef} type="file" accept="image/*" disabled={uploadingVoucherPhoto} onChange={handleVoucherPhotoSelection} className="hidden" />
-              {uploadingVoucherPhoto && <span className="mt-1 block text-xs text-slate-500">Uploading voucher photo…</span>}
+              {uploadingVoucherPhoto && <span className="mt-1 block text-xs text-slate-500">Optimizing / uploading voucher photo…</span>}
               {returnVoucherPhotoUrl && returnVoucherPhotoName && !uploadingVoucherPhoto && <span className="mt-1 block text-xs text-emerald-700">Attached: {returnVoucherPhotoName}</span>}
               {!returnVoucherPhotoUrl && !uploadingVoucherPhoto && <span className="mt-1 block text-xs text-slate-500">Choose an image from your gallery or take a photo.</span>}
             </div>
@@ -282,7 +282,7 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
           </div>)}</div>
           <button type="button" data-theme-button="secondary" onClick={() => setReturnLines(current => [...current, { returnType: 'FINISHED_RETURN', itemId: '', quantity: '' }])} className="rounded-lg border px-3 py-2 text-sm font-bold">+ Add PCB / SMD line</button>
           <label className="block text-sm font-semibold">Delivery reference / notes (optional)<textarea maxLength={500} value={returnNotes} onChange={event => setReturnNotes(event.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2" rows={2} /></label>
-          <div className="flex justify-end gap-2"><button type="button" data-theme-button="cancel" onClick={() => setShowReturnForm(false)} className="rounded-lg border px-4 py-2 font-bold">Cancel</button><button data-theme-button="success" disabled={savingReturn || uploadingVoucherPhoto || !returnVoucherPhotoUrl} className="rounded-lg px-4 py-2 font-bold disabled:opacity-50 cursor-pointer">{savingReturn ? 'Submitting…' : uploadingVoucherPhoto ? 'Uploading photo…' : editingReturnId ? 'Resubmit voucher' : 'Submit for verification'}</button></div>
+          <div className="flex justify-end gap-2"><button type="button" data-theme-button="cancel" onClick={() => setShowReturnForm(false)} className="rounded-lg border px-4 py-2 font-bold">Cancel</button><button data-theme-button="success" disabled={savingReturn || uploadingVoucherPhoto || !returnVoucherPhotoUrl} className="rounded-lg px-4 py-2 font-bold disabled:opacity-50 cursor-pointer">{savingReturn ? 'Submitting…' : uploadingVoucherPhoto ? 'Optimizing / uploading photo…' : editingReturnId ? 'Resubmit voucher' : 'Submit for verification'}</button></div>
           </div>
         </form>
       </div>}

@@ -22,6 +22,7 @@ export function StagePhotoPicker({ kind, multiple, disabled, cameraEnabled = tru
   const [ready, setReady] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [saving, setSaving] = useState(false);
+  const [savingPhase, setSavingPhase] = useState('');
   const [error, setError] = useState('');
   const video = useRef<HTMLVideoElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
@@ -86,17 +87,21 @@ export function StagePhotoPicker({ kind, multiple, disabled, cameraEnabled = tru
     setCamera(false);
     setError('');
     setSaving(true);
+    setSavingPhase('Optimizing photo...');
     const prefix = kind === 'Parcel' ? 'parcel' : kind === 'Bilty' ? 'bilty' : 'doc';
     try {
       // Let React paint the captured pixels before JPEG encoding and networking.
       await new Promise(resolve => setTimeout(resolve, 32));
       if (controller.signal.aborted) return;
       const name = prefix + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+      const encoded = await encodeStagePhoto(frame);
+      if (controller.signal.aborted) return;
+      setSavingPhase('Uploading photo...');
       const response = await fetch('/api/upload/stage-photo', {
         method: 'POST',
         signal: controller.signal,
         headers: { 'Content-Type': 'application/json', ...getStaffAuthHeaders() },
-        body: JSON.stringify({ ...encodeStagePhoto(frame), name })
+        body: JSON.stringify({ ...encoded, name })
       });
       const result = await response.json();
       if (!response.ok || !result.url) throw new Error(result.error || 'Photo upload failed.');
@@ -112,6 +117,7 @@ export function StagePhotoPicker({ kind, multiple, disabled, cameraEnabled = tru
       request.current = null;
       if (!controller.signal.aborted) {
         setSaving(false);
+        setSavingPhase('');
       }
     }
   }
@@ -132,7 +138,7 @@ export function StagePhotoPicker({ kind, multiple, disabled, cameraEnabled = tru
           ref={node => { node?.getContext('2d')?.drawImage(frozen, 0, 0); }} />
       </div>
       <footer className="flex shrink-0 justify-center gap-2">
-        {saving ? <p role="status">Uploading…</p> : <button type="button" className={button} onClick={() => void save(frozen)}>Retry upload</button>}
+        {saving ? <p role="status">{savingPhase || 'Optimizing photo...'}</p> : <button type="button" className={button} onClick={() => void save(frozen)}>Retry upload</button>}
       </footer>
     </> : files.length > 0 ? <StagePhotoCrop key={files.length} file={files[0]} onConfirm={save} onCancel={dismiss} /> : <>
       <div className={photoFrameArea}>

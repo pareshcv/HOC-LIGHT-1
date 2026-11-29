@@ -136,7 +136,7 @@ export const RichWhatsAppPasteBox: React.FC<RichWhatsAppPasteBoxProps> = ({
         throw new Error('Choose a PDF or image, or paste Excel content to create a previewable PI.');
       }
       const dataUrl = file.type.startsWith('image/')
-        ? (await compressImageFile(file, { maxDimension: 1200, quality: 0.82 })).dataUrl
+        ? (await compressImageFile(file, { preset: 'document', maxDimension: 2560, quality: 0.86 })).dataUrl
         : await readFileAsDataUrl(file);
       const finalUrl = await uploadDataUrl(dataUrl, file.name);
       onFileSelect(finalUrl, file.name, file.type.startsWith('image/') ? 'image' : 'pdf');

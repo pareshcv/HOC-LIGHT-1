@@ -67,7 +67,7 @@ import { useHorizontalScrollRetention } from '../hooks/useHorizontalScrollRetent
 import { PipelineDistributionCards, DistributionCardItem } from '../components/dashboard/PipelineDistributionCards';
 import { OrderItemMatrixTable } from '../components/dashboard/OrderItemMatrixTable';
 import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
-import { compressImageFile } from '../utils/imageCompression';
+import { compressImageFile, compressImageForUpload } from '../utils/imageCompression';
 import { ProformaInvoiceMatrixView } from '../components/dashboard/ProformaInvoiceMatrixView';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
@@ -384,6 +384,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [editInvoiceAmount, setEditInvoiceAmount] = useState('');
   const [editInvoicePdfUrl, setEditInvoicePdfUrl] = useState('');
   const [editInvoiceFileName, setEditInvoiceFileName] = useState('');
+  const [optimizingEditInvoice, setOptimizingEditInvoice] = useState(false);
   const [editInvoiceDate, setEditInvoiceDate] = useState('');
   const [editBillingNotes, setEditBillingNotes] = useState('');
   const [editBillingSubmitting, setEditBillingSubmitting] = useState(false);
@@ -682,7 +683,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
     try {
       if (file.type.startsWith('image/')) {
-        const compressed = await compressImageFile(file, { maxDimension: 1080, quality: 0.82 });
+        const compressed = await compressImageFile(file, { preset: 'document', maxDimension: 2560, quality: 0.86 });
         const thumbnail = await compressImageFile(file, { maxDimension: 320, quality: 0.72, targetMaxBytes: 80 * 1024 });
         const res = await fetch('/api/upload', {
           method: 'POST',
@@ -3856,7 +3857,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   ) : (
                     <label className="flex flex-col items-center justify-center p-4 border-2 border-dashed border-slate-300 hover:border-amber-400 rounded-2xl cursor-pointer bg-slate-50 hover:bg-amber-50/30 transition-all text-center">
                       <Upload className="w-5 h-5 text-amber-500 mb-1" />
-                      <span className="text-xs font-bold text-slate-800">Upload or Replace Invoice Document (PDF / Image)</span>
+                      <span className="text-xs font-bold text-slate-800">{optimizingEditInvoice ? 'Optimizing invoice image…' : 'Upload or Replace Invoice Document (PDF / Image)'}</span>
                       <span className="text-[10px] text-slate-400 mt-0.5">Click or drag file here</span>
                       <input
                         type="file"
@@ -3866,17 +3867,29 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                           const file = e.target.files?.[0];
                           if (!file) return;
                           setEditInvoiceFileName(file.name);
-                          const reader = new FileReader();
-                          reader.onload = async () => {
+                          setOptimizingEditInvoice(file.type.startsWith('image/'));
+                          try {
+                            const dataUrl = file.type.startsWith('image/')
+                              ? (await compressImageForUpload(file, { preset: 'document' })).dataUrl
+                              : await new Promise<string>((resolve, reject) => {
+                                  const reader = new FileReader();
+                                  reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read the invoice file.'));
+                                  reader.onerror = () => reject(new Error('Could not read the invoice file.'));
+                                  reader.readAsDataURL(file);
+                                });
                             const res = await fetch('/api/upload', {
                               method: 'POST',
                               headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify({ dataUrl: reader.result, name: `inv_${Date.now()}_${file.name}` })
+                              body: JSON.stringify({ dataUrl, name: `inv_${Date.now()}_${file.name}` })
                             });
                             const d = await res.json();
                             if (d.url) setEditInvoicePdfUrl(d.url);
-                          };
-                          reader.readAsDataURL(file);
+                          } catch (error: any) {
+                            setEditInvoiceFileName('');
+                            alert(error?.message || 'Could not upload invoice document.');
+                          } finally {
+                            setOptimizingEditInvoice(false);
+                          }
                         }}
                       />
                     </label>

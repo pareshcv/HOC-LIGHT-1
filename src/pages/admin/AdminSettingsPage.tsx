@@ -3,6 +3,7 @@ import { useCatalogue } from '../../context/CatalogueContext';
 import { DynamicBrandLogo } from '../../components/logos/DynamicBrandLogo';
 import { SectionCustomizationManager } from '../../components/admin/SectionCustomizationManager';
 import { safeSettingsValue } from '../../utils/safeSettingsValue';
+import { compressImageForUpload } from '../../utils/imageCompression';
 import { ThemeController } from './ThemeController';
 import { StartupPreviewSettingsPanel } from '../../components/StartupExperience';
 import { 
@@ -405,22 +406,26 @@ export const AdminSettingsPage: React.FC = () => {
   };
 
   // Helper for PWA app icon file selection
-  const handlePwaIconFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handlePwaIconFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.currentTarget;
+    const file = input.files?.[0];
+    input.value = '';
     if (!file) return;
     if (file.size > 8 * 1024 * 1024) {
       alert('Icon file must be under 8MB.');
       return;
     }
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      if (typeof event.target?.result === 'string') {
-        setPwaIconBase64(event.target.result);
-        setPwaIconPreview(event.target.result);
-        setPwaSuccessMsg('');
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      setToast('Optimizing app icon…');
+      const image = await compressImageForUpload(file, { preset: 'document' });
+      setPwaIconBase64(image.dataUrl);
+      setPwaIconPreview(image.dataUrl);
+      setPwaSuccessMsg('');
+      triggerToast('App icon optimized.');
+    } catch (error: any) {
+      setToast('');
+      alert(error?.message || 'Could not optimize the app icon.');
+    }
   };
 
   const renderPwaPng = (source: string, size: number, safePadding = 0): Promise<string> => new Promise((resolve, reject) => {
@@ -524,12 +529,8 @@ export const AdminSettingsPage: React.FC = () => {
     }
 
     try {
-      const fileData = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read the image file.'));
-        reader.onerror = () => reject(new Error('Could not read the image file.'));
-        reader.readAsDataURL(file);
-      });
+      setToast('Optimizing logo…');
+      const fileData = (await compressImageForUpload(file, { preset: 'document' })).dataUrl;
       const response = await fetch('/api/upload', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -542,6 +543,7 @@ export const AdminSettingsPage: React.FC = () => {
       setter(result.url);
       triggerToast('Logo uploaded to persistent storage. Click Save All Settings to apply it across the site.');
     } catch (err: any) {
+      setToast('');
       alert(`Logo upload failed: ${err?.message || 'Please try again.'}`);
     } finally {
       e.target.value = '';
@@ -578,12 +580,8 @@ export const AdminSettingsPage: React.FC = () => {
         throw new Error('Use a square-like image with an aspect ratio from 0.90:1 to 1.10:1.');
       }
 
-      const fileData = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read the symbol image.'));
-        reader.onerror = () => reject(new Error('Could not read the symbol image.'));
-        reader.readAsDataURL(file);
-      });
+      setToast('Optimizing symbol…');
+      const fileData = (await compressImageForUpload(file, { preset: 'document' })).dataUrl;
       const response = await fetch('/api/upload', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -596,6 +594,7 @@ export const AdminSettingsPage: React.FC = () => {
       setter(result.url);
       triggerToast('Transport symbol uploaded. Click Save All Changes to apply it to address prints.');
     } catch (error: any) {
+      setToast('');
       alert(error?.message || 'Symbol image upload failed.');
     } finally {
       input.value = '';

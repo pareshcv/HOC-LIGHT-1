@@ -1,6 +1,7 @@
 import React, { ChangeEvent, useEffect, useMemo, useState } from 'react';
 import { Archive, ArrowDown, ArrowUp, Copy, Eye, EyeOff, ImagePlus, LoaderCircle, Plus, Save, Volume2 } from 'lucide-react';
 import { getLightingSceneNumber, isSixteenByNine, LIGHTING_SCENES, LightingSimulatorRecord } from '../../utils/lightingSimulator';
+import { compressImageForUpload } from '../../utils/imageCompression';
 
 const authHeaders = () => ({
   'Content-Type': 'application/json',
@@ -32,7 +33,7 @@ async function readAndValidateImage(file: File): Promise<string> {
   if (!isSixteenByNine(dimensions.width, dimensions.height)) {
     throw new Error(`The image must have a 16:9 landscape ratio. Received: ${dimensions.width}×${dimensions.height}. No minimum resolution is required.`);
   }
-  return dataUrl;
+  return (await compressImageForUpload(file, { preset: 'document', maxDimension: 2560 })).dataUrl;
 }
 
 export const AdminLightingSimulatorTab: React.FC = () => {
@@ -131,7 +132,7 @@ export const AdminLightingSimulatorTab: React.FC = () => {
   const uploadScene = async (event: ChangeEvent<HTMLInputElement>, sceneNumber: number) => {
     const file = event.target.files?.[0]; event.target.value = '';
     if (!selected || !file) return;
-    setBusyScene(sceneNumber); setError(''); setNotice('');
+    setBusyScene(sceneNumber); setError(''); setNotice('Optimizing photo…');
     try {
       const dataUrl = await readAndValidateImage(file);
       await apiRequest(`/api/admin/lighting-simulators/${selected.id}/scenes/${sceneNumber}/image`, 'POST', { dataUrl });
