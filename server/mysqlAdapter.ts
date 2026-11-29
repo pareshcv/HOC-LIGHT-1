@@ -1662,9 +1662,7 @@ async function syncRelationalTables(
         }
         if (ownsOrderConnection) await orderConnection.commit();
       } catch (error) {
-        if (ownsOrderConnection) {
-          try { await orderConnection.rollback(); } catch {}
-        }
+        if (ownsOrderConnection) await orderConnection.rollback();
         throw error;
       } finally {
         if (ownsOrderConnection) orderConnection.release();
