@@ -7189,7 +7189,8 @@ identifier, password } = req.body;
         ? page.map((order: any) => projectOrderListSummary(sanitizeCustomerOrderNestedFinancials(order)))
         : page.map((order: any) => projectOrderListSummary(
             presentStaffOrder(db, authUser, order, authRole),
-            hasOrderHistoryTimelinePermission(db, authUser)
+            hasOrderHistoryTimelinePermission(db, authUser) ||
+              ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
           ));
       return res.json({ orders: visibleOrders, totalMatches: windowOrders.length, statusCounts, factoryOrderCounts, dashboardStageCounts, hasMore, nextCursor });
     }
