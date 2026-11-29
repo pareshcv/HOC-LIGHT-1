@@ -176,6 +176,9 @@ function extensionForMime(mimeType) {
 
 async function compressInlineDataUrl(tool, dataUrl, apply) {
   const { mimeType, bytes } = decodeImageDataUrl(dataUrl);
+  if (!tool && !apply) {
+    return { dataUrl, oldSize: bytes.length, newSize: MAX_BYTES, changed: false, estimated: true };
+  }
   const ext = extensionForMime(mimeType);
   const tempDir = await makeTempDir();
   const source = path.join(tempDir, 'source' + ext);
@@ -212,6 +215,7 @@ async function scanRecordFile(tool, filePath, apply) {
       const compressed = await compressInlineDataUrl(tool, match[0], apply);
       oldBytes += compressed.oldSize;
       newBytes += compressed.newSize;
+      if (compressed.estimated) errors.push(path.basename(filePath) + ': ImageMagick is unavailable; reclaimable amount is a minimum estimate.');
       if (apply && compressed.newSize < compressed.oldSize) updatedText = updatedText.replace(match[0], compressed.dataUrl);
     } catch (error) {
       errors.push(path.basename(filePath) + ': ' + (error?.message || String(error)));
