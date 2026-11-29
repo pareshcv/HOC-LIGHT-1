@@ -1382,7 +1382,7 @@ export async function authenticateToken(req: Request, res: Response, next: () =>
   ].includes(req.path);
   const isCustomerVerificationRoute = req.method === 'POST' && req.path === '/auth/customer/verify-account';
   const isLogoutRoute = req.method === 'POST' && req.path.endsWith('/logout');
-  const isEnquiryConversionRoute = req.method === 'POST' && /^\\/crm\\/enquiries\\/[^/]+\\/convert-to-order\\/?$/.test(String(req.path || ''));
+  const isEnquiryConversionRoute = req.method === 'POST' && /^\/crm\/enquiries\/[^/]+\/convert-to-order\/?$/.test(String(req.path || ''));
   const requiresLockCheck = credentialLoginRoute || isCustomerVerificationRoute || req.path === '/auth/validate-session' || Boolean(token);
   const getDb = globalGetDatabase;
   const currentDb = requiresLockCheck && getDb ? getDb() : null;
