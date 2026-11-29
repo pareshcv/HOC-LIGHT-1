@@ -1999,7 +1999,6 @@ tests.push({
 tests.push({
   name: 'CRM SQL repository reads fail closed without a KV fallback',
   run: async () => {
-    let fallbackCalls = 0;
     const repository = createCrmSqlRepository({
       transaction: async () => { throw new Error('SQL read failed'); }
     });
@@ -2011,7 +2010,6 @@ tests.push({
       }),
       /SQL read failed/
     );
-    assert.equal(fallbackCalls, 0);
   }
 });
 
