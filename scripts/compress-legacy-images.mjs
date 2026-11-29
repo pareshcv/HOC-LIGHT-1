@@ -17,7 +17,7 @@ function usage() {
 }
 
 function parseArgs(argv) {
-  const options = { apply: false, dryRun: true, root: null, recordsRoot: null, backup: null };
+  const options = { apply: false, dryRun: false, root: null, recordsRoot: null, backup: null };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--help' || arg === '-h') { options.help = true; continue; }
@@ -34,6 +34,7 @@ function parseArgs(argv) {
     throw new Error('Unknown argument: ' + arg);
   }
   if (options.apply && options.dryRun) throw new Error('Choose either --dry-run or --apply.');
+  if (!options.apply) options.dryRun = true;
   if (options.apply && !options.backup) throw new Error('--apply requires --backup <existing-backup-file>.');
   return options;
 }
