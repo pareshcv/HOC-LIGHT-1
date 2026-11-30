@@ -3940,6 +3940,12 @@ tests.push(
       assert.equal(cleanAudit.matches, true);
       assert.equal(cleanAudit.checkedOrderCount, 1);
       assert.equal(await hasOrderListColumnParity(connection), true);
+      row.order_status = 'COMPLETED';
+      row.terminal_at = new Date('2026-11-30T10:00:00.000Z');
+      row.archived_at = new Date('2026-11-29T10:00:00.000Z');
+      row.data_json = JSON.stringify({ id: row.id, orderStatus: 'COMPLETED', updatedAt: '2026-11-30T10:00:00.987Z', archivedAt: '2026-11-29T10:00:00.654Z' });
+      const mysqlDatePrecisionAudit = await auditOrderListColumnParity(connection);
+      assert.equal(mysqlDatePrecisionAudit.matches, true, 'DATETIME parity must ignore milliseconds that MySQL cannot store');
       row.order_status = 'CANCELLED';
       const mismatchAudit = await auditOrderListColumnParity(connection);
       assert.equal(mismatchAudit.matches, false);
