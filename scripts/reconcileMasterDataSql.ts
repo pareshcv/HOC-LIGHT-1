@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { withReadOnlyMySQLConnection } from '../server/mysqlAdapter';
 
 export type ReconciliationMode = 'dry-run' | 'reconcile';
@@ -46,10 +45,6 @@ function normalize(value: any): any {
 
 function serialized(value: any): string {
   return JSON.stringify(normalize(value));
-}
-
-function idHash(value: unknown): string {
-  return createHash('sha256').update(String(value ?? '')).digest('hex').slice(0, 12);
 }
 
 function timestampSeconds(value: unknown): number | null {
@@ -282,7 +277,6 @@ function compareDomain(snapshot: any, sqlRows: any[], domain: typeof ARRAY_DOMAI
     sqlColumnMismatchCount: columnMismatches.length,
     sqlColumnDiffs: aggregateSqlColumnDiffs(sqlColumnCounts),
     ...(timestampComparisonForDomain(snapshot, sqlRows, domain.key) ? { timestampComparison: timestampComparisonForDomain(snapshot, sqlRows, domain.key) } : {}),
-    sampleIdHashes: [...new Set([...missingInSql, ...missingInKv, ...payloadMismatches, ...columnMismatches])].slice(0, 5).map(idHash),
     matches: comparable && mismatchCount === 0
   };
 }
@@ -304,7 +298,6 @@ function compareSettings(snapshot: any, sqlRows: any[]) {
     missingInSqlCount: missingInSql.length,
     missingInKvCount: missingInKv.length,
     valueMismatchCount: mismatched.length,
-    sampleKeyHashes: [...new Set([...missingInSql, ...missingInKv, ...mismatched])].slice(0, 5).map(idHash),
     matches: kvPresent && missingInSql.length + missingInKv.length + mismatched.length === 0
   };
 }
@@ -329,7 +322,6 @@ function compareTombstones(snapshot: any, sqlRows: any[]) {
       sqlCount: sqlIds.size,
       missingInSqlCount: missingInSql.length,
       missingInKvCount: missingInKv.length,
-      sampleIdHashes: [...missingInSql, ...missingInKv].slice(0, 5).map(idHash),
       matches: kvPresent && missingInSql.length + missingInKv.length === 0
     });
   }
@@ -346,7 +338,6 @@ function compareTombstones(snapshot: any, sqlRows: any[]) {
     sqlCount: productIds.size,
     missingInSqlCount: null,
     missingInKvCount: missingInKv.length,
-    sampleIdHashes: missingInKv.slice(0, 5).map(idHash),
     matches: Array.isArray(snapshot?.deletedRecordIds) && missingInKv.length === 0,
     note: 'KV tombstones are untyped and may include CRM or Orders IDs; extra KV IDs are not compared.'
   });
@@ -378,46 +369,9 @@ async function readOnlyScan() {
   });
 }
 
-const MEMBER_ROLES = new Set([
-  'MAIN_ADMIN', 'SALES_REPRESENTATIVE', 'SALES_HEAD', 'FACTORY_MANAGER',
-  'STORE_KEEPER_WAREHOUSE', 'PRODUCTION_TEAM', 'ACCOUNTING', 'PCB_JOB_WORK_PARTY'
-]);
-
-function safeMemberRole(value: unknown): string {
-  const role = String(value ?? '').trim().toUpperCase();
-  return MEMBER_ROLES.has(role) ? role : 'OTHER';
-}
-
-function safeMemberStatus(value: unknown): string {
-  const status = String(value ?? '').trim().toUpperCase();
-  return status === 'ACTIVE' || status === 'INACTIVE' ? status : 'OTHER';
-}
-
-function timestampOutput(value: unknown): string | null {
-  const seconds = timestampSeconds(value);
-  return seconds === null ? null : new Date(seconds * 1000).toISOString();
-}
-
-function sqlOnlyMemberDiagnostics(snapshot: any, sqlRows: any[], tombstoneRows: any[]) {
+function sqlOnlyMemberCount(snapshot: any, sqlRows: any[]): number {
   const kvIds = new Set(snapshotRows(snapshot, 'members').rows.map(row => String(row?.id ?? '').trim()).filter(Boolean));
-  const legacyDeletedIds = new Set((Array.isArray(snapshot?.deletedRecordIds) ? snapshot.deletedRecordIds : []).map((id: unknown) => String(id).trim()).filter(Boolean));
-  const typedDeletedIds = new Set((Array.isArray(snapshot?.deletedMemberIds) ? snapshot.deletedMemberIds : []).map((id: unknown) => String(id).trim()).filter(Boolean));
-  const sqlDeletedIds = new Set(tombstoneRows.filter(row => String(row?.entity_type) === 'member').map(row => String(row?.id ?? '').trim()).filter(Boolean));
-  return sqlRows.filter(row => !kvIds.has(String(row?.id ?? '').trim())).map(row => {
-    const id = String(row?.id ?? '').trim();
-    return {
-      idHash: idHash(id),
-      role: safeMemberRole(row?.role),
-      status: safeMemberStatus(row?.status),
-      created_at: timestampOutput(row?.created_at),
-      updated_at: timestampOutput(row?.updated_at),
-      tombstones: {
-        deleted_records: sqlDeletedIds.has(id),
-        deletedRecordIds: legacyDeletedIds.has(id),
-        deletedMemberIds: typedDeletedIds.has(id)
-      }
-    };
-  });
+  return sqlRows.filter(row => !kvIds.has(String(row?.id ?? '').trim())).length;
 }
 
 export function createReport(data: Awaited<ReturnType<typeof readOnlyScan>>, mode: ReconciliationMode) {
@@ -431,7 +385,7 @@ export function createReport(data: Awaited<ReturnType<typeof readOnlyScan>>, mod
   const counts = domainReports.map(item => ({ domain: item.domain, kvCount: item.kvCount, sqlCount: item.sqlCount, comparable: item.comparable }));
   return mode === 'dry-run'
     ? { mode, readOnly: true, comparable, matches, counts, tombstoneDomainCount: tombstoneReports.length }
-    : { mode, readOnly: true, comparable, matches, domains: domainReports, tombstones: tombstoneReports, relationships, diagnostics: { sqlOnlyMembers: sqlOnlyMemberDiagnostics(data.snapshot, data.sql.members || [], data.tombstones) } };
+    : { mode, readOnly: true, comparable, matches, domains: domainReports, tombstones: tombstoneReports, relationships, diagnostics: { sqlOnlyMemberCount: sqlOnlyMemberCount(data.snapshot, data.sql.members || []) } };
 }
 
 function relationshipReport(snapshot: any) {

@@ -2865,18 +2865,7 @@ tests.push({
     const memberReport = report.domains.find((item: any) => item.domain === 'members');
     assert.deepEqual(memberReport.payloadFieldDiffs, [{ field: '[sensitive-field]', count: 2 }]);
     assert.equal(memberReport.missingInKvCount, 1);
-    assert.equal(report.diagnostics.sqlOnlyMembers.length, 1);
-    const sqlOnly = report.diagnostics.sqlOnlyMembers[0];
-    assert.match(sqlOnly.idHash, /^[a-f0-9]{12}$/);
-    assert.equal(sqlOnly.role, 'ACCOUNTING');
-    assert.equal(sqlOnly.status, 'ACTIVE');
-    assert.equal(sqlOnly.created_at, '2026-11-03T10:00:00.000Z');
-    assert.equal(sqlOnly.updated_at, '2026-11-04T10:00:00.000Z');
-    assert.deepEqual(sqlOnly.tombstones, {
-      deleted_records: true,
-      deletedRecordIds: true,
-      deletedMemberIds: false
-    });
+    assert.equal(report.diagnostics.sqlOnlyMemberCount, 1);
 
     const serializedReport = JSON.stringify(report);
     for (const sensitive of [
