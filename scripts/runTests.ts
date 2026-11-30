@@ -3126,7 +3126,7 @@ tests.push(
       };
       const db: any = {
         products: [], categories: [], settings: {}, customers: [], salesReps: [],
-        orders: [order], enquiries: [], members: [], stockJvRecords: [], stockGeneral: [],
+        orders: [order], enquiries: [], members: [{ id: 'workflow-cutover-accounting', memberId: 'workflow-cutover-accounting', role: 'ACCOUNTING', name: 'Accounting Tester', status: 'active' }], stockJvRecords: [], stockGeneral: [],
         materialRequests: [], auditLogs: [], notifications: [], orderRequests: [], approvalRequests: []
       };
       const token = 'workflow-cutover-accounting-token';
