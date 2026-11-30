@@ -4,7 +4,7 @@
 
 **Current status:** PR #456 was merged on 2026-11-26. This plan is the implementation baseline; live rollout measurements remain unverified.
 
-**Part 1 — Master Data Audit:** The audit is being delivered on `perf/pr4a-masterdata-reconciliation` as one unmerged PR. It documents the remaining KV snapshot keys, current table/file/route mappings, the existing broad snapshot cutover gate, and a read-only parity CLI for master data. No data migration, DDL, cutover, live DB access, merge, or deployment is included. See `PR4A_MASTER_DATA_AUDIT.md` for the source audit and boundaries.
+**Part 1 — Master Data Audit:** PR #490 (`https://github.com/pareshcv/HOC-LIGHT-1/pull/490`) is open and unmerged on `perf/pr4a-masterdata-reconciliation`. It documents the remaining KV snapshot keys, current table/file/route mappings, the existing broad snapshot cutover gate, and a read-only parity CLI for master data. No data migration, DDL, cutover, live DB access, merge, or deployment is included. See `PR4A_MASTER_DATA_AUDIT.md` for the source audit and boundaries.
 
 ## 1. Goals and boundaries
 

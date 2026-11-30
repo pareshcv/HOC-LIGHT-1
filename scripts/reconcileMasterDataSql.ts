@@ -33,7 +33,7 @@ const ARRAY_DOMAINS = [
 
 function parseJson(value: unknown): any {
   if (typeof value !== 'string') return value;
-  try { return JSON.parse(value); } catch { return null; }
+  try { return JSON.parse(value); } catch { return value; }
 }
 
 function normalize(value: any): any {
@@ -101,6 +101,7 @@ function compareDomain(snapshot: any, sqlRows: any[], domain: typeof ARRAY_DOMAI
   const sqlById = sqlRowsById(sqlRows);
   const kvById = new Map<string, any>();
   let duplicateKvIds = 0;
+  const missingKvIdCount = kv.rows.filter(row => !String(row?.id ?? '').trim()).length;
   for (const row of kv.rows) {
     const id = String(row?.id ?? '').trim();
     if (!id) continue;
@@ -111,6 +112,10 @@ function compareDomain(snapshot: any, sqlRows: any[], domain: typeof ARRAY_DOMAI
   const missingInKv = [...sqlById.keys()].filter(id => !kvById.has(id));
   const payloadMismatches: string[] = [];
   const columnMismatches: string[] = [];
+  const invalidSqlJsonCount = sqlRows.filter(row => {
+    const parsed = parseJson(row?.data_json);
+    return !parsed || typeof parsed !== 'object' || Array.isArray(parsed);
+  }).length;
   for (const [id, kvRecord] of kvById) {
     const sqlRow = sqlById.get(id);
     if (!sqlRow) continue;
@@ -119,13 +124,15 @@ function compareDomain(snapshot: any, sqlRows: any[], domain: typeof ARRAY_DOMAI
     if (normalizedColumnMismatches(domain.key, sqlRow, sqlRecord).length) columnMismatches.push(id);
   }
   const comparable = kv.present;
-  const mismatchCount = duplicateKvIds + missingInSql.length + missingInKv.length + payloadMismatches.length + columnMismatches.length;
+  const mismatchCount = duplicateKvIds + missingKvIdCount + invalidSqlJsonCount + missingInSql.length + missingInKv.length + payloadMismatches.length + columnMismatches.length;
   return {
     domain: domain.key,
     comparable,
     kvCount: kv.present ? kv.rows.length : null,
     sqlCount: sqlRows.length,
     duplicateKvIds,
+    missingKvIdCount,
+    invalidSqlJsonCount,
     missingInSqlCount: missingInSql.length,
     missingInKvCount: missingInKv.length,
     payloadMismatchCount: payloadMismatches.length,

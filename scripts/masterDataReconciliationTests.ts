@@ -28,10 +28,15 @@ const settings = compareSettings(
   [
     { setting_key: 'featureEnabled', setting_value: 'false' },
     { setting_key: 'count', setting_value: '3' },
-    { setting_key: 'nested', setting_value: '{"a":1,"b":2}' }
+    { setting_key: 'nested', setting_value: '{"a":1,"b":2}' },
+    { setting_key: 'legacyText', setting_value: 'enabled-by-owner' }
   ]
 );
-assert.equal(settings.matches, true);
+assert.equal(settings.matches, false);
+assert.equal(compareSettings(
+  { settings: { legacyText: 'enabled-by-owner' } },
+  [{ setting_key: 'legacyText', setting_value: 'enabled-by-owner' }]
+).matches, true);
 
 const relationships = relationshipReport({
   products: [{ id: 'p1', categoryId: 'c1' }],
