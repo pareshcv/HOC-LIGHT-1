@@ -2451,6 +2451,7 @@ app.put('/api/products/:id', requireAdminAuth, async (req: Request, res: Respons
   productRecords[index] = {
     ...existingProduct,
     ...normalized,
+    ...(isProductsSqlCutoverEnabled() ? { id } : {}),
     updatedAt: new Date().toISOString()
   };
 
@@ -2641,7 +2642,7 @@ app.put('/api/categories/:id', requireAdminAuth, async (req: Request, res: Respo
   const categoryRecords = isCategoriesSqlCutoverEnabled() ? await loadCategoriesFromMySQL() : db.categories;
   const index = categoryRecords.findIndex(c => c.id === id);
   if (index === -1) return res.status(404).json({ error: 'Category not found' });
-  categoryRecords[index] = { ...categoryRecords[index], ...req.body };
+  categoryRecords[index] = { ...categoryRecords[index], ...req.body, ...(isCategoriesSqlCutoverEnabled() ? { id } : {}) };
   if (isCategoriesSqlCutoverEnabled()) {
     const expectedVersion = String(req.header('If-Match') || '').replace(/^"|"$/g, '');
     const version = await saveCategoryToMySQL(categoryRecords[index], expectedVersion || undefined);
