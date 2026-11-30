@@ -215,7 +215,13 @@ async function writeBackfill(scan: OrdersScan, planOrders: any[], tombstoneIds: 
         Number(order.totalAmount || 0), Number(order.totalItems || (Array.isArray(items) ? items.length : 0)),
         version, JSON.stringify(header)
       ];
-      const updates = columns.slice(1).map(column => `${column} = VALUES(${column})`).join(', ');
+      const rawCreatedAt = order.createdAt || order.createdDate || order.date;
+      if (rawCreatedAt && millis(rawCreatedAt) !== null) {
+        columns.splice(1, 0, 'created_at');
+        row.splice(1, 0, new Date(String(rawCreatedAt)));
+      }
+      const updates = columns.filter(column => column !== 'id' && column !== 'created_at')
+        .map(column => `${column} = VALUES(${column})`).join(', ');
       await connection.execute(
         `INSERT INTO orders (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})
          ON DUPLICATE KEY UPDATE ${updates}`,
@@ -282,18 +288,23 @@ async function writeBackfill(scan: OrdersScan, planOrders: any[], tombstoneIds: 
           continue;
         }
         const timestamp = record.timestamp || record.createdAt || record.date || record.postedAt || record.updatedAt || record.issuedAt || null;
+        const columns = ['id', 'user_id', 'customer_id', 'data_json'];
+        const values: any[] = [
+          rowId,
+          String(record.userId || record.createdById || record.requesterId || record.postedById || ''),
+          String(record.customerId || record.partyId || record.masterOrderId || record.orderId || ''),
+          JSON.stringify(record)
+        ];
+        if (timestamp && millis(timestamp) !== null) {
+          columns.splice(3, 0, 'created_at');
+          values.splice(3, 0, new Date(String(timestamp)));
+        }
+        const updates = columns.filter(column => column !== 'id' && column !== 'created_at')
+          .map(column => `${column} = VALUES(${column})`).join(', ');
         await connection.execute(
-          `INSERT INTO ${table} (id, user_id, customer_id, created_at, data_json)
-           VALUES (?, ?, ?, ?, ?)
-           ON DUPLICATE KEY UPDATE user_id = VALUES(user_id), customer_id = VALUES(customer_id),
-           created_at = VALUES(created_at), data_json = VALUES(data_json)`,
-          [
-            rowId,
-            String(record.userId || record.createdById || record.requesterId || record.postedById || ''),
-            String(record.customerId || record.partyId || record.masterOrderId || record.orderId || ''),
-            timestamp ? new Date(timestamp) : null,
-            JSON.stringify(record)
-          ]
+          `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})
+           ON DUPLICATE KEY UPDATE ${updates}`,
+          values
         );
         await connection.commit();
         sideEffectWrites++;
