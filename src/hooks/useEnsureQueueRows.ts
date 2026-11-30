@@ -32,7 +32,7 @@ export function useEnsureQueueRows({
     }
     if (!shouldLoadQueueRows(expectedCount, visibleCount, hasMore, loadingMore, searchActive, attempt.current.failed)) return;
     void Promise.resolve(loadMore()).then(result => {
-      if (result === null || result === undefined) attempt.current.failed = true;
+      if (result !== true) attempt.current.failed = true;
     }).catch(() => {
       attempt.current.failed = true;
     });
