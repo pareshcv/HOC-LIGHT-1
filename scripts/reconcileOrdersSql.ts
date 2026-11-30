@@ -225,12 +225,12 @@ async function writeBackfill(scan: OrdersScan, planOrders: any[], tombstoneIds: 
       if (Array.isArray(items)) {
         const [existingRows]: any = await connection.execute('SELECT id FROM order_items WHERE order_id = ? FOR UPDATE', [id]);
         const existingIds = new Set((Array.isArray(existingRows) ? existingRows : []).map((item: any) => String(item.id)));
-        const proposedIds = items.map((item: any) => String(item?.id || '')).filter(Boolean);
+        const proposedPlan = buildOrderItemSyncPlan(id, items, existingIds, new Map());
         let owners = new Map<string, string>();
-        if (proposedIds.length) {
+        if (proposedPlan.retainedIds.length) {
           const [ownerRows]: any = await connection.execute(
-            `SELECT id, order_id FROM order_items WHERE id IN (${proposedIds.map(() => '?').join(', ')}) FOR UPDATE`,
-            proposedIds
+            `SELECT id, order_id FROM order_items WHERE id IN (${proposedPlan.retainedIds.map(() => '?').join(', ')}) FOR UPDATE`,
+            proposedPlan.retainedIds
           );
           owners = new Map((Array.isArray(ownerRows) ? ownerRows : []).map((item: any) => [String(item.id), String(item.order_id)]));
         }
