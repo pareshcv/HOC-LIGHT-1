@@ -2803,7 +2803,7 @@ tests.push({
       createdAt: '2026-11-01T10:00:00.000Z',
       updatedAt: '2026-11-02T10:00:00.000Z'
     };
-    const report = createReport({
+    const report: any = createReport({
       snapshot: {
         products: [product],
         categories: [],
