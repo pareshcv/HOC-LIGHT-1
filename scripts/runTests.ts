@@ -13,6 +13,7 @@ import { getLoginEnterAction } from '../src/utils/loginKeyboardUtils';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
 import { cloneSnapshotForPersistence, mergeRelationalRecords, mergeRelationalSettings } from '../server/persistenceUtils';
+import { parseOrdersSqlArguments, buildOrdersSqlBackfillPlan } from './reconcileOrdersSql';
 import { buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs, evaluateConversionGateState, isProductsSqlCutoverEnabled, isCategoriesSqlCutoverEnabled, isOrdersSqlCutoverEnabled, isOrdersSqlCutoverRequested, isCrmSqlCutoverEnabled, mergeSqlRowsOverSnapshot } from '../server/mysqlAdapter';
 import { buildCrmListQuery, compareCrmParity, createCrmSqlRepository, CrmRecordConflictError, encodeCrmCursor } from '../server/crmSqlRepo';
 import { createCrmEnquiryDraftMiddleware, getCrmEnquiryDraftDatabase, interceptCrmEnquirySnapshotSave } from '../server/crmEnquiryHandlers';
@@ -3190,6 +3191,76 @@ tests.push(
       } finally {
         await new Promise<void>(resolve => server.close(() => resolve()));
       }
+    }
+  }
+);
+
+tests.push(
+  {
+    name: 'Orders SQL reconciliation CLI requires explicit backup confirmation and preserves newer SQL rows',
+    run: () => {
+      assert.deepEqual(parseOrdersSqlArguments(['--reconcile']), { mode: 'reconcile', apply: false });
+      assert.deepEqual(parseOrdersSqlArguments(['--backfill', '--dry-run']), { mode: 'backfill', apply: false });
+      assert.deepEqual(parseOrdersSqlArguments(['--backfill', '--apply', '--confirm-backup']), { mode: 'backfill', apply: true });
+      assert.throws(() => parseOrdersSqlArguments(['--backfill', '--apply']), /confirm-backup/i);
+      assert.throws(() => parseOrdersSqlArguments(['--reconcile', '--apply']), /Usage:/i);
+
+      const plan = buildOrdersSqlBackfillPlan([
+        { id: 'kv-missing', updatedAt: '2026-11-01T00:00:00.000Z', items: [] },
+        { id: 'kv-newer', updatedAt: '2026-11-03T00:00:00.000Z', items: [] },
+        { id: 'sql-newer', updatedAt: '2026-11-01T00:00:00.000Z', items: [] },
+        { id: 'tombstoned', updatedAt: '2026-11-03T00:00:00.000Z', items: [] }
+      ], [
+        { id: 'kv-newer', updated_at: new Date('2026-11-02T00:00:00.000Z'), data_json: '{}' },
+        { id: 'sql-newer', updated_at: new Date('2026-11-04T00:00:00.000Z'), data_json: '{}' }
+      ], new Set(['tombstoned']));
+      assert.deepEqual(plan.ordersToWrite.map((order: any) => order.id), ['kv-missing', 'kv-newer']);
+      assert.deepEqual(plan.sqlNewerIds, ['sql-newer']);
+      assert.deepEqual(plan.tombstonedIds, ['tombstoned']);
+    }
+  },
+  {
+    name: 'SQL-backed Orders detail accepts legacy order-number references and list rows retain SQL IDs',
+    run: () => {
+      assert.deepEqual(buildOrderReferenceCandidates('#414'), ['#414', '414']);
+      assert.deepEqual(buildOrderReferenceCandidates('000414'), ['000414', '414']);
+      const summary = projectOrderListSummary({
+        id: 'sql-row-id',
+        masterOrderId: '414',
+        orderNumber: '#414',
+        status: 'PENDING',
+        orderStatus: 'PENDING',
+        piStatus: 'PI_REVISION_REQUIRED',
+        piRequired: true,
+        billingStatus: 'BILLING_PENDING',
+        billingReviewRequired: false,
+        dispatchStatus: 'DISPATCH_PENDING',
+        deliveryStatus: 'PENDING',
+        factoryStage: 'in_production',
+        factoryDivision: 'PRODUCTION_LINE',
+        orderSource: 'PRODUCTION',
+        isMountingPcb: true,
+        hasPiRevisions: true,
+        piRevisionCount: 2,
+        stockJournalStatus: 'PENDING',
+        materialStatus: 'PARTIAL_ISSUED',
+        materialIssuedQty: 2,
+        invoiceNumber: '',
+        finishedStockChangeRequest: { status: 'PENDING' },
+        jvRecords: [{ id: 'jv-1' }],
+        items: [{ id: 'item-1', quantity: 1 }],
+        piRevisions: [{ id: 'pi-1' }]
+      }) as any;
+      for (const key of [
+        'id', 'masterOrderId', 'orderNumber', 'status', 'orderStatus', 'piStatus', 'piRequired',
+        'billingStatus', 'billingReviewRequired', 'dispatchStatus', 'deliveryStatus', 'factoryStage',
+        'factoryDivision', 'orderSource', 'isMountingPcb', 'hasPiRevisions', 'piRevisionCount',
+        'stockJournalStatus', 'materialStatus', 'materialIssuedQty', 'invoiceNumber',
+        'finishedStockChangeRequest', 'jvRecords', 'items'
+      ]) assert.equal(key in summary, true, 'queue/detail field must remain in the slim order list: ' + key);
+      assert.equal(summary.id, 'sql-row-id');
+      assert.equal(summary.piRevisionCount, 1);
+      assert.equal('piRevisions' in summary, false);
     }
   }
 );

@@ -1,0 +1,274 @@
+import { withReadOnlyMySQLConnection, initMySQLPool, buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs } from '../server/mysqlAdapter';
+
+export type OrdersSqlArguments = { mode: 'reconcile' | 'backfill'; apply: boolean };
+
+export function parseOrdersSqlArguments(argv: string[]): OrdersSqlArguments {
+  if (argv.length === 1 && argv[0] === '--reconcile') return { mode: 'reconcile', apply: false };
+  if (argv.length === 2 && argv[0] === '--backfill' && argv[1] === '--dry-run') return { mode: 'backfill', apply: false };
+  if (argv.length === 3 && argv[0] === '--backfill' && argv[1] === '--apply' && argv[2] === '--confirm-backup') {
+    return { mode: 'backfill', apply: true };
+  }
+  throw new TypeError('Usage: npm run reconcile:orders-sql -- --reconcile | --backfill --dry-run | --backfill --apply --confirm-backup');
+}
+
+function parseJson(value: unknown): any {
+  if (typeof value !== 'string') return value;
+  try { return JSON.parse(value); } catch { return null; }
+}
+
+function millis(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const result = value instanceof Date ? value.getTime() : new Date(String(value)).getTime();
+  return Number.isFinite(result) ? result : null;
+}
+
+function orderTimestamp(order: any): number | null {
+  return millis(order?.updatedAt || order?.updated_at || order?.createdAt || order?.created_at);
+}
+
+export function buildOrdersSqlBackfillPlan(
+  snapshotOrders: any[],
+  sqlRows: any[],
+  tombstoneIds: ReadonlySet<string>
+): { ordersToWrite: any[]; sqlNewerIds: string[]; tombstonedIds: string[]; equalOrAmbiguousIds: string[] } {
+  const sqlById = new Map(sqlRows.map(row => [String(row?.id || '').trim(), row]));
+  const ordersToWrite: any[] = [];
+  const sqlNewerIds: string[] = [];
+  const tombstoned: string[] = [];
+  const equalOrAmbiguous: string[] = [];
+  for (const order of snapshotOrders) {
+    const id = String(order?.id || '').trim();
+    if (!id) continue;
+    if (tombstoneIds.has(id)) {
+      tombstoned.push(id);
+      continue;
+    }
+    const sql = sqlById.get(id);
+    if (!sql) {
+      ordersToWrite.push(order);
+      continue;
+    }
+    const sqlOrder = parseJson(sql.data_json);
+    const kvTime = orderTimestamp(order);
+    const sqlTime = millis(sql.updated_at) ?? orderTimestamp(sqlOrder);
+    if (sqlTime !== null && kvTime !== null && sqlTime > kvTime) {
+      sqlNewerIds.push(id);
+      continue;
+    }
+    if (sqlTime === null || kvTime === null || sqlTime === kvTime) {
+      equalOrAmbiguous.push(id);
+      continue;
+    }
+    ordersToWrite.push(order);
+  }
+  return {
+    ordersToWrite,
+    sqlNewerIds: sqlNewerIds.sort(),
+    tombstonedIds: tombstoned.sort(),
+    equalOrAmbiguousIds: equalOrAmbiguous.sort()
+  };
+}
+
+type OrdersScan = {
+  snapshot: any;
+  sqlOrders: any[];
+  sqlStockGeneral: any[];
+  sqlStockJvRecords: any[];
+  sqlTombstones: any[];
+};
+
+async function readScan(): Promise<OrdersScan> {
+  return withReadOnlyMySQLConnection(async connection => {
+    const [snapshotResult]: any = await connection.execute("SELECT v FROM hoc_kv_store WHERE k = 'hoc_app_db' LIMIT 1");
+    const snapshot = parseJson(Array.isArray(snapshotResult) ? snapshotResult[0]?.v : null);
+    if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) throw new Error('The canonical hoc_app_db snapshot is missing or invalid.');
+    const [orders]: any = await connection.execute('SELECT id, updated_at, data_json FROM orders ORDER BY id');
+    const [stockGeneral]: any = await connection.execute('SELECT id FROM stock_general ORDER BY id');
+    const [stockJvRecords]: any = await connection.execute('SELECT id FROM stock_jv_records ORDER BY id');
+    const [tombstones]: any = await connection.execute("SELECT id FROM deleted_records WHERE entity_type = 'order' ORDER BY id");
+    return {
+      snapshot,
+      sqlOrders: Array.isArray(orders) ? orders : [],
+      sqlStockGeneral: Array.isArray(stockGeneral) ? stockGeneral : [],
+      sqlStockJvRecords: Array.isArray(stockJvRecords) ? stockJvRecords : [],
+      sqlTombstones: Array.isArray(tombstones) ? tombstones : []
+    };
+  });
+}
+
+function tombstonesFromSnapshot(snapshot: any): Set<string> {
+  const ids = new Set<string>(
+    (Array.isArray(snapshot?.deletedOrderIds) ? snapshot.deletedOrderIds : [])
+      .map((id: unknown) => String(id || '').trim()).filter(Boolean)
+  );
+  for (const id of collectDeletedOrderIdsFromAuditLogs(Array.isArray(snapshot?.auditLogs) ? snapshot.auditLogs : [])) ids.add(id);
+  return ids;
+}
+
+function createReport(scan: OrdersScan, mode: 'reconcile' | 'backfill') {
+  const snapshotOrders = Array.isArray(scan.snapshot.orders) ? scan.snapshot.orders : [];
+  const tombstones = tombstonesFromSnapshot(scan.snapshot);
+  for (const row of scan.sqlTombstones) tombstones.add(String(row.id));
+  const plan = buildOrdersSqlBackfillPlan(snapshotOrders, scan.sqlOrders, tombstones);
+  const sqlIds = new Set(scan.sqlOrders.map(row => String(row.id)));
+  const kvIds = new Set(snapshotOrders.map((row: any) => String(row?.id || '')).filter(Boolean));
+  return {
+    mode,
+    readOnly: true,
+    orders: {
+      kvCount: kvIds.size,
+      sqlCount: sqlIds.size,
+      missingInSql: [...kvIds].filter(id => !sqlIds.has(id) && !tombstones.has(id)).length,
+      missingInKv: [...sqlIds].filter(id => !kvIds.has(id)).length,
+      kvNewer: plan.ordersToWrite.filter(order => sqlIds.has(String(order.id))).length,
+      sqlNewer: plan.sqlNewerIds.length,
+      equalOrAmbiguous: plan.equalOrAmbiguousIds.length,
+      tombstoned: plan.tombstonedIds.length
+    },
+    sideEffects: {
+      kvStockGeneralCount: Array.isArray(scan.snapshot.stockGeneral) ? scan.snapshot.stockGeneral.length : null,
+      sqlStockGeneralCount: scan.sqlStockGeneral.length,
+      kvStockJvRecordCount: Array.isArray(scan.snapshot.stockJvRecords) ? scan.snapshot.stockJvRecords.length : null,
+      sqlStockJvRecordCount: scan.sqlStockJvRecords.length
+    },
+    note: 'Equal or ambiguous timestamps are preserved in SQL. Side-effect rows are audited here but are not modified by this Orders header/item backfill.'
+  };
+}
+
+function normalizedMobile(value: unknown): string {
+  return String(value || '').replace(/[^0-9]/g, '').slice(-10);
+}
+
+function terminalStatus(order: any): string | null {
+  const status = String(order?.orderStatus || order?.status || '').trim().toUpperCase();
+  const stage = String(order?.factoryStage || '').trim().toUpperCase();
+  if (status === 'CANCELLED' || stage === 'CANCELLED' || String(order?.cancellationStatus || '').toUpperCase() === 'APPROVED') return 'CANCELLED';
+  if (status === 'REJECTED' || stage === 'REJECTED' || String(order?.factoryAcceptanceStatus || '').toUpperCase() === 'REJECTED') return 'REJECTED';
+  if (status === 'COMPLETED' || stage === 'COMPLETED') return 'COMPLETED';
+  return null;
+}
+
+async function writeBackfill(scan: OrdersScan, planOrders: any[], tombstoneIds: Set<string>): Promise<{ written: number; skippedNewer: number }> {
+  const pool = await initMySQLPool();
+  if (!pool) throw new Error('MySQL is unavailable; no backfill was applied.');
+  const tombstoneRows = Array.from(tombstoneIds).filter(Boolean);
+  for (let offset = 0; offset < tombstoneRows.length; offset += 200) {
+    const batch = tombstoneRows.slice(offset, offset + 200);
+    const values = batch.map(() => '(?, ?)').join(', ');
+    await pool.execute(
+      `INSERT INTO deleted_records (id, entity_type) VALUES ${values}
+       ON DUPLICATE KEY UPDATE entity_type = VALUES(entity_type)`,
+      batch.flatMap(id => [id, 'order'])
+    );
+  }
+
+  let written = 0;
+  let skippedNewer = 0;
+  for (const order of planOrders) {
+    const id = String(order?.id || '').trim();
+    if (!id || tombstoneIds.has(id)) continue;
+    const connection = await pool.getConnection();
+    try {
+      await connection.beginTransaction();
+      const [lockedRows]: any = await connection.execute('SELECT updated_at, data_json, version FROM orders WHERE id = ? FOR UPDATE', [id]);
+      const current = Array.isArray(lockedRows) ? lockedRows[0] : null;
+      const currentJson = parseJson(current?.data_json);
+      const currentTime = millis(current?.updated_at) ?? orderTimestamp(currentJson);
+      const incomingTime = orderTimestamp(order);
+      if (current && currentTime !== null && incomingTime !== null && currentTime >= incomingTime) {
+        skippedNewer++;
+        await connection.commit();
+        continue;
+      }
+
+      const { items, ...header } = order;
+      const terminal = terminalStatus(order);
+      const orderStatus = terminal || String(order.orderStatus || order.status || order.factoryStage || 'PENDING').toUpperCase();
+      const version = current ? Math.max((Number(current.version) || 1) + 1, Number(order.version) || 1) : (Number(order.version) || 1);
+      const mobile = normalizedMobile(order.referenceId);
+      const columns = ['id', 'customer_id', 'sales_rep_id', 'reference_mobile', 'shop_name', 'mobile', 'status', 'order_status', 'terminal_at', 'archived_at', 'total_amount', 'total_items', 'version', 'data_json'];
+      const row = [
+        id, order.customerId || '', String(order.salesRepId || ''), mobile, order.shopName || '', order.mobile || '',
+        orderStatus, orderStatus, order.terminalAt || null, order.archivedAt ? new Date(order.archivedAt) : null,
+        Number(order.totalAmount || 0), Number(order.totalItems || (Array.isArray(items) ? items.length : 0)),
+        version, JSON.stringify(header)
+      ];
+      const updates = columns.slice(1).map(column => `${column} = VALUES(${column})`).join(', ');
+      await connection.execute(
+        `INSERT INTO orders (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})
+         ON DUPLICATE KEY UPDATE ${updates}`,
+        row
+      );
+
+      if (Array.isArray(items)) {
+        const [existingRows]: any = await connection.execute('SELECT id FROM order_items WHERE order_id = ? FOR UPDATE', [id]);
+        const existingIds = new Set((Array.isArray(existingRows) ? existingRows : []).map((item: any) => String(item.id)));
+        const proposedIds = items.map((item: any) => String(item?.id || '')).filter(Boolean);
+        let owners = new Map<string, string>();
+        if (proposedIds.length) {
+          const [ownerRows]: any = await connection.execute(
+            `SELECT id, order_id FROM order_items WHERE id IN (${proposedIds.map(() => '?').join(', ')}) FOR UPDATE`,
+            proposedIds
+          );
+          owners = new Map((Array.isArray(ownerRows) ? ownerRows : []).map((item: any) => [String(item.id), String(item.order_id)]));
+        }
+        const itemPlan = buildOrderItemSyncPlan(id, items, existingIds, owners);
+        const itemRows = items.map((item: any, index: number) => [
+          itemPlan.retainedIds[index], id, item.productId || '', item.modelNumber || '',
+          item.name || item.itemName || '', Number(item.quantity || 1),
+          Number(item.unitPrice || item.price || 0), item.wattage || '', JSON.stringify(item)
+        ]);
+        for (const itemRow of itemRows) {
+          await connection.execute(
+            `INSERT INTO order_items (id, order_id, product_id, model_number, item_name, quantity, unit_price, wattage, data_json)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE order_id = VALUES(order_id), product_id = VALUES(product_id),
+             model_number = VALUES(model_number), item_name = VALUES(item_name), quantity = VALUES(quantity),
+             unit_price = VALUES(unit_price), wattage = VALUES(wattage), data_json = VALUES(data_json)`,
+            itemRow
+          );
+        }
+        for (const removedId of itemPlan.removedIds) {
+          await connection.execute('DELETE FROM order_items WHERE order_id = ? AND id = ?', [id, removedId]);
+        }
+      }
+      await connection.commit();
+      written++;
+    } catch (error) {
+      try { await connection.rollback(); } catch {}
+      throw error;
+    } finally {
+      connection.release();
+    }
+  }
+  return { written, skippedNewer };
+}
+
+async function main(): Promise<void> {
+  let args: OrdersSqlArguments;
+  try { args = parseOrdersSqlArguments(process.argv.slice(2)); }
+  catch (error: any) { console.error(error?.message || 'Invalid arguments.'); process.exitCode = 1; return; }
+
+  try {
+    const scan = await readScan();
+    const snapshotTombstones = tombstonesFromSnapshot(scan.snapshot);
+    for (const row of scan.sqlTombstones) snapshotTombstones.add(String(row.id));
+    const plan = buildOrdersSqlBackfillPlan(
+      Array.isArray(scan.snapshot.orders) ? scan.snapshot.orders : [],
+      scan.sqlOrders,
+      snapshotTombstones
+    );
+    const report = createReport(scan, args.mode);
+    if (args.apply) {
+      const result = await writeBackfill(scan, plan.ordersToWrite, tombstonesFromSnapshot(scan.snapshot));
+      console.log(JSON.stringify({ ...report, readOnly: false, apply: result }, null, 2));
+    } else {
+      console.log(JSON.stringify(report, null, 2));
+    }
+  } catch (error: any) {
+    console.error('Orders SQL reconciliation failed:', error?.message || String(error));
+    process.exitCode = 1;
+  }
+}
+
+if (process.argv[1] && /reconcileOrdersSql\.(?:ts|js)$/.test(process.argv[1])) void main();
