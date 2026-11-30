@@ -14,6 +14,7 @@ import { hasDuplicateInquiryRecord } from '../src/utils/inquiryDuplicateUtils';
 import { deleteFromR2ByKey, isR2Url } from './r2Storage';
 import { resolveHostingerPersistentUploadsDir } from './uploadStorageUtils';
 import { isOrderCancelled } from '../src/utils/universalOrderItemUtils';
+import { isProductionLineOrder, normalizeOrderStage } from '../src/utils/orderQueuePredicates';
 import { verifiedStockJvItems } from '../src/utils/stockJvUtils';
 import { summarizeMountingPcbAutomaticUsage, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../src/utils/mountingPcbUtils';
 import { appendInstructionHistory } from '../src/utils/instructionHistoryUtils';
@@ -7280,17 +7281,17 @@ identifier, password } = req.body;
         const rejected = status === 'rejected' || order.rejectionStatus === 'APPROVED' ||
           (Array.isArray(order.items) && order.items.length > 0 && order.items.every((item: any) => item.isRejected || item.status === 'rejected' || item.rejected));
         const terminal = completed || rejected || status === 'cancelled';
-        const productionLine = order.factoryDivision === 'PRODUCTION_LINE' || order.orderSource === 'PRODUCTION';
-        const directSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD';
+        const productionLine = isProductionLineOrder(order);
+        const directSkd = order.factoryDivision === 'RAW_MATERIAL' || order.division === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD';
 
         incrementDashboardCount('factory_total', true);
-        incrementDashboardCount('factory_new', !cancelled && (!order.factoryDivision || order.factoryStage === 'new_order'));
-        incrementDashboardCount('factory_running', Boolean(order.factoryDivision) && !cancelled && order.factoryStage !== 'completed' && status !== 'completed' && status !== 'cancelled');
+        incrementDashboardCount('factory_new', !cancelled && (!(order.factoryDivision || order.division) || normalizeOrderStage(order.factoryStage) === 'new_order'));
+        incrementDashboardCount('factory_running', Boolean(order.factoryDivision || order.division) && !cancelled && normalizeOrderStage(order.factoryStage) !== 'completed' && status !== 'completed' && status !== 'cancelled');
         incrementDashboardCount('factory_completed', completed);
         incrementDashboardCount('factory_production_total', !cancelled && productionLine);
         incrementDashboardCount('factory_skd_total', !cancelled && directSkd);
         if (productionLine && !terminal && order.factoryStage) {
-          const stage = String(order.factoryStage).toLowerCase();
+          const stage = normalizeOrderStage(order.factoryStage);
           incrementDashboardCount(`factory_production_stage:${stage}`, true);
         }
         if (directSkd && !terminal) {
@@ -7300,18 +7301,20 @@ identifier, password } = req.body;
         }
 
         if (productionLine) {
-          const newQueue = !terminal && (order.factoryStage === 'order_confirmed' || !order.factoryStage || order.factoryStage === 'new_order');
+          const stage = normalizeOrderStage(order.factoryStage);
+          const productionStatus = normalizeOrderStage(order.productionStatus);
+          const newQueue = !terminal && (stage === 'order_confirmed' || !stage || stage === 'new_order');
           const stockCheck = newQueue && !order.readyStockQty && !order.materialRequestedQty;
           incrementDashboardCount('production_total', true);
           incrementDashboardCount('production_new', newQueue);
           incrementDashboardCount('production_stock_check', stockCheck);
-          incrementDashboardCount('production_material_requested', !terminal && order.factoryStage === 'material_requested');
-          incrementDashboardCount('production_material_issued', !terminal && (order.factoryStage === 'material_issued' || (!order.factoryStage && order.productionStatus === 'MATERIAL_ISSUED')));
-          incrementDashboardCount('production_in_production', !terminal && (order.factoryStage === 'in_production' || (!order.factoryStage && order.productionStatus === 'STARTED')));
-          incrementDashboardCount('production_qc_inspection', !terminal && order.factoryStage === 'qc_inspection');
-          incrementDashboardCount('production_packing', !terminal && order.factoryStage === 'packing');
-          incrementDashboardCount('production_dispatch', !terminal && order.factoryStage === 'dispatch');
-          incrementDashboardCount('production_completed', cancelled || order.factoryStage === 'completed' || status === 'completed');
+          incrementDashboardCount('production_material_requested', !terminal && stage === 'material_requested');
+          incrementDashboardCount('production_material_issued', !terminal && (stage === 'material_issued' || (!stage && productionStatus === 'material_issued')));
+          incrementDashboardCount('production_in_production', !terminal && (stage === 'in_production' || (!stage && productionStatus === 'started')));
+          incrementDashboardCount('production_qc_inspection', !terminal && stage === 'qc_inspection');
+          incrementDashboardCount('production_packing', !terminal && stage === 'packing');
+          incrementDashboardCount('production_dispatch', !terminal && stage === 'dispatch');
+          incrementDashboardCount('production_completed', cancelled || stage === 'completed' || status === 'completed');
         }
 
         const bypassedToQc = order.factoryDivision === 'PRODUCTION_LINE' && order.toManufactureQty === 0 && (Number(order.readyStockQty) || 0) > 0;
