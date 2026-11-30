@@ -342,8 +342,8 @@ async function main(): Promise<void> {
       return;
     }
     if (args.mode === 'migrate-schema' && !args.apply) {
-      const pendingDdl = await withReadOnlyMySQLConnection(connection => getOrdersSqlSchemaMigrationPlan(connection));
-      console.log(JSON.stringify({ readOnly: true, apply: false, pendingDdl }, null, 2));
+      const pendingSqlStatements = await withReadOnlyMySQLConnection(connection => getOrdersSqlSchemaMigrationPlan(connection));
+      console.log(JSON.stringify({ readOnly: true, apply: false, pendingSqlStatements }, null, 2));
       return;
     }
     if (args.mode === 'migrate-schema' && args.apply) {

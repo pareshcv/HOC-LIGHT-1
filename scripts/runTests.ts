@@ -3197,7 +3197,7 @@ tests.push(
 
 tests.push(
   {
-    name: 'Orders SQL schema CLI is guarded, read-only in preview, and accepts the startup true flag',
+    name: 'Orders SQL schema CLI upgrades fresh and legacy tombstone schemas without preflight errors',
     run: async () => {
       assert.deepEqual(parseOrdersSqlArguments(['--preflight']), { mode: 'preflight', apply: false });
       assert.deepEqual(parseOrdersSqlArguments(['--migrate-schema', '--dry-run']), { mode: 'migrate-schema', apply: false });
@@ -3206,60 +3206,85 @@ tests.push(
       assert.throws(() => parseOrdersSqlArguments(['--migrate-schema', '--dry-run', '--apply']), /Usage:/i);
 
       const priorFlag = process.env.HOC_ENABLE_ORDERS_SCHEMA_MIGRATION;
+      const state = { version: false, idempotency: false, tombstones: false, itemId: false, id: false, missingItemIds: 0 };
       const applied: string[] = [];
-      const present = { version: false, idempotency: false, tombstones: false };
       const connection: any = {
         execute: async (sql: string) => {
-          if (sql.includes("TABLE_NAME = 'orders'") && sql.includes("COLUMN_NAME = 'version'")) return [present.version ? [{ COLUMN_NAME: 'version' }] : []];
-          if (sql.includes("TABLE_NAME = 'order_write_idempotency'")) return [present.idempotency ? [{ TABLE_NAME: 'order_write_idempotency' }] : []];
-          if (sql.includes("TABLE_NAME = 'order_item_tombstones'")) return [present.tombstones ? [{ TABLE_NAME: 'order_item_tombstones' }] : []];
-          throw new Error('Unexpected schema-plan query.');
+          if (sql.includes("TABLE_NAME = 'orders'") && sql.includes("COLUMN_NAME = 'version'")) return [state.version ? [{ COLUMN_NAME: 'version' }] : []];
+          if (sql.includes("TABLE_NAME = 'order_write_idempotency'")) return [state.idempotency ? [{ TABLE_NAME: 'order_write_idempotency' }] : []];
+          if (sql.includes("TABLE_NAME = 'order_item_tombstones'") && sql.includes('information_schema.TABLES')) return [state.tombstones ? [{ TABLE_NAME: 'order_item_tombstones' }] : []];
+          if (sql.includes("TABLE_NAME = 'order_item_tombstones'") && sql.includes("COLUMN_NAME IN ('item_id', 'id')")) {
+            return [state.itemId ? [{ COLUMN_NAME: 'item_id' }, ...(state.id ? [{ COLUMN_NAME: 'id' }] : [])] : (state.id ? [{ COLUMN_NAME: 'id' }] : [])];
+          }
+          if (sql.includes("TABLE_NAME = 'order_item_tombstones'") && sql.includes("COLUMN_NAME = 'item_id'")) return [state.itemId ? [{ COLUMN_NAME: 'item_id' }] : []];
+          if (sql.includes('SELECT COUNT(*) AS missing_count FROM order_item_tombstones')) return [[{ missing_count: state.missingItemIds }]];
+          if (sql.includes('FROM deleted_records')) return [[]];
+          if (sql.includes('FROM order_item_tombstones')) return [[]];
+          throw new Error('Unexpected schema/preflight query: ' + sql);
         },
         query: async (sql: string) => {
+          if (sql.startsWith('SELECT ')) {
+            assert.match(sql, /^SELECT /i, 'preflight must use read-only SELECT statements');
+            if (sql.includes('FROM orders')) return [[]];
+            if (sql.includes('FROM order_items')) return [[]];
+            if (sql.includes('FROM order_item_tombstones')) return [[]];
+            throw new Error('Unexpected preflight query: ' + sql);
+          }
           applied.push(sql);
-          if (sql.startsWith('ALTER TABLE orders ADD COLUMN version')) present.version = true;
-          if (sql.includes('CREATE TABLE IF NOT EXISTS order_write_idempotency')) present.idempotency = true;
-          if (sql.includes('CREATE TABLE IF NOT EXISTS order_item_tombstones')) present.tombstones = true;
+          if (sql.startsWith('ALTER TABLE orders ADD COLUMN version')) state.version = true;
+          if (sql.includes('CREATE TABLE IF NOT EXISTS order_write_idempotency')) state.idempotency = true;
+          if (sql.includes('CREATE TABLE IF NOT EXISTS order_item_tombstones')) {
+            state.tombstones = true;
+            state.itemId = true;
+          }
+          if (sql.startsWith('ALTER TABLE order_item_tombstones ADD COLUMN item_id')) state.itemId = true;
+          if (sql.startsWith('UPDATE order_item_tombstones SET item_id = id')) state.missingItemIds = 0;
           return [{}];
         }
       };
+
       try {
         process.env.HOC_ENABLE_ORDERS_SCHEMA_MIGRATION = 'true';
         assert.equal(isOrdersSchemaMigrationEnabled(), true, 'pool startup must accept Hostinger hPanel value true');
         assert.equal(isOrdersSchemaMigrationEnabled('1'), true);
         assert.equal(isOrdersSchemaMigrationEnabled('false'), false);
-        const preview = await getOrdersSqlSchemaMigrationPlan(connection);
-        assert.equal(applied.length, 0, 'schema preview must not execute DDL');
-        assert.equal(preview.length, 3);
-        assert.match(preview[0], /^ALTER TABLE orders ADD COLUMN version INT NOT NULL DEFAULT 1$/);
-        assert.match(preview[2], /CREATE TABLE IF NOT EXISTS order_item_tombstones/);
-        const result = await applyOrdersSqlSchemaMigration(connection);
-        assert.equal(result.appliedStatements.length, 3);
-        assert.equal(present.version && present.idempotency && present.tombstones, true);
-        const repeat = await applyOrdersSqlSchemaMigration(connection);
-        assert.equal(repeat.alreadyPresent, true, 'schema apply must be safe to repeat');
 
-        const preflightConnection: any = {
-          execute: async (sql: string) => {
-            if (sql.includes("TABLE_NAME = 'orders'") && sql.includes("COLUMN_NAME = 'version'")) return [[{ COLUMN_NAME: 'version' }]];
-            if (sql.includes("TABLE_NAME = 'order_item_tombstones'")) return [[{ TABLE_NAME: 'order_item_tombstones' }]];
-            if (sql.includes('FROM deleted_records')) return [[]];
-            if (sql.includes('FROM order_item_tombstones')) return [[]];
-            throw new Error('Unexpected preflight execute query.');
-          },
-          query: async (sql: string) => {
-            assert.match(sql, /^SELECT /i, 'preflight must use read-only SELECT statements');
-            if (sql.includes('FROM orders')) return [[]];
-            if (sql.includes('FROM order_items')) return [[]];
-            throw new Error('Unexpected preflight query.');
-          }
-        };
-        const preflight = await runOrdersReconciliationPreflight({ orders: [] }, preflightConnection);
-        assert.equal(preflight.isReadOnly, true);
-        assert.equal(preflight.mutationsPerformed, 0);
-        assert.equal(preflight.schema.versionColumnPresent, true);
-        assert.equal(preflight.schema.orderItemTombstonesPresent, true, 'schema presence must not depend on tombstone row count');
-        assert.equal(preflight.status, 'IN_SYNC');
+        const freshPreview = await getOrdersSqlSchemaMigrationPlan(connection);
+        assert.equal(applied.length, 0, 'schema dry-run must not execute DDL');
+        assert.match(freshPreview[freshPreview.length - 1] || '', /CREATE TABLE IF NOT EXISTS order_item_tombstones/);
+        const freshApply = await applyOrdersSqlSchemaMigration(connection);
+        assert.equal(freshApply.alreadyPresent, false);
+        assert.equal(state.tombstones && state.itemId, true);
+        assert.equal((await applyOrdersSqlSchemaMigration(connection)).alreadyPresent, true);
+
+        state.id = true;
+        state.itemId = false;
+        state.missingItemIds = 2;
+        const beforeMigration = await runOrdersReconciliationPreflight({ orders: [] }, connection);
+        assert.equal(beforeMigration.status, 'INCOMPLETE');
+        assert.equal(beforeMigration.schema.orderItemTombstonesPresent, false);
+        assert.equal(state.missingItemIds, 2, 'preflight must not backfill or change data');
+
+        const legacyPreview = await getOrdersSqlSchemaMigrationPlan(connection);
+        assert.deepEqual(legacyPreview, [
+          'ALTER TABLE order_item_tombstones ADD COLUMN item_id VARCHAR(255) NULL',
+          'UPDATE order_item_tombstones SET item_id = id WHERE item_id IS NULL AND id IS NOT NULL'
+        ]);
+        assert.equal(state.itemId, false, 'dry-run must not add the missing column');
+        assert.equal(state.missingItemIds, 2, 'dry-run must not backfill legacy IDs');
+
+        const legacyApply = await applyOrdersSqlSchemaMigration(connection);
+        assert.deepEqual(legacyApply.appliedStatements, legacyPreview);
+        assert.equal(state.itemId, true);
+        assert.equal(state.missingItemIds, 0, 'apply backfills item_id from the existing id column');
+        assert.equal((await applyOrdersSqlSchemaMigration(connection)).alreadyPresent, true, 'legacy schema upgrade must be idempotent');
+
+        const afterMigration = await runOrdersReconciliationPreflight({ orders: [] }, connection);
+        assert.equal(afterMigration.isReadOnly, true);
+        assert.equal(afterMigration.mutationsPerformed, 0);
+        assert.equal(afterMigration.schema.versionColumnPresent, true);
+        assert.equal(afterMigration.schema.orderItemTombstonesPresent, true);
+        assert.equal(afterMigration.status, 'IN_SYNC');
       } finally {
         if (priorFlag === undefined) delete process.env.HOC_ENABLE_ORDERS_SCHEMA_MIGRATION;
         else process.env.HOC_ENABLE_ORDERS_SCHEMA_MIGRATION = priorFlag;
