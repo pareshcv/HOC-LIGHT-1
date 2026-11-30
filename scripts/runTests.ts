@@ -3590,7 +3590,7 @@ tests.push(
         sqlStockGeneral: [], sqlStockJvRecords: [], sqlTombstones: []
       };
       const before = { data: { id, updatedAt: stamp, createdAt: order.createdAt, orderStatus: 'PENDING', status: 'PENDING', cancellationStatus: 'APPROVED', totalAmount: 424, totalItems: 1 }, version: 1 };
-      const rows = { orders: new Map<string, any>([[id, { updated_at: new Date(stamp), order_status: 'PENDING', ...before }]]), items: new Map<string, any>([['item-389', { id: 'item-389', order_id: id, quantity: 1, unit_price: 100, data: { id: 'item-389', name: 'old', quantity: 1, unitPrice: 100 } }]]) };
+      const rows = { orders: new Map<string, any>([[id, { updated_at: new Date(stamp), order_status: 'CANCELLED', ...before }]]), items: new Map<string, any>([['item-389', { id: 'item-389', order_id: id, quantity: 1, unit_price: 100, data: { id: 'item-389', name: 'old', quantity: 1, unitPrice: 100 } }]]) };
       const pool = {
         execute: async (sql: string) => { throw new Error('Unexpected pool SQL: ' + sql); },
         getConnection: async () => ({
