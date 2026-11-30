@@ -2073,6 +2073,72 @@ export async function loadOrdersFromRelational(): Promise<any[] | null> {
 }
 
 /** Read sales-owned orders by indexed rep, customer, and normalized mobile keys. */
+export type OrderSideEffectCollection = 'stockGeneral' | 'stockJvRecords';
+
+export async function loadOrderByIdFromRelational(id: string): Promise<{ order: any | null; available: boolean }> {
+  if (!isOrdersSqlCutoverEnabled() || !isOrderListBackfillReady()) {
+    if (isOrdersSqlCutoverEnabled()) void startOrderListColumnBackfill();
+    return { order: null, available: false };
+  }
+  const currentPool = await initMySQLPool();
+  if (!currentPool) return { order: null, available: false };
+  try {
+    const cleanId = String(id || '').trim();
+    if (!cleanId) return { order: null, available: true };
+    const [rows]: any = await currentPool.execute(
+      `SELECT id, data_json FROM orders
+       WHERE id = ? OR (JSON_VALID(data_json) AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.masterOrderId')) = ?)
+       ORDER BY (id = ?) DESC, created_at DESC, id DESC LIMIT 1`,
+      [cleanId, cleanId, cleanId]
+    );
+    if (!Array.isArray(rows) || !rows.length) return { order: null, available: true };
+    const order = JSON.parse(String(rows[0].data_json || 'null'));
+    if (!order || typeof order !== 'object') return { order: null, available: false };
+    order.id = String(rows[0].id);
+    await hydrateOrderItems(currentPool, [order]);
+    return { order, available: true };
+  } catch (error) {
+    console.error('[Hostinger MySQL] Order detail read failed.', error);
+    return { order: null, available: false };
+  }
+}
+
+export async function loadOrderSideEffectRecordsFromMySQL(
+  collection: OrderSideEffectCollection
+): Promise<any[] | null> {
+  if (!isOrdersSqlCutoverEnabled()) return null;
+  const tables: Record<OrderSideEffectCollection, string> = {
+    stockGeneral: 'stock_general',
+    stockJvRecords: 'stock_jv_records'
+  };
+  const currentPool = await initMySQLPool();
+  if (!currentPool) return null;
+  try {
+    const [rows]: any = await currentPool.execute(
+      `SELECT id, data_json FROM ${tables[collection]} ORDER BY created_at DESC, id DESC`
+    );
+    return (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
+      try {
+        const record = JSON.parse(String(row.data_json || 'null'));
+        if (!record || typeof record !== 'object') return [];
+        record.id = String(row.id);
+        return [record];
+      } catch {
+        return [];
+      }
+    });
+  } catch (error) {
+    console.error(`[Hostinger MySQL] Failed loading ${collection} from relational storage.`, error);
+    return null;
+  }
+}
+
+export function mergeSqlRowsOverSnapshot<T extends { id?: unknown }>(sqlRows: T[], snapshotRows: T[]): T[] {
+  const sqlIds = new Set(sqlRows.map(row => String(row?.id || '').trim()).filter(Boolean));
+  const legacyRows = snapshotRows.filter(row => !String(row?.id || '').trim() || !sqlIds.has(String(row.id).trim()));
+  return [...sqlRows, ...legacyRows];
+}
+
 export async function loadOrdersForSalesScope(options: {
   salesRepIds?: string[];
   customerIds?: string[];
