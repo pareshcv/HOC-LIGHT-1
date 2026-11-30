@@ -2667,6 +2667,195 @@ export function evaluateConversionGateState(): ConversionGateState {
   return 'fail_closed_503';
 }
 
+
+/** Catalog SQL cutover switches are independent and disabled unless explicitly set to "true". */
+export function isProductsSqlCutoverEnabled(): boolean {
+  return process.env.HOC_SQL_CUTOVER_PRODUCTS === 'true';
+}
+
+export function isCategoriesSqlCutoverEnabled(): boolean {
+  return process.env.HOC_SQL_CUTOVER_CATEGORIES === 'true';
+}
+
+export class CatalogWriteConflictError extends Error {
+  readonly code = 'CATALOG_WRITE_CONFLICT';
+  constructor(message: string) {
+    super(message);
+    this.name = 'CatalogWriteConflictError';
+  }
+}
+
+async function withCatalogTransaction<T>(
+  operation: (connection: mysql.PoolConnection) => Promise<T>
+): Promise<T> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool) throw new Error('MySQL is unavailable for catalog persistence.');
+  const connection = await currentPool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const result = await operation(connection);
+    await connection.commit();
+    return result;
+  } catch (error) {
+    try { await connection.rollback(); } catch {}
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+function parseCatalogRow(row: any): any {
+  if (!row) return null;
+  const parsed = typeof row.data_json === 'string' ? JSON.parse(row.data_json) : row.data_json;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Catalog SQL row contains invalid data_json.');
+  }
+  return parsed;
+}
+
+function productSqlValues(product: any): any[] {
+  return [
+    String(product.id),
+    product.modelNumber || '',
+    product.name || '',
+    product.categoryId || '',
+    product.categoryName || '',
+    product.wattage || '',
+    Number(product.price || product.mrpPrice || 0),
+    product.status || 'active',
+    product.mainImage || '',
+    JSON.stringify(product)
+  ];
+}
+
+async function writeCatalogProduct(connection: mysql.PoolConnection, product: any, expectedUpdatedAt?: string): Promise<void> {
+  const [rows]: any = await connection.execute(
+    'SELECT data_json FROM products WHERE id = ? FOR UPDATE',
+    [String(product.id)]
+  );
+  const existing = rows.length ? parseCatalogRow(rows[0]) : null;
+  if (rows.length && !expectedUpdatedAt) throw new CatalogWriteConflictError('Product update requires its loaded updatedAt version.');
+  if (expectedUpdatedAt && (!existing || String(existing.updatedAt || '') !== String(expectedUpdatedAt))) {
+    throw new CatalogWriteConflictError('Product changed since it was loaded. Refresh and retry.');
+  }
+  const [tombstones]: any = await connection.execute('SELECT entity_type FROM deleted_records WHERE id = ? FOR UPDATE', [String(product.id)]);
+  if (tombstones.length && String(tombstones[0].entity_type) !== 'product') throw new Error('Catalog tombstone ID conflicts with another entity.');
+  await connection.execute(
+    'INSERT INTO products (id, model_number, name, category_id, category_name, wattage, price, status, main_image, data_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE model_number=VALUES(model_number), name=VALUES(name), category_id=VALUES(category_id), category_name=VALUES(category_name), wattage=VALUES(wattage), price=VALUES(price), status=VALUES(status), main_image=VALUES(main_image), data_json=VALUES(data_json)',
+    productSqlValues(product)
+  );
+  await connection.execute(
+    "DELETE FROM deleted_records WHERE id = ? AND entity_type = 'product'",
+    [String(product.id)]
+  );
+}
+
+export async function loadProductsFromMySQL(): Promise<any[]> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool) throw new Error('MySQL is unavailable for catalog reads.');
+  const [rows]: any = await currentPool.execute('SELECT id, data_json FROM products ORDER BY id ASC');
+  return rows.map(parseCatalogRow);
+}
+
+export async function saveProductToMySQL(product: any, expectedUpdatedAt?: string): Promise<void> {
+  await withCatalogTransaction(connection => writeCatalogProduct(connection, product, expectedUpdatedAt));
+}
+
+export async function saveProductsToMySQL(products: any[], expectedUpdatedAts: Record<string, string> = {}): Promise<void> {
+  await withCatalogTransaction(async connection => {
+    for (const product of products) {
+      await writeCatalogProduct(connection, product, expectedUpdatedAts[String(product.id)]);
+    }
+  });
+}
+
+export async function duplicateCatalogProductToMySQL(sourceId: string, expectedSourceUpdatedAt: string, duplicated: any): Promise<void> {
+  await withCatalogTransaction(async connection => {
+    const [rows]: any = await connection.execute('SELECT data_json FROM products WHERE id = ? FOR UPDATE', [String(sourceId)]);
+    if (!rows.length || String(parseCatalogRow(rows[0]).updatedAt || '') !== String(expectedSourceUpdatedAt || '')) {
+      throw new CatalogWriteConflictError('Source product changed since it was loaded. Refresh and retry.');
+    }
+    await writeCatalogProduct(connection, duplicated);
+  });
+}
+
+export async function deleteCatalogProductFromMySQL(id: string, expectedUpdatedAt?: string): Promise<void> {
+  await withCatalogTransaction(async connection => {
+    const cleanId = String(id).trim();
+    const [existing]: any = await connection.execute('SELECT data_json FROM products WHERE id = ? FOR UPDATE', [cleanId]);
+    if (!existing.length) throw new Error('Product not found.');
+    const currentProduct = parseCatalogRow(existing[0]);
+    if (!expectedUpdatedAt || String(currentProduct.updatedAt || '') !== String(expectedUpdatedAt)) throw new CatalogWriteConflictError('Product changed since it was loaded. Refresh and retry.');
+    const [tombstones]: any = await connection.execute('SELECT entity_type FROM deleted_records WHERE id = ? FOR UPDATE', [cleanId]);
+    if (tombstones.length && String(tombstones[0].entity_type) !== 'product') {
+      throw new Error('Catalog tombstone ID conflicts with another entity.');
+    }
+    await connection.execute('DELETE FROM products WHERE id = ?', [cleanId]);
+    await connection.execute(
+      "INSERT INTO deleted_records (id, entity_type, deleted_by) VALUES (?, 'product', 'admin') ON DUPLICATE KEY UPDATE entity_type='product', deleted_at=CURRENT_TIMESTAMP",
+      [cleanId]
+    );
+  });
+}
+
+function categorySqlValues(category: any): any[] {
+  const { sqlUpdatedAt, ...payload } = category || {};
+  return [
+    String(payload.id),
+    payload.name || '',
+    payload.slug || '',
+    payload.description || '',
+    JSON.stringify(payload)
+  ];
+}
+
+export async function loadCategoriesFromMySQL(): Promise<any[]> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool) throw new Error('MySQL is unavailable for catalog reads.');
+  const [rows]: any = await currentPool.execute('SELECT id, data_json, updated_at FROM categories ORDER BY id ASC');
+  return rows.map((row: any) => ({ ...parseCatalogRow(row), sqlUpdatedAt: row.updated_at instanceof Date ? row.updated_at.toISOString() : String(row.updated_at || '') }));
+}
+
+export async function saveCategoryToMySQL(category: any, expectedSqlUpdatedAt?: string, createOnly = false): Promise<any> {
+  return withCatalogTransaction(async connection => {
+    const [rows]: any = await connection.execute('SELECT data_json, updated_at FROM categories WHERE id = ? FOR UPDATE', [String(category.id)]);
+    if (createOnly && rows.length) throw new CatalogWriteConflictError('Category ID already exists.');
+    if (rows.length && !expectedSqlUpdatedAt) throw new CatalogWriteConflictError('Category update requires its loaded SQL version.');
+    if (expectedSqlUpdatedAt && (!rows.length || new Date(rows[0].updated_at).toISOString() !== new Date(expectedSqlUpdatedAt).toISOString())) {
+      throw new CatalogWriteConflictError('Category changed since it was loaded. Refresh and retry.');
+    }
+    const [tombstones]: any = await connection.execute('SELECT entity_type FROM deleted_records WHERE id = ? FOR UPDATE', [String(category.id)]);
+    if (tombstones.length && String(tombstones[0].entity_type) !== 'category') throw new Error('Catalog tombstone ID conflicts with another entity.');
+    await connection.execute(
+      'INSERT INTO categories (id, name, slug, description, data_json) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE name=VALUES(name), slug=VALUES(slug), description=VALUES(description), data_json=VALUES(data_json)',
+      categorySqlValues(category)
+    );
+    await connection.execute("DELETE FROM deleted_records WHERE id = ? AND entity_type = 'category'", [String(category.id)]);
+    const [updated]: any = await connection.execute('SELECT updated_at FROM categories WHERE id = ?', [String(category.id)]);
+    return updated[0]?.updated_at instanceof Date ? updated[0].updated_at.toISOString() : String(updated[0]?.updated_at || '');
+  });
+}
+
+export async function deleteCatalogCategoryFromMySQL(id: string, expectedSqlUpdatedAt?: string): Promise<void> {
+  await withCatalogTransaction(async connection => {
+    const cleanId = String(id).trim();
+    const [rows]: any = await connection.execute('SELECT updated_at FROM categories WHERE id = ? FOR UPDATE', [cleanId]);
+    if (!rows.length) throw new Error('Category not found.');
+    if (!expectedSqlUpdatedAt || new Date(rows[0].updated_at).toISOString() !== new Date(expectedSqlUpdatedAt).toISOString()) {
+      throw new CatalogWriteConflictError('Category changed since it was loaded. Refresh and retry.');
+    }
+    const [tombstones]: any = await connection.execute('SELECT entity_type FROM deleted_records WHERE id = ? FOR UPDATE', [cleanId]);
+    if (tombstones.length && String(tombstones[0].entity_type) !== 'category') {
+      throw new Error('Catalog tombstone ID conflicts with another entity.');
+    }
+    await connection.execute('DELETE FROM categories WHERE id = ?', [cleanId]);
+    await connection.execute(
+      "INSERT INTO deleted_records (id, entity_type, deleted_by) VALUES (?, 'category', 'admin') ON DUPLICATE KEY UPDATE entity_type='category', deleted_at=CURRENT_TIMESTAMP",
+      [cleanId]
+    );
+  });
+}
+
 /** Runs a short CRM transaction using the shared MySQL pool. */
 export async function withCrmTransaction<T>(
   operation: (connection: mysql.PoolConnection) => Promise<T>
