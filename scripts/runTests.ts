@@ -14,7 +14,7 @@ import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
 import { cloneSnapshotForPersistence, mergeRelationalRecords, mergeRelationalSettings } from '../server/persistenceUtils';
 import { parseOrdersSqlArguments, buildOrdersSqlBackfillPlan } from './reconcileOrdersSql';
-import { buildOrderReferenceCandidates, buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs, evaluateConversionGateState, isProductsSqlCutoverEnabled, isCategoriesSqlCutoverEnabled, isOrdersSqlCutoverEnabled, isOrdersSqlCutoverRequested, isCrmSqlCutoverEnabled, mergeSqlRowsOverSnapshot } from '../server/mysqlAdapter';
+import { buildOrderReferenceCandidates, buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs, evaluateConversionGateState, isProductsSqlCutoverEnabled, isCategoriesSqlCutoverEnabled, isOrdersSqlCutoverEnabled, isOrdersSqlCutoverRequested, isCrmSqlCutoverEnabled, mergeSqlRowsOverSnapshot, isOrdersSchemaMigrationEnabled, getOrdersSqlSchemaMigrationPlan, applyOrdersSqlSchemaMigration, runOrdersReconciliationPreflight } from '../server/mysqlAdapter';
 import { buildCrmListQuery, compareCrmParity, createCrmSqlRepository, CrmRecordConflictError, encodeCrmCursor } from '../server/crmSqlRepo';
 import { createCrmEnquiryDraftMiddleware, getCrmEnquiryDraftDatabase, interceptCrmEnquirySnapshotSave } from '../server/crmEnquiryHandlers';
 import { handleCrmActivitySqlRoute } from '../server/crmActivityHandlers';
@@ -3196,6 +3196,76 @@ tests.push(
 );
 
 tests.push(
+  {
+    name: 'Orders SQL schema CLI is guarded, read-only in preview, and accepts the startup true flag',
+    run: async () => {
+      assert.deepEqual(parseOrdersSqlArguments(['--preflight']), { mode: 'preflight', apply: false });
+      assert.deepEqual(parseOrdersSqlArguments(['--migrate-schema', '--dry-run']), { mode: 'migrate-schema', apply: false });
+      assert.deepEqual(parseOrdersSqlArguments(['--migrate-schema', '--apply', '--confirm-backup']), { mode: 'migrate-schema', apply: true });
+      assert.throws(() => parseOrdersSqlArguments(['--migrate-schema', '--apply']), /confirm-backup/i);
+      assert.throws(() => parseOrdersSqlArguments(['--migrate-schema', '--dry-run', '--apply']), /Usage:/i);
+
+      const priorFlag = process.env.HOC_ENABLE_ORDERS_SCHEMA_MIGRATION;
+      const applied: string[] = [];
+      const present = { version: false, idempotency: false, tombstones: false };
+      const connection: any = {
+        execute: async (sql: string) => {
+          if (sql.includes("TABLE_NAME = 'orders'") && sql.includes("COLUMN_NAME = 'version'")) return [present.version ? [{ COLUMN_NAME: 'version' }] : []];
+          if (sql.includes("TABLE_NAME = 'order_write_idempotency'")) return [present.idempotency ? [{ TABLE_NAME: 'order_write_idempotency' }] : []];
+          if (sql.includes("TABLE_NAME = 'order_item_tombstones'")) return [present.tombstones ? [{ TABLE_NAME: 'order_item_tombstones' }] : []];
+          throw new Error('Unexpected schema-plan query.');
+        },
+        query: async (sql: string) => {
+          applied.push(sql);
+          if (sql.startsWith('ALTER TABLE orders ADD COLUMN version')) present.version = true;
+          if (sql.includes('CREATE TABLE IF NOT EXISTS order_write_idempotency')) present.idempotency = true;
+          if (sql.includes('CREATE TABLE IF NOT EXISTS order_item_tombstones')) present.tombstones = true;
+          return [{}];
+        }
+      };
+      try {
+        process.env.HOC_ENABLE_ORDERS_SCHEMA_MIGRATION = 'true';
+        assert.equal(isOrdersSchemaMigrationEnabled(), true, 'pool startup must accept Hostinger hPanel value true');
+        assert.equal(isOrdersSchemaMigrationEnabled('1'), true);
+        assert.equal(isOrdersSchemaMigrationEnabled('false'), false);
+        const preview = await getOrdersSqlSchemaMigrationPlan(connection);
+        assert.equal(applied.length, 0, 'schema preview must not execute DDL');
+        assert.equal(preview.length, 3);
+        assert.match(preview[0], /^ALTER TABLE orders ADD COLUMN version INT NOT NULL DEFAULT 1$/);
+        assert.match(preview[2], /CREATE TABLE IF NOT EXISTS order_item_tombstones/);
+        const result = await applyOrdersSqlSchemaMigration(connection);
+        assert.equal(result.appliedStatements.length, 3);
+        assert.equal(present.version && present.idempotency && present.tombstones, true);
+        const repeat = await applyOrdersSqlSchemaMigration(connection);
+        assert.equal(repeat.alreadyPresent, true, 'schema apply must be safe to repeat');
+
+        const preflightConnection: any = {
+          execute: async (sql: string) => {
+            if (sql.includes("TABLE_NAME = 'orders'") && sql.includes("COLUMN_NAME = 'version'")) return [[{ COLUMN_NAME: 'version' }]];
+            if (sql.includes("TABLE_NAME = 'order_item_tombstones'")) return [[{ TABLE_NAME: 'order_item_tombstones' }]];
+            if (sql.includes('FROM deleted_records')) return [[]];
+            if (sql.includes('FROM order_item_tombstones')) return [[]];
+            throw new Error('Unexpected preflight execute query.');
+          },
+          query: async (sql: string) => {
+            assert.match(sql, /^SELECT /i, 'preflight must use read-only SELECT statements');
+            if (sql.includes('FROM orders')) return [[]];
+            if (sql.includes('FROM order_items')) return [[]];
+            throw new Error('Unexpected preflight query.');
+          }
+        };
+        const preflight = await runOrdersReconciliationPreflight({ orders: [] }, preflightConnection);
+        assert.equal(preflight.isReadOnly, true);
+        assert.equal(preflight.mutationsPerformed, 0);
+        assert.equal(preflight.schema.versionColumnPresent, true);
+        assert.equal(preflight.schema.orderItemTombstonesPresent, true, 'schema presence must not depend on tombstone row count');
+        assert.equal(preflight.status, 'IN_SYNC');
+      } finally {
+        if (priorFlag === undefined) delete process.env.HOC_ENABLE_ORDERS_SCHEMA_MIGRATION;
+        else process.env.HOC_ENABLE_ORDERS_SCHEMA_MIGRATION = priorFlag;
+      }
+    }
+  },
   {
     name: 'Orders SQL reconciliation CLI requires explicit backup confirmation and preserves newer SQL rows',
     run: () => {

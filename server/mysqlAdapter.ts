@@ -186,6 +186,70 @@ export function isMySQLConfigured(): boolean {
   );
 }
 
+export function isOrdersSchemaMigrationEnabled(value: unknown = process.env.HOC_ENABLE_ORDERS_SCHEMA_MIGRATION): boolean {
+  return ['true', '1'].includes(String(value ?? '').trim().toLowerCase());
+}
+
+const ORDER_ITEM_TOMBSTONES_CREATE_SQL = `CREATE TABLE IF NOT EXISTS order_item_tombstones (
+  item_id VARCHAR(255) NOT NULL PRIMARY KEY,
+  order_id VARCHAR(255) NOT NULL,
+  deleted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  deleted_by VARCHAR(255) NOT NULL DEFAULT 'system',
+  INDEX idx_order_item_tombstones_order_id (order_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+
+const ORDER_WRITE_IDEMPOTENCY_CREATE_SQL = `CREATE TABLE IF NOT EXISTS order_write_idempotency (
+  request_key VARCHAR(255) NOT NULL,
+  operation_scope VARCHAR(120) NOT NULL,
+  request_hash CHAR(64) NOT NULL,
+  response_status SMALLINT UNSIGNED NULL,
+  response_json LONGTEXT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (request_key, operation_scope),
+  INDEX idx_order_write_idempotency_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+
+export type OrdersSqlSchemaConnection = {
+  query: (sql: string, values?: any[]) => Promise<any>;
+  execute: (sql: string, values?: any[]) => Promise<any>;
+};
+
+export async function getOrdersSqlSchemaMigrationPlan(connection: OrdersSqlSchemaConnection): Promise<string[]> {
+  const [columns]: any = await connection.execute(
+    "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'version' LIMIT 1"
+  );
+  const [idempotencyTables]: any = await connection.execute(
+    "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'order_write_idempotency' LIMIT 1"
+  );
+  const [tombstoneTables]: any = await connection.execute(
+    "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'order_item_tombstones' LIMIT 1"
+  );
+  const statements: string[] = [];
+  if (!Array.isArray(columns) || columns.length === 0) statements.push('ALTER TABLE orders ADD COLUMN version INT NOT NULL DEFAULT 1');
+  if (!Array.isArray(idempotencyTables) || idempotencyTables.length === 0) statements.push(ORDER_WRITE_IDEMPOTENCY_CREATE_SQL);
+  if (!Array.isArray(tombstoneTables) || tombstoneTables.length === 0) statements.push(ORDER_ITEM_TOMBSTONES_CREATE_SQL);
+  return statements;
+}
+
+export async function applyOrdersSqlSchemaMigration(connection: OrdersSqlSchemaConnection): Promise<{ appliedStatements: string[]; alreadyPresent: boolean }> {
+  const statements = await getOrdersSqlSchemaMigrationPlan(connection);
+  for (const statement of statements) await connection.query(statement);
+  return { appliedStatements: statements, alreadyPresent: statements.length === 0 };
+}
+
+export async function withMySQLSchemaMigrationConnection<T>(operation: (connection: Awaited<ReturnType<typeof mysql.createConnection>>) => Promise<T>): Promise<T> {
+  const config = getMySQLConfig();
+  if (!isMySQLConfigured()) throw new Error('MySQL configuration is incomplete; schema migration access is unavailable.');
+  const connection = await mysql.createConnection({
+    host: config.host, user: config.user, password: config.password, database: config.database,
+    port: config.port, connectTimeout: 5000, enableKeepAlive: true, keepAliveInitialDelay: 10000,
+    multipleStatements: false
+  });
+  try { return await operation(connection); }
+  finally { await connection.end(); }
+}
+
 /**
  * Opens a dedicated DDL-free connection for strictly read-only maintenance commands.
  * The next transaction is marked READ ONLY by MySQL before user queries run.
@@ -738,7 +802,7 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
     const [lockRows]: any = await connection.query("SELECT GET_LOCK('hoc_schema_migrations', 10) AS acquired");
     if (Number(lockRows?.[0]?.acquired) !== 1) throw new Error('Could not acquire the schema migration lock.');
     try {
-      const orderSchemaMigrationEnabled = process.env.HOC_ENABLE_ORDERS_SCHEMA_MIGRATION === '1';
+      const orderSchemaMigrationEnabled = isOrdersSchemaMigrationEnabled();
       const migrations: Array<{
         version: number;
         name: string;
@@ -777,6 +841,15 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
           `]
         });
       }
+      if (orderSchemaMigrationEnabled) {
+        migrations.push({
+          version: 3,
+          name: 'add_order_item_tombstones',
+          statements: [],
+          columns: [],
+          tables: [ORDER_ITEM_TOMBSTONES_CREATE_SQL]
+        });
+      }
       for (const migration of migrations) {
         const checksumInput = [
           ...migration.statements.map((entry) => entry[2]),
@@ -785,9 +858,8 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
         ].join('\n');
         const checksum = createHash('sha256').update(checksumInput).digest('hex');
         const [appliedRows]: any = await connection.execute('SELECT checksum FROM hoc_schema_migrations WHERE version = ?', [migration.version]);
-        if (appliedRows.length) {
-          if (String(appliedRows[0].checksum) !== checksum) throw new Error(`Migration ${migration.version} checksum does not match the applied migration.`);
-          continue;
+        if (appliedRows.length && String(appliedRows[0].checksum) !== checksum) {
+          throw new Error(`Migration ${migration.version} checksum does not match the applied migration.`);
         }
         for (const [tableName, indexName, createSql] of migration.statements) {
           const [indexRows]: any = await connection.execute(
@@ -806,7 +878,9 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
           }
         }
         for (const createSql of migration.tables) await connection.query(createSql);
-        await connection.execute('INSERT INTO hoc_schema_migrations (version, name, checksum) VALUES (?, ?, ?)', [migration.version, migration.name, checksum]);
+        if (!appliedRows.length) {
+          await connection.execute('INSERT INTO hoc_schema_migrations (version, name, checksum) VALUES (?, ?, ?)', [migration.version, migration.name, checksum]);
+        }
       }
       const [ordersVersionRows]: any = await connection.execute(
         "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'version' LIMIT 1"
@@ -814,8 +888,12 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
       const [idempotencyTableRows]: any = await connection.execute(
         "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'order_write_idempotency' LIMIT 1"
       );
+      const [orderItemTombstoneRows]: any = await connection.execute(
+        "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'order_item_tombstones' LIMIT 1"
+      );
       ordersSqlSchemaReady = Array.isArray(ordersVersionRows) && ordersVersionRows.length > 0 &&
-        Array.isArray(idempotencyTableRows) && idempotencyTableRows.length > 0;
+        Array.isArray(idempotencyTableRows) && idempotencyTableRows.length > 0 &&
+        Array.isArray(orderItemTombstoneRows) && orderItemTombstoneRows.length > 0;
     } finally {
       await connection.query("SELECT RELEASE_LOCK('hoc_schema_migrations')");
     }
@@ -4793,7 +4871,7 @@ export interface OrdersReconciliationPreflight {
  * Read-only parity preflight for Orders and Order Items. It never initializes
  * MySQL, writes checkpoints, or saves/repairs the KV snapshot.
  */
-export async function runOrdersReconciliationPreflight(snapshot: any): Promise<OrdersReconciliationPreflight> {
+export async function runOrdersReconciliationPreflight(snapshot: any, connectionOverride?: OrdersSqlSchemaConnection): Promise<OrdersReconciliationPreflight> {
   const report: OrdersReconciliationPreflight = {
     timestamp: new Date().toISOString(),
     isReadOnly: true,
@@ -4814,7 +4892,7 @@ export async function runOrdersReconciliationPreflight(snapshot: any): Promise<O
       activeTombstoneOrderIds: []
     }
   };
-  const currentPool = pool;
+  const currentPool = connectionOverride || pool;
   if (!currentPool) return report;
 
   const cap = <T,>(values: T[]) => values.slice(0, 500);
@@ -4836,6 +4914,10 @@ export async function runOrdersReconciliationPreflight(snapshot: any): Promise<O
       "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'version' LIMIT 1"
     );
     report.schema.versionColumnPresent = Array.isArray(columnRows) && columnRows.length > 0;
+    const [itemTombstoneTableRows]: any = await currentPool.execute(
+      "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'order_item_tombstones' LIMIT 1"
+    );
+    report.schema.orderItemTombstonesPresent = Array.isArray(itemTombstoneTableRows) && itemTombstoneTableRows.length > 0;
 
     const [orderRows]: any = await currentPool.query(
       'SELECT id, order_status, total_amount, total_items, data_json, created_at, updated_at FROM orders'
@@ -4846,17 +4928,22 @@ export async function runOrdersReconciliationPreflight(snapshot: any): Promise<O
     const [tombstoneRows]: any = await currentPool.execute(
       "SELECT id, entity_type FROM deleted_records WHERE entity_type IN ('order', 'order_item')"
     );
+    const [itemTombstoneRows]: any = report.schema.orderItemTombstonesPresent
+      ? await currentPool.execute('SELECT item_id FROM order_item_tombstones')
+      : [[]];
     const sqlOrderById = new Map<string, any>((Array.isArray(orderRows) ? orderRows : []).map((row: any) => [String(row.id).trim(), row] as [string, any]));
     const sqlItems = new Map<string, any>((Array.isArray(itemRows) ? itemRows : []).map((row: any) => [String(row.id).trim(), row] as [string, any]));
     const sqlOrderTombstones = cleanIds((Array.isArray(tombstoneRows) ? tombstoneRows : []).filter((row: any) => row.entity_type === 'order').map((row: any) => row.id));
-    const sqlItemTombstones = cleanIds((Array.isArray(tombstoneRows) ? tombstoneRows : []).filter((row: any) => row.entity_type === 'order_item').map((row: any) => row.id));
+    const sqlItemTombstones = cleanIds([
+      ...(Array.isArray(tombstoneRows) ? tombstoneRows : []).filter((row: any) => row.entity_type === 'order_item').map((row: any) => row.id),
+      ...(Array.isArray(itemTombstoneRows) ? itemTombstoneRows : []).map((row: any) => row.item_id)
+    ]);
     const snapshotOrderTombstones = cleanIds([
       ...(Array.isArray(snapshot?.deletedOrderIds) ? snapshot.deletedOrderIds : []),
       ...collectDeletedOrderIdsFromAuditLogs(Array.isArray(snapshot?.auditLogs) ? snapshot.auditLogs : [])
     ]);
     const snapshotItemTombstones = cleanIds(Array.isArray(snapshot?.deletedOrderItemIds) ? snapshot.deletedOrderItemIds : []);
 
-    report.schema.orderItemTombstonesPresent = sqlItemTombstones.size > 0 || snapshotItemTombstones.size > 0;
     report.counts = {
       snapshotOrders: snapshotOrderById.size, sqlOrders: sqlOrderById.size,
       snapshotOrderItems: snapshotItems.size, sqlOrderItems: sqlItems.size,

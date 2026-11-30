@@ -1,14 +1,17 @@
-import { withReadOnlyMySQLConnection, initMySQLPool, buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs } from '../server/mysqlAdapter';
+import { withReadOnlyMySQLConnection, withMySQLSchemaMigrationConnection, getOrdersSqlCutoverReadiness, runOrdersReconciliationPreflight, getOrdersSqlSchemaMigrationPlan, applyOrdersSqlSchemaMigration, buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs } from '../server/mysqlAdapter';
 
-export type OrdersSqlArguments = { mode: 'reconcile' | 'backfill'; apply: boolean };
+export type OrdersSqlArguments = { mode: 'reconcile' | 'backfill' | 'preflight' | 'migrate-schema'; apply: boolean };
 
 export function parseOrdersSqlArguments(argv: string[]): OrdersSqlArguments {
   if (argv.length === 1 && argv[0] === '--reconcile') return { mode: 'reconcile', apply: false };
+  if (argv.length === 1 && argv[0] === '--preflight') return { mode: 'preflight', apply: false };
+  if (argv.length === 2 && argv[0] === '--migrate-schema' && argv[1] === '--dry-run') return { mode: 'migrate-schema', apply: false };
+  if (argv.length === 3 && argv[0] === '--migrate-schema' && argv[1] === '--apply' && argv[2] === '--confirm-backup') return { mode: 'migrate-schema', apply: true };
   if (argv.length === 2 && argv[0] === '--backfill' && argv[1] === '--dry-run') return { mode: 'backfill', apply: false };
   if (argv.length === 3 && argv[0] === '--backfill' && argv[1] === '--apply' && argv[2] === '--confirm-backup') {
     return { mode: 'backfill', apply: true };
   }
-  throw new TypeError('Usage: npm run reconcile:orders-sql -- --reconcile | --backfill --dry-run | --backfill --apply --confirm-backup');
+  throw new TypeError('Usage: npm run reconcile:orders-sql -- --preflight | --migrate-schema --dry-run | --migrate-schema --apply --confirm-backup | --reconcile | --backfill --dry-run | --backfill --apply --confirm-backup');
 }
 
 function parseJson(value: unknown): any {
@@ -325,6 +328,34 @@ async function main(): Promise<void> {
   catch (error: any) { console.error(error?.message || 'Invalid arguments.'); process.exitCode = 1; return; }
 
   try {
+    if (args.mode === 'preflight') {
+      const report = await withReadOnlyMySQLConnection(async connection => {
+        const [snapshotRows]: any = await connection.execute("SELECT v FROM hoc_kv_store WHERE k = 'hoc_app_db' LIMIT 1");
+        const snapshot = parseJson(Array.isArray(snapshotRows) ? snapshotRows[0]?.v : null);
+        if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) throw new Error('The canonical hoc_app_db snapshot is missing or invalid.');
+        return {
+          runtimeReadiness: getOrdersSqlCutoverReadiness(),
+          preflight: await runOrdersReconciliationPreflight(snapshot, connection)
+        };
+      });
+      console.log(JSON.stringify({ readOnly: true, mutationsPerformed: 0, ...report }, null, 2));
+      return;
+    }
+    if (args.mode === 'migrate-schema' && !args.apply) {
+      const pendingDdl = await withReadOnlyMySQLConnection(connection => getOrdersSqlSchemaMigrationPlan(connection));
+      console.log(JSON.stringify({ readOnly: true, apply: false, pendingDdl }, null, 2));
+      return;
+    }
+    if (args.mode === 'migrate-schema' && args.apply) {
+      const result = await withMySQLSchemaMigrationConnection(async connection => {
+        const [lockRows]: any = await connection.query("SELECT GET_LOCK('hoc_schema_migrations', 10) AS acquired");
+        if (Number(lockRows?.[0]?.acquired) !== 1) throw new Error('Could not acquire the schema migration lock.');
+        try { return await applyOrdersSqlSchemaMigration(connection); }
+        finally { await connection.query("SELECT RELEASE_LOCK('hoc_schema_migrations')"); }
+      });
+      console.log(JSON.stringify({ readOnly: false, apply: result }, null, 2));
+      return;
+    }
     const scan = await readScan();
     const snapshotTombstones = tombstonesFromSnapshot(scan.snapshot);
     for (const row of scan.sqlTombstones) snapshotTombstones.add(String(row.id));
