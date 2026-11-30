@@ -1,5 +1,5 @@
 import { onAppDataRefresh } from '../../utils/appDataRefresh';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { OrderRecord } from '../../types';
@@ -71,6 +71,9 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     loaded: boolean;
   }>('admin-dashboard:recent-orders-v2', { total: 0, items: [], loaded: false });
   const [ordersLoading, setOrdersLoading] = useState(!orderSnapshot.loaded);
+  const [ordersFeedError, setOrdersFeedError] = useState('');
+  const [ordersLastSuccessfulRefresh, setOrdersLastSuccessfulRefresh] = useState<string | null>(null);
+  const ordersRequestSequenceRef = useRef(0);
   const [matrixOrder, setMatrixOrder] = useState<OrderRecord | null>(null);
   const recentOrders = orderSnapshot.items;
   useNotificationTargetListener(['admin'], target => {
@@ -81,20 +84,26 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   });
 
   const loadOrders = async (isSilent = false) => {
+    const requestSequence = ++ordersRequestSequenceRef.current;
     if (!isSilent) setOrdersLoading(true);
     try {
       const res = await fetch('/api/orders');
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data)) {
-          const sorted = sortOrdersUniversally(data, 'NEWEST_FIRST');
-          setOrderSnapshot({ total: Number(res.headers.get('X-Orders-Total-Matches')) || data.length, items: sorted.slice(0, 5), loaded: true });
-        }
+      if (!res.ok) {
+        if (requestSequence === ordersRequestSequenceRef.current) setOrdersFeedError(`CRM orders could not be read (HTTP ${res.status}). Retry the request.`);
+        return;
       }
+      const data = await res.json();
+      if (requestSequence !== ordersRequestSequenceRef.current) return;
+      if (!Array.isArray(data)) throw new Error('The CRM order response was invalid.');
+      const sorted = sortOrdersUniversally(data, 'NEWEST_FIRST');
+      setOrderSnapshot({ total: Number(res.headers.get('X-Orders-Total-Matches')) || data.length, items: sorted.slice(0, 5), loaded: true });
+      setOrdersFeedError('');
+      setOrdersLastSuccessfulRefresh(new Date().toISOString());
     } catch (e) {
       console.warn('Failed to fetch orders:', e);
+      if (requestSequence === ordersRequestSequenceRef.current) setOrdersFeedError('CRM orders could not be read because the network request failed. Retry the request.');
     } finally {
-      if (!isSilent) setOrdersLoading(false);
+      if (requestSequence === ordersRequestSequenceRef.current && !isSilent) setOrdersLoading(false);
     }
   };
 
@@ -423,6 +432,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
   return (
     <div className="w-full min-w-0 space-y-4 sm:space-y-5" id="admin-dashboard-page">
+      {ordersFeedError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
+        <div><p className="font-bold">{ordersFeedError}</p><p className="mt-1 text-xs">{ordersLastSuccessfulRefresh ? `Last successful refresh: ${new Date(ordersLastSuccessfulRefresh).toLocaleString('en-IN')}` : 'No successful refresh is available yet.'}</p></div>
+        <button type="button" onClick={() => void loadOrders(true)} className="rounded-lg border border-red-400 bg-white px-3 py-2 text-xs font-bold text-red-800">Retry</button>
+      </div>}
       {/* The shared title and controls live in the sticky AdminLayout header. */}
       {!hideTopHeader && <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3">
         <div className="min-w-0">
@@ -1247,7 +1260,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
             View All ({orderSnapshot.total}) →
           </button>
         </div>
-        {recentOrders.length === 0 ? (
+        {recentOrders.length === 0 && !ordersFeedError ? (
           <div className="py-6 text-center text-xs text-slate-400">{ordersLoading ? 'Loading recent orders…' : 'No customer orders recorded yet.'}</div>
         ) : (
           <div className="divide-y divide-slate-100 text-xs">

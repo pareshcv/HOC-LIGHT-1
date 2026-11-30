@@ -187,6 +187,9 @@ export const CrmManagementTab: React.FC = () => {
   const [customers, setCustomers] = useState<Customer[]>(initialCrmData.customers || []);
   const [inquiries, setInquiries] = useState<EnquiryRecord[]>(initialCrmData.inquiries || []);
   const [orders, setOrders] = useState<OrderRecord[]>(initialCrmData.orders || []);
+  const [ordersFeedError, setOrdersFeedError] = useState('');
+  const [ordersLastSuccessfulRefresh, setOrdersLastSuccessfulRefresh] = useState<string | null>(null);
+  const crmOrderRequestSequenceRef = React.useRef(0);
   const [hasOlderOrders, setHasOlderOrders] = useState(Boolean(initialCrmData.hasOlderOrders));
   const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(initialCrmData.olderOrdersCursor || null);
   const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
@@ -1023,6 +1026,7 @@ export const CrmManagementTab: React.FC = () => {
   }, [subTab]);
 
   const loadAllCrmData = async (showSyncIndicator = false) => {
+    const orderRequestSequence = ++crmOrderRequestSequenceRef.current;
     if (showSyncIndicator) setLoading(true);
     const currentView = crmLatestViewRef.current;
     try {
@@ -1088,22 +1092,21 @@ export const CrmManagementTab: React.FC = () => {
           setInquiryTotal(Number(data.totalMatches) || page.length);
         }
       }
-      if (ordRes) {
+      if (ordRes?.ok) {
         const payload = await safeJson(ordRes);
         const data = Array.isArray(payload) ? payload : Array.isArray(payload?.orders) ? payload.orders : null;
-        if (data && currentView.factoryOrderTab === crmLatestViewRef.current.factoryOrderTab && currentView.orderSearchQuery === crmLatestViewRef.current.orderSearchQuery) {
-          const tabCountKey = currentView.factoryOrderTab === 'cancelled_rejected' ? 'cancelled' : currentView.factoryOrderTab;
-          const tabCount = Number((payload?.factoryOrderCounts as Record<string, unknown> | undefined)?.[tabCountKey] ?? payload?.totalMatches);
-          const hasAuthoritativeCount = Number.isFinite(tabCount);
-          const transientEmpty = data.length === 0 && orders.length > 0 && (!hasAuthoritativeCount || tabCount > 0);
-          if (!transientEmpty) {
-            setOrders(data);
-            setHasOlderOrders(Boolean(payload?.hasMore));
-            setOlderOrdersCursor(payload?.nextCursor || null);
-            setTotalOrderCount(Number(payload?.factoryOrderCounts?.total ?? payload?.totalMatches ?? data.length));
-            if (payload?.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
-          }
+        if (orderRequestSequence === crmOrderRequestSequenceRef.current && data && currentView.factoryOrderTab === crmLatestViewRef.current.factoryOrderTab && currentView.orderSearchQuery === crmLatestViewRef.current.orderSearchQuery) {
+          setOrders(data);
+          setHasOlderOrders(Boolean(payload?.hasMore));
+          setOlderOrdersCursor(payload?.nextCursor || null);
+          setTotalOrderCount(Number(payload?.totalMatches ?? data.length));
+          if (payload?.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
+          setOrdersFeedError('');
+          setOrdersLastSuccessfulRefresh(new Date().toISOString());
         }
+        if (!data && orderRequestSequence === crmOrderRequestSequenceRef.current) setOrdersFeedError('CRM orders returned an invalid response. Retry the request.');
+      } else if (orderRequestSequence === crmOrderRequestSequenceRef.current) {
+        setOrdersFeedError(`CRM orders could not be read${ordRes ? ` (HTTP ${ordRes.status})` : ' because the network request failed'}. Retry the request.`);
       }
       if (membersRes) { const data = await safeJson(membersRes); if (Array.isArray(data)) setSalesHeads(data.filter(m => m.role === 'SALES_HEAD' && m.status !== 'inactive')); }
       if (auditRes) {
@@ -1167,6 +1170,7 @@ export const CrmManagementTab: React.FC = () => {
 
   const loadCrmOrders = async (tab = factoryOrderTab, append = false): Promise<boolean | null> => {
     if (loadingOlderOrders) return null;
+    const orderRequestSequence = ++crmOrderRequestSequenceRef.current;
     setLoadingOlderOrders(true);
     try {
       const params = new URLSearchParams({
@@ -1177,8 +1181,12 @@ export const CrmManagementTab: React.FC = () => {
       });
       if (append && olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetch(`/api/orders?${params.toString()}`);
-      if (!res.ok) return res.status >= 500 ? null : false;
+      if (!res.ok) {
+        if (orderRequestSequence === crmOrderRequestSequenceRef.current) setOrdersFeedError(`CRM orders could not be read (HTTP ${res.status}). Retry the request.`);
+        return res.status >= 500 ? null : false;
+      }
       const payload = await res.json();
+      if (orderRequestSequence !== crmOrderRequestSequenceRef.current || tab !== crmLatestViewRef.current.factoryOrderTab || orderSearchQuery !== crmLatestViewRef.current.orderSearchQuery) return null;
       const page: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
       setOrders(current => {
         if (!append) return page;
@@ -1189,9 +1197,12 @@ export const CrmManagementTab: React.FC = () => {
       setOlderOrdersCursor(payload.nextCursor || null);
       setTotalOrderCount(Number(payload.factoryOrderCounts?.total ?? payload.totalMatches ?? 0));
       if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
+      setOrdersFeedError('');
+      setOrdersLastSuccessfulRefresh(new Date().toISOString());
       return Boolean(payload.hasMore);
     } catch (error) {
       console.warn('Unable to load CRM order history:', error);
+      if (orderRequestSequence === crmOrderRequestSequenceRef.current) setOrdersFeedError('CRM orders could not be read because the network request failed. Retry the request.');
       return null;
     } finally {
       setLoadingOlderOrders(false);
@@ -2191,6 +2202,10 @@ export const CrmManagementTab: React.FC = () => {
       {subTab === 'orders' && (
         <div className="space-y-3">
           <MonthlyOrderReport />
+          {ordersFeedError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
+            <div><p className="font-bold">{ordersFeedError}</p><p className="mt-1 text-xs">{ordersLastSuccessfulRefresh ? `Last successful refresh: ${new Date(ordersLastSuccessfulRefresh).toLocaleString('en-IN')}` : 'No successful refresh is available yet.'}</p></div>
+            <button type="button" onClick={() => { void loadCrmOrders(factoryOrderTab, false); }} className="rounded-lg border border-red-400 bg-white px-3 py-2 text-xs font-bold text-red-800">Retry</button>
+          </div>}
           {/* Admin Customer Orders 3 Tabs (Running / Completed / Cancelled) */}
           <div
             ref={factoryOrderTabsRef}
@@ -2248,7 +2263,7 @@ export const CrmManagementTab: React.FC = () => {
               <span data-theme-tab-count className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
                 factoryOrderTab === 'cancelled_rejected' ? 'bg-rose-400/20 text-rose-300' : 'bg-slate-100 text-slate-700'
               }`}>
-                {cancelledOrders.length}
+                {factoryOrderCounts.cancelled + factoryOrderCounts.rejected}
               </span>
             </button>
           </div>
@@ -2530,7 +2545,7 @@ export const CrmManagementTab: React.FC = () => {
           </div>
 
           <div data-theme-crm-order-list="mobile" className="space-y-3 lg:hidden">
-            {filteredOrders.length === 0 ? (
+            {filteredOrders.length === 0 && !ordersFeedError ? (
               <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-400 shadow-sm">
                 {hasActiveOrderFilters
                   ? 'No commercial orders match your search and filter criteria.'
@@ -2669,7 +2684,7 @@ order-detail/${ord.id}`;
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredOrders.length === 0 ? (
+                {filteredOrders.length === 0 && !ordersFeedError ? (
                   <tr>
                     <td colSpan={8} className="p-8 text-center text-slate-400 font-semibold">
                       {hasActiveOrderFilters

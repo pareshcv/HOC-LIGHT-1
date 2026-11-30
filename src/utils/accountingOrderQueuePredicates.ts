@@ -1,0 +1,66 @@
+import { isAccountingBillingPendingOrder } from './accountingBillingQueue';
+import { isAccountingStockJvPendingOrder } from './accountingStockJvQueue';
+import { isOrderCancelled } from './universalOrderItemUtils';
+
+export type AccountingOrderQueueRecord = Record<string, any>;
+
+const normalizedCode = (value: unknown): string => String(value ?? '').trim().toUpperCase();
+
+const normalizedBillingOrder = (order: AccountingOrderQueueRecord): AccountingOrderQueueRecord => ({
+  ...order,
+  billingStatus: normalizedCode(order.billingStatus),
+  factoryStage: normalizedCode(order.factoryStage).toLowerCase(),
+  orderStatus: normalizedCode(order.orderStatus).toLowerCase(),
+  cancellationStatus: normalizedCode(order.cancellationStatus).toLowerCase()
+});
+
+export const isAccountingOrderPiPending = (order: AccountingOrderQueueRecord): boolean => {
+  if (isOrderCancelled(order) || !order.piRequired || order.billingReviewRequired) return false;
+  const piStatus = normalizedCode(order.piStatus);
+  if (piStatus === 'PI_APPROVED' || piStatus === 'PI_NOT_REQUIRED') return false;
+  const hasPi = Boolean(order.piFileUrl) || Boolean(order.hasPiRevisions) ||
+    Number(order.piRevisionCount) > 0 || (Array.isArray(order.piRevisions) && order.piRevisions.length > 0);
+  return hasPi
+    ? piStatus === 'PI_REVISION_REQUIRED' || piStatus === 'PI_REJECTED'
+    : piStatus === 'PI_PENDING' || piStatus === 'PENDING' || !piStatus;
+};
+
+export const isAccountingOrderPiRevision = (order: AccountingOrderQueueRecord): boolean =>
+  !isOrderCancelled(order) && Boolean(order.piRequired) && (
+    Boolean(order.piFileUrl) || Boolean(order.hasPiRevisions) || Number(order.piRevisionCount) > 0 ||
+    (Array.isArray(order.piRevisions) && order.piRevisions.length > 0)
+  );
+
+export const isAccountingStockJournalPending = (order: AccountingOrderQueueRecord): boolean =>
+  !isOrderCancelled(order) && normalizedCode(order.factoryDivision) !== 'RAW_MATERIAL' && normalizedCode(order.orderSource) !== 'DIRECT_SKD' &&
+  normalizedCode(order.orderType) !== 'SKD' &&
+  !['POSTED', 'NOT_APPLICABLE'].includes(normalizedCode(order.stockJournalStatus)) &&
+  (normalizedCode(order.stockJournalStatus) === 'PENDING' ||
+    ['PARTIAL_ISSUED', 'FULL_ISSUED', 'ISSUED'].includes(normalizedCode(order.materialStatus)) ||
+    Boolean(order.materialIssuedQty));
+
+export const isAccountingFinishedStockChangePending = (order: AccountingOrderQueueRecord): boolean =>
+  !isOrderCancelled(order) && normalizedCode(order.finishedStockChangeRequest?.status) === 'PENDING';
+
+export const isAccountingBillingPending = (order: AccountingOrderQueueRecord): boolean =>
+  !isOrderCancelled(order) && isAccountingBillingPendingOrder(normalizedBillingOrder(order));
+
+export const isAccountingBillingHistory = (order: AccountingOrderQueueRecord): boolean =>
+  !order.billingReviewRequired && (normalizedCode(order.billingStatus) === 'BILLING_COMPLETED' || Boolean(String(order.invoiceNumber || '').trim()));
+
+export const isAccountingDispatch = (order: AccountingOrderQueueRecord): boolean => {
+  const factoryStage = normalizedCode(order.factoryStage);
+  const orderStatus = normalizedCode(order.orderStatus);
+  return !isOrderCancelled(order) && (
+    factoryStage === 'DISPATCH' || factoryStage === 'COMPLETED' ||
+    orderStatus === 'DISPATCHED' || orderStatus === 'COMPLETED'
+  );
+};
+
+// Keep the legacy order-level invoice classification: split delivery fields and
+// partial invoice records are retained in history and do not reclassify this queue.
+export const isAccountingDispatchWithoutBill = (order: AccountingOrderQueueRecord): boolean =>
+  isAccountingDispatch(order) && !String(order.invoiceNumber || '').trim();
+
+export const isAccountingDispatchWithBill = (order: AccountingOrderQueueRecord): boolean =>
+  isAccountingDispatch(order) && Boolean(String(order.invoiceNumber || '').trim());

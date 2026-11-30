@@ -1,10 +1,11 @@
 import { withReadOnlyMySQLConnection, withMySQLSchemaMigrationConnection, refreshOrdersSqlCutoverReadiness, getOrdersSqlSchemaMigrationPlan, applyOrdersSqlSchemaMigration, initMySQLPool, buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs, normalizeOrderStatusForSql } from '../server/mysqlAdapter';
 
-export type OrdersSqlArguments = { mode: 'reconcile' | 'backfill' | 'preflight' | 'migrate-schema'; apply: boolean; preferKv?: boolean };
+export type OrdersSqlArguments = { mode: 'reconcile' | 'backfill' | 'preflight' | 'audit-accounting' | 'migrate-schema'; apply: boolean; preferKv?: boolean };
 
 export function parseOrdersSqlArguments(argv: string[]): OrdersSqlArguments {
   if (argv.length === 1 && argv[0] === '--reconcile') return { mode: 'reconcile', apply: false };
   if (argv.length === 1 && argv[0] === '--preflight') return { mode: 'preflight', apply: false };
+  if (argv.length === 1 && argv[0] === '--audit-accounting') return { mode: 'audit-accounting', apply: false };
   if (argv.length === 2 && argv[0] === '--migrate-schema' && argv[1] === '--dry-run') return { mode: 'migrate-schema', apply: false };
   if (argv.length === 3 && argv[0] === '--migrate-schema' && argv[1] === '--apply' && argv[2] === '--confirm-backup') return { mode: 'migrate-schema', apply: true };
   if (argv[0] === '--backfill') {
@@ -19,7 +20,7 @@ export function parseOrdersSqlArguments(argv: string[]): OrdersSqlArguments {
       return preferKv ? { mode: 'backfill', apply: true, preferKv: true } : { mode: 'backfill', apply: true };
     }
   }
-  throw new TypeError('Usage: npm run reconcile:orders-sql -- --preflight | --migrate-schema --dry-run | --migrate-schema --apply --confirm-backup | --reconcile | --backfill [--prefer-kv] --dry-run | --backfill [--prefer-kv] --apply --confirm-backup');
+  throw new TypeError('Usage: npm run reconcile:orders-sql -- --preflight | --audit-accounting | --migrate-schema --dry-run | --migrate-schema --apply --confirm-backup | --reconcile | --backfill [--prefer-kv] --dry-run | --backfill [--prefer-kv] --apply --confirm-backup');
 }
 
 function parseJson(value: unknown): any {
@@ -89,6 +90,7 @@ export type OrdersScan = {
   sqlStockGeneral: any[];
   sqlStockJvRecords: any[];
   sqlTombstones: any[];
+  sqlOrderItemTombstones?: any[];
 };
 
 async function readScan(): Promise<OrdersScan> {
@@ -96,16 +98,24 @@ async function readScan(): Promise<OrdersScan> {
     const [snapshotResult]: any = await connection.execute("SELECT v FROM hoc_kv_store WHERE k = 'hoc_app_db' LIMIT 1");
     const snapshot = parseJson(Array.isArray(snapshotResult) ? snapshotResult[0]?.v : null);
     if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) throw new Error('The canonical hoc_app_db snapshot is missing or invalid.');
-    const [orders]: any = await connection.execute('SELECT id, updated_at, data_json FROM orders ORDER BY id');
+    const [orders]: any = await connection.execute('SELECT id, status, order_status, archived_at, total_amount, total_items, sales_rep_id, reference_mobile, updated_at, data_json FROM orders ORDER BY id');
     const [stockGeneral]: any = await connection.execute('SELECT id, created_at, data_json FROM stock_general ORDER BY id');
     const [stockJvRecords]: any = await connection.execute('SELECT id, created_at, data_json FROM stock_jv_records ORDER BY id');
     const [tombstones]: any = await connection.execute("SELECT id FROM deleted_records WHERE entity_type = 'order' ORDER BY id");
+    const [itemTombstones]: any = await connection.execute("SELECT id FROM deleted_records WHERE entity_type = 'order_item' ORDER BY id");
+    let itemTombstoneRows: any[] = [];
+    const [itemTombstoneColumns]: any = await connection.execute("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'order_item_tombstones' AND COLUMN_NAME = 'item_id' LIMIT 1");
+    if (Array.isArray(itemTombstoneColumns) && itemTombstoneColumns.length) {
+      const [rows]: any = await connection.execute('SELECT item_id AS id FROM order_item_tombstones ORDER BY item_id');
+      itemTombstoneRows = Array.isArray(rows) ? rows : [];
+    }
     return {
       snapshot,
       sqlOrders: Array.isArray(orders) ? orders : [],
       sqlStockGeneral: Array.isArray(stockGeneral) ? stockGeneral : [],
       sqlStockJvRecords: Array.isArray(stockJvRecords) ? stockJvRecords : [],
-      sqlTombstones: Array.isArray(tombstones) ? tombstones : []
+      sqlTombstones: Array.isArray(tombstones) ? tombstones : [],
+      sqlOrderItemTombstones: [...(Array.isArray(itemTombstones) ? itemTombstones : []), ...itemTombstoneRows]
     };
   });
 }
@@ -364,12 +374,131 @@ export async function executeOrdersSqlBackfill(
   return { ...report, readOnly: false, apply: result };
 }
 
+const ACCOUNTING_AUDIT_FIELDS: Record<string, (order: any) => unknown> = {
+  piRequired: order => order.piRequired,
+  piStatus: order => order.piStatus,
+  piFilePresent: order => Boolean(order.piFileUrl),
+  piRevisions: order => (Array.isArray(order.piRevisions) ? order.piRevisions : []).map((row: any) => ({
+    status: row?.status, isCurrentApproved: row?.isCurrentApproved, revisionNumber: row?.revisionNumber,
+    filePresent: Boolean(row?.piFileUrl), visibleToCustomer: row?.visibleToCustomer
+  })),
+  billingStatus: order => order.billingStatus,
+  billingReview: order => ({ required: order.billingReviewRequired, reason: order.billingReviewReason, previousAmount: order.billingReviewPreviousAmount }),
+  billingInvoice: order => ({ present: Boolean(order.invoiceNumber), status: order.invoiceStatus, date: order.invoiceDate, amount: order.invoiceAmount ?? order.finalInvoiceAmount ?? order.billedAmount }),
+  billingHistory: order => (Array.isArray(order.billingHistory) ? order.billingHistory : []).map((row: any) => ({
+    present: Boolean(row?.invoiceNumber), recordedAt: row?.recordedAt, reviewRequired: row?.orderRevisionReviewRequired
+  })),
+  stockJournalStatus: order => order.stockJournalStatus,
+  materialState: order => ({ status: order.materialStatus, issued: order.materialIssuedQty, requested: order.materialRequestedQty }),
+  finishedStockChangeRequest: order => ({ status: order.finishedStockChangeRequest?.status, updatedAt: order.finishedStockChangeRequest?.updatedAt }),
+  factoryStage: order => order.factoryStage,
+  orderStatus: order => order.orderStatus ?? order.status,
+  cancellation: order => ({ status: order.cancellationStatus, cancelled: order.isCancelled ?? order.cancelled, at: order.cancelledAt }),
+  rejection: order => ({ status: order.rejectionStatus, accepted: order.factoryAcceptanceStatus }),
+  dispatch: order => ({ status: order.dispatchStatus, deliveredAt: order.deliveredAt, dispatchedAt: order.dispatchedAt, isDispatched: order.isDispatched }),
+  deliveryTimeline: order => order.deliveryTimeline,
+  lr: order => ({ number: order.lrNumber ?? order.biltyNumber, date: order.lrDate ?? order.biltyDate, photoPresent: Boolean(order.lrPhotoUrl || order.biltyPhotoUrl) }),
+  splitInvoice: order => ({ split: order.isSplitDelivery, parts: (Array.isArray(order.deliveryParts) ? order.deliveryParts : []).map((row: any) => ({
+    quantity: row?.quantity, invoicePresent: Boolean(row?.invoiceNumber), status: row?.status, deliveredAt: row?.deliveredAt
+  })) }),
+  timestamps: order => ({ createdAt: order.createdAt ?? order.createdDate, updatedAt: order.updatedAt, invoiceDate: order.invoiceDate, dispatchedAt: order.dispatchedAt, deliveredAt: order.deliveredAt }),
+  totals: order => ({ totalAmount: order.totalAmount, totalItems: order.totalItems }),
+  division: order => ({ factoryDivision: order.factoryDivision, division: order.division }),
+  source: order => ({ orderSource: order.orderSource, orderType: order.orderType, source: order.source })
+};
+
+function auditSafeValue(value: unknown): string {
+  return JSON.stringify(value === undefined ? null : value);
+}
+
+export function buildAccountingAudit(scan: OrdersScan): Record<string, any> {
+  const sqlById = new Map(scan.sqlOrders.map(row => [String(row.id || '').trim(), row]));
+  const mismatches = new Map<string, Array<{ orderId: string; timestampPrecedence: string }>>();
+  for (const order of Array.isArray(scan.snapshot?.orders) ? scan.snapshot.orders : []) {
+    const id = String(order?.id || '').trim();
+    if (!id) continue;
+    const sql = sqlById.get(id);
+    if (!sql) {
+      const rows = mismatches.get('row.missingInSql') || [];
+      rows.push({ orderId: id, timestampPrecedence: 'ambiguous' });
+      mismatches.set('row.missingInSql', rows);
+      continue;
+    }
+    const sqlData = parseJson(sql.data_json);
+    if (!sqlData || typeof sqlData !== 'object') {
+      const rows = mismatches.get('data_json') || [];
+      rows.push({ orderId: id, timestampPrecedence: 'ambiguous' });
+      mismatches.set('data_json', rows);
+      continue;
+    }
+    const kvTime = millis(order.updatedAt || order.updated_at);
+    const sqlTime = millis(sql.updated_at);
+    const timestampPrecedence = kvTime === null || sqlTime === null || kvTime === sqlTime
+      ? 'ambiguous' : sqlTime > kvTime ? 'sqlNewer' : 'kvNewer';
+    for (const [fieldPath, selector] of Object.entries(ACCOUNTING_AUDIT_FIELDS)) {
+      if (auditSafeValue(selector(order)) === auditSafeValue(selector(sqlData))) continue;
+      const rows = mismatches.get(fieldPath) || [];
+      rows.push({ orderId: id, timestampPrecedence });
+      mismatches.set(fieldPath, rows);
+    }
+    const dedicated = [
+      ['_columns.status', String(order.status || 'PENDING').trim(), sql.status],
+      ['_columns.order_status', normalizeOrderStatusForSql(order), sql.order_status],
+      ['_columns.archived_at', millis(order.archivedAt), millis(sql.archived_at)],
+      ['_columns.total_amount', Number(order.totalAmount || 0), Number(sql.total_amount || 0)],
+      ['_columns.total_items', Number(order.totalItems || (Array.isArray(order.items) ? order.items.length : 0)), Number(sql.total_items || 0)],
+      ['_columns.sales_rep_id', String(order.salesRepId || ''), String(sql.sales_rep_id || '')],
+      ['_columns.reference_mobile', String(order.referenceId || '').replace(/\D/g, '').slice(-10), String(sql.reference_mobile || '').replace(/\D/g, '').slice(-10)]
+    ] as const;
+    for (const [fieldPath, expected, actual] of dedicated) {
+      const equal = fieldPath.endsWith('archived_at') ? expected === actual :
+        fieldPath.endsWith('total_amount') || fieldPath.endsWith('total_items') ? Number(expected) === Number(actual) :
+        String(expected ?? '').trim().toUpperCase() === String(actual ?? '').trim().toUpperCase();
+      if (equal) continue;
+      const rows = mismatches.get(fieldPath) || [];
+      rows.push({ orderId: id, timestampPrecedence });
+      mismatches.set(fieldPath, rows);
+    }
+  }
+  const snapshotIds = new Set((Array.isArray(scan.snapshot?.orders) ? scan.snapshot.orders : []).map((order: any) => String(order?.id || '').trim()).filter(Boolean));
+  for (const id of sqlById.keys()) {
+    if (!id || snapshotIds.has(id)) continue;
+    const rows = mismatches.get('row.missingInSnapshot') || [];
+    rows.push({ orderId: id, timestampPrecedence: 'ambiguous' });
+    mismatches.set('row.missingInSnapshot', rows);
+  }
+  const fieldMismatches = [...mismatches.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([fieldPath, orders]) => ({
+    fieldPath, mismatchCount: orders.length, orders: orders.sort((a, b) => a.orderId.localeCompare(b.orderId))
+  }));
+  const snapshotOrderTombstoneCount = tombstonesFromSnapshot(scan.snapshot).size;
+  const snapshotItemTombstoneCount = new Set((Array.isArray(scan.snapshot?.deletedOrderItemIds) ? scan.snapshot.deletedOrderItemIds : []).map((id: any) => String(id || '').trim()).filter(Boolean)).size;
+  const sqlOrderItemTombstoneIds = new Set((scan.sqlOrderItemTombstones || []).map(row => String(row.id || '').trim()).filter(Boolean));
+  return {
+    readOnly: true,
+    mutationsPerformed: 0,
+    snapshotOrderCount: Array.isArray(scan.snapshot?.orders) ? scan.snapshot.orders.length : 0,
+    sqlOrderCount: scan.sqlOrders.length,
+    orderTombstones: { snapshot: snapshotOrderTombstoneCount, sql: scan.sqlTombstones.length },
+    orderItemTombstones: { snapshot: snapshotItemTombstoneCount, sql: sqlOrderItemTombstoneIds.size },
+    totalMismatchCount: fieldMismatches.reduce((sum, row) => sum + row.mismatchCount, 0),
+    fieldMismatches
+  };
+}
+
+export async function executeAccountingAudit(adapter: { readScan: () => Promise<OrdersScan> } = { readScan }): Promise<Record<string, any>> {
+  return buildAccountingAudit(await adapter.readScan());
+}
+
 async function main(): Promise<void> {
   let args: OrdersSqlArguments;
   try { args = parseOrdersSqlArguments(process.argv.slice(2)); }
   catch (error: any) { console.error(error?.message || 'Invalid arguments.'); process.exitCode = 1; return; }
 
   try {
+    if (args.mode === 'audit-accounting') {
+      console.log(JSON.stringify(await executeAccountingAudit(), null, 2));
+      return;
+    }
     if (args.mode === 'preflight') {
       const report = await withReadOnlyMySQLConnection(async connection => {
         const [snapshotRows]: any = await connection.execute("SELECT v FROM hoc_kv_store WHERE k = 'hoc_app_db' LIMIT 1");

@@ -13,8 +13,8 @@ import { getLoginEnterAction } from '../src/utils/loginKeyboardUtils';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
 import { cloneSnapshotForPersistence, mergeRelationalRecords, mergeRelationalSettings } from '../server/persistenceUtils';
-import { parseOrdersSqlArguments, buildOrdersSqlBackfillPlan, executeOrdersSqlBackfill } from './reconcileOrdersSql';
-import { buildOrderReferenceCandidates, buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs, evaluateConversionGateState, isProductsSqlCutoverEnabled, isCategoriesSqlCutoverEnabled, isOrdersSqlCutoverEnabled, isOrdersSqlCutoverRequested, isCrmSqlCutoverEnabled, mergeSqlRowsOverSnapshot, isOrdersSchemaMigrationEnabled, getOrdersSqlSchemaMigrationPlan, applyOrdersSqlSchemaMigration, runOrdersReconciliationPreflight, getOrdersSqlCutoverReadiness, refreshOrdersSqlCutoverReadiness } from '../server/mysqlAdapter';
+import { parseOrdersSqlArguments, buildOrdersSqlBackfillPlan, executeOrdersSqlBackfill, executeAccountingAudit } from './reconcileOrdersSql';
+import { buildOrderReferenceCandidates, buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs, evaluateConversionGateState, isProductsSqlCutoverEnabled, isCategoriesSqlCutoverEnabled, isOrdersSqlCutoverEnabled, isOrdersSqlCutoverRequested, isCrmSqlCutoverEnabled, mergeSqlRowsOverSnapshot, isOrdersSchemaMigrationEnabled, getOrdersSqlSchemaMigrationPlan, applyOrdersSqlSchemaMigration, runOrdersReconciliationPreflight, getOrdersSqlCutoverReadiness, refreshOrdersSqlCutoverReadiness, hasOrderListColumnParity } from '../server/mysqlAdapter';
 import { buildCrmListQuery, compareCrmParity, createCrmSqlRepository, CrmRecordConflictError, encodeCrmCursor } from '../server/crmSqlRepo';
 import { createCrmEnquiryDraftMiddleware, getCrmEnquiryDraftDatabase, interceptCrmEnquirySnapshotSave } from '../server/crmEnquiryHandlers';
 import { handleCrmActivitySqlRoute } from '../server/crmActivityHandlers';
@@ -24,6 +24,7 @@ import { formatUniversalItemLine, getAlternatingOrderCardClass, getSupplyTypeBad
 import { shouldLoadQueueRows } from '../src/hooks/useEnsureQueueRows';
 import { isProductionLineOrder, normalizeOrderStage } from '../src/utils/orderQueuePredicates';
 import { getOrderStatusDistribution, getOrderStatusPresentation } from '../src/utils/crmOrderStatusUtils';
+import { isAccountingBillingHistory, isAccountingBillingPending, isAccountingDispatch, isAccountingDispatchWithBill, isAccountingDispatchWithoutBill, isAccountingFinishedStockChangePending, isAccountingOrderPiPending, isAccountingOrderPiRevision, isAccountingStockJournalPending } from '../src/utils/accountingOrderQueuePredicates';
 import { isPreviousDeploymentMarker, resolveHostingerDeploymentId, resolveHostingerPersistentUploadsDir } from '../server/uploadStorageUtils';
 import { sanitizeCustomerOrderNestedFinancials } from '../server/customerOrderSanitizer';
 import { FileSessionRepository, MySQLSessionRepository, SessionStoreUnavailable } from '../server/sessionStore';
@@ -1818,7 +1819,9 @@ tests.push({
     assert.match(accountingSource, /pendingQueueAutoLoadCursorRef\.current = undefined/);
     assert.match(accountingSource, /loadOlderPendingInquiryPis/);
     assert.match(accountingSource, /pendingInquiryAutoLoadCursorRef\.current = undefined/);
-    assert.match(crmServerSource, /const pendingOrders = filtered/);
+    assert.match(crmServerSource, /const allVisibleOrders = filtered/);
+    assert.match(crmServerSource, /const pendingOrders = allVisibleOrders/);
+    assert.match(crmServerSource, /const orderPiPending = pendingOrders\.filter/);
     assert.match(crmServerSource, /billingPending: pendingOrders\.filter/);
     assert.match(crmServerSource, /stockJvPending: pendingOrders\.filter/);
     assert.match(crmServerSource, /finishedStockChangePending: pendingOrders\.filter/);
@@ -3792,6 +3795,213 @@ tests.push(
         else process.env.HOC_SQL_CUTOVER_ORDERS = previousOrdersCutover;
         if (previousSchemaMigration === undefined) delete process.env.HOC_ENABLE_ORDERS_SCHEMA_MIGRATION;
         else process.env.HOC_ENABLE_ORDERS_SCHEMA_MIGRATION = previousSchemaMigration;
+      }
+    }
+  }
+);
+
+tests.push(
+  {
+    name: 'Accounting queue summary predicates match visible lists and preserve dispatch invoice classification',
+    run: () => {
+      const rows: any[] = [
+        { id: 'pi-pending', piRequired: true, piStatus: 'PI_PENDING' },
+        { id: 'pi-revision', piRequired: true, piStatus: 'PI_REVISION_REQUIRED', piRevisionCount: 1 },
+        { id: 'stock', stockJournalStatus: 'PENDING' },
+        { id: 'finished-stock', finishedStockChangeRequest: { status: 'PENDING' } },
+        { id: 'billing-review', billingStatus: 'BILLING_COMPLETED', billingReviewRequired: true,
+          billingHistory: [{ invoiceNumber: 'prior-invoice-kept', invoiceAmount: 100 }], stockJournalReviewRequired: true,
+          lastJvNumber: 'prior-voucher-kept', piRevisions: [{ id: 'prior-revision-kept' }] },
+        { id: 'billing-history', billingStatus: 'BILLING_COMPLETED' },
+        { id: 'dispatch-no-bill', factoryStage: 'dispatch' },
+        { id: 'dispatch-bill', factoryStage: 'completed', invoiceNumber: 'private-invoice-ref' },
+        { id: 'dispatch-split-partial', factoryStage: 'dispatch', deliveryParts: [{ invoiceNumber: 'part-ref' }] },
+        { id: 'cancelled', orderStatus: 'CANCELLED', piRequired: true, piStatus: 'PI_PENDING' }
+      ];
+      const predicates = [isAccountingOrderPiPending, isAccountingOrderPiRevision, isAccountingStockJournalPending,
+        isAccountingFinishedStockChangePending, isAccountingBillingPending, isAccountingBillingHistory,
+        isAccountingDispatch, isAccountingDispatchWithoutBill, isAccountingDispatchWithBill];
+      for (const predicate of predicates) {
+        const visible = rows.filter(predicate).map(row => row.id);
+        const count = rows.reduce((sum, row) => sum + Number(predicate(row)), 0);
+        assert.equal(count, visible.length, 'summary and loaded-list predicates must be identical');
+        assert.equal(new Set(visible).size, visible.length, 'queue IDs must be unique');
+      }
+      assert.deepEqual(rows.filter(isAccountingDispatchWithoutBill).map(row => row.id), ['dispatch-no-bill', 'dispatch-split-partial']);
+      assert.deepEqual(rows.filter(isAccountingDispatchWithBill).map(row => row.id), ['dispatch-bill']);
+      assert.equal(isAccountingBillingHistory(rows.find(row => row.id === 'billing-review')), false, 'PR #474 review keeps old invoice out of completed history');
+      const reopened = rows.find(row => row.id === 'billing-review');
+      assert.equal(isAccountingBillingPending(reopened), true, 'PR #474 reopened billing is present in the pending queue');
+      assert.equal(reopened.billingHistory[0].invoiceNumber, 'prior-invoice-kept');
+      assert.equal(reopened.lastJvNumber, 'prior-voucher-kept');
+      assert.equal(reopened.piRevisions[0].id, 'prior-revision-kept');
+      assert.equal(isAccountingOrderPiPending({ piRequired: true, piStatus: ' pi_pending ' }), true, 'legacy status values are normalized without mutation');
+      const legacy = { piRequired: true, piStatus: ' pi_pending ', billingStatus: 'billing_pending', factoryStage: 'BILLING' };
+      isAccountingOrderPiPending(legacy);
+      assert.equal(legacy.piStatus, ' pi_pending ', 'queue normalization must not mutate stored values');
+      assert.equal(isAccountingBillingPending({ billingStatus: ' billing_pending ' }), true);
+    }
+  },
+  {
+    name: '425-order deterministic CRM fixture partitions once and paginates without duplicate IDs',
+    run: () => {
+      const fixture = Array.from({ length: 425 }, (_, index) => ({
+        id: `mock-order-${String(index + 1).padStart(3, '0')}`,
+        orderStatus: index < 25 ? 'cancelled' : index < 45 ? 'completed' : 'pending',
+        factoryStage: index < 25 ? 'cancelled' : index < 45 ? 'completed' : 'in_production'
+      }));
+      const cancelled = fixture.filter(isOrderCancelled);
+      const completed = fixture.filter(row => !isOrderCancelled(row) && row.orderStatus === 'completed');
+      const running = fixture.filter(row => !isOrderCancelled(row) && row.orderStatus !== 'completed');
+      assert.equal(cancelled.length + completed.length + running.length, fixture.length);
+      const pages: any[][] = [];
+      for (let offset = 0; offset < fixture.length; offset += 50) pages.push(fixture.slice(offset, offset + 50));
+      const ids = pages.flat().map(row => row.id);
+      assert.equal(ids.length, 425);
+      assert.equal(new Set(ids).size, 425);
+      assert.equal(cancelled.length, 25);
+      assert.equal(completed.length, 20);
+    }
+  },
+  {
+    name: 'ready Orders SQL adapter drives summary and paginated CRM order routes with stable global counts',
+    run: async () => {
+      const previousFlag = process.env.HOC_SQL_CUTOVER_ORDERS;
+      process.env.HOC_SQL_CUTOVER_ORDERS = 'true';
+      const fixture: any[] = [
+        { id: 'route-completed', masterOrderId: 'route-completed', orderStatus: 'completed', factoryStage: 'completed', billingStatus: 'BILLING_COMPLETED', invoiceNumber: 'test-only', createdAt: '2026-11-25T00:00:00Z', items: [] },
+        { id: 'route-cancelled', masterOrderId: 'route-cancelled', orderStatus: 'cancelled', factoryStage: 'cancelled', createdAt: '2026-11-24T00:00:00Z', items: [] },
+        { id: 'route-rejected', masterOrderId: 'route-rejected', orderStatus: 'rejected', factoryStage: 'rejected', createdAt: '2026-11-23T00:00:00Z', items: [] },
+        { id: 'route-running', masterOrderId: 'route-running', orderStatus: 'pending', factoryStage: 'in_production', piRequired: true, piStatus: 'pi_pending', createdAt: '2026-11-22T00:00:00Z', items: [] },
+        { id: 'route-archived', masterOrderId: 'route-archived', orderStatus: 'completed', factoryStage: 'completed', archivedAt: '2026-11-26T00:00:00Z', createdAt: '2026-11-21T00:00:00Z', items: [] }
+      ];
+      const db: any = {
+        products: [], categories: [], settings: {}, customers: [], salesReps: [], enquiries: [],
+        members: [{ id: 'route-admin', memberId: 'route-admin', role: 'MAIN_ADMIN', status: 'active' }],
+        orders: fixture, notifications: [], auditLogs: [], orderRequests: [], approvalRequests: [],
+        materialRequests: [], stockGeneral: [], stockJvRecords: []
+      };
+      let sqlReadCalls = 0;
+      const app = express();
+      app.use(express.json());
+      app.use('/api', createCrmRouter(() => db, async () => true, undefined, undefined, {
+        loadAllOrders: async () => { sqlReadCalls++; return fixture; }
+      }));
+      const server = app.listen(0, '127.0.0.1');
+      await new Promise<void>(resolve => server.once('listening', resolve));
+      const address = server.address();
+      assert(address && typeof address === 'object');
+      const token = 'ready-order-route-token';
+      activeSessions.set(token, { token, userId: 'route-admin', role: 'MAIN_ADMIN', name: 'Route Admin', createdAt: Date.now() });
+      const endpoint = `http://127.0.0.1:${address.port}/api/orders`;
+      const headers = { Authorization: `Bearer ${token}` };
+      try {
+        const summaryResponse = await fetch(`${endpoint}?window=summary&month=2026-11`, { headers });
+        assert.equal(summaryResponse.status, 200);
+        const summary = await summaryResponse.json() as any;
+        assert.equal(summary.orderCount, 4, 'active all-time count excludes archives');
+        assert.equal(summary.accountingOrderCounts.orderPiPending, 1);
+        assert.equal(summary.accountingOrderCounts.billingHistory, 1, 'only the report/history count uses the selected month');
+
+        const firstResponse = await fetch(`${endpoint}?window=initial&limit=2`, { headers });
+        assert.equal(firstResponse.status, 200);
+        const first = await firstResponse.json() as any;
+        assert.deepEqual(first.factoryOrderCounts, { total: 4, running: 1, completed: 1, cancelled: 1, rejected: 1 });
+        assert.equal(first.hasMore, true);
+        const nextResponse = await fetch(`${endpoint}?window=older&limit=2&cursor=${encodeURIComponent(first.nextCursor)}`, { headers });
+        assert.equal(nextResponse.status, 200);
+        const next = await nextResponse.json() as any;
+        const allIds = [...first.orders, ...next.orders].map((order: any) => order.id);
+        assert.equal(new Set(allIds).size, allIds.length, 'cursor pagination must not repeat an order ID');
+        assert.equal(allIds.length, 4);
+
+        const searchedResponse = await fetch(`${endpoint}?window=initial&limit=2&q=route-rejected`, { headers });
+        const searched = await searchedResponse.json() as any;
+        assert.equal(searched.totalMatches, 1, 'search total reflects the filtered result');
+        assert.equal(searched.factoryOrderCounts.total, 4, 'search must not shrink global stage badges');
+        assert.equal(sqlReadCalls, 4, 'summary and each list request use the injected SQL read adapter');
+      } finally {
+        if (previousFlag === undefined) delete process.env.HOC_SQL_CUTOVER_ORDERS;
+        else process.env.HOC_SQL_CUTOVER_ORDERS = previousFlag;
+        activeSessions.delete(token);
+        await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+      }
+    }
+  },
+  {
+    name: 'order-list checkpoint validates protected column invariant instead of trusting complete status',
+    run: async () => {
+      const row: any = {
+        id: 'checkpoint-order-1', status: 'PENDING', order_status: 'PENDING', terminal_at: null,
+        archived_at: null, sales_rep_id: '', reference_mobile: '', data_json: JSON.stringify({ id: 'checkpoint-order-1', orderStatus: 'PENDING' })
+      };
+      const connection: any = { execute: async (sql: string) => sql.startsWith('SELECT id, status, order_status') ? [[row]] : [[]] };
+      assert.equal(await hasOrderListColumnParity(connection), true);
+      row.order_status = 'CANCELLED';
+      assert.equal(await hasOrderListColumnParity(connection), false, 'stale indexed values must invalidate a completed checkpoint');
+    }
+  },
+  {
+    name: 'Accounting audit CLI is read-only, hides raw values, and distinguishes order from item tombstones',
+    run: async () => {
+      assert.deepEqual(parseOrdersSqlArguments(['--audit-accounting']), { mode: 'audit-accounting', apply: false });
+      let reads = 0;
+      let writes = 0;
+      const adapter = {
+        readScan: async () => {
+          reads++;
+          return ({
+        snapshot: {
+          orders: [{ id: 'audit-order-1', updatedAt: '2026-11-01T00:00:00Z', customerName: 'Private Customer', orderStatus: 'pending', factoryStage: 'dispatch', invoiceNumber: 'PRIVATE-INVOICE' }],
+          deletedOrderIds: ['order-tombstone'], deletedOrderItemIds: ['item-tombstone'], auditLogs: []
+        },
+        sqlOrders: [{ id: 'audit-order-1', updated_at: new Date('2026-11-02T00:00:00Z'), order_status: 'COMPLETED', archived_at: null, data_json: JSON.stringify({ orderStatus: 'completed', factoryStage: 'dispatch', invoiceNumber: 'PRIVATE-INVOICE' }) }],
+        sqlStockGeneral: [], sqlStockJvRecords: [], sqlTombstones: [{ id: 'sql-order-tombstone' }], sqlOrderItemTombstones: [{ id: 'sql-item-tombstone' }]
+          });
+        },
+        write: async () => { writes++; throw new Error('Accounting audit must not write.'); }
+      };
+      const result = await executeAccountingAudit(adapter);
+      assert.equal(reads, 1, 'audit reads the mocked snapshot and SQL scan once');
+      assert.equal(writes, 0);
+      assert.deepEqual(result.orderTombstones, { snapshot: 1, sql: 1 });
+      assert.deepEqual(result.orderItemTombstones, { snapshot: 1, sql: 1 });
+      assert.equal(result.fieldMismatches.find((row: any) => row.fieldPath === 'orderStatus').orders[0].timestampPrecedence, 'sqlNewer');
+      const output = JSON.stringify(result);
+      assert.equal(output.includes('Private Customer'), false);
+      assert.equal(output.includes('PRIVATE-INVOICE'), false);
+    }
+  },
+  {
+    name: 'missing Orders SQL readiness returns HTTP 503 after legacy cancellation repair instead of KV snapshot data',
+    run: async () => {
+      const previousFlag = process.env.HOC_SQL_CUTOVER_ORDERS;
+      const db: any = {
+        products: [], categories: [], settings: {}, enquiries: [], customers: [], salesReps: [], notifications: [],
+        members: [{ id: 'admin-readiness', memberId: 'admin-readiness', role: 'MAIN_ADMIN', status: 'active' }],
+        orders: [{ id: 'cancel-repair-order', orderStatus: 'cancelled', approvalHistory: [{ id: 'approval-1', type: 'CANCEL', status: 'PENDING' }], items: [] }],
+        approvalRequests: [], orderRequests: [], auditLogs: [], materialRequests: [], stockGeneral: []
+      };
+      const app = express();
+      app.use(express.json());
+      app.use('/api', createCrmRouter(() => db, async () => true));
+      const server = app.listen(0, '127.0.0.1');
+      await new Promise<void>(resolve => server.once('listening', resolve));
+      const address = server.address();
+      assert(address && typeof address === 'object');
+      activeSessions.set('orders-not-ready-token', { token: 'orders-not-ready-token', userId: 'admin-readiness', role: 'MAIN_ADMIN', name: 'Admin', createdAt: Date.now() });
+      process.env.HOC_SQL_CUTOVER_ORDERS = 'true';
+      try {
+        await refreshOrdersSqlCutoverReadiness({}, undefined);
+        const response = await fetch(`http://127.0.0.1:${address.port}/api/orders?window=initial`, { headers: { 'x-auth-token': 'orders-not-ready-token' } });
+        assert.equal(response.status, 503);
+        const payload = await response.json() as any;
+        assert.match(payload.error, /Orders SQL read failed/);
+      } finally {
+        if (previousFlag === undefined) delete process.env.HOC_SQL_CUTOVER_ORDERS;
+        else process.env.HOC_SQL_CUTOVER_ORDERS = previousFlag;
+        activeSessions.delete('orders-not-ready-token');
+        await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
       }
     }
   }

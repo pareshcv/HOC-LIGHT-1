@@ -1985,6 +1985,39 @@ export function isOrderListBackfillReady(): boolean {
   return orderListBackfillReady;
 }
 
+/** The list-column checkpoint protects these values, so verify the values themselves on restart. */
+export async function hasOrderListColumnParity(connectionOverride?: any): Promise<boolean> {
+  const currentPool = connectionOverride || pool;
+  if (!currentPool) return false;
+  try {
+    const [rows]: any = await currentPool.execute(
+      'SELECT id, status, order_status, terminal_at, archived_at, sales_rep_id, reference_mobile, data_json FROM orders ORDER BY id'
+    );
+    for (const row of Array.isArray(rows) ? rows : []) {
+      let order: any;
+      try { order = JSON.parse(String(row.data_json || 'null')); } catch { return false; }
+      if (!order || typeof order !== 'object') return false;
+      const terminal = getOrderTerminalStatus(order);
+      const expectedTerminalAt = getOrderTerminalAt(order, terminal);
+      const sameDate = (left: any, right: any) => {
+        if (left == null || left === '') return right == null || right === '';
+        const a = new Date(left).getTime();
+        const b = right == null || right === '' ? Number.NaN : new Date(right).getTime();
+        return Number.isFinite(a) && a === b;
+      };
+      if (String(row.order_status || '').trim().toUpperCase() !== normalizeOrderStatusForSql(order) ||
+          !sameDate(row.terminal_at, expectedTerminalAt) ||
+          !sameDate(row.archived_at, order.archivedAt || null) ||
+          String(row.sales_rep_id || '') !== String(order.salesRepId || '') ||
+          String(row.reference_mobile || '') !== normalizeOrderReferenceMobile(order.referenceId)) return false;
+    }
+    return true;
+  } catch (error) {
+    console.error('[Hostinger MySQL] Could not verify order-list column parity:', error);
+    return false;
+  }
+}
+
 /**
  * Start the order-list index backfill outside the request path. Progress is
  * checkpointed after small primary-key batches so deploy restarts can resume.
@@ -2009,16 +2042,24 @@ export async function startOrderListColumnBackfill(): Promise<void> {
     console.error('[Hostinger MySQL] Unable to start order-list index backfill:', error);
     return;
   }
-  if (String(stateRows?.[0]?.status || '') === 'complete') {
+  if (String(stateRows?.[0]?.status || '') === 'complete' && await hasOrderListColumnParity(currentPool)) {
     orderListBackfillReady = true;
     orderListBackfillRunning = false;
     return;
   }
 
   void (async () => {
-    let checkpoint = String(stateRows?.[0]?.checkpoint_value || '');
-    let processedCount = Number(stateRows?.[0]?.processed_count || 0);
+    let checkpoint = String(stateRows?.[0]?.status || '') === 'complete' ? '' : String(stateRows?.[0]?.checkpoint_value || '');
+    let processedCount = checkpoint ? Number(stateRows?.[0]?.processed_count || 0) : 0;
     try {
+      if (!String(stateRows?.[0]?.status || '').match(/^(running|pending)$/)) {
+        await currentPool.execute(
+          `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
+           VALUES (?, ?, 'pending', 0)
+           ON DUPLICATE KEY UPDATE checkpoint_value = VALUES(checkpoint_value), status = 'pending', processed_count = 0`,
+          [ORDER_LIST_BACKFILL_KEY, '']
+        );
+      }
       for (;;) {
         const [rows]: any = await currentPool.execute(
           'SELECT id, status, order_status, archived_at, data_json, updated_at FROM orders WHERE id > ? ORDER BY id ASC LIMIT 100',
@@ -2026,6 +2067,15 @@ export async function startOrderListColumnBackfill(): Promise<void> {
         );
         const batch = Array.isArray(rows) ? rows : [];
         if (!batch.length) {
+          if (!(await hasOrderListColumnParity(currentPool))) {
+            await currentPool.execute(
+              `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
+               VALUES (?, '', 'pending', 0)
+               ON DUPLICATE KEY UPDATE checkpoint_value = '', status = 'pending', processed_count = 0`,
+              [ORDER_LIST_BACKFILL_KEY]
+            );
+            throw new Error('Order-list indexed-column invariant failed after backfill; checkpoint remains incomplete.');
+          }
           await currentPool.execute(
             `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
              VALUES (?, ?, 'complete', ?)
