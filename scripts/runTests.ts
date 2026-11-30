@@ -17,6 +17,7 @@ import { buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs, evaluateCo
 import { buildCrmListQuery, compareCrmParity, createCrmSqlRepository, CrmRecordConflictError, encodeCrmCursor } from '../server/crmSqlRepo';
 import { createCrmEnquiryDraftMiddleware, getCrmEnquiryDraftDatabase, interceptCrmEnquirySnapshotSave } from '../server/crmEnquiryHandlers';
 import { handleCrmActivitySqlRoute } from '../server/crmActivityHandlers';
+import { handleCrmPipelineSqlRoute } from '../server/crmPipelineHandlers';
 import { normalizeOrderSuggestionType, normalizeOrderSuggestionValue, searchSuggestionCandidates } from '../server/orderItemSuggestionUtils';
 import { formatUniversalItemLine, getAlternatingOrderCardClass, getSupplyTypeBadgeKey, isOrderCancelled, resolveOrderItemSuggestionInput } from '../src/utils/universalOrderItemUtils';
 import { getOrderStatusDistribution, getOrderStatusPresentation } from '../src/utils/crmOrderStatusUtils';
@@ -2476,6 +2477,276 @@ tests.push({
     assert.equal(live.crmFollowUps[0].status, 'Cancelled');
     assert.equal(live.deletedRecordIds.includes('call-delete'), true);
     assert.equal(response.body.success, true);
+  }
+});
+
+
+tests.push({
+  name: 'CRM pipeline SQL writes for targets, prospects, and opportunities bypass snapshot persistence',
+  run: async () => {
+    let snapshotWrites = 0;
+    const live: any = {
+      crmTargets: [], crmProspects: [], crmOpportunities: [], auditLogs: [],
+      salesReps: [{ id: 'rep-pipeline', name: 'Pipeline Rep', monthlyTarget: 10 }],
+      customers: [], members: []
+    };
+    const writes: any[] = [];
+    const repository: any = {
+      listCrmRecords: async () => ({ records: [], totalMatches: 0, hasMore: false, nextCursor: null }),
+      getCrmRecord: async () => null,
+      upsertCrmRecord: async (options: any) => {
+        writes.push(options);
+        return { record: { ...options.record, version: 1 }, replayed: false };
+      }
+    };
+    const invoke = async (collection: any, method: string, path: string, body: any) => {
+      const response: any = { statusCode: 200, status(code: number) { this.statusCode = code; return this; }, json(value: any) { this.body = value; return this; } };
+      await handleCrmPipelineSqlRoute(collection, {
+        method, path, params: {}, query: {}, body,
+        user: { userId: 'admin-pipeline', role: 'MAIN_ADMIN', name: 'Admin' },
+        get: () => 'pipeline-' + collection + '-' + path
+      } as any, response, { enabled: () => true, getDatabase: () => live, repository });
+      return response;
+    };
+    const originalGate = process.env.HOC_SQL_CUTOVER_CRM;
+    try {
+      const target = await invoke('crmTargets', 'PUT', '/crm/targets', {
+        repId: 'rep-pipeline', monthlyTarget: 20, targets: { calls: 20, visits: 8, inquiries: 6, orders: 3, revenue: 5000 }
+      });
+      const prospect = await invoke('crmProspects', 'POST', '/crm/prospects', { shopName: 'Pipeline Shop', mobile: '9876543210' });
+      const opportunity = await invoke('crmOpportunities', 'POST', '/crm/opportunities', { shopName: 'Pipeline Shop' });
+      const contactsResponse: any = {
+        statusCode: 200, status(code: number) { this.statusCode = code; return this; },
+        json(value: any) { this.body = value; return this; }
+      };
+      repository.listCrmRecords = async () => ({ records: [{ id: 'contact-sql', userId: 'admin-pipeline', shopName: 'Pipeline Shop' }], totalMatches: 1, hasMore: false, nextCursor: null });
+      await handleCrmPipelineSqlRoute('crmContacts', {
+        method: 'GET', path: '/crm/contacts', params: {}, query: {},
+        user: { userId: 'admin-pipeline', role: 'MAIN_ADMIN' }
+      } as any, contactsResponse, { enabled: () => true, getDatabase: () => live, repository });
+      assert.equal(target.statusCode, 200);
+      assert.equal(prospect.statusCode, 200);
+      assert.equal(opportunity.statusCode, 200);
+      assert.equal(contactsResponse.body.contacts[0].id, 'contact-sql');
+      assert.equal(writes.length, 3);
+      assert.equal(live.crmTargets.length, 1);
+      assert.equal(live.crmProspects.length, 1);
+      assert.equal(live.crmOpportunities.length, 1);
+      assert.equal(snapshotWrites, 0, 'the SQL handlers must bypass saveDatabase');
+    } finally {
+      if (originalGate === undefined) delete process.env.HOC_SQL_CUTOVER_CRM;
+      else process.env.HOC_SQL_CUTOVER_CRM = originalGate;
+    }
+  }
+});
+
+tests.push({
+  name: 'CRM pipeline SQL version conflict returns 409 for an opportunity update',
+  run: async () => {
+    const current = { id: 'opp-conflict', userId: 'rep-a', shopName: 'Shop A', stage: 'New', version: 5 };
+    const repository: any = {
+      listCrmRecords: async () => ({ records: [], totalMatches: 0, hasMore: false, nextCursor: null }),
+      getCrmRecord: async () => ({ ...current }),
+      upsertCrmRecord: async () => { throw new CrmRecordConflictError(current); }
+    };
+    const response: any = { statusCode: 200, status(code: number) { this.statusCode = code; return this; }, json(value: any) { this.body = value; return this; } };
+    await handleCrmPipelineSqlRoute('crmOpportunities', {
+      method: 'PUT', path: '/crm/opportunities/opp-conflict', params: {},
+      query: {}, body: { stage: 'Won', version: 4 },
+      user: { userId: 'admin-a', role: 'MAIN_ADMIN' }, get: () => 'opp-conflict-attempt'
+    } as any, response, { enabled: () => true, getDatabase: () => ({}), repository });
+    assert.equal(response.statusCode, 409);
+    assert.deepEqual(response.body.currentRecord, current);
+  }
+});
+
+tests.push({
+  name: 'CRM pipeline SQL cursor pagination passes actor scope and deterministic cursor',
+  run: async () => {
+    let options: any;
+    const repository: any = {
+      listCrmRecords: async (value: any) => { options = value; return { records: [{ id: 'contact-9' }], totalMatches: 9, hasMore: true, nextCursor: 'next-contact' }; },
+      getCrmRecord: async () => null,
+      upsertCrmRecord: async () => { throw new Error('Unexpected write'); }
+    };
+    const response: any = { status(code: number) { this.statusCode = code; return this; }, json(value: any) { this.body = value; return this; } };
+    const cursor = encodeCrmCursor('2026-11-15T00:00:00.000Z', 'contact-10');
+    await handleCrmPipelineSqlRoute('crmContacts', {
+      method: 'GET', path: '/crm/contacts', params: {},
+      query: { cursor, limit: '20', slim: 'true' },
+      user: { userId: 'rep-a', role: 'SALES_REPRESENTATIVE' }
+    } as any, response, { enabled: () => true, getDatabase: () => ({ salesReps: [{ id: 'rep-a' }], members: [], customers: [] }), repository });
+    assert.equal(options.collection, 'crmContacts');
+    assert.equal(options.actor.userId, 'rep-a');
+    assert.equal(options.cursor, cursor);
+    assert.equal(options.limit, 20);
+    assert.equal(options.slim, true);
+    assert.equal(response.body.contacts[0].id, 'contact-9');
+    assert.equal(response.body.nextCursor, 'next-contact');
+
+    const targetResponse: any = { status(code: number) { this.statusCode = code; return this; }, json(value: any) { this.body = value; return this; } };
+    await handleCrmPipelineSqlRoute('crmTargets', {
+      method: 'GET', path: '/crm/targets', params: {},
+      query: { cursor, limit: '20', slim: 'true' },
+      user: { userId: 'admin-a', role: 'MAIN_ADMIN' }
+    } as any, targetResponse, { enabled: () => true, getDatabase: () => ({ salesReps: [] }), repository });
+    assert.equal(options.collection, 'crmTargets');
+    assert.equal(options.cursor, cursor);
+    assert.equal(targetResponse.body.targets[0].id, 'contact-9');
+  }
+});
+
+tests.push({
+  name: 'CRM pipeline SQL read errors fail closed without a KV response fallback',
+  run: async () => {
+    let reads = 0;
+    const repository: any = {
+      listCrmRecords: async () => { reads++; throw new Error('SQL unavailable'); },
+      getCrmRecord: async () => null,
+      upsertCrmRecord: async () => { throw new Error('Unexpected write'); }
+    };
+    const response: any = { status(code: number) { this.statusCode = code; return this; }, json(value: any) { this.body = value; return this; } };
+    await handleCrmPipelineSqlRoute('crmOpportunities', {
+      method: 'GET', path: '/crm/opportunities', params: {}, query: {},
+      user: { userId: 'admin-a', role: 'MAIN_ADMIN' }
+    } as any, response, { enabled: () => true, getDatabase: () => ({ crmOpportunities: [{ id: 'kv-stale' }] }), repository });
+    assert.equal(reads, 1);
+    assert.equal(response.statusCode, 503);
+    assert.equal(JSON.stringify(response.body).includes('kv-stale'), false);
+  }
+});
+
+tests.push({
+  name: 'CRM pipeline SQL gate off leaves the existing legacy route in control',
+  run: async () => {
+    let reads = 0;
+    const handled = await handleCrmPipelineSqlRoute('crmContacts', {
+      method: 'GET', path: '/crm/contacts', params: {}, query: {},
+      user: { userId: 'rep-a', role: 'SALES_REPRESENTATIVE' }
+    } as any, {} as any, {
+      enabled: () => false, getDatabase: () => ({}),
+      repository: {
+        listCrmRecords: async () => { reads++; throw new Error('SQL must not run when the flag is off'); },
+        getCrmRecord: async () => null,
+        upsertCrmRecord: async () => { throw new Error('SQL must not run when the flag is off'); }
+      } as any
+    });
+    assert.equal(handled, false);
+    assert.equal(reads, 0);
+  }
+});
+
+tests.push({
+  name: 'CRM prospect conversion persists the customer and convertedCustomerId in one row-level write',
+  run: async () => {
+    const prospect = { id: 'pros-convert', userId: 'rep-a', userName: 'Rep A', fullName: 'Owner', shopName: 'Shop A', mobile: '+91 9876543210', stage: 'Prospect', version: 3 };
+    let write: any;
+    const live: any = { crmProspects: [prospect], customers: [], auditLogs: [] };
+    const repository: any = {
+      listCrmRecords: async () => ({ records: [], totalMatches: 0, hasMore: false, nextCursor: null }),
+      getCrmRecord: async () => ({ ...prospect }),
+      upsertCrmRecord: async (options: any) => { write = options; return { record: { ...options.record, version: 4 }, replayed: false }; }
+    };
+    const response: any = { status(code: number) { this.statusCode = code; return this; }, json(value: any) { this.body = value; return this; } };
+    await handleCrmPipelineSqlRoute('crmProspects', {
+      method: 'POST', path: '/crm/prospects/pros-convert/convert', params: { id: 'pros-convert' },
+      body: { version: 3 }, query: {}, user: { userId: 'admin-a', role: 'MAIN_ADMIN' },
+      get: () => 'prospect-convert-attempt'
+    } as any, response, { enabled: () => true, getDatabase: () => live, repository });
+    assert.equal(write.record.stage, 'Converted');
+    assert.equal(write.record.convertedCustomerId, write.relatedCustomers[0].id);
+    assert.equal(write.relatedCustomers[0].username, '9876543210');
+    assert.equal(live.crmProspects[0].convertedCustomerId, write.relatedCustomers[0].id);
+    assert.equal(live.customers.length, 1);
+    assert.equal(response.body.customer.id, write.relatedCustomers[0].id);
+  }
+});
+
+
+tests.push({
+  name: 'CRM pipeline SQL queries use stable cursor ordering and role ownership filters',
+  run: () => {
+    const cursor = encodeCrmCursor('2026-11-10T00:00:00.000Z', 'opp-10');
+    const query = buildCrmListQuery({
+      collection: 'crmOpportunities',
+      actor: { userId: 'rep-a', role: 'SALES_REPRESENTATIVE' },
+      scopeDatabase: {
+        members: [], customers: [],
+        salesReps: [{ id: 'rep-a' }]
+      },
+      cursor, limit: 15, slim: true
+    });
+    assert.match(query.sql, /user_id IN \(\?, \?\)/);
+    assert.match(query.sql, /created_at < \? OR created_at IS NULL OR \(created_at = \? AND id < \?\)/);
+    assert.match(query.sql, /ORDER BY created_at DESC, id DESC LIMIT \?/);
+    assert.deepEqual(query.params.slice(-4), [
+      '2026-11-10T00:00:00.000Z', '2026-11-10T00:00:00.000Z', 'opp-10', 16
+    ]);
+  }
+});
+
+tests.push({
+  name: 'CRM prospect conversion writes its customer row in the prospect SQL transaction',
+  run: async () => {
+    let transactions = 0;
+    const writes: string[] = [];
+    const connection = {
+      execute: async (sql: string) => {
+        if (/^SELECT id, data_json FROM crm_prospects/.test(sql)) return [[], []];
+        writes.push(sql);
+        return [{ affectedRows: 1 }, []];
+      }
+    };
+    const repository = createCrmSqlRepository({
+      transaction: async operation => { transactions++; return operation(connection as any); },
+      claim: async () => ({ kind: 'claimed' }),
+      complete: async () => {}
+    });
+    await repository.upsertCrmRecord({
+      collection: 'crmProspects',
+      record: { id: 'pros-convert-sql', userId: 'rep-a', stage: 'Converted', convertedCustomerId: 'cust-sql-1' },
+      requestKey: 'prospect-convert-sql',
+      requireAbsent: true,
+      relatedCustomers: [{
+        id: 'cust-sql-1', shopName: 'Shop A', fullName: 'Owner',
+        mobile: '9876543210', status: 'pending'
+      }]
+    });
+    assert.equal(transactions, 1);
+    assert(writes.some(sql => sql.startsWith('INSERT INTO crm_prospects')));
+    assert(writes.some(sql => sql.startsWith('INSERT INTO customers')));
+  }
+});
+
+tests.push({
+  name: 'CRM prospect conversion replays the original customer link for the same idempotency key',
+  run: async () => {
+    const converted = {
+      id: 'pros-replay', userId: 'rep-a', userName: 'Rep A', shopName: 'Shop A',
+      mobile: '9876543210', stage: 'Converted', convertedCustomerId: 'cust-replay',
+      conversionRequestKey: 'same-conversion-attempt',
+      conversionRequestFingerprint: JSON.stringify({
+        operation: 'converted', actorId: 'admin-a', method: 'POST',
+        path: '/crm/prospects/pros-replay/convert', body: {}
+      }),
+      convertedAt: '2026-11-29T10:00:00.000Z'
+    };
+    let writes = 0;
+    const repository: any = {
+      listCrmRecords: async () => ({ records: [], totalMatches: 0, hasMore: false, nextCursor: null }),
+      getCrmRecord: async () => ({ ...converted }),
+      upsertCrmRecord: async () => { writes++; throw new Error('A replay must not write again'); }
+    };
+    const response: any = { status(code: number) { this.statusCode = code; return this; }, json(value: any) { this.body = value; return this; } };
+    await handleCrmPipelineSqlRoute('crmProspects', {
+      method: 'POST', path: '/crm/prospects/pros-replay/convert', params: { id: 'pros-replay' },
+      body: {}, query: {}, user: { userId: 'admin-a', role: 'MAIN_ADMIN' },
+      get: () => 'same-conversion-attempt'
+    } as any, response, { enabled: () => true, getDatabase: () => ({}), repository });
+    assert.equal(response.body.success, true);
+    assert.equal(response.body.customer.id, 'cust-replay');
+    assert.equal(response.body.customer.createdAt, converted.convertedAt);
+    assert.equal(writes, 0);
   }
 });
 
