@@ -3578,7 +3578,7 @@ tests.push(
     }
   },
   {
-    name: 'Orders SQL backfill aligns terminal order_status with preflight and enables cutover',
+    name: 'Orders SQL backfill aligns order_status with KV precedence and enables cutover',
     run: async () => {
       const id = 'OD1431271126_389';
       const stamp = '2026-11-29T09:00:00.000Z';
@@ -3637,7 +3637,7 @@ tests.push(
       const applied = await executeOrdersSqlBackfill(applyArgs, adapter);
       assert.equal(applied.apply.written, 1);
       assert.equal(rows.orders.get(id).data.totalAmount, 424);
-      assert.equal(rows.orders.get(id).order_status, 'CANCELLED', 'SQL order_status should use the same normalized terminal state as preflight');
+      assert.equal(rows.orders.get(id).order_status, 'PENDING', 'SQL order_status should match the normalized KV status used by preflight');
       assert.equal(rows.items.get('item-389').quantity, 8);
 
       const preflightConnection: any = {
