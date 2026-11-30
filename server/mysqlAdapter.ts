@@ -2748,20 +2748,11 @@ async function startSnapshotDomainBackfill(snapshot: any, currentPool: mysql.Poo
   snapshotDomainBackfillRunning = true;
   void (async () => {
     try {
-      const orderDomainKey = `${SNAPSHOT_DOMAIN_BACKFILL_KEY}_orders`;
-      const [orderCheckpointRows]: any = await currentPool.execute(
-        'SELECT status FROM hoc_migration_checkpoints WHERE migration_key = ? LIMIT 1',
-        [orderDomainKey]
-      );
-      ordersSnapshotBackfillReady = String(orderCheckpointRows?.[0]?.status || '') === 'complete' &&
-        await hasSnapshotDomainParity(snapshot, currentPool, 'orders');
-      const [checkpointRows]: any = await currentPool.execute(
-        'SELECT status FROM hoc_migration_checkpoints WHERE migration_key = ? LIMIT 1',
-        [SNAPSHOT_DOMAIN_BACKFILL_KEY]
-      );
-      if (String(checkpointRows?.[0]?.status || '') === 'complete' && await hasSnapshotDomainParity(snapshot, currentPool)) {
+      const orderPreflight = await runOrdersReconciliationPreflight(snapshot, currentPool);
+      ordersSnapshotBackfillReady = orderPreflight.status === 'IN_SYNC';
+      if (await hasSnapshotDomainParity(snapshot, currentPool)) {
         snapshotDomainBackfillReady = true;
-        ordersSnapshotBackfillReady = await hasSnapshotDomainParity(snapshot, currentPool, 'orders');
+        ordersSnapshotBackfillReady = (await runOrdersReconciliationPreflight(snapshot, currentPool)).status === 'IN_SYNC';
         return;
       }
       await currentPool.execute(
@@ -2800,7 +2791,6 @@ async function startSnapshotDomainBackfill(snapshot: any, currentPool: mysql.Poo
         );
         const domainComplete = String(domainRows?.[0]?.status || '') === 'complete';
         if (domainComplete && await hasSnapshotDomainParity(snapshot, currentPool, domain)) {
-          if (domain === 'orders') ordersSnapshotBackfillReady = true;
           continue;
         }
         await currentPool.execute(
@@ -2822,7 +2812,7 @@ async function startSnapshotDomainBackfill(snapshot: any, currentPool: mysql.Poo
            ON DUPLICATE KEY UPDATE checkpoint_value = 'complete', status = 'complete', processed_count = VALUES(processed_count)`,
           [domainKey, processed]
         );
-        if (domain === 'orders') ordersSnapshotBackfillReady = await hasSnapshotDomainParity(snapshot, currentPool, 'orders');
+        if (domain === 'orders') ordersSnapshotBackfillReady = (await runOrdersReconciliationPreflight(snapshot, currentPool)).status === 'IN_SYNC';
       }
       if (!(await hasSnapshotDomainParity(snapshot, currentPool))) {
         throw new Error('Snapshot-to-domain ID parity did not pass. Snapshot cutover remains disabled.');
@@ -2834,7 +2824,7 @@ async function startSnapshotDomainBackfill(snapshot: any, currentPool: mysql.Poo
         [SNAPSHOT_DOMAIN_BACKFILL_KEY, SNAPSHOT_DOMAIN_PARITY_TABLES.reduce((sum, [key]) => sum + (snapshot?.[key]?.length || 0), 0)]
       );
       snapshotDomainBackfillReady = true;
-      ordersSnapshotBackfillReady = await hasSnapshotDomainParity(snapshot, currentPool, 'orders');
+      ordersSnapshotBackfillReady = (await runOrdersReconciliationPreflight(snapshot, currentPool)).status === 'IN_SYNC';
       lastRelationalSnapshotSignatures = buildRelationalSnapshotSignatures(snapshot);
       console.info('[Hostinger MySQL] Snapshot-to-domain backfill completed with exact ID parity.');
     } catch (error) {
@@ -3095,6 +3085,29 @@ export async function withCrmTransaction<T>(
   } finally {
     connection.release();
   }
+}
+
+export async function refreshOrdersSqlCutoverReadiness(
+  snapshot: any,
+  connectionOverride?: OrdersSqlSchemaConnection
+): Promise<{ runtimeReadiness: ReturnType<typeof getOrdersSqlCutoverReadiness>; preflight: OrdersReconciliationPreflight }> {
+  const currentPool = connectionOverride || pool;
+  ordersSqlSchemaReady = false;
+  ordersSnapshotBackfillReady = false;
+  if (!currentPool) {
+    const preflight = await runOrdersReconciliationPreflight(snapshot, undefined);
+    return { runtimeReadiness: getOrdersSqlCutoverReadiness(), preflight };
+  }
+
+  const preflight = await runOrdersReconciliationPreflight(snapshot, currentPool);
+  const [idempotencyRows]: any = await currentPool.execute(
+    "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'order_write_idempotency' LIMIT 1"
+  );
+  ordersSqlSchemaReady = preflight.schema.versionColumnPresent &&
+    preflight.schema.orderItemTombstonesPresent &&
+    Array.isArray(idempotencyRows) && idempotencyRows.length > 0;
+  ordersSnapshotBackfillReady = preflight.status === 'IN_SYNC';
+  return { runtimeReadiness: getOrdersSqlCutoverReadiness(), preflight };
 }
 
 export function getOrdersSqlCutoverReadiness() {
@@ -4698,6 +4711,19 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
       ...relationalAuxiliary,
       settings: relationalSettings
     });
+
+    // Refresh the Orders cutover gate from live schema and parity evidence before
+    // the server serves requests. This is read-only and does not require schema
+    // migration to be enabled when the required objects already exist.
+    if (isOrdersSqlCutoverRequested()) {
+      try {
+        await refreshOrdersSqlCutoverReadiness(consolidatedDb, pool);
+      } catch (error) {
+        ordersSqlSchemaReady = false;
+        ordersSnapshotBackfillReady = false;
+        console.warn('[Hostinger MySQL] Orders cutover readiness check failed; keeping SQL cutover disabled:', error);
+      }
+    }
 
     // Start the idempotent domain backfill from the reconciled DB. KV remains
     // canonical until exact source/target ID parity is recorded.

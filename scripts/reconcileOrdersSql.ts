@@ -1,4 +1,4 @@
-import { withReadOnlyMySQLConnection, withMySQLSchemaMigrationConnection, getOrdersSqlCutoverReadiness, runOrdersReconciliationPreflight, getOrdersSqlSchemaMigrationPlan, applyOrdersSqlSchemaMigration, initMySQLPool, buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs } from '../server/mysqlAdapter';
+import { withReadOnlyMySQLConnection, withMySQLSchemaMigrationConnection, refreshOrdersSqlCutoverReadiness, getOrdersSqlSchemaMigrationPlan, applyOrdersSqlSchemaMigration, initMySQLPool, buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs } from '../server/mysqlAdapter';
 
 export type OrdersSqlArguments = { mode: 'reconcile' | 'backfill' | 'preflight' | 'migrate-schema'; apply: boolean; preferKv?: boolean };
 
@@ -371,10 +371,7 @@ async function main(): Promise<void> {
         const [snapshotRows]: any = await connection.execute("SELECT v FROM hoc_kv_store WHERE k = 'hoc_app_db' LIMIT 1");
         const snapshot = parseJson(Array.isArray(snapshotRows) ? snapshotRows[0]?.v : null);
         if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) throw new Error('The canonical hoc_app_db snapshot is missing or invalid.');
-        return {
-          runtimeReadiness: getOrdersSqlCutoverReadiness(),
-          preflight: await runOrdersReconciliationPreflight(snapshot, connection)
-        };
+        return await refreshOrdersSqlCutoverReadiness(snapshot, connection);
       });
       console.log(JSON.stringify({ readOnly: true, mutationsPerformed: 0, ...report }, null, 2));
       return;
@@ -396,7 +393,18 @@ async function main(): Promise<void> {
     }
     if (args.mode === 'backfill') {
       const report = await executeOrdersSqlBackfill(args);
-      console.log(JSON.stringify(report, null, 2));
+      if (args.apply) {
+        const runtimeReadiness = await withReadOnlyMySQLConnection(async connection => {
+          const [snapshotRows]: any = await connection.execute("SELECT v FROM hoc_kv_store WHERE k = 'hoc_app_db' LIMIT 1");
+          const snapshot = parseJson(Array.isArray(snapshotRows) ? snapshotRows[0]?.v : null);
+          if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) throw new Error('The canonical hoc_app_db snapshot is missing or invalid.');
+          const refreshed = await refreshOrdersSqlCutoverReadiness(snapshot, connection);
+          return refreshed.runtimeReadiness;
+        });
+        console.log(JSON.stringify({ ...report, runtimeReadiness }, null, 2));
+      } else {
+        console.log(JSON.stringify(report, null, 2));
+      }
       return;
     }
     const scan = await readScan();
