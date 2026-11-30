@@ -133,7 +133,7 @@ function createReport(scan: OrdersScan, mode: 'reconcile' | 'backfill') {
       sqlStockJvRecordCount: scan.sqlStockJvRecords.length,
       stockJvRecordsMissingInSql: countMissingSideEffectIds(scan.snapshot.stockJvRecords, scan.sqlStockJvRecords)
     },
-    note: 'Only side-effect rows linked to orders being backfilled are considered for apply; newer and timestamp-ambiguous SQL rows are preserved.'
+    note: 'Order-linked stock side-effect rows are reconciled independently of header changes; newer and timestamp-ambiguous SQL rows are preserved.'
   };
 }
 
@@ -178,7 +178,7 @@ async function writeBackfill(scan: OrdersScan, planOrders: any[], tombstoneIds: 
   let written = 0;
   let skippedNewer = 0;
   const relatedOrderIds = new Set<string>();
-  for (const order of planOrders) {
+  for (const order of Array.isArray(scan.snapshot.orders) ? scan.snapshot.orders : []) {
     for (const value of [order?.id, order?.masterOrderId]) {
       const relatedId = String(value || '').trim();
       if (relatedId) relatedOrderIds.add(relatedId);
