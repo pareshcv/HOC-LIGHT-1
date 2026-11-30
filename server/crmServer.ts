@@ -99,6 +99,9 @@ import {
   isCrmSqlCutoverEnabled,
   isOrdersSqlCutoverEnabled,
   isOrdersSqlCutoverRequested,
+  loadOrderByIdFromRelational,
+  loadOrderSideEffectRecordsFromMySQL,
+  mergeSqlRowsOverSnapshot,
   evaluateConversionGateState,
   withCrmTransaction,
   persistOrdersWithinTransaction,
@@ -7709,10 +7712,22 @@ identifier, password } = req.body;
   });
 
   // Get Single Order with Full Audit Trail & Details
-  router.get('/orders/:id', (req: Request, res: Response) => {
+  router.get('/orders/:id', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    let order: any;
+    if (isOrdersSqlCutoverRequested()) {
+      if (!isOrdersSqlCutoverEnabled()) {
+        return res.status(503).json({ error: 'Orders SQL is requested but its schema and snapshot readiness checks are not complete.' });
+      }
+      const sqlResult = await loadOrderByIdFromRelational(id);
+      if (!sqlResult.available) {
+        return res.status(503).json({ error: 'Order SQL detail read failed; refusing to serve a stale snapshot fallback.' });
+      }
+      order = sqlResult.order;
+    } else {
+      order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    }
     if (!order) {
       return res.status(404).json({ error: 'Order not found.' });
     }
@@ -11523,15 +11538,22 @@ identifier, password } = req.body;
   });
 
   // Accounting Stock Journal (JV) History
-  router.get('/accounting/stock-jv-history', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.get('/accounting/stock-jv-history', requireRoles('ACCOUNTING'), async (req: Request, res: Response) => {
     // F14: a signed-in customer must not view staff financial/audit queues.
     // Staff response shape and customer-owned /orders projections stay unchanged.
     if (String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER') {
       return res.status(403).json({ error: 'Staff operational data is not available to customer accounts.' });
     }
     const db = ensureCrmDataInitialized(getDatabase());
+    let stockJvRecords = db.stockJvRecords || [];
+    if (isOrdersSqlCutoverRequested()) {
+      if (!isOrdersSqlCutoverEnabled()) return res.status(503).json({ error: 'Orders SQL is requested but its schema and snapshot readiness checks are not complete.' });
+      const sqlRecords = await loadOrderSideEffectRecordsFromMySQL('stockJvRecords');
+      if (!sqlRecords) return res.status(503).json({ error: 'Stock JV SQL read failed; refusing to serve a stale snapshot fallback.' });
+      stockJvRecords = mergeSqlRowsOverSnapshot(sqlRecords, stockJvRecords);
+    }
     // Only return posted records (ignore any store keeper pending drafts).
-    const validRecords = (db.stockJvRecords || []).filter((r: any) => r.postedBy !== 'Store Keeper Pending' && !r.orderRevisionReviewRequired && !['REVERSAL_PENDING', 'REVERSED', 'CANCELLED'].includes(String(r.status || '').toUpperCase()));
+    const validRecords = stockJvRecords.filter((r: any) => r.postedBy !== 'Store Keeper Pending' && !r.orderRevisionReviewRequired && !['REVERSAL_PENDING', 'REVERSED', 'CANCELLED'].includes(String(r.status || '').toUpperCase()));
     const query = String(req.query.q || '').trim().toLowerCase();
     const filtered = query ? validRecords.filter((record: any) => [record.orderId, record.masterOrderId, record.productName, record.itemName, record.model, record.createdBy, record.postedBy, record.notes].some(value => String(value || '').toLowerCase().includes(query))) : validRecords;
     if (!req.query.limit) return res.json(filtered);
@@ -14865,7 +14887,7 @@ identifier, password } = req.body;
   });
 
   // Stock General / Material Consumption Board
-  router.get('/stock-general', (req: Request, res: Response) => {
+  router.get('/stock-general', async (req: Request, res: Response) => {
     // F14: a signed-in customer must not view staff financial/audit queues.
     // Staff response shape and customer-owned /orders projections stay unchanged.
     if (String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER') {
@@ -14875,6 +14897,12 @@ identifier, password } = req.body;
     const { masterOrderId } = req.query;
 
     let items = [...(db.stockGeneral || [])];
+    if (isOrdersSqlCutoverRequested()) {
+      if (!isOrdersSqlCutoverEnabled()) return res.status(503).json({ error: 'Orders SQL is requested but its schema and snapshot readiness checks are not complete.' });
+      const sqlItems = await loadOrderSideEffectRecordsFromMySQL('stockGeneral');
+      if (!sqlItems) return res.status(503).json({ error: 'Stock General SQL read failed; refusing to serve a stale snapshot fallback.' });
+      items = mergeSqlRowsOverSnapshot(sqlItems, items);
+    }
     if (masterOrderId) {
       items = items.filter(s => s.masterOrderId === masterOrderId);
     }
