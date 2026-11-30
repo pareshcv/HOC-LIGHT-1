@@ -13,7 +13,7 @@ import { getLoginEnterAction } from '../src/utils/loginKeyboardUtils';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
 import { cloneSnapshotForPersistence, mergeRelationalRecords, mergeRelationalSettings } from '../server/persistenceUtils';
-import { buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs, evaluateConversionGateState, isProductsSqlCutoverEnabled, isCategoriesSqlCutoverEnabled, isOrdersSqlCutoverEnabled, isOrdersSqlCutoverRequested, isCrmSqlCutoverEnabled } from '../server/mysqlAdapter';
+import { buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs, evaluateConversionGateState, isProductsSqlCutoverEnabled, isCategoriesSqlCutoverEnabled, isOrdersSqlCutoverEnabled, isOrdersSqlCutoverRequested, isCrmSqlCutoverEnabled, mergeSqlRowsOverSnapshot } from '../server/mysqlAdapter';
 import { buildCrmListQuery, compareCrmParity, createCrmSqlRepository, CrmRecordConflictError, encodeCrmCursor } from '../server/crmSqlRepo';
 import { createCrmEnquiryDraftMiddleware, getCrmEnquiryDraftDatabase, interceptCrmEnquirySnapshotSave } from '../server/crmEnquiryHandlers';
 import { handleCrmActivitySqlRoute } from '../server/crmActivityHandlers';
@@ -3076,6 +3076,11 @@ tests.push(
       assert.equal(shouldLoadQueueRows(122, 0, true, false, false, true), false);
       assert.equal(isProductionLineOrder({ factoryDivision: 'production_line' }), true);
       assert.equal(normalizeOrderStage(' IN_PRODUCTION '), 'in_production');
+      assert.deepEqual(
+        mergeSqlRowsOverSnapshot([{ id: 'jv-1', totalQuantity: 4 }], [{ id: 'jv-1', totalQuantity: 2 }, { id: 'legacy-jv' }]),
+        [{ id: 'jv-1', totalQuantity: 4 }, { id: 'legacy-jv' }],
+        'committed SQL journal records win over stale snapshot copies while legacy rows remain visible'
+      );
     }
   },
   {
