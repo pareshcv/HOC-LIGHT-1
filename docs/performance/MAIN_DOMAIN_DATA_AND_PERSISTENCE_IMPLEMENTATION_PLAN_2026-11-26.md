@@ -4,7 +4,7 @@
 
 **Current status:** PR #456 was merged on 2026-11-26. This plan is the implementation baseline; live rollout measurements remain unverified.
 
-**Part 1 — Master Data Audit:** PR #490 (`https://github.com/pareshcv/HOC-LIGHT-1/pull/490`) is open and unmerged on `perf/pr4a-masterdata-reconciliation`. It documents the remaining KV snapshot keys, current table/file/route mappings, the existing broad snapshot cutover gate, and a read-only parity CLI for master data. No data migration, DDL, cutover, live DB access, merge, or deployment is included. See `PR4A_MASTER_DATA_AUDIT.md` for the source audit and boundaries.
+**Part 1 — Master Data Audit:** PR #493 (`https://github.com/pareshcv/HOC-LIGHT-1/pull/493`) merged on 2026-11-30 from `perf/pr4a-column-mismatch-diagnostics`. It added safe column/payload mismatch counts and timestamp comparison buckets to the read-only master-data reconciliation CLI. The source audit remains in `PR4A_MASTER_DATA_AUDIT.md`; live production parity is not verified by that merge.
 
 ## 1. Goals and boundaries
 
@@ -69,3 +69,11 @@ After an approved deployment, capture live before/after timings with the same ac
 Implemented in this PR: domain tables and checkpointed backfill; ID/content parity gates; write ordering and full-snapshot rollback; customer-scoped order history; role-scoped CRM reads; indexed sales order reads after the ownership-column backfill; sales dashboard, report, month-option, and Universal Order Search scoping; completed-history keyset paging for admin Universal Order Search; and domain-tagged revision refreshes for selected order dashboards.
 
 Still requiring live rollout evidence: actual before/after speed measurements and observed operational behavior under the live workload. Those measurements require the approved merge and deployment, and cannot be truthfully reported from code review alone.
+
+
+## 8. Part 2 — Master Catalog SQL cutover status (2026-11-30)
+
+- Source audit confirms products and categories have declared SQL tables. Product variants and pricing are embedded in `products.data_json`; no separate variant or price-list table was found in the adapter schema or collection mapping.
+- The catalog-only `--catalog-reconcile` preflight reads only the canonical snapshot, products, categories, and product tombstones. It reports product/category parity, duplicated SQL-column differences, category orphans in KV and SQL, and active-product/tombstone collisions without querying customer or member tables. Variants, pricing, tax, image references, and other product fields are compared as part of the complete product JSON payload.
+- Historical diagnostics reported all 36 product rows with an `updatedAt` difference and 11 category SQL-column mismatches. `Category` has no `updatedAt` field, while the declared SQL `categories.updated_at` is auto-maintained; this PR excludes that metadata timestamp from category payload parity but keeps category name/slug/description and full JSON comparisons. The product timestamp differences remain unresolved pending a current read-only production scan. No catalog SQL cutover route or gate is introduced by this PR. Current live parity could not be verified from the repository connector; any material mismatch or non-comparable snapshot must keep future independent gates `HOC_SQL_CUTOVER_PRODUCTS` and `HOC_SQL_CUTOVER_CATEGORIES` off; neither gate is introduced or changed in this PR.
+- Before live enablement: take a fresh verified SQL and code backup, run the read-only catalog preflight against production, resolve every mismatch, and retain code-only rollback. Do not run DDL, backfill, or apply modes from this PR.
