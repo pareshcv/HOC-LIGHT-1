@@ -52,6 +52,12 @@ function idHash(value: unknown): string {
   return createHash('sha256').update(String(value ?? '')).digest('hex').slice(0, 12);
 }
 
+function timestampSeconds(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const time = value instanceof Date ? value.getTime() : new Date(String(value)).getTime();
+  return Number.isFinite(time) ? Math.floor(time / 1000) : null;
+}
+
 function asRecordRows(value: unknown): any[] {
   return Array.isArray(value) ? value.filter(item => item && typeof item === 'object' && !Array.isArray(item)) : [];
 }
@@ -87,6 +93,14 @@ function normalizedColumnMismatches(domain: string, row: any, record: any): stri
     const sqlValue = row?.[column] == null ? '' : String(row[column]);
     const jsonValue = record?.[field] == null ? '' : String(record[field]);
     if (sqlValue !== jsonValue) mismatches.push(column);
+  }
+  const timestampColumns = domain === 'salesReps' || domain === 'compatibilityRules'
+    ? [['created_at', 'createdAt']]
+    : [['updated_at', 'updatedAt']];
+  for (const [column, field] of timestampColumns) {
+    const sqlTime = timestampSeconds(row?.[column]);
+    const recordTime = timestampSeconds(record?.[field]);
+    if (sqlTime !== recordTime && (sqlTime !== null || recordTime !== null)) mismatches.push(column);
   }
   if (domain === 'products') {
     const sqlPrice = Number(row?.price || 0);
@@ -136,7 +150,7 @@ function compareDomain(snapshot: any, sqlRows: any[], domain: typeof ARRAY_DOMAI
     missingInSqlCount: missingInSql.length,
     missingInKvCount: missingInKv.length,
     payloadMismatchCount: payloadMismatches.length,
-    indexedColumnMismatchCount: columnMismatches.length,
+    sqlColumnMismatchCount: columnMismatches.length,
     sampleIdHashes: [...new Set([...missingInSql, ...missingInKv, ...payloadMismatches, ...columnMismatches])].slice(0, 5).map(idHash),
     matches: comparable && mismatchCount === 0
   };

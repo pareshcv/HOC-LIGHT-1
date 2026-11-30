@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import {
   ARRAY_DOMAINS,
   READ_QUERIES,
+  compareDomain,
   compareSettings,
   parseArguments,
   relationshipReport
@@ -37,6 +38,11 @@ assert.equal(compareSettings(
   { settings: { legacyText: 'enabled-by-owner' } },
   [{ setting_key: 'legacyText', setting_value: 'enabled-by-owner' }]
 ).matches, true);
+
+const productSnapshot = { products: [{ id: 'p1', modelNumber: 'M1', name: 'N1', categoryId: 'c1', categoryName: 'C1', wattage: '12W', price: 10, status: 'active', mainImage: '/p.jpg', updatedAt: '2026-11-01T10:00:00.000Z' }] };
+const productSqlRow = { id: 'p1', model_number: 'M1', name: 'N1', category_id: 'c1', category_name: 'C1', wattage: '12W', price: 10, status: 'active', main_image: '/p.jpg', updated_at: new Date('2026-11-01T10:00:00Z'), data_json: JSON.stringify(productSnapshot.products[0]) };
+assert.equal(compareDomain(productSnapshot, [productSqlRow], ARRAY_DOMAINS[0]).matches, true);
+assert.equal(compareDomain(productSnapshot, [{ ...productSqlRow, updated_at: new Date('2026-11-01T10:00:02Z') }], ARRAY_DOMAINS[0]).sqlColumnMismatchCount, 1);
 
 const relationships = relationshipReport({
   products: [{ id: 'p1', categoryId: 'c1' }],
