@@ -2,7 +2,9 @@
 
 **Purpose:** Reduce repeated reads and writes of the large combined application snapshot while preserving existing business workflows, IDs, permissions, and data. Orders, enquiries, CRM activity, notifications, dashboard state, and media should use focused storage and reads.
 
-**Current change:** This plan belongs to open PR #456. The PR adds per-domain relational persistence and checkpoints, parity-gated cutover, scoped SQL reads, and domain-tagged refresh events. No live database connection, migration, deployment, or merge has been performed.
+**Current status:** PR #456 was merged on 2026-11-26. This plan is the implementation baseline; live rollout measurements remain unverified.
+
+**Part 1 — Master Data Audit:** The audit is being delivered on `perf/pr4a-masterdata-reconciliation` as one unmerged PR. It documents the remaining KV snapshot keys, current table/file/route mappings, the existing broad snapshot cutover gate, and a read-only parity CLI for master data. No data migration, DDL, cutover, live DB access, merge, or deployment is included. See `PR4A_MASTER_DATA_AUDIT.md` for the source audit and boundaries.
 
 ## 1. Goals and boundaries
 
