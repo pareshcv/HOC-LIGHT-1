@@ -181,7 +181,7 @@ async function writeBackfill(scan: OrdersScan, planOrders: any[], tombstoneIds: 
   for (const order of Array.isArray(scan.snapshot.orders) ? scan.snapshot.orders : []) {
     for (const value of [order?.id, order?.masterOrderId]) {
       const relatedId = String(value || '').trim();
-      if (relatedId) relatedOrderIds.add(relatedId);
+      if (relatedId && !tombstoneIds.has(relatedId)) relatedOrderIds.add(relatedId);
     }
   }
   let sideEffectWrites = 0;
@@ -324,7 +324,7 @@ async function main(): Promise<void> {
     );
     const report = createReport(scan, args.mode);
     if (args.apply) {
-      const result = await writeBackfill(scan, plan.ordersToWrite, tombstonesFromSnapshot(scan.snapshot));
+      const result = await writeBackfill(scan, plan.ordersToWrite, snapshotTombstones);
       console.log(JSON.stringify({ ...report, readOnly: false, apply: result }, null, 2));
     } else {
       console.log(JSON.stringify(report, null, 2));
