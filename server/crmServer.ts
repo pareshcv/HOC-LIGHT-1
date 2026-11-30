@@ -769,7 +769,7 @@ export function projectOrderListSummary<T>(value: T, preserveInstructionHistory 
   for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
     const normalized = key.toLowerCase();
     if (normalized === 'data_json' || normalized === 'datajson') continue;
-    if (/(?:timeline|history|auditlog|instructionhistory|pirevisions|sourceinquiry|stagephotos|factoryphotos|photoarrays)/i.test(key) &&
+    if (/(?:timeline|history|auditlog|audittrail|instructionhistory|pirevisions|sourceinquiry|stagephotos|factoryphotos|photoarrays)/i.test(key) &&
         !(preserveInstructionHistory && normalized === 'instructionhistory')) continue;
     if (/(?:photos|photo|images|image)/i.test(key) && Array.isArray(entry)) continue;
     if (/(?:photos|photo|images|image)/i.test(key) && typeof entry === 'string' && (entry.length > 4096 || entry.startsWith('data:image/'))) continue;
