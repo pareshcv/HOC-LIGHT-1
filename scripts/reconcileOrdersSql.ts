@@ -65,6 +65,7 @@ export function buildOrdersSqlBackfillPlan(
     const sqlTime = millis(sql.updated_at) ?? orderTimestamp(sqlOrder);
     if (sqlTime !== null && kvTime !== null && sqlTime > kvTime) {
       sqlNewerIds.push(id);
+      if (preferKv) ordersToWrite.push(order);
       continue;
     }
     if (sqlTime === null || kvTime === null || sqlTime === kvTime) {
@@ -133,10 +134,14 @@ function createReport(scan: OrdersScan, mode: 'reconcile' | 'backfill', preferKv
       sqlCount: sqlIds.size,
       missingInSql: [...kvIds].filter(id => !sqlIds.has(id) && !tombstones.has(id)).length,
       missingInKv: [...sqlIds].filter(id => !kvIds.has(id)).length,
-      kvNewer: plan.ordersToWrite.filter(order => sqlIds.has(String(order.id)) && !plan.equalOrAmbiguousIds.includes(String(order.id))).length,
+      kvNewer: plan.ordersToWrite.filter(order =>
+        sqlIds.has(String(order.id)) &&
+        !plan.equalOrAmbiguousIds.includes(String(order.id)) &&
+        !plan.sqlNewerIds.includes(String(order.id))
+      ).length,
       sqlNewer: plan.sqlNewerIds.length,
       equalOrAmbiguous: plan.equalOrAmbiguousIds.length,
-      ...(preferKv ? { kvPreferred: plan.equalOrAmbiguousIds.length } : {}),
+      ...(preferKv ? { kvPreferred: plan.equalOrAmbiguousIds.length + plan.sqlNewerIds.length } : {}),
       tombstoned: plan.tombstonedIds.length
     },
     sideEffects: {
@@ -147,7 +152,7 @@ function createReport(scan: OrdersScan, mode: 'reconcile' | 'backfill', preferKv
       sqlStockJvRecordCount: scan.sqlStockJvRecords.length,
       stockJvRecordsMissingInSql: countMissingSideEffectIds(scan.snapshot.stockJvRecords, scan.sqlStockJvRecords)
     },
-    note: preferKv ? 'KV is authoritative for timestamp-equal or ambiguous Orders; strictly newer SQL Orders are preserved. Order-linked stock side-effect rows are still reconciled independently.' : 'Order-linked stock side-effect rows are reconciled independently of header changes; newer and timestamp-ambiguous SQL rows are preserved.'
+    note: preferKv ? 'KV is authoritative for every non-tombstoned snapshot Order, including timestamp-equal, ambiguous, or SQL-newer rows. SQL-only rows and tombstones remain preserved; order-linked stock side effects are reconciled independently.' : 'Order-linked stock side-effect rows are reconciled independently of header changes; newer and timestamp-ambiguous SQL rows are preserved.'
   };
 }
 
@@ -211,8 +216,7 @@ async function writeBackfill(scan: OrdersScan, planOrders: any[], tombstoneIds: 
       const currentJson = parseJson(current?.data_json);
       const currentTime = millis(current?.updated_at) ?? orderTimestamp(currentJson);
       const incomingTime = orderTimestamp(order);
-      if (current && currentTime !== null && incomingTime !== null &&
-        (currentTime > incomingTime || (!preferKv && currentTime === incomingTime))) {
+      if (current && currentTime !== null && incomingTime !== null && !preferKv && currentTime >= incomingTime) {
         skippedNewer++;
         await connection.commit();
         continue;
