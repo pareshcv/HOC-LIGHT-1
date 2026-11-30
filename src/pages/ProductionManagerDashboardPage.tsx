@@ -13,6 +13,7 @@ import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
 import { formatOrderItemLine, getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
+import { isProductionLineOrder, normalizeOrderStage } from '../utils/orderQueuePredicates';
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty, calculatePipelineItemQuantities, hasRecordedMaterialIssue } from '../utils/orderQuantityUtils';
 import { sortByOldestFirst } from '../utils/pipelineDateUtils';
 import { getCleanOrderInstructionEntries } from '../utils/universalOrderItemUtils';
@@ -294,7 +295,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         setTotalOrderCount(Number(payload.totalMatches ?? list.length));
         if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
         if (payload.dashboardStageCounts) setDashboardStageCounts(payload.dashboardStageCounts);
-        const incomingCount = list.filter(o => o.factoryDivision === 'PRODUCTION_LINE' && o.factoryStage === 'order_confirmed').length;
+        const incomingCount = list.filter(o => isProductionLineOrder(o) && normalizeOrderStage(o.factoryStage) === 'order_confirmed').length;
         if (hasInitializedRef.current && prevIncomingCountRef.current !== null && incomingCount > prevIncomingCountRef.current) {
           playIncomingChime();
           setIncomingBanner('⚙️ New Production Order Incoming!');
@@ -387,39 +388,37 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   );
 
   // CORE RULE: Production Manager receives ONLY Production Line orders from Factory Manager
-  const productionOrders = allOrdersForQueues.filter(o =>
-    o.factoryDivision === 'PRODUCTION_LINE' || o.orderSource === 'PRODUCTION'
-  );
+  const productionOrders = allOrdersForQueues.filter(isProductionLineOrder);
   const isProductionTerminal = (order: OrderRecord) =>
-    isOrderCancelled(order) || order.factoryStage === 'completed' || String(order.orderStatus || '').toLowerCase() === 'completed';
+    isOrderCancelled(order) || normalizeOrderStage(order.factoryStage) === 'completed' || normalizeOrderStage(order.orderStatus) === 'completed';
 
   // Sub-stages for Production Line
   const newQueue = productionOrders.filter(o => 
-    !isProductionTerminal(o) && (o.factoryStage === 'order_confirmed' || !o.factoryStage || o.factoryStage === 'new_order')
+    !isProductionTerminal(o) && (['order_confirmed', '', 'new_order'].includes(normalizeOrderStage(o.factoryStage)))
   );
   const stockCheckQueue = productionOrders.filter(o => 
-    !isProductionTerminal(o) && (o.factoryStage === 'order_confirmed' || !o.factoryStage || o.factoryStage === 'new_order') && !o.readyStockQty && !o.materialRequestedQty
+    !isProductionTerminal(o) && ['order_confirmed', '', 'new_order'].includes(normalizeOrderStage(o.factoryStage)) && !o.readyStockQty && !o.materialRequestedQty
   );
   const materialReqQueue = productionOrders.filter(o => 
-    !isProductionTerminal(o) && o.factoryStage === 'material_requested'
+    !isProductionTerminal(o) && normalizeOrderStage(o.factoryStage) === 'material_requested'
   );
   const materialIssuedQueue = productionOrders.filter(o => 
-    !isProductionTerminal(o) && (o.factoryStage === 'material_issued' || (!o.factoryStage && o.productionStatus === 'MATERIAL_ISSUED'))
+    !isProductionTerminal(o) && (normalizeOrderStage(o.factoryStage) === 'material_issued' || (!normalizeOrderStage(o.factoryStage) && normalizeOrderStage(o.productionStatus) === 'material_issued'))
   );
   const inProductionQueue = productionOrders.filter(o => 
-    !isProductionTerminal(o) && (o.factoryStage === 'in_production' || (!o.factoryStage && o.productionStatus === 'STARTED'))
+    !isProductionTerminal(o) && (normalizeOrderStage(o.factoryStage) === 'in_production' || (!normalizeOrderStage(o.factoryStage) && normalizeOrderStage(o.productionStatus) === 'started'))
   );
   const qcQueue = productionOrders.filter(o => 
-    !isProductionTerminal(o) && o.factoryStage === 'qc_inspection'
+    !isProductionTerminal(o) && normalizeOrderStage(o.factoryStage) === 'qc_inspection'
   );
   const packingQueue = productionOrders.filter(o => 
-    !isProductionTerminal(o) && o.factoryStage === 'packing'
+    !isProductionTerminal(o) && normalizeOrderStage(o.factoryStage) === 'packing'
   );
   const dispatchQueue = productionOrders.filter(o => 
-    !isProductionTerminal(o) && o.factoryStage === 'dispatch'
+    !isProductionTerminal(o) && normalizeOrderStage(o.factoryStage) === 'dispatch'
   );
   const completedQueue = productionOrders.filter(o => 
-    isOrderCancelled(o) || o.factoryStage === 'completed' || o.orderStatus === 'completed'
+    isOrderCancelled(o) || normalizeOrderStage(o.factoryStage) === 'completed' || normalizeOrderStage(o.orderStatus) === 'completed'
   );
 
   // Pipeline Stage Tabs (First is 1. New / Stock Check, All Orders is LAST)

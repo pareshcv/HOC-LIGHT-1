@@ -2073,6 +2073,72 @@ export async function loadOrdersFromRelational(): Promise<any[] | null> {
 }
 
 /** Read sales-owned orders by indexed rep, customer, and normalized mobile keys. */
+export type OrderSideEffectCollection = 'stockGeneral' | 'stockJvRecords';
+
+export async function loadOrderByIdFromRelational(id: string): Promise<{ order: any | null; available: boolean }> {
+  if (!isOrdersSqlCutoverEnabled() || !isOrderListBackfillReady()) {
+    if (isOrdersSqlCutoverEnabled()) void startOrderListColumnBackfill();
+    return { order: null, available: false };
+  }
+  const currentPool = await initMySQLPool();
+  if (!currentPool) return { order: null, available: false };
+  try {
+    const cleanId = String(id || '').trim();
+    if (!cleanId) return { order: null, available: true };
+    const [rows]: any = await currentPool.execute(
+      `SELECT id, data_json FROM orders
+       WHERE id = ? OR (JSON_VALID(data_json) AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.masterOrderId')) = ?)
+       ORDER BY (id = ?) DESC, created_at DESC, id DESC LIMIT 1`,
+      [cleanId, cleanId, cleanId]
+    );
+    if (!Array.isArray(rows) || !rows.length) return { order: null, available: true };
+    const order = JSON.parse(String(rows[0].data_json || 'null'));
+    if (!order || typeof order !== 'object') return { order: null, available: false };
+    order.id = String(rows[0].id);
+    await hydrateOrderItems(currentPool, [order]);
+    return { order, available: true };
+  } catch (error) {
+    console.error('[Hostinger MySQL] Order detail read failed.', error);
+    return { order: null, available: false };
+  }
+}
+
+export async function loadOrderSideEffectRecordsFromMySQL(
+  collection: OrderSideEffectCollection
+): Promise<any[] | null> {
+  if (!isOrdersSqlCutoverEnabled()) return null;
+  const tables: Record<OrderSideEffectCollection, string> = {
+    stockGeneral: 'stock_general',
+    stockJvRecords: 'stock_jv_records'
+  };
+  const currentPool = await initMySQLPool();
+  if (!currentPool) return null;
+  try {
+    const [rows]: any = await currentPool.execute(
+      `SELECT id, data_json FROM ${tables[collection]} ORDER BY created_at DESC, id DESC`
+    );
+    return (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
+      try {
+        const record = JSON.parse(String(row.data_json || 'null'));
+        if (!record || typeof record !== 'object') return [];
+        record.id = String(row.id);
+        return [record];
+      } catch {
+        return [];
+      }
+    });
+  } catch (error) {
+    console.error(`[Hostinger MySQL] Failed loading ${collection} from relational storage.`, error);
+    return null;
+  }
+}
+
+export function mergeSqlRowsOverSnapshot<T extends { id?: unknown }>(sqlRows: T[], snapshotRows: T[]): T[] {
+  const sqlIds = new Set(sqlRows.map(row => String(row?.id || '').trim()).filter(Boolean));
+  const legacyRows = snapshotRows.filter(row => !String(row?.id || '').trim() || !sqlIds.has(String(row.id).trim()));
+  return [...sqlRows, ...legacyRows];
+}
+
 export async function loadOrdersForSalesScope(options: {
   salesRepIds?: string[];
   customerIds?: string[];
@@ -2128,6 +2194,23 @@ export async function loadOrdersForSalesScope(options: {
 }
 
 /** Load a small terminal-history window directly from the indexed relational table. */
+function orderJsonFieldSql(field: string): string {
+  return `CASE WHEN JSON_VALID(data_json) THEN NULLIF(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.${field}')), '') ELSE NULL END`;
+}
+
+function orderJsonTerminalStatusSql(): string {
+  const orderStatus = `UPPER(TRIM(COALESCE(${orderJsonFieldSql('orderStatus')}, ${orderJsonFieldSql('status')}, '')))`;
+  const factoryStage = `UPPER(TRIM(COALESCE(${orderJsonFieldSql('factoryStage')}, '')))`;
+  const cancellationStatus = `UPPER(TRIM(COALESCE(${orderJsonFieldSql('cancellationStatus')}, '')))`;
+  const factoryAcceptanceStatus = `UPPER(TRIM(COALESCE(${orderJsonFieldSql('factoryAcceptanceStatus')}, '')))`;
+  return `CASE
+    WHEN ${orderStatus} = 'CANCELLED' OR ${factoryStage} = 'CANCELLED' OR ${cancellationStatus} = 'APPROVED' THEN 'CANCELLED'
+    WHEN ${orderStatus} = 'REJECTED' OR ${factoryStage} = 'REJECTED' OR ${factoryAcceptanceStatus} = 'REJECTED' THEN 'REJECTED'
+    WHEN ${orderStatus} = 'COMPLETED' OR ${factoryStage} = 'COMPLETED' THEN 'COMPLETED'
+    ELSE NULL
+  END`;
+}
+
 export async function loadOrderListWindow(options: {
   window: 'initial' | 'older';
   limit?: number;
@@ -2140,8 +2223,10 @@ export async function loadOrderListWindow(options: {
   const limit = Math.max(1, Math.min(50, Math.floor(options.limit || 50)));
 
   try {
+    const terminalStatusSql = orderJsonTerminalStatusSql();
+    const statusBucketSql = `COALESCE(${terminalStatusSql}, UPPER(TRIM(COALESCE(${orderJsonFieldSql('orderStatus')}, ${orderJsonFieldSql('status')}, ${orderJsonFieldSql('factoryStage')}, 'PENDING'))))`;
     const [summaryRows]: any = await currentPool.execute(
-      'SELECT order_status, COUNT(*) AS row_count FROM orders WHERE archived_at IS NULL GROUP BY order_status'
+      `SELECT ${statusBucketSql} AS order_status, COUNT(*) AS row_count FROM orders WHERE archived_at IS NULL GROUP BY order_status`
     );
     const statusCounts: Record<string, number> = {};
     let totalMatches = 0;
@@ -2174,11 +2259,11 @@ export async function loadOrderListWindow(options: {
     }
     const limitSql = options.window === 'older'
       ? `SELECT id, data_json, created_at FROM orders
-         WHERE archived_at IS NULL AND order_status IN ('COMPLETED', 'CANCELLED', 'REJECTED')
+         WHERE archived_at IS NULL AND (${terminalStatusSql}) IS NOT NULL
          AND (created_at < ? OR (created_at = ? AND id < ?))
          ORDER BY created_at DESC, id DESC LIMIT ?`
       : `SELECT id, data_json, created_at FROM orders
-         WHERE archived_at IS NULL AND order_status IN ('COMPLETED', 'CANCELLED', 'REJECTED')
+         WHERE archived_at IS NULL AND (${terminalStatusSql}) IS NOT NULL
          ORDER BY ${retentionCreatedAtSql} DESC, id DESC LIMIT ?`;
     const [resultRows]: any = options.window === 'older' && cursorAt
       ? await currentPool.execute(
@@ -2201,7 +2286,7 @@ export async function loadOrderListWindow(options: {
     if (options.window === 'initial') {
       const [pendingRows]: any = await currentPool.execute(
         `SELECT data_json FROM orders WHERE archived_at IS NULL
-         AND order_status NOT IN ('COMPLETED', 'CANCELLED', 'REJECTED')
+         AND (${terminalStatusSql}) IS NULL
          ORDER BY created_at DESC, id DESC`
       );
       pendingOrders = (Array.isArray(pendingRows) ? pendingRows : []).map((row: any) => JSON.parse(row.data_json || '{}'));
@@ -2644,8 +2729,13 @@ export function isSnapshotDomainCutoverEnabled(): boolean {
 }
 
 /** Orders has its own fail-closed cutover gate; other domains never consult it. */
+export function isOrdersSqlCutoverRequested(): boolean {
+  const value = process.env.HOC_SQL_CUTOVER_ORDERS;
+  return value === '1' || value === 'true';
+}
+
 export function isOrdersSqlCutoverEnabled(): boolean {
-  return process.env.HOC_SQL_CUTOVER_ORDERS === '1' &&
+  return isOrdersSqlCutoverRequested() &&
     ordersSqlSchemaReady &&
     ordersSnapshotBackfillReady &&
     ORDERS_SQL_WRITE_PATHS_READY;
@@ -2661,7 +2751,7 @@ export function isCrmSqlCutoverEnabled(): boolean {
 /** Resolves conversion persistence from the effective, fail-closed domain gates. */
 export function evaluateConversionGateState(): ConversionGateState {
   const crmEnabled = isCrmSqlCutoverEnabled();
-  const ordersEnabled = process.env.HOC_SQL_CUTOVER_ORDERS === '1';
+  const ordersEnabled = isOrdersSqlCutoverRequested();
   if (!crmEnabled && !ordersEnabled) return 'legacy';
   if (crmEnabled && ordersEnabled) return 'sql_atomic';
   return 'fail_closed_503';
@@ -2878,7 +2968,7 @@ export async function withCrmTransaction<T>(
 
 export function getOrdersSqlCutoverReadiness() {
   return {
-    requested: process.env.HOC_SQL_CUTOVER_ORDERS === '1',
+    requested: isOrdersSqlCutoverRequested(),
     enabled: isOrdersSqlCutoverEnabled(),
     schemaReady: ordersSqlSchemaReady,
     snapshotParityReady: ordersSnapshotBackfillReady,

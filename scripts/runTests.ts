@@ -6,20 +6,22 @@ import path from 'path';
 import os from 'os';
 import assert from 'assert/strict';
 import express from 'express';
-import { activeSessions, revokeStaffSessions, createCrmRouter, globalAccessLockDurationMs, hashPassword, isGlobalAccessLockActive, loadPersistedSessions } from '../server/crmServer';
+import { activeSessions, revokeStaffSessions, createCrmRouter, globalAccessLockDurationMs, hashPassword, isGlobalAccessLockActive, loadPersistedSessions, projectOrderListSummary } from '../server/crmServer';
 import { persistSession } from '../server/sessionStore';
 import { INVALID_LOGIN_MESSAGE } from '../src/utils/authMessages';
 import { getLoginEnterAction } from '../src/utils/loginKeyboardUtils';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
 import { cloneSnapshotForPersistence, mergeRelationalRecords, mergeRelationalSettings } from '../server/persistenceUtils';
-import { buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs, evaluateConversionGateState, isProductsSqlCutoverEnabled, isCategoriesSqlCutoverEnabled, isOrdersSqlCutoverEnabled, isCrmSqlCutoverEnabled } from '../server/mysqlAdapter';
+import { buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs, evaluateConversionGateState, isProductsSqlCutoverEnabled, isCategoriesSqlCutoverEnabled, isOrdersSqlCutoverEnabled, isOrdersSqlCutoverRequested, isCrmSqlCutoverEnabled, mergeSqlRowsOverSnapshot } from '../server/mysqlAdapter';
 import { buildCrmListQuery, compareCrmParity, createCrmSqlRepository, CrmRecordConflictError, encodeCrmCursor } from '../server/crmSqlRepo';
 import { createCrmEnquiryDraftMiddleware, getCrmEnquiryDraftDatabase, interceptCrmEnquirySnapshotSave } from '../server/crmEnquiryHandlers';
 import { handleCrmActivitySqlRoute } from '../server/crmActivityHandlers';
 import { handleCrmPipelineSqlRoute } from '../server/crmPipelineHandlers';
 import { normalizeOrderSuggestionType, normalizeOrderSuggestionValue, searchSuggestionCandidates } from '../server/orderItemSuggestionUtils';
 import { formatUniversalItemLine, getAlternatingOrderCardClass, getSupplyTypeBadgeKey, isOrderCancelled, resolveOrderItemSuggestionInput } from '../src/utils/universalOrderItemUtils';
+import { shouldLoadQueueRows } from '../src/hooks/useEnsureQueueRows';
+import { isProductionLineOrder, normalizeOrderStage } from '../src/utils/orderQueuePredicates';
 import { getOrderStatusDistribution, getOrderStatusPresentation } from '../src/utils/crmOrderStatusUtils';
 import { isPreviousDeploymentMarker, resolveHostingerDeploymentId, resolveHostingerPersistentUploadsDir } from '../server/uploadStorageUtils';
 import { sanitizeCustomerOrderNestedFinancials } from '../server/customerOrderSanitizer';
@@ -1967,6 +1969,7 @@ tests.push({
       for (const [crm, orders, expected] of [
         ['false', '0', 'legacy'],
         ['true', '1', 'sql_atomic'],
+        ['true', 'true', 'sql_atomic'],
         ['true', '0', 'fail_closed_503'],
         ['false', '1', 'fail_closed_503']
       ] as const) {
@@ -2758,6 +2761,7 @@ tests.push({
     const before = Object.fromEntries(names.map(name => [name, process.env[name]]));
     try {
       for (const name of names) delete process.env[name];
+      assert.equal(isOrdersSqlCutoverRequested(), false);
       assert.equal(isProductsSqlCutoverEnabled(), false);
       assert.equal(isCategoriesSqlCutoverEnabled(), false);
       process.env.HOC_SQL_CUTOVER_PRODUCTS = '1';
@@ -2769,6 +2773,13 @@ tests.push({
       assert.equal(isProductsSqlCutoverEnabled(), true);
       assert.equal(isCategoriesSqlCutoverEnabled(), true);
       process.env.HOC_SQL_CUTOVER_PRODUCTS = 'false';
+      process.env.HOC_SQL_CUTOVER_ORDERS = 'true';
+      assert.equal(isOrdersSqlCutoverRequested(), true);
+      assert.equal(isOrdersSqlCutoverEnabled(), false, 'SQL readiness conditions must still fail closed');
+      process.env.HOC_SQL_CUTOVER_ORDERS = 'TRUE';
+      assert.equal(isOrdersSqlCutoverRequested(), false, 'the gate accepts only the documented lowercase values');
+      process.env.HOC_SQL_CUTOVER_ORDERS = '1';
+      assert.equal(isOrdersSqlCutoverRequested(), true, 'the legacy numeric gate value remains supported');
       assert.equal(isOrdersSqlCutoverEnabled(), false);
       assert.equal(isCrmSqlCutoverEnabled(), false);
     } finally {
@@ -3053,6 +3064,136 @@ tests.push({
     ]) assert.equal(reportText.includes(privateValue), false, 'diagnostics must contain no IDs, PII, or raw values');
   }
 });
+tests.push(
+  {
+    name: 'Order queue pagination continues until counted rows are visible, including queues over 100',
+    run: () => {
+      assert.equal(shouldLoadQueueRows(10, 9, true, false, false), true, 'one missing production order should trigger the next page');
+      assert.equal(shouldLoadQueueRows(122, 50, true, false, false), true, 'PI revision queues must continue beyond the first 50 rows');
+      assert.equal(shouldLoadQueueRows(122, 121, true, false, false), true);
+      assert.equal(shouldLoadQueueRows(122, 122, true, false, false), false);
+      assert.equal(shouldLoadQueueRows(122, 0, false, false, false), false);
+      assert.equal(shouldLoadQueueRows(122, 0, true, false, false, true), false);
+      assert.equal(isProductionLineOrder({ factoryDivision: 'production_line' }), true);
+      assert.equal(normalizeOrderStage(' IN_PRODUCTION '), 'in_production');
+      assert.deepEqual(
+        mergeSqlRowsOverSnapshot([{ id: 'jv-1', totalQuantity: 4 }], [{ id: 'jv-1', totalQuantity: 2 }, { id: 'legacy-jv' }]),
+        [{ id: 'jv-1', totalQuantity: 4 }, { id: 'legacy-jv' }],
+        'committed SQL journal records win over stale snapshot copies while legacy rows remain visible'
+      );
+    }
+  },
+  {
+    name: 'Slim order summaries retain PI revision metadata without exposing heavy revision history',
+    run: () => {
+      const summary = projectOrderListSummary({
+        id: 'order-summary-test',
+        piRequired: true,
+        piRevisions: [{ id: 'pi-1', piFileUrl: '/uploads/pi.pdf' }, { id: 'pi-2', piFileUrl: '/uploads/pi-2.pdf' }],
+        orderAuditTrail: [{ id: 'audit-1' }]
+      }) as any;
+      assert.equal(summary.hasPiRevisions, true);
+      assert.equal(summary.piRevisionCount, 2);
+      assert.equal('piRevisions' in summary, false);
+      assert.equal('orderAuditTrail' in summary, false);
+    }
+  },
+  {
+    name: 'PI attachment, billing, and finished-stock JV mutations bump order versions for SQL commits',
+    run: async () => {
+      const attachmentUrl = '/uploads/pi-verification-photo.pdf';
+      const order: any = {
+        id: 'workflow-cutover-test-order',
+        masterOrderId: 'workflow-cutover-test-order',
+        version: 4,
+        orderStatus: 'PENDING',
+        factoryStage: 'in_production',
+        piRequired: true,
+        piStatus: 'PI_PENDING',
+        piRevisions: [],
+        items: [{ id: 'workflow-item-1', modelNumber: 'HOC-TEST', name: 'Test product', quantity: 1, issuedQuantity: 1 }],
+        totalAmount: 100,
+        readyStockQty: 1,
+        materialIssuedQty: 1,
+        toManufactureQty: 1,
+        finishedStockChangeRequest: {
+          status: 'PENDING',
+          readyStockQty: 1,
+          notes: 'Approved finished stock specification change',
+          requestedBy: 'Accounting Tester',
+          items: [{ id: 'workflow-item-1', modelNumber: 'HOC-TEST', productName: 'Test product', quantity: 1, variant: 'Warm white' }]
+        }
+      };
+      const db: any = {
+        products: [], categories: [], settings: {}, customers: [], salesReps: [],
+        orders: [order], enquiries: [], members: [{ id: 'workflow-cutover-accounting', memberId: 'workflow-cutover-accounting', role: 'ACCOUNTING', name: 'Accounting Tester', status: 'active' }], stockJvRecords: [], stockGeneral: [],
+        materialRequests: [], auditLogs: [], notifications: [], orderRequests: [], approvalRequests: []
+      };
+      const token = 'workflow-cutover-accounting-token';
+      const app = express();
+      app.use(express.json());
+      app.use((req: any, _res: any, next: () => void) => {
+        if (req.headers.authorization === 'Bearer ' + token) {
+          req.user = { token, userId: 'workflow-cutover-accounting', role: 'ACCOUNTING', name: 'Accounting Tester' };
+        }
+        next();
+      });
+      app.use('/api', createCrmRouter(() => db, async () => true));
+      const server = app.listen(0, '127.0.0.1');
+      await new Promise<void>(resolve => server.once('listening', resolve));
+      const address = server.address();
+      assert(address && typeof address === 'object');
+      const base = 'http://127.0.0.1:' + address.port + '/api';
+      const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token };
+      try {
+        const piResponse = await fetch(base + '/orders/' + order.id + '/pi', {
+          method: 'POST', headers,
+          body: JSON.stringify({ piFileUrl: attachmentUrl, accountingMessage: 'Verified PI attachment' })
+        });
+        const piBody = await piResponse.json() as any;
+        assert.equal(piResponse.status, 200);
+        assert.equal(piBody.success, true);
+        assert.equal(piBody.order.version, 5);
+        assert.equal(piBody.revision.piFileUrl, attachmentUrl);
+
+        const billingResponse = await fetch(base + '/orders/' + order.id + '/billing', {
+          method: 'POST', headers,
+          body: JSON.stringify({ invoiceNumber: 'TEST-INV-1', invoiceAmount: 100, invoicePdfUrl: '/uploads/invoice.pdf' })
+        });
+        const billingBody = await billingResponse.json() as any;
+        assert.equal(billingResponse.status, 200);
+        assert.equal(billingBody.success, true);
+        assert.equal(billingBody.order.version, 6);
+        assert.equal(billingBody.order.invoiceNumber, 'TEST-INV-1');
+
+        const materialJvResponse = await fetch(base + '/accounting/stock-jv/' + order.id + '/post', {
+          method: 'POST', headers,
+          body: JSON.stringify({ jvNumber: 'JV-MATERIAL-TEST-1', updatedBy: 'Accounting Tester', totalQuantity: 1 })
+        });
+        const materialJvBody = await materialJvResponse.json() as any;
+        assert.equal(materialJvResponse.status, 200);
+        assert.equal(materialJvBody.success, true);
+        assert.equal(materialJvBody.order.version, 7);
+        assert.equal(materialJvBody.order.stockJournalStatus, 'POSTED');
+        assert.equal(materialJvBody.jvRecord.jvNumber, 'JV-MATERIAL-TEST-1');
+
+        const jvResponse = await fetch(base + '/accounting/stock-jv/' + order.id + '/finished-stock-change/post', {
+          method: 'POST', headers,
+          body: JSON.stringify({ jvNumber: 'JV-TEST-1', updatedBy: 'Accounting Tester' })
+        });
+        const jvBody = await jvResponse.json() as any;
+        assert.equal(jvResponse.status, 200);
+        assert.equal(jvBody.success, true);
+        assert.equal(jvBody.order.version, 8);
+        assert.equal(jvBody.order.finishedStockChangeRequest.status, 'POSTED');
+        assert.equal(jvBody.jvRecord.jvNumber, 'JV-TEST-1');
+      } finally {
+        await new Promise<void>(resolve => server.close(() => resolve()));
+      }
+    }
+  }
+);
+
 async function runAllTests() {
   console.log('\nHOC Lighting isolated regression suite\n');
   let passed = 0;

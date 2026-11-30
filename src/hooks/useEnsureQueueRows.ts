@@ -10,15 +10,31 @@ interface EnsureQueueRowsOptions {
   loadMore: () => Promise<unknown>;
 }
 
-/** Fill an empty counted queue from paginated history without preloading history on every tab. */
+export function shouldLoadQueueRows(
+  expectedCount: number,
+  visibleCount: number,
+  hasMore: boolean,
+  loadingMore: boolean,
+  searchActive: boolean,
+  failed: boolean = false
+): boolean {
+  return !searchActive && !failed && expectedCount > visibleCount && hasMore && !loadingMore;
+}
+
+/** Fill counted work queues until the visible rows reach the server count or history is exhausted. */
 export function useEnsureQueueRows({
   queueKey, expectedCount, visibleCount, hasMore, loadingMore, searchActive, loadMore
 }: EnsureQueueRowsOptions): void {
-  const attempts = useRef({ queueKey: '', count: 0 });
+  const attempt = useRef({ queueKey: '', expectedCount: 0, failed: false });
   useEffect(() => {
-    if (attempts.current.queueKey !== queueKey) attempts.current = { queueKey, count: 0 };
-    if (searchActive || expectedCount <= 0 || visibleCount > 0 || !hasMore || loadingMore || attempts.current.count >= 6) return;
-    attempts.current.count += 1;
-    void loadMore();
+    if (attempt.current.queueKey !== queueKey || attempt.current.expectedCount !== expectedCount) {
+      attempt.current = { queueKey, expectedCount, failed: false };
+    }
+    if (!shouldLoadQueueRows(expectedCount, visibleCount, hasMore, loadingMore, searchActive, attempt.current.failed)) return;
+    void Promise.resolve(loadMore()).then(result => {
+      if (result !== true) attempt.current.failed = true;
+    }).catch(() => {
+      attempt.current.failed = true;
+    });
   }, [queueKey, expectedCount, visibleCount, hasMore, loadingMore, searchActive, loadMore]);
 }
