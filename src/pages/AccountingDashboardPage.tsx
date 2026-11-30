@@ -13,8 +13,12 @@ import { getInquiryPiHistory } from '../utils/inquiryPiHistory';
 import { formatInstructionByline, getInstructionAuthor, getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
 import { stockJvItems } from '../utils/stockJvUtils';
 import React, { useState, useEffect, useRef } from 'react';
-import { isAccountingStockJvPendingOrder } from '../utils/accountingStockJvQueue';
-import { isAccountingBillingPendingOrder } from '../utils/accountingBillingQueue';
+import {
+  isAccountingBillingHistory, isAccountingBillingPending, isAccountingDispatch,
+  isAccountingDispatchWithBill, isAccountingDispatchWithoutBill,
+  isAccountingFinishedStockChangePending, isAccountingOrderPiPending,
+  isAccountingOrderPiRevision, isAccountingStockJournalPending
+} from '../utils/accountingOrderQueuePredicates';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { getAppNavigationSnapshotValue, isAppNavigationState, replaceAppNavigationSnapshot } from '../utils/appNavigationHistory';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
@@ -184,6 +188,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     highlightNotificationTarget(target);
   });
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('accounting:orders', []);
+  const [ordersFeedError, setOrdersFeedError] = useState('');
+  const [ordersLastSuccessfulRefresh, setOrdersLastSuccessfulRefresh] = useState<string | null>(null);
+  const ordersRequestSequenceRef = useRef(0);
   const [hasOlderOrders, setHasOlderOrders] = useState(false);
   const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
   const pendingQueueAutoLoadCursorRef = useRef<string | null | undefined>(undefined);
@@ -412,6 +419,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [inspectingOrder, setInspectingOrder] = useState<OrderRecord | null>(null);
 
   const loadData = async (isSilent = false) => {
+    const requestSequence = ++ordersRequestSequenceRef.current;
     if (!isSilent) setLoading(true);
     try {
       // Hydrate each dashboard feed in parallel so the default view becomes useful
@@ -422,6 +430,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         fetch(`/api/accounting/stock-jv-history?limit=50&q=${encodeURIComponent(searchQuery.trim())}`),
         fetch(`/api/accounting/mounting-pcb?limit=50&q=${encodeURIComponent(searchQuery.trim())}`)
       ]);
+      if (requestSequence !== ordersRequestSequenceRef.current) return;
 
       let fetchedOrders: OrderRecord[] = [];
       let fetchedOrderTotal = 0;
@@ -430,20 +439,29 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         try {
           const payload = await ordersResult.value.json();
           const data = Array.isArray(payload) ? payload : payload.orders || [];
+          if (!payload.accountingOrderCounts) throw new Error('The order response did not contain queue totals.');
           setHasOlderOrders(Boolean(payload.hasMore));
           setOlderOrdersCursor(payload.nextCursor || null);
           fetchedOrderTotal = Number(payload.totalMatches ?? data.length);
           setTotalOrderCount(fetchedOrderTotal);
           if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
+          if (payload.accountingOrderCounts) setAccountingOrderCounts(payload.accountingOrderCounts);
           if (Array.isArray(data)) {
             // Reset the cursor on refresh; pending orders are included before paged history.
             pendingQueueAutoLoadCursorRef.current = undefined;
             fetchedOrders = data;
             setOrders(data);
+            setOrdersFeedError('');
+            setOrdersLastSuccessfulRefresh(new Date().toISOString());
           }
-        } catch (err) { console.warn('Orders response warning in accounting:', err); }
-      } else if (ordersResult.status === 'rejected') {
-        console.warn('Orders fetch warning in accounting:', ordersResult.reason);
+        } catch (err) {
+          console.warn('Orders response warning in accounting:', err);
+          setOrdersFeedError('Accounting orders could not be read. Retry the request.');
+        }
+      } else {
+        const status = ordersResult.status === 'fulfilled' ? ordersResult.value.status : 0;
+        console.warn('Orders fetch warning in accounting:', ordersResult.status === 'rejected' ? ordersResult.reason : status);
+        setOrdersFeedError(`Accounting orders could not be read${status ? ` (HTTP ${status})` : ' because the network request failed'}. Retry the request.`);
       }
 
       let fetchedInq: EnquiryRecord[] = [];
@@ -509,8 +527,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       }
     } catch (err) {
       console.warn('Accounting data loading notice:', err);
+      setOrdersFeedError('Accounting orders could not be read because of a network error. Retry the request.');
     } finally {
-      if (!isSilent) setLoading(false);
+      if (requestSequence === ordersRequestSequenceRef.current && !isSilent) setLoading(false);
     }
   };
 
@@ -623,47 +642,40 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const loadOlderOrders = async (): Promise<boolean | null> => {
     if (!hasOlderOrders) return false;
     if (loadingOlderOrders) return null;
+    const requestSequence = ordersRequestSequenceRef.current;
     setLoadingOlderOrders(true);
     try {
       const params = new URLSearchParams({ window: 'older', limit: '50', pendingFirst: '1', q: searchQuery.trim() });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetch(`/api/orders?${params.toString()}`);
-      if (!res.ok) return res.status >= 500 ? null : false;
+      if (!res.ok) {
+        setOrdersFeedError(`Accounting orders could not be read (HTTP ${res.status}). Retry the request.`);
+        return res.status >= 500 ? null : false;
+      }
       const payload = await res.json();
+      if (requestSequence !== ordersRequestSequenceRef.current) return null;
       const page: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
       setOrders(current => {
         const ids = new Set(current.map(order => order.id));
         return [...current, ...page.filter(order => !ids.has(order.id))];
       });
+      setOrdersFeedError('');
+      setOrdersLastSuccessfulRefresh(new Date().toISOString());
       const hasMore = Boolean(payload.hasMore);
       setHasOlderOrders(hasMore);
       setOlderOrdersCursor(payload.nextCursor || null);
       setTotalOrderCount(Number(payload.totalMatches ?? totalOrderCount));
       if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
+      if (payload.accountingOrderCounts) setAccountingOrderCounts(payload.accountingOrderCounts);
       return hasMore;
     } catch (error) {
       console.warn('Unable to load older accounting order history:', error);
+      setOrdersFeedError('Accounting orders could not be read because of a network error. Retry the request.');
       return null;
     } finally {
       setLoadingOlderOrders(false);
     }
   };
-
-  useEffect(() => {
-    let active = true;
-    const loadCounts = async () => {
-      try {
-        const params = new URLSearchParams({ window: 'summary' });
-        const response = await fetch(`/api/orders?${params.toString()}`);
-        if (!response.ok) return;
-        const payload = await response.json();
-        if (active && payload.accountingOrderCounts) setAccountingOrderCounts(payload.accountingOrderCounts);
-      } catch { /* Summary counts refresh silently with the order list. */ }
-    };
-    void loadCounts();
-    const stopCountsRefresh = registerBackgroundRefresh(() => loadCounts(), 30000);
-    return () => { active = false; stopCountsRefresh(); };
-  }, []);
 
   useEffect(() => {
     void loadData();
@@ -747,38 +759,19 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const getPiRevisionCount = (order: OrderRecord) =>
     Math.max(Number((order as any).piRevisionCount) || 0, Array.isArray(order.piRevisions) ? order.piRevisions.length : 0);
 
-  const orderPiPendingOrders = allOrdersForQueues.filter(o => {
-    if (isOrderCancelled(o)) return false;
-    // Only orders where PI is required
-    if (!o.piRequired) return false;
-    // Completed billing returned for review does not require another PI revision.
-    if ((o as any).billingReviewRequired) return false;
-    // If order PI has already been approved, it's not pending PI
-    if (o.piStatus === 'PI_APPROVED' || o.piStatus === 'PI_NOT_REQUIRED') return false;
-    // If order already has an uploaded PI or revision:
-    const hasPi = Boolean(o.piFileUrl) || Boolean((o as any).hasPiRevisions) || getPiRevisionCount(o) > 0;
-    if (hasPi) {
-      // If sales rep rejected the PI, it moves BACK to order PI pending queue!
-      return (o.piStatus as string) === 'PI_REVISION_REQUIRED' || (o.piStatus as string) === 'PI_REJECTED';
-    }
-    // If no PI uploaded yet, it is pending
-    return (o.piStatus as string) === 'PI_PENDING' || (o.piStatus as string) === 'PENDING' || !o.piStatus;
-  });
+  const orderPiPendingOrders = allOrdersForQueues.filter(isAccountingOrderPiPending);
 
-  const stockJvPendingOrders = allOrdersForQueues.filter(isAccountingStockJvPendingOrder);
+  const stockJvPendingOrders = allOrdersForQueues.filter(isAccountingStockJournalPending);
 
-  const finishedStockChangePendingOrders = allOrdersForQueues.filter(o => !isOrderCancelled(o) && o.finishedStockChangeRequest?.status === 'PENDING');
+  const finishedStockChangePendingOrders = allOrdersForQueues.filter(isAccountingFinishedStockChangePending);
 
 
 
-  const billingPendingOrders = allOrdersForQueues.filter(o => !isOrderCancelled(o) && isAccountingBillingPendingOrder(o));
+  const billingPendingOrders = allOrdersForQueues.filter(isAccountingBillingPending);
 
-  const completedBillingOrders = allOrdersForQueues.filter(o =>
-    !(o as any).billingReviewRequired && (o.billingStatus === 'BILLING_COMPLETED' || Boolean(o.invoiceNumber))
-  );
+  const completedBillingOrders = allOrdersForQueues.filter(isAccountingBillingHistory);
 
-  const ordersWithRevisions = allOrdersForQueues.filter(o => !isOrderCancelled(o) && o.piRequired &&
-    (Boolean(o.piFileUrl) || Boolean((o as any).hasPiRevisions) || getPiRevisionCount(o) > 0));
+  const ordersWithRevisions = allOrdersForQueues.filter(isAccountingOrderPiRevision);
 
   // Summary badges count all months, while the order list starts with a recent
   // page. Load older pages on demand until this pending queue is fully visible.
@@ -790,9 +783,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     void loadOlderPendingInquiryPis();
   }, [activeNavTab, searchQuery, loadingAccountingHistory, inquiryPiHasMore, inquiryPiCursor, loadOlderPendingInquiryPis]);
 
-  const dispatchOrders = allOrdersForQueues.filter(o => 
-    !isOrderCancelled(o) && (o.factoryStage === 'dispatch' || o.factoryStage === 'completed' || o.orderStatus === 'dispatched' || o.orderStatus === 'completed')
-  );
+  const dispatchOrders = allOrdersForQueues.filter(isAccountingDispatch);
   const activeOrderQueueCount =
     activeNavTab === 'order_pi' ? accountingOrderCounts.orderPiPending :
     activeNavTab === 'stock_jv' ? accountingOrderCounts.stockJvPending :
@@ -842,8 +833,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const proformaPendingCount = inquiryPiPendingTotal + accountingOrderCounts.orderPiPending;
   const stockJournalPendingCount = accountingOrderCounts.stockJvPending + accountingOrderCounts.finishedStockChangePending + pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length;
   const postedPcbMountCount = pcbMountingJournals.filter(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status)).length;
-  const deliveryWithoutBillLoadedCount = dispatchOrders.filter(order => !order.invoiceNumber).length;
-  const deliveryWithBillLoadedCount = dispatchOrders.filter(order => Boolean(order.invoiceNumber)).length;
+  const deliveryWithoutBillLoadedCount = allOrdersForQueues.filter(isAccountingDispatchWithoutBill).length;
+  const deliveryWithBillLoadedCount = allOrdersForQueues.filter(isAccountingDispatchWithBill).length;
   const deliveryWithoutBillTotal = accountingOrderCounts.dispatch > 0
     ? (accountingOrderCounts.dispatchWithoutBill ?? deliveryWithoutBillLoadedCount)
     : deliveryWithoutBillLoadedCount;
@@ -1405,6 +1396,17 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           <button onClick={() => setIncomingBanner(null)} className="text-white bg-emerald-700 px-2 py-1 rounded-lg text-sm">Dismiss</button>
         </div>
       )}
+      {ordersFeedError && (
+        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
+          <div>
+            <p className="font-bold">{ordersFeedError}</p>
+            <p className="mt-1 text-xs">{ordersLastSuccessfulRefresh ? `Last successful refresh: ${new Date(ordersLastSuccessfulRefresh).toLocaleString('en-IN')}` : 'No successful refresh is available yet.'}</p>
+          </div>
+          <button type="button" onClick={() => {
+            void loadData(true);
+          }} className="rounded-lg border border-red-400 bg-white px-3 py-2 text-xs font-bold text-red-800">Retry</button>
+        </div>
+      )}
       {activeNavTab === 'order_search' ? (
         <UniversalOrderSearchPage
           setCurrentView={setCurrentView}
@@ -1641,7 +1643,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 </span>
               </div>
 
-              {accountingOrderCounts.orderPiPending === 0 ? (
+              {!ordersFeedError && accountingOrderCounts.orderPiPending === 0 ? (
                 <div className="p-12 text-center text-slate-400 text-sm">
                   <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
                   All active orders currently have valid approved Proforma Invoices.
@@ -1775,7 +1777,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   ))}
                 </div>
               )}
-              {activeNavTab === 'stock_jv' && accountingOrderCounts.stockJvPending === 0 ? (
+              {!ordersFeedError && activeNavTab === 'stock_jv' && accountingOrderCounts.stockJvPending === 0 ? (
                 <div className="p-12 text-center text-slate-400 text-sm">
                   <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
                   All material issuances have been posted to the permanent Stock Journal History.
@@ -1880,7 +1882,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   })}
                 </section>
               )}
-              {activeNavTab === 'finished_stock_change' && accountingOrderCounts.finishedStockChangePending === 0 && <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">No Stock Change JV entries are pending.</div>}
+              {!ordersFeedError && activeNavTab === 'finished_stock_change' && accountingOrderCounts.finishedStockChangePending === 0 && <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">No Stock Change JV entries are pending.</div>}
               {activeNavTab === 'pcb_mount_pending' && !pcbMountingJournals.some(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING') && <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">No PCB Mount JV actions are pending.</div>}
             </div>
           )}
@@ -1898,7 +1900,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 </span>
               </div>
 
-              {accountingOrderCounts.billingPending === 0 ? (
+              {!ordersFeedError && accountingOrderCounts.billingPending === 0 ? (
                 <div className="p-12 text-center text-slate-400 text-sm">
                   <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
                   No orders currently awaiting tax invoices.
@@ -2103,7 +2105,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                     </span>
                   </div>
 
-                  {accountingOrderCounts.piRevisions === 0 ? (
+                  {!ordersFeedError && accountingOrderCounts.piRevisions === 0 ? (
                     <div className="p-8 text-center text-slate-400 text-sm bg-slate-50 rounded-2xl border border-dashed border-slate-200">
                       <Layers className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                       No Order PI revisions recorded yet.
@@ -2281,7 +2283,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 </div>
               </div>
 
-              {accountingOrderCounts.billingHistory === 0 ? (
+              {!ordersFeedError && accountingOrderCounts.billingHistory === 0 ? (
                 <div className="p-12 text-center text-slate-400 text-sm">
                   <Receipt className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                   No billing records completed yet. Orders submitted from <strong>4. Billing Pending</strong> will appear here.
@@ -2423,7 +2425,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 </span>
               </div>
 
-              {(activeNavTab === 'delivery_with_bill' ? dispatchOrders.filter(order => Boolean(order.invoiceNumber)).length : dispatchOrders.filter(order => !order.invoiceNumber).length) === 0 ? (
+              {!ordersFeedError && (activeNavTab === 'delivery_with_bill' ? allOrdersForQueues.filter(isAccountingDispatchWithBill).length : allOrdersForQueues.filter(isAccountingDispatchWithoutBill).length) === 0 ? (
                 <div className="p-12 text-center text-slate-400 text-sm">
                   <Truck className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                   No shipments currently in dispatch transit.
@@ -2431,7 +2433,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
               ) : (
                 <div className="space-y-3">
                   {dispatchOrders
-                    .filter(o => activeNavTab === 'delivery_with_bill' ? Boolean(o.invoiceNumber) : !o.invoiceNumber)
+                    .filter(o => activeNavTab === 'delivery_with_bill' ? isAccountingDispatchWithBill(o) : isAccountingDispatchWithoutBill(o))
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.invoiceNumber))
                     .map((order, orderIndex) => (
                       <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-order-edit-actor={order.isModifiedBySalesRep ? 'sales' : order.isModifiedByAdmin ? 'admin' : undefined} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>

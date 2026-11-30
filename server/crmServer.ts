@@ -8,7 +8,12 @@ import { orderAuditContext, resolveOrderAuditIdentity } from './orderAuditContex
 import { auditDateTime, auditDepartment } from '../src/utils/orderAuditUtils';
 import { getYearMonth, isItemInSelectedMonth } from '../src/utils/pipelineDateUtils';
 import { getOrderPartyDisplayName } from '../src/utils/orderNotificationUtils';
-import { isAccountingBillingPendingOrder } from '../src/utils/accountingBillingQueue';
+import {
+  isAccountingBillingHistory, isAccountingBillingPending, isAccountingDispatch,
+  isAccountingDispatchWithBill, isAccountingDispatchWithoutBill,
+  isAccountingFinishedStockChangePending, isAccountingOrderPiPending,
+  isAccountingOrderPiRevision, isAccountingStockJournalPending
+} from '../src/utils/accountingOrderQueuePredicates';
 import { calculateSplitBillingProgress, compareFinalInvoiceToPi } from '../src/utils/billingReconciliation';
 import { hasDuplicateInquiryRecord } from '../src/utils/inquiryDuplicateUtils';
 import { deleteFromR2ByKey, isR2Url } from './r2Storage';
@@ -7030,9 +7035,9 @@ identifier, password } = req.body;
     }
 
     let scopedOrders: any[] | null = null;
-    if (authRole === 'CUSTOMER' && !repairedApprovalState) {
+    if (authRole === 'CUSTOMER') {
       scopedOrders = await loadOrdersForCustomer(String(authUser.userId || ''));
-    } else if (authRole === 'SALES_REPRESENTATIVE' && !repairedApprovalState) {
+    } else if (authRole === 'SALES_REPRESENTATIVE') {
       const rep = db.salesReps.find((r: any) =>
         r.id === authUser.userId ||
         (authUser.identifier && (r.id === authUser.identifier || r.employeeId === authUser.identifier || r.mobile === authUser.identifier))
@@ -7053,15 +7058,15 @@ identifier, password } = req.body;
         customerIds: assignedCustomerIds,
         referenceMobiles: repMobile ? [repMobile] : []
       });
-    } else if (authRole === 'SALES_HEAD' && !repairedApprovalState) {
+    } else if (authRole === 'SALES_HEAD') {
       scopedOrders = await loadOrdersForSalesScope({
         salesRepIds: Array.from(salesScopeIds(db, authUser))
       });
-    } else if (!repairedApprovalState) {
+    } else {
       // Staff operations dashboards read the order domain directly after cutover.
       scopedOrders = await loadOrdersFromRelational();
     }
-    if (isOrdersSqlCutoverRequested() && !repairedApprovalState && scopedOrders === null) {
+    if (isOrdersSqlCutoverRequested() && scopedOrders === null) {
       return res.status(503).json({ error: 'Orders SQL read failed; refusing to serve a stale snapshot fallback.' });
     }
     let filtered = [...(scopedOrders ?? (db.orders || []))];
@@ -7099,6 +7104,8 @@ identifier, password } = req.body;
       filtered = filtered.filter(o => o.customerId === customerId);
     }
 
+    // Keep global stage badges independent from any search text entered by the user.
+    const allVisibleOrders = filtered;
     const orderQuery = String(req.query.q || '').trim().toLowerCase();
     if (orderQuery) {
       const digits = orderQuery.replace(/\D/g, '');
@@ -7210,54 +7217,30 @@ identifier, password } = req.body;
         return res.status(403).json({ error: 'Accounting summary access required.' });
       }
       const selectedMonth = String(req.query.month || 'ALL');
-      const monthOrders = filtered.filter((order: any) => isItemInSelectedMonth(order, selectedMonth));
+      const monthOrders = allVisibleOrders.filter((order: any) => isItemInSelectedMonth(order, selectedMonth));
       // Active queue work never expires at month-end: keep pending pipeline counts global.
-      const pendingOrders = filtered;
-      const orderPiPending = pendingOrders.filter((order: any) => {
-        if (isOrderCancelled(order) || !order.piRequired || order.billingReviewRequired) return false;
-        if (order.piStatus === 'PI_APPROVED' || order.piStatus === 'PI_NOT_REQUIRED') return false;
-        const hasPi = Boolean(order.piFileUrl) || (Array.isArray(order.piRevisions) && order.piRevisions.length > 0);
-        return hasPi
-          ? order.piStatus === 'PI_REVISION_REQUIRED' || order.piStatus === 'PI_REJECTED'
-          : order.piStatus === 'PI_PENDING' || order.piStatus === 'PENDING' || !order.piStatus;
-      }).length;
+      const pendingOrders = allVisibleOrders;
+      const orderPiPending = pendingOrders.filter(isAccountingOrderPiPending).length;
       const accountingOrderCounts = {
         orderPiPending,
-        stockJvPending: pendingOrders.filter((order: any) =>
-          !isOrderCancelled(order) &&
-          order.stockJournalStatus !== 'POSTED' &&
-          order.stockJournalStatus !== 'NOT_APPLICABLE' &&
-          order.factoryDivision !== 'RAW_MATERIAL' &&
-          order.orderSource !== 'DIRECT_SKD' &&
-          (order.stockJournalStatus === 'PENDING' || ['PARTIAL_ISSUED', 'FULL_ISSUED', 'ISSUED'].includes(order.materialStatus) || Boolean(order.materialIssuedQty))
-        ).length,
-        finishedStockChangePending: pendingOrders.filter((order: any) =>
-          !isOrderCancelled(order) && order.finishedStockChangeRequest?.status === 'PENDING'
-        ).length,
-        billingPending: pendingOrders.filter((order: any) => !isOrderCancelled(order) && isAccountingBillingPendingOrder(order)).length,
-        piRevisions: pendingOrders.filter((order: any) =>
-          !isOrderCancelled(order) && order.piRequired && (Boolean(order.piFileUrl) || (Array.isArray(order.piRevisions) && order.piRevisions.length > 0))
-        ).length,
-        billingHistory: monthOrders.filter((order: any) => !order.billingReviewRequired && (order.billingStatus === 'BILLING_COMPLETED' || Boolean(order.invoiceNumber))).length,
+        stockJvPending: pendingOrders.filter(isAccountingStockJournalPending).length,
+        finishedStockChangePending: pendingOrders.filter(isAccountingFinishedStockChangePending).length,
+        billingPending: pendingOrders.filter(isAccountingBillingPending).length,
+        piRevisions: pendingOrders.filter(isAccountingOrderPiRevision).length,
+        billingHistory: monthOrders.filter(isAccountingBillingHistory).length,
         billingTotalAmount: monthOrders
-          .filter((order: any) => !order.billingReviewRequired && (order.billingStatus === 'BILLING_COMPLETED' || Boolean(order.invoiceNumber)))
+          .filter(isAccountingBillingHistory)
           .reduce((total: number, order: any) => total + (Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount || order.totalAmount) || 0), 0),
-        dispatch: pendingOrders.filter((order: any) =>
-          !isOrderCancelled(order) && (order.factoryStage === 'dispatch' || order.factoryStage === 'completed' || order.orderStatus === 'dispatched' || order.orderStatus === 'completed')
-        ).length,
-        dispatchWithoutBill: pendingOrders.filter((order: any) =>
-          !isOrderCancelled(order) && (order.factoryStage === 'dispatch' || order.factoryStage === 'completed' || order.orderStatus === 'dispatched' || order.orderStatus === 'completed') && !order.invoiceNumber
-        ).length,
-        dispatchWithBill: pendingOrders.filter((order: any) =>
-          !isOrderCancelled(order) && (order.factoryStage === 'dispatch' || order.factoryStage === 'completed' || order.orderStatus === 'dispatched' || order.orderStatus === 'completed') && Boolean(order.invoiceNumber)
-        ).length
+        dispatch: pendingOrders.filter(isAccountingDispatch).length,
+        dispatchWithoutBill: pendingOrders.filter(isAccountingDispatchWithoutBill).length,
+        dispatchWithBill: pendingOrders.filter(isAccountingDispatchWithBill).length
       };
-      return res.json({ selectedMonth, accountingOrderCounts });
+      return res.json({ selectedMonth, orderCount: allVisibleOrders.length, accountingOrderCounts });
     }
     if (orderWindowMode === 'initial' || orderWindowMode === 'older') {
       const statusCounts: Record<string, number> = {};
-      const factoryOrderCounts = { total: filtered.length, running: 0, completed: 0, cancelled: 0, rejected: 0 };
-      for (const order of filtered) {
+      const factoryOrderCounts = { total: allVisibleOrders.length, running: 0, completed: 0, cancelled: 0, rejected: 0 };
+      for (const order of allVisibleOrders) {
         const rawStatus = String(order?.orderStatus || (order as any)?.status || order?.factoryStage || 'PENDING');
         const status = rawStatus.toUpperCase();
         statusCounts[status] = (statusCounts[status] || 0) + 1;
@@ -7274,7 +7257,7 @@ identifier, password } = req.body;
       const incrementDashboardCount = (key: string, matches: boolean) => {
         if (matches) dashboardStageCounts[key] = (dashboardStageCounts[key] || 0) + 1;
       };
-      for (const order of filtered as any[]) {
+      for (const order of allVisibleOrders as any[]) {
         const cancelled = isOrderCancelled(order);
         const status = String(order?.orderStatus || order?.status || '').toLowerCase();
         const completed = cancelled || order.factoryStage === 'completed' || status === 'completed';
@@ -7404,19 +7387,10 @@ identifier, password } = req.body;
           const rejected = status === 'rejected' || order.rejectionStatus === 'APPROVED' ||
             (Array.isArray(order.items) && order.items.length > 0 && order.items.every((item: any) => item.isRejected || item.status === 'rejected' || item.rejected));
           const completed = order.factoryStage === 'completed' || status === 'completed';
-          const piPending = !cancelled && !rejected && order.piRequired && !order.billingReviewRequired &&
-            !(order.piStatus === 'PI_APPROVED' || order.piStatus === 'PI_NOT_REQUIRED') &&
-            (!order.piFileUrl && !(Array.isArray(order.piRevisions) && order.piRevisions.length > 0)
-              ? order.piStatus === 'PI_PENDING' || order.piStatus === 'PENDING' || !order.piStatus
-              : order.piStatus === 'PI_REVISION_REQUIRED' || order.piStatus === 'PI_REJECTED');
-          const stockPending = !cancelled && !rejected &&
-            order.stockJournalStatus !== 'POSTED' && order.stockJournalStatus !== 'NOT_APPLICABLE' &&
-            order.factoryDivision !== 'RAW_MATERIAL' && order.orderSource !== 'DIRECT_SKD' &&
-            (order.stockJournalStatus === 'PENDING' || ['PARTIAL_ISSUED', 'FULL_ISSUED', 'ISSUED'].includes(order.materialStatus) || Boolean(order.materialIssuedQty));
+          const piPending = !cancelled && !rejected && isAccountingOrderPiPending(order);
+          const stockPending = !cancelled && !rejected && isAccountingStockJournalPending(order);
           const otherAccountingPending = !cancelled && !rejected && (
-            Boolean(order.finishedStockChangeRequest?.status === 'PENDING') ||
-            isAccountingBillingPendingOrder(order) ||
-            (order.factoryStage === 'dispatch' || status === 'dispatched')
+            isAccountingFinishedStockChangePending(order) || isAccountingBillingPending(order) || isAccountingDispatch(order)
           );
           const actionable = !cancelled && !rejected && (!completed || piPending || stockPending || otherAccountingPending);
           if (actionable) pending.push(order);
@@ -7454,7 +7428,24 @@ identifier, password } = req.body;
             hasOrderHistoryTimelinePermission(db, authUser) ||
               ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
           ));
-      return res.json({ orders: visibleOrders, totalMatches: windowOrders.length, statusCounts, factoryOrderCounts, dashboardStageCounts, hasMore, nextCursor });
+      const summaryMonth = String(req.query.month || 'ALL');
+      const historyOrders = allVisibleOrders.filter((order: any) => isItemInSelectedMonth(order, summaryMonth));
+      const accountingOrderCounts = {
+        orderPiPending: allVisibleOrders.filter(isAccountingOrderPiPending).length,
+        stockJvPending: allVisibleOrders.filter(isAccountingStockJournalPending).length,
+        finishedStockChangePending: allVisibleOrders.filter(isAccountingFinishedStockChangePending).length,
+        billingPending: allVisibleOrders.filter(isAccountingBillingPending).length,
+        piRevisions: allVisibleOrders.filter(isAccountingOrderPiRevision).length,
+        billingHistory: historyOrders.filter(isAccountingBillingHistory).length,
+        billingTotalAmount: historyOrders.filter(isAccountingBillingHistory)
+          .reduce((total: number, order: any) => total + (Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount || order.totalAmount) || 0), 0),
+        dispatch: allVisibleOrders.filter(isAccountingDispatch).length,
+        dispatchWithoutBill: allVisibleOrders.filter(isAccountingDispatchWithoutBill).length,
+        dispatchWithBill: allVisibleOrders.filter(isAccountingDispatchWithBill).length
+      };
+      const canViewAccountingSummary = ['ACCOUNTING', 'MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(authRole);
+      return res.json({ orders: visibleOrders, totalMatches: windowOrders.length, statusCounts, factoryOrderCounts, dashboardStageCounts,
+        ...(canViewAccountingSummary ? { accountingOrderCounts, orderCount: allVisibleOrders.length } : {}), hasMore, nextCursor });
     }
 
     res.setHeader('X-Orders-Total-Matches', String(filtered.length));

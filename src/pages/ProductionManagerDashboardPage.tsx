@@ -86,6 +86,9 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     highlightNotificationTarget(target);
   });
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('factory-operations:orders', []);
+  const [ordersFeedError, setOrdersFeedError] = useState('');
+  const [ordersLastSuccessfulRefresh, setOrdersLastSuccessfulRefresh] = useState<string | null>(null);
+  const ordersRequestSequenceRef = useRef(0);
   const [hasOlderOrders, setHasOlderOrders] = useState(false);
   const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
   const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
@@ -279,6 +282,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   }, [orders]);
 
   const fetchOrders = async (isBackground = false) => {
+    const requestSequence = ++ordersRequestSequenceRef.current;
     try {
       if (!isBackground && orders.length === 0) {
         setLoading(true);
@@ -287,8 +291,11 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         headers: getAuthHeaders(),
         credentials: 'same-origin'
       });
-      if (res.ok) {
+      if (!res.ok) {
+        if (requestSequence === ordersRequestSequenceRef.current) setOrdersFeedError(`Production orders could not be read (HTTP ${res.status}). Retry the request.`);
+      } else {
         const payload = await res.json();
+        if (requestSequence !== ordersRequestSequenceRef.current) return;
         const list: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
         setHasOlderOrders(Boolean(payload.hasMore));
         setOlderOrdersCursor(payload.nextCursor || null);
@@ -309,11 +316,14 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
           }
           return list;
         });
+        setOrdersFeedError('');
+        setOrdersLastSuccessfulRefresh(new Date().toISOString());
       }
     } catch (e) {
       console.warn('Error fetching production orders:', e);
+      if (requestSequence === ordersRequestSequenceRef.current) setOrdersFeedError('Production orders could not be read because the network request failed. Retry the request.');
     } finally {
-      if (!isBackground) setLoading(false);
+      if (requestSequence === ordersRequestSequenceRef.current && !isBackground) setLoading(false);
     }
   };
 
@@ -827,6 +837,10 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
           <button onClick={() => setIncomingBanner(null)} className="text-white bg-blue-700 px-2 py-1 rounded-lg text-sm">Dismiss</button>
         </div>
       )}
+      {ordersFeedError && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
+        <div><p className="font-bold">{ordersFeedError}</p><p className="mt-1 text-xs">{ordersLastSuccessfulRefresh ? `Last successful refresh: ${new Date(ordersLastSuccessfulRefresh).toLocaleString('en-IN')}` : 'No successful refresh is available yet.'}</p></div>
+        <button type="button" onClick={() => { void fetchOrders(false); }} className="rounded-lg border border-red-400 bg-white px-3 py-2 text-xs font-bold text-red-800">Retry</button>
+      </div>}
       {activeNavTab === 'order_search' ? (
         <UniversalOrderSearchPage
           setCurrentView={setCurrentView}
@@ -938,7 +952,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
               <div className="w-8 h-8 border-2 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
               Loading production line pipeline...
             </div>
-          ) : filteredOrders.length === 0 ? (
+          ) : filteredOrders.length === 0 && !ordersFeedError ? (
             <div className="p-12 text-center text-slate-400 text-sm">
               <AlertCircle className="w-8 h-8 text-slate-300 mx-auto mb-2" />
               No production orders found matching the selected filter.

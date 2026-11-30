@@ -98,6 +98,9 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   const [dashboardStageCounts, setDashboardStageCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(false);
   const [ordersFetchStatus, setOrdersFetchStatus] = useState('');
+  const [ordersFeedError, setOrdersFeedError] = useState('');
+  const [ordersLastSuccessfulRefresh, setOrdersLastSuccessfulRefresh] = useState<string | null>(null);
+  const ordersRequestSequenceRef = useRef(0);
   const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
   const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
   const [searchQuery, setSearchQuery] = useState('');
@@ -333,6 +336,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   }, [orders]);
 
   const fetchOrders = async (isBackground = false) => {
+    const requestSequence = ++ordersRequestSequenceRef.current;
     try {
       if (!isBackground && orders.length === 0) {
         setLoading(true);
@@ -344,12 +348,16 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         headers: getAuthHeaders(),
         credentials: 'same-origin'
       });
+      if (requestSequence !== ordersRequestSequenceRef.current) return;
       if (!res.ok) {
         setOrdersFetchStatus(`HTTP ${res.status} — Factory order request failed.`);
+        setOrdersFeedError(`Factory orders could not be read (HTTP ${res.status}). Retry the request.`);
       } else {
         const payload = await res.json();
         const list: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
         setOrdersFetchStatus(`HTTP ${res.status}; ${list.length} records returned; ${Number(payload.totalMatches ?? list.length)} total matches.`);
+        setOrdersFeedError('');
+        setOrdersLastSuccessfulRefresh(new Date().toISOString());
         setHasOlderOrders(Boolean(payload.hasMore));
         setOlderOrdersCursor(payload.nextCursor || null);
         setTotalOrderCount(Number(payload.totalMatches ?? list.length));
@@ -370,9 +378,10 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
       }
     } catch (e) {
       setOrdersFetchStatus('Network error while loading Factory orders.');
+      if (requestSequence === ordersRequestSequenceRef.current) setOrdersFeedError('Factory orders could not be read because the network request failed. Retry the request.');
       console.warn('Error fetching factory orders:', e);
     } finally {
-      if (!isBackground) setLoading(false);
+      if (requestSequence === ordersRequestSequenceRef.current && !isBackground) setLoading(false);
     }
   };
 
@@ -894,7 +903,12 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         </div>
 
         {/* Orders List / Empty State */}
-        {displayedOrders.length === 0 ? (
+        {ordersFeedError ? (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
+            <div><p className="font-bold">{ordersFeedError}</p><p className="mt-1 text-xs">{ordersLastSuccessfulRefresh ? `Last successful refresh: ${new Date(ordersLastSuccessfulRefresh).toLocaleString('en-IN')}` : 'No successful refresh is available yet.'}</p></div>
+            <button type="button" onClick={() => { void fetchOrders(false); }} className="rounded-lg border border-red-400 bg-white px-3 py-2 text-xs font-bold text-red-800">Retry</button>
+          </div>
+        ) : displayedOrders.length === 0 ? (
           <div data-theme-surface-level="2" className="border-2 border-dashed border-slate-200 rounded-2xl p-10 text-center space-y-2 bg-slate-50/50">
             <div className="w-12 h-12 mx-auto rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400">
               <Package className="w-6 h-6" />
