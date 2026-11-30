@@ -2865,18 +2865,7 @@ tests.push({
     const memberReport = report.domains.find((item: any) => item.domain === 'members');
     assert.deepEqual(memberReport.payloadFieldDiffs, [{ field: '[sensitive-field]', count: 2 }]);
     assert.equal(memberReport.missingInKvCount, 1);
-    assert.equal(report.diagnostics.sqlOnlyMembers.length, 1);
-    const sqlOnly = report.diagnostics.sqlOnlyMembers[0];
-    assert.match(sqlOnly.idHash, /^[a-f0-9]{12}$/);
-    assert.equal(sqlOnly.role, 'ACCOUNTING');
-    assert.equal(sqlOnly.status, 'ACTIVE');
-    assert.equal(sqlOnly.created_at, '2026-11-03T10:00:00.000Z');
-    assert.equal(sqlOnly.updated_at, '2026-11-04T10:00:00.000Z');
-    assert.deepEqual(sqlOnly.tombstones, {
-      deleted_records: true,
-      deletedRecordIds: true,
-      deletedMemberIds: false
-    });
+    assert.equal(report.diagnostics.sqlOnlyMemberCount, 1);
 
     const serializedReport = JSON.stringify(report);
     for (const sensitive of [
@@ -2887,6 +2876,118 @@ tests.push({
   }
 });
 
+
+tests.push({
+  name: 'Master-data reconciliation reports safe column mismatch and timestamp buckets',
+  run: () => {
+    const kvProducts = [
+      {
+        id: 'diagnostic-product-1',
+        modelNumber: 'MODEL-1',
+        name: 'Private Product Name',
+        categoryId: 'category-1',
+        categoryName: 'Private Category',
+        wattage: '12W',
+        price: 10,
+        status: 'active',
+        mainImage: '/private-image.jpg',
+        updatedAt: '2026-11-01T10:00:00Z',
+        email: 'private@example.invalid'
+      },
+      {
+        id: 'diagnostic-product-2',
+        modelNumber: 'MODEL-2',
+        name: 'Private Product Name 2',
+        categoryId: 'category-1',
+        categoryName: 'Private Category',
+        wattage: '24W',
+        price: 20,
+        status: 'active',
+        mainImage: '/private-image-2.jpg',
+        updatedAt: '2026-11-03T10:00:00.000Z'
+      },
+      {
+        id: 'diagnostic-product-3',
+        modelNumber: 'MODEL-3',
+        name: 'Private Product Name 3',
+        categoryId: 'category-1',
+        categoryName: 'Private Category',
+        wattage: '36W',
+        price: 30,
+        status: 'active',
+        mainImage: '/private-image-3.jpg',
+        updatedAt: '2026-11-04T10:00:00.000Z'
+      }
+    ];
+    const rowFor = (product: any, sqlUpdatedAt: Date | null, payloadUpdatedAt: string) => ({
+      id: product.id,
+      model_number: product.modelNumber,
+      name: product.name,
+      category_id: product.categoryId,
+      category_name: product.categoryName,
+      wattage: product.wattage,
+      price: product.price,
+      status: product.status,
+      main_image: product.mainImage,
+      updated_at: sqlUpdatedAt,
+      data_json: JSON.stringify({ ...product, updatedAt: payloadUpdatedAt })
+    });
+    const productRows = [
+      rowFor(kvProducts[0], new Date('2026-11-01T10:00:00.000Z'), '2026-11-02T10:00:00.000Z'),
+      rowFor(kvProducts[1], new Date('2026-11-02T10:00:00.000Z'), '2026-11-03T10:00:00.000Z'),
+      rowFor(kvProducts[2], null, '2026-11-04T10:00:00.000Z')
+    ];
+    const comparison = compareDomain({ products: kvProducts }, productRows, ARRAY_DOMAINS[0]);
+    assert.equal(comparison.sqlColumnMismatchCount, 3);
+    assert.deepEqual(comparison.sqlColumnDiffs, [{
+      column: 'updated_at',
+      count: 3,
+      reasons: [
+        { bucket: 'sql_null_vs_kv_present', count: 1 },
+        { bucket: 'value_diff', count: 2 }
+      ]
+    }]);
+    assert.deepEqual(comparison.timestampComparison, {
+      payload: [{ bucket: 'sql_newer_than_kv', count: 1 }],
+      sqlColumn: [
+        { bucket: 'kv_newer_than_sql', count: 1 },
+        { bucket: 'same_instant_different_format', count: 1 },
+        { bucket: 'sql_missing_updated_at', count: 1 }
+      ]
+    });
+
+    const categoryKv = { id: 'diagnostic-category', name: 'KV category name', slug: 'kv-slug', description: 'Private description' };
+    const categories = ARRAY_DOMAINS.find(domain => domain.key === 'categories')!;
+    const categoryComparison = compareDomain(
+      { categories: [categoryKv] },
+      [{
+        id: categoryKv.id,
+        name: 'SQL category name',
+        slug: null,
+        description: categoryKv.description,
+        updated_at: null,
+        data_json: JSON.stringify(categoryKv)
+      }],
+      categories
+    );
+    assert.equal(categoryComparison.sqlColumnMismatchCount, 1);
+    assert.deepEqual(categoryComparison.sqlColumnDiffs, [
+      { column: 'name', count: 1, reasons: [{ bucket: 'value_diff', count: 1 }] },
+      { column: 'slug', count: 1, reasons: [{ bucket: 'sql_null_vs_kv_present', count: 1 }] }
+    ]);
+    const categoryReportText = JSON.stringify(categoryComparison);
+    for (const privateValue of ['diagnostic-category', 'KV category name', 'SQL category name', 'kv-slug', 'Private description']) {
+      assert.equal(categoryReportText.includes(privateValue), false, 'column summaries must not expose raw IDs or values');
+    }
+
+    const reportText = JSON.stringify(comparison);
+    for (const privateValue of [
+      'diagnostic-product-1', 'diagnostic-product-2', 'diagnostic-product-3',
+      'Private Product Name', 'Private Category', 'private@example.invalid',
+      '/private-image.jpg', '2026-11-01T10:00:00Z', '2026-11-02T10:00:00.000Z'
+    ]) assert.equal(reportText.includes(privateValue), false, 'diagnostics must contain no IDs, PII, or raw values');
+  }
+});
 async function runAllTests() {
   console.log('\nHOC Lighting isolated regression suite\n');
   let passed = 0;
