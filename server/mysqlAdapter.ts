@@ -2019,7 +2019,9 @@ export async function auditOrderListColumnParity(connectionOverride?: any): Prom
         if (left == null || left === '') return right == null || right === '';
         const a = new Date(left).getTime();
         const b = right == null || right === '' ? Number.NaN : new Date(right).getTime();
-        return Number.isFinite(a) && a === b;
+        // These columns are DATETIME (no fractional-second precision). MySQL
+        // drops milliseconds on write, so compare at the precision it stores.
+        return Number.isFinite(a) && Number.isFinite(b) && Math.floor(a / 1000) === Math.floor(b / 1000);
       };
       if (String(row.order_status || '').trim().toUpperCase() !== normalizeOrderStatusForSql(order)) mismatch(row.id, 'order_status');
       if (!sameDate(row.terminal_at, expectedTerminalAt)) mismatch(row.id, 'terminal_at');
