@@ -12,12 +12,12 @@ export function parseArguments(argv: string[]): ReconciliationMode {
 
 const READ_QUERIES = Object.freeze({
   snapshot: "SELECT v FROM hoc_kv_store WHERE k = 'hoc_app_db' LIMIT 1",
-  products: 'SELECT id, model_number, name, category_id, category_name, wattage, price, status, main_image, data_json FROM products ORDER BY id',
-  categories: 'SELECT id, name, slug, description, data_json FROM categories ORDER BY id',
-  customers: 'SELECT id, shop_name, owner_name, mobile, email, status, data_json FROM customers ORDER BY id',
-  members: 'SELECT id, member_id, name, role, mobile, email, status, data_json FROM members ORDER BY id',
-  salesReps: 'SELECT id, data_json FROM sales_reps ORDER BY id',
-  compatibilityRules: 'SELECT id, data_json FROM compatibility_rules ORDER BY id',
+  products: 'SELECT id, model_number, name, category_id, category_name, wattage, price, status, main_image, updated_at, data_json FROM products ORDER BY id',
+  categories: 'SELECT id, name, slug, description, updated_at, data_json FROM categories ORDER BY id',
+  customers: 'SELECT id, shop_name, owner_name, mobile, email, status, updated_at, data_json FROM customers ORDER BY id',
+  members: 'SELECT id, member_id, name, role, mobile, email, status, updated_at, data_json FROM members ORDER BY id',
+  salesReps: 'SELECT id, created_at, data_json FROM sales_reps ORDER BY id',
+  compatibilityRules: 'SELECT id, created_at, data_json FROM compatibility_rules ORDER BY id',
   settings: 'SELECT setting_key, setting_value FROM settings ORDER BY setting_key',
   tombstones: "SELECT id, entity_type, deleted_at FROM deleted_records WHERE entity_type IN ('product', 'customer', 'member', 'sales_rep') ORDER BY entity_type, id"
 });
@@ -110,6 +110,28 @@ function normalizedColumnMismatches(domain: string, row: any, record: any): stri
   return mismatches;
 }
 
+function safeDiagnosticFieldName(value: string): string {
+  const field = String(value || '');
+  if (!/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(field)) return '[other-field]';
+  if (/(?:password|passwd|token|secret|credential|email|mobile|phone|otp|session)/i.test(field)) return '[sensitive-field]';
+  return field;
+}
+
+function payloadFieldDiffCounts(kvRecord: any, sqlRecord: any): Array<{ field: string; count: number }> {
+  const kvObject = kvRecord && typeof kvRecord === 'object' && !Array.isArray(kvRecord) ? kvRecord : {};
+  const sqlObject = sqlRecord && typeof sqlRecord === 'object' && !Array.isArray(sqlRecord) ? sqlRecord : {};
+  const fields = new Set([...Object.keys(kvObject), ...Object.keys(sqlObject)]);
+  const counts = new Map<string, number>();
+  for (const key of fields) {
+    const kvHasField = Object.prototype.hasOwnProperty.call(kvObject, key);
+    const sqlHasField = Object.prototype.hasOwnProperty.call(sqlObject, key);
+    if (kvHasField === sqlHasField && (!kvHasField || serialized(kvObject[key]) === serialized(sqlObject[key]))) continue;
+    const label = safeDiagnosticFieldName(key);
+    counts.set(label, (counts.get(label) || 0) + 1);
+  }
+  return [...counts.entries()].map(([field, count]) => ({ field, count })).sort((a, b) => a.field.localeCompare(b.field));
+}
+
 function compareDomain(snapshot: any, sqlRows: any[], domain: typeof ARRAY_DOMAINS[number]) {
   const kv = snapshotRows(snapshot, domain.key);
   const sqlById = sqlRowsById(sqlRows);
@@ -125,6 +147,7 @@ function compareDomain(snapshot: any, sqlRows: any[], domain: typeof ARRAY_DOMAI
   const missingInSql = [...kvById.keys()].filter(id => !sqlById.has(id));
   const missingInKv = [...sqlById.keys()].filter(id => !kvById.has(id));
   const payloadMismatches: string[] = [];
+  const payloadFieldCounts = new Map<string, number>();
   const columnMismatches: string[] = [];
   const invalidSqlJsonCount = sqlRows.filter(row => {
     const parsed = parseJson(row?.data_json);
@@ -134,7 +157,12 @@ function compareDomain(snapshot: any, sqlRows: any[], domain: typeof ARRAY_DOMAI
     const sqlRow = sqlById.get(id);
     if (!sqlRow) continue;
     const sqlRecord = recordFromSql(domain.key, sqlRow);
-    if (serialized(kvRecord) !== serialized(sqlRecord)) payloadMismatches.push(id);
+    if (serialized(kvRecord) !== serialized(sqlRecord)) {
+      payloadMismatches.push(id);
+      for (const { field, count } of payloadFieldDiffCounts(kvRecord, sqlRecord)) {
+        payloadFieldCounts.set(field, (payloadFieldCounts.get(field) || 0) + count);
+      }
+    }
     if (normalizedColumnMismatches(domain.key, sqlRow, sqlRecord).length) columnMismatches.push(id);
   }
   const comparable = kv.present;
@@ -150,6 +178,7 @@ function compareDomain(snapshot: any, sqlRows: any[], domain: typeof ARRAY_DOMAI
     missingInSqlCount: missingInSql.length,
     missingInKvCount: missingInKv.length,
     payloadMismatchCount: payloadMismatches.length,
+    payloadFieldDiffs: [...payloadFieldCounts.entries()].map(([field, count]) => ({ field, count })).sort((a, b) => a.field.localeCompare(b.field)),
     sqlColumnMismatchCount: columnMismatches.length,
     sampleIdHashes: [...new Set([...missingInSql, ...missingInKv, ...payloadMismatches, ...columnMismatches])].slice(0, 5).map(idHash),
     matches: comparable && mismatchCount === 0
@@ -247,6 +276,48 @@ async function readOnlyScan() {
   });
 }
 
+const MEMBER_ROLES = new Set([
+  'MAIN_ADMIN', 'SALES_REPRESENTATIVE', 'SALES_HEAD', 'FACTORY_MANAGER',
+  'STORE_KEEPER_WAREHOUSE', 'PRODUCTION_TEAM', 'ACCOUNTING', 'PCB_JOB_WORK_PARTY'
+]);
+
+function safeMemberRole(value: unknown): string {
+  const role = String(value ?? '').trim().toUpperCase();
+  return MEMBER_ROLES.has(role) ? role : 'OTHER';
+}
+
+function safeMemberStatus(value: unknown): string {
+  const status = String(value ?? '').trim().toUpperCase();
+  return status === 'ACTIVE' || status === 'INACTIVE' ? status : 'OTHER';
+}
+
+function timestampOutput(value: unknown): string | null {
+  const seconds = timestampSeconds(value);
+  return seconds === null ? null : new Date(seconds * 1000).toISOString();
+}
+
+function sqlOnlyMemberDiagnostics(snapshot: any, sqlRows: any[], tombstoneRows: any[]) {
+  const kvIds = new Set(snapshotRows(snapshot, 'members').rows.map(row => String(row?.id ?? '').trim()).filter(Boolean));
+  const legacyDeletedIds = new Set((Array.isArray(snapshot?.deletedRecordIds) ? snapshot.deletedRecordIds : []).map((id: unknown) => String(id).trim()).filter(Boolean));
+  const typedDeletedIds = new Set((Array.isArray(snapshot?.deletedMemberIds) ? snapshot.deletedMemberIds : []).map((id: unknown) => String(id).trim()).filter(Boolean));
+  const sqlDeletedIds = new Set(tombstoneRows.filter(row => String(row?.entity_type) === 'member').map(row => String(row?.id ?? '').trim()).filter(Boolean));
+  return sqlRows.filter(row => !kvIds.has(String(row?.id ?? '').trim())).map(row => {
+    const id = String(row?.id ?? '').trim();
+    return {
+      idHash: idHash(id),
+      role: safeMemberRole(row?.role),
+      status: safeMemberStatus(row?.status),
+      created_at: timestampOutput(row?.created_at),
+      updated_at: timestampOutput(row?.updated_at),
+      tombstones: {
+        deleted_records: sqlDeletedIds.has(id),
+        deletedRecordIds: legacyDeletedIds.has(id),
+        deletedMemberIds: typedDeletedIds.has(id)
+      }
+    };
+  });
+}
+
 export function createReport(data: Awaited<ReturnType<typeof readOnlyScan>>, mode: ReconciliationMode) {
   const domainReports = ARRAY_DOMAINS.map(domain => compareDomain(data.snapshot, data.sql[domain.key] || [], domain));
   domainReports.push(compareSettings(data.snapshot, data.settings) as any);
@@ -258,7 +329,7 @@ export function createReport(data: Awaited<ReturnType<typeof readOnlyScan>>, mod
   const counts = domainReports.map(item => ({ domain: item.domain, kvCount: item.kvCount, sqlCount: item.sqlCount, comparable: item.comparable }));
   return mode === 'dry-run'
     ? { mode, readOnly: true, comparable, matches, counts, tombstoneDomainCount: tombstoneReports.length }
-    : { mode, readOnly: true, comparable, matches, domains: domainReports, tombstones: tombstoneReports, relationships };
+    : { mode, readOnly: true, comparable, matches, domains: domainReports, tombstones: tombstoneReports, relationships, diagnostics: { sqlOnlyMembers: sqlOnlyMemberDiagnostics(data.snapshot, data.sql.members || [], data.tombstones) } };
 }
 
 function relationshipReport(snapshot: any) {
