@@ -1986,17 +1986,33 @@ export function isOrderListBackfillReady(): boolean {
 }
 
 /** The list-column checkpoint protects these values, so verify the values themselves on restart. */
-export async function hasOrderListColumnParity(connectionOverride?: any): Promise<boolean> {
+export type OrderListColumnParityAudit = {
+  matches: boolean;
+  checkedOrderCount: number;
+  mismatchCounts: Record<string, number>;
+  mismatchSamples: Array<{ orderId: string; field: string }>;
+  readFailed: boolean;
+};
+
+export async function auditOrderListColumnParity(connectionOverride?: any): Promise<OrderListColumnParityAudit> {
   const currentPool = connectionOverride || pool;
-  if (!currentPool) return false;
+  const mismatchCounts: Record<string, number> = {};
+  const mismatchSamples: Array<{ orderId: string; field: string }> = [];
+  let checkedOrderCount = 0;
+  const mismatch = (orderId: unknown, field: string) => {
+    mismatchCounts[field] = (mismatchCounts[field] || 0) + 1;
+    if (mismatchSamples.length < 20) mismatchSamples.push({ orderId: String(orderId || ''), field });
+  };
+  if (!currentPool) return { matches: false, checkedOrderCount, mismatchCounts, mismatchSamples, readFailed: true };
   try {
     const [rows]: any = await currentPool.execute(
       'SELECT id, status, order_status, terminal_at, archived_at, sales_rep_id, reference_mobile, data_json FROM orders ORDER BY id'
     );
     for (const row of Array.isArray(rows) ? rows : []) {
+      checkedOrderCount++;
       let order: any;
-      try { order = JSON.parse(String(row.data_json || 'null')); } catch { return false; }
-      if (!order || typeof order !== 'object') return false;
+      try { order = JSON.parse(String(row.data_json || 'null')); } catch { mismatch(row.id, 'data_json'); continue; }
+      if (!order || typeof order !== 'object') { mismatch(row.id, 'data_json'); continue; }
       const terminal = getOrderTerminalStatus(order);
       const expectedTerminalAt = getOrderTerminalAt(order, terminal);
       const sameDate = (left: any, right: any) => {
@@ -2005,17 +2021,29 @@ export async function hasOrderListColumnParity(connectionOverride?: any): Promis
         const b = right == null || right === '' ? Number.NaN : new Date(right).getTime();
         return Number.isFinite(a) && a === b;
       };
-      if (String(row.order_status || '').trim().toUpperCase() !== normalizeOrderStatusForSql(order) ||
-          !sameDate(row.terminal_at, expectedTerminalAt) ||
-          !sameDate(row.archived_at, order.archivedAt || null) ||
-          String(row.sales_rep_id || '') !== String(order.salesRepId || '') ||
-          String(row.reference_mobile || '') !== normalizeOrderReferenceMobile(order.referenceId)) return false;
+      if (String(row.order_status || '').trim().toUpperCase() !== normalizeOrderStatusForSql(order)) mismatch(row.id, 'order_status');
+      if (!sameDate(row.terminal_at, expectedTerminalAt)) mismatch(row.id, 'terminal_at');
+      if (!sameDate(row.archived_at, order.archivedAt || null)) mismatch(row.id, 'archived_at');
+      if (String(row.sales_rep_id || '') !== String(order.salesRepId || '')) mismatch(row.id, 'sales_rep_id');
+      if (String(row.reference_mobile || '') !== normalizeOrderReferenceMobile(order.referenceId)) mismatch(row.id, 'reference_mobile');
     }
-    return true;
+    return { matches: mismatchSamples.length === 0 && Object.values(mismatchCounts).every(count => count === 0), checkedOrderCount, mismatchCounts, mismatchSamples, readFailed: false };
   } catch (error) {
     console.error('[Hostinger MySQL] Could not verify order-list column parity:', error);
-    return false;
+    return { matches: false, checkedOrderCount, mismatchCounts, mismatchSamples, readFailed: true };
   }
+}
+
+export async function hasOrderListColumnParity(connectionOverride?: any): Promise<boolean> {
+  return (await auditOrderListColumnParity(connectionOverride)).matches;
+}
+
+export function getOrderListBackfillFailureProgress(
+  checkpoint: string,
+  processedCount: number,
+  parityFailed: boolean
+): { checkpoint: string; processedCount: number } {
+  return parityFailed ? { checkpoint: '', processedCount: 0 } : { checkpoint, processedCount };
 }
 
 /**
@@ -2051,6 +2079,7 @@ export async function startOrderListColumnBackfill(): Promise<void> {
   void (async () => {
     let checkpoint = String(stateRows?.[0]?.status || '') === 'complete' ? '' : String(stateRows?.[0]?.checkpoint_value || '');
     let processedCount = checkpoint ? Number(stateRows?.[0]?.processed_count || 0) : 0;
+    let parityFailureCheckpointReset = false;
     try {
       if (!String(stateRows?.[0]?.status || '').match(/^(running|pending)$/)) {
         await currentPool.execute(
@@ -2067,14 +2096,25 @@ export async function startOrderListColumnBackfill(): Promise<void> {
         );
         const batch = Array.isArray(rows) ? rows : [];
         if (!batch.length) {
-          if (!(await hasOrderListColumnParity(currentPool))) {
+          const parityAudit = await auditOrderListColumnParity(currentPool);
+          if (!parityAudit.matches) {
+            const retryProgress = getOrderListBackfillFailureProgress(checkpoint, processedCount, true);
             await currentPool.execute(
               `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
                VALUES (?, '', 'pending', 0)
                ON DUPLICATE KEY UPDATE checkpoint_value = '', status = 'pending', processed_count = 0`,
               [ORDER_LIST_BACKFILL_KEY]
             );
-            throw new Error('Order-list indexed-column invariant failed after backfill; checkpoint remains incomplete.');
+            checkpoint = retryProgress.checkpoint;
+            processedCount = retryProgress.processedCount;
+            parityFailureCheckpointReset = true;
+            console.error('[Hostinger MySQL] Order-list column parity still differs after backfill:', JSON.stringify({
+              checkedOrderCount: parityAudit.checkedOrderCount,
+              mismatchCounts: parityAudit.mismatchCounts,
+              mismatchSamples: parityAudit.mismatchSamples,
+              readFailed: parityAudit.readFailed
+            }));
+            throw new Error('Order-list indexed-column invariant failed after backfill; checkpoint reset to restart from the first order.');
           }
           await currentPool.execute(
             `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
@@ -2130,14 +2170,16 @@ export async function startOrderListColumnBackfill(): Promise<void> {
       }
     } catch (error) {
       console.error('[Hostinger MySQL] Order-list index backfill paused at checkpoint:', checkpoint, error);
-      try {
-        await currentPool.execute(
-          `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
-           VALUES (?, ?, 'pending', ?)
-           ON DUPLICATE KEY UPDATE checkpoint_value = VALUES(checkpoint_value), status = 'pending', processed_count = VALUES(processed_count)`,
-          [ORDER_LIST_BACKFILL_KEY, checkpoint, processedCount]
-        );
-      } catch {}
+      if (!parityFailureCheckpointReset) {
+        try {
+          await currentPool.execute(
+            `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
+             VALUES (?, ?, 'pending', ?)
+             ON DUPLICATE KEY UPDATE checkpoint_value = VALUES(checkpoint_value), status = 'pending', processed_count = VALUES(processed_count)`,
+            [ORDER_LIST_BACKFILL_KEY, checkpoint, processedCount]
+          );
+        } catch {}
+      }
     } finally {
       orderListBackfillRunning = false;
     }
