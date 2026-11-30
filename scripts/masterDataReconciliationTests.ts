@@ -31,7 +31,7 @@ for (const query of Object.values(CATALOG_READ_QUERIES)) {
   assert.doesNotMatch(query, /\b(?:customers|members|sales_reps)\b/i);
 }
 assert.match(READ_QUERIES.productTombstones, /entity_type = 'product'/);
-assert.doesNotMatch(READ_QUERIES.productTombstones, /INSERT|UPDATE|DELETE|CREATE|ALTER/i);
+assert.doesNotMatch(READ_QUERIES.productTombstones, /\b(?:INSERT|UPDATE|DELETE|CREATE|ALTER)\b/i);
 assert.deepEqual(ARRAY_DOMAINS.map(item => item.key), [
   'products', 'categories', 'customers', 'members', 'salesReps', 'compatibilityRules'
 ]);
