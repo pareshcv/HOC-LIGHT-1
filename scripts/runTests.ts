@@ -14,7 +14,7 @@ import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
 import { cloneSnapshotForPersistence, mergeRelationalRecords, mergeRelationalSettings } from '../server/persistenceUtils';
 import { parseOrdersSqlArguments, buildOrdersSqlBackfillPlan, executeOrdersSqlBackfill, executeAccountingAudit } from './reconcileOrdersSql';
-import { buildOrderReferenceCandidates, buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs, evaluateConversionGateState, isProductsSqlCutoverEnabled, isCategoriesSqlCutoverEnabled, isOrdersSqlCutoverEnabled, isOrdersSqlCutoverRequested, isCrmSqlCutoverEnabled, mergeSqlRowsOverSnapshot, isOrdersSchemaMigrationEnabled, getOrdersSqlSchemaMigrationPlan, applyOrdersSqlSchemaMigration, runOrdersReconciliationPreflight, getOrdersSqlCutoverReadiness, refreshOrdersSqlCutoverReadiness, hasOrderListColumnParity } from '../server/mysqlAdapter';
+import { buildOrderReferenceCandidates, buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs, evaluateConversionGateState, isProductsSqlCutoverEnabled, isCategoriesSqlCutoverEnabled, isOrdersSqlCutoverEnabled, isOrdersSqlCutoverRequested, isCrmSqlCutoverEnabled, mergeSqlRowsOverSnapshot, isOrdersSchemaMigrationEnabled, getOrdersSqlSchemaMigrationPlan, applyOrdersSqlSchemaMigration, runOrdersReconciliationPreflight, getOrdersSqlCutoverReadiness, refreshOrdersSqlCutoverReadiness, hasOrderListColumnParity, auditOrderListColumnParity, getOrderListBackfillFailureProgress } from '../server/mysqlAdapter';
 import { buildCrmListQuery, compareCrmParity, createCrmSqlRepository, CrmRecordConflictError, encodeCrmCursor } from '../server/crmSqlRepo';
 import { createCrmEnquiryDraftMiddleware, getCrmEnquiryDraftDatabase, interceptCrmEnquirySnapshotSave } from '../server/crmEnquiryHandlers';
 import { handleCrmActivitySqlRoute } from '../server/crmActivityHandlers';
@@ -3929,16 +3929,33 @@ tests.push(
     }
   },
   {
-    name: 'order-list checkpoint validates protected column invariant instead of trusting complete status',
+    name: 'order-list checkpoint audits mismatched fields and resets end-of-list progress after parity failure',
     run: async () => {
       const row: any = {
         id: 'checkpoint-order-1', status: 'PENDING', order_status: 'PENDING', terminal_at: null,
         archived_at: null, sales_rep_id: '', reference_mobile: '', data_json: JSON.stringify({ id: 'checkpoint-order-1', orderStatus: 'PENDING' })
       };
       const connection: any = { execute: async (sql: string) => sql.startsWith('SELECT id, status, order_status') ? [[row]] : [[]] };
+      const cleanAudit = await auditOrderListColumnParity(connection);
+      assert.equal(cleanAudit.matches, true);
+      assert.equal(cleanAudit.checkedOrderCount, 1);
       assert.equal(await hasOrderListColumnParity(connection), true);
       row.order_status = 'CANCELLED';
+      const mismatchAudit = await auditOrderListColumnParity(connection);
+      assert.equal(mismatchAudit.matches, false);
+      assert.deepEqual(mismatchAudit.mismatchCounts, { order_status: 1 });
+      assert.deepEqual(mismatchAudit.mismatchSamples, [{ orderId: 'checkpoint-order-1', field: 'order_status' }]);
       assert.equal(await hasOrderListColumnParity(connection), false, 'stale indexed values must invalidate a completed checkpoint');
+      assert.deepEqual(
+        getOrderListBackfillFailureProgress('OD2006211026_024', 425, true),
+        { checkpoint: '', processedCount: 0 },
+        'failed final parity must restart from the first order instead of persisting an exhausted cursor'
+      );
+      assert.deepEqual(
+        getOrderListBackfillFailureProgress('OD2006211026_024', 425, false),
+        { checkpoint: 'OD2006211026_024', processedCount: 425 },
+        'ordinary transient failures retain resumable progress'
+      );
     }
   },
   {
