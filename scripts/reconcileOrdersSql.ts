@@ -1,4 +1,4 @@
-import { withReadOnlyMySQLConnection, withMySQLSchemaMigrationConnection, refreshOrdersSqlCutoverReadiness, getOrdersSqlSchemaMigrationPlan, applyOrdersSqlSchemaMigration, initMySQLPool, buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs } from '../server/mysqlAdapter';
+import { withReadOnlyMySQLConnection, withMySQLSchemaMigrationConnection, refreshOrdersSqlCutoverReadiness, getOrdersSqlSchemaMigrationPlan, applyOrdersSqlSchemaMigration, initMySQLPool, buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs, normalizeOrderStatusForSql } from '../server/mysqlAdapter';
 
 export type OrdersSqlArguments = { mode: 'reconcile' | 'backfill' | 'preflight' | 'migrate-schema'; apply: boolean; preferKv?: boolean };
 
@@ -224,7 +224,7 @@ async function writeBackfill(scan: OrdersScan, planOrders: any[], tombstoneIds: 
 
       const { items, ...header } = order;
       const terminal = terminalStatus(order);
-      const orderStatus = terminal || String(order.orderStatus || order.status || order.factoryStage || 'PENDING').toUpperCase();
+      const orderStatus = normalizeOrderStatusForSql(order);
       const version = current ? Math.max((Number(current.version) || 1) + 1, Number(order.version) || 1) : (Number(order.version) || 1);
       const mobile = normalizedMobile(order.referenceId);
       const columns = ['id', 'customer_id', 'sales_rep_id', 'reference_mobile', 'shop_name', 'mobile', 'status', 'order_status', 'terminal_at', 'archived_at', 'total_amount', 'total_items', 'version', 'data_json'];
