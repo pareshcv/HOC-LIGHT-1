@@ -336,6 +336,21 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
   // Tab 5: PI Revision Chain Drawer
   const [viewingRevisionOrder, setViewingRevisionOrder] = useState<OrderRecord | null>(null);
+  const [revisionHistoryLoadingOrderId, setRevisionHistoryLoadingOrderId] = useState<string | null>(null);
+
+  const openOrderRevisionHistory = async (order: OrderRecord) => {
+    setRevisionHistoryLoadingOrderId(order.id);
+    try {
+      const response = await fetch(`/api/orders/${encodeURIComponent(order.id)}`);
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || 'Unable to load PI revision history.');
+      setViewingRevisionOrder(payload.order || payload);
+    } catch (error: any) {
+      alert(error?.message || 'Unable to load PI revision history.');
+    } finally {
+      setRevisionHistoryLoadingOrderId(null);
+    }
+  };
 
   // Tab 6: Stock JV History State
   const [jvHistoryList, setJvHistoryList] = useDashboardSnapshotState<StockJvRecord[]>('accounting:stock-jv-history', []);
@@ -729,6 +744,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     i.inquiryPiRequired && getInquiryPiHistory(i).length > 0
   );
   
+  const getPiRevisionCount = (order: OrderRecord) =>
+    Math.max(Number((order as any).piRevisionCount) || 0, Array.isArray(order.piRevisions) ? order.piRevisions.length : 0);
+
   const orderPiPendingOrders = allOrdersForQueues.filter(o => {
     if (isOrderCancelled(o)) return false;
     // Only orders where PI is required
@@ -738,7 +756,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     // If order PI has already been approved, it's not pending PI
     if (o.piStatus === 'PI_APPROVED' || o.piStatus === 'PI_NOT_REQUIRED') return false;
     // If order already has an uploaded PI or revision:
-    const hasPi = Boolean(o.piFileUrl) || (Array.isArray(o.piRevisions) && o.piRevisions.length > 0);
+    const hasPi = Boolean(o.piFileUrl) || Boolean((o as any).hasPiRevisions) || getPiRevisionCount(o) > 0;
     if (hasPi) {
       // If sales rep rejected the PI, it moves BACK to order PI pending queue!
       return (o.piStatus as string) === 'PI_REVISION_REQUIRED' || (o.piStatus as string) === 'PI_REJECTED';
@@ -759,7 +777,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     !(o as any).billingReviewRequired && (o.billingStatus === 'BILLING_COMPLETED' || Boolean(o.invoiceNumber))
   );
 
-  const ordersWithRevisions = allOrdersForQueues.filter(o => !isOrderCancelled(o) && o.piRequired && (Boolean(o.piFileUrl) || (Array.isArray(o.piRevisions) && o.piRevisions.length > 0)));
+  const ordersWithRevisions = allOrdersForQueues.filter(o => !isOrderCancelled(o) && o.piRequired &&
+    (Boolean(o.piFileUrl) || Boolean((o as any).hasPiRevisions) || getPiRevisionCount(o) > 0));
 
   // Summary badges count all months, while the order list starts with a recent
   // page. Load older pages on demand until this pending queue is fully visible.
@@ -1656,7 +1675,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                 #{order.masterOrderId || order.id}
                               </span>
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                                {order.piRevisions && order.piRevisions.length > 0 ? `Rev #${order.piRevisions.length}` : 'New PI Required'}
+                                {getPiRevisionCount(order) > 0 ? `Rev #${getPiRevisionCount(order)}` : 'New PI Required'}
                               </span>
                             </div>
                             {((order.piStatus as string) === 'PI_REVISION_REQUIRED' || (order.piStatus as string) === 'PI_REJECTED') && (order as any).piRejectionReason && (
@@ -1681,14 +1700,15 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                           </div>
 
                           <div className="flex items-center gap-2 shrink-0">
-                            {order.piRevisions && order.piRevisions.length > 0 && (
+                            {getPiRevisionCount(order) > 0 && (
                               <button
-                                onClick={() => setViewingRevisionOrder(order)}
+                                onClick={() => void openOrderRevisionHistory(order)}
+                                disabled={revisionHistoryLoadingOrderId === order.id}
                                 data-accounting-card-action="secondary"
                                 className="px-3 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl cursor-pointer flex items-center gap-1"
                               >
                                 <Layers className="w-3.5 h-3.5" />
-                                <span>Revisions ({order.piRevisions.length})</span>
+                                <span>{revisionHistoryLoadingOrderId === order.id ? 'Loading revisions…' : `Revisions (${getPiRevisionCount(order)})`}</span>
                               </button>
                             )}
 
@@ -1706,7 +1726,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                               className="px-4 py-2 text-xs font-bold bg-orange-600 hover:bg-orange-500 text-white rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
                             >
                               <Plus className="w-3.5 h-3.5" />
-                              <span>{order.piRevisions && order.piRevisions.length > 0 ? 'Create PI Revision' : 'Generate Master Order PI'}</span>
+                              <span>{getPiRevisionCount(order) > 0 ? 'Create PI Revision' : 'Generate Master Order PI'}</span>
                             </button>
                           </div>
                         </div>
@@ -2137,12 +2157,13 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => setViewingRevisionOrder(order)}
+                                  onClick={() => void openOrderRevisionHistory(order)}
+                                  disabled={revisionHistoryLoadingOrderId === order.id}
                                   className="flex flex-1 sm:flex-none justify-center items-center whitespace-nowrap px-2 sm:px-3.5 py-1.5 sm:py-2 text-[10px] sm:text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg sm:rounded-xl 
 shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                                 >
                                   <Layers className="w-3.5 h-3.5" />
-                                  <span>View Full Revision Chain</span>
+                                  <span>{revisionHistoryLoadingOrderId === order.id ? 'Loading revisions…' : 'View Full Revision Chain'}</span>
                                 </button>
                               </div>
                             </div>
