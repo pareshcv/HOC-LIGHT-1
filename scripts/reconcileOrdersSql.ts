@@ -83,8 +83,8 @@ async function readScan(): Promise<OrdersScan> {
     const snapshot = parseJson(Array.isArray(snapshotResult) ? snapshotResult[0]?.v : null);
     if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) throw new Error('The canonical hoc_app_db snapshot is missing or invalid.');
     const [orders]: any = await connection.execute('SELECT id, updated_at, data_json FROM orders ORDER BY id');
-    const [stockGeneral]: any = await connection.execute('SELECT id FROM stock_general ORDER BY id');
-    const [stockJvRecords]: any = await connection.execute('SELECT id FROM stock_jv_records ORDER BY id');
+    const [stockGeneral]: any = await connection.execute('SELECT id, created_at, data_json FROM stock_general ORDER BY id');
+    const [stockJvRecords]: any = await connection.execute('SELECT id, created_at, data_json FROM stock_jv_records ORDER BY id');
     const [tombstones]: any = await connection.execute("SELECT id FROM deleted_records WHERE entity_type = 'order' ORDER BY id");
     return {
       snapshot,
@@ -128,11 +128,19 @@ function createReport(scan: OrdersScan, mode: 'reconcile' | 'backfill') {
     sideEffects: {
       kvStockGeneralCount: Array.isArray(scan.snapshot.stockGeneral) ? scan.snapshot.stockGeneral.length : null,
       sqlStockGeneralCount: scan.sqlStockGeneral.length,
+      stockGeneralMissingInSql: countMissingSideEffectIds(scan.snapshot.stockGeneral, scan.sqlStockGeneral),
       kvStockJvRecordCount: Array.isArray(scan.snapshot.stockJvRecords) ? scan.snapshot.stockJvRecords.length : null,
-      sqlStockJvRecordCount: scan.sqlStockJvRecords.length
+      sqlStockJvRecordCount: scan.sqlStockJvRecords.length,
+      stockJvRecordsMissingInSql: countMissingSideEffectIds(scan.snapshot.stockJvRecords, scan.sqlStockJvRecords)
     },
-    note: 'Equal or ambiguous timestamps are preserved in SQL. Side-effect rows are audited here but are not modified by this Orders header/item backfill.'
+    note: 'Only side-effect rows linked to orders being backfilled are considered for apply; newer and timestamp-ambiguous SQL rows are preserved.'
   };
+}
+
+function countMissingSideEffectIds(kvRows: unknown, sqlRows: any[]): number | null {
+  if (!Array.isArray(kvRows)) return null;
+  const sqlIds = new Set(sqlRows.map(row => String(row?.id || '').trim()).filter(Boolean));
+  return kvRows.filter((row: any) => row?.id && !sqlIds.has(String(row.id).trim())).length;
 }
 
 function normalizedMobile(value: unknown): string {
@@ -148,7 +156,7 @@ function terminalStatus(order: any): string | null {
   return null;
 }
 
-async function writeBackfill(scan: OrdersScan, planOrders: any[], tombstoneIds: Set<string>): Promise<{ written: number; skippedNewer: number }> {
+async function writeBackfill(scan: OrdersScan, planOrders: any[], tombstoneIds: Set<string>): Promise<{ written: number; skippedNewer: number; sideEffectWrites: number }> {
   const pool = await initMySQLPool();
   if (!pool) throw new Error('MySQL is unavailable; no backfill was applied.');
   const tombstoneRows = Array.from(tombstoneIds).filter(Boolean);
@@ -164,6 +172,15 @@ async function writeBackfill(scan: OrdersScan, planOrders: any[], tombstoneIds: 
 
   let written = 0;
   let skippedNewer = 0;
+  const relatedOrderIds = new Set<string>();
+  for (const order of planOrders) {
+    for (const value of [order?.id, order?.masterOrderId]) {
+      const relatedId = String(value || '').trim();
+      if (relatedId) relatedOrderIds.add(relatedId);
+    }
+  }
+  let sideEffectWrites = 0;
+
   for (const order of planOrders) {
     const id = String(order?.id || '').trim();
     if (!id || tombstoneIds.has(id)) continue;
@@ -241,7 +258,49 @@ async function writeBackfill(scan: OrdersScan, planOrders: any[], tombstoneIds: 
       connection.release();
     }
   }
-  return { written, skippedNewer };
+  for (const [collection, table] of [['stockGeneral', 'stock_general'], ['stockJvRecords', 'stock_jv_records']] as const) {
+    const records = (Array.isArray(scan.snapshot[collection]) ? scan.snapshot[collection] : [])
+      .filter((record: any) => record?.id &&
+        (relatedOrderIds.has(String(record.orderId || '').trim()) || relatedOrderIds.has(String(record.masterOrderId || '').trim())));
+    for (const record of records) {
+      const rowId = String(record.id).trim();
+      const connection = await pool.getConnection();
+      try {
+        await connection.beginTransaction();
+        const [rows]: any = await connection.execute(`SELECT created_at, data_json FROM ${table} WHERE id = ? FOR UPDATE`, [rowId]);
+        const current = Array.isArray(rows) ? rows[0] : null;
+        const currentRecord = parseJson(current?.data_json);
+        const currentTime = millis(current?.created_at) ?? orderTimestamp(currentRecord);
+        const incomingTime = orderTimestamp(record);
+        if (current && currentTime !== null && incomingTime !== null && currentTime >= incomingTime) {
+          await connection.commit();
+          continue;
+        }
+        const timestamp = record.timestamp || record.createdAt || record.date || record.postedAt || record.updatedAt || record.issuedAt || null;
+        await connection.execute(
+          `INSERT INTO ${table} (id, user_id, customer_id, created_at, data_json)
+           VALUES (?, ?, ?, ?, ?)
+           ON DUPLICATE KEY UPDATE user_id = VALUES(user_id), customer_id = VALUES(customer_id),
+           created_at = VALUES(created_at), data_json = VALUES(data_json)`,
+          [
+            rowId,
+            String(record.userId || record.createdById || record.requesterId || record.postedById || ''),
+            String(record.customerId || record.partyId || record.masterOrderId || record.orderId || ''),
+            timestamp ? new Date(timestamp) : null,
+            JSON.stringify(record)
+          ]
+        );
+        await connection.commit();
+        sideEffectWrites++;
+      } catch (error) {
+        try { await connection.rollback(); } catch {}
+        throw error;
+      } finally {
+        connection.release();
+      }
+    }
+  }
+  return { written, skippedNewer, sideEffectWrites };
 }
 
 async function main(): Promise<void> {
