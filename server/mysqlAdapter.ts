@@ -228,7 +228,28 @@ export async function getOrdersSqlSchemaMigrationPlan(connection: OrdersSqlSchem
   const statements: string[] = [];
   if (!Array.isArray(columns) || columns.length === 0) statements.push('ALTER TABLE orders ADD COLUMN version INT NOT NULL DEFAULT 1');
   if (!Array.isArray(idempotencyTables) || idempotencyTables.length === 0) statements.push(ORDER_WRITE_IDEMPOTENCY_CREATE_SQL);
-  if (!Array.isArray(tombstoneTables) || tombstoneTables.length === 0) statements.push(ORDER_ITEM_TOMBSTONES_CREATE_SQL);
+  if (!Array.isArray(tombstoneTables) || tombstoneTables.length === 0) {
+    statements.push(ORDER_ITEM_TOMBSTONES_CREATE_SQL);
+    return statements;
+  }
+
+  const [tombstoneColumns]: any = await connection.execute(
+    "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'order_item_tombstones' AND COLUMN_NAME IN ('item_id', 'id')"
+  );
+  const columnNames = new Set((Array.isArray(tombstoneColumns) ? tombstoneColumns : []).map((row: any) => String(row.COLUMN_NAME || '').toLowerCase()));
+  if (!columnNames.has('item_id')) {
+    statements.push('ALTER TABLE order_item_tombstones ADD COLUMN item_id VARCHAR(255) NULL');
+    if (columnNames.has('id')) {
+      statements.push('UPDATE order_item_tombstones SET item_id = id WHERE item_id IS NULL AND id IS NOT NULL');
+    }
+  } else if (columnNames.has('id')) {
+    const [missingValues]: any = await connection.execute(
+      'SELECT COUNT(*) AS missing_count FROM order_item_tombstones WHERE item_id IS NULL AND id IS NOT NULL'
+    );
+    if (Number(missingValues?.[0]?.missing_count || 0) > 0) {
+      statements.push('UPDATE order_item_tombstones SET item_id = id WHERE item_id IS NULL AND id IS NOT NULL');
+    }
+  }
   return statements;
 }
 
@@ -850,6 +871,15 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
           tables: [ORDER_ITEM_TOMBSTONES_CREATE_SQL]
         });
       }
+      if (orderSchemaMigrationEnabled) {
+        migrations.push({
+          version: 4,
+          name: 'add_order_item_tombstone_item_id',
+          statements: [],
+          columns: [['order_item_tombstones', 'item_id', 'VARCHAR(255) NULL']],
+          tables: []
+        });
+      }
       for (const migration of migrations) {
         const checksumInput = [
           ...migration.statements.map((entry) => entry[2]),
@@ -882,6 +912,7 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
           await connection.execute('INSERT INTO hoc_schema_migrations (version, name, checksum) VALUES (?, ?, ?)', [migration.version, migration.name, checksum]);
         }
       }
+      if (orderSchemaMigrationEnabled) await applyOrdersSqlSchemaMigration(connection);
       const [ordersVersionRows]: any = await connection.execute(
         "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'version' LIMIT 1"
       );
@@ -889,7 +920,7 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
         "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'order_write_idempotency' LIMIT 1"
       );
       const [orderItemTombstoneRows]: any = await connection.execute(
-        "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'order_item_tombstones' LIMIT 1"
+        "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'order_item_tombstones' AND COLUMN_NAME = 'item_id' LIMIT 1"
       );
       ordersSqlSchemaReady = Array.isArray(ordersVersionRows) && ordersVersionRows.length > 0 &&
         Array.isArray(idempotencyTableRows) && idempotencyTableRows.length > 0 &&
@@ -4915,7 +4946,7 @@ export async function runOrdersReconciliationPreflight(snapshot: any, connection
     );
     report.schema.versionColumnPresent = Array.isArray(columnRows) && columnRows.length > 0;
     const [itemTombstoneTableRows]: any = await currentPool.execute(
-      "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'order_item_tombstones' LIMIT 1"
+      "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'order_item_tombstones' AND COLUMN_NAME = 'item_id' LIMIT 1"
     );
     report.schema.orderItemTombstonesPresent = Array.isArray(itemTombstoneTableRows) && itemTombstoneTableRows.length > 0;
 
