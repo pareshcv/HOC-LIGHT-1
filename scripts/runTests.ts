@@ -3397,7 +3397,7 @@ tests.push(
       assert.equal(state.orders.get('sql-newer-order').data.totalAmount, 999, 'strictly newer SQL order must remain unchanged');
       assert.equal(state.items.get('missing-item').quantity, 2, 'missing order item should be inserted');
       assert.equal(state.items.get('kv-newer-item').quantity, 9, 'KV-newer order item should be updated');
-      assert.equal(state.items.get('sql-newer-item').quantity, 7, 'items under a strictly newer SQL order must remain unchanged');
+      assert.equal(state.items.get('sql-newer-item').data.quantity, 7, 'items under a strictly newer SQL order must remain unchanged');
     }
   },
   {
