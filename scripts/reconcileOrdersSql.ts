@@ -1,17 +1,25 @@
 import { withReadOnlyMySQLConnection, withMySQLSchemaMigrationConnection, getOrdersSqlCutoverReadiness, runOrdersReconciliationPreflight, getOrdersSqlSchemaMigrationPlan, applyOrdersSqlSchemaMigration, initMySQLPool, buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs } from '../server/mysqlAdapter';
 
-export type OrdersSqlArguments = { mode: 'reconcile' | 'backfill' | 'preflight' | 'migrate-schema'; apply: boolean };
+export type OrdersSqlArguments = { mode: 'reconcile' | 'backfill' | 'preflight' | 'migrate-schema'; apply: boolean; preferKv?: boolean };
 
 export function parseOrdersSqlArguments(argv: string[]): OrdersSqlArguments {
   if (argv.length === 1 && argv[0] === '--reconcile') return { mode: 'reconcile', apply: false };
   if (argv.length === 1 && argv[0] === '--preflight') return { mode: 'preflight', apply: false };
   if (argv.length === 2 && argv[0] === '--migrate-schema' && argv[1] === '--dry-run') return { mode: 'migrate-schema', apply: false };
   if (argv.length === 3 && argv[0] === '--migrate-schema' && argv[1] === '--apply' && argv[2] === '--confirm-backup') return { mode: 'migrate-schema', apply: true };
-  if (argv.length === 2 && argv[0] === '--backfill' && argv[1] === '--dry-run') return { mode: 'backfill', apply: false };
-  if (argv.length === 3 && argv[0] === '--backfill' && argv[1] === '--apply' && argv[2] === '--confirm-backup') {
-    return { mode: 'backfill', apply: true };
+  if (argv[0] === '--backfill') {
+    const flags = argv.slice(1);
+    const preferKvFlags = flags.filter(flag => flag === '--prefer-kv').length;
+    const backfillFlags = flags.filter(flag => flag !== '--prefer-kv');
+    const preferKv = preferKvFlags === 1;
+    if (preferKvFlags <= 1 && backfillFlags.length === 1 && backfillFlags[0] === '--dry-run') {
+      return preferKv ? { mode: 'backfill', apply: false, preferKv: true } : { mode: 'backfill', apply: false };
+    }
+    if (preferKvFlags <= 1 && backfillFlags.length === 2 && backfillFlags[0] === '--apply' && backfillFlags[1] === '--confirm-backup') {
+      return preferKv ? { mode: 'backfill', apply: true, preferKv: true } : { mode: 'backfill', apply: true };
+    }
   }
-  throw new TypeError('Usage: npm run reconcile:orders-sql -- --preflight | --migrate-schema --dry-run | --migrate-schema --apply --confirm-backup | --reconcile | --backfill --dry-run | --backfill --apply --confirm-backup');
+  throw new TypeError('Usage: npm run reconcile:orders-sql -- --preflight | --migrate-schema --dry-run | --migrate-schema --apply --confirm-backup | --reconcile | --backfill [--prefer-kv] --dry-run | --backfill [--prefer-kv] --apply --confirm-backup');
 }
 
 function parseJson(value: unknown): any {
@@ -32,7 +40,8 @@ function orderTimestamp(order: any): number | null {
 export function buildOrdersSqlBackfillPlan(
   snapshotOrders: any[],
   sqlRows: any[],
-  tombstoneIds: ReadonlySet<string>
+  tombstoneIds: ReadonlySet<string>,
+  preferKv = false
 ): { ordersToWrite: any[]; sqlNewerIds: string[]; tombstonedIds: string[]; equalOrAmbiguousIds: string[] } {
   const sqlById = new Map(sqlRows.map(row => [String(row?.id || '').trim(), row]));
   const ordersToWrite: any[] = [];
@@ -60,6 +69,7 @@ export function buildOrdersSqlBackfillPlan(
     }
     if (sqlTime === null || kvTime === null || sqlTime === kvTime) {
       equalOrAmbiguous.push(id);
+      if (preferKv) ordersToWrite.push(order);
       continue;
     }
     ordersToWrite.push(order);
@@ -108,11 +118,11 @@ function tombstonesFromSnapshot(snapshot: any): Set<string> {
   return ids;
 }
 
-function createReport(scan: OrdersScan, mode: 'reconcile' | 'backfill') {
+function createReport(scan: OrdersScan, mode: 'reconcile' | 'backfill', preferKv = false) {
   const snapshotOrders = Array.isArray(scan.snapshot.orders) ? scan.snapshot.orders : [];
   const tombstones = tombstonesFromSnapshot(scan.snapshot);
   for (const row of scan.sqlTombstones) tombstones.add(String(row.id));
-  const plan = buildOrdersSqlBackfillPlan(snapshotOrders, scan.sqlOrders, tombstones);
+  const plan = buildOrdersSqlBackfillPlan(snapshotOrders, scan.sqlOrders, tombstones, preferKv);
   const sqlIds = new Set(scan.sqlOrders.map(row => String(row.id)));
   const kvIds = new Set(snapshotOrders.map((row: any) => String(row?.id || '')).filter(Boolean));
   return {
@@ -123,9 +133,10 @@ function createReport(scan: OrdersScan, mode: 'reconcile' | 'backfill') {
       sqlCount: sqlIds.size,
       missingInSql: [...kvIds].filter(id => !sqlIds.has(id) && !tombstones.has(id)).length,
       missingInKv: [...sqlIds].filter(id => !kvIds.has(id)).length,
-      kvNewer: plan.ordersToWrite.filter(order => sqlIds.has(String(order.id))).length,
+      kvNewer: plan.ordersToWrite.filter(order => sqlIds.has(String(order.id)) && !plan.equalOrAmbiguousIds.includes(String(order.id))).length,
       sqlNewer: plan.sqlNewerIds.length,
       equalOrAmbiguous: plan.equalOrAmbiguousIds.length,
+      ...(preferKv ? { kvPreferred: plan.equalOrAmbiguousIds.length } : {}),
       tombstoned: plan.tombstonedIds.length
     },
     sideEffects: {
@@ -136,7 +147,7 @@ function createReport(scan: OrdersScan, mode: 'reconcile' | 'backfill') {
       sqlStockJvRecordCount: scan.sqlStockJvRecords.length,
       stockJvRecordsMissingInSql: countMissingSideEffectIds(scan.snapshot.stockJvRecords, scan.sqlStockJvRecords)
     },
-    note: 'Order-linked stock side-effect rows are reconciled independently of header changes; newer and timestamp-ambiguous SQL rows are preserved.'
+    note: preferKv ? 'KV is authoritative for timestamp-equal or ambiguous Orders; strictly newer SQL Orders are preserved. Order-linked stock side-effect rows are still reconciled independently.' : 'Order-linked stock side-effect rows are reconciled independently of header changes; newer and timestamp-ambiguous SQL rows are preserved.'
   };
 }
 
@@ -164,7 +175,7 @@ function terminalStatus(order: any): string | null {
   return null;
 }
 
-async function writeBackfill(scan: OrdersScan, planOrders: any[], tombstoneIds: Set<string>, getPool: () => Promise<any>): Promise<{ written: number; skippedNewer: number; sideEffectWrites: number }> {
+async function writeBackfill(scan: OrdersScan, planOrders: any[], tombstoneIds: Set<string>, getPool: () => Promise<any>, preferKv = false): Promise<{ written: number; skippedNewer: number; sideEffectWrites: number }> {
   const pool = await getPool();
   if (!pool) throw new Error('MySQL is unavailable; no backfill was applied.');
   const tombstoneRows = Array.from(tombstoneIds).filter(Boolean);
@@ -200,7 +211,8 @@ async function writeBackfill(scan: OrdersScan, planOrders: any[], tombstoneIds: 
       const currentJson = parseJson(current?.data_json);
       const currentTime = millis(current?.updated_at) ?? orderTimestamp(currentJson);
       const incomingTime = orderTimestamp(order);
-      if (current && currentTime !== null && incomingTime !== null && currentTime >= incomingTime) {
+      if (current && currentTime !== null && incomingTime !== null &&
+        (currentTime > incomingTime || (!preferKv && currentTime === incomingTime))) {
         skippedNewer++;
         await connection.commit();
         continue;
@@ -335,14 +347,16 @@ export async function executeOrdersSqlBackfill(
   const scan = await adapter.readScan();
   const tombstones = tombstonesFromSnapshot(scan.snapshot);
   for (const row of scan.sqlTombstones) tombstones.add(String(row.id));
+  const preferKv = args.preferKv === true;
   const plan = buildOrdersSqlBackfillPlan(
     Array.isArray(scan.snapshot.orders) ? scan.snapshot.orders : [],
     scan.sqlOrders,
-    tombstones
+    tombstones,
+    preferKv
   );
-  const report = createReport(scan, 'backfill');
+  const report = createReport(scan, 'backfill', preferKv);
   if (!args.apply) return report;
-  const result = await writeBackfill(scan, plan.ordersToWrite, tombstones, adapter.getPool);
+  const result = await writeBackfill(scan, plan.ordersToWrite, tombstones, adapter.getPool, preferKv);
   return { ...report, readOnly: false, apply: result };
 }
 
