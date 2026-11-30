@@ -4663,9 +4663,6 @@ identifier, password } = req.body;
     }
 
     const db = ensureCrmDataInitialized(getDatabase());
-    if (isOrdersSqlCutoverRequested() && !isOrdersSqlCutoverEnabled()) {
-      return res.status(503).json({ error: 'Orders SQL is requested but its schema and snapshot readiness checks are not complete.' });
-    }
     const { salesRepId, customerId } = req.query;
 
     let filtered = [...(db.enquiries || [])];
