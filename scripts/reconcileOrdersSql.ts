@@ -1,4 +1,4 @@
-import { withReadOnlyMySQLConnection, withMySQLSchemaMigrationConnection, getOrdersSqlCutoverReadiness, runOrdersReconciliationPreflight, getOrdersSqlSchemaMigrationPlan, applyOrdersSqlSchemaMigration, buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs } from '../server/mysqlAdapter';
+import { withReadOnlyMySQLConnection, withMySQLSchemaMigrationConnection, getOrdersSqlCutoverReadiness, runOrdersReconciliationPreflight, getOrdersSqlSchemaMigrationPlan, applyOrdersSqlSchemaMigration, initMySQLPool, buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs } from '../server/mysqlAdapter';
 
 export type OrdersSqlArguments = { mode: 'reconcile' | 'backfill' | 'preflight' | 'migrate-schema'; apply: boolean };
 
@@ -72,7 +72,7 @@ export function buildOrdersSqlBackfillPlan(
   };
 }
 
-type OrdersScan = {
+export type OrdersScan = {
   snapshot: any;
   sqlOrders: any[];
   sqlStockGeneral: any[];
@@ -164,8 +164,8 @@ function terminalStatus(order: any): string | null {
   return null;
 }
 
-async function writeBackfill(scan: OrdersScan, planOrders: any[], tombstoneIds: Set<string>): Promise<{ written: number; skippedNewer: number; sideEffectWrites: number }> {
-  const pool = await initMySQLPool();
+async function writeBackfill(scan: OrdersScan, planOrders: any[], tombstoneIds: Set<string>, getPool: () => Promise<any>): Promise<{ written: number; skippedNewer: number; sideEffectWrites: number }> {
+  const pool = await getPool();
   if (!pool) throw new Error('MySQL is unavailable; no backfill was applied.');
   const tombstoneRows = Array.from(tombstoneIds).filter(Boolean);
   for (let offset = 0; offset < tombstoneRows.length; offset += 200) {
@@ -322,6 +322,30 @@ async function writeBackfill(scan: OrdersScan, planOrders: any[], tombstoneIds: 
   return { written, skippedNewer, sideEffectWrites };
 }
 
+export type OrdersSqlBackfillAdapter = {
+  readScan: () => Promise<OrdersScan>;
+  getPool: () => Promise<any>;
+};
+
+export async function executeOrdersSqlBackfill(
+  args: OrdersSqlArguments,
+  adapter: OrdersSqlBackfillAdapter = { readScan, getPool: initMySQLPool }
+): Promise<Record<string, any>> {
+  if (args.mode !== 'backfill') throw new TypeError('The Orders SQL backfill runner requires --backfill arguments.');
+  const scan = await adapter.readScan();
+  const tombstones = tombstonesFromSnapshot(scan.snapshot);
+  for (const row of scan.sqlTombstones) tombstones.add(String(row.id));
+  const plan = buildOrdersSqlBackfillPlan(
+    Array.isArray(scan.snapshot.orders) ? scan.snapshot.orders : [],
+    scan.sqlOrders,
+    tombstones
+  );
+  const report = createReport(scan, 'backfill');
+  if (!args.apply) return report;
+  const result = await writeBackfill(scan, plan.ordersToWrite, tombstones, adapter.getPool);
+  return { ...report, readOnly: false, apply: result };
+}
+
 async function main(): Promise<void> {
   let args: OrdersSqlArguments;
   try { args = parseOrdersSqlArguments(process.argv.slice(2)); }
@@ -356,21 +380,14 @@ async function main(): Promise<void> {
       console.log(JSON.stringify({ readOnly: false, apply: result }, null, 2));
       return;
     }
-    const scan = await readScan();
-    const snapshotTombstones = tombstonesFromSnapshot(scan.snapshot);
-    for (const row of scan.sqlTombstones) snapshotTombstones.add(String(row.id));
-    const plan = buildOrdersSqlBackfillPlan(
-      Array.isArray(scan.snapshot.orders) ? scan.snapshot.orders : [],
-      scan.sqlOrders,
-      snapshotTombstones
-    );
-    const report = createReport(scan, args.mode);
-    if (args.apply) {
-      const result = await writeBackfill(scan, plan.ordersToWrite, snapshotTombstones);
-      console.log(JSON.stringify({ ...report, readOnly: false, apply: result }, null, 2));
-    } else {
+    if (args.mode === 'backfill') {
+      const report = await executeOrdersSqlBackfill(args);
       console.log(JSON.stringify(report, null, 2));
+      return;
     }
+    const scan = await readScan();
+    const report = createReport(scan, 'reconcile');
+    console.log(JSON.stringify(report, null, 2));
   } catch (error: any) {
     console.error('Orders SQL reconciliation failed:', error?.message || String(error));
     process.exitCode = 1;
