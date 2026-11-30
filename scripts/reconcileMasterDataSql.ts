@@ -81,33 +81,126 @@ function recordFromSql(domain: string, row: any): any {
   return { ...record, id: String(record.id || row.id) };
 }
 
-function normalizedColumnMismatches(domain: string, row: any, record: any): string[] {
-  const mappings: Record<string, Record<string, string>> = {
-    products: { model_number: 'modelNumber', name: 'name', category_id: 'categoryId', category_name: 'categoryName', wattage: 'wattage', status: 'status', main_image: 'mainImage' },
-    categories: { name: 'name', slug: 'slug', description: 'description' },
-    customers: { shop_name: 'shopName', owner_name: 'fullName', mobile: 'mobile', email: 'email', status: 'status' },
-    members: { member_id: 'memberId', name: 'name', role: 'role', mobile: 'mobile', email: 'email', status: 'status' }
-  };
-  const mismatches: string[] = [];
-  for (const [column, field] of Object.entries(mappings[domain] || {})) {
-    const sqlValue = row?.[column] == null ? '' : String(row[column]);
-    const jsonValue = record?.[field] == null ? '' : String(record[field]);
-    if (sqlValue !== jsonValue) mismatches.push(column);
+const COLUMN_FIELD_MAPPINGS: Record<string, Record<string, string>> = {
+  products: { model_number: 'modelNumber', name: 'name', category_id: 'categoryId', category_name: 'categoryName', wattage: 'wattage', status: 'status', main_image: 'mainImage' },
+  categories: { name: 'name', slug: 'slug', description: 'description' },
+  customers: { shop_name: 'shopName', owner_name: 'fullName', mobile: 'mobile', email: 'email', status: 'status' },
+  members: { member_id: 'memberId', name: 'name', role: 'role', mobile: 'mobile', email: 'email', status: 'status' }
+};
+
+function columnMismatchReason(sqlValue: unknown, payloadValue: unknown): string {
+  const sqlPresent = sqlValue !== null && sqlValue !== undefined && sqlValue !== '';
+  const payloadPresent = payloadValue !== null && payloadValue !== undefined && payloadValue !== '';
+  if (!sqlPresent && payloadPresent) return 'sql_null_vs_kv_present';
+  if (sqlPresent && !payloadPresent) return 'kv_null_vs_sql_present';
+  return 'value_diff';
+}
+
+function timestampMillis(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const time = value instanceof Date ? value.getTime() : new Date(String(value)).getTime();
+  return Number.isFinite(time) ? time : null;
+}
+
+function sqlColumnDiagnostics(domain: string, row: any, record: any): Array<{ column: string; bucket: string }> {
+  const diagnostics: Array<{ column: string; bucket: string }> = [];
+  for (const [column, field] of Object.entries(COLUMN_FIELD_MAPPINGS[domain] || {})) {
+    const sqlValue = row?.[column];
+    const payloadValue = record?.[field];
+    const normalizedSql = sqlValue == null ? '' : String(sqlValue);
+    const normalizedPayload = payloadValue == null ? '' : String(payloadValue);
+    if (normalizedSql !== normalizedPayload) {
+      diagnostics.push({ column, bucket: columnMismatchReason(sqlValue, payloadValue) });
+    }
   }
-  const timestampColumns = domain === 'salesReps' || domain === 'compatibilityRules'
+
+  const timestampColumns: Array<[string, string]> = domain === 'salesReps' || domain === 'compatibilityRules'
     ? [['created_at', 'createdAt']]
     : [['updated_at', 'updatedAt']];
   for (const [column, field] of timestampColumns) {
-    const sqlTime = timestampSeconds(row?.[column]);
-    const recordTime = timestampSeconds(record?.[field]);
-    if (sqlTime !== recordTime && (sqlTime !== null || recordTime !== null)) mismatches.push(column);
+    const sqlValue = row?.[column];
+    const payloadValue = record?.[field];
+    const sqlSeconds = timestampSeconds(sqlValue);
+    const payloadSeconds = timestampSeconds(payloadValue);
+    const sqlMillis = timestampMillis(sqlValue);
+    const payloadMillis = timestampMillis(payloadValue);
+    if (sqlSeconds !== null && payloadSeconds !== null && sqlMillis !== null && payloadMillis !== null) {
+      if (sqlSeconds !== payloadSeconds) diagnostics.push({ column, bucket: 'value_diff' });
+      else if (sqlMillis !== payloadMillis) diagnostics.push({ column, bucket: 'timestamp_format_or_precision' });
+    } else if (sqlSeconds !== payloadSeconds && (sqlSeconds !== null || payloadSeconds !== null)) {
+      diagnostics.push({ column, bucket: columnMismatchReason(sqlValue, payloadValue) });
+    }
   }
+
   if (domain === 'products') {
     const sqlPrice = Number(row?.price || 0);
     const jsonPrice = Number(record?.price || record?.mrpPrice || 0);
-    if (!Number.isFinite(sqlPrice) || !Number.isFinite(jsonPrice) || Math.abs(sqlPrice - jsonPrice) > 0.005) mismatches.push('price');
+    if (!Number.isFinite(sqlPrice) || !Number.isFinite(jsonPrice) || Math.abs(sqlPrice - jsonPrice) > 0.005) {
+      diagnostics.push({ column: 'price', bucket: columnMismatchReason(row?.price, record?.price ?? record?.mrpPrice) });
+    }
   }
-  return mismatches;
+  return diagnostics;
+}
+
+function timestampBucket(kvValue: unknown, sqlValue: unknown): string | null {
+  const kvPresent = kvValue !== null && kvValue !== undefined && kvValue !== '';
+  const sqlPresent = sqlValue !== null && sqlValue !== undefined && sqlValue !== '';
+  if (!kvPresent && !sqlPresent) return null;
+  if (!kvPresent) return 'kv_missing_updatedAt';
+  if (!sqlPresent) return 'sql_missing_updated_at';
+
+  const kvTime = timestampMillis(kvValue);
+  const sqlTime = timestampMillis(sqlValue);
+  if (kvTime === null || sqlTime === null) return 'unparseable_timestamp';
+  if (kvTime === sqlTime) {
+    const canonical = new Date(kvTime).toISOString();
+    const kvRaw = kvValue instanceof Date ? canonical : String(kvValue).trim();
+    const sqlRaw = sqlValue instanceof Date ? canonical : String(sqlValue).trim();
+    return kvRaw === sqlRaw ? null : 'same_instant_different_format';
+  }
+  return sqlTime > kvTime ? 'sql_newer_than_kv' : 'kv_newer_than_sql';
+}
+
+function addBucketCount(counts: Map<string, number>, bucket: string | null): void {
+  if (bucket) counts.set(bucket, (counts.get(bucket) || 0) + 1);
+}
+
+function sortedBucketCounts(counts: Map<string, number>): Array<{ bucket: string; count: number }> {
+  return [...counts.entries()].map(([bucket, count]) => ({ bucket, count })).sort((a, b) => a.bucket.localeCompare(b.bucket));
+}
+
+function timestampComparisonForDomain(snapshot: any, sqlRows: any[], domain: string) {
+  if (!['products', 'categories', 'customers', 'members'].includes(domain)) return undefined;
+  const kvRows = snapshotRows(snapshot, domain).rows;
+  const kvById = new Map(kvRows.map(row => [String(row?.id ?? '').trim(), row]));
+  const sqlById = sqlRowsById(sqlRows);
+  const payloadBuckets = new Map<string, number>();
+  const columnBuckets = new Map<string, number>();
+
+  for (const [id, kvRecord] of kvById) {
+    if (!id) continue;
+    const sqlRow = sqlById.get(id);
+    if (!sqlRow) continue;
+    const sqlRecord = recordFromSql(domain, sqlRow);
+    addBucketCount(payloadBuckets, timestampBucket(kvRecord?.updatedAt, sqlRecord?.updatedAt));
+    addBucketCount(columnBuckets, timestampBucket(kvRecord?.updatedAt, sqlRow?.updated_at));
+  }
+
+  const payload = sortedBucketCounts(payloadBuckets);
+  const sqlColumn = sortedBucketCounts(columnBuckets);
+  return payload.length || sqlColumn.length ? { payload, sqlColumn } : undefined;
+}
+
+function aggregateSqlColumnDiffs(counts: Map<string, Map<string, number>>) {
+  return [...counts.entries()]
+    .map(([column, reasons]) => ({
+      column,
+      count: [...reasons.values()].reduce((total, value) => total + value, 0),
+      reasons: [...reasons.entries()]
+        .map(([bucket, count]) => ({ bucket, count }))
+        .sort((a, b) => a.bucket.localeCompare(b.bucket))
+    }))
+    .sort((a, b) => a.column.localeCompare(b.column));
 }
 
 function safeDiagnosticFieldName(value: string): string {
@@ -149,6 +242,7 @@ function compareDomain(snapshot: any, sqlRows: any[], domain: typeof ARRAY_DOMAI
   const payloadMismatches: string[] = [];
   const payloadFieldCounts = new Map<string, number>();
   const columnMismatches: string[] = [];
+  const sqlColumnCounts = new Map<string, Map<string, number>>();
   const invalidSqlJsonCount = sqlRows.filter(row => {
     const parsed = parseJson(row?.data_json);
     return !parsed || typeof parsed !== 'object' || Array.isArray(parsed);
@@ -163,7 +257,13 @@ function compareDomain(snapshot: any, sqlRows: any[], domain: typeof ARRAY_DOMAI
         payloadFieldCounts.set(field, (payloadFieldCounts.get(field) || 0) + count);
       }
     }
-    if (normalizedColumnMismatches(domain.key, sqlRow, sqlRecord).length) columnMismatches.push(id);
+    const columnDiagnostics = sqlColumnDiagnostics(domain.key, sqlRow, sqlRecord);
+    if (columnDiagnostics.length) columnMismatches.push(id);
+    for (const { column, bucket } of columnDiagnostics) {
+      const reasons = sqlColumnCounts.get(column) || new Map<string, number>();
+      reasons.set(bucket, (reasons.get(bucket) || 0) + 1);
+      sqlColumnCounts.set(column, reasons);
+    }
   }
   const comparable = kv.present;
   const mismatchCount = duplicateKvIds + missingKvIdCount + invalidSqlJsonCount + missingInSql.length + missingInKv.length + payloadMismatches.length + columnMismatches.length;
@@ -180,6 +280,8 @@ function compareDomain(snapshot: any, sqlRows: any[], domain: typeof ARRAY_DOMAI
     payloadMismatchCount: payloadMismatches.length,
     payloadFieldDiffs: [...payloadFieldCounts.entries()].map(([field, count]) => ({ field, count })).sort((a, b) => a.field.localeCompare(b.field)),
     sqlColumnMismatchCount: columnMismatches.length,
+    sqlColumnDiffs: aggregateSqlColumnDiffs(sqlColumnCounts),
+    ...(timestampComparisonForDomain(snapshot, sqlRows, domain.key) ? { timestampComparison: timestampComparisonForDomain(snapshot, sqlRows, domain.key) } : {}),
     sampleIdHashes: [...new Set([...missingInSql, ...missingInKv, ...payloadMismatches, ...columnMismatches])].slice(0, 5).map(idHash),
     matches: comparable && mismatchCount === 0
   };
