@@ -1227,8 +1227,8 @@ function normalizeOrderReferenceMobile(value: unknown): string {
 export function buildOrderReferenceCandidates(value: unknown): string[] {
   const raw = String(value || '').trim();
   if (!raw) return [];
-  const unprefixed = raw.replace(/^#\\s*/, '').trim();
-  const digits = unprefixed.replace(/\\D/g, '');
+  const unprefixed = raw.replace(/^#\s*/, '').trim();
+  const digits = unprefixed.replace(/\D/g, '');
   return Array.from(new Set([raw, unprefixed, digits].filter(Boolean)));
 }
 
