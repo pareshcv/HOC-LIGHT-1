@@ -804,7 +804,8 @@ function assertAndBumpOrderVersion(order: any, expectedVersion: unknown): { matc
 
 async function loadOrderForWorkflowMutation(
   db: any,
-  id: string
+  id: string,
+  includeStockSideEffects = false
 ): Promise<{ order: any | null; unavailable: boolean }> {
   if (!isOrdersSqlCutoverRequested()) {
     return { order: (db.orders || []).find((entry: any) => entry.id === id || entry.masterOrderId === id) || null, unavailable: false };
@@ -817,6 +818,15 @@ async function loadOrderForWorkflowMutation(
   const existingIndex = db.orders.findIndex((entry: any) => entry.id === result.order.id);
   if (existingIndex >= 0) db.orders[existingIndex] = result.order;
   else db.orders.push(result.order);
+  if (includeStockSideEffects) {
+    const [sqlStockGeneral, sqlStockJvRecords] = await Promise.all([
+      loadOrderSideEffectRecordsFromMySQL('stockGeneral'),
+      loadOrderSideEffectRecordsFromMySQL('stockJvRecords')
+    ]);
+    if (!sqlStockGeneral || !sqlStockJvRecords) return { order: null, unavailable: true };
+    db.stockGeneral = mergeSqlRowsOverSnapshot(sqlStockGeneral, db.stockGeneral || []);
+    db.stockJvRecords = mergeSqlRowsOverSnapshot(sqlStockJvRecords, db.stockJvRecords || []);
+  }
   return { order: result.order, unavailable: false };
 }
 
@@ -9983,7 +9993,7 @@ identifier, password } = req.body;
     const { id } = req.params;
     const { updatedBy, jvNumber, notes, items, totalQuantity } = req.body;
 
-    const orderResult = await loadOrderForWorkflowMutation(db, id);
+    const orderResult = await loadOrderForWorkflowMutation(db, id, true);
     if (orderResult.unavailable) return res.status(503).json({ error: 'Order SQL read failed; refusing to mutate a stale snapshot order.' });
     const order = orderResult.order;
     if (!order) {
@@ -10100,7 +10110,7 @@ identifier, password } = req.body;
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { jvNumber, updatedBy } = req.body || {};
-    const orderResult = await loadOrderForWorkflowMutation(db, id);
+    const orderResult = await loadOrderForWorkflowMutation(db, id, true);
     if (orderResult.unavailable) return res.status(503).json({ error: 'Order SQL read failed; refusing to mutate a stale snapshot order.' });
     const order = orderResult.order;
     if (!order) return res.status(404).json({ error: 'Order not found.' });
@@ -10172,7 +10182,7 @@ identifier, password } = req.body;
       return res.status(400).json({ error: 'Enter a reason between 5 and 500 characters.' });
     }
 
-    const orderResult = await loadOrderForWorkflowMutation(db, id);
+    const orderResult = await loadOrderForWorkflowMutation(db, id, true);
     if (orderResult.unavailable) return res.status(503).json({ error: 'Order SQL read failed; refusing to mutate a stale snapshot order.' });
     const order = orderResult.order;
     if (!order) return res.status(404).json({ error: 'Order not found.' });
