@@ -97,6 +97,8 @@ import {
   claimOrderWriteIdempotency,
   completeOrderWriteIdempotency,
   isCrmSqlCutoverEnabled,
+  isOrdersSqlCutoverEnabled,
+  isOrdersSqlCutoverRequested,
   evaluateConversionGateState,
   withCrmTransaction,
   persistOrdersWithinTransaction,
@@ -757,7 +759,7 @@ function isAfterOrderListCursor(order: any, cursor: { at: number; id: string }):
   return normalizedTime < cursor.at || (normalizedTime === cursor.at && String(order?.id || '').localeCompare(cursor.id) < 0);
 }
 
-function projectOrderListSummary<T>(value: T, preserveInstructionHistory = false): T {
+export function projectOrderListSummary<T>(value: T, preserveInstructionHistory = false): T {
   if (Array.isArray(value)) return value.map(item => projectOrderListSummary(item, preserveInstructionHistory)) as T;
   if (!value || typeof value !== 'object') return value;
   const result: Record<string, unknown> = {};
@@ -771,6 +773,10 @@ function projectOrderListSummary<T>(value: T, preserveInstructionHistory = false
     result[key] = projectOrderListSummary(entry, preserveInstructionHistory);
   }
   const source = value as Record<string, unknown>;
+  if (Array.isArray(source.piRevisions)) {
+    result.hasPiRevisions = source.piRevisions.length > 0;
+    result.piRevisionCount = source.piRevisions.length;
+  }
   if ('orderStatus' in source || 'factoryStage' in source || 'customerId' in source || 'masterOrderId' in source || 'orderSource' in source) {
     result.version = Number(source.version) || 1;
   }
@@ -4657,6 +4663,9 @@ identifier, password } = req.body;
     }
 
     const db = ensureCrmDataInitialized(getDatabase());
+    if (isOrdersSqlCutoverRequested() && !isOrdersSqlCutoverEnabled()) {
+      return res.status(503).json({ error: 'Orders SQL is requested but its schema and snapshot readiness checks are not complete.' });
+    }
     const { salesRepId, customerId } = req.query;
 
     let filtered = [...(db.enquiries || [])];
@@ -7023,6 +7032,9 @@ identifier, password } = req.body;
       // Staff operations dashboards read the order domain directly after cutover.
       scopedOrders = await loadOrdersFromRelational();
     }
+    if (isOrdersSqlCutoverRequested() && !repairedApprovalState && scopedOrders === null) {
+      return res.status(503).json({ error: 'Orders SQL read failed; refusing to serve a stale snapshot fallback.' });
+    }
     let filtered = [...(scopedOrders ?? (db.orders || []))];
     if (authRole === 'CUSTOMER') {
       // Archived orders remain visible in a customer's own history.
@@ -7458,7 +7470,11 @@ identifier, password } = req.body;
       return res.status(403).json({ error: 'Staff operational data is not available to customer accounts.' });
     }
     const db = ensureCrmDataInitialized(getDatabase());
-    const orderRows = await loadOrdersFromRelational() ?? (db.orders || []);
+    const sqlOrderRows = await loadOrdersFromRelational();
+    if (isOrdersSqlCutoverRequested() && !sqlOrderRows) {
+      return res.status(503).json({ error: 'Orders SQL read failed; refusing to serve a stale snapshot fallback.' });
+    }
+    const orderRows = sqlOrderRows ?? (db.orders || []);
 
     const trackingList = orderRows.map((o: any) => {
       // Calculate SLA Due-date status:
@@ -7550,7 +7566,11 @@ identifier, password } = req.body;
         }
       }
       const db = ensureCrmDataInitialized(getDatabase());
-      let allOrders = await loadOrdersFromRelational() ?? (db.orders || []);
+      const sqlOrders = await loadOrdersFromRelational();
+      if (isOrdersSqlCutoverRequested() && !sqlOrders) {
+        return res.status(503).json({ error: 'Orders SQL read failed; refusing to serve a stale snapshot fallback.' });
+      }
+      let allOrders = sqlOrders ?? (db.orders || []);
 
       if (query) {
         allOrders = allOrders.filter((ord: any) => {
@@ -9962,6 +9982,7 @@ identifier, password } = req.body;
     const verifiedQty = checkedItems.reduce((sum, item) => sum + item.issuedQuantity, 0);
     if (totalQuantity !== undefined && (!Number.isFinite(Number(totalQuantity)) || Math.abs(Number(totalQuantity) - verifiedQty) > 0.000001)) return res.status(400).json({ error: 'JV total must equal the checked item quantities.' });
     const checkedCount = checkedItems.length;
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
 
     const jvRecord: StockJvRecord = {
       recordType: 'MATERIAL_ISSUE',
@@ -10061,6 +10082,7 @@ identifier, password } = req.body;
       (record.orderId === order.id || record.masterOrderId === (order.masterOrderId || order.id)) &&
       record.recordType === 'FINISHED_STOCK_CHANGE' && record.postedBy !== 'Store Keeper Pending'
     )) return res.status(409).json({ error: 'Finished stock change JV is already posted.' });
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
 
     const now = new Date();
     const { dateStr, timeStr } = getIndianDateTime(now);
@@ -10144,6 +10166,7 @@ identifier, password } = req.body;
         actualItemIssue > 0 || issueAudit || existingIssuePhotos) {
       return res.status(409).json({ error: 'Termination is allowed only for a full-ready-stock order with no evidence of material issuance.' });
     }
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
 
     const now = new Date().toISOString();
     order.materialStatus = 'NOT_APPLICABLE';
