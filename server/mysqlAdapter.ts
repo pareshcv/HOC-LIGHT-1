@@ -2748,11 +2748,8 @@ async function startSnapshotDomainBackfill(snapshot: any, currentPool: mysql.Poo
   snapshotDomainBackfillRunning = true;
   void (async () => {
     try {
-      const orderPreflight = await runOrdersReconciliationPreflight(snapshot, currentPool);
-      ordersSnapshotBackfillReady = orderPreflight.status === 'IN_SYNC';
       if (await hasSnapshotDomainParity(snapshot, currentPool)) {
         snapshotDomainBackfillReady = true;
-        ordersSnapshotBackfillReady = (await runOrdersReconciliationPreflight(snapshot, currentPool)).status === 'IN_SYNC';
         return;
       }
       await currentPool.execute(
