@@ -3142,7 +3142,7 @@ tests.push(
         token, userId: 'workflow-cutover-accounting', role: 'ACCOUNTING',
         name: 'Accounting Tester', createdAt: Date.now()
       });
-      const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token };
+      const headers = { 'Content-Type': 'application/json', 'x-auth-token': token };
       try {
         const piResponse = await fetch(base + '/orders/' + order.id + '/pi', {
           method: 'POST', headers,
