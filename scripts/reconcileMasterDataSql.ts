@@ -249,6 +249,7 @@ function compareDomain(snapshot: any, sqlRows: any[], domain: typeof ARRAY_DOMAI
   const payloadFieldCounts = new Map<string, number>();
   const columnMismatches: string[] = [];
   const sqlColumnCounts = new Map<string, Map<string, number>>();
+  const diagnosticsByRecord: Array<{ id: string; diagnostics: Array<{ column: string; bucket: string }> }> = [];
   const invalidSqlJsonCount = sqlRows.filter(row => {
     const parsed = parseJson(row?.data_json);
     return !parsed || typeof parsed !== 'object' || Array.isArray(parsed);
@@ -264,12 +265,30 @@ function compareDomain(snapshot: any, sqlRows: any[], domain: typeof ARRAY_DOMAI
       }
     }
     const columnDiagnostics = sqlColumnDiagnostics(domain.key, sqlRow, sqlRecord);
-    if (columnDiagnostics.length) columnMismatches.push(id);
-    for (const { column, bucket } of columnDiagnostics) {
+    if (columnDiagnostics.length) diagnosticsByRecord.push({ id, diagnostics: columnDiagnostics });
+  }
+  const productTimestampIsInformational = domain.key === 'products'
+    && payloadMismatches.length === 0
+    && diagnosticsByRecord.length > 0
+    && diagnosticsByRecord.every(({ id, diagnostics }) => {
+      const kvRecord = kvById.get(id);
+      const sqlRow = sqlById.get(id);
+      return diagnostics.length > 0
+        && diagnostics.every(diagnostic => diagnostic.column === 'updated_at')
+        && timestampBucket(kvRecord?.updatedAt, sqlRow?.updated_at) === 'sql_newer_than_kv';
+    });
+  let sqlNewerThanKvUpdatedAtCount = 0;
+  for (const { id, diagnostics } of diagnosticsByRecord) {
+    const accepted = productTimestampIsInformational
+      ? diagnostics.filter(diagnostic => diagnostic.column !== 'updated_at')
+      : diagnostics;
+    if (accepted.length) columnMismatches.push(id);
+    for (const { column, bucket } of accepted) {
       const reasons = sqlColumnCounts.get(column) || new Map<string, number>();
       reasons.set(bucket, (reasons.get(bucket) || 0) + 1);
       sqlColumnCounts.set(column, reasons);
     }
+    if (productTimestampIsInformational) sqlNewerThanKvUpdatedAtCount += diagnostics.length;
   }
   const comparable = kv.present;
   const mismatchCount = duplicateKvIds + missingKvIdCount + invalidSqlJsonCount + missingInSql.length + missingInKv.length + payloadMismatches.length + columnMismatches.length;
@@ -287,6 +306,7 @@ function compareDomain(snapshot: any, sqlRows: any[], domain: typeof ARRAY_DOMAI
     payloadFieldDiffs: [...payloadFieldCounts.entries()].map(([field, count]) => ({ field, count })).sort((a, b) => a.field.localeCompare(b.field)),
     sqlColumnMismatchCount: columnMismatches.length,
     sqlColumnDiffs: aggregateSqlColumnDiffs(sqlColumnCounts),
+    ...(sqlNewerThanKvUpdatedAtCount ? { sqlNewerThanKvUpdatedAtCount } : {}),
     ...(timestampComparisonForDomain(snapshot, sqlRows, domain.key) ? { timestampComparison: timestampComparisonForDomain(snapshot, sqlRows, domain.key) } : {}),
     matches: comparable && mismatchCount === 0
   };

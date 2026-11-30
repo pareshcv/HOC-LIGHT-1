@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { Product, Category, WebsiteSettings, EnquiryRecord, AdminUser } from '../types';
 import { initialProducts, initialCategories, initialSettings } from '../data/catalogueData';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
@@ -75,6 +75,7 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
   // can be stale across deployments and must not act as a second catalogue.
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [categories, setCategories] = useState<Category[]>(initialCategories);
+  const categoryVersionsRef = useRef<Record<string, string>>({});
 
   const [settings, setSettings] = useState<WebsiteSettings>(() => {
     let base = initialSettings;
@@ -201,7 +202,11 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
 
           const [prodRes, catRes, enqRes] = await Promise.allSettled([
             fetch('/api/products', { headers: authHeaders }).then(r => r.ok ? r.json() : null),
-            fetch('/api/categories').then(r => r.ok ? r.json() : null),
+            fetch('/api/categories').then(async r => {
+              const data = r.ok ? await r.json() : null;
+              try { categoryVersionsRef.current = JSON.parse(r.headers.get('X-Catalogue-Version-Map') || '{}'); } catch { categoryVersionsRef.current = {}; }
+              return data;
+            }),
             adminToken
               ? fetch('/api/enquiries', { headers: authHeaders }).then(r => r.ok ? r.json() : [])
               : Promise.resolve([]),
@@ -417,6 +422,7 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
   const updateProduct = async (idOrProduct: string | Product, updates?: Partial<Product>): Promise<Product> => {
     const id = typeof idOrProduct === 'string' ? idOrProduct : idOrProduct.id;
     const diff = typeof idOrProduct === 'string' ? (updates || {}) : idOrProduct;
+    const expectedUpdatedAt = products.find(product => product.id === id)?.updatedAt;
 
     let updatedProduct: Product | undefined;
     setProducts(prev => prev.map(p => {
@@ -430,9 +436,16 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
     try {
       const res = await fetch(`/api/products/${id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(expectedUpdatedAt ? { 'If-Match': `"${expectedUpdatedAt}"` } : {}) },
         body: JSON.stringify(diff)
       });
+      if (res.status === 409) {
+        const refreshed = await fetch('/api/products').then(response => response.ok ? response.json() : null);
+        if (refreshed) setProducts(refreshed);
+        const conflict = new Error('Product changed since it was loaded. Refresh and retry.');
+        (conflict as any).status = 409;
+        throw conflict;
+      }
       if (res.ok) {
         const saved: Product = await res.json();
         setProducts(prev => {
@@ -443,6 +456,7 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
         return saved;
       }
     } catch (e) {
+      if ((e as any)?.status === 409) throw e;
       console.warn('Updated product locally');
     }
 
@@ -450,9 +464,15 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
   };
 
   const deleteProduct = async (id: string): Promise<boolean> => {
+    const expectedUpdatedAt = products.find(product => product.id === id)?.updatedAt;
     setProducts(prev => prev.filter(p => p.id !== id));
     try {
-      await fetch(`/api/products/${id}`, { method: 'DELETE' });
+      const response = await fetch(`/api/products/${id}`, { method: 'DELETE', headers: expectedUpdatedAt ? { 'If-Match': `"${expectedUpdatedAt}"` } : {} });
+      if (response.status === 409) {
+        const refreshed = await fetch('/api/products').then(result => result.ok ? result.json() : null);
+        if (refreshed) setProducts(refreshed);
+        return false;
+      }
     } catch (e) {
       console.warn('Deleted product locally');
     }
@@ -561,11 +581,13 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
 
     setCategories(prev => [...prev, newCat]);
     try {
-      await fetch('/api/categories', {
+      const response = await fetch('/api/categories', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newCat)
       });
+      const version = response.headers.get('ETag')?.replace(/^"|"$/g, '');
+      if (version) categoryVersionsRef.current[newCat.id] = version;
     } catch (e) {
       console.warn('Saved category locally');
     }
@@ -573,6 +595,7 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
   };
 
   const updateCategory = async (id: string, updates: Partial<Category>): Promise<Category> => {
+    const expectedVersion = categoryVersionsRef.current[id];
     let updated: Category | undefined;
     setCategories(prev => prev.map(c => {
       if (c.id === id) {
@@ -583,12 +606,27 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
     }));
 
     try {
-      await fetch(`/api/categories/${id}`, {
+      const response = await fetch(`/api/categories/${id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(expectedVersion ? { 'If-Match': `"${expectedVersion}"` } : {}) },
         body: JSON.stringify(updates)
       });
+      if (response.status === 409) {
+        const refreshed = await fetch('/api/categories').then(result => result.ok ? result.json() : null);
+        if (refreshed) setCategories(refreshed);
+        const conflict = new Error('Category changed since it was loaded. Refresh and retry.');
+        (conflict as any).status = 409;
+        throw conflict;
+      }
+      if (response.ok) {
+        const saved: Category = await response.json();
+        const version = response.headers.get('ETag')?.replace(/^"|"$/g, '');
+        if (version) categoryVersionsRef.current[id] = version;
+        setCategories(prev => prev.map(category => category.id === id ? saved : category));
+        return saved;
+      }
     } catch (e) {
+      if ((e as any)?.status === 409) throw e;
       console.warn('Updated category locally');
     }
 
@@ -598,7 +636,14 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
   const deleteCategory = async (id: string): Promise<boolean> => {
     setCategories(prev => prev.filter(c => c.id !== id));
     try {
-      await fetch(`/api/categories/${id}`, { method: 'DELETE' });
+      const expectedVersion = categoryVersionsRef.current[id];
+      const response = await fetch(`/api/categories/${id}`, { method: 'DELETE', headers: expectedVersion ? { 'If-Match': `"${expectedVersion}"` } : {} });
+      if (response.status === 409) {
+        const refreshed = await fetch('/api/categories').then(result => result.ok ? result.json() : null);
+        if (refreshed) setCategories(refreshed);
+        return false;
+      }
+      if (response.ok) delete categoryVersionsRef.current[id];
     } catch (e) {
       console.warn('Deleted category locally');
     }

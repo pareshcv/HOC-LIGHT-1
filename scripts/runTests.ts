@@ -13,7 +13,7 @@ import { getLoginEnterAction } from '../src/utils/loginKeyboardUtils';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
 import { cloneSnapshotForPersistence, mergeRelationalRecords, mergeRelationalSettings } from '../server/persistenceUtils';
-import { buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs, evaluateConversionGateState } from '../server/mysqlAdapter';
+import { buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs, evaluateConversionGateState, isProductsSqlCutoverEnabled, isCategoriesSqlCutoverEnabled, isOrdersSqlCutoverEnabled, isCrmSqlCutoverEnabled } from '../server/mysqlAdapter';
 import { buildCrmListQuery, compareCrmParity, createCrmSqlRepository, CrmRecordConflictError, encodeCrmCursor } from '../server/crmSqlRepo';
 import { createCrmEnquiryDraftMiddleware, getCrmEnquiryDraftDatabase, interceptCrmEnquirySnapshotSave } from '../server/crmEnquiryHandlers';
 import { handleCrmActivitySqlRoute } from '../server/crmActivityHandlers';
@@ -2752,6 +2752,59 @@ tests.push({
 });
 
 tests.push({
+  name: 'Catalog SQL cutover gates are independent and default off',
+  run: () => {
+    const names = ['HOC_SQL_CUTOVER_PRODUCTS', 'HOC_SQL_CUTOVER_CATEGORIES', 'HOC_SQL_CUTOVER_ORDERS', 'HOC_SQL_CUTOVER_CRM'];
+    const before = Object.fromEntries(names.map(name => [name, process.env[name]]));
+    try {
+      for (const name of names) delete process.env[name];
+      assert.equal(isProductsSqlCutoverEnabled(), false);
+      assert.equal(isCategoriesSqlCutoverEnabled(), false);
+      process.env.HOC_SQL_CUTOVER_PRODUCTS = '1';
+      process.env.HOC_SQL_CUTOVER_CATEGORIES = 'TRUE';
+      assert.equal(isProductsSqlCutoverEnabled(), false);
+      assert.equal(isCategoriesSqlCutoverEnabled(), false);
+      process.env.HOC_SQL_CUTOVER_PRODUCTS = 'true';
+      process.env.HOC_SQL_CUTOVER_CATEGORIES = 'true';
+      assert.equal(isProductsSqlCutoverEnabled(), true);
+      assert.equal(isCategoriesSqlCutoverEnabled(), true);
+      process.env.HOC_SQL_CUTOVER_PRODUCTS = 'false';
+      assert.equal(isOrdersSqlCutoverEnabled(), false);
+      assert.equal(isCrmSqlCutoverEnabled(), false);
+    } finally {
+      for (const name of names) {
+        if (before[name] === undefined) delete process.env[name];
+        else process.env[name] = before[name]!;
+      }
+    }
+  }
+});
+
+tests.push({
+  name: 'Catalog SQL repository keeps row CRUD transactional and uses typed tombstones',
+  run: () => {
+    const adapter = fs.readFileSync(path.resolve(process.cwd(), 'server/mysqlAdapter.ts'), 'utf8');
+    const server = fs.readFileSync(path.resolve(process.cwd(), 'server.ts'), 'utf8');
+    assert.match(adapter, /withCatalogTransaction[\s\S]*beginTransaction[\s\S]*commit[\s\S]*rollback[\s\S]*connection\.release/);
+    assert.match(adapter, /INSERT INTO products[\s\S]*data_json/);
+    assert.match(adapter, /INSERT INTO categories[\s\S]*data_json/);
+    assert.match(adapter, /VALUES \(\?, 'product', 'admin'\)/);
+    assert.match(adapter, /VALUES \(\?, 'category', 'admin'\)/);
+    assert.match(server, /duplicateCatalogProductToMySQL\(id, String\(source\.updatedAt/);
+    assert.match(server, /deleteCatalogProductFromMySQL\(id, String\(productToDelete\.updatedAt/);
+    assert.match(server, /if \(isCategoriesSqlCutoverEnabled\(\)\)[\s\S]*deleteCatalogCategoryFromMySQL/);
+    assert.match(server, /saveProductsToMySQL\(configuredProducts/);
+    assert.match(server, /saveProductsToMySQL\(productRecords/);
+    assert.match(server, /isProductsSqlCutoverEnabled\(\) \? await loadProductsFromMySQL\(\) : db\.products/);
+    assert.match(server, /isCategoriesSqlCutoverEnabled\(\) \? await loadCategoriesFromMySQL\(\) : db\.categories/);
+    assert.match(server, /if \(isProductsSqlCutoverEnabled\(\)\) \{ await saveProductToMySQL\(newProduct\)/);
+    assert.match(server, /else \{ db\.products\.push\(newProduct\); saveDatabase\(db\); \}/);
+    assert.match(server, /saveCategoryToMySQL\(categoryRecords\[index\]/);
+    assert.match(server, /saveProductToMySQL\(productRecords\[index\]/);
+  }
+});
+
+tests.push({
   name: 'Master-data reconciliation includes timestamp projections and redacts diagnostics',
   run: () => {
     for (const domain of ['products', 'categories', 'customers', 'members']) {
@@ -2789,6 +2842,18 @@ tests.push({
     assert.equal(productComparison.payloadMismatchCount, 1);
     assert.deepEqual(productComparison.payloadFieldDiffs, [{ field: 'mainImage', count: 1 }]);
     assert.equal(productComparison.sqlColumnMismatchCount, 0, 'selected matching timestamp must not create a false mismatch');
+
+    const newerSqlProduct = {
+      ...productSql,
+      main_image: product.mainImage,
+      updated_at: new Date('2026-11-02T10:00:00.000Z'),
+      data_json: JSON.stringify(product)
+    };
+    const newerSqlComparison = compareDomain({ products: [product] }, [newerSqlProduct], ARRAY_DOMAINS[0]);
+    assert.equal(newerSqlComparison.payloadMismatchCount, 0);
+    assert.equal(newerSqlComparison.sqlColumnMismatchCount, 0);
+    assert.equal(newerSqlComparison.sqlNewerThanKvUpdatedAtCount, 1);
+    assert.equal(newerSqlComparison.matches, true, 'SQL-managed updated_at newer than matching payload is informational parity');
 
     const sqlOnlyMemberId = 'sql-only-member-fixture';
     const member = {

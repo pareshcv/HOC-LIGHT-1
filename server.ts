@@ -34,6 +34,16 @@ import {
   getMySQLConfig,
   isOrdersSqlCutoverEnabled,
   isCrmSqlCutoverEnabled,
+  isProductsSqlCutoverEnabled,
+  isCategoriesSqlCutoverEnabled,
+  loadProductsFromMySQL,
+  loadCategoriesFromMySQL,
+  saveProductToMySQL,
+  duplicateCatalogProductToMySQL,
+  saveProductsToMySQL,
+  saveCategoryToMySQL,
+  deleteCatalogProductFromMySQL,
+  deleteCatalogCategoryFromMySQL,
   resetMySQLPool,
   saveToMySQL, 
   loadFromMySQL, 
@@ -132,6 +142,12 @@ function broadcastDatabaseRevision(revision: number, lastModified: string, domai
   for (const subscriber of databaseRevisionSubscribers.keys()) {
     try { subscriber.write(frame); } catch { databaseRevisionSubscribers.delete(subscriber); }
   }
+}
+
+function notifyCatalogSqlCommit(): void {
+  dbRevision++;
+  dbLastModified = new Date().toISOString();
+  broadcastDatabaseRevision(dbRevision, dbLastModified, ['catalogue']);
 }
 
 function notifyCrmEnquirySqlCommit(database: any, domains: string[]): void {
@@ -2033,12 +2049,12 @@ function isRequestAdmin(req: Request): boolean {
 }
 
 // Products
-app.get('/api/products', (req: Request, res: Response) => {
+app.get('/api/products', async (req: Request, res: Response) => {
   const db = getDatabase();
   const { category, search, status, featured } = req.query;
   const isAdmin = isRequestAdmin(req);
 
-  let filtered = [...db.products];
+  let filtered = [...(isProductsSqlCutoverEnabled() ? await loadProductsFromMySQL() : db.products)];
 
   // PUBLIC API PRIVACY GUARD: Public visitors cannot view hidden or test products
   if (isAdmin) {
@@ -2076,13 +2092,14 @@ app.get('/api/products', (req: Request, res: Response) => {
   res.json(filtered);
 });
 
-app.get('/api/products/:slugOrId', (req: Request, res: Response, next: NextFunction) => {
+app.get('/api/products/:slugOrId', async (req: Request, res: Response, next: NextFunction) => {
   const { slugOrId } = req.params;
   if (slugOrId === 'compatibility-rules' || slugOrId === 'compatibility-logic' || slugOrId.startsWith('compatibility-logic/')) {
     return next();
   }
   const db = getDatabase();
-  const product = db.products.find(p => p.slug === slugOrId || p.id === slugOrId);
+  const productRecords = isProductsSqlCutoverEnabled() ? await loadProductsFromMySQL() : db.products;
+  const product = productRecords.find(p => p.slug === slugOrId || p.id === slugOrId);
 
   if (!product) {
     return res.status(404).json({ error: 'Product not found' });
@@ -2095,8 +2112,10 @@ app.get('/api/products/:slugOrId', (req: Request, res: Response, next: NextFunct
   }
 
   // Increment views
+  const expectedUpdatedAt = product.updatedAt;
   product.viewsCount = (product.viewsCount || 0) + 1;
-  saveDatabase(db);
+  if (isProductsSqlCutoverEnabled()) { await saveProductToMySQL(product, expectedUpdatedAt); notifyCatalogSqlCommit(); }
+  else saveDatabase(db);
 
   res.json(product);
 });
@@ -2107,7 +2126,8 @@ app.get('/api/products/:slugOrId/pdf-spec', async (req: Request, res: Response) 
     const db = getDatabase();
     const { slugOrId } = req.params;
     const cleanId = String(slugOrId).trim().toLowerCase();
-    const product = db.products.find(p => 
+    const productRecords = isProductsSqlCutoverEnabled() ? await loadProductsFromMySQL() : db.products;
+    const product = productRecords.find(p => 
       p.slug?.toLowerCase() === cleanId || 
       p.id?.toLowerCase() === cleanId || 
       p.modelNumber?.toLowerCase() === cleanId
@@ -2391,8 +2411,8 @@ app.post('/api/products', requireAdminAuth, async (req: Request, res: Response) 
     updatedAt: new Date().toISOString(),
   };
 
-  db.products.push(newProduct);
-  saveDatabase(db);
+  if (isProductsSqlCutoverEnabled()) { await saveProductToMySQL(newProduct); db.products.push(newProduct); notifyCatalogSqlCommit(); }
+  else { db.products.push(newProduct); saveDatabase(db); }
   // Persist directly to Firestore collection
   syncDocToFirestore('products', newProduct.id, newProduct).catch(err => {
     console.error('[FirestoreSync] Error syncing new product to cloud:', err);
@@ -2407,13 +2427,14 @@ app.put('/api/products/:id', requireAdminAuth, async (req: Request, res: Respons
     return next();
   }
   const db = getDatabase();
-  const index = db.products.findIndex(p => p.id === id);
+  const productRecords = isProductsSqlCutoverEnabled() ? await loadProductsFromMySQL() : db.products;
+  const index = productRecords.findIndex(p => p.id === id);
 
   if (index === -1) {
     return res.status(404).json({ error: 'Product not found' });
   }
 
-  const existingProduct = db.products[index];
+  const existingProduct = productRecords[index];
   const oldMainImage = existingProduct.mainImage;
   const oldImages = Array.isArray(existingProduct.images) ? [...existingProduct.images] : [];
 
@@ -2427,21 +2448,29 @@ app.put('/api/products/:id', requireAdminAuth, async (req: Request, res: Respons
     normalized.images = existingProduct.images;
   }
 
-  db.products[index] = {
+  productRecords[index] = {
     ...existingProduct,
     ...normalized,
     updatedAt: new Date().toISOString()
   };
 
-  saveDatabase(db);
+  if (isProductsSqlCutoverEnabled()) {
+    const expectedUpdatedAt = String(req.header('If-Match') || '').replace(/^"|"$/g, '');
+    await saveProductToMySQL(productRecords[index], expectedUpdatedAt || undefined);
+    notifyCatalogSqlCommit();
+    db.products = db.products.map(product => product.id === id ? productRecords[index] : product);
+  } else {
+    db.products[index] = productRecords[index];
+    saveDatabase(db);
+  }
   // Persist directly to Firestore collection
-  syncDocToFirestore('products', id, db.products[index]).catch(err => {
+  syncDocToFirestore('products', id, productRecords[index]).catch(err => {
     console.error('[FirestoreSync] Error syncing updated product to cloud:', err);
   });
 
   // Identify removed images and clean up if unused
-  const newMainImage = db.products[index].mainImage;
-  const newImages = Array.isArray(db.products[index].images) ? db.products[index].images : [];
+  const newMainImage = productRecords[index].mainImage;
+  const newImages = Array.isArray(productRecords[index].images) ? productRecords[index].images : [];
 
   if (oldMainImage && oldMainImage !== newMainImage && !newImages.includes(oldMainImage)) {
     deleteUnusedImage(oldMainImage, id).catch(() => {});
@@ -2452,7 +2481,7 @@ app.put('/api/products/:id', requireAdminAuth, async (req: Request, res: Respons
     }
   }
 
-  res.json(db.products[index]);
+  res.json(productRecords[index]);
 });
 
 app.delete('/api/products/:id', requireAdminAuth, async (req: Request, res: Response, next: NextFunction) => {
@@ -2461,17 +2490,32 @@ app.delete('/api/products/:id', requireAdminAuth, async (req: Request, res: Resp
     return next();
   }
   const db = getDatabase();
-  const productToDelete = db.products.find(p => p.id === id);
+  const productRecords = isProductsSqlCutoverEnabled() ? await loadProductsFromMySQL() : db.products;
+  const productToDelete = productRecords.find(p => p.id === id);
 
   if (!productToDelete) {
     return res.status(404).json({ error: 'Product not found' });
   }
+  if (isProductsSqlCutoverEnabled()) {
+    const expectedUpdatedAt = String(req.header('If-Match') || '').replace(/^"|"$/g, '');
+    if (!expectedUpdatedAt || expectedUpdatedAt !== String(productToDelete.updatedAt || '')) {
+      return res.status(409).json({ error: 'Product changed since it was loaded. Refresh and retry.' });
+    }
+  }
 
-  db.products = db.products.filter(p => p.id !== id);
-  if (!db.deletedRecordIds) db.deletedRecordIds = [];
-  if (!db.deletedRecordIds.includes(id)) db.deletedRecordIds.push(id);
-  saveDatabase(db);
-  deleteProductFromMySQL(id).catch(() => {});
+  if (isProductsSqlCutoverEnabled()) {
+    await deleteCatalogProductFromMySQL(id, String(productToDelete.updatedAt || ''));
+    db.products = db.products.filter(p => p.id !== id);
+    if (!db.deletedRecordIds) db.deletedRecordIds = [];
+    if (!db.deletedRecordIds.includes(id)) db.deletedRecordIds.push(id);
+    notifyCatalogSqlCommit();
+  } else {
+    db.products = db.products.filter(p => p.id !== id);
+    if (!db.deletedRecordIds) db.deletedRecordIds = [];
+    if (!db.deletedRecordIds.includes(id)) db.deletedRecordIds.push(id);
+    saveDatabase(db);
+    deleteProductFromMySQL(id).catch(() => {});
+  }
   deleteDocFromFirestore('products', id).catch(() => {});
 
   // Clean up unused images safely in background
@@ -2487,9 +2531,10 @@ app.delete('/api/products/:id', requireAdminAuth, async (req: Request, res: Resp
   res.json({ success: true, message: 'Product deleted successfully' });
 });
 
-app.post('/api/products/clear-configurations', requireAdminAuth, (req: Request, res: Response) => {
+app.post('/api/products/clear-configurations', requireAdminAuth, async (req: Request, res: Response) => {
   const db = getDatabase();
-  db.products = db.products.map(p => ({
+  const productRecords = isProductsSqlCutoverEnabled() ? await loadProductsFromMySQL() : db.products;
+  const configuredProducts = productRecords.map(p => ({
     ...p,
     showShapeOption: true,
     shape: '',
@@ -2510,14 +2555,16 @@ app.post('/api/products/clear-configurations', requireAdminAuth, (req: Request, 
       return !['shape', 'body color', 'reflector color', 'reflector', 'wattage', 'voltage', 'cct', 'driver option', 'driver', 'led driver', 'led color'].includes(name);
     }) : []
   }));
-  saveDatabase(db);
+  if (isProductsSqlCutoverEnabled()) { await saveProductsToMySQL(configuredProducts, Object.fromEntries(productRecords.map(product => [String(product.id), String(product.updatedAt || '')]))); db.products = configuredProducts; notifyCatalogSqlCommit(); }
+  else { db.products = configuredProducts; saveDatabase(db); }
   res.json({ success: true, message: 'All preset configurations cleared across all products' });
 });
 
-app.post('/api/products/:id/duplicate', requireAdminAuth, (req: Request, res: Response) => {
+app.post('/api/products/:id/duplicate', requireAdminAuth, async (req: Request, res: Response) => {
   const db = getDatabase();
   const { id } = req.params;
-  const source = db.products.find(p => p.id === id);
+  const productRecords = isProductsSqlCutoverEnabled() ? await loadProductsFromMySQL() : db.products;
+  const source = productRecords.find(p => p.id === id);
 
   if (!source) {
     return res.status(404).json({ error: 'Product not found' });
@@ -2528,71 +2575,98 @@ app.post('/api/products/:id/duplicate', requireAdminAuth, (req: Request, res: Re
     id: `prod-${Date.now()}`,
     name: `${source.name} (Copy)`,
     slug: `${source.slug}-copy-${Date.now().toString().slice(-4)}`,
-    displayOrder: db.products.length + 1,
+    displayOrder: productRecords.length + 1,
     viewsCount: 0,
     enquiriesCount: 0,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString()
   };
 
-  db.products.push(duplicated);
-  saveDatabase(db);
+  if (isProductsSqlCutoverEnabled()) { await duplicateCatalogProductToMySQL(id, String(source.updatedAt || ''), duplicated); db.products.push(duplicated); notifyCatalogSqlCommit(); }
+  else { db.products.push(duplicated); saveDatabase(db); }
   res.status(201).json(duplicated);
 });
 
-app.put('/api/products/reorder', requireAdminAuth, (req: Request, res: Response) => {
+app.put('/api/products/reorder', requireAdminAuth, async (req: Request, res: Response) => {
   const db = getDatabase();
   const { orderedIds } = req.body; // array of product ids in order
+  const productRecords = isProductsSqlCutoverEnabled() ? await loadProductsFromMySQL() : db.products;
 
   if (!Array.isArray(orderedIds)) {
     return res.status(400).json({ error: 'orderedIds must be an array' });
   }
 
   orderedIds.forEach((id: string, index: number) => {
-    const prod = db.products.find(p => p.id === id);
+    const prod = productRecords.find(p => p.id === id);
     if (prod) {
       prod.displayOrder = index + 1;
     }
   });
 
-  saveDatabase(db);
+  if (isProductsSqlCutoverEnabled()) { await saveProductsToMySQL(productRecords, Object.fromEntries(productRecords.map(product => [String(product.id), String(product.updatedAt || '')]))); db.products = productRecords; notifyCatalogSqlCommit(); }
+  else saveDatabase(db);
   res.json({ success: true });
 });
 
 // Categories
-app.get('/api/categories', (req: Request, res: Response) => {
+app.get('/api/categories', async (req: Request, res: Response) => {
   const db = getDatabase();
-  const sorted = [...db.categories].sort((a, b) => (a.displayOrder || 99) - (b.displayOrder || 99));
-  res.json(sorted);
+  const categoryRecords = isCategoriesSqlCutoverEnabled() ? await loadCategoriesFromMySQL() : db.categories;
+  if (isCategoriesSqlCutoverEnabled()) {
+    res.setHeader('X-Catalogue-Version-Map', JSON.stringify(Object.fromEntries(categoryRecords.map((category: any) => [category.id, category.sqlUpdatedAt]))));
+  }
+  const sorted = [...categoryRecords].sort((a, b) => (a.displayOrder || 99) - (b.displayOrder || 99));
+  res.json(sorted.map((category: any) => { const { sqlUpdatedAt, ...payload } = category; return payload; }));
 });
 
-app.post('/api/categories', requireAdminAuth, (req: Request, res: Response) => {
+app.post('/api/categories', requireAdminAuth, async (req: Request, res: Response) => {
   const db = getDatabase();
   const newCat: Category = {
     ...req.body,
     id: req.body.id || `cat-${Date.now()}`,
     displayOrder: req.body.displayOrder || db.categories.length + 1
   };
-  db.categories.push(newCat);
-  saveDatabase(db);
+  if (isCategoriesSqlCutoverEnabled()) {
+    const version = await saveCategoryToMySQL(newCat, undefined, true);
+    db.categories.push(newCat);
+    notifyCatalogSqlCommit();
+    res.setHeader('ETag', '"' + version + '"');
+  } else { db.categories.push(newCat); saveDatabase(db); }
   res.status(201).json(newCat);
 });
 
-app.put('/api/categories/:id', requireAdminAuth, (req: Request, res: Response) => {
+app.put('/api/categories/:id', requireAdminAuth, async (req: Request, res: Response) => {
   const db = getDatabase();
   const { id } = req.params;
-  const index = db.categories.findIndex(c => c.id === id);
+  const categoryRecords = isCategoriesSqlCutoverEnabled() ? await loadCategoriesFromMySQL() : db.categories;
+  const index = categoryRecords.findIndex(c => c.id === id);
   if (index === -1) return res.status(404).json({ error: 'Category not found' });
-  db.categories[index] = { ...db.categories[index], ...req.body };
-  saveDatabase(db);
-  res.json(db.categories[index]);
+  categoryRecords[index] = { ...categoryRecords[index], ...req.body };
+  if (isCategoriesSqlCutoverEnabled()) {
+    const expectedVersion = String(req.header('If-Match') || '').replace(/^"|"$/g, '');
+    const version = await saveCategoryToMySQL(categoryRecords[index], expectedVersion || undefined);
+    notifyCatalogSqlCommit();
+    (categoryRecords[index] as any).sqlUpdatedAt = version;
+    const { sqlUpdatedAt, ...categoryWithoutVersion } = categoryRecords[index];
+    db.categories = db.categories.map(category => category.id === id ? categoryWithoutVersion : category);
+    res.setHeader('ETag', '"' + version + '"');
+  } else { db.categories[index] = categoryRecords[index]; saveDatabase(db); }
+  const { sqlUpdatedAt, ...categoryResponse } = categoryRecords[index];
+  res.json(categoryResponse);
 });
 
-app.delete('/api/categories/:id', requireAdminAuth, (req: Request, res: Response) => {
+app.delete('/api/categories/:id', requireAdminAuth, async (req: Request, res: Response) => {
   const db = getDatabase();
   const { id } = req.params;
-  db.categories = db.categories.filter(c => c.id !== id);
-  saveDatabase(db);
+  const categoryRecords = isCategoriesSqlCutoverEnabled() ? await loadCategoriesFromMySQL() : db.categories;
+  const categoryToDelete = categoryRecords.find(category => category.id === id);
+  if (isCategoriesSqlCutoverEnabled() && !categoryToDelete) return res.status(404).json({ error: 'Category not found' });
+  if (isCategoriesSqlCutoverEnabled()) {
+    const expectedVersion = String(req.header('If-Match') || '').replace(/^"|"$/g, '');
+    await deleteCatalogCategoryFromMySQL(id, expectedVersion || undefined);
+    db.categories = db.categories.filter(c => c.id !== id);
+    notifyCatalogSqlCommit();
+  } else { db.categories = db.categories.filter(c => c.id !== id); saveDatabase(db); }
   deleteDocFromFirestore('categories', id).catch(() => {});
   res.json({ success: true });
 });
