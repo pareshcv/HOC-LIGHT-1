@@ -1821,7 +1821,7 @@ tests.push({
     assert.match(accountingSource, /pendingInquiryAutoLoadCursorRef\.current = undefined/);
     assert.match(crmServerSource, /const allVisibleOrders = filtered/);
     assert.match(crmServerSource, /const pendingOrders = allVisibleOrders/);
-    assert.match(crmServerSource, /orderPiPending: pendingOrders\.filter/);
+    assert.match(crmServerSource, /const orderPiPending = pendingOrders\.filter/);
     assert.match(crmServerSource, /billingPending: pendingOrders\.filter/);
     assert.match(crmServerSource, /stockJvPending: pendingOrders\.filter/);
     assert.match(crmServerSource, /finishedStockChangePending: pendingOrders\.filter/);
