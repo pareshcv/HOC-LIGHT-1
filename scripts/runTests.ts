@@ -13,7 +13,7 @@ import { getLoginEnterAction } from '../src/utils/loginKeyboardUtils';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
 import { cloneSnapshotForPersistence, mergeRelationalRecords, mergeRelationalSettings } from '../server/persistenceUtils';
-import { parseOrdersSqlArguments, buildOrdersSqlBackfillPlan } from './reconcileOrdersSql';
+import { parseOrdersSqlArguments, buildOrdersSqlBackfillPlan, executeOrdersSqlBackfill } from './reconcileOrdersSql';
 import { buildOrderReferenceCandidates, buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs, evaluateConversionGateState, isProductsSqlCutoverEnabled, isCategoriesSqlCutoverEnabled, isOrdersSqlCutoverEnabled, isOrdersSqlCutoverRequested, isCrmSqlCutoverEnabled, mergeSqlRowsOverSnapshot, isOrdersSchemaMigrationEnabled, getOrdersSqlSchemaMigrationPlan, applyOrdersSqlSchemaMigration, runOrdersReconciliationPreflight } from '../server/mysqlAdapter';
 import { buildCrmListQuery, compareCrmParity, createCrmSqlRepository, CrmRecordConflictError, encodeCrmCursor } from '../server/crmSqlRepo';
 import { createCrmEnquiryDraftMiddleware, getCrmEnquiryDraftDatabase, interceptCrmEnquirySnapshotSave } from '../server/crmEnquiryHandlers';
@@ -3289,6 +3289,115 @@ tests.push(
         if (priorFlag === undefined) delete process.env.HOC_ENABLE_ORDERS_SCHEMA_MIGRATION;
         else process.env.HOC_ENABLE_ORDERS_SCHEMA_MIGRATION = priorFlag;
       }
+    }
+  },
+  {
+    name: 'Orders SQL backfill CLI dry-run and apply sync missing and KV-newer orders/items while preserving SQL-newer rows',
+    run: async () => {
+      const dryArgs = parseOrdersSqlArguments(['--backfill', '--dry-run']);
+      const applyArgs = parseOrdersSqlArguments(['--backfill', '--apply', '--confirm-backup']);
+      const kvOlder = '2026-11-27T09:00:00.000Z';
+      const kvNewer = '2026-11-29T09:00:00.000Z';
+      const sqlNewer = '2026-11-30T09:00:00.000Z';
+      const scan: any = {
+        snapshot: {
+          orders: [
+            { id: 'missing-order', updatedAt: kvNewer, createdAt: kvOlder, orderStatus: 'PENDING', totalAmount: 250, totalItems: 1,
+              items: [{ id: 'missing-item', name: 'Missing item', quantity: 2, unitPrice: 125 }] },
+            { id: 'kv-newer-order', updatedAt: kvNewer, createdAt: kvOlder, orderStatus: 'PENDING', totalAmount: 900, totalItems: 1,
+              items: [{ id: 'kv-newer-item', name: 'Updated item', quantity: 9, unitPrice: 100 }] },
+            { id: 'sql-newer-order', updatedAt: kvOlder, createdAt: kvOlder, orderStatus: 'PENDING', totalAmount: 300, totalItems: 1,
+              items: [{ id: 'sql-newer-item', name: 'Snapshot item', quantity: 3, unitPrice: 100 }] }
+          ],
+          stockGeneral: [],
+          stockJvRecords: [],
+          deletedOrderIds: [],
+          auditLogs: []
+        },
+        sqlOrders: [
+          { id: 'kv-newer-order', updated_at: new Date(kvOlder), data_json: JSON.stringify({ updatedAt: kvOlder }) },
+          { id: 'sql-newer-order', updated_at: new Date(sqlNewer), data_json: JSON.stringify({ updatedAt: sqlNewer }) }
+        ],
+        sqlStockGeneral: [],
+        sqlStockJvRecords: [],
+        sqlTombstones: []
+      };
+
+      const state = {
+        orders: new Map<string, any>([
+          ['kv-newer-order', { updated_at: new Date(kvOlder), data: { updatedAt: kvOlder, totalAmount: 100 }, version: 1 }],
+          ['sql-newer-order', { updated_at: new Date(sqlNewer), data: { updatedAt: sqlNewer, totalAmount: 999 }, version: 4 }]
+        ]),
+        items: new Map<string, any>([
+          ['kv-newer-item', { id: 'kv-newer-item', order_id: 'kv-newer-order', data: { quantity: 1, name: 'Old item' } }],
+          ['sql-newer-item', { id: 'sql-newer-item', order_id: 'sql-newer-order', data: { quantity: 7, name: 'SQL newer item' } }]
+        ])
+      };
+      const pool = {
+        execute: async (sql: string) => {
+          if (sql.includes('INSERT INTO deleted_records')) return [{}];
+          throw new Error('Unexpected pool-level SQL in mocked backfill: ' + sql);
+        },
+        getConnection: async () => ({
+          beginTransaction: async () => {},
+          commit: async () => {},
+          rollback: async () => {},
+          release: () => {},
+          execute: async (sql: string, values: any[] = []) => {
+            if (sql.includes('SELECT updated_at, data_json, version FROM orders WHERE id = ?')) {
+              const current = state.orders.get(String(values[0]));
+              return [current ? [{ updated_at: current.updated_at, data_json: JSON.stringify(current.data), version: current.version }] : []];
+            }
+            if (sql.includes('SELECT id FROM order_items WHERE order_id = ?')) {
+              return [[...state.items.values()].filter(row => row.order_id === String(values[0])).map(row => ({ id: row.id }))];
+            }
+            if (sql.includes('SELECT id, order_id FROM order_items WHERE id IN')) {
+              const ids = new Set(values.map(value => String(value)));
+              return [[...state.items.values()].filter(row => ids.has(String(row.id))).map(row => ({ id: row.id, order_id: row.order_id }))];
+            }
+            if (sql.startsWith('INSERT INTO orders')) {
+              const id = String(values[0]);
+              const data = JSON.parse(String(values[values.length - 1]));
+              state.orders.set(id, { updated_at: new Date(data.updatedAt || kvNewer), data, version: data.version || 1 });
+              return [{}];
+            }
+            if (sql.startsWith('INSERT INTO order_items')) {
+              const [id, orderId, , , , quantity, , , dataJson] = values;
+              state.items.set(String(id), { id: String(id), order_id: String(orderId), quantity: Number(quantity), data: JSON.parse(String(dataJson)) });
+              return [{}];
+            }
+            if (sql.startsWith('DELETE FROM order_items')) {
+              state.items.delete(String(values[1]));
+              return [{}];
+            }
+            throw new Error('Unexpected connection SQL in mocked backfill: ' + sql);
+          }
+        })
+      };
+      let poolCalls = 0;
+      const adapter = {
+        readScan: async () => scan,
+        getPool: async () => { poolCalls++; return pool; }
+      };
+
+      const dryReport = await executeOrdersSqlBackfill(dryArgs, adapter);
+      assert.equal(dryReport.readOnly, true);
+      assert.equal(dryReport.orders.missingInSql, 1);
+      assert.equal(dryReport.orders.kvNewer, 1);
+      assert.equal(dryReport.orders.sqlNewer, 1);
+      assert.equal(poolCalls, 0, '--backfill --dry-run must not acquire a writable pool');
+      assert.equal(state.orders.has('missing-order'), false);
+
+      const applyReport = await executeOrdersSqlBackfill(applyArgs, adapter);
+      assert.equal(applyReport.readOnly, false);
+      assert.equal(applyReport.apply.written, 2, 'missing and KV-newer orders should both be upserted');
+      assert.equal(poolCalls, 1, '--backfill --apply must use the injected MySQL pool provider');
+      assert.equal(state.orders.has('missing-order'), true);
+      assert.equal(state.orders.get('kv-newer-order').data.totalAmount, 900);
+      assert.equal(state.orders.get('sql-newer-order').data.totalAmount, 999, 'strictly newer SQL order must remain unchanged');
+      assert.equal(state.items.get('missing-item').quantity, 2, 'missing order item should be inserted');
+      assert.equal(state.items.get('kv-newer-item').quantity, 9, 'KV-newer order item should be updated');
+      assert.equal(state.items.get('sql-newer-item').quantity, 7, 'items under a strictly newer SQL order must remain unchanged');
     }
   },
   {
