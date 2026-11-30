@@ -531,4 +531,4 @@ if (process.argv[1] && process.argv[1].replace(/\\/g, '/').endsWith('/scripts/re
   void main();
 }
 
-export { ARRAY_DOMAINS, READ_QUERIES, compareDomain, compareSettings, compareTombstones, relationshipReport, createCatalogReport, CATALOG_READ_QUERIES };
+export { ARRAY_DOMAINS, READ_QUERIES, compareDomain, compareSettings, compareTombstones, relationshipReport, createCatalogReport };
