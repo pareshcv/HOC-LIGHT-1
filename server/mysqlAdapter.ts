@@ -1229,7 +1229,8 @@ export function buildOrderReferenceCandidates(value: unknown): string[] {
   if (!raw) return [];
   const unprefixed = raw.replace(/^#\s*/, '').trim();
   const digits = unprefixed.replace(/\D/g, '');
-  return Array.from(new Set([raw, unprefixed, digits].filter(Boolean)));
+  const normalizedDigits = digits.replace(/^0+(?=\d)/, '');
+  return Array.from(new Set([raw, unprefixed, digits, normalizedDigits].filter(Boolean)));
 }
 
 function getOrderTerminalStatus(order: any): 'COMPLETED' | 'CANCELLED' | 'REJECTED' | null {
