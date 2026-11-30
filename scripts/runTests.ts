@@ -14,7 +14,7 @@ import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
 import { cloneSnapshotForPersistence, mergeRelationalRecords, mergeRelationalSettings } from '../server/persistenceUtils';
 import { parseOrdersSqlArguments, buildOrdersSqlBackfillPlan, executeOrdersSqlBackfill } from './reconcileOrdersSql';
-import { buildOrderReferenceCandidates, buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs, evaluateConversionGateState, isProductsSqlCutoverEnabled, isCategoriesSqlCutoverEnabled, isOrdersSqlCutoverEnabled, isOrdersSqlCutoverRequested, isCrmSqlCutoverEnabled, mergeSqlRowsOverSnapshot, isOrdersSchemaMigrationEnabled, getOrdersSqlSchemaMigrationPlan, applyOrdersSqlSchemaMigration, runOrdersReconciliationPreflight } from '../server/mysqlAdapter';
+import { buildOrderReferenceCandidates, buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs, evaluateConversionGateState, isProductsSqlCutoverEnabled, isCategoriesSqlCutoverEnabled, isOrdersSqlCutoverEnabled, isOrdersSqlCutoverRequested, isCrmSqlCutoverEnabled, mergeSqlRowsOverSnapshot, isOrdersSchemaMigrationEnabled, getOrdersSqlSchemaMigrationPlan, applyOrdersSqlSchemaMigration, runOrdersReconciliationPreflight, getOrdersSqlCutoverReadiness, refreshOrdersSqlCutoverReadiness } from '../server/mysqlAdapter';
 import { buildCrmListQuery, compareCrmParity, createCrmSqlRepository, CrmRecordConflictError, encodeCrmCursor } from '../server/crmSqlRepo';
 import { createCrmEnquiryDraftMiddleware, getCrmEnquiryDraftDatabase, interceptCrmEnquirySnapshotSave } from '../server/crmEnquiryHandlers';
 import { handleCrmActivitySqlRoute } from '../server/crmActivityHandlers';
@@ -3546,6 +3546,56 @@ tests.push(
       assert.equal(summary.id, 'sql-row-id');
       assert.equal(summary.piRevisionCount, 1);
       assert.equal('piRevisions' in summary, false);
+    }
+  },
+  {
+    name: 'Orders startup readiness refresh enables SQL cutover on an already-migrated in-sync database',
+    run: async () => {
+      const previousOrdersCutover = process.env.HOC_SQL_CUTOVER_ORDERS;
+      const previousSchemaMigration = process.env.HOC_ENABLE_ORDERS_SCHEMA_MIGRATION;
+      process.env.HOC_SQL_CUTOVER_ORDERS = 'true';
+      process.env.HOC_ENABLE_ORDERS_SCHEMA_MIGRATION = 'false';
+
+      const readinessQueries: string[] = [];
+      const connection: any = {
+        execute: async (sql: string) => {
+          readinessQueries.push(sql);
+          if (sql.includes("TABLE_NAME = 'orders'") && sql.includes("COLUMN_NAME = 'version'")) return [[{ COLUMN_NAME: 'version' }]];
+          if (sql.includes("TABLE_NAME = 'order_item_tombstones'") && sql.includes("COLUMN_NAME = 'item_id'")) return [[{ COLUMN_NAME: 'item_id' }]];
+          if (sql.includes("TABLE_NAME = 'order_write_idempotency'")) return [[{ TABLE_NAME: 'order_write_idempotency' }]];
+          if (sql.includes('FROM deleted_records')) return [[]];
+          if (sql.includes('FROM order_item_tombstones')) return [[]];
+          throw new Error('Unexpected readiness execute SQL: ' + sql);
+        },
+        query: async (sql: string) => {
+          readinessQueries.push(sql);
+          if (sql.includes('FROM orders')) return [[]];
+          if (sql.includes('FROM order_items')) return [[]];
+          throw new Error('Unexpected readiness query SQL: ' + sql);
+        }
+      };
+
+      try {
+        assert.equal(process.env.HOC_ENABLE_ORDERS_SCHEMA_MIGRATION, 'false', 'startup readiness must not depend on DDL migration being enabled');
+        const result = await refreshOrdersSqlCutoverReadiness({
+          orders: [], deletedOrderIds: [], deletedOrderItemIds: [], auditLogs: []
+        }, connection);
+        assert.equal(result.preflight.status, 'IN_SYNC');
+        assert.deepEqual(result.runtimeReadiness, {
+          requested: true,
+          enabled: true,
+          schemaReady: true,
+          snapshotParityReady: true,
+          writePathCoverageReady: true
+        });
+        assert.deepEqual(getOrdersSqlCutoverReadiness(), result.runtimeReadiness);
+        assert.equal(readinessQueries.every(sql => /^\s*SELECT\b/i.test(sql)), true, 'readiness refresh must be read-only');
+      } finally {
+        if (previousOrdersCutover === undefined) delete process.env.HOC_SQL_CUTOVER_ORDERS;
+        else process.env.HOC_SQL_CUTOVER_ORDERS = previousOrdersCutover;
+        if (previousSchemaMigration === undefined) delete process.env.HOC_ENABLE_ORDERS_SCHEMA_MIGRATION;
+        else process.env.HOC_ENABLE_ORDERS_SCHEMA_MIGRATION = previousSchemaMigration;
+      }
     }
   }
 );
