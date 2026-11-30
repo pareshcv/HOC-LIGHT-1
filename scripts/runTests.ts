@@ -7,7 +7,7 @@ import os from 'os';
 import assert from 'assert/strict';
 import express from 'express';
 import { activeSessions, revokeStaffSessions, createCrmRouter, globalAccessLockDurationMs, hashPassword, isGlobalAccessLockActive, loadPersistedSessions, projectOrderListSummary } from '../server/crmServer';
-import { persistSession } from '../server/sessionStore';
+import { persistSession, revokeSession } from '../server/sessionStore';
 import { INVALID_LOGIN_MESSAGE } from '../src/utils/authMessages';
 import { getLoginEnterAction } from '../src/utils/loginKeyboardUtils';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
@@ -3138,12 +3138,12 @@ tests.push(
       assert(address && typeof address === 'object');
       const base = 'http://127.0.0.1:' + address.port + '/api';
       const token = 'workflow-cutover-accounting-token';
-      activeSessions.set(token, {
-        token, userId: 'workflow-cutover-accounting', role: 'ACCOUNTING',
-        name: 'Accounting Tester', createdAt: Date.now()
-      });
-      const headers = { 'Content-Type': 'application/json', 'x-auth-token': token };
+      const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token };
       try {
+        await persistSession({
+          token, userId: 'workflow-cutover-accounting', role: 'ACCOUNTING',
+          name: 'Accounting Tester', createdAt: Date.now()
+        });
         const piResponse = await fetch(base + '/orders/' + order.id + '/pi', {
           method: 'POST', headers,
           body: JSON.stringify({ piFileUrl: attachmentUrl, accountingMessage: 'Verified PI attachment' })
@@ -3186,7 +3186,7 @@ tests.push(
         assert.equal(jvBody.order.finishedStockChangeRequest.status, 'POSTED');
         assert.equal(jvBody.jvRecord.jvNumber, 'JV-TEST-1');
       } finally {
-        activeSessions.delete(token);
+        await revokeSession(token);
         await new Promise<void>(resolve => server.close(() => resolve()));
       }
     }
