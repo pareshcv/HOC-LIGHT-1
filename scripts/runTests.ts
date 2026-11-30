@@ -3833,6 +3833,11 @@ tests.push(
       assert.equal(reopened.billingHistory[0].invoiceNumber, 'prior-invoice-kept');
       assert.equal(reopened.lastJvNumber, 'prior-voucher-kept');
       assert.equal(reopened.piRevisions[0].id, 'prior-revision-kept');
+      assert.equal(isAccountingOrderPiPending({ piRequired: true, piStatus: ' pi_pending ' }), true, 'legacy status values are normalized without mutation');
+      const legacy = { piRequired: true, piStatus: ' pi_pending ', billingStatus: 'billing_pending', factoryStage: 'BILLING' };
+      isAccountingOrderPiPending(legacy);
+      assert.equal(legacy.piStatus, ' pi_pending ', 'queue normalization must not mutate stored values');
+      assert.equal(isAccountingBillingPending({ billingStatus: ' billing_pending ' }), true);
     }
   },
   {

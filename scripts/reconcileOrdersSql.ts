@@ -442,7 +442,7 @@ export function buildAccountingAudit(scan: OrdersScan): Record<string, any> {
       mismatches.set(fieldPath, rows);
     }
     const dedicated = [
-      ['_columns.status', normalizeOrderStatusForSql(order), sql.status],
+      ['_columns.status', String(order.status || 'PENDING').trim(), sql.status],
       ['_columns.order_status', normalizeOrderStatusForSql(order), sql.order_status],
       ['_columns.archived_at', millis(order.archivedAt), millis(sql.archived_at)],
       ['_columns.total_amount', Number(order.totalAmount || 0), Number(sql.total_amount || 0)],
