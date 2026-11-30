@@ -1351,10 +1351,8 @@ function getOrderTerminalStatus(order: any): 'COMPLETED' | 'CANCELLED' | 'REJECT
   return null;
 }
 
-/** Uses the same terminal-state precedence for every SQL order_status write and parity check. */
+/** Applies the same snapshot-field precedence for SQL order_status writes and parity checks. */
 export function normalizeOrderStatusForSql(order: any): string {
-  const terminalStatus = getOrderTerminalStatus(order);
-  if (terminalStatus) return terminalStatus;
   return String(order?.orderStatus || order?.status || order?.factoryStage || 'PENDING').trim().toUpperCase();
 }
 
