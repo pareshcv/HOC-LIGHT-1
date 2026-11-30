@@ -55,6 +55,20 @@ const productSnapshot = { products: [{ id: 'p1', modelNumber: 'M1', name: 'N1', 
 const productSqlRow = { id: 'p1', model_number: 'M1', name: 'N1', category_id: 'c1', category_name: 'C1', wattage: '12W', price: 10, status: 'active', main_image: '/p.jpg', updated_at: new Date('2026-11-01T10:00:00Z'), data_json: JSON.stringify(productSnapshot.products[0]) };
 assert.equal(compareDomain(productSnapshot, [productSqlRow], ARRAY_DOMAINS[0]).matches, true);
 assert.equal(compareDomain(productSnapshot, [{ ...productSqlRow, updated_at: new Date('2026-11-01T10:00:02Z') }], ARRAY_DOMAINS[0]).sqlColumnMismatchCount, 1);
+const categorySnapshot = { categories: [{ id: 'c1', name: 'C1', slug: 'c1', description: '' }] };
+const categorySqlRow = {
+  id: 'c1',
+  name: 'C1',
+  slug: 'c1',
+  description: '',
+  updated_at: new Date('2026-11-01T10:00:00Z'),
+  data_json: JSON.stringify(categorySnapshot.categories[0])
+};
+const categoryComparison = compareDomain(categorySnapshot, [categorySqlRow], ARRAY_DOMAINS[1]);
+assert.equal(categoryComparison.payloadMismatchCount, 0);
+assert.equal(categoryComparison.sqlColumnMismatchCount, 0);
+assert.equal(categoryComparison.matches, true);
+assert.equal('timestampComparison' in categoryComparison, false);
 
 const relationships = relationshipReport({
   products: [{ id: 'p1', categoryId: 'c1' }],

@@ -120,7 +120,9 @@ function sqlColumnDiagnostics(domain: string, row: any, record: any): Array<{ co
 
   const timestampColumns: Array<[string, string]> = domain === 'salesReps' || domain === 'compatibilityRules'
     ? [['created_at', 'createdAt']]
-    : [['updated_at', 'updatedAt']];
+    : ['products', 'customers', 'members'].includes(domain)
+      ? [['updated_at', 'updatedAt']]
+      : [];
   for (const [column, field] of timestampColumns) {
     const sqlValue = row?.[column];
     const payloadValue = record?.[field];
@@ -174,7 +176,7 @@ function sortedBucketCounts(counts: Map<string, number>): Array<{ bucket: string
 }
 
 function timestampComparisonForDomain(snapshot: any, sqlRows: any[], domain: string) {
-  if (!['products', 'categories', 'customers', 'members'].includes(domain)) return undefined;
+  if (!['products', 'customers', 'members'].includes(domain)) return undefined;
   const kvRows = snapshotRows(snapshot, domain).rows;
   const kvById = new Map(kvRows.map(row => [String(row?.id ?? '').trim(), row]));
   const sqlById = sqlRowsById(sqlRows);
