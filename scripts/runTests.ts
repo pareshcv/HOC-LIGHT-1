@@ -7,7 +7,7 @@ import os from 'os';
 import assert from 'assert/strict';
 import express from 'express';
 import { activeSessions, revokeStaffSessions, createCrmRouter, globalAccessLockDurationMs, hashPassword, isGlobalAccessLockActive, loadPersistedSessions, projectOrderListSummary } from '../server/crmServer';
-import { persistSession, revokeSession } from '../server/sessionStore';
+import { persistSession } from '../server/sessionStore';
 import { INVALID_LOGIN_MESSAGE } from '../src/utils/authMessages';
 import { getLoginEnterAction } from '../src/utils/loginKeyboardUtils';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
@@ -3129,21 +3129,23 @@ tests.push(
         orders: [order], enquiries: [], members: [], stockJvRecords: [], stockGeneral: [],
         materialRequests: [], auditLogs: [], notifications: [], orderRequests: [], approvalRequests: []
       };
+      const token = 'workflow-cutover-accounting-token';
       const app = express();
       app.use(express.json());
+      app.use((req: any, _res: any, next: () => void) => {
+        if (req.headers.authorization === 'Bearer ' + token) {
+          req.user = { token, userId: 'workflow-cutover-accounting', role: 'ACCOUNTING', name: 'Accounting Tester' };
+        }
+        next();
+      });
       app.use('/api', createCrmRouter(() => db, async () => true));
       const server = app.listen(0, '127.0.0.1');
       await new Promise<void>(resolve => server.once('listening', resolve));
       const address = server.address();
       assert(address && typeof address === 'object');
       const base = 'http://127.0.0.1:' + address.port + '/api';
-      const token = 'workflow-cutover-accounting-token';
       const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token };
       try {
-        await persistSession({
-          token, userId: 'workflow-cutover-accounting', role: 'ACCOUNTING',
-          name: 'Accounting Tester', createdAt: Date.now()
-        });
         const piResponse = await fetch(base + '/orders/' + order.id + '/pi', {
           method: 'POST', headers,
           body: JSON.stringify({ piFileUrl: attachmentUrl, accountingMessage: 'Verified PI attachment' })
@@ -3186,7 +3188,6 @@ tests.push(
         assert.equal(jvBody.order.finishedStockChangeRequest.status, 'POSTED');
         assert.equal(jvBody.jvRecord.jvNumber, 'JV-TEST-1');
       } finally {
-        await revokeSession(token);
         await new Promise<void>(resolve => server.close(() => resolve()));
       }
     }
