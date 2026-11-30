@@ -1351,6 +1351,13 @@ function getOrderTerminalStatus(order: any): 'COMPLETED' | 'CANCELLED' | 'REJECT
   return null;
 }
 
+/** Uses the same terminal-state precedence for every SQL order_status write and parity check. */
+export function normalizeOrderStatusForSql(order: any): string {
+  const terminalStatus = getOrderTerminalStatus(order);
+  if (terminalStatus) return terminalStatus;
+  return String(order?.orderStatus || order?.status || order?.factoryStage || 'PENDING').trim().toUpperCase();
+}
+
 function getOrderTerminalAt(order: any, terminalStatus: string | null): Date | null {
   if (!terminalStatus) return null;
   const candidates = [
@@ -1569,7 +1576,7 @@ async function syncRelationalTables(
         if (!order?.id) continue;
         const terminalStatus = getOrderTerminalStatus(order);
         const terminalAt = getOrderTerminalAt(order, terminalStatus);
-        const orderStatus = terminalStatus || String(order.orderStatus || order.status || order.factoryStage || 'PENDING').toUpperCase();
+        const orderStatus = normalizeOrderStatusForSql(order);
         const { items: _items, ...orderHeader } = order;
         orderRows.push([
           String(order.id), order.customerId || '', String(order.salesRepId || ''), normalizeOrderReferenceMobile(order.referenceId), order.shopName || '', order.mobile || '',
@@ -2054,7 +2061,7 @@ export async function startOrderListColumnBackfill(): Promise<void> {
             }
             const terminalStatus = getOrderTerminalStatus(order);
             const terminalAt = getOrderTerminalAt(order, terminalStatus);
-            const orderStatus = terminalStatus || String(order.orderStatus || order.status || order.factoryStage || 'PENDING').toUpperCase();
+            const orderStatus = normalizeOrderStatusForSql(order);
             await currentPool.execute(
               'UPDATE orders SET order_status = ?, terminal_at = ?, archived_at = ?, sales_rep_id = ?, reference_mobile = ? WHERE id = ? AND updated_at = ?',
               [orderStatus, terminalAt, order.archivedAt ? new Date(order.archivedAt) : null, String(order.salesRepId || ''), normalizeOrderReferenceMobile(order.referenceId), String(row.id), row.updated_at]
@@ -4121,8 +4128,8 @@ export async function syncSingleOrderToMySQL(o: any): Promise<boolean> {
   if (!currentPool || !o || !o.id) return false;
   try {
     await currentPool.execute(
-      `INSERT INTO orders (id, customer_id, sales_rep_id, reference_mobile, shop_name, mobile, status, total_amount, total_items, data_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO orders (id, customer_id, sales_rep_id, reference_mobile, shop_name, mobile, status, order_status, total_amount, total_items, data_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
          customer_id = VALUES(customer_id),
          sales_rep_id = VALUES(sales_rep_id),
@@ -4130,6 +4137,7 @@ export async function syncSingleOrderToMySQL(o: any): Promise<boolean> {
          shop_name = VALUES(shop_name),
          mobile = VALUES(mobile),
          status = VALUES(status),
+         order_status = VALUES(order_status),
          total_amount = VALUES(total_amount),
          total_items = VALUES(total_items),
          data_json = VALUES(data_json)`,
@@ -4141,6 +4149,7 @@ export async function syncSingleOrderToMySQL(o: any): Promise<boolean> {
         o.shopName || '',
         o.mobile || '',
         o.status || 'PENDING',
+        normalizeOrderStatusForSql(o),
         Number(o.totalAmount || 0),
         Number(o.totalItems || (o.items ? o.items.length : 0)),
         JSON.stringify(o)
@@ -5023,8 +5032,8 @@ export async function runOrdersReconciliationPreflight(snapshot: any, connection
       for (const field of fields) {
         if (!same(order[field], sqlData[field])) report.mismatches.fieldMismatches.push({ id, entity: 'order', field });
       }
-      const expectedStatus = String(order.orderStatus || order.status || order.factoryStage || 'PENDING').toUpperCase();
-      if (String(sql.order_status || '').toUpperCase() !== expectedStatus) report.mismatches.fieldMismatches.push({ id, entity: 'order', field: 'order_status' });
+      const expectedStatus = normalizeOrderStatusForSql(order);
+      if (String(sql.order_status || '').trim().toUpperCase() !== expectedStatus) report.mismatches.fieldMismatches.push({ id, entity: 'order', field: 'order_status' });
       if (Number(sql.total_amount || 0) !== Number(order.totalAmount || 0)) report.mismatches.fieldMismatches.push({ id, entity: 'order', field: 'total_amount' });
     }
     for (const [id, source] of snapshotItems) {

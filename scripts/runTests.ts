@@ -3578,6 +3578,106 @@ tests.push(
     }
   },
   {
+    name: 'Orders SQL backfill aligns terminal order_status with preflight and enables cutover',
+    run: async () => {
+      const id = 'OD1431271126_389';
+      const stamp = '2026-11-29T09:00:00.000Z';
+      const item = { id: 'item-389', name: 'KV item', quantity: 8, unitPrice: 53 };
+      const order = { id, updatedAt: stamp, createdAt: '2026-11-27T09:00:00.000Z', orderStatus: 'PENDING', status: 'PENDING', cancellationStatus: 'APPROVED', totalAmount: 424, totalItems: 1, items: [item] };
+      const scan: any = {
+        snapshot: { orders: [order], stockGeneral: [], stockJvRecords: [], deletedOrderIds: [], deletedOrderItemIds: [], auditLogs: [] },
+        sqlOrders: [{ id, updated_at: new Date(stamp), data_json: JSON.stringify({ updatedAt: stamp, totalAmount: 424 }) }],
+        sqlStockGeneral: [], sqlStockJvRecords: [], sqlTombstones: []
+      };
+      const before = { data: { id, updatedAt: stamp, createdAt: order.createdAt, orderStatus: 'PENDING', status: 'PENDING', cancellationStatus: 'APPROVED', totalAmount: 424, totalItems: 1 }, version: 1 };
+      const rows = { orders: new Map<string, any>([[id, { updated_at: new Date(stamp), order_status: 'PENDING', ...before }]]), items: new Map<string, any>([['item-389', { id: 'item-389', order_id: id, quantity: 1, unit_price: 100, data: { id: 'item-389', name: 'old', quantity: 1, unitPrice: 100 } }]]) };
+      const pool = {
+        execute: async (sql: string) => { throw new Error('Unexpected pool SQL: ' + sql); },
+        getConnection: async () => ({
+          beginTransaction: async () => {}, commit: async () => {}, rollback: async () => {}, release: () => {},
+          execute: async (sql: string, values: any[] = []) => {
+            if (sql.includes('SELECT updated_at, data_json, version FROM orders WHERE id = ?')) {
+              const row = rows.orders.get(String(values[0]));
+              return [[{ updated_at: row.updated_at, data_json: JSON.stringify(row.data), version: row.version }]];
+            }
+            if (sql.includes('SELECT id FROM order_items WHERE order_id = ?')) return [[...rows.items.values()].map(row => ({ id: row.id }))];
+            if (sql.includes('SELECT id, order_id FROM order_items WHERE id IN')) return [[...rows.items.values()].map(row => ({ id: row.id, order_id: row.order_id }))];
+            if (sql.startsWith('INSERT INTO orders')) {
+              const columns = sql.match(/INSERT INTO orders \(([^)]+)\)/)?.[1].split(',').map((column: string) => column.trim()) || [];
+              const data = JSON.parse(String(values[columns.indexOf('data_json')]));
+              rows.orders.set(String(values[columns.indexOf('id')]), {
+                updated_at: new Date(data.updatedAt),
+                order_status: String(values[columns.indexOf('order_status')]),
+                data,
+                version: data.version || 1
+              });
+              return [{}];
+            }
+            if (sql.startsWith('INSERT INTO order_items')) {
+              const [itemId, orderId, , , , quantity, unitPrice, , dataJson] = values;
+              rows.items.set(String(itemId), { id: String(itemId), order_id: String(orderId), quantity: Number(quantity), unit_price: Number(unitPrice), data: JSON.parse(String(dataJson)) });
+              return [{}];
+            }
+            throw new Error('Unexpected mock SQL: ' + sql);
+          }
+        })
+      };
+      let poolCalls = 0;
+      const adapter = { readScan: async () => scan, getPool: async () => { poolCalls++; return pool; } };
+      const defaultPlan = buildOrdersSqlBackfillPlan([order], scan.sqlOrders, new Set());
+      assert.deepEqual(defaultPlan.ordersToWrite, [], 'default behavior keeps equal timestamps conservative');
+      const dryArgs = parseOrdersSqlArguments(['--backfill', '--prefer-kv', '--dry-run']);
+      assert.equal(dryArgs.preferKv, true);
+      const dry = await executeOrdersSqlBackfill(dryArgs, adapter);
+      assert.equal(dry.orders.equalOrAmbiguous, 1);
+      assert.equal(dry.orders.kvPreferred, 1);
+      assert.equal(poolCalls, 0, 'prefer-kv dry-run must not acquire a writable pool');
+      const applyArgs = parseOrdersSqlArguments(['--backfill', '--prefer-kv', '--apply', '--confirm-backup']);
+      assert.equal(applyArgs.preferKv, true);
+      const applied = await executeOrdersSqlBackfill(applyArgs, adapter);
+      assert.equal(applied.apply.written, 1);
+      assert.equal(rows.orders.get(id).data.totalAmount, 424);
+      assert.equal(rows.orders.get(id).order_status, 'CANCELLED', 'SQL order_status should use the same normalized terminal state as preflight');
+      assert.equal(rows.items.get('item-389').quantity, 8);
+
+      const preflightConnection: any = {
+        execute: async (sql: string) => {
+          if (sql.includes("TABLE_NAME = 'order_write_idempotency'")) return [[{ TABLE_NAME: 'order_write_idempotency' }]];
+          if (sql.includes("TABLE_NAME = 'orders'") && sql.includes("COLUMN_NAME = 'version'")) return [[{ COLUMN_NAME: 'version' }]];
+          if (sql.includes("TABLE_NAME = 'order_item_tombstones'") && sql.includes("COLUMN_NAME = 'item_id'")) return [[{ COLUMN_NAME: 'item_id' }]];
+          if (sql.includes('FROM deleted_records') || sql.includes('FROM order_item_tombstones')) return [[]];
+          throw new Error('Unexpected preflight execute SQL: ' + sql);
+        },
+        query: async (sql: string) => {
+          if (sql.includes('FROM orders')) {
+            const row = rows.orders.get(id);
+            return [[{ id, order_status: row.order_status, total_amount: row.data.totalAmount, total_items: row.data.totalItems, data_json: JSON.stringify(row.data), created_at: new Date(row.data.createdAt), updated_at: row.updated_at }]];
+          }
+          if (sql.includes('FROM order_items')) {
+            const row = rows.items.get('item-389');
+            return [[{ id: row.id, order_id: row.order_id, quantity: row.quantity, unit_price: row.unit_price, data_json: JSON.stringify(row.data) }]];
+          }
+          throw new Error('Unexpected preflight query: ' + sql);
+        }
+      };
+      const preflight = await runOrdersReconciliationPreflight(scan.snapshot, preflightConnection);
+      assert.equal(preflight.status, 'IN_SYNC');
+      assert.deepEqual(preflight.mismatches.fieldMismatches, []);
+
+      const previousCutoverFlag = process.env.HOC_SQL_CUTOVER_ORDERS;
+      process.env.HOC_SQL_CUTOVER_ORDERS = 'true';
+      try {
+        const readiness = await refreshOrdersSqlCutoverReadiness(scan.snapshot, preflightConnection);
+        assert.equal(readiness.preflight.status, 'IN_SYNC');
+        assert.equal(readiness.runtimeReadiness.snapshotParityReady, true);
+        assert.equal(readiness.runtimeReadiness.enabled, true);
+      } finally {
+        if (previousCutoverFlag === undefined) delete process.env.HOC_SQL_CUTOVER_ORDERS;
+        else process.env.HOC_SQL_CUTOVER_ORDERS = previousCutoverFlag;
+      }
+    }
+  },
+  {
     name: 'Orders SQL reconciliation CLI requires explicit backup confirmation and preserves newer SQL rows',
     run: () => {
       assert.deepEqual(parseOrdersSqlArguments(['--reconcile']), { mode: 'reconcile', apply: false });
