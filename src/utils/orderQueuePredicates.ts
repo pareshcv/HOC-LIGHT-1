@@ -3,8 +3,8 @@ export function normalizeOrderStage(value: unknown): string {
 }
 
 export function isProductionLineOrder(order: any): boolean {
-  return String(order?.factoryDivision || '').trim().toUpperCase() === 'PRODUCTION_LINE' ||
-    String(order?.orderSource || '').trim().toUpperCase() === 'PRODUCTION';
+  return String(order?.factoryDivision || order?.division || '').trim().toUpperCase() === 'PRODUCTION_LINE' ||
+    ['PRODUCTION', 'PRODUCTION_LINE'].includes(String(order?.orderSource || '').trim().toUpperCase());
 }
 
 export function isDirectSkdOrder(order: any): boolean {

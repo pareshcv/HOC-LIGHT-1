@@ -1223,6 +1223,16 @@ function normalizeOrderReferenceMobile(value: unknown): string {
   return String(value || '').replace(/[^0-9]/g, '').slice(-10);
 }
 
+/** Candidate values used by detail links that carry either a primary ID or a legacy order number. */
+export function buildOrderReferenceCandidates(value: unknown): string[] {
+  const raw = String(value || '').trim();
+  if (!raw) return [];
+  const unprefixed = raw.replace(/^#\s*/, '').trim();
+  const digits = unprefixed.replace(/\D/g, '');
+  const normalizedDigits = digits.replace(/^0+(?=\d)/, '');
+  return Array.from(new Set([raw, unprefixed, digits, normalizedDigits].filter(Boolean)));
+}
+
 function getOrderTerminalStatus(order: any): 'COMPLETED' | 'CANCELLED' | 'REJECTED' | null {
   const status = String(order?.orderStatus || order?.status || '').trim().toUpperCase();
   const stage = String(order?.factoryStage || '').trim().toUpperCase();
@@ -2083,13 +2093,17 @@ export async function loadOrderByIdFromRelational(id: string): Promise<{ order: 
   const currentPool = await initMySQLPool();
   if (!currentPool) return { order: null, available: false };
   try {
-    const cleanId = String(id || '').trim();
-    if (!cleanId) return { order: null, available: true };
+    const references = buildOrderReferenceCandidates(id);
+    if (!references.length) return { order: null, available: true };
+    const marks = references.map(() => '?').join(', ');
+    const lookup = `id IN (${marks})
+      OR (JSON_VALID(data_json) AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.masterOrderId')) IN (${marks}))
+      OR (JSON_VALID(data_json) AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.orderNumber')) IN (${marks}))
+      OR (JSON_VALID(data_json) AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.orderNo')) IN (${marks}))`;
     const [rows]: any = await currentPool.execute(
-      `SELECT id, data_json FROM orders
-       WHERE id = ? OR (JSON_VALID(data_json) AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.masterOrderId')) = ?)
-       ORDER BY (id = ?) DESC, created_at DESC, id DESC LIMIT 1`,
-      [cleanId, cleanId, cleanId]
+      `SELECT id, data_json FROM orders WHERE ${lookup}
+       ORDER BY (id IN (${marks})) DESC, created_at DESC, id DESC LIMIT 1`,
+      [...references, ...references, ...references, ...references, ...references]
     );
     if (!Array.isArray(rows) || !rows.length) return { order: null, available: true };
     const order = JSON.parse(String(rows[0].data_json || 'null'));
@@ -2281,15 +2295,23 @@ export async function loadOrderListWindow(options: {
     const nextCursor = hasMore && last?.created_at
       ? encodeURIComponent(JSON.stringify({ at: new Date(last.created_at).toISOString(), id: last.id }))
       : null;
-    const completedPage = pageRows.map((row: any) => JSON.parse(row.data_json || '{}'));
+    const completedPage = pageRows.map((row: any) => {
+      const order = JSON.parse(row.data_json || '{}');
+      order.id = String(row.id);
+      return order;
+    });
     let pendingOrders: any[] = [];
     if (options.window === 'initial') {
       const [pendingRows]: any = await currentPool.execute(
-        `SELECT data_json FROM orders WHERE archived_at IS NULL
+        `SELECT id, data_json FROM orders WHERE archived_at IS NULL
          AND (${terminalStatusSql}) IS NULL
          ORDER BY created_at DESC, id DESC`
       );
-      pendingOrders = (Array.isArray(pendingRows) ? pendingRows : []).map((row: any) => JSON.parse(row.data_json || '{}'));
+      pendingOrders = (Array.isArray(pendingRows) ? pendingRows : []).map((row: any) => {
+        const order = JSON.parse(row.data_json || '{}');
+        order.id = String(row.id);
+        return order;
+      });
     }
     const visibleOrders = options.window === 'initial' ? [...pendingOrders, ...completedPage] : completedPage;
     await hydrateOrderItems(currentPool, visibleOrders);

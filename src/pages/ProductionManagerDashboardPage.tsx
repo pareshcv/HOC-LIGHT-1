@@ -461,19 +461,22 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
     // Nav Tab routing
     if (activeNavTab === 'new_orders') {
-      return !isProductionTerminal(order) && (order.factoryStage === 'order_confirmed' || !order.factoryStage || order.factoryStage === 'new_order') && !order.readyStockQty && !order.materialRequestedQty;
+      const stage = normalizeOrderStage(order.factoryStage);
+      return !isProductionTerminal(order) && (stage === 'order_confirmed' || !stage || stage === 'new_order') && !order.readyStockQty && !order.materialRequestedQty;
     }
     if (activeNavTab === 'ready_stock') {
-      return !isProductionTerminal(order) && (order.factoryStage === 'material_requested' || order.factoryStage === 'material_issued');
+      const stage = normalizeOrderStage(order.factoryStage);
+      return !isProductionTerminal(order) && (stage === 'material_requested' || stage === 'material_issued');
     }
     if (activeNavTab === 'qc_queue') {
-      return !isProductionTerminal(order) && order.factoryStage === 'qc_inspection';
+      return !isProductionTerminal(order) && normalizeOrderStage(order.factoryStage) === 'qc_inspection';
     }
     if (activeNavTab === 'packing_dispatch') {
-      return !isProductionTerminal(order) && (order.factoryStage === 'packing' || order.factoryStage === 'dispatch');
+      const stage = normalizeOrderStage(order.factoryStage);
+      return !isProductionTerminal(order) && (stage === 'packing' || stage === 'dispatch');
     }
     if (activeNavTab === 'completed') {
-      return isOrderCancelled(order) || order.factoryStage === 'completed' || order.orderStatus === 'completed';
+      return isOrderCancelled(order) || normalizeOrderStage(order.factoryStage) === 'completed' || normalizeOrderStage(order.orderStatus) === 'completed';
     }
     if (activeNavTab === 'all_orders') {
       return true;
@@ -483,10 +486,13 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     if (activeStage === 'all') return true;
     if (activeStage === 'completed') return isProductionTerminal(order);
     if (isProductionTerminal(order)) return false;
-    if (activeStage === 'stock_check') return (order.factoryStage === 'order_confirmed' || !order.factoryStage || order.factoryStage === 'new_order') && !order.readyStockQty && !order.materialRequestedQty;
-    if (activeStage === 'material_issued') return order.factoryStage === 'material_issued' || (!order.factoryStage && order.productionStatus === 'MATERIAL_ISSUED');
-    if (activeStage === 'in_production') return order.factoryStage === 'in_production' || (!order.factoryStage && order.productionStatus === 'STARTED');
-    return order.factoryStage === activeStage;
+    if (activeStage === 'stock_check') {
+      const stage = normalizeOrderStage(order.factoryStage);
+      return (stage === 'order_confirmed' || !stage || stage === 'new_order') && !order.readyStockQty && !order.materialRequestedQty;
+    }
+    if (activeStage === 'material_issued') return normalizeOrderStage(order.factoryStage) === 'material_issued' || (!normalizeOrderStage(order.factoryStage) && normalizeOrderStage(order.productionStatus) === 'material_issued');
+    if (activeStage === 'in_production') return normalizeOrderStage(order.factoryStage) === 'in_production' || (!normalizeOrderStage(order.factoryStage) && normalizeOrderStage(order.productionStatus) === 'started');
+    return normalizeOrderStage(order.factoryStage) === activeStage;
   });
 
   // Action 1: Open Stock Check Modal
