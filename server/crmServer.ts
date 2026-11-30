@@ -802,6 +802,24 @@ function assertAndBumpOrderVersion(order: any, expectedVersion: unknown): { matc
 }
 
 
+async function loadOrderForWorkflowMutation(
+  db: any,
+  id: string
+): Promise<{ order: any | null; unavailable: boolean }> {
+  if (!isOrdersSqlCutoverRequested()) {
+    return { order: (db.orders || []).find((entry: any) => entry.id === id || entry.masterOrderId === id) || null, unavailable: false };
+  }
+  if (!isOrdersSqlCutoverEnabled()) return { order: null, unavailable: true };
+  const result = await loadOrderByIdFromRelational(id);
+  if (!result.available) return { order: null, unavailable: true };
+  if (!result.order) return { order: null, unavailable: false };
+  if (!Array.isArray(db.orders)) db.orders = [];
+  const existingIndex = db.orders.findIndex((entry: any) => entry.id === result.order.id);
+  if (existingIndex >= 0) db.orders[existingIndex] = result.order;
+  else db.orders.push(result.order);
+  return { order: result.order, unavailable: false };
+}
+
 function checkAndBumpOrderVersionRequest(req: Request, res: Response, db: any, order: any): boolean {
   const result = assertAndBumpOrderVersion(order, req.body?.version ?? req.body?.expectedVersion);
   if (result.invalid) {
@@ -7951,7 +7969,7 @@ identifier, password } = req.body;
   // ==========================================
   // ENTERPRISE WORKFLOW: ACCOUNTING PI CREATION & REVISIONS
   // ==========================================
-  router.post('/orders/:id/pi', (req: Request, res: Response) => {
+  router.post('/orders/:id/pi', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { piFileUrl, accountingMessage, changeReason, createdBy, paymentBreakdown } = req.body;
@@ -7967,7 +7985,9 @@ identifier, password } = req.body;
       return res.status(400).json({ error: 'PI File is required.' });
     }
 
-    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    const orderResult = await loadOrderForWorkflowMutation(db, id);
+    if (orderResult.unavailable) return res.status(503).json({ error: 'Order SQL read failed; refusing to mutate a stale snapshot order.' });
+    const order = orderResult.order;
     if (!order) {
       return res.status(404).json({ error: 'Master Order not found.' });
     }
@@ -9958,12 +9978,14 @@ identifier, password } = req.body;
   });
 
   // Accounting Stock Journal (JV) Posting & History Generation
-  router.post('/accounting/stock-jv/:id/post', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.post('/accounting/stock-jv/:id/post', requireRoles('ACCOUNTING'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { updatedBy, jvNumber, notes, items, totalQuantity } = req.body;
 
-    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    const orderResult = await loadOrderForWorkflowMutation(db, id);
+    if (orderResult.unavailable) return res.status(503).json({ error: 'Order SQL read failed; refusing to mutate a stale snapshot order.' });
+    const order = orderResult.order;
     if (!order) {
       return res.status(404).json({ error: 'Order not found.' });
     }
@@ -10074,11 +10096,13 @@ identifier, password } = req.body;
   });
 
   // Post the opt-in finished stock conversion as a separate Accounting JV.
-  router.post('/accounting/stock-jv/:id/finished-stock-change/post', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.post('/accounting/stock-jv/:id/finished-stock-change/post', requireRoles('ACCOUNTING'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { jvNumber, updatedBy } = req.body || {};
-    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    const orderResult = await loadOrderForWorkflowMutation(db, id);
+    if (orderResult.unavailable) return res.status(503).json({ error: 'Order SQL read failed; refusing to mutate a stale snapshot order.' });
+    const order = orderResult.order;
     if (!order) return res.status(404).json({ error: 'Order not found.' });
     if (isTerminalCancelledOrder(order)) return res.status(409).json({ error: 'Cancelled orders cannot post stock journals.' });
     const request = order.finishedStockChangeRequest;
@@ -10139,7 +10163,7 @@ identifier, password } = req.body;
   });
 
   // Close an erroneous pending Stock Journal when the full order was already fulfilled from ready stock.
-  router.post('/accounting/stock-jv/:id/not-required', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.post('/accounting/stock-jv/:id/not-required', requireRoles('ACCOUNTING'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { reason, updatedBy } = req.body || {};
@@ -10148,7 +10172,9 @@ identifier, password } = req.body;
       return res.status(400).json({ error: 'Enter a reason between 5 and 500 characters.' });
     }
 
-    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    const orderResult = await loadOrderForWorkflowMutation(db, id);
+    if (orderResult.unavailable) return res.status(503).json({ error: 'Order SQL read failed; refusing to mutate a stale snapshot order.' });
+    const order = orderResult.order;
     if (!order) return res.status(404).json({ error: 'Order not found.' });
 
     const orderKey = order.masterOrderId || order.id;
@@ -11566,12 +11592,14 @@ identifier, password } = req.body;
   // ==========================================
   // BILLING WORKFLOW & SPLIT DELIVERY
   // ==========================================
-  router.post('/orders/:id/billing', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.post('/orders/:id/billing', requireRoles('ACCOUNTING'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { invoiceNumber, invoiceAmount, invoicePdfUrl, isSplitDelivery, deliveryPart, updatedBy, forceToSave } = req.body;
 
-    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    const orderResult = await loadOrderForWorkflowMutation(db, id);
+    if (orderResult.unavailable) return res.status(503).json({ error: 'Order SQL read failed; refusing to mutate a stale snapshot order.' });
+    const order = orderResult.order;
     if (!order) {
       return res.status(404).json({ error: 'Master Order not found.' });
     }
