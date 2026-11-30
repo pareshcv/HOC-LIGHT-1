@@ -3864,6 +3864,71 @@ tests.push(
     }
   },
   {
+    name: 'ready Orders SQL adapter drives summary and paginated CRM order routes with stable global counts',
+    run: async () => {
+      const previousFlag = process.env.HOC_SQL_CUTOVER_ORDERS;
+      process.env.HOC_SQL_CUTOVER_ORDERS = 'true';
+      const fixture: any[] = [
+        { id: 'route-completed', masterOrderId: 'route-completed', orderStatus: 'completed', factoryStage: 'completed', billingStatus: 'BILLING_COMPLETED', invoiceNumber: 'test-only', createdAt: '2026-11-25T00:00:00Z', items: [] },
+        { id: 'route-cancelled', masterOrderId: 'route-cancelled', orderStatus: 'cancelled', factoryStage: 'cancelled', createdAt: '2026-11-24T00:00:00Z', items: [] },
+        { id: 'route-rejected', masterOrderId: 'route-rejected', orderStatus: 'rejected', factoryStage: 'rejected', createdAt: '2026-11-23T00:00:00Z', items: [] },
+        { id: 'route-running', masterOrderId: 'route-running', orderStatus: 'pending', factoryStage: 'in_production', piRequired: true, piStatus: 'pi_pending', createdAt: '2026-11-22T00:00:00Z', items: [] },
+        { id: 'route-archived', masterOrderId: 'route-archived', orderStatus: 'completed', factoryStage: 'completed', archivedAt: '2026-11-26T00:00:00Z', createdAt: '2026-11-21T00:00:00Z', items: [] }
+      ];
+      const db: any = {
+        products: [], categories: [], settings: {}, customers: [], salesReps: [], enquiries: [],
+        members: [{ id: 'route-admin', memberId: 'route-admin', role: 'MAIN_ADMIN', status: 'active' }],
+        orders: fixture, notifications: [], auditLogs: [], orderRequests: [], approvalRequests: [],
+        materialRequests: [], stockGeneral: [], stockJvRecords: []
+      };
+      let sqlReadCalls = 0;
+      const app = express();
+      app.use(express.json());
+      app.use('/api', createCrmRouter(() => db, async () => true, undefined, undefined, {
+        loadAllOrders: async () => { sqlReadCalls++; return fixture; }
+      }));
+      const server = app.listen(0, '127.0.0.1');
+      await new Promise<void>(resolve => server.once('listening', resolve));
+      const address = server.address();
+      assert(address && typeof address === 'object');
+      const token = 'ready-order-route-token';
+      activeSessions.set(token, { token, userId: 'route-admin', role: 'MAIN_ADMIN', name: 'Route Admin', createdAt: Date.now() });
+      const endpoint = `http://127.0.0.1:${address.port}/api/orders`;
+      const headers = { Authorization: `Bearer ${token}` };
+      try {
+        const summaryResponse = await fetch(`${endpoint}?window=summary&month=2026-11`, { headers });
+        assert.equal(summaryResponse.status, 200);
+        const summary = await summaryResponse.json() as any;
+        assert.equal(summary.orderCount, 4, 'active all-time count excludes archives');
+        assert.equal(summary.accountingOrderCounts.orderPiPending, 1);
+        assert.equal(summary.accountingOrderCounts.billingHistory, 1, 'only the report/history count uses the selected month');
+
+        const firstResponse = await fetch(`${endpoint}?window=initial&limit=2`, { headers });
+        assert.equal(firstResponse.status, 200);
+        const first = await firstResponse.json() as any;
+        assert.deepEqual(first.factoryOrderCounts, { total: 4, running: 1, completed: 1, cancelled: 1, rejected: 1 });
+        assert.equal(first.hasMore, true);
+        const nextResponse = await fetch(`${endpoint}?window=older&limit=2&cursor=${encodeURIComponent(first.nextCursor)}`, { headers });
+        assert.equal(nextResponse.status, 200);
+        const next = await nextResponse.json() as any;
+        const allIds = [...first.orders, ...next.orders].map((order: any) => order.id);
+        assert.equal(new Set(allIds).size, allIds.length, 'cursor pagination must not repeat an order ID');
+        assert.equal(allIds.length, 4);
+
+        const searchedResponse = await fetch(`${endpoint}?window=initial&limit=2&q=route-rejected`, { headers });
+        const searched = await searchedResponse.json() as any;
+        assert.equal(searched.totalMatches, 1, 'search total reflects the filtered result');
+        assert.equal(searched.factoryOrderCounts.total, 4, 'search must not shrink global stage badges');
+        assert.equal(sqlReadCalls, 4, 'summary and each list request use the injected SQL read adapter');
+      } finally {
+        if (previousFlag === undefined) delete process.env.HOC_SQL_CUTOVER_ORDERS;
+        else process.env.HOC_SQL_CUTOVER_ORDERS = previousFlag;
+        activeSessions.delete(token);
+        await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+      }
+    }
+  },
+  {
     name: 'order-list checkpoint validates protected column invariant instead of trusting complete status',
     run: async () => {
       const row: any = {

@@ -1561,7 +1561,8 @@ export function createCrmRouter(
     domains: string[],
     changes?: { order: any; enquiry: any; auditLogs: any[]; notifications: any[] }
   ) => void,
-  getDatabaseReadOnly?: () => ExtendedDatabase
+  getDatabaseReadOnly?: () => ExtendedDatabase,
+  ordersReadAdapter?: { loadAllOrders: () => Promise<any[] | null> }
 ): Router {
   const sourceGetDatabase = getDatabase;
   const sourceSaveDatabase = saveDatabase;
@@ -7064,7 +7065,7 @@ identifier, password } = req.body;
       });
     } else {
       // Staff operations dashboards read the order domain directly after cutover.
-      scopedOrders = await loadOrdersFromRelational();
+      scopedOrders = await (ordersReadAdapter?.loadAllOrders || loadOrdersFromRelational)();
     }
     if (isOrdersSqlCutoverRequested() && scopedOrders === null) {
       return res.status(503).json({ error: 'Orders SQL read failed; refusing to serve a stale snapshot fallback.' });
