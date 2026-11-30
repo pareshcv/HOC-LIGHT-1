@@ -3258,6 +3258,7 @@ tests.push(
         'stockJournalStatus', 'materialStatus', 'materialIssuedQty', 'invoiceNumber',
         'finishedStockChangeRequest', 'jvRecords', 'items'
       ]) assert.equal(key in summary, true, 'queue/detail field must remain in the slim order list: ' + key);
+      assert.equal(isProductionLineOrder({ division: 'PRODUCTION_LINE' }), true);
       assert.equal(summary.id, 'sql-row-id');
       assert.equal(summary.piRevisionCount, 1);
       assert.equal('piRevisions' in summary, false);
