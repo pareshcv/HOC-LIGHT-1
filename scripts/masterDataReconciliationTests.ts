@@ -3,23 +3,35 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   ARRAY_DOMAINS,
+  CATALOG_READ_QUERIES,
   READ_QUERIES,
   compareDomain,
   compareSettings,
+  createCatalogReport,
   parseArguments,
   relationshipReport
 } from './reconcileMasterDataSql';
 
 assert.equal(parseArguments(['--dry-run']), 'dry-run');
 assert.equal(parseArguments(['--reconcile']), 'reconcile');
+assert.equal(parseArguments(['--catalog-reconcile']), 'catalog-reconcile');
 assert.throws(() => parseArguments([]), /Usage:/);
 assert.throws(() => parseArguments(['--apply']), /Usage:/);
+assert.throws(() => parseArguments(['--catalog-reconcile', '--reconcile']), /Usage:/);
 assert.throws(() => parseArguments(['--dry-run', '--reconcile']), /Usage:/);
 
 for (const [name, query] of Object.entries(READ_QUERIES)) {
   assert.match(query.trim(), /^SELECT\b/i, `${name} must be an explicit read query`);
   assert.doesNotMatch(query, /;\s*\S/, `${name} must contain one statement`);
 }
+assert.match(READ_QUERIES.productTombstones, /^SELECT\b/i);
+assert.deepEqual(Object.keys(CATALOG_READ_QUERIES), ['snapshot', 'products', 'categories', 'productTombstones']);
+for (const query of Object.values(CATALOG_READ_QUERIES)) {
+  assert.match(query.trim(), /^SELECT\b/i);
+  assert.doesNotMatch(query, /\b(?:customers|members|sales_reps)\b/i);
+}
+assert.match(READ_QUERIES.productTombstones, /entity_type = 'product'/);
+assert.doesNotMatch(READ_QUERIES.productTombstones, /INSERT|UPDATE|DELETE|CREATE|ALTER/i);
 assert.deepEqual(ARRAY_DOMAINS.map(item => item.key), [
   'products', 'categories', 'customers', 'members', 'salesReps', 'compatibilityRules'
 ]);
@@ -52,6 +64,39 @@ const relationships = relationshipReport({
   members: []
 });
 assert.equal(relationships.matches, true);
+const sqlRelationships = relationshipReport(
+  { products: [{ id: 'p1', categoryId: 'missing' }], categories: [{ id: 'c1' }] },
+  {
+    products: [
+      { id: 'p1', category_id: 'missing', data_json: JSON.stringify({ id: 'p1', categoryId: 'c1' }) },
+      { id: 'p2', category_id: 'c1', data_json: JSON.stringify({ id: 'p2', categoryId: 'missing' }) }
+    ],
+    categories: [{ id: 'c1' }]
+  },
+  [{ id: 'p1', entity_type: 'product' }]
+);
+assert.equal(sqlRelationships.productCategoryOrphans, 1);
+assert.equal(sqlRelationships.sqlProductCategoryColumnOrphans, 1);
+assert.equal(sqlRelationships.sqlProductCategoryPayloadOrphans, 1);
+assert.equal(sqlRelationships.kvProductTombstoneCollisions, 1);
+assert.equal(sqlRelationships.sqlProductTombstoneCollisions, 1);
+assert.equal(sqlRelationships.matches, false);
+const catalogReport = createCatalogReport({
+  snapshot: {
+    products: productSnapshot.products,
+    categories: [{ id: 'c1', name: 'C1', slug: 'c1', description: '' }],
+    deletedRecordIds: []
+  },
+  sql: {
+    products: [productSqlRow],
+    categories: [{ id: 'c1', name: 'C1', slug: 'c1', description: '', updated_at: new Date('2026-11-01T10:00:00Z'), data_json: JSON.stringify({ id: 'c1', name: 'C1', slug: 'c1', description: '' }) }]
+  },
+  tombstones: []
+});
+assert.equal(catalogReport.mode, 'catalog-reconcile');
+assert.equal(catalogReport.readOnly, true);
+assert.equal(catalogReport.matches, true);
+assert.deepEqual(catalogReport.domains.map((domain: any) => domain.domain), ['products', 'categories']);
 
 const source = readFileSync(fileURLToPath(new URL('./reconcileMasterDataSql.ts', import.meta.url)), 'utf8');
 assert.doesNotMatch(source, /\b(?:initMySQLPool|loadFullRelationalDatabase|loadFromMySQL|saveToMySQL|saveDatabase|runSnapshotDomainBackfill)\b/);

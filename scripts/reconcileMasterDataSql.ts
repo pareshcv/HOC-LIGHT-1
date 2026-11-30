@@ -1,12 +1,13 @@
 import { withReadOnlyMySQLConnection } from '../server/mysqlAdapter';
 
-export type ReconciliationMode = 'dry-run' | 'reconcile';
+export type ReconciliationMode = 'dry-run' | 'reconcile' | 'catalog-reconcile';
 
 export function parseArguments(argv: string[]): ReconciliationMode {
-  if (argv.length !== 1 || (argv[0] !== '--dry-run' && argv[0] !== '--reconcile')) {
-    throw new TypeError('Usage: npm run reconcile:master-data -- --dry-run | --reconcile');
+  if (argv.length !== 1 || !['--dry-run', '--reconcile', '--catalog-reconcile'].includes(argv[0])) {
+    throw new TypeError('Usage: npm run reconcile:master-data -- --dry-run | --reconcile | --catalog-reconcile');
   }
-  return argv[0] === '--dry-run' ? 'dry-run' : 'reconcile';
+  if (argv[0] === '--dry-run') return 'dry-run';
+  return argv[0] === '--catalog-reconcile' ? 'catalog-reconcile' : 'reconcile';
 }
 
 const READ_QUERIES = Object.freeze({
@@ -18,7 +19,15 @@ const READ_QUERIES = Object.freeze({
   salesReps: 'SELECT id, created_at, data_json FROM sales_reps ORDER BY id',
   compatibilityRules: 'SELECT id, created_at, data_json FROM compatibility_rules ORDER BY id',
   settings: 'SELECT setting_key, setting_value FROM settings ORDER BY setting_key',
-  tombstones: "SELECT id, entity_type, deleted_at FROM deleted_records WHERE entity_type IN ('product', 'customer', 'member', 'sales_rep') ORDER BY entity_type, id"
+  tombstones: "SELECT id, entity_type, deleted_at FROM deleted_records WHERE entity_type IN ('product', 'customer', 'member', 'sales_rep') ORDER BY entity_type, id",
+  productTombstones: "SELECT id, entity_type, deleted_at FROM deleted_records WHERE entity_type = 'product' ORDER BY id"
+});
+
+export const CATALOG_READ_QUERIES = Object.freeze({
+  snapshot: READ_QUERIES.snapshot,
+  products: READ_QUERIES.products,
+  categories: READ_QUERIES.categories,
+  productTombstones: READ_QUERIES.productTombstones
 });
 
 const ARRAY_DOMAINS = [
@@ -344,6 +353,28 @@ function compareTombstones(snapshot: any, sqlRows: any[]) {
   return reports;
 }
 
+async function readOnlyCatalogScan() {
+  return withReadOnlyMySQLConnection(async connection => {
+    const [snapshotRowsResult]: any = await connection.execute(CATALOG_READ_QUERIES.snapshot);
+    const snapshotRow = Array.isArray(snapshotRowsResult) ? snapshotRowsResult[0] : null;
+    const snapshot = parseJson(snapshotRow?.v);
+    if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) {
+      throw new Error('The canonical hoc_app_db snapshot is missing or invalid.');
+    }
+    const [productRows]: any = await connection.execute(CATALOG_READ_QUERIES.products);
+    const [categoryRows]: any = await connection.execute(CATALOG_READ_QUERIES.categories);
+    const [tombstoneRows]: any = await connection.execute(CATALOG_READ_QUERIES.productTombstones);
+    return {
+      snapshot,
+      sql: {
+        products: Array.isArray(productRows) ? productRows : [],
+        categories: Array.isArray(categoryRows) ? categoryRows : []
+      },
+      tombstones: Array.isArray(tombstoneRows) ? tombstoneRows : []
+    };
+  });
+}
+
 async function readOnlyScan() {
   return withReadOnlyMySQLConnection(async connection => {
     const [snapshotRowsResult]: any = await connection.execute(READ_QUERIES.snapshot);
@@ -388,7 +419,11 @@ export function createReport(data: Awaited<ReturnType<typeof readOnlyScan>>, mod
     : { mode, readOnly: true, comparable, matches, domains: domainReports, tombstones: tombstoneReports, relationships, diagnostics: { sqlOnlyMemberCount: sqlOnlyMemberCount(data.snapshot, data.sql.members || []) } };
 }
 
-function relationshipReport(snapshot: any) {
+function relationshipReport(
+  snapshot: any,
+  sql?: Record<string, any[]>,
+  tombstoneRows: any[] = []
+) {
   const products = Array.isArray(snapshot?.products) ? snapshot.products : [];
   const categories = new Set((Array.isArray(snapshot?.categories) ? snapshot.categories : []).map((row: any) => String(row?.id || '')));
   const customers = Array.isArray(snapshot?.customers) ? snapshot.customers : [];
@@ -401,8 +436,70 @@ function relationshipReport(snapshot: any) {
   for (const member of members) for (const value of [member?.id, member?.memberId, member?.mobile]) if (value) repIds.add(String(value));
   const productCategoryOrphans = products.filter((row: any) => row?.categoryId && !categories.has(String(row.categoryId))).length;
   const customerRepOrphans = customers.filter((row: any) => row?.assignedSalesRepId && !repIds.has(String(row.assignedSalesRepId))).length;
-  return { productCategoryOrphans, customerRepOrphans, matches: productCategoryOrphans === 0 && customerRepOrphans === 0 };
+
+  const sqlCategories = new Set((sql?.categories || []).map((row: any) => String(row?.id || '').trim()).filter(Boolean));
+  const sqlProductCategoryColumnOrphans = (sql?.products || []).filter((row: any) =>
+    row?.category_id && !sqlCategories.has(String(row.category_id).trim())
+  ).length;
+  const sqlProductCategoryPayloadOrphans = (sql?.products || []).filter((row: any) => {
+    const record = recordFromSql('products', row);
+    return record?.categoryId && !sqlCategories.has(String(record.categoryId).trim());
+  }).length;
+  const sqlProductIds = new Set((sql?.products || []).map((row: any) => String(row?.id || '').trim()).filter(Boolean));
+  const kvProductIds = new Set(products.map((row: any) => String(row?.id || '').trim()).filter(Boolean));
+  const productTombstoneIds = new Set(tombstoneRows
+    .filter((row: any) => String(row?.entity_type) === 'product')
+    .map((row: any) => String(row?.id || '').trim())
+    .filter(Boolean));
+  const kvProductTombstoneCollisions = [...kvProductIds].filter(id => productTombstoneIds.has(id)).length;
+  const sqlProductTombstoneCollisions = [...sqlProductIds].filter(id => productTombstoneIds.has(id)).length;
+
+  const catalogChecksMatch = productCategoryOrphans === 0
+    && sqlProductCategoryColumnOrphans === 0
+    && sqlProductCategoryPayloadOrphans === 0
+    && kvProductTombstoneCollisions === 0
+    && sqlProductTombstoneCollisions === 0;
+  return {
+    productCategoryOrphans,
+    customerRepOrphans,
+    ...(sql ? {
+      sqlProductCategoryColumnOrphans,
+      sqlProductCategoryPayloadOrphans,
+      kvProductTombstoneCollisions,
+      sqlProductTombstoneCollisions
+    } : {}),
+    matches: catalogChecksMatch && customerRepOrphans === 0
+  };
 }
+
+function createCatalogReport(data: Awaited<ReturnType<typeof readOnlyCatalogScan>>) {
+  const snapshot = {
+    products: data.snapshot.products,
+    categories: data.snapshot.categories,
+    deletedRecordIds: data.snapshot.deletedRecordIds
+  };
+  const domainReports = [
+    compareDomain(snapshot, data.sql.products, ARRAY_DOMAINS[0]),
+    compareDomain(snapshot, data.sql.categories, ARRAY_DOMAINS[1])
+  ];
+  const tombstoneReports = compareTombstones(snapshot, data.tombstones).filter(item => item.entityType === 'product');
+  const relationships = relationshipReport(snapshot, data.sql, data.tombstones);
+  const comparable = [...domainReports, ...tombstoneReports].every(item => item.comparable);
+  const matches = comparable
+    && domainReports.every(item => item.matches)
+    && tombstoneReports.every(item => item.matches)
+    && relationships.matches;
+  return {
+    mode: 'catalog-reconcile',
+    readOnly: true,
+    comparable,
+    matches,
+    domains: domainReports,
+    tombstones: tombstoneReports,
+    relationships
+  };
+}
+
 
 async function main(): Promise<void> {
   let mode: ReconciliationMode;
@@ -415,10 +512,13 @@ async function main(): Promise<void> {
   }
 
   try {
-    const data = await readOnlyScan();
-    const report = createReport(data, mode);
+    const data = mode === 'catalog-reconcile' ? await readOnlyCatalogScan() : await readOnlyScan();
+    const report = mode === 'catalog-reconcile'
+      ? createCatalogReport(data as Awaited<ReturnType<typeof readOnlyCatalogScan>>)
+      : createReport(data as Awaited<ReturnType<typeof readOnlyScan>>, mode);
     console.log(JSON.stringify(report, null, 2));
     if (mode === 'reconcile' && !report.matches) process.exitCode = 2;
+    if (mode === 'catalog-reconcile' && report.comparable && !report.matches) process.exitCode = 2;
     if (mode === 'dry-run' && report.comparable && !report.matches) process.exitCode = 2;
   } catch (error: any) {
     const code = String(error?.code || 'READ_ONLY_SCAN_FAILED').replace(/[^A-Z0-9_]/gi, '').slice(0, 64);
@@ -431,4 +531,4 @@ if (process.argv[1] && process.argv[1].replace(/\\/g, '/').endsWith('/scripts/re
   void main();
 }
 
-export { ARRAY_DOMAINS, READ_QUERIES, compareDomain, compareSettings, compareTombstones, relationshipReport };
+export { ARRAY_DOMAINS, READ_QUERIES, compareDomain, compareSettings, compareTombstones, relationshipReport, createCatalogReport, CATALOG_READ_QUERIES };
