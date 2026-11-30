@@ -143,6 +143,11 @@ function countMissingSideEffectIds(kvRows: unknown, sqlRows: any[]): number | nu
   return kvRows.filter((row: any) => row?.id && !sqlIds.has(String(row.id).trim())).length;
 }
 
+function sideEffectTimestamp(record: any): number | null {
+  return millis(record?.updatedAt || record?.updated_at || record?.timestamp || record?.createdAt ||
+    record?.created_at || record?.date || record?.postedAt || record?.issuedAt);
+}
+
 function normalizedMobile(value: unknown): string {
   return String(value || '').replace(/[^0-9]/g, '').slice(-10);
 }
@@ -270,9 +275,9 @@ async function writeBackfill(scan: OrdersScan, planOrders: any[], tombstoneIds: 
         const [rows]: any = await connection.execute(`SELECT created_at, data_json FROM ${table} WHERE id = ? FOR UPDATE`, [rowId]);
         const current = Array.isArray(rows) ? rows[0] : null;
         const currentRecord = parseJson(current?.data_json);
-        const currentTime = millis(current?.created_at) ?? orderTimestamp(currentRecord);
-        const incomingTime = orderTimestamp(record);
-        if (current && currentTime !== null && incomingTime !== null && currentTime >= incomingTime) {
+        const currentTime = millis(current?.created_at) ?? sideEffectTimestamp(currentRecord);
+        const incomingTime = sideEffectTimestamp(record);
+        if (current && (incomingTime === null || (currentTime !== null && currentTime >= incomingTime))) {
           await connection.commit();
           continue;
         }
