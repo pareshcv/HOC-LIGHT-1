@@ -29,6 +29,7 @@ import { getNotificationCategory } from '../src/utils/notificationNavigation';
 import { getAvailableMountingPcbFinishVariants, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../src/utils/mountingPcbUtils';
 import { DEFAULT_THEME_CONFIG, contrastRatio, hasThemeAaContrast, isValidThemeConfig, normalizeThemeConfig, THEME_PRESETS } from '../src/theme/themeConfig';
 import { cssThemeValues } from '../src/theme/ThemeProvider';
+import { ARRAY_DOMAINS, READ_QUERIES, compareDomain, createReport } from './reconcileMasterDataSql';
 
 type Test = { name: string; run: () => void | Promise<void> };
 const tests: Test[] = [
@@ -2747,6 +2748,142 @@ tests.push({
     assert.equal(response.body.customer.id, 'cust-replay');
     assert.equal(response.body.customer.createdAt, converted.convertedAt);
     assert.equal(writes, 0);
+  }
+});
+
+tests.push({
+  name: 'Master-data reconciliation includes timestamp projections and redacts diagnostics',
+  run: () => {
+    for (const domain of ['products', 'categories', 'customers', 'members']) {
+      assert.match(READ_QUERIES[domain as keyof typeof READ_QUERIES], /\bupdated_at\b/i);
+    }
+    assert.match(READ_QUERIES.salesReps, /\bcreated_at\b/i);
+    assert.match(READ_QUERIES.compatibilityRules, /\bcreated_at\b/i);
+
+    const product = {
+      id: 'product-fixture',
+      modelNumber: 'MODEL-1',
+      name: 'Fixture Product',
+      categoryId: 'category-1',
+      categoryName: 'Fixture Category',
+      wattage: '12W',
+      price: 10,
+      status: 'active',
+      mainImage: '/product-a.jpg',
+      updatedAt: '2026-11-01T10:00:00.000Z'
+    };
+    const productSql = {
+      id: 'product-fixture',
+      model_number: 'MODEL-1',
+      name: 'Fixture Product',
+      category_id: 'category-1',
+      category_name: 'Fixture Category',
+      wattage: '12W',
+      price: 10,
+      status: 'active',
+      main_image: '/product-b.jpg',
+      updated_at: new Date('2026-11-01T10:00:00.000Z'),
+      data_json: JSON.stringify({ ...product, mainImage: '/product-b.jpg' })
+    };
+    const productComparison = compareDomain({ products: [product] }, [productSql], ARRAY_DOMAINS[0]);
+    assert.equal(productComparison.payloadMismatchCount, 1);
+    assert.deepEqual(productComparison.payloadFieldDiffs, [{ field: 'mainImage', count: 1 }]);
+    assert.equal(productComparison.sqlColumnMismatchCount, 0, 'selected matching timestamp must not create a false mismatch');
+
+    const sqlOnlyMemberId = 'sql-only-member-fixture';
+    const member = {
+      id: 'member-kv-fixture',
+      memberId: 'fixture-login',
+      name: 'Fixture Staff',
+      role: 'ACCOUNTING',
+      mobile: '555-0100',
+      email: 'private@example.invalid',
+      passwordHash: 'hash-must-never-appear',
+      status: 'active',
+      createdAt: '2026-11-01T10:00:00.000Z',
+      updatedAt: '2026-11-02T10:00:00.000Z'
+    };
+    const report: any = createReport({
+      snapshot: {
+        products: [product],
+        categories: [],
+        customers: [],
+        members: [member],
+        salesReps: [],
+        compatibilityRules: [],
+        settings: {},
+        deletedRecordIds: [sqlOnlyMemberId],
+        deletedCustomerIds: [],
+        deletedMemberIds: [],
+        deletedSalesRepIds: []
+      },
+      sql: {
+        products: [productSql],
+        categories: [],
+        customers: [],
+        members: [
+          {
+            id: member.id,
+            member_id: member.memberId,
+            name: member.name,
+            role: member.role,
+            mobile: member.mobile,
+            email: 'changed@example.invalid',
+            status: member.status,
+            created_at: new Date(member.createdAt),
+            updated_at: new Date(member.updatedAt),
+            data_json: JSON.stringify({ ...member, email: 'changed@example.invalid', passwordHash: 'other-hash' })
+          },
+          {
+            id: sqlOnlyMemberId,
+            member_id: 'private-login-value',
+            name: 'Private Staff Name',
+            role: 'ACCOUNTING',
+            mobile: '555-0199',
+            email: 'sql-only@example.invalid',
+            status: 'active',
+            created_at: new Date('2026-11-03T10:00:00.000Z'),
+            updated_at: new Date('2026-11-04T10:00:00.000Z'),
+            data_json: JSON.stringify({
+              id: sqlOnlyMemberId,
+              memberId: 'private-login-value',
+              name: 'Private Staff Name',
+              mobile: '555-0199',
+              email: 'sql-only@example.invalid',
+              passwordHash: 'sql-only-secret-hash',
+              status: 'active'
+            })
+          }
+        ],
+        salesReps: [],
+        compatibilityRules: []
+      },
+      settings: [],
+      tombstones: [{ id: sqlOnlyMemberId, entity_type: 'member' }]
+    }, 'reconcile');
+
+    const memberReport = report.domains.find((item: any) => item.domain === 'members');
+    assert.deepEqual(memberReport.payloadFieldDiffs, [{ field: '[sensitive-field]', count: 2 }]);
+    assert.equal(memberReport.missingInKvCount, 1);
+    assert.equal(report.diagnostics.sqlOnlyMembers.length, 1);
+    const sqlOnly = report.diagnostics.sqlOnlyMembers[0];
+    assert.match(sqlOnly.idHash, /^[a-f0-9]{12}$/);
+    assert.equal(sqlOnly.role, 'ACCOUNTING');
+    assert.equal(sqlOnly.status, 'ACTIVE');
+    assert.equal(sqlOnly.created_at, '2026-11-03T10:00:00.000Z');
+    assert.equal(sqlOnly.updated_at, '2026-11-04T10:00:00.000Z');
+    assert.deepEqual(sqlOnly.tombstones, {
+      deleted_records: true,
+      deletedRecordIds: true,
+      deletedMemberIds: false
+    });
+
+    const serializedReport = JSON.stringify(report);
+    for (const sensitive of [
+      sqlOnlyMemberId, 'private-login-value', 'Private Staff Name',
+      '555-0199', 'sql-only@example.invalid', 'sql-only-secret-hash',
+      'private@example.invalid', 'changed@example.invalid', 'other-hash'
+    ]) assert.equal(serializedReport.includes(sensitive), false, 'report must not reveal PII or secrets');
   }
 });
 
