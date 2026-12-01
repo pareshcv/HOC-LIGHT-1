@@ -82,7 +82,7 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
                 tryNormalizeSupplyType(item?.itemType) ||
                 tryNormalizeSupplyType(item?.modelNumber) ||
                 'Finish';
-              const itemLine = formatOrderItemLine(item) || item?.productName || item?.description || item?.modelNumber || 'Order item';
+              const itemLine = formatOrderItemLine(item, { includeSupplyType: false }) || item?.productName || item?.description || item?.modelNumber || 'Order item';
               const note = String(item?.notes || item?.instructions || '').trim();
               const fullLine = note ? `${itemLine} · Note: ${note}` : itemLine;
               const descriptionFontSize = fullLine.length > 76 ? 11 : fullLine.length > 52 ? 12 : 14;
