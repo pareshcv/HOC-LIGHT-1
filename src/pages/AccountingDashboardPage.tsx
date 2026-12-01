@@ -418,6 +418,20 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   // General Order Inspect Modal
   const [inspectingOrder, setInspectingOrder] = useState<OrderRecord | null>(null);
 
+  const fetchAccountingOrderMutation = async (url: string, orderId: string, init: RequestInit) => {
+    let response = await fetch(url, init);
+    let payload = await response.json().catch(() => ({}));
+    if (response.status === 409 && payload.error === 'ORDER_VERSION_CONFLICT') {
+      // The server rejected this write before commit. Refresh the order, then retry
+      // the same accounting action once against the latest SQL-backed row.
+      const latest = await fetch(`/api/orders/${encodeURIComponent(orderId)}`, { cache: 'no-store' }).catch(() => null);
+      if (latest?.ok) await latest.json().catch(() => ({}));
+      response = await fetch(url, init);
+      payload = await response.json().catch(() => ({}));
+    }
+    return { response, payload };
+  };
+
   const loadData = async (isSilent = false) => {
     const requestSequence = ++ordersRequestSequenceRef.current;
     if (!isSilent) setLoading(true);
@@ -626,12 +640,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     setPostingPcbMountingJournalId(String(journal.id));
     setPcbMountingJournalMessage('');
     try {
-      const response = await fetch(`/api/accounting/mounting-pcb/stock-journals/${encodeURIComponent(journal.id)}/post`, {
+      const { response, payload } = await fetchAccountingOrderMutation(`/api/accounting/mounting-pcb/stock-journals/${encodeURIComponent(journal.id)}/post`, String(journal.orderId || journal.masterOrderId || journal.id), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({})
       });
-      const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.success) throw new Error(payload.error || 'Could not post the PCB mounting stock journal.');
       setPcbMountingJournals(current => current.map(row => row.id === journal.id ? payload.journal : row));
       setPcbMountingJournalMessage(`PCB mounting journal ${journal.sourceVoucherNo} posted to History.`);
@@ -1026,7 +1039,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     const jvRef = jvNumberInput.trim() || `JV-${Date.now().toString().slice(-6)}`;
 
     try {
-      const res = await fetch(`/api/accounting/stock-jv/${selectedOrderForJvPosting.id}/post`, {
+      const { response: res, payload: data } = await fetchAccountingOrderMutation(`/api/accounting/stock-jv/${selectedOrderForJvPosting.id}/post`, selectedOrderForJvPosting.id, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1038,7 +1051,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         })
       });
 
-      const data = await res.json();
       if (!res.ok || !data.success) {
         setJvErrorMessage(data.error || 'Failed to post stock JV.');
       } else {
@@ -1116,11 +1128,10 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     setFinishedJvSubmitting(true); setFinishedJvError('');
     try {
       const ref = finishedJvNumberInput.trim() || ('JV-FS-' + Date.now().toString().slice(-6));
-      const response = await fetch('/api/accounting/stock-jv/' + selectedFinishedStockOrder.id + '/finished-stock-change/post', {
+      const { response, payload: data } = await fetchAccountingOrderMutation('/api/accounting/stock-jv/' + selectedFinishedStockOrder.id + '/finished-stock-change/post', selectedFinishedStockOrder.id, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ jvNumber: ref, updatedBy: memberUser?.name || 'Accounting Department' })
       });
-      const data = await response.json();
       if (!response.ok || !data.success) { setFinishedJvError(data.error || 'Could not post finished stock change JV.'); return; }
       setOrders(prev => prev.map(order => order.id === selectedFinishedStockOrder.id ? { ...order, finishedStockChangeRequest: data.order.finishedStockChangeRequest } : order));
       setSelectedFinishedStockOrder(null); loadData();
@@ -1209,7 +1220,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
     setBillingSubmitting(true);
     try {
-      const res = await fetch(`/api/orders/${selectedOrderForBilling.id}/billing`, {
+      const { response: res, payload: data } = await fetchAccountingOrderMutation(`/api/orders/${selectedOrderForBilling.id}/billing`, selectedOrderForBilling.id, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1231,7 +1242,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         })
       });
 
-      const data = await res.json();
   
     if (!res.ok || !data.success) {
         if (res.status === 409 && data.requiresForceSave && data.billingReconciliation) {
@@ -2697,7 +2707,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
               </button>
             </div>
 
-            <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
+            <div className="p-2 sm:p-3 space-y-2 sm:space-y-3 overflow-y-auto flex-1" style={{ scrollbarWidth: 'thin' }}>
               {/* Production Line Aligned Master Order Item Matrix View */}
               <ProformaInvoiceMatrixView
                 title="Proforma Invoice (PI)"
