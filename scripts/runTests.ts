@@ -12,7 +12,7 @@ import { getLoginFailureMessage, INVALID_LOGIN_MESSAGE, LOGIN_RATE_LIMITED_MESSA
 import { getLoginEnterAction } from '../src/utils/loginKeyboardUtils';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
-import { cloneSnapshotForPersistence, mergeRelationalRecords, mergeRelationalSettings, selectOrdersSnapshotForPersistence } from '../server/persistenceUtils';
+import { cloneSnapshotForPersistence, getChangedRecordIds, isDirectFactoryOrderPersistencePath, mergeRelationalRecords, mergeRelationalSettings, selectOrdersSnapshotForPersistence } from '../server/persistenceUtils';
 import { parseOrdersSqlArguments, buildOrdersSqlBackfillPlan, executeOrdersSqlBackfill, executeAccountingAudit } from './reconcileOrdersSql';
 import { loadOrderListAfterBackfill } from '../server/mysqlAdapter';
 import { AUTH_RATE_LIMIT_MAX_ATTEMPTS, recordAuthRequest, type AuthRateLimitEntry } from '../server/authRateLimit';
@@ -39,6 +39,24 @@ import { ARRAY_DOMAINS, READ_QUERIES, compareDomain, createReport } from './reco
 
 type Test = { name: string; run: () => void | Promise<void> };
 const tests: Test[] = [
+  {
+    name: 'Orders SQL persistence targets only the order records changed by the current request',
+    run: () => {
+      const before = [
+        { id: 'stale-sibling', version: 1, status: 'pending' },
+        { id: 'target', version: 3, status: 'running' }
+      ];
+      const after = [
+        { id: 'stale-sibling', version: 1, status: 'pending' },
+        { id: 'target', version: 4, status: 'completed' },
+        { id: 'new-order', version: 1, status: 'pending' }
+      ];
+      assert.deepEqual(getChangedRecordIds(before, after), ['target', 'new-order']);
+      assert.deepEqual(getChangedRecordIds(before, before), [], 'a non-order CRUD write must not schedule a broad order-table sync');
+      assert.equal(isDirectFactoryOrderPersistencePath('/crm/direct-factory-order'), true, 'direct factory order creation must enter the Orders SQL persistence path');
+      assert.equal(isDirectFactoryOrderPersistencePath('/crm/enquiries'), false, 'ordinary CRM writes must remain outside the Orders SQL path');
+    }
+  },
   {
     name: 'generic database saves exclude Orders from SQL synchronization',
     run: () => {

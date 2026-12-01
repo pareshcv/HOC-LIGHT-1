@@ -1,5 +1,6 @@
 import { STAGE_PHOTO_ERROR, STAGE_PHOTO_HEIGHT, STAGE_PHOTO_WIDTH } from './src/utils/stagePhotoDimensions';
 import { isValidStagePhotoUpload } from './server/stagePhotoUpload';
+import { createOrdersSqlMutationPreflight } from './server/orderMutationPreflight';
 import { onAccountPermissionsChanged, onSessionRevoked, sessionRepository, sessionTokenHash } from './server/sessionStore';
 import express, { Request, Response, NextFunction } from 'express';
 import fs from 'fs';
@@ -33,6 +34,9 @@ import {
   isMySQLConfigured, 
   getMySQLConfig,
   isOrdersSqlCutoverEnabled,
+  isOrdersSqlCutoverRequested,
+  loadOrderByIdFromRelational,
+  loadOrderSideEffectRecordsFromMySQL,
   isCrmSqlCutoverEnabled,
   isProductsSqlCutoverEnabled,
   isCategoriesSqlCutoverEnabled,
@@ -62,7 +66,7 @@ import {
   is72HourRetentionPurgeEnabled,
   run72HourRetentionCleanupSweep
 } from './server/mysqlAdapter';
-import { selectOrdersSnapshotForPersistence } from './server/persistenceUtils';
+import { getChangedRecordIds, isDirectFactoryOrderPersistencePath, selectOrdersSnapshotForPersistence } from './server/persistenceUtils';
 import { handleApiEnquirySqlRoute } from './server/crmEnquiryHandlers';
 import { registerPageDesignRoutes } from './server/pageDesignRoutes';
 import {
@@ -104,17 +108,56 @@ let ordersSqlCutoverCache: Record<string, any> | null = null;
 interface PersistenceRequestContext {
   writePromises: Promise<boolean>[];
   domains: string[];
+  orderIds?: string[];
   rollbackSnapshot?: Record<string, unknown>;
   databaseRef?: Record<string, any>;
 }
 const ORDERS_SQL_OVERLAY_KEYS = [
   'orders', 'auditLogs', 'deletedOrderIds', 'notifications',
-  'stockGeneral', 'materialRequests', 'enquiries', 'settings'
+  'stockGeneral', 'materialRequests', 'enquiries', 'settings',
+  'proformaInvoices', 'orderRequests', 'approvalRequests', 'stockJvRecords'
 ] as const;
 
-function refreshOrdersSqlCutoverCache(db: any): void {
+function refreshOrdersSqlCutoverCache(db: any, orderIds?: string[]): void {
   if (!isOrdersSqlCutoverEnabled() || !db || typeof db !== 'object') return;
   const next: Record<string, any> = { ...(ordersSqlCutoverCache || {}) };
+  if (orderIds?.length) {
+    const targetIds = new Set(orderIds.map(id => String(id).trim()).filter(Boolean));
+    const targetOrders = (Array.isArray(db.orders) ? db.orders : [])
+      .filter((order: any) => targetIds.has(String(order?.id || '').trim()));
+    const inquiryIds = new Set(targetOrders.flatMap((order: any) => [
+      order?.sourceInquiryId, order?.sourceEnquiryId, order?.inquiryId, order?.enquiryId
+    ]).map((id: any) => String(id || '').trim()).filter(Boolean));
+    const isRelated = (record: any, collection: string) => {
+      if (collection === 'enquiries') return inquiryIds.has(String(record?.id || '').trim()) || targetIds.has(String(record?.wonOrderId || '').trim());
+      const relatedIds = [record?.masterOrderId, record?.orderId, record?.orderNumber, record?.relatedOrderId];
+      if (relatedIds.some((id: any) => targetIds.has(String(id || '').trim()))) return true;
+      if (collection === 'auditLogs') {
+        const details = [record?.action, record?.details, record?.description].map((value: any) => String(value || '')).join(' ');
+        return Array.from(targetIds).some(id => details.includes(id));
+      }
+      return false;
+    };
+    const previousOrders = Array.isArray(next.orders) ? next.orders : [];
+    next.orders = [...targetOrders, ...previousOrders.filter((order: any) => !targetIds.has(String(order?.id || '')))];
+    for (const key of [
+      'auditLogs', 'notifications', 'stockGeneral', 'materialRequests', 'enquiries',
+      'proformaInvoices', 'orderRequests', 'approvalRequests', 'stockJvRecords'
+    ] as const) {
+      const previousRows = Array.isArray(next[key]) ? next[key] : [];
+      const incomingRows = (Array.isArray(db[key]) ? db[key] : []).filter((record: any) => isRelated(record, key));
+      const incomingRecordIds = new Set(incomingRows.map((record: any) => String(record?.id || '')).filter(Boolean));
+      next[key] = [...incomingRows, ...previousRows.filter((record: any) => !incomingRecordIds.has(String(record?.id || '')))];
+    }
+    const previousDeleted = Array.isArray(next.deletedOrderIds) ? next.deletedOrderIds.map(String) : [];
+    const currentDeleted = new Set((Array.isArray(db.deletedOrderIds) ? db.deletedOrderIds : []).map((id: any) => String(id || '').trim()));
+    next.deletedOrderIds = [...new Set([
+      ...previousDeleted.filter(id => !targetIds.has(id)),
+      ...Array.from(targetIds).filter(id => currentDeleted.has(id))
+    ])];
+    ordersSqlCutoverCache = next;
+    return;
+  }
   for (const key of ORDERS_SQL_OVERLAY_KEYS) {
     next[key] = db[key] === undefined ? undefined : JSON.parse(JSON.stringify(db[key]));
   }
@@ -124,6 +167,9 @@ function refreshOrdersSqlCutoverCache(db: any): void {
 function classifyRevisionDomains(req: Request): string[] {
   const path = String(req.path || '').toLowerCase();
   if (/\/enquiries\/[^/]+\/convert-to-order(?:\/|$)/.test(path)) return ['orders', 'enquiries', 'notifications'];
+  // Direct factory orders are created under /crm, but they are order writes:
+  // route them through the SQL-cutover transaction and wait for its commit.
+  if (isDirectFactoryOrderPersistencePath(path)) return ['orders', 'notifications'];
   if (/\/material-requests\/[^/]+\/issue(?:\/|$)/.test(path)) return ['orders', 'operations', 'notifications'];
   if (/\/(orders?|order-)/.test(path)) return ['orders', 'notifications'];
   if (/\/(enquiries|inquiries|enquiry|inquiry)(\/|$|-)/.test(path)) return ['enquiries', 'notifications'];
@@ -256,10 +302,24 @@ app.use((req: Request, res: Response, next: NextFunction) => {
         error: 'PERSISTENCE_FAILED',
         message: 'MySQL did not confirm saving this change. The request was not reported as successful.'
       });
-    }).catch((error) => {
+    }).catch(async (error: any) => {
       logSlowPersistenceConfirmation('failed');
       console.error('[Database API] Save confirmation failed:', error);
       restoreOrderRequestState();
+      if (error?.code === 'ORDER_VERSION_CONFLICT') {
+        const latest = error.orderId ? await loadOrderByIdFromRelational(String(error.orderId)) : null;
+        originalStatus(409);
+        originalJson({
+          success: false,
+          error: 'ORDER_VERSION_CONFLICT',
+          message: 'This order changed in another request. Refresh it before retrying.',
+          orderId: error.orderId,
+          currentVersion: latest?.order?.version ?? error.currentVersion,
+          order: latest?.order || undefined,
+          refreshPath: error.orderId ? `/api/orders/${encodeURIComponent(String(error.orderId))}` : '/api/orders'
+        });
+        return;
+      }
       originalStatus(503);
       originalJson({
         success: false,
@@ -271,7 +331,15 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   }) as Response['json'];
 
   const domains = classifyRevisionDomains(req);
-  const context: PersistenceRequestContext = { writePromises: [], domains };
+  const orderPathMatch = String(req.path || '').match(/\/(?:orders?|order)\/([^/?]+)/i);
+  const requestedOrderId = orderPathMatch ? decodeURIComponent(orderPathMatch[1]) : String(
+    req.body?.orderId || req.body?.masterOrderId || req.body?.order?.id || ''
+  ).trim();
+  const context: PersistenceRequestContext = {
+    writePromises: [],
+    domains,
+    ...(requestedOrderId ? { orderIds: [requestedOrderId] } : {})
+  };
   if (isOrdersSqlCutoverEnabled() && domains.includes('orders')) {
     try {
       const baseline = getDatabase() as any;
@@ -337,6 +405,13 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 
 // Every API guard receives the same verified durable session before routing.
 app.use('/api', authenticateToken);
+app.use('/api', createOrdersSqlMutationPreflight({
+  getDatabase: () => getDatabase() as any,
+  isCutoverRequested: isOrdersSqlCutoverRequested,
+  isCutoverEnabled: isOrdersSqlCutoverEnabled,
+  loadOrder: loadOrderByIdFromRelational,
+  loadSideEffectRows: loadOrderSideEffectRecordsFromMySQL
+}));
 // Party portal sessions are restricted at the API boundary as well as inside
 // the CRM router, so no unrelated authenticated endpoint can expose staff data.
 app.use('/api', (req: Request, res: Response, next: NextFunction) => {
@@ -1471,23 +1546,31 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
     const requestDomains = requestContext?.domains || [];
     const isOrderMutationRequest = requestDomains.includes('orders');
     const ordersCutoverEnabled = isOrdersSqlCutoverEnabled();
+    if (ordersCutoverEnabled && isOrderMutationRequest && requestContext) {
+      if (!requestContext.orderIds?.length && Array.isArray(requestContext.rollbackSnapshot?.orders)) {
+        requestContext.orderIds = getChangedRecordIds(
+          requestContext.rollbackSnapshot.orders as any[],
+          (db as any).orders
+        );
+      }
+    }
     const ordersSnapshot = selectOrdersSnapshotForPersistence(
-      ordersCutoverEnabled,
+      ordersCutoverEnabled && Boolean(requestContext?.orderIds?.length),
       requestDomains,
       (db as any).orders
     );
-    if (ordersCutoverEnabled && isOrderMutationRequest) {
+    if (ordersCutoverEnabled && isOrderMutationRequest && requestContext?.orderIds?.length) {
       // Only requests classified as order mutations enter the narrow relational
       // transaction. Other domains continue through their legacy persistence path.
-      pendingWrite = saveToMySQL('hoc_app_db', db, undefined, (db as any).orders, true);
+      pendingWrite = saveToMySQL('hoc_app_db', db, undefined, (db as any).orders, true, requestContext.orderIds);
       if (requestContext) {
         requestContext.databaseRef = db as any;
         requestContext.writePromises.push(pendingWrite);
       }
-      const changedDomains = ['orders'];
+      const changedDomains = ['orders', 'notifications', 'auditLogs', 'operations'];
       pendingWrite.then(success => {
         if (!success) return;
-        refreshOrdersSqlCutoverCache(db);
+        refreshOrdersSqlCutoverCache(db, requestContext?.orderIds);
         dbRevision++;
         dbLastModified = new Date().toISOString();
         broadcastDatabaseRevision(dbRevision, dbLastModified, changedDomains);
