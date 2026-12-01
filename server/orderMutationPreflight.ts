@@ -9,8 +9,14 @@ export interface OrdersSqlMutationPreflightDependencies {
 }
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const NON_ORDER_SEGMENTS = new Set(['requests', 'universal-search', 'summary', 'counts', 'queue', 'history']);
-function requestedOrderId(req: Request): string | null {
+function requestedOrderId(req: Request, db?: any): string | null {
   if (!MUTATING_METHODS.has(req.method.toUpperCase())) return null;
+  const decision = req.path.match(/^\/orders\/requests\/([^/]+)\/decision\/?$/i);
+  if (decision) {
+    const request = (db?.orderRequests || []).find((row: any) => String(row?.id || '') === decodeURIComponent(decision[1]));
+    const orderId = String(request?.masterOrderId || request?.orderId || '').trim();
+    return orderId || null;
+  }
   const match = req.path.match(/^\/(?:admin\/)?orders\/([^/]+)(?:\/|$)/i);
   if (!match) return null;
   let id = match[1];
@@ -35,8 +41,10 @@ async function refreshSideEffects(db: any, order: any, id: string, loadRows: Non
 }
 export function createOrdersSqlMutationPreflight(dependencies: OrdersSqlMutationPreflightDependencies): RequestHandler {
   return (req, res, next) => {
-    const id = requestedOrderId(req);
-    if (!id || !(req as any).user || !dependencies.isCutoverRequested()) return next();
+    if (!MUTATING_METHODS.has(req.method.toUpperCase()) || !(req as any).user || !dependencies.isCutoverRequested()) return next();
+    const db = dependencies.getDatabase();
+    const id = requestedOrderId(req, db);
+    if (!id) return next();
     void (async () => {
       if (!dependencies.isCutoverEnabled()) {
         res.status(503).json({ success: false, error: 'ORDER_SQL_READ_UNAVAILABLE', retryable: true, refreshPath: `/api/orders/${encodeURIComponent(id)}`, message: 'Orders SQL is not ready. Refresh the order and retry.' });
@@ -47,7 +55,6 @@ export function createOrdersSqlMutationPreflight(dependencies: OrdersSqlMutation
         res.status(503).json({ success: false, error: 'ORDER_SQL_READ_UNAVAILABLE', retryable: true, refreshPath: `/api/orders/${encodeURIComponent(id)}`, message: 'Could not load the latest order from SQL. No change was applied.' });
         return;
       }
-      const db = dependencies.getDatabase();
       if (!Array.isArray(db.orders)) db.orders = [];
       const authoritativeOrderIds = new Set([String(result.order?.id || ''), String(result.order?.masterOrderId || '')].filter(Boolean));
       const relatedOrder = (order: any) => String(order?.id || '') === id || String(order?.masterOrderId || '') === id ||
