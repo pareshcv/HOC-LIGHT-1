@@ -210,6 +210,8 @@ export const CrmManagementTab: React.FC = () => {
   const [auditTotal, setAuditTotal] = useState(0);
   const [auditLoading, setAuditLoading] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [orderRecoveryInProgress, setOrderRecoveryInProgress] = useState(false);
+  const [orderRecoveryMessage, setOrderRecoveryMessage] = useState('');
 
   // Active Sessions Monitor State
   const [activeSessionsData, setActiveSessionsData] = useState<{
@@ -1120,6 +1122,37 @@ export const CrmManagementTab: React.FC = () => {
     }
   };
 
+  const recoverMissingDirectOrders = async () => {
+    if (orderRecoveryInProgress) return;
+    setOrderRecoveryInProgress(true);
+    setOrderRecoveryMessage('');
+    try {
+      const token = localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || '';
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+        headers['x-auth-token'] = token;
+      }
+      const response = await fetch('/api/admin/recover-missing-direct-factory-orders', {
+        method: 'POST',
+        headers,
+        credentials: 'same-origin'
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result?.success !== true) {
+        throw new Error(String(result?.message || result?.error || `Recovery failed (HTTP ${response.status}).`));
+      }
+      const created = Array.isArray(result.created) ? result.created.length : 0;
+      const skipped = Array.isArray(result.skipped) ? result.skipped.length : 0;
+      setOrderRecoveryMessage(`Recovery saved. ${created} restored; ${skipped} already present or skipped. Refreshing orders…`);
+      await loadAllCrmData(true);
+    } catch (error: any) {
+      setOrderRecoveryMessage(String(error?.message || 'Could not restore the verified missing orders. Retry after the order service is available.'));
+    } finally {
+      setOrderRecoveryInProgress(false);
+    }
+  };
+
   const loadOlderCustomers = async (): Promise<boolean | null> => {
     if (!hasMoreCustomerRecords || !customerCursor || loadingMoreCustomers) return loadingMoreCustomers ? null : false;
     setLoadingMoreCustomers(true);
@@ -1494,9 +1527,23 @@ export const CrmManagementTab: React.FC = () => {
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>Sync CRM</span>
           </button>
+          <button
+            type="button"
+            onClick={() => void recoverMissingDirectOrders()}
+            disabled={orderRecoveryInProgress}
+            className="px-3 py-1.5 bg-amber-100 hover:bg-amber-200 disabled:opacity-60 text-amber-900 text-xs font-semibold rounded-lg flex items-center gap-1 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${orderRecoveryInProgress ? 'animate-spin' : ''}`} />
+            <span>{orderRecoveryInProgress ? 'Restoring Orders…' : 'Restore Missing Orders'}</span>
+          </button>
 
         </div>
       </div>
+      {orderRecoveryMessage && (
+        <p role="status" className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          {orderRecoveryMessage}
+        </p>
+      )}
 
 
       {/* 6 Management Tab Buttons */}
