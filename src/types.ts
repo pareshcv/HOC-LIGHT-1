@@ -875,6 +875,9 @@ export interface OrderRecord {
   id: string;
   /** Monotonic optimistic-concurrency token; legacy records are treated as version 1. */
   version?: number;
+  /** Recovery placeholders require item details before operational stage transitions. */
+  recoveryIncomplete?: boolean;
+  recoveryIncompleteAt?: string;
   customerId: string;
   customerName: string;
   customerShopName: string;

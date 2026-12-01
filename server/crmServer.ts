@@ -119,6 +119,7 @@ import {
   ORDER_SUGGESTION_CATEGORIES
 } from './orderItemSuggestionUtils';
 import { addDeletedRecordIds, filterDeletedRecords, addDeletedCustomerIds } from './customerDeletionUtils';
+import { buildDirectOrderRecoveryDraft, DIRECT_ORDER_RECOVERY_TEMPLATES, isRecoveryOrderMutationBlocked } from './directOrderRecovery';
 import { INVALID_LOGIN_MESSAGE } from '../src/utils/authMessages';
 import { sanitizeCustomerOrderNestedFinancials } from './customerOrderSanitizer';
 import {
@@ -1579,6 +1580,21 @@ export function createCrmRouter(
   // write is allowed, otherwise defaults can replace the persisted snapshot.
 
   const router = Router();
+  router.use('/orders/:id', (req: Request, res: Response, next: () => void) => {
+    const db = getDatabase();
+    const targetId = String(req.params.id || '').trim();
+    const order = (db.orders || []).find((row: any) => String(row?.id || row?.masterOrderId || '') === targetId);
+    if (isRecoveryOrderMutationBlocked(order, req.method, req.originalUrl || req.path)) {
+      return res.status(409).json({
+        success: false,
+        error: 'RECOVERY_ORDER_DETAILS_REQUIRED',
+        message: 'Add the missing order items and quantities before moving this recovery order to an operational stage.',
+        orderId: targetId,
+        refreshPath: `/api/orders/${encodeURIComponent(targetId)}`
+      });
+    }
+    next();
+  });
   const loadScopedSalesOrders = async (db: ExtendedDatabase, actor: any, selectedRepId?: string): Promise<any[]> => {
     const role = String(actor?.role || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
     if (['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(role)) return db.orders || [];
@@ -5411,6 +5427,83 @@ identifier, password } = req.body;
     return res.status(200).json(transactionResult.response);
   });
 
+  let directOrderRecoveryInProgress = false;
+  // Recover only the six explicitly verified direct orders whose notifications exist but whose
+  // order and item rows are absent from the SQL source of truth. Existing IDs are preserved.
+  router.post('/admin/recover-missing-direct-factory-orders', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+    if (directOrderRecoveryInProgress) {
+      return res.status(409).json({ success: false, error: 'DIRECT_ORDER_RECOVERY_IN_PROGRESS', retryable: true });
+    }
+    if (!isOrdersSqlCutoverEnabled()) {
+      return res.status(503).json({ success: false, error: 'ORDERS_SQL_CUTOVER_REQUIRED' });
+    }
+    directOrderRecoveryInProgress = true;
+    const db = ensureCrmDataInitialized(getDatabase());
+    const planned: OrderRecord[] = [];
+    const skipped: Array<{ id: string; reason: string }> = [];
+
+    try {
+      for (const template of DIRECT_ORDER_RECOVERY_TEMPLATES) {
+        const relational = await loadOrderByIdFromRelational(template.id);
+        if (!relational?.available) throw new Error(`SQL lookup was unavailable for ${template.id}; no recovery records were changed.`);
+        if (relational.order) {
+          skipped.push({ id: template.id, reason: 'already-present-in-sql' });
+          continue;
+        }
+        const memoryMatch = (db.orders || []).find((row: any) =>
+          String(row?.id || row?.masterOrderId || '') === template.id
+        );
+        if (memoryMatch) {
+          skipped.push({ id: template.id, reason: 'already-present-in-snapshot' });
+          continue;
+        }
+        planned.push(buildDirectOrderRecoveryDraft(template.id, {
+          notifications: db.notifications || [],
+          salesReps: db.salesReps || [],
+          customers: db.customers || []
+        }));
+      }
+    } catch (error: any) {
+      directOrderRecoveryInProgress = false;
+      return res.status(409).json({
+        success: false,
+        error: 'DIRECT_ORDER_RECOVERY_PREFLIGHT_FAILED',
+        message: String(error?.message || 'Required notification or order metadata is unavailable.')
+      });
+    }
+
+    if (!planned.length) {
+      directOrderRecoveryInProgress = false;
+      return res.json({ success: true, created: [], skipped });
+    }
+    db.orders = [...planned, ...(db.orders || [])];
+    for (const order of planned) {
+      appendOrderAudit(
+        order,
+        'DIRECT_ORDER_RECOVERED',
+        'Missing direct factory order restored',
+        order.recoveryIncomplete
+          ? 'Restored from verified notification metadata as an incomplete placeholder; item details are required before stage processing.'
+          : 'Restored from verified notification metadata and owner-provided item details.',
+        'MAIN_ADMIN',
+        'MAIN_ADMIN',
+        { recovery: true, recoveryIncomplete: Boolean(order.recoveryIncomplete) }
+      );
+    }
+    try {
+      await saveDatabase(db);
+    } catch (error: any) {
+      directOrderRecoveryInProgress = false;
+      return res.status(503).json({ success: false, error: 'PERSISTENCE_FAILED', retryable: true });
+    }
+    directOrderRecoveryInProgress = false;
+    return res.status(201).json({
+      success: true,
+      created: planned.map(order => ({ id: order.id, recoveryIncomplete: Boolean(order.recoveryIncomplete) })),
+      skipped
+    });
+  });
+
   // Direct Factory Order (Create Order Directly Without Prior Inquiry by Authorized Sales Rep or Admin)
   router.post('/crm/direct-factory-order', requireRoles('MAIN_ADMIN', 'ADMIN', 'SALES_REPRESENTATIVE', 'SALES_HEAD'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
@@ -8518,6 +8611,16 @@ identifier, password } = req.body;
     const previousItemSnapshot = JSON.stringify(order.items || []);
     const previousOrderRevisionSnapshot = createAccountingOrderRevisionSnapshot(order);
     applyOrderEditsAndAudit(order, { customerShopName: selectedShopName, items }, updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
+    if (order.recoveryIncomplete) {
+      const hasUsableItems = (order.items || []).some((item: any) =>
+        !item?.isRejected && item?.status !== 'rejected' && Number(item?.quantity) > 0
+      );
+      if (hasUsableItems) {
+        order.recoveryIncomplete = false;
+        order.recoveryIncompleteAt = undefined;
+        order.notes = String(order.notes || '').replace('Recovery placeholder: add order item details before routing or processing this order.', '').trim() || undefined;
+      }
+    }
     if (selectedCustomer) {
       order.customerId = selectedCustomer.id;
       order.customerName = selectedCustomer.fullName || selectedCustomer.shopName || order.customerName;
