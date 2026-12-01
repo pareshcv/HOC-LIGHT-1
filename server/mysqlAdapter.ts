@@ -2763,7 +2763,8 @@ function runRelationalSync(snapshot: any, pool: mysql.Pool, forceFull = false, o
 }
 export async function persistOrdersWithinTransaction(
   snapshot: any,
-  connection: mysql.PoolConnection
+  connection: mysql.PoolConnection,
+  orderIds?: ReadonlySet<string>
 ): Promise<void> {
   const currentPool = await initMySQLPool();
   if (!currentPool) throw new Error('MySQL is unavailable for Orders persistence.');
@@ -2773,20 +2774,24 @@ export async function persistOrdersWithinTransaction(
     lastRelationalSnapshotSignatures,
     'orders',
     true,
-    { connection }
+    { connection, orderIds }
   );
   if (!persisted) throw new Error('Orders SQL write failed inside the caller-owned transaction.');
 }
 
 /** Records successfully committed conversion rows in the in-memory sync signatures. */
-export function markRelationalSnapshotCommitted(snapshot: any): void {
+export function markRelationalSnapshotCommitted(snapshot: any, orderIds?: ReadonlySet<string>): void {
   const nextSignatures = buildRelationalSnapshotSignatures(snapshot);
   if (!lastRelationalSnapshotSignatures) lastRelationalSnapshotSignatures = new Map();
-  for (const collection of ['orders', 'enquiries', 'auditLogs', 'notifications']) {
+  const collections = orderIds ? ['orders'] : ['orders', 'enquiries', 'auditLogs', 'notifications'];
+  for (const collection of collections) {
     const next = nextSignatures.get(collection);
     if (!next?.size) continue;
     const merged = new Map(lastRelationalSnapshotSignatures.get(collection) || []);
-    for (const [id, fingerprint] of next) merged.set(id, fingerprint);
+    for (const [id, fingerprint] of next) {
+      if (orderIds && !orderIds.has(id)) continue;
+      merged.set(id, fingerprint);
+    }
     lastRelationalSnapshotSignatures.set(collection, merged);
   }
 }
