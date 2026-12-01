@@ -5,6 +5,7 @@ import { createOrdersSqlMutationPreflight } from '../server/orderMutationPreflig
 async function request(app: express.Express, method: string, path: string, body?: any) {
   const server = app.listen(0, '127.0.0.1');
   try {
+    await new Promise<void>(resolve => server.once('listening', () => resolve()));
     const address = server.address();
     assert.ok(address && typeof address !== 'string');
     const response = await fetch(`http://127.0.0.1:${address.port}${path}`, {
