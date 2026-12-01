@@ -5476,7 +5476,8 @@ identifier, password } = req.body;
       directOrderRecoveryInProgress = false;
       return res.json({ success: true, created: [], skipped });
     }
-    db.orders = [...planned, ...(db.orders || [])];
+    const recoveryOrderIds = new Set(planned.map(order => String(order.id)));
+    const recoveryDb = { ...db, orders: [...planned, ...(db.orders || [])] };
     for (const order of planned) {
       appendOrderAudit(
         order,
@@ -5491,8 +5492,23 @@ identifier, password } = req.body;
       );
     }
     try {
-      await saveDatabase(db);
+      await withCrmTransaction(async connection => {
+        await persistOrdersWithinTransaction(recoveryDb, connection, recoveryOrderIds);
+      });
+      db.orders = recoveryDb.orders;
+      markRelationalSnapshotCommitted(recoveryDb, recoveryOrderIds);
+      try {
+        onSqlCommit?.(db, ['orders'], {
+          order: planned[0],
+          enquiry: null,
+          auditLogs: [],
+          notifications: []
+        });
+      } catch (error) {
+        console.error('[Direct Order Recovery] Post-commit revision notification failed:', error);
+      }
     } catch (error: any) {
+      console.error('[Direct Order Recovery] Targeted SQL transaction failed:', error);
       directOrderRecoveryInProgress = false;
       return res.status(503).json({ success: false, error: 'PERSISTENCE_FAILED', retryable: true });
     }
@@ -8612,10 +8628,16 @@ identifier, password } = req.body;
     const previousOrderRevisionSnapshot = createAccountingOrderRevisionSnapshot(order);
     applyOrderEditsAndAudit(order, { customerShopName: selectedShopName, items }, updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
     if (order.recoveryIncomplete) {
-      const hasUsableItems = (order.items || []).some((item: any) =>
+      const activeItems = (order.items || []).filter((item: any) =>
         !item?.isRejected && item?.status !== 'rejected' && Number(item?.quantity) > 0
       );
-      if (hasUsableItems) {
+      const hasUsableItems = activeItems.some((item: any) =>
+        !item?.recoveryPlaceholder && String(item?.modelNumber || '') !== 'RECOVERY-PENDING'
+      );
+      const hasRecoveryPlaceholder = activeItems.some((item: any) =>
+        item?.recoveryPlaceholder || String(item?.modelNumber || '') === 'RECOVERY-PENDING'
+      );
+      if (hasUsableItems && !hasRecoveryPlaceholder) {
         order.recoveryIncomplete = false;
         order.recoveryIncompleteAt = undefined;
         order.notes = String(order.notes || '').replace('Recovery placeholder: add order item details before routing or processing this order.', '').trim() || undefined;
