@@ -1045,7 +1045,7 @@ export async function listOrderItemSuggestions(supplyTypeValue: unknown): Promis
 }
 
 export async function updateOrderItemSuggestionRows(
-  entries: Array<{ originalId?: unknown; id?: unknown; supplyType: unknown; value: unknown; taxPercentage: unknown; parentHousingId?: unknown; customFields?: unknown; original?: any }>,
+  entries: Array<{ originalId?: unknown; id?: unknown; supplyType: unknown; value: unknown; taxPercentage: unknown; parentHousingId?: unknown; customFields?: unknown; parentHousingValue?: unknown; original?: any }>,
   createdBy = ''
 ): Promise<{ updated: number; created: number }> {
   if (!Array.isArray(entries) || entries.length < 1 || entries.length > 1000) throw new Error('Submit between 1 and 1,000 suggestion rows.');

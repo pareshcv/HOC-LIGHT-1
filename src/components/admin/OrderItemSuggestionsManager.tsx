@@ -111,7 +111,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
       const data = await response.json();
       if (!response.ok || !Array.isArray(data.suggestions)) throw new Error(data.error || `Could not load ${supplyType} suggestions.`);
       return data.suggestions.map((item: any) => {
-        const row: ManagedRow = { id: String(item.id), originalId: String(item.id), supplyType: String(item.supplyType || supplyType), value: String(item.value || ''), taxPercentage: parseItemTaxPercentage(item.taxPercentage) ?? getDefaultItemTaxPercentage(item.value), parentHousingId: item.parentHousingId, parentHousingValue: String(item.parentHousingValue || item.customFields?.__parentHousingText || ''), customFields: Object.fromEntries(Object.entries(item.customFields || {}).filter(([key]) => key !== '__parentHousingText')) };
+        const row: ManagedRow = { id: String(item.id), originalId: String(item.id), supplyType: String(item.supplyType || supplyType), value: String(item.value || ''), taxPercentage: parseItemTaxPercentage(item.taxPercentage) ?? getDefaultItemTaxPercentage(item.value), parentHousingId: item.parentHousingId, parentHousingValue: String(item.parentHousingValue || item.customFields?.__parentHousingText || ''), customFields: Object.fromEntries(Object.entries(item.customFields || {}).filter(([key]) => key !== '__parentHousingText').map(([key, value]) => [key, String(value ?? '')])) };
         row.original = { id: row.id!, supplyType: row.supplyType, value: row.value, taxPercentage: Number(item.taxPercentage ?? row.taxPercentage), parentHousingId: row.parentHousingId, parentHousingValue: row.parentHousingValue || '', customFields: { ...row.customFields } };
         return row;
       });
