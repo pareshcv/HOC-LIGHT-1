@@ -73,6 +73,21 @@ export function mergeRelationalRecords(base: any, records: any[], snapshotMissin
   return Array.from(map.values());
 }
 
+
+/**
+ * Include orders in relational snapshot sync only for requests explicitly classified
+ * as Orders mutations. Generic writes (including login audit saves) must not retry
+ * stale order rows and let an unrelated Orders version conflict fail their response.
+ */
+export function selectOrdersSnapshotForPersistence(
+  ordersCutoverEnabled: boolean,
+  requestDomains: readonly string[],
+  orders: unknown
+): any[] | undefined {
+  if (!ordersCutoverEnabled || !requestDomains.includes('orders') || !Array.isArray(orders)) return undefined;
+  return orders;
+}
+
 export function mergeRelationalSettings(base: any, relational: Record<string, any>, snapshotMissing: boolean): Record<string, any> {
   return { ...(base || {}), ...(relational || {}) };
 }

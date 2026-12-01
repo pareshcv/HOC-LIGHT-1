@@ -12,7 +12,7 @@ import { getLoginFailureMessage, INVALID_LOGIN_MESSAGE, LOGIN_RATE_LIMITED_MESSA
 import { getLoginEnterAction } from '../src/utils/loginKeyboardUtils';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
-import { cloneSnapshotForPersistence, mergeRelationalRecords, mergeRelationalSettings } from '../server/persistenceUtils';
+import { cloneSnapshotForPersistence, mergeRelationalRecords, mergeRelationalSettings, selectOrdersSnapshotForPersistence } from '../server/persistenceUtils';
 import { parseOrdersSqlArguments, buildOrdersSqlBackfillPlan, executeOrdersSqlBackfill, executeAccountingAudit } from './reconcileOrdersSql';
 import { loadOrderListAfterBackfill } from '../server/mysqlAdapter';
 import { AUTH_RATE_LIMIT_MAX_ATTEMPTS, recordAuthRequest, type AuthRateLimitEntry } from '../server/authRateLimit';
@@ -39,6 +39,33 @@ import { ARRAY_DOMAINS, READ_QUERIES, compareDomain, createReport } from './reco
 
 type Test = { name: string; run: () => void | Promise<void> };
 const tests: Test[] = [
+  {
+    name: 'generic database saves exclude Orders from SQL synchronization',
+    run: () => {
+      const orders = [{ id: 'stale-order', version: 2 }];
+      assert.equal(
+        selectOrdersSnapshotForPersistence(true, ['global'], orders),
+        undefined,
+        'auth and other generic requests must not trigger relational Orders synchronization'
+      );
+      assert.equal(
+        selectOrdersSnapshotForPersistence(true, ['orders', 'notifications'], orders),
+        orders,
+        'explicit Orders mutation requests retain the relational Orders write path'
+      );
+      assert.equal(
+        selectOrdersSnapshotForPersistence(false, ['orders'], orders),
+        undefined,
+        'Orders are not passed to SQL when Orders cutover is disabled'
+      );
+      assert.equal(
+        selectOrdersSnapshotForPersistence(true, ['orders'], undefined),
+        undefined,
+        'a missing order collection is never fabricated'
+      );
+    }
+  },
+
   {
     name: 'orders list waits for verified backfill and fails closed when parity is not ready',
     run: async () => {

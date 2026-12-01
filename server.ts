@@ -62,6 +62,7 @@ import {
   is72HourRetentionPurgeEnabled,
   run72HourRetentionCleanupSweep
 } from './server/mysqlAdapter';
+import { selectOrdersSnapshotForPersistence } from './server/persistenceUtils';
 import { handleApiEnquirySqlRoute } from './server/crmEnquiryHandlers';
 import { registerPageDesignRoutes } from './server/pageDesignRoutes';
 import {
@@ -1467,8 +1468,15 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
   let pendingWrite: Promise<boolean> = Promise.resolve(true);
   try {
     const requestContext = persistenceRequestContext.getStore();
-    const isOrderMutationRequest = Boolean(requestContext?.domains.includes('orders'));
-    if (isOrdersSqlCutoverEnabled() && isOrderMutationRequest) {
+    const requestDomains = requestContext?.domains || [];
+    const isOrderMutationRequest = requestDomains.includes('orders');
+    const ordersCutoverEnabled = isOrdersSqlCutoverEnabled();
+    const ordersSnapshot = selectOrdersSnapshotForPersistence(
+      ordersCutoverEnabled,
+      requestDomains,
+      (db as any).orders
+    );
+    if (ordersCutoverEnabled && isOrderMutationRequest) {
       // Only requests classified as order mutations enter the narrow relational
       // transaction. Other domains continue through their legacy persistence path.
       pendingWrite = saveToMySQL('hoc_app_db', db, undefined, (db as any).orders, true);
@@ -1511,7 +1519,7 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
 
     // Save instantly to Hostinger MySQL Database if configured
     if (isMySQLConfigured()) {
-      pendingWrite = saveToMySQL('hoc_app_db', snapshotForPersistence, serializedSnapshot, ordersCutover ? (db as any).orders : undefined);
+      pendingWrite = saveToMySQL('hoc_app_db', snapshotForPersistence, serializedSnapshot, ordersSnapshot);
       const context = persistenceRequestContext.getStore();
       if (context) context.writePromises.push(pendingWrite);
       pendingWrite.then(success => {
