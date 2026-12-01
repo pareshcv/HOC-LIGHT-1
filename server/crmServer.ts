@@ -6933,108 +6933,6 @@ identifier, password } = req.body;
     const db = ensureCrmDataInitialized(getDatabase());
     const { salesRepId, customerId } = req.query;
 
-    // Repair legacy cancellation approvals whose request copy remained PENDING after
-    // the order itself became terminal. This keeps old records from reappearing in the queue.
-    let repairedApprovalState = false;
-    if (!['CUSTOMER', 'SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(authRole)) {
-    for (const order of db.orders || []) {
-      const cancelled = String(order.orderStatus || '').toLowerCase() === 'cancelled' ||
-        String(order.cancellationStatus || '').toUpperCase() === 'APPROVED';
-      if (!cancelled) continue;
-      const resolvedAt = order.updatedAt || order.createdAt || new Date().toISOString();
-      for (const request of order.approvalHistory || []) {
-        if (request.type === 'CANCEL' && request.status === 'PENDING') {
-          request.status = 'APPROVED';
-          request.adminDecisionAt = request.adminDecisionAt || resolvedAt;
-          request.adminDecisionBy = request.adminDecisionBy || 'Admin';
-          repairedApprovalState = true;
-        }
-      }
-      if (order.pendingApproval?.type === 'CANCEL' && order.pendingApproval.status === 'PENDING') {
-        order.pendingApproval.status = 'APPROVED';
-        order.pendingApproval.adminDecisionAt = order.pendingApproval.adminDecisionAt || resolvedAt;
-        order.pendingApproval.adminDecisionBy = order.pendingApproval.adminDecisionBy || 'Admin';
-        order.pendingApproval = undefined;
-        repairedApprovalState = true;
-      }
-      for (const request of db.approvalRequests || []) {
-        if ((request.orderId === order.id || request.masterOrderId === order.masterOrderId) && request.type === 'CANCEL' && request.status === 'PENDING') {
-          request.status = 'APPROVED';
-          request.adminDecisionAt = request.adminDecisionAt || resolvedAt;
-          request.adminDecisionBy = request.adminDecisionBy || 'Admin';
-          repairedApprovalState = true;
-        }
-      }
-    }
-    // Consolidate duplicate pending requests already stored by older clients.
-    // Collapse same-order duplicate approved cancellation history after the order is terminal.
-    for (const order of db.orders || []) {
-      if (deduplicatePendingCancellationRequests(db, order)) repairedApprovalState = true;
-      if (deduplicatePendingOrderRequests(db, order)) repairedApprovalState = true;
-      if (deduplicatePendingApprovalRequests(db, order)) repairedApprovalState = true;
-
-      const isCancelled = String(order.orderStatus || '').toLowerCase() === 'cancelled' ||
-        String(order.cancellationStatus || '').toUpperCase() === 'APPROVED';
-      if (!isCancelled) continue;
-
-      const orderKey = order.masterOrderId || order.id;
-      const approvedGateDuplicates = [
-        ...(order.approvalHistory || []),
-        ...(db.approvalRequests || []).filter((request: any) =>
-          (request.orderId === order.id || request.masterOrderId === orderKey) &&
-          isCancellationType(request.type) && request.status === 'APPROVED'
-        )
-      ];
-      const gateCopies = uniqueRequestsById(approvedGateDuplicates)
-        .sort((a: any, b: any) =>
-          requestCreatedAt(a, 'requestedAt') - requestCreatedAt(b, 'requestedAt') ||
-          String(a.id).localeCompare(String(b.id))
-        );
-      const duplicateGateIds = new Set(gateCopies.slice(1).map((request: any) => request.id));
-      if (duplicateGateIds.size) {
-        const beforeHistory = (order.approvalHistory || []).length;
-        const beforeGlobal = (db.approvalRequests || []).length;
-        order.approvalHistory = (order.approvalHistory || []).filter((request: any) =>
-          !(isCancellationType(request.type) && request.status === 'APPROVED' && duplicateGateIds.has(request.id))
-        );
-        db.approvalRequests = (db.approvalRequests || []).filter((request: any) =>
-          !((request.orderId === order.id || request.masterOrderId === orderKey) &&
-            isCancellationType(request.type) && request.status === 'APPROVED' && duplicateGateIds.has(request.id))
-        );
-        repairedApprovalState ||= beforeHistory !== order.approvalHistory.length || beforeGlobal !== db.approvalRequests.length;
-      }
-
-      const approvedRequestDuplicates = [
-        ...(order.modificationRequests || []),
-        ...(db.orderRequests || []).filter((request: any) =>
-          String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
-          isCancellationType(request.requestType) && request.status === 'APPROVED'
-        )
-      ];
-      const requestCopies = uniqueRequestsById(approvedRequestDuplicates)
-        .sort((a: any, b: any) =>
-          requestCreatedAt(a, 'createdAt') - requestCreatedAt(b, 'createdAt') ||
-          String(a.id).localeCompare(String(b.id))
-        );
-      const duplicateRequestIds = new Set(requestCopies.slice(1).map((request: any) => request.id));
-      if (duplicateRequestIds.size) {
-        const beforeHistory = (order.modificationRequests || []).length;
-        const beforeGlobal = (db.orderRequests || []).length;
-        order.modificationRequests = (order.modificationRequests || []).filter((request: any) =>
-          !(isCancellationType(request.requestType) &&
-            request.status === 'APPROVED' && duplicateRequestIds.has(request.id))
-        );
-        db.orderRequests = (db.orderRequests || []).filter((request: any) =>
-          !(String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
-            isCancellationType(request.requestType) &&
-            request.status === 'APPROVED' && duplicateRequestIds.has(request.id))
-        );
-        repairedApprovalState ||= beforeHistory !== order.modificationRequests.length || beforeGlobal !== db.orderRequests.length;
-      }
-    }
-    if (repairedApprovalState) saveDatabase(db);
-    }
-
     let scopedOrders: any[] | null = null;
     if (authRole === 'CUSTOMER') {
       scopedOrders = await loadOrdersForCustomer(String(authUser.userId || ''));
@@ -7070,6 +6968,117 @@ identifier, password } = req.body;
     if (isOrdersSqlCutoverRequested() && scopedOrders === null) {
       return res.status(503).json({ error: 'Orders SQL read failed; refusing to serve a stale snapshot fallback.' });
     }
+    if (!['CUSTOMER', 'SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(authRole)) {
+      // Normalize legacy approvals on an isolated read copy. The response must
+      // not turn GET /orders into an Orders SQL write with a stale row version.
+      const repairDb = {
+        ...db,
+        orders: JSON.parse(JSON.stringify(scopedOrders ?? db.orders ?? [])),
+        approvalRequests: JSON.parse(JSON.stringify(db.approvalRequests || [])),
+        orderRequests: JSON.parse(JSON.stringify(db.orderRequests || []))
+      };
+      let repairedApprovalState = false;
+      for (const order of repairDb.orders || []) {
+        const cancelled = String(order.orderStatus || '').toLowerCase() === 'cancelled' ||
+          String(order.cancellationStatus || '').toUpperCase() === 'APPROVED';
+        if (!cancelled) continue;
+        const resolvedAt = order.updatedAt || order.createdAt || new Date().toISOString();
+        for (const request of order.approvalHistory || []) {
+          if (request.type === 'CANCEL' && request.status === 'PENDING') {
+            request.status = 'APPROVED';
+            request.adminDecisionAt = request.adminDecisionAt || resolvedAt;
+            request.adminDecisionBy = request.adminDecisionBy || 'Admin';
+            repairedApprovalState = true;
+          }
+        }
+        if (order.pendingApproval?.type === 'CANCEL' && order.pendingApproval.status === 'PENDING') {
+          order.pendingApproval.status = 'APPROVED';
+          order.pendingApproval.adminDecisionAt = order.pendingApproval.adminDecisionAt || resolvedAt;
+          order.pendingApproval.adminDecisionBy = order.pendingApproval.adminDecisionBy || 'Admin';
+          order.pendingApproval = undefined;
+          repairedApprovalState = true;
+        }
+        for (const request of repairDb.approvalRequests || []) {
+          if ((request.orderId === order.id || request.masterOrderId === order.masterOrderId) && request.type === 'CANCEL' && request.status === 'PENDING') {
+            request.status = 'APPROVED';
+            request.adminDecisionAt = request.adminDecisionAt || resolvedAt;
+            request.adminDecisionBy = request.adminDecisionBy || 'Admin';
+            repairedApprovalState = true;
+          }
+        }
+      }
+      // Consolidate duplicate pending requests already stored by older clients.
+      // Collapse same-order duplicate approved cancellation history after the order is terminal.
+      for (const order of repairDb.orders || []) {
+        if (deduplicatePendingCancellationRequests(repairDb, order)) repairedApprovalState = true;
+        if (deduplicatePendingOrderRequests(repairDb, order)) repairedApprovalState = true;
+        if (deduplicatePendingApprovalRequests(repairDb, order)) repairedApprovalState = true;
+
+        const isCancelled = String(order.orderStatus || '').toLowerCase() === 'cancelled' ||
+          String(order.cancellationStatus || '').toUpperCase() === 'APPROVED';
+        if (!isCancelled) continue;
+
+        const orderKey = order.masterOrderId || order.id;
+        const approvedGateDuplicates = [
+          ...(order.approvalHistory || []),
+          ...(repairDb.approvalRequests || []).filter((request: any) =>
+            (request.orderId === order.id || request.masterOrderId === orderKey) &&
+            isCancellationType(request.type) && request.status === 'APPROVED'
+          )
+        ];
+        const gateCopies = uniqueRequestsById(approvedGateDuplicates)
+          .sort((a: any, b: any) =>
+            requestCreatedAt(a, 'requestedAt') - requestCreatedAt(b, 'requestedAt') ||
+            String(a.id).localeCompare(String(b.id))
+          );
+        const duplicateGateIds = new Set(gateCopies.slice(1).map((request: any) => request.id));
+        if (duplicateGateIds.size) {
+          const beforeHistory = (order.approvalHistory || []).length;
+          const beforeGlobal = (repairDb.approvalRequests || []).length;
+          order.approvalHistory = (order.approvalHistory || []).filter((request: any) =>
+            !(isCancellationType(request.type) && request.status === 'APPROVED' && duplicateGateIds.has(request.id))
+          );
+          repairDb.approvalRequests = (repairDb.approvalRequests || []).filter((request: any) =>
+            !((request.orderId === order.id || request.masterOrderId === orderKey) &&
+              isCancellationType(request.type) && request.status === 'APPROVED' && duplicateGateIds.has(request.id))
+          );
+          repairedApprovalState ||= beforeHistory !== order.approvalHistory.length || beforeGlobal !== repairDb.approvalRequests.length;
+        }
+
+        const approvedRequestDuplicates = [
+          ...(order.modificationRequests || []),
+          ...(repairDb.orderRequests || []).filter((request: any) =>
+            String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
+            isCancellationType(request.requestType) && request.status === 'APPROVED'
+          )
+        ];
+        const requestCopies = uniqueRequestsById(approvedRequestDuplicates)
+          .sort((a: any, b: any) =>
+            requestCreatedAt(a, 'createdAt') - requestCreatedAt(b, 'createdAt') ||
+            String(a.id).localeCompare(String(b.id))
+          );
+        const duplicateRequestIds = new Set(requestCopies.slice(1).map((request: any) => request.id));
+        if (duplicateRequestIds.size) {
+          const beforeHistory = (order.modificationRequests || []).length;
+          const beforeGlobal = (repairDb.orderRequests || []).length;
+          order.modificationRequests = (order.modificationRequests || []).filter((request: any) =>
+            !(isCancellationType(request.requestType) &&
+              request.status === 'APPROVED' && duplicateRequestIds.has(request.id))
+          );
+          repairDb.orderRequests = (repairDb.orderRequests || []).filter((request: any) =>
+            !(String(request.masterOrderId || request.orderId || '') === String(orderKey) &&
+              isCancellationType(request.requestType) &&
+              request.status === 'APPROVED' && duplicateRequestIds.has(request.id))
+          );
+          repairedApprovalState ||= beforeHistory !== order.modificationRequests.length || beforeGlobal !== repairDb.orderRequests.length;
+        }
+      }
+      if (repairedApprovalState) {
+        if (!isOrdersSqlCutoverEnabled()) saveDatabase(repairDb);
+        scopedOrders = repairDb.orders;
+      }
+    }
+
     let filtered = [...(scopedOrders ?? (db.orders || []))];
     if (authRole === 'CUSTOMER') {
       // Archived orders remain visible in a customer's own history.
