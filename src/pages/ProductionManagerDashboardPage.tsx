@@ -5,6 +5,7 @@ import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
 import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
+import { mergeServerOrderAfterVersionConflict } from '../utils/orderVersionConflict';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { getAppNavigationSnapshotValue, replaceAppNavigationSnapshot } from '../utils/appNavigationHistory';
 import { playSirenAlarm } from '../utils/sirenAlarm';
@@ -580,6 +581,10 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
       const data = await res.json();
       if (!res.ok || !data.success) {
+        if (res.status === 409 && data.order) {
+          setOrders(current => current.map(order => mergeServerOrderAfterVersionConflict(order, data.order) || order));
+          setStockCheckOrder(current => mergeServerOrderAfterVersionConflict(current, data.order));
+        }
         throw new Error(data.error || 'Failed to save ready stock check.');
       }
       if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === stockCheckOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
@@ -619,7 +624,13 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to accept materials');
+      if (!res.ok) {
+        if (res.status === 409 && data.order) {
+          setOrders(current => current.map(order => mergeServerOrderAfterVersionConflict(order, data.order) || order));
+          setAcceptingMaterialOrder(current => mergeServerOrderAfterVersionConflict(current, data.order));
+        }
+        throw new Error(data.error || 'Failed to accept materials');
+      }
       if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === acceptingMaterialOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
       alert('Materials accepted! Assembly line is now actively In Production.');
@@ -652,7 +663,13 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to complete production');
+      if (!res.ok) {
+        if (res.status === 409 && data.order) {
+          setOrders(current => current.map(order => mergeServerOrderAfterVersionConflict(order, data.order) || order));
+          setCompletingOrder(current => mergeServerOrderAfterVersionConflict(current, data.order));
+        }
+        throw new Error(data.error || 'Failed to complete production');
+      }
       if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === completingOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
       alert(`Production assembly recorded (${pQty} units reported). QC / Accounting notified; original issued-based deliverable and billing totals remain unchanged.`);
@@ -693,7 +710,13 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to complete QC');
+      if (!res.ok) {
+        if (res.status === 409 && data.order) {
+          setOrders(current => current.map(order => mergeServerOrderAfterVersionConflict(order, data.order) || order));
+          setQcOrder(current => mergeServerOrderAfterVersionConflict(current, data.order));
+        }
+        throw new Error(data.error || 'Failed to complete QC');
+      }
       if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === qcOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
       alert(status === 'MATCH' 
@@ -733,7 +756,13 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to save packing photo(s)');
+      if (!res.ok) {
+        if (res.status === 409 && data.order) {
+          setOrders(current => current.map(order => mergeServerOrderAfterVersionConflict(order, data.order) || order));
+          setPackingOrder(current => mergeServerOrderAfterVersionConflict(current, data.order));
+        }
+        throw new Error(data.error || 'Failed to save packing photo(s)');
+      }
       if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === packingOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
       alert(`Packing complete with ${urls.length} photo(s)! Order moved to Delivery/Dispatch queue.`);

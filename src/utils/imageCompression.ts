@@ -231,8 +231,9 @@ export async function compressImageForUpload(
   const crop = getSourceRect(sourceWidth, sourceHeight, preset);
   const initial = getInitialDimensions(sourceWidth, sourceHeight, crop, options);
   const isAlreadyWithinBounds = preset === 'photo-3:4'
-    ? Math.abs(sourceWidth / sourceHeight - PHOTO_WIDTH / PHOTO_HEIGHT) < 0.001 &&
-      sourceWidth <= PHOTO_WIDTH && sourceHeight <= PHOTO_HEIGHT
+    ? !isCanvasSource(input) &&
+      ['image/jpeg', 'image/webp'].includes(input.type.toLowerCase()) &&
+      sourceWidth === PHOTO_WIDTH && sourceHeight === PHOTO_HEIGHT
     : Math.max(sourceWidth, sourceHeight) <= (options.maxDimension ?? DOCUMENT_MAX_DIMENSION) &&
       (!options.maxWidth || sourceWidth <= options.maxWidth) &&
       (!options.maxHeight || sourceHeight <= options.maxHeight);
@@ -260,6 +261,9 @@ export async function compressImageForUpload(
         mimeType: encoded.mimeType,
         compressed: true
       };
+    }
+    if (preset === 'photo-3:4') {
+      throw new Error('Could not prepare a 1920 × 2560 photo within the 400 KB upload limit. Choose another photo or try again.');
     }
     if (width <= 1 && height <= 1) break;
     width = Math.max(1, Math.floor(width * 0.9));

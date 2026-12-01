@@ -5,6 +5,7 @@ import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
 import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
+import { mergeServerOrderAfterVersionConflict } from '../utils/orderVersionConflict';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { getAppNavigationSnapshotValue, replaceAppNavigationSnapshot } from '../utils/appNavigationHistory';
 import { playSirenAlarm } from '../utils/sirenAlarm';
@@ -564,7 +565,13 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to issue material');
+      if (!res.ok) {
+        if (res.status === 409 && data.order) {
+          setOrders(current => current.map(order => mergeServerOrderAfterVersionConflict(order, data.order) || order));
+          setIssuingOrder(current => mergeServerOrderAfterVersionConflict(current, data.order));
+        }
+        throw new Error(data.error || 'Failed to issue material');
+      }
       if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === issuingOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
       alert(`Materials successfully issued (${actualQty} units) with ${issuePhotos.length} photo(s)! ${
@@ -648,7 +655,13 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to complete packing');
+      if (!res.ok) {
+        if (res.status === 409 && data.order) {
+          setOrders(current => current.map(order => mergeServerOrderAfterVersionConflict(order, data.order) || order));
+          setPackingOrder(current => mergeServerOrderAfterVersionConflict(current, data.order));
+        }
+        throw new Error(data.error || 'Failed to complete packing');
+      }
       if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === packingOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
       alert(`Packing complete with ${urls.length} photo(s)! Order moved to Delivery/Dispatch queue (Billing Pending in Accounting).`);
@@ -692,7 +705,13 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to dispatch order');
+      if (!res.ok) {
+        if (res.status === 409 && data.order) {
+          setOrders(current => current.map(order => mergeServerOrderAfterVersionConflict(order, data.order) || order));
+          setDispatchOrder(current => mergeServerOrderAfterVersionConflict(current, data.order));
+        }
+        throw new Error(data.error || 'Failed to dispatch order');
+      }
       if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === dispatchOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
       alert(`Order #${dispatchOrder.masterOrderId || dispatchOrder.id} dispatched with ${parcelPhotos.length} parcel photo(s)${biltyPhoto ? ' and bilty photo' : ''}!`);

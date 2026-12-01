@@ -5,6 +5,7 @@ import { OrderRouteBadge } from '../components/dashboard/OrderRouteBadge';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
 import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
+import { mergeServerOrderAfterVersionConflict } from '../utils/orderVersionConflict';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { getAppNavigationSnapshotValue, replaceAppNavigationSnapshot } from '../utils/appNavigationHistory';
 import { playSirenAlarm } from '../utils/sirenAlarm';
@@ -530,7 +531,13 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to route order');
+      if (!res.ok) {
+        if (res.status === 409 && data.order) {
+          setOrders(current => current.map(order => mergeServerOrderAfterVersionConflict(order, data.order) || order));
+          setRoutingOrder(current => mergeServerOrderAfterVersionConflict(current, data.order));
+        }
+        throw new Error(data.error || 'Failed to route order');
+      }
       if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === routingOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
 
       const targetDept = selectedDivision === 'PRODUCTION_LINE' ? 'Production Line' : 'Store Keeper (SKD Line)';

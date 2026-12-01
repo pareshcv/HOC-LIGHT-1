@@ -35,7 +35,7 @@ export function getChangedRecordIds<T extends { id?: unknown }>(before: T[] | un
 
 /** Direct factory order routes live under /crm but must use Orders SQL persistence. */
 export function isDirectFactoryOrderPersistencePath(path: unknown): boolean {
-  return /^\/crm\/direct-factory-order(?:\/|$)/i.test(String(path || ''));
+  return /^\/(?:api\/)?crm\/direct-factory-order(?:\/|$)/i.test(String(path || '').trim());
 }
 
 /**
