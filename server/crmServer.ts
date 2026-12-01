@@ -77,6 +77,8 @@ import {
   saveOrderItemSuggestions,
   listOrderItemSuggestions,
   replaceOrderItemSuggestions,
+  deleteOrderItemSuggestionRows,
+  cloneOrderItemSuggestionVariants,
   listOrderItemSuggestionColumns,
   replaceOrderItemSuggestionColumns,
   listOrderItemSuggestionCategories,
@@ -2364,6 +2366,36 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       if (validationError) return res.status(400).json({ error: message });
       console.error('[Admin order item suggestions] Replace failed:', error?.message || error);
       return res.status(503).json({ error: 'Suggestion list could not be updated. Please try again.' });
+    }
+  });
+
+  router.delete('/crm/admin/order-item-suggestions/selected', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+    const user = (req as any).user || {};
+    const actor = String(user.name || user.identifier || user.userId || 'Admin');
+    try {
+      const result = await deleteOrderItemSuggestionRows(req.body?.ids);
+      await logAdminAuditAction(actor, 'DELETE_ORDER_ITEM_SUGGESTIONS', 'ORDER_ITEM_SUGGESTION_LIST', 'SELECTED_ROWS', result);
+      return res.json({ success: true, ...result });
+    } catch (error: any) {
+      const message = String(error?.message || '');
+      if (/select between|unique whole numbers|no longer exist|list changed/i.test(message)) return res.status(400).json({ error: message });
+      console.error('[Admin order item suggestions] Selected delete failed:', error?.message || error);
+      return res.status(503).json({ error: 'Selected suggestions could not be deleted. Please reload and try again.' });
+    }
+  });
+
+  router.post('/crm/admin/order-item-suggestions/clone', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+    const user = (req as any).user || {};
+    const actor = String(user.name || user.identifier || user.userId || 'Admin');
+    try {
+      const result = await cloneOrderItemSuggestionVariants(req.body?.ids, req.body?.sourceModel, req.body?.targetModel, actor);
+      await logAdminAuditAction(actor, 'CLONE_ORDER_ITEM_SUGGESTIONS', 'ORDER_ITEM_SUGGESTION_LIST', String(req.body?.targetModel || '').slice(0, 255), result);
+      return res.json({ success: true, ...result });
+    } catch (error: any) {
+      const message = String(error?.message || '');
+      if (/select between|unique whole numbers|different new model|model numbers|begin with|invalid supply type|2–255 characters/i.test(message)) return res.status(400).json({ error: message });
+      console.error('[Admin order item suggestions] Variant copy failed:', error?.message || error);
+      return res.status(503).json({ error: 'Selected variants could not be copied. Please reload and try again.' });
     }
   });
 

@@ -1136,6 +1136,130 @@ export async function replaceOrderItemSuggestions(
   }
 }
 
+export async function deleteOrderItemSuggestionRows(idsValue: unknown): Promise<{ removed: number }> {
+  if (!Array.isArray(idsValue) || idsValue.length < 1 || idsValue.length > 500) {
+    throw new Error('Select between 1 and 500 suggestion rows.');
+  }
+  const ids = idsValue.map(value => String(value ?? '').trim());
+  if (ids.some(id => !/^\\d+$/.test(id)) || new Set(ids).size !== ids.length) {
+    throw new Error('Suggestion IDs must be unique whole numbers.');
+  }
+  const currentPool = await initMySQLPool();
+  if (!currentPool) throw new Error('MySQL is unavailable.');
+  const connection = await currentPool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows]: any = await connection.execute(
+      `SELECT id, supply_type FROM hoc_order_item_suggestions WHERE id IN (${ids.map(() => '?').join(', ')}) FOR UPDATE`,
+      ids
+    );
+    if (rows.length !== ids.length) throw new Error('One or more selected suggestions no longer exist. Reload the list and try again.');
+    const [result]: any = await connection.execute(
+      `DELETE FROM hoc_order_item_suggestions WHERE id IN (${ids.map(() => '?').join(', ')})`,
+      ids
+    );
+    const removed = Number(result?.affectedRows || 0);
+    if (removed !== ids.length) throw new Error('The selected suggestion list changed. Reload and try again.');
+    await connection.commit();
+    for (const row of rows) {
+      const type = normalizeOrderSuggestionType(row.supply_type) || normalizeCustomOrderSuggestionCategory(row.supply_type);
+      if (type) suggestionListCache.delete(type as OrderSuggestionType);
+    }
+    return { removed };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+export async function cloneOrderItemSuggestionVariants(
+  idsValue: unknown,
+  sourceModelValue: unknown,
+  targetModelValue: unknown,
+  createdBy = ''
+): Promise<{ selected: number; created: number; skipped: number }> {
+  if (!Array.isArray(idsValue) || idsValue.length < 1 || idsValue.length > 500) {
+    throw new Error('Select between 1 and 500 saved suggestion rows.');
+  }
+  const ids = idsValue.map(value => String(value ?? '').trim());
+  if (ids.some(id => !/^\\d+$/.test(id)) || new Set(ids).size !== ids.length) {
+    throw new Error('Suggestion IDs must be unique whole numbers.');
+  }
+  const sourceModel = String(sourceModelValue ?? '').normalize('NFKC').trim().replace(/\\s+/g, ' ');
+  const targetModel = String(targetModelValue ?? '').normalize('NFKC').trim().replace(/\\s+/g, ' ');
+  if (!sourceModel || sourceModel.length > 64 || !targetModel || targetModel.length > 64) {
+    throw new Error('Model numbers must contain 1–64 characters.');
+  }
+  if (normalizeOrderSuggestionValue(sourceModel) === normalizeOrderSuggestionValue(targetModel)) {
+    throw new Error('Choose a different new model number.');
+  }
+
+  const currentPool = await initMySQLPool();
+  if (!currentPool) throw new Error('MySQL is unavailable.');
+  const connection = await currentPool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows]: any = await connection.execute(
+      `SELECT id, supply_type, suggestion_value, tax_percentage, parent_housing_id, custom_fields_json
+         FROM hoc_order_item_suggestions WHERE id IN (${ids.map(() => '?').join(', ')}) FOR UPDATE`,
+      ids
+    );
+    if (rows.length !== ids.length) throw new Error('One or more selected suggestions no longer exist. Reload the list and try again.');
+
+    const grouped = new Map<string, any[]>();
+    for (const row of rows) {
+      const value = String(row.suggestion_value || '');
+      const prefixMatches = value.slice(0, sourceModel.length).toLocaleLowerCase('en') === sourceModel.toLocaleLowerCase('en');
+      const boundaryMatches = value.length === sourceModel.length || /\\s/.test(value[sourceModel.length] || '');
+      if (!prefixMatches || !boundaryMatches) throw new Error('Every selected suggestion must begin with the existing model number.');
+      const type = normalizeOrderSuggestionType(row.supply_type) || normalizeCustomOrderSuggestionCategory(row.supply_type);
+      if (!type || type === 'SKD') throw new Error('One or more selected suggestions use an invalid supply type.');
+      const nextValue = (targetModel + value.slice(sourceModel.length)).normalize('NFKC').trim().replace(/\\s+/g, ' ');
+      if (nextValue.length < 2 || nextValue.length > 255) throw new Error('Copied suggestion text must be 2–255 characters.');
+      const key = String(type) + ':' + normalizeOrderSuggestionValue(nextValue).slice(0, 255);
+      const list = grouped.get(String(type)) || [];
+      list.push({ row, type, nextValue, key });
+      grouped.set(String(type), list);
+    }
+
+    let created = 0;
+    let skipped = 0;
+    for (const [type, entries] of grouped) {
+      const aliases = suggestionSupplyTypeAliases(type);
+      const [existingRows]: any = await connection.execute(
+        `SELECT normalized_value FROM hoc_order_item_suggestions WHERE supply_type IN (${aliases.map(() => '?').join(', ')}) FOR UPDATE`,
+        aliases
+      );
+      const existing = new Set<string>(existingRows.map((row: any) => String(row.normalized_value || '')));
+      for (const entry of entries) {
+        const normalized = normalizeOrderSuggestionValue(entry.nextValue).slice(0, 255);
+        if (existing.has(normalized)) { skipped++; continue; }
+        let customFields: Record<string, unknown> = {};
+        try { customFields = entry.row.custom_fields_json ? JSON.parse(String(entry.row.custom_fields_json)) : {}; } catch {}
+        await connection.execute(
+          `INSERT INTO hoc_order_item_suggestions
+             (supply_type, suggestion_value, normalized_value, tax_percentage, parent_housing_id, custom_fields_json, source, created_by)
+           VALUES (?, ?, ?, ?, ?, ?, 'manual', ?)`,
+          [type, entry.nextValue, normalized, parseItemTaxPercentage(entry.row.tax_percentage) ?? getDefaultItemTaxPercentage(entry.nextValue),
+            entry.row.parent_housing_id || null, JSON.stringify(customFields), createdBy.slice(0, 255) || null]
+        );
+        existing.add(normalized);
+        created++;
+      }
+      suggestionListCache.delete(type as OrderSuggestionType);
+    }
+    await connection.commit();
+    return { selected: rows.length, created, skipped };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
 export async function listOrderItemSuggestionCategories(): Promise<string[]> {
   const currentPool = await initMySQLPool();
   if (!currentPool) throw new Error('MySQL is unavailable.');

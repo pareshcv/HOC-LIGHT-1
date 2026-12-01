@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Download, RefreshCw, Upload, Save, ListFilter, Plus, Trash2 } from 'lucide-react';
+import { Download, RefreshCw, Upload, Save, ListFilter, Plus, Trash2, Copy } from 'lucide-react';
 import { ORDER_SUPPLY_TYPES, tryNormalizeSupplyType } from '../../utils/universalOrderItemUtils';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../../utils/orderItemTax';
 import { refreshOrderSupplyTypes } from '../../utils/useOrderSupplyTypes';
@@ -8,6 +8,8 @@ type SuggestionType = string;
 type ImportRow = { id?: string; supplyType: SuggestionType; value: string; taxPercentage: ItemTaxPercentage };
 type ManagedRow = { id?: string; supplyType: SuggestionType; value: string; taxPercentage: ItemTaxPercentage; parentHousingId?: string; customFields: Record<string, string> };
 type CustomColumn = { key: string; label: string; position: number };
+
+const SHOW_ALL_ITEMS = '__SHOW_ALL_ITEMS__';
 
 const FILE_SLUG_BY_CATEGORY: Record<string, string> = {
   Housing: 'housing',
@@ -79,9 +81,114 @@ export const OrderItemSuggestionsManager: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [loadedCategory, setLoadedCategory] = useState<SuggestionType | null>(null);
+  const [selectedRowKeys, setSelectedRowKeys] = useState<string[]>([]);
+  const [sourceModel, setSourceModel] = useState('');
+  const [targetModel, setTargetModel] = useState('');
+
+  const rowKey = (row: ManagedRow, index: number) => row.id
+    ? `${row.supplyType}:${row.id}`
+    : `${row.supplyType}:new:${index}`;
+  const selectedRows = managedRows.filter((row, index) => selectedRowKeys.includes(rowKey(row, index)));
+  const allRowsSelected = managedRows.length > 0 && managedRows.every((row, index) => selectedRowKeys.includes(rowKey(row, index)));
+
+  const fetchManagedRows = async (category: SuggestionType): Promise<ManagedRow[]> => {
+    const categories = category === SHOW_ALL_ITEMS ? supplyTypes : [category];
+    const results = await Promise.all(categories.map(async supplyType => {
+      const response = await fetch(`/api/crm/admin/order-item-suggestions?supplyType=${encodeURIComponent(supplyType)}`);
+      const data = await response.json();
+      if (!response.ok || !Array.isArray(data.suggestions)) throw new Error(data.error || `Could not load ${supplyType} suggestions.`);
+      return data.suggestions.map((item: any) => ({
+        id: String(item.id), supplyType, value: String(item.value || ''),
+        taxPercentage: parseItemTaxPercentage(item.taxPercentage) ?? getDefaultItemTaxPercentage(item.value),
+        parentHousingId: item.parentHousingId, customFields: item.customFields || {}
+      }));
+    }));
+    return results.flat();
+  };
+
+  const loadManagedRows = async () => {
+    setBusyAction('load'); setMessage(''); setIsError(false);
+    try {
+      setManagedRows(await fetchManagedRows(selectedCategory));
+      setSelectedRowKeys([]);
+      setSourceModel('');
+      setLoadedCategory(selectedCategory);
+    } catch (error: any) {
+      setMessage(error?.message || 'Could not load suggestions.');
+      setIsError(true);
+    } finally { setBusyAction(''); }
+  };
+
+  const deleteSelectedRows = async () => {
+    if (!selectedRows.length) return;
+    if (!window.confirm(`Delete ${selectedRows.length} selected suggestion row(s)? This cannot be undone.`)) return;
+    setBusyAction('delete-selected'); setMessage(''); setIsError(false);
+    const selectedKeys = new Set(selectedRowKeys);
+    const ids = selectedRows.filter(row => row.id).map(row => String(row.id));
+    try {
+      if (ids.length) {
+        const response = await fetch('/api/crm/admin/order-item-suggestions/selected', {
+          method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids })
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.error || 'Could not delete selected suggestions.');
+      }
+      setManagedRows(rows => rows.filter((row, index) => !selectedKeys.has(rowKey(row, index))));
+      setSelectedRowKeys([]);
+      setSourceModel('');
+      setMessage(`${selectedRows.length} selected row(s) deleted.`);
+    } catch (error: any) {
+      setMessage(error?.message || 'Could not delete selected suggestions.');
+      setIsError(true);
+    } finally { setBusyAction(''); }
+  };
+
+  const cloneSelectedRows = async () => {
+    if (!selectedRows.length) return;
+    if (selectedRows.some(row => !row.id)) {
+      setMessage('Save new rows before copying their variants.');
+      setIsError(true);
+      return;
+    }
+    const source = sourceModel.normalize('NFKC').trim().replace(/\\s+/g, ' ');
+    const target = targetModel.normalize('NFKC').trim().replace(/\\s+/g, ' ');
+    if (source.length < 1 || target.length < 1 || source.toLocaleLowerCase('en') === target.toLocaleLowerCase('en')) {
+      setMessage('Enter different existing and new model numbers.');
+      setIsError(true);
+      return;
+    }
+    const invalidRow = selectedRows.find(row => {
+      const value = row.value.trim();
+      return !value.toLocaleLowerCase('en').startsWith(source.toLocaleLowerCase('en')) ||
+        (value.length > source.length && !/\\s/.test(value[source.length]));
+    });
+    if (invalidRow) {
+      setMessage(`Selected rows must start with the existing model number “${source}”.`);
+      setIsError(true);
+      return;
+    }
+    setBusyAction('copy-selected'); setMessage(''); setIsError(false);
+    try {
+      const response = await fetch('/api/crm/admin/order-item-suggestions/clone', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: selectedRows.map(row => String(row.id)), sourceModel: source, targetModel: target })
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Could not copy selected variants.');
+      setManagedRows(await fetchManagedRows(selectedCategory));
+      setSelectedRowKeys([]);
+      setSourceModel('');
+      setTargetModel('');
+      setLoadedCategory(selectedCategory);
+      setMessage(`${data.created} variant(s) copied to model ${target}.${data.skipped ? ` ${data.skipped} duplicate(s) skipped.` : ''}`);
+    } catch (error: any) {
+      setMessage(error?.message || 'Could not copy selected variants.');
+      setIsError(true);
+    } finally { setBusyAction(''); }
+  };
 
   const saveManagedRows = async () => {
-    if (loadedCategory !== selectedCategory) { setMessage('Load this supply type before saving.'); setIsError(true); return; }
+    if (selectedCategory === SHOW_ALL_ITEMS || loadedCategory !== selectedCategory) { setMessage('Load one supply type before saving.'); setIsError(true); return; }
     setBusyAction('save-rows'); setMessage(''); setIsError(false);
     try {
       const response = await fetch('/api/crm/admin/order-item-suggestions', {
@@ -252,20 +359,15 @@ export const OrderItemSuggestionsManager: React.FC = () => {
 
       <div className="grid grid-cols-4 gap-2 lg:grid-cols-[minmax(220px,1.6fr)_repeat(4,minmax(125px,1fr))]">
         <select aria-label="Order suggestion division" value={selectedCategory} disabled={busy}
-          onChange={event => { setSelectedCategory(event.target.value as SuggestionType); setManagedRows([]); setLoadedCategory(null); setMessage(''); setIsError(false); }}
+          onChange={event => { setSelectedCategory(event.target.value as SuggestionType); setManagedRows([]); setSelectedRowKeys([]); setSourceModel(''); setTargetModel(''); setLoadedCategory(null); setMessage(''); setIsError(false); }}
           className="col-span-2 lg:col-span-1 h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-black uppercase tracking-wide text-slate-900 cursor-pointer">
           {supplyTypes.map(category => <option key={category} value={category}>{category}</option>)}
+          <option value={SHOW_ALL_ITEMS}>Show All Items</option>
         </select>
-        <button type="button" onClick={() => {
-          setBusyAction('load'); setMessage(''); setIsError(false);
-          fetch(`/api/crm/admin/order-item-suggestions?supplyType=${encodeURIComponent(selectedCategory)}`)
-            .then(async response => { const data = await response.json(); if (!response.ok || !Array.isArray(data.suggestions)) throw new Error(data.error || 'Could not load suggestions.');
-              setManagedRows(data.suggestions.map((item: any) => ({ id: String(item.id), supplyType: selectedCategory, value: String(item.value || ''), taxPercentage: parseItemTaxPercentage(item.taxPercentage) ?? getDefaultItemTaxPercentage(item.value), parentHousingId: item.parentHousingId, customFields: item.customFields || {} }))); setLoadedCategory(selectedCategory);
-            }).catch((error: any) => { setMessage(error?.message || 'Could not load suggestions.'); setIsError(true); }).finally(() => setBusyAction(''));
-        }} disabled={busy} className={`${buttonClass} border-slate-300 bg-slate-100 text-slate-900 hover:bg-slate-200`}><ListFilter className="h-4 w-4"/><span>Load</span></button>
-        <button type="button" onClick={() => void saveManagedRows()} disabled={busy} className={`${buttonClass} border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800`}><Save className="h-4 w-4"/><span>Save</span></button>
-        <button type="button" onClick={() => void downloadCsv(selectedCategory)} disabled={busy} className={`${buttonClass} col-span-2 lg:col-span-1 border-blue-200 bg-blue-700 text-white hover:bg-blue-800`}><Download className="h-4 w-4"/><span>Download CSV</span></button>
-        <button type="button" onClick={() => { setMessage(''); setIsError(false); fileInputRef.current?.click(); }} disabled={busy} className={`${buttonClass} col-span-2 lg:col-span-1 border-amber-300 bg-amber-400 text-slate-950 hover:bg-amber-500`}><Upload className="h-4 w-4"/><span>Upload CSV</span></button>
+        <button type="button" onClick={() => void loadManagedRows()} disabled={busy} className={`${buttonClass} border-slate-300 bg-slate-100 text-slate-900 hover:bg-slate-200`}><ListFilter className="h-4 w-4"/><span>Load</span></button>
+        <button type="button" onClick={() => void saveManagedRows()} disabled={busy || selectedCategory === SHOW_ALL_ITEMS} className={`${buttonClass} border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800`}><Save className="h-4 w-4"/><span>Save</span></button>
+        <button type="button" onClick={() => void downloadCsv(selectedCategory)} disabled={busy || selectedCategory === SHOW_ALL_ITEMS} className={`${buttonClass} col-span-2 lg:col-span-1 border-blue-200 bg-blue-700 text-white hover:bg-blue-800`}><Download className="h-4 w-4"/><span>Download CSV</span></button>
+        <button type="button" onClick={() => { setMessage(''); setIsError(false); fileInputRef.current?.click(); }} disabled={busy || selectedCategory === SHOW_ALL_ITEMS} className={`${buttonClass} col-span-2 lg:col-span-1 border-amber-300 bg-amber-400 text-slate-950 hover:bg-amber-500`}><Upload className="h-4 w-4"/><span>Upload CSV</span></button>
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={async () => {
@@ -280,7 +382,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
             await refreshOrderSupplyTypes();
           } catch (error: any) { setMessage(error?.message || 'Could not add supply type.'); setIsError(true); }
           finally { setBusyAction(''); }
-        }} disabled={busy} className="h-9 rounded-lg border px-3 text-xs font-bold"><Plus className="mr-1 inline h-3.5 w-3.5"/>Add supply type</button>
+        }} disabled={busy || selectedCategory === SHOW_ALL_ITEMS} className="h-9 rounded-lg border px-3 text-xs font-bold"><Plus className="mr-1 inline h-3.5 w-3.5"/>Add supply type</button>
         <button type="button" onClick={async () => {
           if (!window.confirm(`Delete ${selectedCategory} and its saved suggestions?`)) return;
           setBusyAction('delete-type'); setMessage(''); setIsError(false);
@@ -292,7 +394,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
             await refreshOrderSupplyTypes();
           } catch (error: any) { setMessage(error?.message || 'Could not delete supply type.'); setIsError(true); }
           finally { setBusyAction(''); }
-        }} disabled={busy || supplyTypes.length <= 1} className="h-9 rounded-lg border border-rose-300 px-3 text-xs font-bold text-rose-700"><Trash2 className="mr-1 inline h-3.5 w-3.5"/>Delete supply type</button>
+        }} disabled={busy || supplyTypes.length <= 1 || selectedCategory === SHOW_ALL_ITEMS} className="h-9 rounded-lg border border-rose-300 px-3 text-xs font-bold text-rose-700"><Trash2 className="mr-1 inline h-3.5 w-3.5"/>Delete supply type</button>
       </div>
 
       <input
@@ -313,25 +415,43 @@ export const OrderItemSuggestionsManager: React.FC = () => {
       <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-slate-300">
         <table className="w-full min-w-[720px] border-collapse text-left text-xs">
           <thead className="bg-slate-100 text-slate-800"><tr>
-            <th className="border px-2 py-2">ID</th><th className="border px-2 py-2">Supply Type</th>
+            <th className="border px-2 py-2"><input type="checkbox" aria-label="Select all loaded suggestion rows" checked={allRowsSelected} onChange={event => { if (event.target.checked) { setSelectedRowKeys(managedRows.map(rowKey)); const first = managedRows[0]?.value.trim().split(/\\s+/)[0] || ''; setSourceModel(first); } else { setSelectedRowKeys([]); setSourceModel(''); } }} /></th>
+            <th className="border px-2 py-2">S.No.</th><th className="border px-2 py-2">ID</th><th className="border px-2 py-2">Supply Type</th>
             <th className="border px-2 py-2">Item Description</th><th className="border px-2 py-2">Tax %</th>
             <th className="border px-2 py-2">Parent Housing</th>{customColumns.map(column => <th key={column.key} className="border px-2 py-2">{column.label}</th>)}
           </tr></thead>
-          <tbody>{managedRows.map((row, index) => (
-            <tr key={row.id || `new-${index}`}>
-              <td className="border px-2 py-1.5">{row.id || 'New'}</td>
-              <td className="border px-2 py-1.5">{selectedCategory}</td>
-              <td className="border px-2 py-1.5"><input aria-label={`Description for ${selectedCategory} row ${index + 1}`} value={row.value} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, value: event.target.value } : item))} className="w-full rounded-md border px-2 py-1" /></td>
-              <td className="border px-2 py-1.5"><select aria-label={`Tax percentage for ${row.value || 'new item'}`} value={row.taxPercentage} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, taxPercentage: parseItemTaxPercentage(event.target.value) ?? 18 } : item))} className="rounded-md border bg-white px-2 py-1">{[0, 5, 12, 18, 28].map(rate => <option key={rate} value={rate}>{rate}%</option>)}</select></td>
-              <td className="border px-2 py-1.5">{selectedCategory === 'Finish' ? <select aria-label={`Parent housing for ${row.value || 'item'}`} value={row.parentHousingId || ''} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, parentHousingId: event.target.value || undefined } : item))} className="w-full rounded-md border bg-white px-2 py-1"><option value="">Not linked</option>{housingRows.map(housing => <option key={housing.id} value={housing.id}>{housing.value}</option>)}</select> : '—'}</td>
-              {customColumns.map(column => <td key={column.key} className="border px-2 py-1.5"><input aria-label={column.label + ' for ' + (row.value || 'new item')} value={row.customFields?.[column.key] || ''} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, customFields: { ...(item.customFields || {}), [column.key]: event.target.value } } : item))} className="w-full rounded-md border px-2 py-1" /></td>)}
-            </tr>
-          ))}</tbody>
+          <tbody>{managedRows.map((row, index) => {
+            const key = rowKey(row, index);
+            const rowEditable = selectedCategory !== SHOW_ALL_ITEMS;
+            return (
+              <tr key={key}>
+                <td className="border px-2 py-1.5"><input type="checkbox" aria-label={`Select suggestion row ${index + 1}`} checked={selectedRowKeys.includes(key)} onChange={event => {
+                  setSelectedRowKeys(previous => event.target.checked ? [...previous, key] : previous.filter(value => value !== key));
+                  if (event.target.checked && !selectedRowKeys.length) setSourceModel(row.value.trim().split(/\\s+/)[0] || '');
+                }} /></td>
+                <td className="border px-2 py-1.5 font-mono">{index + 1}</td>
+                <td className="border px-2 py-1.5">{row.id || 'New'}</td>
+                <td className="border px-2 py-1.5">{row.supplyType}</td>
+                <td className="border px-2 py-1.5"><input aria-label={`Description for ${row.supplyType} row ${index + 1}`} value={row.value} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, value: event.target.value } : item))} className="w-full rounded-md border px-2 py-1 disabled:bg-slate-100" /></td>
+                <td className="border px-2 py-1.5"><select aria-label={`Tax percentage for ${row.value || 'new item'}`} value={row.taxPercentage} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, taxPercentage: parseItemTaxPercentage(event.target.value) ?? 18 } : item))} className="rounded-md border bg-white px-2 py-1 disabled:bg-slate-100">{[0, 5, 12, 18, 28].map(rate => <option key={rate} value={rate}>{rate}%</option>)}</select></td>
+                <td className="border px-2 py-1.5">{row.supplyType === 'Finish' && rowEditable ? <select aria-label={`Parent housing for ${row.value || 'item'}`} value={row.parentHousingId || ''} disabled={busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, parentHousingId: event.target.value || undefined } : item))} className="w-full rounded-md border bg-white px-2 py-1"><option value="">Not linked</option>{housingRows.map(housing => <option key={housing.id} value={housing.id}>{housing.value}</option>)}</select> : row.supplyType === 'Finish' ? (housingRows.find(housing => housing.id === row.parentHousingId)?.value || '—') : '—'}</td>
+                {customColumns.map(column => <td key={column.key} className="border px-2 py-1.5"><input aria-label={column.label + ' for ' + (row.value || 'new item')} value={row.customFields?.[column.key] || ''} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, customFields: { ...(item.customFields || {}), [column.key]: event.target.value } } : item)} className="w-full rounded-md border px-2 py-1 disabled:bg-slate-100" /></td>)}
+              </tr>
+            );
+          })}</tbody>
         </table>
-        <div className="flex flex-wrap gap-2 border-t bg-slate-50 p-2">
-          <button type="button" disabled={busy} onClick={() => setManagedRows(rows => [...rows, { supplyType: selectedCategory, value: '', taxPercentage: 18, customFields: {} }])} className="rounded-lg border px-3 py-2 text-xs font-bold">Add row</button>
+        <div className="flex flex-wrap items-center gap-2 border-t bg-slate-50 p-2">
+          <span className="mr-auto text-xs font-semibold text-slate-600">{selectedRowKeys.length} selected</span>
+          <button type="button" disabled={busy || !selectedRows.length} onClick={() => void deleteSelectedRows()} className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-bold text-rose-700">Delete Selected</button>
+          <label className="flex items-center gap-1 text-[11px] font-semibold">Existing model
+            <input aria-label="Existing model prefix" value={sourceModel} onChange={event => setSourceModel(event.target.value)} disabled={busy || !selectedRows.length} className="w-28 rounded-md border px-2 py-1" />
+          </label>
+          <label className="flex items-center gap-1 text-[11px] font-semibold">New model
+            <input aria-label="New model number" value={targetModel} onChange={event => setTargetModel(event.target.value)} disabled={busy || !selectedRows.length} className="w-28 rounded-md border px-2 py-1" />
+          </label>
+          <button type="button" disabled={busy || !selectedRows.length} onClick={() => void cloneSelectedRows()} className="rounded-lg border border-blue-300 px-3 py-2 text-xs font-bold text-blue-800"><Copy className="mr-1 inline h-3.5 w-3.5"/>Copy Variants</button>
+          <button type="button" disabled={busy || selectedCategory === SHOW_ALL_ITEMS} onClick={() => setManagedRows(rows => [...rows, { supplyType: selectedCategory, value: '', taxPercentage: 18, customFields: {} }])} className="rounded-lg border px-3 py-2 text-xs font-bold">Add row</button>
           <button type="button" disabled={busy} onClick={() => void addCustomColumn()} className="rounded-lg border px-3 py-2 text-xs font-bold">Add new column</button>
-
         </div>
       </div>
 
