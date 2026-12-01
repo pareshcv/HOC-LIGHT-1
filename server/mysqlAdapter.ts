@@ -2858,6 +2858,18 @@ async function hasSnapshotDomainParity(snapshot: any, currentPool: mysql.Pool, o
 }
 
 /**
+ * Keep Orders backfill incremental against the Orders rows loaded from SQL.
+ * A forced full sync would re-upsert each SQL-derived row and can trip the
+ * optimistic version guard when orders.version differs from data_json.version.
+ */
+export function getSnapshotDomainBackfillForceFull(domain: string, hasRelationalBaseline: boolean): boolean {
+  if (domain === 'orders' && !hasRelationalBaseline) {
+    throw new Error('Orders snapshot backfill requires a relational baseline.');
+  }
+  return domain !== 'orders';
+}
+
+/**
  * Idempotently backfill every mapped top-level domain table from the canonical
  * snapshot. Checkpoints complete only after ID and JSON-content parity passes;
  * retries safely replay upserts if the process stops mid-run.
@@ -2874,7 +2886,7 @@ async function startSnapshotDomainBackfill(snapshot: any, currentPool: mysql.Poo
       await currentPool.execute(
         `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
          VALUES (?, 'start', 'running', 0)
-         ON DUPLICATE KEY UPDATE checkpoint_value = 'start', status = 'running'`,
+         ON DUPLICATE KEY UPDATE checkpoint_value = 'start', status = 'running', processed_count = 0`,
         [SNAPSHOT_DOMAIN_BACKFILL_KEY]
       );
       const tombstones = await Promise.all([
@@ -2912,10 +2924,11 @@ async function startSnapshotDomainBackfill(snapshot: any, currentPool: mysql.Poo
         await currentPool.execute(
           `INSERT INTO hoc_migration_checkpoints (migration_key, checkpoint_value, status, processed_count)
            VALUES (?, 'start', 'running', 0)
-           ON DUPLICATE KEY UPDATE checkpoint_value = 'start', status = 'running'`,
+           ON DUPLICATE KEY UPDATE checkpoint_value = 'start', status = 'running', processed_count = 0`,
           [domainKey]
         );
-        const synced = await runRelationalSync(snapshot, currentPool, true, domain);
+        const forceFull = getSnapshotDomainBackfillForceFull(domain, lastRelationalSnapshotSignatures?.has(domain) === true);
+        const synced = await runRelationalSync(snapshot, currentPool, forceFull, domain);
         if (!synced || !(await hasSnapshotDomainParity(snapshot, currentPool, domain))) {
           throw new Error(`Snapshot-to-domain ID parity failed for ${domain}.`);
         }
