@@ -193,7 +193,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
     }
   };
 
-  return <section className="space-y-2 rounded-xl border p-2 sm:space-y-3 sm:p-3" data-theme-surface-level="3">
+  return <section className="min-w-0 space-y-1.5 rounded-xl border p-1.5 sm:space-y-2 sm:p-2" data-theme-surface-level="3">
     <h4 className="text-sm font-bold">Generate PI – Editable Lines</h4>
     <div className="overflow-x-auto touch-pan-x">
       <table className="min-w-[480px] w-full table-fixed text-xs text-left">
@@ -251,16 +251,16 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
         </label>
       ))}
     </div>
-    {canGenerateDocument ? <div ref={previewScrollRef} className="overflow-x-auto touch-pan-x">
-      <div ref={previewRef} className="w-[760px] min-w-[760px] box-border px-3 pt-3 pb-[2px] text-sm font-sans border border-black" style={{ backgroundColor: '#ffffff', color: '#000000' }}>
-        <h2 className="text-center font-bold text-xl mb-5">PROFORMA INVOICE</h2>
-        <div className="flex justify-between gap-6 mb-4">
+    {canGenerateDocument ? <div ref={previewScrollRef} className="min-w-0 overflow-hidden">
+      <div ref={previewRef} className="w-full min-w-0 max-w-full box-border px-2 pt-2 pb-[2px] text-xs font-sans border border-black sm:px-3 sm:text-sm" style={{ backgroundColor: '#ffffff', color: '#000000' }}>
+        <h2 className="text-center font-bold text-base mb-2 sm:text-xl sm:mb-3">PROFORMA INVOICE</h2>
+        <div className="flex min-w-0 justify-between gap-2 mb-2 text-[11px] sm:gap-4 sm:mb-3 sm:text-sm">
           <span><strong>Party:</strong> <strong style={{ fontSize: '1.2em' }}>{party}</strong><br/><strong>Mobile:</strong> {mobile || '-'}</span>
           <span className="text-right"><strong>Order:</strong> {referenceId}<br/><strong>Date:</strong> {new Date().toLocaleDateString('en-IN')}</span>
         </div>
         <table className="w-full border-collapse border border-black text-left table-fixed" style={{ backgroundColor: '#ffffff', color: '#000000' }}>
-          <colgroup><col style={{ width: '5%' }}/><col style={{ width: '46%' }}/><col style={{ width: '8%' }}/><col style={{ width: '14%' }}/><col style={{ width: '9%' }}/><col style={{ width: '18%' }}/></colgroup>
-          <thead><tr>{['Sr.', 'Item Description', 'Qty', 'Rate', 'Tax', 'Amount'].map(title => <th key={title} className="border border-black px-1 py-0.5" style={{ backgroundColor: '#dedede', color: '#000000', fontSize: '1rem', fontWeight: 800 }}>{title}</th>)}</tr></thead>
+          <colgroup><col style={{ width: '5%' }}/><col style={{ width: '42%' }}/><col style={{ width: '9%' }}/><col style={{ width: '15%' }}/><col style={{ width: '9%' }}/><col style={{ width: '20%' }}/></colgroup>
+          <thead><tr>{['Sr.', 'Item Description', 'Qty', 'Rate', 'Tax', 'Amount'].map(title => <th key={title} className="border border-black px-1 py-0.5" style={{ backgroundColor: '#dedede', color: '#000000', fontSize: '0.8rem', fontWeight: 800 }}>{title}</th>)}</tr></thead>
           <tbody style={{ backgroundColor: '#ffffff' }}>{invoiceTotals?.lines.map((line, index) => <tr key={line.id + '-' + index}>
             <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{index + 1}</td>
             <td className="border border-black px-1 py-0.5 break-words" style={{ backgroundColor: '#ffffff' }}>{line.description}</td>
@@ -285,7 +285,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
             </div>
           )}
           {hasBankPayment && bankDetails?.qrCodeUrl && (
-            <img data-pi-bank-qr crossOrigin="anonymous" src={bankDetails.qrCodeUrl} alt="Bank payment QR code" className="h-40 w-40 justify-self-center self-center object-contain border border-black p-0"/>
+            <img data-pi-bank-qr crossOrigin="anonymous" src={bankDetails.qrCodeUrl} alt="Bank payment QR code" className="h-20 w-20 justify-self-center self-center object-contain border border-black p-0 sm:h-28 sm:w-28"/>
           )}
           <div className={`space-y-0.5 text-right ${hasBankPayment && bankDetails ? 'min-w-0' : 'min-w-64'}`}>
             {(invoiceTotals?.transportationBase || 0) > 0 && <div>Transportation: {asMoney(invoiceTotals?.transportationBase || 0)}</div>}
@@ -293,7 +293,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
             <div>{isGujaratParty(customerState, customerCity) ? 'CGST' : 'IGST'}: {asMoney(isGujaratParty(customerState, customerCity) ? (invoiceTotals?.gstTotal || 0) / 2 : invoiceTotals?.gstTotal || 0)}</div>
             {isGujaratParty(customerState, customerCity) && <div>SGST: {asMoney((invoiceTotals?.gstTotal || 0) / 2)}</div>}
             {(invoiceTotals?.roundOff || 0) !== 0 && <div>Round Off: {asMoney(invoiceTotals?.roundOff || 0)}</div>}
-            <strong style={{ fontSize: '1.25rem', fontWeight: 700 }}>Total Amount: {asMoney(documentTotal || 0)}</strong>
+            <strong className="break-words" style={{ fontSize: '1rem', fontWeight: 700 }}>Total Amount: {asMoney(documentTotal || 0)}</strong>
           </div>
         </div>
       </div>
