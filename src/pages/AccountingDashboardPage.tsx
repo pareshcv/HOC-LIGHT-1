@@ -569,7 +569,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   };
 
   const loadNextAccountingHistoryPage = async (): Promise<boolean> => {
-    if (loadingAccountingHistory) return;
+    if (loadingAccountingHistory) return false;
     setLoadingAccountingHistory(true);
     try {
       const requests: Array<{ kind: 'inquiry' | 'stock-jv' | 'pcb'; promise: Promise<Response> }> = [];
@@ -610,6 +610,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       return loadedAnyPage;
     } catch (error) {
       console.warn('Unable to load the next accounting history page:', error);
+      return false;
     } finally {
       setLoadingAccountingHistory(false);
     }
