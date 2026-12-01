@@ -3965,7 +3965,7 @@ tests.push(
       process.env.HOC_SQL_CUTOVER_ORDERS = 'true';
       const fixture: any[] = [
         { id: 'route-completed', masterOrderId: 'route-completed', orderStatus: 'completed', factoryStage: 'completed', billingStatus: 'BILLING_COMPLETED', invoiceNumber: 'test-only', createdAt: '2026-11-25T00:00:00Z', items: [] },
-        { id: 'route-cancelled', masterOrderId: 'route-cancelled', orderStatus: 'cancelled', factoryStage: 'cancelled', createdAt: '2026-11-24T00:00:00Z', items: [] },
+        { id: 'route-cancelled', masterOrderId: 'route-cancelled', orderStatus: 'cancelled', factoryStage: 'cancelled', version: 1, approvalHistory: [{ id: 'legacy-cancel-request', type: 'CANCEL', status: 'PENDING' }], createdAt: '2026-11-24T00:00:00Z', items: [] },
         { id: 'route-rejected', masterOrderId: 'route-rejected', orderStatus: 'rejected', factoryStage: 'rejected', createdAt: '2026-11-23T00:00:00Z', items: [] },
         { id: 'route-running', masterOrderId: 'route-running', orderStatus: 'pending', factoryStage: 'in_production', piRequired: true, piStatus: 'pi_pending', createdAt: '2026-11-22T00:00:00Z', items: [] },
         { id: 'route-archived', masterOrderId: 'route-archived', orderStatus: 'completed', factoryStage: 'completed', archivedAt: '2026-11-26T00:00:00Z', createdAt: '2026-11-21T00:00:00Z', items: [] }
@@ -3977,9 +3977,10 @@ tests.push(
         materialRequests: [], stockGeneral: [], stockJvRecords: []
       };
       let sqlReadCalls = 0;
+      let saveCalls = 0;
       const app = express();
       app.use(express.json());
-      app.use('/api', createCrmRouter(() => db, async () => true, undefined, undefined, {
+      app.use('/api', createCrmRouter(() => db, async () => { saveCalls++; return true; }, undefined, undefined, {
         loadAllOrders: async () => { sqlReadCalls++; return fixture; }
       }));
       const server = app.listen(0, '127.0.0.1');
@@ -4001,6 +4002,10 @@ tests.push(
         const firstResponse = await fetch(`${endpoint}?window=initial&limit=2`, { headers });
         assert.equal(firstResponse.status, 200);
         const first = await firstResponse.json() as any;
+        const repairedCancelledOrder = first.orders.find((order: any) => order.id === 'route-cancelled');
+        assert.equal(repairedCancelledOrder?.approvalHistory?.[0]?.status, 'APPROVED', 'legacy cancellation repair remains visible in the Orders read response');
+        assert.equal(fixture.find(order => order.id === 'route-cancelled')?.approvalHistory?.[0]?.status, 'PENDING', 'a SQL-cutover GET must not mutate its canonical in-memory snapshot');
+        assert.equal(saveCalls, 0, 'a SQL-cutover GET must not persist read-side approval repairs or trigger version-guarded order writes');
         assert.deepEqual(first.factoryOrderCounts, { total: 4, running: 1, completed: 1, cancelled: 1, rejected: 1 });
         assert.equal(first.hasMore, true);
         const nextResponse = await fetch(`${endpoint}?window=older&limit=2&cursor=${encodeURIComponent(first.nextCursor)}`, { headers });
