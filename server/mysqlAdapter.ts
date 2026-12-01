@@ -1187,8 +1187,8 @@ export async function cloneOrderItemSuggestionVariants(
   if (ids.some(id => !/^\\d+$/.test(id)) || new Set(ids).size !== ids.length) {
     throw new Error('Suggestion IDs must be unique whole numbers.');
   }
-  const sourceModel = String(sourceModelValue ?? '').normalize('NFKC').trim().replace(/\\s+/g, ' ');
-  const targetModel = String(targetModelValue ?? '').normalize('NFKC').trim().replace(/\\s+/g, ' ');
+  const sourceModel = String(sourceModelValue ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ');
+  const targetModel = String(targetModelValue ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ');
   if (!sourceModel || sourceModel.length > 64 || !targetModel || targetModel.length > 64) {
     throw new Error('Model numbers must contain 1–64 characters.');
   }
@@ -1212,11 +1212,11 @@ export async function cloneOrderItemSuggestionVariants(
     for (const row of rows) {
       const value = String(row.suggestion_value || '');
       const prefixMatches = value.slice(0, sourceModel.length).toLocaleLowerCase('en') === sourceModel.toLocaleLowerCase('en');
-      const boundaryMatches = value.length === sourceModel.length || /\\s/.test(value[sourceModel.length] || '');
+      const boundaryMatches = value.length === sourceModel.length || /\s/.test(value[sourceModel.length] || '');
       if (!prefixMatches || !boundaryMatches) throw new Error('Every selected suggestion must begin with the existing model number.');
       const type = normalizeOrderSuggestionType(row.supply_type) || normalizeCustomOrderSuggestionCategory(row.supply_type);
       if (!type || type === 'SKD') throw new Error('One or more selected suggestions use an invalid supply type.');
-      const nextValue = (targetModel + value.slice(sourceModel.length)).normalize('NFKC').trim().replace(/\\s+/g, ' ');
+      const nextValue = (targetModel + value.slice(sourceModel.length)).normalize('NFKC').trim().replace(/\s+/g, ' ');
       if (nextValue.length < 2 || nextValue.length > 255) throw new Error('Copied suggestion text must be 2–255 characters.');
       const key = String(type) + ':' + normalizeOrderSuggestionValue(nextValue).slice(0, 255);
       const list = grouped.get(String(type)) || [];

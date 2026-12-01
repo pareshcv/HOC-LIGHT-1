@@ -121,6 +121,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
 
   const deleteSelectedRows = async () => {
     if (!selectedRows.length) return;
+    if (selectedRows.length > 500) { setMessage('Select no more than 500 rows at a time.'); setIsError(true); return; }
     if (!window.confirm(`Delete ${selectedRows.length} selected suggestion row(s)? This cannot be undone.`)) return;
     setBusyAction('delete-selected'); setMessage(''); setIsError(false);
     const selectedKeys = new Set(selectedRowKeys);
@@ -145,13 +146,14 @@ export const OrderItemSuggestionsManager: React.FC = () => {
 
   const cloneSelectedRows = async () => {
     if (!selectedRows.length) return;
+    if (selectedRows.length > 500) { setMessage('Select no more than 500 rows at a time.'); setIsError(true); return; }
     if (selectedRows.some(row => !row.id)) {
       setMessage('Save new rows before copying their variants.');
       setIsError(true);
       return;
     }
-    const source = sourceModel.normalize('NFKC').trim().replace(/\\s+/g, ' ');
-    const target = targetModel.normalize('NFKC').trim().replace(/\\s+/g, ' ');
+    const source = sourceModel.normalize('NFKC').trim().replace(/\s+/g, ' ');
+    const target = targetModel.normalize('NFKC').trim().replace(/\s+/g, ' ');
     if (source.length < 1 || target.length < 1 || source.toLocaleLowerCase('en') === target.toLocaleLowerCase('en')) {
       setMessage('Enter different existing and new model numbers.');
       setIsError(true);
@@ -160,7 +162,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
     const invalidRow = selectedRows.find(row => {
       const value = row.value.trim();
       return !value.toLocaleLowerCase('en').startsWith(source.toLocaleLowerCase('en')) ||
-        (value.length > source.length && !/\\s/.test(value[source.length]));
+        (value.length > source.length && !/\s/.test(value[source.length]));
     });
     if (invalidRow) {
       setMessage(`Selected rows must start with the existing model number “${source}”.`);
@@ -415,7 +417,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
       <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-slate-300">
         <table className="w-full min-w-[720px] border-collapse text-left text-xs">
           <thead className="bg-slate-100 text-slate-800"><tr>
-            <th className="border px-2 py-2"><input type="checkbox" aria-label="Select all loaded suggestion rows" checked={allRowsSelected} onChange={event => { if (event.target.checked) { setSelectedRowKeys(managedRows.map(rowKey)); const first = managedRows[0]?.value.trim().split(/\\s+/)[0] || ''; setSourceModel(first); } else { setSelectedRowKeys([]); setSourceModel(''); } }} /></th>
+            <th className="border px-2 py-2"><input type="checkbox" aria-label="Select all loaded suggestion rows" checked={allRowsSelected} onChange={event => { if (event.target.checked) { setSelectedRowKeys(managedRows.map(rowKey)); const first = managedRows[0]?.value.trim().split(/\s+/)[0] || ''; setSourceModel(first); } else { setSelectedRowKeys([]); setSourceModel(''); } }} /></th>
             <th className="border px-2 py-2">S.No.</th><th className="border px-2 py-2">ID</th><th className="border px-2 py-2">Supply Type</th>
             <th className="border px-2 py-2">Item Description</th><th className="border px-2 py-2">Tax %</th>
             <th className="border px-2 py-2">Parent Housing</th>{customColumns.map(column => <th key={column.key} className="border px-2 py-2">{column.label}</th>)}
@@ -427,7 +429,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
               <tr key={key}>
                 <td className="border px-2 py-1.5"><input type="checkbox" aria-label={`Select suggestion row ${index + 1}`} checked={selectedRowKeys.includes(key)} onChange={event => {
                   setSelectedRowKeys(previous => event.target.checked ? [...previous, key] : previous.filter(value => value !== key));
-                  if (event.target.checked && !selectedRowKeys.length) setSourceModel(row.value.trim().split(/\\s+/)[0] || '');
+                  if (event.target.checked && !selectedRowKeys.length) setSourceModel(row.value.trim().split(/\s+/)[0] || '');
                 }} /></td>
                 <td className="border px-2 py-1.5 font-mono">{index + 1}</td>
                 <td className="border px-2 py-1.5">{row.id || 'New'}</td>
