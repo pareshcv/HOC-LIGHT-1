@@ -107,3 +107,15 @@ export function selectOrdersSnapshotForPersistence(
 export function mergeRelationalSettings(base: any, relational: Record<string, any>, snapshotMissing: boolean): Record<string, any> {
   return { ...(base || {}), ...(relational || {}) };
 }
+
+
+/** Apply the indexed SQL row version as the optimistic-lock authority. */
+export function applySqlOrderVersion(order: any, row: any): any {
+  if (!order || typeof order !== 'object' || Array.isArray(order)) return order;
+  const normalized = { ...order };
+  const id = String(row?.id ?? '').trim();
+  if (id) normalized.id = id;
+  const sqlVersion = Number(row?.version);
+  if (Number.isSafeInteger(sqlVersion) && sqlVersion > 0) normalized.version = sqlVersion;
+  return normalized;
+}
