@@ -801,6 +801,17 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   }, [activeNavTab, searchQuery, loadingAccountingHistory, inquiryPiHasMore, inquiryPiCursor, loadOlderPendingInquiryPis]);
 
   const dispatchOrders = allOrdersForQueues.filter(isAccountingDispatch);
+  const postedPcbMountCount = pcbMountingJournals.filter(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status)).length;
+  const deliveryWithoutBillLoadedCount = allOrdersForQueues.filter(isAccountingDispatchWithoutBill).length;
+  const deliveryWithBillLoadedCount = allOrdersForQueues.filter(isAccountingDispatchWithBill).length;
+  const deliveryWithoutBillTotal = accountingOrderCounts.dispatch > 0
+    ? (accountingOrderCounts.dispatchWithoutBill ?? deliveryWithoutBillLoadedCount)
+    : deliveryWithoutBillLoadedCount;
+  const deliveryWithBillTotal = accountingOrderCounts.dispatch > 0
+    ? (accountingOrderCounts.dispatchWithBill ?? deliveryWithBillLoadedCount)
+    : deliveryWithBillLoadedCount;
+
+
   const activeOrderQueueCount =
     activeNavTab === 'order_pi' ? accountingOrderCounts.orderPiPending :
     activeNavTab === 'stock_jv' ? accountingOrderCounts.stockJvPending :
@@ -871,16 +882,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   // Four top-level accounting stages, with detailed work areas in their subtabs.
   const proformaPendingCount = inquiryPiPendingTotal + accountingOrderCounts.orderPiPending;
   const stockJournalPendingCount = accountingOrderCounts.stockJvPending + accountingOrderCounts.finishedStockChangePending + pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length;
-  const postedPcbMountCount = pcbMountingJournals.filter(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status)).length;
-  const deliveryWithoutBillLoadedCount = allOrdersForQueues.filter(isAccountingDispatchWithoutBill).length;
-  const deliveryWithBillLoadedCount = allOrdersForQueues.filter(isAccountingDispatchWithBill).length;
-  const deliveryWithoutBillTotal = accountingOrderCounts.dispatch > 0
-    ? (accountingOrderCounts.dispatchWithoutBill ?? deliveryWithoutBillLoadedCount)
-    : deliveryWithoutBillLoadedCount;
-  const deliveryWithBillTotal = accountingOrderCounts.dispatch > 0
-    ? (accountingOrderCounts.dispatchWithBill ?? deliveryWithBillLoadedCount)
-    : deliveryWithBillLoadedCount;
-
   const distributionCards: DistributionCardItem[] = [
     { id: 'proforma_invoice', label: 'Proforma Invoice', compactLabel: 'PI', count: proformaPendingCount, colorClass: 'text-amber-600' },
     { id: 'stock_journal', label: 'Stock Journal', compactLabel: 'Stock', count: stockJournalPendingCount, colorClass: 'text-cyan-600' },
