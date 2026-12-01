@@ -8618,7 +8618,7 @@ identifier, password } = req.body;
       if (hasUsableItems) {
         order.recoveryIncomplete = false;
         order.recoveryIncompleteAt = undefined;
-        order.notes = String(order.notes || '').replace(/^Recovery placeholder:.*?(?:\\n|$)/, '').trim() || undefined;
+        order.notes = String(order.notes || '').replace('Recovery placeholder: add order item details before routing or processing this order.', '').trim() || undefined;
       }
     }
     if (selectedCustomer) {
