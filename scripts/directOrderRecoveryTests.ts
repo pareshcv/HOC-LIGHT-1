@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { getChangedRecordIds, isDirectFactoryOrderPersistencePath } from '../server/persistenceUtils';
 import {
   buildDirectOrderRecoveryDraft,
   DIRECT_ORDER_RECOVERY_TEMPLATES,
@@ -48,3 +49,10 @@ assert.deepEqual(anant.items.map(item => [item.productName, item.quantity, item.
 assert.throws(() => buildDirectOrderRecoveryDraft('OD9999999999_999', context), /not in the approved/);
 assert.throws(() => buildDirectOrderRecoveryDraft('OD1145011226_439', { ...context, notifications: [] }), /metadata is missing/);
 console.log('Direct order recovery regression checks passed.');
+
+assert.equal(isDirectFactoryOrderPersistencePath('/api/crm/direct-factory-order'), true);
+assert.deepEqual(
+  getChangedRecordIds([{ id: 'old-order' }], [{ id: 'new-order' }, { id: 'old-order' }]),
+  ['new-order'],
+  'the request-time orders snapshot must identify a newly submitted order for SQL persistence'
+);
