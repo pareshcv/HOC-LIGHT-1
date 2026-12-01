@@ -13,7 +13,9 @@ function requestedOrderId(req: Request, db?: any): string | null {
   if (!MUTATING_METHODS.has(req.method.toUpperCase())) return null;
   const decision = req.path.match(/^\/orders\/requests\/([^/]+)\/decision\/?$/i);
   if (decision) {
-    const request = (db?.orderRequests || []).find((row: any) => String(row?.id || '') === decodeURIComponent(decision[1]));
+    let decisionId: string;
+    try { decisionId = decodeURIComponent(decision[1]); } catch { return null; }
+    const request = (db?.orderRequests || []).find((row: any) => String(row?.id || '') === decisionId);
     const orderId = String(request?.masterOrderId || request?.orderId || '').trim();
     return orderId || null;
   }
