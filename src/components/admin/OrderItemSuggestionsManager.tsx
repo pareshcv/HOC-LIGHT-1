@@ -117,7 +117,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
       });
     }));
     const rows = results.flat();
-    let housings = rows.filter(row => row.supplyType === 'Housing');
+    let housings: Array<{ id: string; value: string }> = rows.filter(row => row.supplyType === 'Housing').map(row => ({ id: String(row.id || ''), value: row.value }));
     if (!housings.length && rows.some(row => row.supplyType === 'Finish')) {
       const response = await fetch('/api/crm/admin/order-item-suggestions?supplyType=Housing');
       const data = await response.json();
