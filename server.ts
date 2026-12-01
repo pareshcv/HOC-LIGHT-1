@@ -66,7 +66,7 @@ import {
   is72HourRetentionPurgeEnabled,
   run72HourRetentionCleanupSweep
 } from './server/mysqlAdapter';
-import { getChangedRecordIds, selectOrdersSnapshotForPersistence } from './server/persistenceUtils';
+import { getChangedRecordIds, isDirectFactoryOrderPersistencePath, selectOrdersSnapshotForPersistence } from './server/persistenceUtils';
 import { handleApiEnquirySqlRoute } from './server/crmEnquiryHandlers';
 import { registerPageDesignRoutes } from './server/pageDesignRoutes';
 import {
@@ -167,6 +167,9 @@ function refreshOrdersSqlCutoverCache(db: any, orderIds?: string[]): void {
 function classifyRevisionDomains(req: Request): string[] {
   const path = String(req.path || '').toLowerCase();
   if (/\/enquiries\/[^/]+\/convert-to-order(?:\/|$)/.test(path)) return ['orders', 'enquiries', 'notifications'];
+  // Direct factory orders are created under /crm, but they are order writes:
+  // route them through the SQL-cutover transaction and wait for its commit.
+  if (isDirectFactoryOrderPersistencePath(path)) return ['orders', 'notifications'];
   if (/\/material-requests\/[^/]+\/issue(?:\/|$)/.test(path)) return ['orders', 'operations', 'notifications'];
   if (/\/(orders?|order-)/.test(path)) return ['orders', 'notifications'];
   if (/\/(enquiries|inquiries|enquiry|inquiry)(\/|$|-)/.test(path)) return ['enquiries', 'notifications'];

@@ -33,6 +33,11 @@ export function getChangedRecordIds<T extends { id?: unknown }>(before: T[] | un
     .map(record => String(record.id));
 }
 
+/** Direct factory order routes live under /crm but must use Orders SQL persistence. */
+export function isDirectFactoryOrderPersistencePath(path: unknown): boolean {
+  return /^\/crm\/direct-factory-order(?:\/|$)/i.test(String(path || ''));
+}
+
 /**
  * Relational rows contain the most recent per-record data_json written by the
  * CRUD routes. Prefer that row for fields it owns, while retaining snapshot-only

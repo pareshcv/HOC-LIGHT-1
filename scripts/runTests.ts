@@ -12,7 +12,7 @@ import { getLoginFailureMessage, INVALID_LOGIN_MESSAGE, LOGIN_RATE_LIMITED_MESSA
 import { getLoginEnterAction } from '../src/utils/loginKeyboardUtils';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
-import { cloneSnapshotForPersistence, getChangedRecordIds, mergeRelationalRecords, mergeRelationalSettings, selectOrdersSnapshotForPersistence } from '../server/persistenceUtils';
+import { cloneSnapshotForPersistence, getChangedRecordIds, isDirectFactoryOrderPersistencePath, mergeRelationalRecords, mergeRelationalSettings, selectOrdersSnapshotForPersistence } from '../server/persistenceUtils';
 import { parseOrdersSqlArguments, buildOrdersSqlBackfillPlan, executeOrdersSqlBackfill, executeAccountingAudit } from './reconcileOrdersSql';
 import { loadOrderListAfterBackfill } from '../server/mysqlAdapter';
 import { AUTH_RATE_LIMIT_MAX_ATTEMPTS, recordAuthRequest, type AuthRateLimitEntry } from '../server/authRateLimit';
@@ -53,6 +53,8 @@ const tests: Test[] = [
       ];
       assert.deepEqual(getChangedRecordIds(before, after), ['target', 'new-order']);
       assert.deepEqual(getChangedRecordIds(before, before), [], 'a non-order CRUD write must not schedule a broad order-table sync');
+      assert.equal(isDirectFactoryOrderPersistencePath('/crm/direct-factory-order'), true, 'direct factory order creation must enter the Orders SQL persistence path');
+      assert.equal(isDirectFactoryOrderPersistencePath('/crm/enquiries'), false, 'ordinary CRM writes must remain outside the Orders SQL path');
     }
   },
   {
