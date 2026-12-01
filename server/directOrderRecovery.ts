@@ -92,7 +92,7 @@ export const DIRECT_ORDER_RECOVERY_TEMPLATES: readonly DirectOrderRecoveryTempla
 ] as const;
 
 function normalizedText(value: unknown): string {
-  return String(value || '').trim().toLocaleLowerCase().replace(/\\s+/g, ' ');
+  return String(value || '').trim().toLocaleLowerCase().replace(/\s+/g, ' ');
 }
 
 export interface DirectOrderRecoveryContext {
@@ -139,6 +139,7 @@ export function buildDirectOrderRecoveryDraft(
   const customer = (Array.isArray(context.customers) ? context.customers : []).find(candidate =>
     normalizedText(candidate?.shopName || candidate?.fullName || candidate?.name) === normalizedText(partyName)
   );
+  if (!customer) throw new Error(`The existing customer account could not be resolved for ${template.id}.`);
   const createdAt = String(workflowNotice.createdAt || shopNotice.createdAt || context.now?.toISOString() || new Date().toISOString());
   const items = template.items.map((item, index) => ({
     ...item,
@@ -204,6 +205,7 @@ export function buildDirectOrderRecoveryDraft(
 export function isRecoveryOrderMutationBlocked(order: any, method: string, path: string): boolean {
   if (!order?.recoveryIncomplete) return false;
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(String(method || '').toUpperCase())) return false;
-  if (/\\/orders\\/[^/]+\\/edit-pre-factory\\/?$/i.test(String(path || ''))) return false;
+  const normalizedPath = String(path || '').split('?')[0].replace(/\/+$/, '');
+  if (normalizedPath.endsWith('/edit-pre-factory')) return false;
   return true;
 }
