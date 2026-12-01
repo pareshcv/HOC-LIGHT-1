@@ -170,6 +170,7 @@ function classifyRevisionDomains(req: Request): string[] {
   // Direct factory orders are created under /crm, but they are order writes:
   // route them through the SQL-cutover transaction and wait for its commit.
   if (isDirectFactoryOrderPersistencePath(path)) return ['orders', 'notifications'];
+  if (/\/admin\/recover-missing-direct-factory-orders(?:\/|$)/.test(path)) return ['orders', 'notifications'];
   if (/\/material-requests\/[^/]+\/issue(?:\/|$)/.test(path)) return ['orders', 'operations', 'notifications'];
   if (/\/(orders?|order-)/.test(path)) return ['orders', 'notifications'];
   if (/\/(enquiries|inquiries|enquiry|inquiry)(\/|$|-)/.test(path)) return ['enquiries', 'notifications'];
