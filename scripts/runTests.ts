@@ -16,7 +16,7 @@ import { cloneSnapshotForPersistence, mergeRelationalRecords, mergeRelationalSet
 import { parseOrdersSqlArguments, buildOrdersSqlBackfillPlan, executeOrdersSqlBackfill, executeAccountingAudit } from './reconcileOrdersSql';
 import { loadOrderListAfterBackfill } from '../server/mysqlAdapter';
 import { AUTH_RATE_LIMIT_MAX_ATTEMPTS, recordAuthRequest, type AuthRateLimitEntry } from '../server/authRateLimit';
-import { buildOrderReferenceCandidates, buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs, evaluateConversionGateState, isProductsSqlCutoverEnabled, isCategoriesSqlCutoverEnabled, isOrdersSqlCutoverEnabled, isOrdersSqlCutoverRequested, isCrmSqlCutoverEnabled, mergeSqlRowsOverSnapshot, isOrdersSchemaMigrationEnabled, getOrdersSqlSchemaMigrationPlan, applyOrdersSqlSchemaMigration, runOrdersReconciliationPreflight, getOrdersSqlCutoverReadiness, refreshOrdersSqlCutoverReadiness, hasOrderListColumnParity, auditOrderListColumnParity, getOrderListBackfillFailureProgress } from '../server/mysqlAdapter';
+import { getSnapshotDomainBackfillForceFull, buildOrderReferenceCandidates, buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs, evaluateConversionGateState, isProductsSqlCutoverEnabled, isCategoriesSqlCutoverEnabled, isOrdersSqlCutoverEnabled, isOrdersSqlCutoverRequested, isCrmSqlCutoverEnabled, mergeSqlRowsOverSnapshot, isOrdersSchemaMigrationEnabled, getOrdersSqlSchemaMigrationPlan, applyOrdersSqlSchemaMigration, runOrdersReconciliationPreflight, getOrdersSqlCutoverReadiness, refreshOrdersSqlCutoverReadiness, hasOrderListColumnParity, auditOrderListColumnParity, getOrderListBackfillFailureProgress } from '../server/mysqlAdapter';
 import { buildCrmListQuery, compareCrmParity, createCrmSqlRepository, CrmRecordConflictError, encodeCrmCursor } from '../server/crmSqlRepo';
 import { createCrmEnquiryDraftMiddleware, getCrmEnquiryDraftDatabase, interceptCrmEnquirySnapshotSave } from '../server/crmEnquiryHandlers';
 import { handleCrmActivitySqlRoute } from '../server/crmActivityHandlers';
@@ -66,6 +66,26 @@ const tests: Test[] = [
     }
   },
 
+  {
+    name: 'Orders snapshot backfill reuses the relational baseline and refuses unsafe full sync',
+    run: () => {
+      assert.equal(
+        getSnapshotDomainBackfillForceFull('orders', true),
+        false,
+        'SQL-derived Orders must be compared with the loaded SQL baseline before any upsert'
+      );
+      assert.throws(
+        () => getSnapshotDomainBackfillForceFull('orders', false),
+        /requires a relational baseline/,
+        'Orders backfill must fail closed if the SQL baseline was not captured'
+      );
+      assert.equal(
+        getSnapshotDomainBackfillForceFull('products', true),
+        true,
+        'non-Orders domain backfill keeps its existing full-sync behavior'
+      );
+    }
+  },
   {
     name: 'orders list waits for verified backfill and fails closed when parity is not ready',
     run: async () => {
