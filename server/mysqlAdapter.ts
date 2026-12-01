@@ -2480,6 +2480,24 @@ export async function loadOrdersForSalesScope(options: {
   }
 }
 
+/** Load a small terminal-history window directly from the indexed relational table. */
+function orderJsonFieldSql(field: string): string {
+  return `CASE WHEN JSON_VALID(data_json) THEN NULLIF(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.${field}')), '') ELSE NULL END`;
+}
+
+function orderJsonTerminalStatusSql(): string {
+  const orderStatus = `UPPER(TRIM(COALESCE(${orderJsonFieldSql('orderStatus')}, ${orderJsonFieldSql('status')}, '')))`;
+  const factoryStage = `UPPER(TRIM(COALESCE(${orderJsonFieldSql('factoryStage')}, '')))`;
+  const cancellationStatus = `UPPER(TRIM(COALESCE(${orderJsonFieldSql('cancellationStatus')}, '')))`;
+  const factoryAcceptanceStatus = `UPPER(TRIM(COALESCE(${orderJsonFieldSql('factoryAcceptanceStatus')}, '')))`;
+  return `CASE
+    WHEN ${orderStatus} = 'CANCELLED' OR ${factoryStage} = 'CANCELLED' OR ${cancellationStatus} = 'APPROVED' THEN 'CANCELLED'
+    WHEN ${orderStatus} = 'REJECTED' OR ${factoryStage} = 'REJECTED' OR ${factoryAcceptanceStatus} = 'REJECTED' THEN 'REJECTED'
+    WHEN ${orderStatus} = 'COMPLETED' OR ${factoryStage} = 'COMPLETED' THEN 'COMPLETED'
+    ELSE NULL
+  END`;
+}
+
 export async function loadOrderListWindow(options: {
   window: 'initial' | 'older';
   limit?: number;
