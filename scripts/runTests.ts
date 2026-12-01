@@ -14,6 +14,8 @@ import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
 import { cloneSnapshotForPersistence, mergeRelationalRecords, mergeRelationalSettings } from '../server/persistenceUtils';
 import { parseOrdersSqlArguments, buildOrdersSqlBackfillPlan, executeOrdersSqlBackfill, executeAccountingAudit } from './reconcileOrdersSql';
+import { loadOrderListAfterBackfill } from '../server/mysqlAdapter';
+import { AUTH_RATE_LIMIT_MAX_ATTEMPTS, recordAuthRequest, type AuthRateLimitEntry } from '../server/authRateLimit';
 import { buildOrderReferenceCandidates, buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs, evaluateConversionGateState, isProductsSqlCutoverEnabled, isCategoriesSqlCutoverEnabled, isOrdersSqlCutoverEnabled, isOrdersSqlCutoverRequested, isCrmSqlCutoverEnabled, mergeSqlRowsOverSnapshot, isOrdersSchemaMigrationEnabled, getOrdersSqlSchemaMigrationPlan, applyOrdersSqlSchemaMigration, runOrdersReconciliationPreflight, getOrdersSqlCutoverReadiness, refreshOrdersSqlCutoverReadiness, hasOrderListColumnParity, auditOrderListColumnParity, getOrderListBackfillFailureProgress } from '../server/mysqlAdapter';
 import { buildCrmListQuery, compareCrmParity, createCrmSqlRepository, CrmRecordConflictError, encodeCrmCursor } from '../server/crmSqlRepo';
 import { createCrmEnquiryDraftMiddleware, getCrmEnquiryDraftDatabase, interceptCrmEnquirySnapshotSave } from '../server/crmEnquiryHandlers';
@@ -37,6 +39,42 @@ import { ARRAY_DOMAINS, READ_QUERIES, compareDomain, createReport } from './reco
 
 type Test = { name: string; run: () => void | Promise<void> };
 const tests: Test[] = [
+  {
+    name: 'orders list waits for verified backfill and fails closed when parity is not ready',
+    run: async () => {
+      let ready = false;
+      let reads = 0;
+      const rows = await loadOrderListAfterBackfill(
+        () => ready,
+        async () => { ready = true; },
+        async () => { reads++; return [{ id: 'order-1' }]; }
+      );
+      assert.deepEqual(rows, [{ id: 'order-1' }]);
+      assert.equal(reads, 1, 'the SQL list read runs once after the protected invariant is ready');
+
+      let failedReads = 0;
+      const unavailable = await loadOrderListAfterBackfill(
+        () => false,
+        async () => {},
+        async () => { failedReads++; return []; }
+      );
+      assert.equal(unavailable, null);
+      assert.equal(failedReads, 0, 'a failed readiness check must not turn into a successful empty list');
+    }
+  },
+  {
+    name: 'auth throttling reports 429 with retry guidance instead of invalid credentials',
+    run: () => {
+      const attempts = new Map<string, AuthRateLimitEntry>();
+      for (let index = 0; index < AUTH_RATE_LIMIT_MAX_ATTEMPTS; index++) {
+        assert.equal(recordAuthRequest(attempts, 'test-ip', 1000, true), null);
+      }
+      const limited = recordAuthRequest(attempts, 'test-ip', 1001, true);
+      assert.deepEqual(limited, { retryAfterSeconds: 60, message: 'Too many login attempts. Please wait and try again.' });
+      const afterWindow = recordAuthRequest(attempts, 'test-ip', 61002, true);
+      assert.equal(afterWindow, null, 'the attempt window resets after one minute');
+    }
+  },
   {
     name: 'PCB job-work vouchers and verified Bare/Finish party returns preserve ledger separation',
     run: async () => {

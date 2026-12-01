@@ -13,7 +13,7 @@ import { initialSettings } from './src/data/catalogueData';
 import { Product, Category, WebsiteSettings, EnquiryRecord, CustomerReview } from './src/types';
 import { createCrmRouter, authenticateToken, ensureCrmDataInitialized, registerSession, generateSecureToken, isGlobalAccessLockActive, globalAccessLockDurationMs, revokeStaffSessions } from './server/crmServer';
 
-import { INVALID_LOGIN_MESSAGE } from './src/utils/authMessages';
+import { recordAuthRequest, type AuthRateLimitEntry } from './server/authRateLimit';
 import { generatePwaIcons, hasCustomIconSource, syncManifestFiles, deleteCustomIconSource } from './server/pwaIconGenerator';
 import { generateProductPdf } from './server/productPdfGenerator';
 import { ensureDefaultBrochureExists } from './server/brochureGenerator';
@@ -689,29 +689,16 @@ app.post('/api/admin/lighting-simulators/:id/archive', requireMainAdminAuth, asy
 });
 
 // Anti-Brute-Force Rate Limiting Firewall on Auth endpoints
-const authRateLimitMap: Record<string, { count: number; firstAttempt: number }> = {};
-const RATE_LIMIT_WINDOW_MS = 60 * 1000; // 1 minute
-const MAX_AUTH_ATTEMPTS = 15; // Max 15 attempts per minute per IP
+const authRateLimitMap = new Map<string, AuthRateLimitEntry>();
 
 app.use('/api/auth', (req: Request, res: Response, next: NextFunction) => {
   const isCredentialLogin = req.method === 'POST' && ['/login', '/member-login', '/customer/login', '/rep/login'].includes(req.path);
   if (req.method === 'POST') {
     const ip = req.ip || req.socket.remoteAddress || 'unknown';
-    const now = Date.now();
-    const entry = authRateLimitMap[ip] || { count: 0, firstAttempt: now };
-
-    if (now - entry.firstAttempt > RATE_LIMIT_WINDOW_MS) {
-      entry.count = 1;
-      entry.firstAttempt = now;
-    } else {
-      entry.count++;
-    }
-    authRateLimitMap[ip] = entry;
-
-    if (entry.count > MAX_AUTH_ATTEMPTS) {
-      return res.status(isCredentialLogin ? 401 : 429).json({
-        error: isCredentialLogin ? INVALID_LOGIN_MESSAGE : 'Too many requests. Please try again later.'
-      });
+    const decision = recordAuthRequest(authRateLimitMap, ip, Date.now(), isCredentialLogin);
+    if (decision) {
+      res.setHeader('Retry-After', String(decision.retryAfterSeconds));
+      return res.status(429).json({ error: decision.message, code: 'AUTH_RATE_LIMITED' });
     }
   }
   next();

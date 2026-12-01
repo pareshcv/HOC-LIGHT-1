@@ -1980,6 +1980,7 @@ async function syncRelationalTables(
 const ORDER_LIST_BACKFILL_KEY = 'orders_list_columns_v2';
 let orderListBackfillReady = false;
 let orderListBackfillRunning = false;
+let orderListBackfillTask: Promise<void> | null = null;
 
 export function isOrderListBackfillReady(): boolean {
   return orderListBackfillReady;
@@ -2052,8 +2053,30 @@ export function getOrderListBackfillFailureProgress(
  * Start the order-list index backfill outside the request path. Progress is
  * checkpointed after small primary-key batches so deploy restarts can resume.
  */
-export async function startOrderListColumnBackfill(): Promise<void> {
-  if (orderListBackfillReady || orderListBackfillRunning) return;
+export function startOrderListColumnBackfill(): Promise<void> {
+  if (orderListBackfillReady) return Promise.resolve();
+  if (orderListBackfillTask) return orderListBackfillTask;
+  const task = runOrderListColumnBackfill();
+  const sharedTask = task.finally(() => {
+    if (orderListBackfillTask === sharedTask) orderListBackfillTask = null;
+  });
+  orderListBackfillTask = sharedTask;
+  return sharedTask;
+}
+
+/** Run the list read only after the checkpoint's parity invariant is verified. */
+export async function loadOrderListAfterBackfill<T>(
+  isReady: () => boolean,
+  backfill: () => Promise<void>,
+  read: () => Promise<T | null>
+): Promise<T | null> {
+  if (!isReady()) await backfill();
+  if (!isReady()) return null;
+  return read();
+}
+
+async function runOrderListColumnBackfill(): Promise<void> {
+  if (orderListBackfillReady) return;
   orderListBackfillRunning = true;
   let currentPool: mysql.Pool | null = null;
   let stateRows: any;
@@ -2078,7 +2101,7 @@ export async function startOrderListColumnBackfill(): Promise<void> {
     return;
   }
 
-  void (async () => {
+  await (async () => {
     let checkpoint = String(stateRows?.[0]?.status || '') === 'complete' ? '' : String(stateRows?.[0]?.checkpoint_value || '');
     let processedCount = checkpoint ? Number(stateRows?.[0]?.processed_count || 0) : 0;
     let parityFailureCheckpointReset = false;
@@ -2261,33 +2284,30 @@ export async function loadOrdersForCustomer(customerId: string): Promise<any[] |
 /** Read the staff order dashboard from relational order headers and entries after cutover. */
 export async function loadOrdersFromRelational(): Promise<any[] | null> {
   if (!isOrdersSqlCutoverEnabled()) return null;
-  if (!isOrderListBackfillReady()) {
-    void startOrderListColumnBackfill();
-    return null;
-  }
-  const currentPool = await initMySQLPool();
-  if (!currentPool) return null;
-
-  try {
-    const [rows]: any = await currentPool.execute(
-      'SELECT id, data_json FROM orders ORDER BY created_at DESC, id DESC'
-    );
-    const orders = (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
-      try {
-        const order = JSON.parse(String(row.data_json || 'null'));
-        if (!order || typeof order !== 'object') return [];
-        order.id = String(row.id);
-        return [order];
-      } catch {
-        return [];
-      }
-    });
-    await hydrateOrderItems(currentPool, orders);
-    return orders;
-  } catch (error) {
-    console.error('[Hostinger MySQL] Staff order read failed; using the in-memory fallback:', error);
-    return null;
-  }
+  return loadOrderListAfterBackfill(isOrderListBackfillReady, startOrderListColumnBackfill, async () => {
+    const currentPool = await initMySQLPool();
+    if (!currentPool) return null;
+    try {
+      const [rows]: any = await currentPool.execute(
+        'SELECT id, data_json FROM orders ORDER BY created_at DESC, id DESC'
+      );
+      const orders = (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
+        try {
+          const order = JSON.parse(String(row.data_json || 'null'));
+          if (!order || typeof order !== 'object') return [];
+          order.id = String(row.id);
+          return [order];
+        } catch {
+          return [];
+        }
+      });
+      await hydrateOrderItems(currentPool, orders);
+      return orders;
+    } catch (error) {
+      console.error('[Hostinger MySQL] Staff order read failed; using the in-memory fallback:', error);
+      return null;
+    }
+  });
 }
 
 /** Read sales-owned orders by indexed rep, customer, and normalized mobile keys. */
