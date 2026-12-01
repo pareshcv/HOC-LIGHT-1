@@ -6,7 +6,22 @@ export interface DirectOrderRecoveryTemplate {
   piRequired: boolean;
   incomplete: boolean;
   factoryInstructions?: string;
-  items: Array<Pick<OrderItem, 'productName' | 'modelNumber' | 'itemType' | 'supplyType' | 'quantity' | 'unit' | 'quotedPrice'>>;
+  items: Array<Pick<OrderItem, 'productName' | 'modelNumber' | 'itemType' | 'supplyType' | 'quantity' | 'unit' | 'quotedPrice'> & { recoveryPlaceholder?: boolean }>;
+}
+
+const RECOVERY_PLACEHOLDER_MODEL = 'RECOVERY-PENDING';
+
+function recoveryPlaceholder(quantity: number, description = 'RECOVERY PLACEHOLDER — REPLACE BEFORE PROCESSING'): Pick<OrderItem, 'productName' | 'modelNumber' | 'itemType' | 'supplyType' | 'quantity' | 'unit' | 'quotedPrice'> & { recoveryPlaceholder: true } {
+  return {
+    productName: description,
+    modelNumber: RECOVERY_PLACEHOLDER_MODEL,
+    itemType: 'Other',
+    supplyType: 'Other',
+    quantity,
+    unit: 'Pcs',
+    quotedPrice: '0',
+    recoveryPlaceholder: true
+  };
 }
 
 export const DIRECT_ORDER_RECOVERY_TEMPLATES: readonly DirectOrderRecoveryTemplate[] = [
@@ -15,20 +30,20 @@ export const DIRECT_ORDER_RECOVERY_TEMPLATES: readonly DirectOrderRecoveryTempla
     shopName: 'LIME LIGHT-BARDOLI',
     piRequired: false,
     incomplete: true,
-    items: []
+    items: [recoveryPlaceholder(87)]
   },
   {
     id: 'OD1131011226_438',
     shopName: 'LIME LIGHT-BARDOLI',
     piRequired: false,
     incomplete: true,
-    items: []
+    items: [recoveryPlaceholder(87)]
   },
   {
     id: 'OD1145011226_439',
     shopName: 'Vespa lighting',
     piRequired: false,
-    incomplete: false,
+    incomplete: true,
     factoryInstructions: 'SMALL size',
     items: [{
       productName: '13-18W 300MA IP Driver',
@@ -38,20 +53,20 @@ export const DIRECT_ORDER_RECOVERY_TEMPLATES: readonly DirectOrderRecoveryTempla
       quantity: 20,
       unit: 'Pcs',
       quotedPrice: '95'
-    }]
+    }, recoveryPlaceholder(30, 'RECOVERY PLACEHOLDER — REPLACE MISSING 30 PCS')]
   },
   {
     id: 'OD1157011226_440',
     shopName: 'SHREE LIGHT HOUSE-ADAJAN',
     piRequired: true,
     incomplete: true,
-    items: []
+    items: [recoveryPlaceholder(2283)]
   },
   {
     id: 'OD1231011226_441',
     shopName: 'ANANT LIGHTS',
     piRequired: false,
-    incomplete: false,
+    incomplete: true,
     items: [
       {
         productName: '221 3W CP',
@@ -87,7 +102,7 @@ export const DIRECT_ORDER_RECOVERY_TEMPLATES: readonly DirectOrderRecoveryTempla
     shopName: 'NISCO LIGHTING UP LIVES',
     piRequired: true,
     incomplete: true,
-    items: []
+    items: [recoveryPlaceholder(60)]
   }
 ] as const;
 
@@ -151,6 +166,8 @@ export function buildDirectOrderRecoveryDraft(
   });
   const items = template.items.map((item, index) => ({
     ...item,
+    name: item.productName,
+    itemName: item.productName,
     id: `${template.id}_recovery_line_${index + 1}`,
     variant: item.itemType || 'Unspecified',
     status: 'active' as const,
