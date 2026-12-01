@@ -141,6 +141,14 @@ export function buildDirectOrderRecoveryDraft(
   );
   if (!customer) throw new Error(`The existing customer account could not be resolved for ${template.id}.`);
   const createdAt = String(workflowNotice.createdAt || shopNotice.createdAt || context.now?.toISOString() || new Date().toISOString());
+  const createdDate = new Date(createdAt);
+  const indianDate = createdDate.toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata' });
+  const indianTime = createdDate.toLocaleTimeString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
+  });
   const items = template.items.map((item, index) => ({
     ...item,
     id: `${template.id}_recovery_line_${index + 1}`,
@@ -176,8 +184,8 @@ export function buildDirectOrderRecoveryDraft(
     readyStockQty: 0,
     toManufactureQty: totalQty,
     orderStatus: 'pending',
-    date: createdAt.slice(0, 10),
-    time: '',
+    date: indianDate,
+    time: indianTime,
     createdAt,
     updatedAt: createdAt,
     piRequired,
