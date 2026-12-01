@@ -116,7 +116,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   const [newSuggestionTax, setNewSuggestionTax] = useState('');
   const [taxMenuOpen, setTaxMenuOpen] = useState(false);
   const [taxDropdownPos, setTaxDropdownPos] = useState<DropdownPosition | null>(null);
-  const gstRates: ItemTaxPercentage[] = [0, 5, 12, 18, 28];
+  const gstRates: ItemTaxPercentage[] = [5, 18];
 
   const updateTaxDropdownPosition = useCallback(() => {
     const button = taxButtonRef.current;
@@ -158,7 +158,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   }, [taxMenuOpen]);
 
   const exactMatch = suggestions.some(item => normalizeText(item.value) === normalizeText(query));
-  const canShowAdd = Boolean(resolvedType) && !exactMatch && !justAdded;
+  const canShowAdd = Boolean(resolvedType) && !exactMatch && suggestions.length === 0 && !justAdded;
   const showList = focused && !disabled && query.length >= 2 && (suggestions.length > 0 || canShowAdd);
   const totalOptions = suggestions.length + (canShowAdd ? 1 : 0);
 
@@ -418,6 +418,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
               </button>
             );
           })}
+          {resolvedType && !exactMatch && suggestions.length > 0 && <p className="border-t px-2.5 py-2 text-[10px] font-semibold text-amber-800">Similar saved items are shown above. Select one to avoid a duplicate suggestion.</p>}
           {canShowAdd && (
             <div className="mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 border-t px-2.5 py-2">
               <div className="relative min-w-0 text-[10px] font-semibold">

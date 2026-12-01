@@ -1021,22 +1021,188 @@ export async function listOrderItemSuggestions(supplyTypeValue: unknown): Promis
   if (!currentPool) throw new Error('MySQL is unavailable.');
   const typeAliases = suggestionSupplyTypeAliases(supplyType);
   const [rows]: any = await currentPool.execute(
-    `SELECT id, supply_type, suggestion_value, tax_percentage, parent_housing_id, custom_fields_json
-       FROM hoc_order_item_suggestions
-      WHERE supply_type IN (${typeAliases.map(() => '?').join(', ')})
-      ORDER BY id ASC`,
+    `SELECT s.id, s.supply_type, s.suggestion_value, s.tax_percentage, s.parent_housing_id, s.custom_fields_json,
+            h.suggestion_value AS parent_housing_value
+       FROM hoc_order_item_suggestions s
+       LEFT JOIN hoc_order_item_suggestions h ON h.id = s.parent_housing_id
+      WHERE s.supply_type IN (${typeAliases.map(() => '?').join(', ')})
+      ORDER BY s.id ASC`,
     typeAliases
   );
   return rows.map((row: any) => {
     let customFields: Record<string, string> = {};
     try { customFields = row.custom_fields_json ? JSON.parse(String(row.custom_fields_json)) : {}; } catch {}
+    const parentHousingValue = String(row.parent_housing_value || customFields.__parentHousingText || '');
+    delete customFields.__parentHousingText;
     return {
       id: String(row.id), supplyType, value: String(row.suggestion_value || ''),
       taxPercentage: parseItemTaxPercentage(row.tax_percentage) ?? 18,
       ...(row.parent_housing_id ? { parentHousingId: String(row.parent_housing_id) } : {}),
+      parentHousingValue,
       customFields
     };
   });
+}
+
+export async function updateOrderItemSuggestionRows(
+  entries: Array<{ originalId?: unknown; id?: unknown; supplyType: unknown; value: unknown; taxPercentage: unknown; parentHousingId?: unknown; customFields?: unknown; original?: any }>,
+  createdBy = ''
+): Promise<{ updated: number; created: number }> {
+  if (!Array.isArray(entries) || entries.length < 1 || entries.length > 1000) throw new Error('Submit between 1 and 1,000 suggestion rows.');
+  const normalizedEntries = entries.map(entry => {
+    const originalId = String(entry?.originalId ?? '').trim();
+    const id = String(entry?.id ?? '').trim();
+    const supplyTypeRaw = String(entry?.supplyType ?? '').trim();
+    const value = String(entry?.value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ');
+    const supplyType = normalizeOrderSuggestionType(supplyTypeRaw) || normalizeCustomOrderSuggestionCategory(supplyTypeRaw);
+    const normalized = normalizeOrderSuggestionValue(value).slice(0, 255);
+    if (originalId && !/^\d+$/.test(originalId)) throw new Error('Original suggestion IDs must be whole numbers.');
+    if (id && !/^\d+$/.test(id)) throw new Error('Suggestion IDs must be whole numbers or blank for new rows.');
+    if (!supplyType || supplyType === 'SKD') throw new Error('Choose one of the configured supply types.');
+    if (value.length < 2 || value.length > 255 || !normalized) throw new Error('Suggestion descriptions must be 2–255 characters.');
+    const taxPercentage = Number(entry?.taxPercentage);
+    if (!Number.isInteger(taxPercentage) || taxPercentage < 0 || taxPercentage > 100) throw new Error('Tax percentage must be a whole percentage.');
+    const parentHousingId = String(entry?.parentHousingId ?? '').trim();
+    const parentHousingValue = String(entry?.parentHousingValue ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ').slice(0, 255);
+    const rawFields = entry?.customFields && typeof entry.customFields === 'object' ? entry.customFields : {};
+    const customFields = Object.fromEntries(Object.entries(rawFields).slice(0, 30).map(([key, field]) => [String(key).slice(0, 64), String(field ?? '').slice(0, 500)]));
+    if (!originalId && entry?.original) throw new Error('New rows must not include an original record snapshot.');
+    if (originalId && !entry?.original) throw new Error('Reload the list before editing saved suggestions.');
+    if (originalId && !id) throw new Error('An existing suggestion ID cannot be blank.');
+    return { originalId, id, supplyType, value, normalized, taxPercentage, parentHousingId, parentHousingValue, customFields, original: entry?.original };
+  });
+  const originalIds = normalizedEntries.map(row => row.originalId).filter(Boolean);
+  if (new Set(originalIds).size !== originalIds.length) throw new Error('A saved suggestion row was submitted more than once.');
+  const targetIds = normalizedEntries.map(row => row.id).filter(Boolean);
+  if (new Set(targetIds).size !== targetIds.length) throw new Error('Suggestion IDs must be unique.');
+  const valueKeys = normalizedEntries.map(row => row.supplyType + ':' + row.normalized);
+  if (new Set(valueKeys).size !== valueKeys.length) throw new Error('Duplicate suggestion text in the same supply type is not allowed.');
+
+  const currentPool = await initMySQLPool();
+  if (!currentPool) throw new Error('MySQL is unavailable.');
+  const connection = await currentPool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const selectedRows: any[] = [];
+    if (originalIds.length) {
+      const [rows]: any = await connection.execute(
+        'SELECT s.id, s.supply_type, s.suggestion_value, s.normalized_value, s.tax_percentage, s.parent_housing_id, s.custom_fields_json, h.suggestion_value AS parent_housing_value FROM hoc_order_item_suggestions s LEFT JOIN hoc_order_item_suggestions h ON h.id = s.parent_housing_id WHERE s.id IN (' + originalIds.map(() => '?').join(', ') + ') FOR UPDATE',
+        originalIds
+      );
+      selectedRows.push(...rows);
+      if (selectedRows.length !== originalIds.length) throw new Error('A suggestion row no longer exists. Reload and try again.');
+    }
+    const byId = new Map(selectedRows.map(row => [String(row.id), row]));
+    const originalSet = new Set(originalIds);
+    for (const row of normalizedEntries) {
+      if (!row.originalId) { if (row.id && originalSet.has(row.id)) throw new Error('A new row cannot reuse an ID from another selected suggestion.'); if (![5, 18].includes(row.taxPercentage)) throw new Error('Tax percentage must be either 5 or 18.'); continue; }
+      const current = byId.get(row.originalId);
+      if (!current) throw new Error('A suggestion row no longer exists. Reload and try again.');
+      const original = row.original || {};
+      let currentCustom: Record<string, string> = {};
+      try { currentCustom = current.custom_fields_json ? JSON.parse(String(current.custom_fields_json)) : {}; } catch {}
+      const currentParentText = String(current.parent_housing_value || currentCustom.__parentHousingText || '');
+      delete currentCustom.__parentHousingText;
+      if (String(original.id) !== row.originalId ||
+          String(original.value ?? '') !== String(current.suggestion_value ?? '') ||
+          Number(original.taxPercentage) !== Number(current.tax_percentage) ||
+          String(original.parentHousingId || '') !== String(current.parent_housing_id || '') ||
+          String(original.parentHousingValue || '') !== currentParentText ||
+          JSON.stringify(original.customFields || {}) !== JSON.stringify(currentCustom)) {
+        throw new Error('A suggestion changed after it was loaded. Reload the list before saving.');
+      }
+      if (row.id !== row.originalId && originalSet.has(row.id)) throw new Error('Changing IDs to another selected row ID is not supported. Save ID changes one row at a time.');
+      if (Number(row.taxPercentage) !== Number(current.tax_percentage) && ![5, 18].includes(row.taxPercentage)) {
+        throw new Error('Tax percentage must be either 5 or 18.');
+      }
+    }
+    const explicitTargetIds = normalizedEntries.filter(row => row.id && row.id !== row.originalId).map(row => row.id);
+    if (explicitTargetIds.length) {
+      const [collisions]: any = await connection.execute(
+        'SELECT id FROM hoc_order_item_suggestions WHERE id IN (' + explicitTargetIds.map(() => '?').join(', ') + ') AND id NOT IN (' + (originalIds.length ? originalIds.map(() => '?').join(', ') : '0') + ') FOR UPDATE',
+        [...explicitTargetIds, ...originalIds]
+      );
+      if (collisions.length) throw new Error('One or more entered IDs already belong to another suggestion.');
+    }
+    const housingAliases = suggestionSupplyTypeAliases('Housing');
+    const [housingRows]: any = await connection.execute(
+      'SELECT id, suggestion_value FROM hoc_order_item_suggestions WHERE supply_type IN (' + housingAliases.map(() => '?').join(', ') + ')',
+      housingAliases
+    );
+    const housingKey = (value: string) => normalizeOrderSuggestionValue(value)
+      .replace(/^\s*(finish|housing)\b\s*/i, '')
+      .replace(/\b(?:3000k|3500k|4000k|5000k|5700k|6000k|6500k|2700k|3k|4k|5k|6k|ww|nw|cw|daylight|warm\s+white|natural\s+white|cool\s+white|3\s*in\s*1|tunable|dnt|rgb)\b/gi, ' ')
+      .replace(/\s+/g, ' ').trim();
+    const housingByKey = new Map<string, any[]>();
+    for (const housing of housingRows) {
+      const key = housingKey(String(housing.suggestion_value || ''));
+      if (key) housingByKey.set(key, [...(housingByKey.get(key) || []), housing]);
+    }
+    let updated = 0;
+    let created = 0;
+    const changedTypes = new Set<string>();
+    for (const row of normalizedEntries) {
+      let parentId = row.supplyType === 'Finish' ? (row.parentHousingId || null) : null;
+      const fieldsToSave = { ...row.customFields };
+      if (row.supplyType === 'Finish' && row.parentHousingValue) {
+        const exactMatches = housingRows.filter(housing => normalizeOrderSuggestionValue(housing.suggestion_value) === normalizeOrderSuggestionValue(row.parentHousingValue));
+        if (exactMatches.length === 1) { parentId = String(exactMatches[0].id); delete fieldsToSave.__parentHousingText; }
+        else { parentId = null; fieldsToSave.__parentHousingText = row.parentHousingValue; }
+      } else if (row.supplyType === 'Finish' && !parentId) {
+        const matches = housingByKey.get(housingKey(row.value)) || [];
+        if (matches.length === 1) parentId = String(matches[0].id);
+        delete fieldsToSave.__parentHousingText;
+      } else if (row.supplyType !== 'Finish') {
+        delete fieldsToSave.__parentHousingText;
+      }
+      if (parentId) {
+        const parent = housingRows.find(housing => String(housing.id) === parentId);
+        if (!parent) throw new Error('Parent Housing must reference an existing Housing suggestion.');
+      }
+      const serializedFields = JSON.stringify(fieldsToSave);
+      if (row.originalId) {
+        const current = byId.get(row.originalId);
+        const oldTypeForLinks = normalizeOrderSuggestionType(current?.supply_type) || normalizeCustomOrderSuggestionCategory(current?.supply_type);
+        if (oldTypeForLinks === 'Housing' && row.id !== row.originalId) {
+          await connection.execute('UPDATE hoc_order_item_suggestions SET parent_housing_id = ? WHERE parent_housing_id = ?', [row.id, row.originalId]);
+        }
+        if (oldTypeForLinks === 'Housing' && row.supplyType !== 'Housing') {
+          await connection.execute('UPDATE hoc_order_item_suggestions SET parent_housing_id = NULL WHERE parent_housing_id = ?', [row.originalId]);
+        }
+        await connection.execute(
+          'UPDATE hoc_order_item_suggestions SET id = ?, supply_type = ?, suggestion_value = ?, normalized_value = ?, tax_percentage = ?, parent_housing_id = ?, custom_fields_json = ? WHERE id = ?',
+          [row.id, row.supplyType, row.value, row.normalized, row.taxPercentage, parentId, serializedFields, row.originalId]
+        );
+        const oldType = normalizeOrderSuggestionType(byId.get(row.originalId)?.supply_type) || normalizeCustomOrderSuggestionCategory(byId.get(row.originalId)?.supply_type);
+        if (oldType) changedTypes.add(String(oldType));
+        updated++;
+      } else {
+        if (row.id) {
+          await connection.execute(
+            'INSERT INTO hoc_order_item_suggestions (id, supply_type, suggestion_value, normalized_value, tax_percentage, parent_housing_id, custom_fields_json, source, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [row.id, row.supplyType, row.value, row.normalized, row.taxPercentage, parentId, serializedFields, 'manual', createdBy.slice(0, 255) || null]
+          );
+        } else {
+          await connection.execute(
+            'INSERT INTO hoc_order_item_suggestions (supply_type, suggestion_value, normalized_value, tax_percentage, parent_housing_id, custom_fields_json, source, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            [row.supplyType, row.value, row.normalized, row.taxPercentage, parentId, serializedFields, 'manual', createdBy.slice(0, 255) || null]
+          );
+        }
+        created++;
+      }
+      changedTypes.add(String(row.supplyType));
+    }
+    await connection.commit();
+    for (const type of changedTypes) suggestionListCache.delete(type as OrderSuggestionType);
+    return { updated, created };
+  } catch (error) {
+    await connection.rollback();
+    const message = String((error as any)?.message || '');
+    if (/Duplicate entry/i.test(message)) throw new Error('A suggestion with the same ID or description already exists in that supply type.');
+    throw error;
+  } finally {
+    connection.release();
+  }
 }
 
 export async function replaceOrderItemSuggestions(
