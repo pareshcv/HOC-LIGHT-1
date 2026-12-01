@@ -1494,7 +1494,7 @@ async function syncRelationalTables(
   previousSignatures: RelationalSnapshotSignatures | null,
   onlyCollection?: string,
   includeOrderSideEffects = false,
-  transactionOptions: { connection?: mysql.PoolConnection } = {}
+  transactionOptions: { connection?: mysql.PoolConnection; orderIds?: ReadonlySet<string> } = {}
 ): Promise<boolean> {
   try {
     if (transactionOptions.connection && onlyCollection !== 'orders') {
@@ -1542,15 +1542,20 @@ async function syncRelationalTables(
       const orderItemRows: any[][] = [];
       const orderAuditRecords = includeOrderSideEffects && Array.isArray(db.auditLogs)
         ? getChangedRelationalRecords(db, 'auditLogs', previousSignatures).filter((record: any) =>
-            /order/i.test([record?.action, record?.details, record?.description, record?.masterOrderId, record?.orderId].map(value => String(value || '')).join(' '))
+            /order/i.test([record?.action, record?.details, record?.description, record?.masterOrderId, record?.orderId].map(value => String(value || '')).join(' ')) &&
+            (!transactionOptions.orderIds || transactionOptions.orderIds.has(String(record?.orderId || record?.masterOrderId || '').trim()))
           )
         : [];
-      const orderTombstoneIds = new Set<string>([
+      const candidateOrderTombstoneIds = new Set<string>([
         ...(includeOrderSideEffects && Array.isArray(db.deletedOrderIds) ? db.deletedOrderIds : []).map((id: any) => String(id || '').trim()).filter(Boolean),
         ...collectDeletedOrderIdsFromAuditLogs(orderAuditRecords)
       ]);
+      const orderTombstoneIds = transactionOptions.orderIds
+        ? new Set(Array.from(candidateOrderTombstoneIds).filter(id => transactionOptions.orderIds?.has(id)))
+        : candidateOrderTombstoneIds;
       const changedOrders = getChangedRelationalRecords(db, 'orders', previousSignatures)
-        .filter((order: any) => !orderTombstoneIds.has(String(order?.id || '').trim()));
+        .filter((order: any) => !orderTombstoneIds.has(String(order?.id || '').trim()))
+        .filter((order: any) => !transactionOptions.orderIds || transactionOptions.orderIds.has(String(order?.id || '').trim()));
       const orderRelatedIds = new Set<string>();
       const linkedEnquiryIds = new Set<string>();
       for (const order of changedOrders) {
@@ -1618,7 +1623,11 @@ async function syncRelationalTables(
           if (currentVersion === undefined) {
             if (nextVersion !== 1) throw new Error(`New order ${id} must start at version 1.`);
           } else if (nextVersion !== currentVersion + 1) {
-            throw new Error(`Order ${id} version conflict: expected ${currentVersion + 1}, received ${nextVersion}.`);
+            const conflict: any = new Error(`Order ${id} version conflict: expected ${currentVersion + 1}, received ${nextVersion}.`);
+            conflict.code = 'ORDER_VERSION_CONFLICT';
+            conflict.orderId = id;
+            conflict.currentVersion = currentVersion;
+            throw conflict;
           }
         }
         await executeBulkUpsert(orderConnection, 'orders',
@@ -1971,8 +1980,9 @@ async function syncRelationalTables(
         ['setting_key', 'setting_value'], rows, ['setting_value']);
     }
     return true;
-  } catch (err) {
+  } catch (err: any) {
     console.error('[Hostinger MySQL] Error synchronizing relational tables:', err);
+    if (err?.code === 'ORDER_VERSION_CONFLICT') throw err;
     return false;
   }
 }
@@ -2562,7 +2572,8 @@ export function saveToMySQL(
   value: any,
   serializedSnapshot?: string,
   ordersSnapshot?: any[],
-  relationalOnly = false
+  relationalOnly = false,
+  orderIds?: string[]
 ): Promise<boolean> {
   let stableValue: any;
   let stableOrders: any[] | undefined;
@@ -2577,7 +2588,7 @@ export function saveToMySQL(
   const queuedAt = Date.now();
   return enqueueMySQLWrite(async () => {
     const queueWaitMs = Date.now() - queuedAt;
-    const saved = await saveToMySQLNow(key, stableValue, false, stableOrders, relationalOnly);
+    const saved = await saveToMySQLNow(key, stableValue, false, stableOrders, relationalOnly, orderIds);
     if (queueWaitMs >= 1000) {
       console.warn('[Hostinger MySQL Perf] Snapshot write queue wait', JSON.stringify({ key, queueWaitMs }));
     }
@@ -2639,19 +2650,30 @@ let relationalSnapshotSyncRunning = false;
 let relationalSnapshotRetryCount = 0;
 let relationalSyncChain: Promise<unknown> = Promise.resolve();
 
-function runRelationalSync(snapshot: any, pool: mysql.Pool, forceFull = false, onlyCollection?: string, includeOrderSideEffects = false): Promise<boolean> {
+function runRelationalSync(snapshot: any, pool: mysql.Pool, forceFull = false, onlyCollection?: string, includeOrderSideEffects = false, targetOrderIds?: ReadonlySet<string>): Promise<boolean> {
   const pending = relationalSyncChain.then(async () => {
     const previousSignatures = forceFull ? null : lastRelationalSnapshotSignatures;
-    const synced = await syncRelationalTables(snapshot, pool, previousSignatures, onlyCollection, includeOrderSideEffects);
+    const synced = await syncRelationalTables(snapshot, pool, previousSignatures, onlyCollection, includeOrderSideEffects, { orderIds: targetOrderIds });
     if (synced) {
       const nextSignatures = buildRelationalSnapshotSignatures(snapshot, lastRelationalSnapshotSignatures);
       if (onlyCollection) {
         lastRelationalSnapshotSignatures ??= buildRelationalSnapshotSignatures({});
-        lastRelationalSnapshotSignatures.set(onlyCollection, nextSignatures.get(onlyCollection) || new Map());
+        if (onlyCollection === 'orders' && targetOrderIds) {
+          const merged = new Map(lastRelationalSnapshotSignatures.get(onlyCollection) || []);
+          for (const id of targetOrderIds) {
+            const fingerprint = nextSignatures.get('orders')?.get(id);
+            if (fingerprint) merged.set(id, fingerprint);
+            else merged.delete(id);
+          }
+          lastRelationalSnapshotSignatures.set(onlyCollection, merged);
+        } else {
+          lastRelationalSnapshotSignatures.set(onlyCollection, nextSignatures.get(onlyCollection) || new Map());
+        }
         if (includeOrderSideEffects) {
           const orderIds = new Set<string>();
           const enquiryIds = new Set<string>();
           const changedOrders = getChangedRelationalRecords(snapshot, 'orders', previousSignatures)
+            .filter((order: any) => !targetOrderIds || targetOrderIds.has(String(order?.id || '').trim()))
             .map((order: any) => order);
           for (const order of changedOrders) {
             for (const value of [order?.id, order?.masterOrderId, order?.orderId]) {
@@ -2690,7 +2712,8 @@ function runRelationalSync(snapshot: any, pool: mysql.Pool, forceFull = false, o
           const orderAuditSignatures = new Map(lastRelationalSnapshotSignatures.get('auditLogs') || []);
           const changedOrderAudit = getChangedRelationalRecords(snapshot, 'auditLogs', previousSignatures)
             .filter((record: any) => /order/i.test([record?.action, record?.details, record?.description, record?.masterOrderId, record?.orderId]
-              .map(value => String(value || '')).join(' ')));
+              .map(value => String(value || '')).join(' ')) &&
+              (!orderIds || orderIds.has(String(record?.orderId || record?.masterOrderId || '').trim())));
           for (const record of changedOrderAudit) {
             if (record?.id) orderAuditSignatures.set(String(record.id).trim(), relationalRecordFingerprint(record));
           }
@@ -3882,7 +3905,7 @@ function scheduleRelationalSnapshotSync(snapshot: any, pool: mysql.Pool): void {
   setTimeout(run, 0);
 }
 
-async function saveToMySQLNow(key: string, value: any, isRetry = false, ordersSnapshot?: any[], relationalOnly = false): Promise<boolean> {
+async function saveToMySQLNow(key: string, value: any, isRetry = false, ordersSnapshot?: any[], relationalOnly = false, orderIds?: string[]): Promise<boolean> {
   const currentPool = await initMySQLPool(isRetry);
   if (!currentPool) return false;
   const persistenceStartedAt = Date.now();
@@ -3901,7 +3924,7 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false, ordersSn
       if (!lastRelationalSnapshotSignatures) {
         throw new Error('Orders relational cutover requires initialized row signatures; refusing a broad first-sync/backfill.');
       }
-      const synced = await runRelationalSync(payloadToStore, currentPool, false, 'orders', true);
+      const synced = await runRelationalSync(payloadToStore, currentPool, false, 'orders', true, orderIds?.length ? new Set(orderIds) : undefined);
       if (!synced) throw new Error('Atomic Orders relational transaction failed; no snapshot was written.');
       return true;
     }
@@ -4104,6 +4127,7 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false, ordersSn
     return true;
   } catch (error: any) {
     console.error(`[Hostinger MySQL] Error saving key "${key}":`, error);
+    if (error?.code === 'ORDER_VERSION_CONFLICT') throw error;
     const msg = String(error?.message || error || '');
     const code = String(error?.code || '');
     const isConnError = 
@@ -4118,7 +4142,7 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false, ordersSn
       resetMySQLPool();
       if (!isRetry) {
         console.log(`[Hostinger MySQL] Pool closed or connection lost. Retrying save to "${key}" with fresh connection pool...`);
-        return saveToMySQLNow(key, value, true, ordersSnapshot, relationalOnly);
+        return saveToMySQLNow(key, value, true, ordersSnapshot, relationalOnly, orderIds);
       }
     }
     return false;

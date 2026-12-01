@@ -22,6 +22,17 @@ export function cloneSnapshotForPersistence<T>(value: T): T {
   return value === undefined ? value : JSON.parse(JSON.stringify(value));
 }
 
+/** Select only newly added or changed records from a request-time snapshot. */
+export function getChangedRecordIds<T extends { id?: unknown }>(before: T[] | undefined, after: T[] | undefined): string[] {
+  const previous = new Map((Array.isArray(before) ? before : [])
+    .filter(record => record?.id !== undefined && record?.id !== null && String(record.id).trim())
+    .map(record => [String(record.id), JSON.stringify(record)] as const));
+  return (Array.isArray(after) ? after : [])
+    .filter(record => record?.id !== undefined && record?.id !== null && String(record.id).trim())
+    .filter(record => previous.get(String(record.id)) !== JSON.stringify(record))
+    .map(record => String(record.id));
+}
+
 /**
  * Relational rows contain the most recent per-record data_json written by the
  * CRUD routes. Prefer that row for fields it owns, while retaining snapshot-only
