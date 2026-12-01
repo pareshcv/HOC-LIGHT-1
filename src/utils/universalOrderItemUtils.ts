@@ -178,6 +178,21 @@ export function stripSupplyTypePrefix(value: unknown): string {
   return text;
 }
 
+/**
+ * Removes a leading supply type only when it matches the item's actual type.
+ * A different leading word such as "Finish" may be part of the product name.
+ */
+export function stripMatchingSupplyTypePrefix(value: unknown, expectedSupplyType?: unknown): string {
+  const text = String(value ?? '').trim();
+  if (!text) return '';
+  const expected = tryNormalizeSupplyType(expectedSupplyType, false);
+  if (!expected) return text;
+
+  const match = text.match(/^(?:complete\s+|full\s+)?(chip\s*(?:&|and|_)\s*pcb|extra\s*item|extra|housing(?:\s+only)?|finish(?:ed)?|complete|skd|strip|smps|driver)\s*(?:[·•|:-]\s*|\s+)/i);
+  if (!match || tryNormalizeSupplyType(match[1], false) !== expected) return text;
+  return text.slice(match[0].length).trim();
+}
+
 export interface UniversalOrderItem {
   seq?: number;
   supplyType?: SupplyType | string;
@@ -315,7 +330,7 @@ export function parseToUniversalItem(item: any): UniversalOrderItem {
   if (isCustom) {
     let customName = (item.customName || item.productName || item.name || item.description || item.variant || '').trim();
     // Strip leading supply prefixes, custom model noise, and trailing supply suffixes
-    customName = stripSupplyTypePrefix(customName)
+    customName = stripMatchingSupplyTypePrefix(customName, supplyType)
       .replace(/^Model\s+custom-[\w-]+\s*[·•|-]?\s*/i, '')
       .replace(/^CUSTOM-FACTORY-ORDER\s*[·•|-]?\s*/i, '')
       .replace(/^HOC-DIRECT\s*[·•|-]?\s*/i, '')
@@ -336,7 +351,7 @@ export function parseToUniversalItem(item: any): UniversalOrderItem {
   // Standard Catalog item. Treat a customer mobile or supply sentinel as invalid
   // display metadata, without modifying the original persisted record.
   const rawModel = String(item.modelNumber || item.model || item.productModel || '').trim();
-  const sanitizedModel = stripSupplyTypePrefix(rawModel.replace(/^Model\s+/i, '')).trim();
+  const sanitizedModel = stripMatchingSupplyTypePrefix(rawModel.replace(/^Model\s+/i, ''), supplyType).trim();
   const isInvalidModel = Boolean(tryNormalizeSupplyType(sanitizedModel, false)) ||
     /^Custom$/i.test(sanitizedModel) ||
     isPhoneLikeModel(sanitizedModel);
@@ -448,7 +463,7 @@ export function formatUniversalItemLine(
     parts.push(spec);
   } else {
     // Format A: [Supply Type] [Model] [Watts] [Shape] [Body] [Reflector] [CCT] [Driver] [Quantity][Unit]
-    let cleanModel = stripSupplyTypePrefix(u.modelNumber || '').trim();
+    let cleanModel = stripMatchingSupplyTypePrefix(u.modelNumber || '', u.supplyType).trim();
     if (cleanModel) parts.push(cleanModel);
     if (u.wattage) parts.push(u.wattage);
     if (u.shape) parts.push(u.shape);
@@ -481,7 +496,7 @@ export function formatOrderItemLine(item: any, options?: { includeSupplyType?: b
     Boolean(u.modelNumber && variant.toLowerCase().includes(u.modelNumber.toLowerCase())));
   const saved = String(item?.orderLine || (fullVariant ? variant : '')).trim();
   if (!saved) return formatUniversalItemLine(item, { includeQuantity: false, ...options });
-  const withoutSupply = stripSupplyTypePrefix(saved);
+  const withoutSupply = stripMatchingSupplyTypePrefix(saved, u.supplyType);
   return options?.includeSupplyType === false ? withoutSupply : `${u.supplyType || 'Finish'} ${withoutSupply}`;
 }
 

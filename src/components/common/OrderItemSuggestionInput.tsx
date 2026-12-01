@@ -1,7 +1,7 @@
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../../utils/orderItemTax';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Plus } from 'lucide-react';
+import { Percent, Plus } from 'lucide-react';
 import { ORDER_SUPPLY_TYPES, SupplyType, resolveOrderItemSuggestionInput, tryNormalizeSupplyType } from '../../utils/universalOrderItemUtils';
 import { useOrderSupplyTypes } from '../../utils/useOrderSupplyTypes';
 
@@ -116,7 +116,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   const [newSuggestionTax, setNewSuggestionTax] = useState('');
   const [taxMenuOpen, setTaxMenuOpen] = useState(false);
   const [taxDropdownPos, setTaxDropdownPos] = useState<DropdownPosition | null>(null);
-  const gstRates: ItemTaxPercentage[] = [0, 5, 12, 18, 28];
+  const gstRates: ItemTaxPercentage[] = [5, 18];
 
   const updateTaxDropdownPosition = useCallback(() => {
     const button = taxButtonRef.current;
@@ -158,7 +158,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   }, [taxMenuOpen]);
 
   const exactMatch = suggestions.some(item => normalizeText(item.value) === normalizeText(query));
-  const canShowAdd = Boolean(resolvedType) && !exactMatch && !justAdded;
+  const canShowAdd = Boolean(resolvedType) && !exactMatch && suggestions.length === 0 && !justAdded;
   const showList = focused && !disabled && query.length >= 2 && (suggestions.length > 0 || canShowAdd);
   const totalOptions = suggestions.length + (canShowAdd ? 1 : 0);
 
@@ -418,15 +418,16 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
               </button>
             );
           })}
+          {resolvedType && !exactMatch && suggestions.length > 0 && <p className="border-t px-2.5 py-2 text-[10px] font-semibold text-amber-800">Similar saved items are shown above. Select one to avoid a duplicate suggestion.</p>}
           {canShowAdd && (
             <div className="mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 border-t px-2.5 py-2">
               <div className="relative min-w-0 text-[10px] font-semibold">
-                <span className="mb-1 block">Tax Percentage</span>
+                <span className="mb-1 flex items-center gap-1 whitespace-nowrap">Tax <Percent aria-hidden="true" className="h-3 w-3" /></span>
                 <button ref={taxButtonRef} type="button" aria-label="Choose GST tax rate for new suggestion" aria-expanded={taxMenuOpen}
                   onMouseDown={event => event.stopPropagation()}
                   onClick={() => setTaxMenuOpen(open => !open)}
-                  className="flex w-full items-center justify-between rounded-md border bg-white px-2 py-1.5 text-xs text-slate-900">
-                  <span>{newSuggestionTax ? `${newSuggestionTax}%` : 'Select tax %'}</span><span aria-hidden="true">⌄</span>
+                  className="flex min-h-8 w-full items-center justify-between gap-1 whitespace-nowrap rounded-md border bg-white px-2 py-1 text-xs text-slate-900">
+                  <span className="flex items-center gap-1 whitespace-nowrap">{newSuggestionTax ? `${newSuggestionTax}%` : <>Select</>}</span><span aria-hidden="true">⌄</span>
                 </button>
 
               </div>

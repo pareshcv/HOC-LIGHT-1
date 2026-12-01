@@ -1,13 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Download, RefreshCw, Upload, Save, ListFilter, Plus, Trash2 } from 'lucide-react';
+import { Download, RefreshCw, Upload, Save, ListFilter, Plus, Trash2, Copy } from 'lucide-react';
 import { ORDER_SUPPLY_TYPES, tryNormalizeSupplyType } from '../../utils/universalOrderItemUtils';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../../utils/orderItemTax';
 import { refreshOrderSupplyTypes } from '../../utils/useOrderSupplyTypes';
 
 type SuggestionType = string;
 type ImportRow = { id?: string; supplyType: SuggestionType; value: string; taxPercentage: ItemTaxPercentage };
-type ManagedRow = { id?: string; supplyType: SuggestionType; value: string; taxPercentage: ItemTaxPercentage; parentHousingId?: string; customFields: Record<string, string> };
+type ManagedRow = { id?: string; originalId?: string; supplyType: SuggestionType; value: string; taxPercentage: ItemTaxPercentage; parentHousingId?: string; parentHousingValue?: string; customFields: Record<string, string>; original?: { id: string; supplyType: string; value: string; taxPercentage: number; parentHousingId?: string; parentHousingValue?: string; customFields: Record<string, string> } };
 type CustomColumn = { key: string; label: string; position: number };
+
+const SHOW_ALL_ITEMS = '__SHOW_ALL_ITEMS__';
 
 const FILE_SLUG_BY_CATEGORY: Record<string, string> = {
   Housing: 'housing',
@@ -67,6 +69,11 @@ const parseCsv = (text: string): string[][] => {
 const normalized = (value: string) =>
   value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('en');
 
+const housingMatchKey = (value: string) => normalized(value)
+  .replace(/^\s*(finish|housing)\b\s*/i, '')
+  .replace(/\b(?:3000k|3500k|4000k|5000k|5700k|6000k|6500k|2700k|3k|4k|5k|6k|ww|nw|cw|daylight|warm\s+white|natural\s+white|cool\s+white|3\s*in\s*1|tunable|dnt|rgb)\b/gi, ' ')
+  .replace(/\s+/g, ' ').trim();
+
 export const OrderItemSuggestionsManager: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<SuggestionType>('Housing');
   const [supplyTypes, setSupplyTypes] = useState<string[]>([...ORDER_SUPPLY_TYPES]);
@@ -79,29 +86,165 @@ export const OrderItemSuggestionsManager: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [loadedCategory, setLoadedCategory] = useState<SuggestionType | null>(null);
+  const [selectedRowKeys, setSelectedRowKeys] = useState<string[]>([]);
+  const [sourceModel, setSourceModel] = useState('');
+  const [targetModel, setTargetModel] = useState('');
+  const [rowSearch, setRowSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState('');
+  const [taxFilter, setTaxFilter] = useState('');
+
+  const rowKey = (row: ManagedRow, index: number) => row.originalId || row.id
+    ? `saved:${row.originalId || row.id}`
+    : `new:${index}`;
+  const selectedRows = managedRows.filter((row, index) => selectedRowKeys.includes(rowKey(row, index)));
+  const allRowsSelected = managedRows.length > 0 && managedRows.every((row, index) => selectedRowKeys.includes(rowKey(row, index)));
+  const displayedRows = managedRows.map((row, index) => ({ row, index })).filter(({ row }) =>
+    (!typeFilter || row.supplyType === typeFilter) &&
+    (!taxFilter || String(row.taxPercentage) === taxFilter) &&
+    (!rowSearch.trim() || [row.id, row.supplyType, row.value, row.parentHousingId].join(' ').toLocaleLowerCase('en').includes(rowSearch.trim().toLocaleLowerCase('en')))
+  );
+
+  const fetchManagedRows = async (category: SuggestionType): Promise<ManagedRow[]> => {
+    const categories = category === SHOW_ALL_ITEMS ? supplyTypes : [category];
+    const results = await Promise.all(categories.map(async supplyType => {
+      const response = await fetch(`/api/crm/admin/order-item-suggestions?supplyType=${encodeURIComponent(supplyType)}`);
+      const data = await response.json();
+      if (!response.ok || !Array.isArray(data.suggestions)) throw new Error(data.error || `Could not load ${supplyType} suggestions.`);
+      return data.suggestions.map((item: any) => {
+        const row: ManagedRow = { id: String(item.id), originalId: String(item.id), supplyType: String(item.supplyType || supplyType), value: String(item.value || ''), taxPercentage: parseItemTaxPercentage(item.taxPercentage) ?? getDefaultItemTaxPercentage(item.value), parentHousingId: item.parentHousingId, parentHousingValue: String(item.parentHousingValue || item.customFields?.__parentHousingText || ''), customFields: Object.fromEntries(Object.entries(item.customFields || {}).filter(([key]) => key !== '__parentHousingText').map(([key, value]) => [key, String(value ?? '')])) };
+        row.original = { id: row.id!, supplyType: row.supplyType, value: row.value, taxPercentage: Number(item.taxPercentage ?? row.taxPercentage), parentHousingId: row.parentHousingId, parentHousingValue: row.parentHousingValue || '', customFields: { ...row.customFields } };
+        return row;
+      });
+    }));
+    const rows = results.flat();
+    let housings: Array<{ id: string; value: string }> = rows.filter(row => row.supplyType === 'Housing').map(row => ({ id: String(row.id || ''), value: row.value }));
+    if (!housings.length && rows.some(row => row.supplyType === 'Finish')) {
+      const response = await fetch('/api/crm/admin/order-item-suggestions?supplyType=Housing');
+      const data = await response.json();
+      if (response.ok && Array.isArray(data.suggestions)) housings = data.suggestions.map((item: any) => ({ id: String(item.id), value: String(item.value || '') }));
+    }
+    if (rows.some(row => row.supplyType === 'Finish')) {
+      setHousingRows(housings.map(row => ({ id: String(row.id), value: String(row.value || '') })));
+      const byKey = new Map<string, Array<{ id: string; value: string }>>();
+      for (const housing of housings) {
+        const key = housingMatchKey(housing.value);
+        if (!key) continue;
+        byKey.set(key, [...(byKey.get(key) || []), housing]);
+      }
+      for (const row of rows) {
+        if (row.supplyType !== 'Finish' || row.parentHousingId || row.parentHousingValue) continue;
+        const matches = byKey.get(housingMatchKey(row.value)) || [];
+        if (matches.length === 1) { row.parentHousingId = matches[0].id; row.parentHousingValue = matches[0].value; }
+      }
+    }
+    return rows;
+  };
+
+  const loadManagedRows = async () => {
+    setBusyAction('load'); setMessage(''); setIsError(false);
+    try {
+      setManagedRows(await fetchManagedRows(selectedCategory));
+      setSelectedRowKeys([]);
+      setSourceModel('');
+      setLoadedCategory(selectedCategory);
+    } catch (error: any) {
+      setMessage(error?.message || 'Could not load suggestions.');
+      setIsError(true);
+    } finally { setBusyAction(''); }
+  };
+
+  const deleteSelectedRows = async () => {
+    if (!selectedRows.length) return;
+    if (selectedRows.length > 500) { setMessage('Select no more than 500 rows at a time.'); setIsError(true); return; }
+    if (!window.confirm(`Delete ${selectedRows.length} selected suggestion row(s)? This cannot be undone.`)) return;
+    setBusyAction('delete-selected'); setMessage(''); setIsError(false);
+    const selectedKeys = new Set(selectedRowKeys);
+    const ids = selectedRows.map(row => String(row.originalId || row.id || '')).filter(Boolean);
+    try {
+      if (ids.length) {
+        const response = await fetch('/api/crm/admin/order-item-suggestions/selected', {
+          method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids })
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.error || 'Could not delete selected suggestions.');
+      }
+      setManagedRows(rows => rows.filter((row, index) => !selectedKeys.has(rowKey(row, index))));
+      setSelectedRowKeys([]);
+      setSourceModel('');
+      setMessage(`${selectedRows.length} selected row(s) deleted.`);
+    } catch (error: any) {
+      setMessage(error?.message || 'Could not delete selected suggestions.');
+      setIsError(true);
+    } finally { setBusyAction(''); }
+  };
+
+  const cloneSelectedRows = async () => {
+    if (!selectedRows.length) return;
+    if (selectedRows.length > 500) { setMessage('Select no more than 500 rows at a time.'); setIsError(true); return; }
+    if (selectedRows.some(row => !row.id)) {
+      setMessage('Save new rows before copying their variants.');
+      setIsError(true);
+      return;
+    }
+    const source = sourceModel.normalize('NFKC').trim().replace(/\s+/g, ' ');
+    const target = targetModel.normalize('NFKC').trim().replace(/\s+/g, ' ');
+    if (source.length < 1 || target.length < 1 || source.toLocaleLowerCase('en') === target.toLocaleLowerCase('en')) {
+      setMessage('Enter different existing and new model numbers.');
+      setIsError(true);
+      return;
+    }
+    const invalidRow = selectedRows.find(row => {
+      const value = row.value.trim();
+      return !value.toLocaleLowerCase('en').startsWith(source.toLocaleLowerCase('en')) ||
+        (value.length > source.length && !/\s/.test(value[source.length]));
+    });
+    if (invalidRow) {
+      setMessage(`Selected rows must start with the existing model number “${source}”.`);
+      setIsError(true);
+      return;
+    }
+    setBusyAction('copy-selected'); setMessage(''); setIsError(false);
+    try {
+      const response = await fetch('/api/crm/admin/order-item-suggestions/clone', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: selectedRows.map(row => String(row.originalId || row.id)), sourceModel: source, targetModel: target })
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Could not copy selected variants.');
+      setManagedRows(await fetchManagedRows(selectedCategory));
+      setSelectedRowKeys([]);
+      setSourceModel('');
+      setTargetModel('');
+      setLoadedCategory(selectedCategory);
+      setMessage(`${data.created} variant(s) copied to model ${target}.${data.skipped ? ` ${data.skipped} duplicate(s) skipped.` : ''}`);
+    } catch (error: any) {
+      setMessage(error?.message || 'Could not copy selected variants.');
+      setIsError(true);
+    } finally { setBusyAction(''); }
+  };
 
   const saveManagedRows = async () => {
-    if (loadedCategory !== selectedCategory) { setMessage('Load this supply type before saving.'); setIsError(true); return; }
+    if (loadedCategory !== selectedCategory) { setMessage('Load the selected list before saving.'); setIsError(true); return; }
+    const changed = managedRows.filter(row => !row.original ||
+      row.id !== row.original.id || row.supplyType !== row.original.supplyType || row.value !== row.original.value ||
+      Number(row.taxPercentage) !== row.original.taxPercentage || (row.parentHousingValue || '') !== (row.original.parentHousingValue || '') ||
+      JSON.stringify(row.customFields || {}) !== JSON.stringify(row.original.customFields || {}));
+    if (!changed.length) { setMessage('No changes to save.'); setIsError(false); return; }
     setBusyAction('save-rows'); setMessage(''); setIsError(false);
     try {
-      const response = await fetch('/api/crm/admin/order-item-suggestions', {
+      const response = await fetch('/api/crm/admin/order-item-suggestions/rows', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ supplyType: selectedCategory, items: managedRows.map(row => ({
-          ...(row.id ? { id: row.id } : {}), value: row.value, taxPercentage: row.taxPercentage,
-          parentHousingId: row.parentHousingId,
-          customFields: row.customFields
+        body: JSON.stringify({ items: changed.map(row => ({
+          originalId: row.originalId || '', id: row.id || '', supplyType: row.supplyType, value: row.value,
+          taxPercentage: row.taxPercentage, parentHousingId: row.parentHousingId || '', parentHousingValue: row.parentHousingValue || '',
+          customFields: row.customFields || {}, original: row.original
         })) })
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Could not save suggestions.');
-      setMessage(`Database updated. ${data.total} ${selectedCategory} suggestions saved.`);
-      const refresh = await fetch(`/api/crm/admin/order-item-suggestions?supplyType=${encodeURIComponent(selectedCategory)}`);
-      const refreshed = await refresh.json();
-      if (refresh.ok && Array.isArray(refreshed.suggestions)) setManagedRows(refreshed.suggestions.map((item: any) => ({
-        id: String(item.id), supplyType: selectedCategory, value: String(item.value || ''), taxPercentage: parseItemTaxPercentage(item.taxPercentage) ?? getDefaultItemTaxPercentage(item.value),
-        parentHousingId: item.parentHousingId,
-        customFields: item.customFields || {}
-      })));
+      setManagedRows(await fetchManagedRows(selectedCategory));
+      setSelectedRowKeys([]);
+      setMessage('Database updated. ' + data.updated + ' updated, ' + data.created + ' added.');
     } catch (error: any) { setMessage(error?.message || 'Could not save suggestions.'); setIsError(true); }
     finally { setBusyAction(''); }
   };
@@ -201,7 +344,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
         if (value.length < 2 || value.length > 255) issues.push(`Row ${rowNumber}: suggestion text must be 2–255 characters.`);
         const key = normalized(value);
         const taxPercentage = rawTaxPercentage === undefined ? 18 : parseItemTaxPercentage(rawTaxPercentage);
-        if (rawTaxPercentage !== undefined && taxPercentage === null) issues.push(`Row ${rowNumber}: tax_percentage must be a valid GST slab (0, 5, 12, 18, or 28).`);
+        if (rawTaxPercentage !== undefined && (taxPercentage === null || ![5, 18].includes(taxPercentage))) issues.push(`Row ${rowNumber}: tax_percentage must be 5 or 18.`);
         if (key && seenValues.has(key)) issues.push(`Row ${rowNumber}: duplicate suggestion text.`);
         if (id) seenIds.add(id);
         if (key) seenValues.add(key);
@@ -252,20 +395,16 @@ export const OrderItemSuggestionsManager: React.FC = () => {
 
       <div className="grid grid-cols-4 gap-2 lg:grid-cols-[minmax(220px,1.6fr)_repeat(4,minmax(125px,1fr))]">
         <select aria-label="Order suggestion division" value={selectedCategory} disabled={busy}
-          onChange={event => { setSelectedCategory(event.target.value as SuggestionType); setManagedRows([]); setLoadedCategory(null); setMessage(''); setIsError(false); }}
+          onChange={event => { setSelectedCategory(event.target.value as SuggestionType); setManagedRows([]); setSelectedRowKeys([]); setSourceModel(''); setTargetModel(''); setLoadedCategory(null); setMessage(''); setIsError(false); }}
           className="col-span-2 lg:col-span-1 h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-black uppercase tracking-wide text-slate-900 cursor-pointer">
           {supplyTypes.map(category => <option key={category} value={category}>{category}</option>)}
+          <option value={SHOW_ALL_ITEMS}>Show All Items</option>
         </select>
-        <button type="button" onClick={() => {
-          setBusyAction('load'); setMessage(''); setIsError(false);
-          fetch(`/api/crm/admin/order-item-suggestions?supplyType=${encodeURIComponent(selectedCategory)}`)
-            .then(async response => { const data = await response.json(); if (!response.ok || !Array.isArray(data.suggestions)) throw new Error(data.error || 'Could not load suggestions.');
-              setManagedRows(data.suggestions.map((item: any) => ({ id: String(item.id), supplyType: selectedCategory, value: String(item.value || ''), taxPercentage: parseItemTaxPercentage(item.taxPercentage) ?? getDefaultItemTaxPercentage(item.value), parentHousingId: item.parentHousingId, customFields: item.customFields || {} }))); setLoadedCategory(selectedCategory);
-            }).catch((error: any) => { setMessage(error?.message || 'Could not load suggestions.'); setIsError(true); }).finally(() => setBusyAction(''));
-        }} disabled={busy} className={`${buttonClass} border-slate-300 bg-slate-100 text-slate-900 hover:bg-slate-200`}><ListFilter className="h-4 w-4"/><span>Load</span></button>
-        <button type="button" onClick={() => void saveManagedRows()} disabled={busy} className={`${buttonClass} border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800`}><Save className="h-4 w-4"/><span>Save</span></button>
-        <button type="button" onClick={() => void downloadCsv(selectedCategory)} disabled={busy} className={`${buttonClass} col-span-2 lg:col-span-1 border-blue-200 bg-blue-700 text-white hover:bg-blue-800`}><Download className="h-4 w-4"/><span>Download CSV</span></button>
-        <button type="button" onClick={() => { setMessage(''); setIsError(false); fileInputRef.current?.click(); }} disabled={busy} className={`${buttonClass} col-span-2 lg:col-span-1 border-amber-300 bg-amber-400 text-slate-950 hover:bg-amber-500`}><Upload className="h-4 w-4"/><span>Upload CSV</span></button>
+        <button type="button" onClick={() => void loadManagedRows()} disabled={busy} className={`${buttonClass} border-slate-300 bg-slate-100 text-slate-900 hover:bg-slate-200`}><ListFilter className="h-4 w-4"/><span>Load</span></button>
+        <button type="button" onClick={() => void saveManagedRows()} disabled={busy || !loadedCategory} className={`${buttonClass} border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800`}><Save className="h-4 w-4"/><span>Save</span></button>
+        <button type="button" onClick={() => setManagedRows(rows => [...rows, { supplyType: selectedCategory === SHOW_ALL_ITEMS ? (supplyTypes[0] || 'Housing') : selectedCategory, value: '', taxPercentage: 18, customFields: {} }])} disabled={busy || !loadedCategory} className={`${buttonClass} border-slate-500 bg-white text-slate-900 hover:bg-slate-100`}><Plus className="h-4 w-4"/><span>Add Row</span></button>
+        <button type="button" onClick={() => void downloadCsv(selectedCategory)} disabled={busy || selectedCategory === SHOW_ALL_ITEMS} className={`${buttonClass} col-span-2 lg:col-span-1 border-blue-200 bg-blue-700 text-white hover:bg-blue-800`}><Download className="h-4 w-4"/><span>Download CSV</span></button>
+        <button type="button" onClick={() => { setMessage(''); setIsError(false); fileInputRef.current?.click(); }} disabled={busy || selectedCategory === SHOW_ALL_ITEMS} className={`${buttonClass} col-span-2 lg:col-span-1 border-amber-300 bg-amber-400 text-slate-950 hover:bg-amber-500`}><Upload className="h-4 w-4"/><span>Upload CSV</span></button>
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={async () => {
@@ -280,7 +419,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
             await refreshOrderSupplyTypes();
           } catch (error: any) { setMessage(error?.message || 'Could not add supply type.'); setIsError(true); }
           finally { setBusyAction(''); }
-        }} disabled={busy} className="h-9 rounded-lg border px-3 text-xs font-bold"><Plus className="mr-1 inline h-3.5 w-3.5"/>Add supply type</button>
+        }} disabled={busy || selectedCategory === SHOW_ALL_ITEMS} data-theme-button="primary" className="h-9 rounded-lg border border-blue-600 bg-blue-700 px-3 text-xs font-bold text-white hover:bg-blue-800"><Plus className="mr-1 inline h-3.5 w-3.5"/>Add supply type</button>
         <button type="button" onClick={async () => {
           if (!window.confirm(`Delete ${selectedCategory} and its saved suggestions?`)) return;
           setBusyAction('delete-type'); setMessage(''); setIsError(false);
@@ -292,7 +431,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
             await refreshOrderSupplyTypes();
           } catch (error: any) { setMessage(error?.message || 'Could not delete supply type.'); setIsError(true); }
           finally { setBusyAction(''); }
-        }} disabled={busy || supplyTypes.length <= 1} className="h-9 rounded-lg border border-rose-300 px-3 text-xs font-bold text-rose-700"><Trash2 className="mr-1 inline h-3.5 w-3.5"/>Delete supply type</button>
+        }} disabled={busy || supplyTypes.length <= 1 || selectedCategory === SHOW_ALL_ITEMS} className="h-9 rounded-lg border border-rose-300 px-3 text-xs font-bold text-rose-700"><Trash2 className="mr-1 inline h-3.5 w-3.5"/>Delete supply type</button>
       </div>
 
       <input
@@ -310,28 +449,56 @@ export const OrderItemSuggestionsManager: React.FC = () => {
 
 
 
-      <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-slate-300">
-        <table className="w-full min-w-[720px] border-collapse text-left text-xs">
-          <thead className="bg-slate-100 text-slate-800"><tr>
-            <th className="border px-2 py-2">ID</th><th className="border px-2 py-2">Supply Type</th>
-            <th className="border px-2 py-2">Item Description</th><th className="border px-2 py-2">Tax %</th>
-            <th className="border px-2 py-2">Parent Housing</th>{customColumns.map(column => <th key={column.key} className="border px-2 py-2">{column.label}</th>)}
+      <div className="flex flex-wrap items-center gap-2 rounded-t-xl border border-b-0 border-slate-300 bg-slate-50 p-2">
+        <input aria-label="Find in database" placeholder="Find in database: ID or description" value={rowSearch} onChange={event => setRowSearch(event.target.value)} className="min-w-[220px] flex-1 rounded-lg border bg-white px-3 py-2 text-xs" />
+        <button type="button" data-theme-button="primary" className="rounded-lg border border-blue-600 bg-blue-700 px-3 py-2 text-xs font-bold text-white hover:bg-blue-800" disabled={busy}
+          onClick={async () => { setBusyAction('find'); setMessage(''); setIsError(false); try { const rows = await fetchManagedRows(SHOW_ALL_ITEMS); setSelectedCategory(SHOW_ALL_ITEMS); setManagedRows(rows); setLoadedCategory(SHOW_ALL_ITEMS); setSelectedRowKeys([]); } catch (error: any) { setMessage(error?.message || 'Could not search suggestions.'); setIsError(true); } finally { setBusyAction(''); } }}>Find in Database</button>
+        {selectedCategory === SHOW_ALL_ITEMS && <>
+          <select aria-label="Filter by supply type" value={typeFilter} onChange={event => setTypeFilter(event.target.value)} className="rounded-lg border bg-white px-2 py-2 text-xs"><option value="">All supply types</option>{supplyTypes.map(type => <option key={type} value={type}>{type}</option>)}</select>
+          <select aria-label="Filter by tax percentage" value={taxFilter} onChange={event => setTaxFilter(event.target.value)} className="rounded-lg border bg-white px-2 py-2 text-xs"><option value="">All tax rates</option><option value="5">5%</option><option value="18">18%</option></select>
+        </>}
+      </div>
+      <datalist id="order-item-parent-housing-options">{housingRows.map(housing => <option key={housing.id} value={housing.value} />)}</datalist>
+      <div className="min-h-0 flex-1 overflow-auto rounded-b-xl border border-slate-300">
+        <table className="w-full min-w-[760px] border-collapse bg-white text-left text-[10px] text-slate-950">
+          <thead className="sticky top-0 z-20 bg-white text-slate-950"><tr>
+            <th className="border border-black bg-white px-1 py-0.5 whitespace-nowrap"><input type="checkbox" aria-label="Select all loaded suggestion rows" checked={allRowsSelected} onChange={event => { if (event.target.checked) { setSelectedRowKeys(managedRows.map(rowKey)); const first = managedRows[0]?.value.trim().split(/\s+/)[0] || ''; setSourceModel(first); } else { setSelectedRowKeys([]); setSourceModel(''); } }} /></th>
+            <th className="border border-black bg-white px-1 py-0.5 whitespace-nowrap">S.No.</th><th className="border border-black bg-white px-1 py-0.5 whitespace-nowrap">ID</th><th className="border border-black bg-white px-1 py-0.5 whitespace-nowrap">Supply Type</th>
+            <th className="border border-black bg-white px-1 py-0.5 whitespace-nowrap">Item Description</th><th className="border border-black bg-white px-1 py-0.5 whitespace-nowrap">Tax %</th>
+            <th className="border border-black bg-white px-1 py-0.5 whitespace-nowrap">Parent Housing</th>{customColumns.map(column => <th key={column.key} className="border border-black bg-white px-1 py-0.5 whitespace-nowrap">{column.label}</th>)}
           </tr></thead>
-          <tbody>{managedRows.map((row, index) => (
-            <tr key={row.id || `new-${index}`}>
-              <td className="border px-2 py-1.5">{row.id || 'New'}</td>
-              <td className="border px-2 py-1.5">{selectedCategory}</td>
-              <td className="border px-2 py-1.5"><input aria-label={`Description for ${selectedCategory} row ${index + 1}`} value={row.value} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, value: event.target.value } : item))} className="w-full rounded-md border px-2 py-1" /></td>
-              <td className="border px-2 py-1.5"><select aria-label={`Tax percentage for ${row.value || 'new item'}`} value={row.taxPercentage} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, taxPercentage: parseItemTaxPercentage(event.target.value) ?? 18 } : item))} className="rounded-md border bg-white px-2 py-1">{[0, 5, 12, 18, 28].map(rate => <option key={rate} value={rate}>{rate}%</option>)}</select></td>
-              <td className="border px-2 py-1.5">{selectedCategory === 'Finish' ? <select aria-label={`Parent housing for ${row.value || 'item'}`} value={row.parentHousingId || ''} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, parentHousingId: event.target.value || undefined } : item))} className="w-full rounded-md border bg-white px-2 py-1"><option value="">Not linked</option>{housingRows.map(housing => <option key={housing.id} value={housing.id}>{housing.value}</option>)}</select> : '—'}</td>
-              {customColumns.map(column => <td key={column.key} className="border px-2 py-1.5"><input aria-label={column.label + ' for ' + (row.value || 'new item')} value={row.customFields?.[column.key] || ''} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, customFields: { ...(item.customFields || {}), [column.key]: event.target.value } } : item))} className="w-full rounded-md border px-2 py-1" /></td>)}
-            </tr>
-          ))}</tbody>
+          <tbody>{displayedRows.map(({ row, index }, visibleIndex) => {
+            const key = rowKey(row, index);
+            const rowEditable = Boolean(loadedCategory);
+            return (
+              <tr key={key}>
+                <td className="border border-black bg-white px-1 py-0"><input type="checkbox" aria-label={`Select suggestion row ${index + 1}`} checked={selectedRowKeys.includes(key)} onChange={event => {
+                  setSelectedRowKeys(previous => event.target.checked ? [...previous, key] : previous.filter(value => value !== key));
+                  if (event.target.checked && !selectedRowKeys.length) setSourceModel(row.value.trim().split(/\s+/)[0] || '');
+                }} /></td>
+                <td className="border border-black bg-white px-1 py-0 font-mono">{visibleIndex + 1}</td>
+                <td className="border border-black bg-white px-1 py-0"><input aria-label="Suggestion ID" value={row.id || ''} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, id: event.target.value } : item))} className="h-5 w-16 rounded-none border-0 bg-white px-1 py-0 text-[10px] text-slate-950 disabled:bg-white" /></td>
+                <td className="border border-black bg-white px-1 py-0"><select aria-label="Suggestion supply type" value={row.supplyType} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, supplyType: event.target.value } : item))} className="h-5 w-28 rounded-none border border-black bg-white px-1 py-0 text-[10px] text-slate-950 disabled:bg-white">{supplyTypes.map(type => <option key={type} value={type}>{type}</option>)}</select></td>
+                <td className="border border-black bg-white px-1 py-0"><input aria-label={`Description for ${row.supplyType} row ${visibleIndex + 1}`} value={row.value} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, value: event.target.value } : item))} className="h-5 w-full rounded-none border border-black bg-white px-1 py-0 text-[10px] text-slate-950 disabled:bg-white" /></td>
+                <td className="border border-black bg-white px-1 py-0"><select aria-label={`Tax percentage for ${row.value || 'new item'}`} value={[5,18].includes(Number(row.taxPercentage)) ? Number(row.taxPercentage) : 18} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, taxPercentage: Number(event.target.value) as ItemTaxPercentage } : item))} className="h-5 rounded-none border border-black bg-white px-1 py-0 text-[10px] text-slate-950 disabled:bg-white"><option value={5}>5%</option><option value={18}>18%</option></select></td>
+                <td className="border border-black bg-white px-1 py-0">{row.supplyType === 'Finish' ? <input aria-label={`Parent housing for ${row.value || 'item'}`} list="order-item-parent-housing-options" value={row.parentHousingValue || ''} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, parentHousingValue: event.target.value, parentHousingId: undefined } : item))} className="h-5 w-40 rounded-none border border-black bg-white px-1 py-0 text-[10px] text-slate-950 disabled:bg-white" /> : '—'}</td>
+                {customColumns.map(column => <td key={column.key} className="border border-black bg-white px-1 py-0"><input aria-label={column.label + ' for ' + (row.value || 'new item')} value={row.customFields?.[column.key] || ''} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, customFields: { ...(item.customFields || {}), [column.key]: event.target.value } } : item))} className="w-full rounded border px-1 py-1 disabled:bg-slate-100" /></td>)}
+              </tr>
+            );
+          })}</tbody>
         </table>
-        <div className="flex flex-wrap gap-2 border-t bg-slate-50 p-2">
-          <button type="button" disabled={busy} onClick={() => setManagedRows(rows => [...rows, { supplyType: selectedCategory, value: '', taxPercentage: 18, customFields: {} }])} className="rounded-lg border px-3 py-2 text-xs font-bold">Add row</button>
+        <div className="flex flex-wrap items-center gap-2 border-t bg-slate-50 p-2">
+          <span className="mr-auto text-xs font-semibold text-slate-600">{selectedRowKeys.length} selected · {displayedRows.length} shown / {managedRows.length} loaded</span>
+          <button type="button" disabled={busy || !selectedRows.length} onClick={() => void deleteSelectedRows()} className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-bold text-rose-700">Delete Selected</button>
+          <label className="flex items-center gap-1 text-[11px] font-semibold">Existing model
+            <input aria-label="Existing model prefix" value={sourceModel} onChange={event => setSourceModel(event.target.value)} disabled={busy || !selectedRows.length} className="w-28 rounded-md border px-2 py-1" />
+          </label>
+          <label className="flex items-center gap-1 text-[11px] font-semibold">New model
+            <input aria-label="New model number" value={targetModel} onChange={event => setTargetModel(event.target.value)} disabled={busy || !selectedRows.length} className="w-28 rounded-md border px-2 py-1" />
+          </label>
+          <button type="button" disabled={busy || !selectedRows.length} onClick={() => void cloneSelectedRows()} className="rounded-lg border border-blue-300 px-3 py-2 text-xs font-bold text-blue-800"><Copy className="mr-1 inline h-3.5 w-3.5"/>Copy Variants</button>
+          <button type="button" disabled={busy || selectedCategory === SHOW_ALL_ITEMS} onClick={() => setManagedRows(rows => [...rows, { supplyType: selectedCategory, value: '', taxPercentage: 18, customFields: {} }])} className="rounded-lg border px-3 py-2 text-xs font-bold">Add row</button>
           <button type="button" disabled={busy} onClick={() => void addCustomColumn()} className="rounded-lg border px-3 py-2 text-xs font-bold">Add new column</button>
-
         </div>
       </div>
 
