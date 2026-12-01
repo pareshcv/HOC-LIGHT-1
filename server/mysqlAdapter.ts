@@ -2816,6 +2816,7 @@ const SNAPSHOT_DOMAIN_PARITY_TABLES = [
 async function hasSnapshotDomainParity(snapshot: any, currentPool: mysql.Pool, onlyCollection?: string): Promise<boolean> {
   for (const [collection, table] of SNAPSHOT_DOMAIN_PARITY_TABLES) {
     if (onlyCollection && onlyCollection !== collection) continue;
+    if (collection === 'orders' && !shouldCheckOrdersSnapshotParity(onlyCollection, isOrdersSqlCutoverRequested())) continue;
     const sourceRows = Array.isArray(snapshot?.[collection]) ? snapshot[collection] : [];
     const sourceIds = new Set(sourceRows
       .map((row: any) => String(row?.id || '').trim()).filter(Boolean));
@@ -2839,7 +2840,7 @@ async function hasSnapshotDomainParity(snapshot: any, currentPool: mysql.Pool, o
     }
   }
 
-  if (!onlyCollection || onlyCollection === 'orders') {
+  if (shouldCheckOrdersSnapshotParity(onlyCollection, isOrdersSqlCutoverRequested())) {
     const sourceOrderItemIds = new Set<string>();
     let sourceOrderItemCount = 0;
     for (const order of Array.isArray(snapshot?.orders) ? snapshot.orders : []) {
@@ -2966,7 +2967,7 @@ async function startSnapshotDomainBackfill(snapshot: any, currentPool: mysql.Poo
           if (table === 'enquiries') await currentPool.execute(`DELETE FROM enquiry_entries WHERE enquiry_id IN (${batch.map(() => '?').join(', ')})`, batch);
         }
       }
-      const domains = [...SNAPSHOT_DOMAIN_PARITY_TABLES.map(([collection]) => collection), 'settings'];
+      const domains = [...getSnapshotDomainBackfillCollections(isOrdersSqlCutoverRequested()), 'settings'];
       for (const domain of domains) {
         const domainKey = `${SNAPSHOT_DOMAIN_BACKFILL_KEY}_${domain}`;
         const [domainRows]: any = await currentPool.execute(
@@ -3040,11 +3041,35 @@ export function isOrdersSqlCutoverRequested(): boolean {
   return value === '1' || value === 'true';
 }
 
+export function resolveOrdersSqlOperationalGate(input: {
+  requested: boolean;
+  schemaReady: boolean;
+  snapshotParityReady: boolean;
+  writePathCoverageReady: boolean;
+}): boolean {
+  // Snapshot parity is diagnostic/reconciliation state. Each order read is
+  // served from SQL and every write uses the row-level version guard, so a
+  // missing historical row must not take the entire Orders domain offline.
+  return input.requested && input.schemaReady && input.writePathCoverageReady;
+}
+
 export function isOrdersSqlCutoverEnabled(): boolean {
-  return isOrdersSqlCutoverRequested() &&
-    ordersSqlSchemaReady &&
-    ordersSnapshotBackfillReady &&
-    ORDERS_SQL_WRITE_PATHS_READY;
+  return resolveOrdersSqlOperationalGate({
+    requested: isOrdersSqlCutoverRequested(),
+    schemaReady: ordersSqlSchemaReady,
+    snapshotParityReady: ordersSnapshotBackfillReady,
+    writePathCoverageReady: ORDERS_SQL_WRITE_PATHS_READY
+  });
+}
+
+export function shouldCheckOrdersSnapshotParity(onlyCollection: string | undefined, cutoverRequested: boolean): boolean {
+  return onlyCollection === 'orders' || !cutoverRequested;
+}
+
+export function getSnapshotDomainBackfillCollections(cutoverRequested: boolean): string[] {
+  return SNAPSHOT_DOMAIN_PARITY_TABLES
+    .map(([collection]) => collection)
+    .filter(collection => collection !== 'orders' || !cutoverRequested);
 }
 
 export type ConversionGateState = 'legacy' | 'sql_atomic' | 'fail_closed_503';
