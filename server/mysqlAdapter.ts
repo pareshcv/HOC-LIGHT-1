@@ -13,6 +13,7 @@ import {
 import { filterDeletedCustomerRecords, filterDeletedRecords } from './customerDeletionUtils';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, ItemTaxPercentage } from '../src/utils/orderItemTax';
 import {
+  applySqlOrderVersion,
   cloneSnapshotForPersistence,
   enqueueMySQLWrite,
   flushMySQLWriteQueue,
@@ -2270,15 +2271,14 @@ export async function loadOrdersForCustomer(customerId: string): Promise<any[] |
 
   try {
     const [rows]: any = await currentPool.execute(
-      'SELECT id, data_json FROM orders WHERE customer_id = ? ORDER BY created_at DESC, id DESC',
+      'SELECT id, data_json, version FROM orders WHERE customer_id = ? ORDER BY created_at DESC, id DESC',
       [normalizedCustomerId]
     );
     const orders = (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
       try {
         const order = JSON.parse(String(row.data_json || 'null'));
         if (!order || typeof order !== 'object') return [];
-        order.id = String(row.id);
-        return [order];
+        return [applySqlOrderVersion(order, row)];
       } catch {
         return [];
       }
@@ -2299,14 +2299,13 @@ export async function loadOrdersFromRelational(): Promise<any[] | null> {
     if (!currentPool) return null;
     try {
       const [rows]: any = await currentPool.execute(
-        'SELECT id, data_json FROM orders ORDER BY created_at DESC, id DESC'
+        'SELECT id, data_json, version FROM orders ORDER BY created_at DESC, id DESC'
       );
       const orders = (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
         try {
           const order = JSON.parse(String(row.data_json || 'null'));
           if (!order || typeof order !== 'object') return [];
-          order.id = String(row.id);
-          return [order];
+          return [applySqlOrderVersion(order, row)];
         } catch {
           return [];
         }
@@ -2339,16 +2338,16 @@ export async function loadOrderByIdFromRelational(id: string): Promise<{ order: 
       OR (JSON_VALID(data_json) AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.orderNumber')) IN (${marks}))
       OR (JSON_VALID(data_json) AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.orderNo')) IN (${marks}))`;
     const [rows]: any = await currentPool.execute(
-      `SELECT id, data_json FROM orders WHERE ${lookup}
+      `SELECT id, data_json, version FROM orders WHERE ${lookup}
        ORDER BY (id IN (${marks})) DESC, created_at DESC, id DESC LIMIT 1`,
       [...references, ...references, ...references, ...references, ...references]
     );
     if (!Array.isArray(rows) || !rows.length) return { order: null, available: true };
     const order = JSON.parse(String(rows[0].data_json || 'null'));
     if (!order || typeof order !== 'object') return { order: null, available: false };
-    order.id = String(rows[0].id);
-    await hydrateOrderItems(currentPool, [order]);
-    return { order, available: true };
+    const canonicalOrder = applySqlOrderVersion(order, rows[0]);
+    await hydrateOrderItems(currentPool, [canonicalOrder]);
+    return { order: canonicalOrder, available: true };
   } catch (error) {
     console.error('[Hostinger MySQL] Order detail read failed.', error);
     return { order: null, available: false };
@@ -2424,15 +2423,14 @@ export async function loadOrdersForSalesScope(options: {
 
   try {
     const [rows]: any = await currentPool.execute(
-      `SELECT id, data_json FROM orders WHERE archived_at IS NULL AND (${predicates.join(' OR ')}) ORDER BY created_at DESC, id DESC`,
+      `SELECT id, data_json, version FROM orders WHERE archived_at IS NULL AND (${predicates.join(' OR ')}) ORDER BY created_at DESC, id DESC`,
       parameters
     );
     const orders = (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
       try {
         const order = JSON.parse(String(row.data_json || 'null'));
         if (!order || typeof order !== 'object') return [];
-        order.id = String(row.id);
-        return [order];
+        return [applySqlOrderVersion(order, row)];
       } catch {
         return [];
       }
@@ -2510,11 +2508,11 @@ export async function loadOrderListWindow(options: {
       } catch {}
     }
     const limitSql = options.window === 'older'
-      ? `SELECT id, data_json, created_at FROM orders
+      ? `SELECT id, data_json, version, created_at FROM orders
          WHERE archived_at IS NULL AND (${terminalStatusSql}) IS NOT NULL
          AND (created_at < ? OR (created_at = ? AND id < ?))
          ORDER BY created_at DESC, id DESC LIMIT ?`
-      : `SELECT id, data_json, created_at FROM orders
+      : `SELECT id, data_json, version, created_at FROM orders
          WHERE archived_at IS NULL AND (${terminalStatusSql}) IS NOT NULL
          ORDER BY ${retentionCreatedAtSql} DESC, id DESC LIMIT ?`;
     const [resultRows]: any = options.window === 'older' && cursorAt
@@ -2535,20 +2533,18 @@ export async function loadOrderListWindow(options: {
       : null;
     const completedPage = pageRows.map((row: any) => {
       const order = JSON.parse(row.data_json || '{}');
-      order.id = String(row.id);
-      return order;
+      return applySqlOrderVersion(order, row);
     });
     let pendingOrders: any[] = [];
     if (options.window === 'initial') {
       const [pendingRows]: any = await currentPool.execute(
-        `SELECT id, data_json FROM orders WHERE archived_at IS NULL
+        `SELECT id, data_json, version FROM orders WHERE archived_at IS NULL
          AND (${terminalStatusSql}) IS NULL
          ORDER BY created_at DESC, id DESC`
       );
       pendingOrders = (Array.isArray(pendingRows) ? pendingRows : []).map((row: any) => {
         const order = JSON.parse(row.data_json || '{}');
-        order.id = String(row.id);
-        return order;
+        return applySqlOrderVersion(order, row);
       });
     }
     const visibleOrders = options.window === 'initial' ? [...pendingOrders, ...completedPage] : completedPage;
@@ -4605,6 +4601,7 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
           }
         }
         record.id = String(row.id);
+        if (table === 'orders') record = applySqlOrderVersion(record, row);
         if (row.updated_at && !record.updatedAt) record.updatedAt = new Date(row.updated_at).toISOString();
         return record;
       });
