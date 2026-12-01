@@ -2291,41 +2291,61 @@ export async function loadOrdersForCustomer(customerId: string): Promise<any[] |
   }
 }
 
+/** Read one SQL order set without making list-column backfill readiness a read prerequisite. */
+export async function loadOrdersFromPool(currentPool: mysql.Pool): Promise<any[] | null> {
+  try {
+    const [rows]: any = await currentPool.execute(
+      'SELECT id, data_json, version FROM orders ORDER BY created_at DESC, id DESC'
+    );
+    const orders = (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
+      try {
+        const order = JSON.parse(String(row.data_json || 'null'));
+        if (!order || typeof order !== 'object') return [];
+        return [applySqlOrderVersion(order, row)];
+      } catch {
+        return [];
+      }
+    });
+    await hydrateOrderItems(currentPool, orders);
+    return orders;
+  } catch (error) {
+    console.error('[Hostinger MySQL] Staff order read failed:', error);
+    return null;
+  }
+}
+
+/**
+ * Keep ordinary order reads available while the resumable indexed-column backfill
+ * runs in the background. The full SQL order rows remain authoritative meanwhile.
+ */
+export async function readOrderListWithoutBackfillGate(
+  currentPool: mysql.Pool | null,
+  isReady: () => boolean,
+  startBackfill: () => Promise<void>
+): Promise<any[] | null> {
+  if (!currentPool) return null;
+  if (!isReady()) {
+    void startBackfill().catch(error => {
+      console.error('[Hostinger MySQL] Background order-list backfill failed:', error);
+    });
+  }
+  return loadOrdersFromPool(currentPool);
+}
+
 /** Read the staff order dashboard from relational order headers and entries after cutover. */
 export async function loadOrdersFromRelational(): Promise<any[] | null> {
   if (!isOrdersSqlCutoverEnabled()) return null;
-  return loadOrderListAfterBackfill(isOrderListBackfillReady, startOrderListColumnBackfill, async () => {
-    const currentPool = await initMySQLPool();
-    if (!currentPool) return null;
-    try {
-      const [rows]: any = await currentPool.execute(
-        'SELECT id, data_json, version FROM orders ORDER BY created_at DESC, id DESC'
-      );
-      const orders = (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
-        try {
-          const order = JSON.parse(String(row.data_json || 'null'));
-          if (!order || typeof order !== 'object') return [];
-          return [applySqlOrderVersion(order, row)];
-        } catch {
-          return [];
-        }
-      });
-      await hydrateOrderItems(currentPool, orders);
-      return orders;
-    } catch (error) {
-      console.error('[Hostinger MySQL] Staff order read failed; using the in-memory fallback:', error);
-      return null;
-    }
-  });
+  const currentPool = await initMySQLPool();
+  return readOrderListWithoutBackfillGate(currentPool, isOrderListBackfillReady, startOrderListColumnBackfill);
 }
 
 /** Read sales-owned orders by indexed rep, customer, and normalized mobile keys. */
 export type OrderSideEffectCollection = 'stockGeneral' | 'stockJvRecords';
 
 export async function loadOrderByIdFromRelational(id: string): Promise<{ order: any | null; available: boolean }> {
-  if (!isOrdersSqlCutoverEnabled() || !isOrderListBackfillReady()) {
-    if (isOrdersSqlCutoverEnabled()) void startOrderListColumnBackfill();
-    return { order: null, available: false };
+  if (!isOrdersSqlCutoverEnabled()) return { order: null, available: false };
+  if (!isOrderListBackfillReady()) {
+    void startOrderListColumnBackfill().catch(error => console.error('[Hostinger MySQL] Background order-list backfill failed:', error));
   }
   const currentPool = await initMySQLPool();
   if (!currentPool) return { order: null, available: false };
@@ -2390,16 +2410,36 @@ export function mergeSqlRowsOverSnapshot<T extends { id?: unknown }>(sqlRows: T[
   return [...sqlRows, ...legacyRows];
 }
 
+export function createSalesOrderScopeMatcher(options: {
+  salesRepIds?: string[];
+  customerIds?: string[];
+  referenceMobiles?: string[];
+}): (order: any) => boolean {
+  const salesRepIds = new Set((options.salesRepIds || []).map(id => String(id || '').trim()).filter(Boolean));
+  const customerIds = new Set((options.customerIds || []).map(id => String(id || '').trim()).filter(Boolean));
+  const referenceMobiles = new Set((options.referenceMobiles || []).map(normalizeOrderReferenceMobile).filter(Boolean));
+  return (order: any) => Boolean(order && !order.archivedAt && (
+    salesRepIds.has(String(order.salesRepId || '').trim()) ||
+    customerIds.has(String(order.customerId || '').trim()) ||
+    referenceMobiles.has(normalizeOrderReferenceMobile(order.referenceId))
+  ));
+}
+
 export async function loadOrdersForSalesScope(options: {
   salesRepIds?: string[];
   customerIds?: string[];
   referenceMobiles?: string[];
 }): Promise<any[] | null> {
   if (!isOrdersSqlCutoverEnabled()) return null;
+  const currentPool = await initMySQLPool();
+  if (!currentPool) return null;
+
   if (!isOrderListBackfillReady()) {
-    void startOrderListColumnBackfill();
-    return null;
+    const orders = await readOrderListWithoutBackfillGate(currentPool, isOrderListBackfillReady, startOrderListColumnBackfill);
+    const matchesScope = createSalesOrderScopeMatcher(options);
+    return orders?.filter(matchesScope) ?? null;
   }
+
   const salesRepIds = Array.from(new Set((options.salesRepIds || []).map(id => String(id || '').trim()).filter(Boolean)));
   const customerIds = Array.from(new Set((options.customerIds || []).map(id => String(id || '').trim()).filter(Boolean)));
   const referenceMobiles = Array.from(new Set((options.referenceMobiles || []).map(normalizeOrderReferenceMobile).filter(Boolean)));
@@ -2418,9 +2458,6 @@ export async function loadOrdersForSalesScope(options: {
     parameters.push(...referenceMobiles);
   }
   if (!predicates.length) return [];
-  const currentPool = await initMySQLPool();
-  if (!currentPool) return null;
-
   try {
     const [rows]: any = await currentPool.execute(
       `SELECT id, data_json, version FROM orders WHERE archived_at IS NULL AND (${predicates.join(' OR ')}) ORDER BY created_at DESC, id DESC`,
@@ -2438,27 +2475,9 @@ export async function loadOrdersForSalesScope(options: {
     await hydrateOrderItems(currentPool, orders);
     return orders;
   } catch (error) {
-    console.error('[Hostinger MySQL] Sales-scoped order read failed; using the in-memory fallback:', error);
+    console.error('[Hostinger MySQL] Sales-scoped order read failed:', error);
     return null;
   }
-}
-
-/** Load a small terminal-history window directly from the indexed relational table. */
-function orderJsonFieldSql(field: string): string {
-  return `CASE WHEN JSON_VALID(data_json) THEN NULLIF(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.${field}')), '') ELSE NULL END`;
-}
-
-function orderJsonTerminalStatusSql(): string {
-  const orderStatus = `UPPER(TRIM(COALESCE(${orderJsonFieldSql('orderStatus')}, ${orderJsonFieldSql('status')}, '')))`;
-  const factoryStage = `UPPER(TRIM(COALESCE(${orderJsonFieldSql('factoryStage')}, '')))`;
-  const cancellationStatus = `UPPER(TRIM(COALESCE(${orderJsonFieldSql('cancellationStatus')}, '')))`;
-  const factoryAcceptanceStatus = `UPPER(TRIM(COALESCE(${orderJsonFieldSql('factoryAcceptanceStatus')}, '')))`;
-  return `CASE
-    WHEN ${orderStatus} = 'CANCELLED' OR ${factoryStage} = 'CANCELLED' OR ${cancellationStatus} = 'APPROVED' THEN 'CANCELLED'
-    WHEN ${orderStatus} = 'REJECTED' OR ${factoryStage} = 'REJECTED' OR ${factoryAcceptanceStatus} = 'REJECTED' THEN 'REJECTED'
-    WHEN ${orderStatus} = 'COMPLETED' OR ${factoryStage} = 'COMPLETED' THEN 'COMPLETED'
-    ELSE NULL
-  END`;
 }
 
 export async function loadOrderListWindow(options: {
