@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { Customer, SalesRepresentative, AdminUser, MemberRole, MemberUser } from '../types';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
-import { INVALID_LOGIN_MESSAGE } from '../utils/authMessages';
+import { getLoginFailureMessage, INVALID_LOGIN_MESSAGE } from '../utils/authMessages';
 
 interface RegisterData {
   fullName: string;
@@ -379,7 +379,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       const resData = await res.json();
 
       if (!res.ok || !resData.success) {
-        return { success: false, error: INVALID_LOGIN_MESSAGE };
+        return { success: false, error: getLoginFailureMessage(res.status, resData) };
       }
 
       const { role: mRole, member, token, rep } = resData;
@@ -493,7 +493,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       setIsAuthModalOpen(false);
       return { success: true, role: mRole, member, customer: resData.customer };
     } catch (err: any) {
-      return { success: false, error: INVALID_LOGIN_MESSAGE };
+      return { success: false, error: getLoginFailureMessage(0) };
     }
   };
 

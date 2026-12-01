@@ -8,7 +8,7 @@ import assert from 'assert/strict';
 import express from 'express';
 import { activeSessions, revokeStaffSessions, createCrmRouter, globalAccessLockDurationMs, hashPassword, isGlobalAccessLockActive, loadPersistedSessions, projectOrderListSummary } from '../server/crmServer';
 import { persistSession } from '../server/sessionStore';
-import { INVALID_LOGIN_MESSAGE } from '../src/utils/authMessages';
+import { getLoginFailureMessage, INVALID_LOGIN_MESSAGE, LOGIN_RATE_LIMITED_MESSAGE, LOGIN_TEMPORARILY_UNAVAILABLE_MESSAGE, SESSION_STORAGE_UNAVAILABLE_MESSAGE } from '../src/utils/authMessages';
 import { getLoginEnterAction } from '../src/utils/loginKeyboardUtils';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
@@ -73,6 +73,16 @@ const tests: Test[] = [
       assert.deepEqual(limited, { retryAfterSeconds: 60, message: 'Too many login attempts. Please wait and try again.' });
       const afterWindow = recordAuthRequest(attempts, 'test-ip', 61002, true);
       assert.equal(afterWindow, null, 'the attempt window resets after one minute');
+    }
+  },
+  {
+    name: 'login errors distinguish invalid credentials, throttling, and session storage outages',
+    run: () => {
+      assert.equal(getLoginFailureMessage(401, { error: 'INVALID_CREDENTIALS' }), INVALID_LOGIN_MESSAGE);
+      assert.equal(getLoginFailureMessage(429, { code: 'AUTH_RATE_LIMITED' }), LOGIN_RATE_LIMITED_MESSAGE);
+      assert.equal(getLoginFailureMessage(503, { error: 'SESSION_STORE_UNAVAILABLE', retryable: true }), SESSION_STORAGE_UNAVAILABLE_MESSAGE);
+      assert.equal(getLoginFailureMessage(503, { error: 'SERVICE_UNAVAILABLE' }), LOGIN_TEMPORARILY_UNAVAILABLE_MESSAGE);
+      assert.equal(getLoginFailureMessage(0), LOGIN_TEMPORARILY_UNAVAILABLE_MESSAGE);
     }
   },
   {

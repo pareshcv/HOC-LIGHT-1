@@ -124,7 +124,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
     setLoginLoading(false);
 
     if (!res.success) {
-      setLoginError(INVALID_LOGIN_MESSAGE);
+      setLoginError(res.error || INVALID_LOGIN_MESSAGE);
     } else {
       window.dispatchEvent(new Event('hoc-login-success'));
       closeAuthModal();
@@ -247,7 +247,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
               </div>
               <div className="min-w-0">
                 <h2 id="login-error-title" className="text-base font-extrabold">Login Failed</h2>
-                <p id="login-error-description" className="mt-1 text-sm font-semibold">{INVALID_LOGIN_MESSAGE}</p>
+                <p id="login-error-description" className="mt-1 text-sm font-semibold">{loginError}</p>
               </div>
             </div>
             <button type="button" autoFocus onClick={() => setLoginError('')} data-theme-button="primary" className="mt-5 w-full rounded-xl px-4 py-2.5 text-sm font-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--theme-accent)] focus-visible:ring-offset-2">OK</button>
