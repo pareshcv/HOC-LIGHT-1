@@ -85,11 +85,18 @@ try {
   assert.equal(document.width / document.height, 2, 'Preset B does not crop document edges');
   assert(document.sizeBytes <= 409600, 'Preset B stays under the 400 KB hard cap');
 
+  byteFactor = 0.08;
+  const smallerStagePhoto = await compressImageForUpload(imageFile('small-stage.jpg', 1440, 1920, 10 * 1024), { preset: 'photo-3:4' });
+  assert.equal(smallerStagePhoto.width, 1920, 'stage-photo preset upscales smaller 3:4 files to the required width');
+  assert.equal(smallerStagePhoto.height, 2560, 'stage-photo preset upscales smaller 3:4 files to the required height');
+  assert.equal(smallerStagePhoto.mimeType, 'image/webp', 'stage-photo output uses a server-supported format');
+
   byteFactor = 0.15;
-  const reducedPhoto = await compressImageForUpload(imageFile('large-parcel.jpg', 4000, 3000), { preset: 'photo-3:4' });
-  assert(reducedPhoto.sizeBytes <= 409600, 'dimension fallback always satisfies the hard cap');
-  assert(reducedPhoto.width < 1920 && reducedPhoto.height < 2560, 'dimension fallback steps down when minimum quality is still too large');
-  assert.equal(reducedPhoto.width / reducedPhoto.height, 3 / 4, 'dimension fallback preserves 3:4');
+  await assert.rejects(
+    () => compressImageForUpload(imageFile('large-parcel.jpg', 4000, 3000), { preset: 'photo-3:4' }),
+    /1920 × 2560 photo within the 400 KB upload limit/,
+    'stage photos must fail clearly instead of silently violating the server dimensions'
+  );
 
   byteFactor = 0.08;
   const small = imageFile('small.jpg', 700, 900, 10 * 1024);

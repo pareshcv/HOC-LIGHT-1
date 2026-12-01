@@ -25,6 +25,7 @@ import { normalizeOrderSuggestionType, normalizeOrderSuggestionValue, searchSugg
 import { formatUniversalItemLine, getAlternatingOrderCardClass, getSupplyTypeBadgeKey, isOrderCancelled, resolveOrderItemSuggestionInput } from '../src/utils/universalOrderItemUtils';
 import { shouldLoadQueueRows } from '../src/hooks/useEnsureQueueRows';
 import { isProductionLineOrder, normalizeOrderStage } from '../src/utils/orderQueuePredicates';
+import { mergeServerOrderAfterVersionConflict } from '../src/utils/orderVersionConflict';
 import { getOrderStatusDistribution, getOrderStatusPresentation } from '../src/utils/crmOrderStatusUtils';
 import { isAccountingBillingHistory, isAccountingBillingPending, isAccountingDispatch, isAccountingDispatchWithBill, isAccountingDispatchWithoutBill, isAccountingFinishedStockChangePending, isAccountingOrderPiPending, isAccountingOrderPiRevision, isAccountingStockJournalPending } from '../src/utils/accountingOrderQueuePredicates';
 import { isPreviousDeploymentMarker, resolveHostingerDeploymentId, resolveHostingerPersistentUploadsDir } from '../server/uploadStorageUtils';
@@ -54,7 +55,9 @@ const tests: Test[] = [
       assert.deepEqual(getChangedRecordIds(before, after), ['target', 'new-order']);
       assert.deepEqual(getChangedRecordIds(before, before), [], 'a non-order CRUD write must not schedule a broad order-table sync');
       assert.equal(isDirectFactoryOrderPersistencePath('/crm/direct-factory-order'), true, 'direct factory order creation must enter the Orders SQL persistence path');
-      assert.equal(isDirectFactoryOrderPersistencePath('/crm/enquiries'), false, 'ordinary CRM writes must remain outside the Orders SQL path');
+      assert.equal(isDirectFactoryOrderPersistencePath('/api/crm/direct-factory-order'), true, 'the outer API middleware path must enter the Orders SQL persistence path');
+      assert.equal(isDirectFactoryOrderPersistencePath('/api/crm/direct-factory-order/'), true, 'a trailing slash must preserve direct factory order classification');
+      assert.equal(isDirectFactoryOrderPersistencePath('/api/crm/enquiries'), false, 'ordinary CRM writes must remain outside the Orders SQL path');
     }
   },
   {
@@ -4147,6 +4150,20 @@ tests.push(
     }
   }
 );
+
+tests.push({
+  name: 'stale order conflict refresh merges authoritative server state without losing current draft-only fields',
+  run: () => {
+    const current: any = { id: 'conflict-order', masterOrderId: 'OD-CONFLICT', version: 3, factoryStage: 'dispatch', localDraftNote: 'keep this' };
+    const latest: any = { id: 'conflict-order', masterOrderId: 'OD-CONFLICT', version: 6, factoryStage: 'completed' };
+    const refreshed = mergeServerOrderAfterVersionConflict(current, latest);
+    assert.equal(refreshed?.version, 6);
+    assert.equal(refreshed?.factoryStage, 'completed');
+    assert.equal(refreshed?.localDraftNote, 'keep this');
+    assert.equal(mergeServerOrderAfterVersionConflict(current, { id: 'unrelated-order', version: 10 } as any), current,
+      'a conflict payload for another order must not replace the open draft');
+  }
+});
 
 async function runAllTests() {
   console.log('\nHOC Lighting isolated regression suite\n');
