@@ -1,5 +1,6 @@
 import { STAGE_PHOTO_ERROR, STAGE_PHOTO_HEIGHT, STAGE_PHOTO_WIDTH } from './src/utils/stagePhotoDimensions';
 import { isValidStagePhotoUpload } from './server/stagePhotoUpload';
+import { createOrdersSqlMutationPreflight } from './server/orderMutationPreflight';
 import { onAccountPermissionsChanged, onSessionRevoked, sessionRepository, sessionTokenHash } from './server/sessionStore';
 import express, { Request, Response, NextFunction } from 'express';
 import fs from 'fs';
@@ -33,6 +34,9 @@ import {
   isMySQLConfigured, 
   getMySQLConfig,
   isOrdersSqlCutoverEnabled,
+  isOrdersSqlCutoverRequested,
+  loadOrderByIdFromRelational,
+  loadOrderSideEffectRecordsFromMySQL,
   isCrmSqlCutoverEnabled,
   isProductsSqlCutoverEnabled,
   isCategoriesSqlCutoverEnabled,
@@ -337,6 +341,13 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 
 // Every API guard receives the same verified durable session before routing.
 app.use('/api', authenticateToken);
+app.use('/api', createOrdersSqlMutationPreflight({
+  getDatabase: () => getDatabase() as any,
+  isCutoverRequested: isOrdersSqlCutoverRequested,
+  isCutoverEnabled: isOrdersSqlCutoverEnabled,
+  loadOrder: loadOrderByIdFromRelational,
+  loadSideEffectRows: loadOrderSideEffectRecordsFromMySQL
+}));
 // Party portal sessions are restricted at the API boundary as well as inside
 // the CRM router, so no unrelated authenticated endpoint can expose staff data.
 app.use('/api', (req: Request, res: Response, next: NextFunction) => {
