@@ -5427,12 +5427,17 @@ identifier, password } = req.body;
     return res.status(200).json(transactionResult.response);
   });
 
+  let directOrderRecoveryInProgress = false;
   // Recover only the six explicitly verified direct orders whose notifications exist but whose
   // order and item rows are absent from the SQL source of truth. Existing IDs are preserved.
   router.post('/admin/recover-missing-direct-factory-orders', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+    if (directOrderRecoveryInProgress) {
+      return res.status(409).json({ success: false, error: 'DIRECT_ORDER_RECOVERY_IN_PROGRESS', retryable: true });
+    }
     if (!isOrdersSqlCutoverEnabled()) {
       return res.status(503).json({ success: false, error: 'ORDERS_SQL_CUTOVER_REQUIRED' });
     }
+    directOrderRecoveryInProgress = true;
     const db = ensureCrmDataInitialized(getDatabase());
     const planned: OrderRecord[] = [];
     const skipped: Array<{ id: string; reason: string }> = [];
@@ -5459,6 +5464,7 @@ identifier, password } = req.body;
         }));
       }
     } catch (error: any) {
+      directOrderRecoveryInProgress = false;
       return res.status(409).json({
         success: false,
         error: 'DIRECT_ORDER_RECOVERY_PREFLIGHT_FAILED',
@@ -5467,6 +5473,7 @@ identifier, password } = req.body;
     }
 
     if (!planned.length) {
+      directOrderRecoveryInProgress = false;
       return res.json({ success: true, created: [], skipped });
     }
     db.orders = [...planned, ...(db.orders || [])];
@@ -5483,7 +5490,13 @@ identifier, password } = req.body;
         { recovery: true, recoveryIncomplete: Boolean(order.recoveryIncomplete) }
       );
     }
-    saveDatabase(db);
+    try {
+      await saveDatabase(db);
+    } catch (error: any) {
+      directOrderRecoveryInProgress = false;
+      return res.status(503).json({ success: false, error: 'PERSISTENCE_FAILED', retryable: true });
+    }
+    directOrderRecoveryInProgress = false;
     return res.status(201).json({
       success: true,
       created: planned.map(order => ({ id: order.id, recoveryIncomplete: Boolean(order.recoveryIncomplete) })),
