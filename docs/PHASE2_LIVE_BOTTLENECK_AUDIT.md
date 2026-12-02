@@ -2,8 +2,8 @@
 
 **Code snapshot:** Application source is from GitHub `main` at `e02c974946b4e5e2329aeb33178a7d11eaa0b722` (PR #530); documentation baseline includes PR #531, merged as `44a25cd6bb6aadf0d494387c7474870781ed0ba1`.  
 **Audit date:** 2026-12-02.  
-**Scope:** Read-only performance and production evidence review. No application code, workflow, database, or hosting configuration was changed.  
-**Status:** Partial. This checkpoint records verified signals and the evidence still needed before any optimization PR.
+**Scope:** Read-only performance and production evidence review. The original checkpoint was documentation only. The follow-up changes one client-side notification request guard.  
+**Status:** Request baseline recorded. The PR also includes a scoped notification request fix. The cause of the earlier 503 responses remains open.
 
 ## Safety and workflow boundary
 
@@ -29,7 +29,7 @@
 
 A subsequent attempt to inspect Hostinger runtime logs was blocked by the browser URL policy before the log page could be observed. No workaround or alternate browser route was used. Therefore this checkpoint does **not** identify which endpoint or deployment generated the 5xx spike.
 
-No verified production `EXPLAIN` output, complete live `SHOW INDEX` inventory, endpoint-level request counts/latencies, P50/P95/P99, response payload sizes, cache/compression headers, current deployed commit, or current browser SSE-versus-polling profile is recorded here. Do not infer any of these from source code or dashboard aggregates.
+The request export below supplies endpoint counts, timings and logged byte sizes. Live query plans, headers and browser-level request attribution still need verification. Do not infer any of these from source code or dashboard aggregates.
 
 ## Required continuation before proposing performance code changes
 
@@ -42,4 +42,26 @@ No verified production `EXPLAIN` output, complete live `SHOW INDEX` inventory, e
 
 ## Phase 2 exit criteria
 
-Phase 2 is complete only after the endpoint-level 5xx cause and material performance bottlenecks are evidence-backed, the live index/query-plan review covers identified hot queries, the current network/build delivery profile is recorded, and comparable pre-change metrics are saved. Until then, this PR is an audit checkpoint only; it makes no speed-improvement claim and authorizes no production change.
+Phase 2 is complete only after the endpoint-level 5xx cause and material performance bottlenecks are evidence-backed, the live index/query-plan review covers identified hot queries, the current network/build delivery profile is recorded, and comparable pre-change metrics are saved. There is no measured post-deployment speed improvement yet.
+
+
+## December 2 request export and runtime correlation
+
+The export contains 9,127 requests from 12:13:28 through 18:12:15 UTC. Status counts were 9,015 HTTP 200, 14 HTTP 304, 61 HTTP 400, one HTTP 401, two HTTP 409, six HTTP 422, and 28 HTTP 503. Metrics below use nearest-rank percentiles of successful HTTP 200 requests, grouping by method and path across query variants. Logged bytes describe the access log measurement, which may differ from uncompressed JSON size.
+
+| Endpoint (GET) | HTTP 200 | HTTP 503 | P50 / P95 / P99 (s) | Median logged bytes |
+| --- | ---: | ---: | --- | ---: |
+| `/api/orders` | 845 | 5 | 11.13 / 33.84 / 54.40 | 271,953 |
+| `/api/settings` | 417 | 4 | 5.72 / 21.36 / 29.78 | 15,567 |
+| `/api/notifications` | 861 | 2 | 5.00 / 22.21 / 45.65 | 4,144 |
+| `/api/accounting/mounting-pcb` | 233 | 3 | 6.16 / 25.52 / 49.27 | 8,004 |
+| `/api/accounting/stock-jv-history` | 466 | 3 | 5.92 / 21.64 / 36.93 | 3,662 |
+| `/api/crm/enquiries` | 179 | 2 | 11.06 / 35.39 / 52.96 | 39,785 |
+
+- **503:** All 28 were recorded from 12:24:45 through 14:43:49 UTC and logged 113 bytes each. The other nine were Admin Alerts (3), Categories (2), Products (1), Customers (1), CRM Audit Logs (1) and CRM Inquiry PIs (1). Hostinger's runtime view shows the latest deployment only. Its startup entries at 18:06 and 18:07 show successful hydration and backfill parity, followed by an idle shutdown at 18:13. The six CSV requests from 18:06 onward all returned 200. The shown restarts and shutdown therefore do not explain the earlier failures. Obtain the earlier runtime window or response error codes before modifying startup gating, database readiness behavior or Orders queries.
+- **400:** All 61 were on `POST /api/notifications/mark-read-by-category`. The logged 42-byte size matches the current invalid-category response. The Accounting tab mappings send categories outside the server's allowlist. The client now skips bulk read requests for those navigation-only categories while retaining the existing supported category requests. The CSV lacks POST bodies, so individual failures cannot be assigned to categories.
+- **422:** Six of 27 `POST /api/upload/stage-photo` requests failed. The server rejects stage photos outside its JPEG/WebP, 1920×2560 and 400 KiB contract. The export contains neither the upload metadata nor the response body needed to identify the client path and rejection reason. Keep validation in place while tracing the capture or file-selection path.
+- **409:** Both were on `POST /api/accounting/mounting-pcb/transactions`. The handler returns 409 for inward returns or calculated SMD consumption exceeding the party's pending quantity. The CSV cannot establish which rule fired or whether the displayed balance was stale. Compare the submitted quantities and pending ledger state for the failed vouchers before changing the guard.
+- **401:** One request to `GET /api/crm/order-item-suggestion-types` returned 401. The export has no session context to distinguish an expired or missing session from an authenticated workflow problem.
+
+For the notification fix, verify that visiting the Accounting tabs for finished stock, PCB mounting, billing history and billed dispatch emits no unsupported bulk-read requests, and that supported tabs still mark their matched notifications read. Re-measure Orders and CRM by query variant and role before choosing an optimization.
