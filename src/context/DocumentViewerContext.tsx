@@ -507,13 +507,6 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
 
   const getStoredFileExtension = useCallback(() => {
     if (isPdf) return '.pdf';
-    const sourceName = currentDocument?.fileName || (() => {
-      try {
-        return decodeURIComponent(new URL(getFullMediaUrl(activeUrl), window.location.href).pathname.split('/').pop() || '');
-      } catch {
-        return '';
-      }
-    })();
     return '.jpg';
   }, [activeUrl, currentDocument?.documentType, currentDocument?.fileName, isPdf]);
 
