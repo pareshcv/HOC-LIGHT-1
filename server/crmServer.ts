@@ -8266,6 +8266,10 @@ identifier, password } = req.body;
       (newRevision as any).paymentBreakdown = cleanBreakdown;
     }
 
+    const originalPiOrder = JSON.parse(JSON.stringify(order));
+    const originalPiNotifications = JSON.parse(JSON.stringify(db.notifications || []));
+    const originalPiAuditLogs = JSON.parse(JSON.stringify(db.auditLogs || []));
+    const originalPiAdminAuditLogs = JSON.parse(JSON.stringify(db.adminAuditLogs || []));
     order.piRevisions.push(newRevision);
     appendWorkflowInstruction(order, accountingMessage, 'ORDER_PI', 'Order PI instructions', newRevision.createdBy, generateHere ? actorRole : 'ACCOUNTING');
     appendWorkflowInstruction(order, changeReason, 'ORDER_PI_REVISION', 'Order PI revision reason', newRevision.createdBy, generateHere ? actorRole : 'ACCOUNTING');
@@ -8319,7 +8323,13 @@ identifier, password } = req.body;
           await persistOrdersWithinTransaction(db, connection, orderIds);
         });
         markRelationalSnapshotCommitted(db, orderIds);
+        saveDatabase(db);
       } catch (error) {
+        const orderIndex = (db.orders || []).findIndex((entry: any) => entry.id === order.id);
+        if (orderIndex >= 0) db.orders[orderIndex] = originalPiOrder;
+        db.notifications = originalPiNotifications;
+        db.auditLogs = originalPiAuditLogs;
+        db.adminAuditLogs = originalPiAdminAuditLogs;
         console.error('[Order PI Submission] Relational persistence failed:', error);
         return res.status(503).json({ error: 'PI submission could not be saved to the Orders database. Retry after refreshing the order.' });
       }
@@ -9611,6 +9621,7 @@ identifier, password } = req.body;
           await persistOrdersWithinTransaction(db, connection, orderIds);
         });
         markRelationalSnapshotCommitted(db, orderIds);
+        saveDatabase(db);
       } catch (error) {
         const orderIndex = (db.orders || []).findIndex((entry: any) => entry.id === order.id);
         if (orderIndex >= 0) db.orders[orderIndex] = originalOrder;
@@ -9785,6 +9796,7 @@ identifier, password } = req.body;
           await persistOrdersWithinTransaction(db, connection, orderIds);
         });
         markRelationalSnapshotCommitted(db, orderIds);
+        saveDatabase(db);
       } catch (error) {
         const orderIndex = (db.orders || []).findIndex((entry: any) => entry.id === order.id);
         if (orderIndex >= 0) db.orders[orderIndex] = originalOrder;
