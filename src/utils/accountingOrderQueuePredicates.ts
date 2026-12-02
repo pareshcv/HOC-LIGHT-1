@@ -8,7 +8,8 @@ const normalizedCode = (value: unknown): string => String(value ?? '').trim().to
 
 const normalizedBillingOrder = (order: AccountingOrderQueueRecord): AccountingOrderQueueRecord => ({
   ...order,
-  billingStatus: normalizedCode(order.billingStatus),
+  billingStatus: normalizedCode(order.accountingQueue?.billingStatus ?? order.billingStatus),
+  hasInvoiceNumber: Boolean(order.accountingQueue?.hasInvoiceNumber || String(order.invoiceNumber || '').trim()),
   factoryStage: normalizedCode(order.factoryStage).toLowerCase(),
   orderStatus: normalizedCode(order.orderStatus).toLowerCase(),
   cancellationStatus: normalizedCode(order.cancellationStatus).toLowerCase()
@@ -46,7 +47,7 @@ export const isAccountingBillingPending = (order: AccountingOrderQueueRecord): b
   !isOrderCancelled(order) && isAccountingBillingPendingOrder(normalizedBillingOrder(order));
 
 export const isAccountingBillingHistory = (order: AccountingOrderQueueRecord): boolean =>
-  !order.billingReviewRequired && (normalizedCode(order.billingStatus) === 'BILLING_COMPLETED' || Boolean(String(order.invoiceNumber || '').trim()));
+  !order.billingReviewRequired && (normalizedCode(order.accountingQueue?.billingStatus ?? order.billingStatus) === 'BILLING_COMPLETED' || Boolean(order.accountingQueue?.hasInvoiceNumber || String(order.invoiceNumber || '').trim()));
 
 export const isAccountingDispatch = (order: AccountingOrderQueueRecord): boolean => {
   const factoryStage = normalizedCode(order.factoryStage);
@@ -60,7 +61,7 @@ export const isAccountingDispatch = (order: AccountingOrderQueueRecord): boolean
 // Keep the legacy order-level invoice classification: split delivery fields and
 // partial invoice records are retained in history and do not reclassify this queue.
 export const isAccountingDispatchWithoutBill = (order: AccountingOrderQueueRecord): boolean =>
-  isAccountingDispatch(order) && !String(order.invoiceNumber || '').trim();
+  isAccountingDispatch(order) && !order.accountingQueue?.hasInvoiceNumber && !String(order.invoiceNumber || '').trim();
 
 export const isAccountingDispatchWithBill = (order: AccountingOrderQueueRecord): boolean =>
-  isAccountingDispatch(order) && Boolean(String(order.invoiceNumber || '').trim());
+  isAccountingDispatch(order) && Boolean(order.accountingQueue?.hasInvoiceNumber || String(order.invoiceNumber || '').trim());
