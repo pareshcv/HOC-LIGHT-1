@@ -18,6 +18,7 @@ export interface OrderItemMatrixTableProps {
   showTitleText?: boolean;
   showQuotedPrice?: boolean;
   showApprovedPrices?: boolean;
+  highlightReadyStock?: boolean;
   approvedPi?: any;
   selection?: { checked: boolean[]; onToggle: (index: number) => void; onToggleAll: (checked: boolean) => void };
   quantityResolver?: (item: any, index: number) => ReturnType<typeof calculateItemQuantities>;
@@ -37,6 +38,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
   showTitleText = true,
   showQuotedPrice = false,
   showApprovedPrices = false,
+  highlightReadyStock = false,
   approvedPi,
   selection,
   quantityResolver
@@ -144,10 +146,15 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                   return (
                     <tr
                       key={it.id || idx}
+                      aria-disabled={highlightReadyStock && !isRej && !Number(it.readyStockQty)}
                       className={`transition-colors whitespace-nowrap ${
-                        isRej 
-                          ? 'bg-rose-50/80 text-slate-400 line-through decoration-rose-500 opacity-75' 
-                          : 'hover:bg-slate-50 text-slate-800'
+                        isRej
+                          ? 'bg-rose-50/80 text-slate-400 line-through decoration-rose-500 opacity-75'
+                          : highlightReadyStock && Number(it.readyStockQty) > 0
+                            ? 'bg-amber-50 text-slate-900 ring-1 ring-inset ring-amber-300'
+                            : highlightReadyStock
+                              ? 'bg-slate-50 text-slate-400 opacity-50'
+                              : 'hover:bg-slate-50 text-slate-800'
                       }`}
                     >
                       {selection && <td className="px-2"><input type="checkbox" aria-label={`Verify item ${idx + 1}`} disabled={isRej} checked={!isRej && Boolean(selection.checked[idx])} onChange={() => selection.onToggle(idx)} /></td>}

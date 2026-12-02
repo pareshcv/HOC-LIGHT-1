@@ -78,7 +78,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   useNotificationCategoryRead('PRODUCTION_TEAM', getNotificationCategoryForTab('PRODUCTION_TEAM', activeNavTab));
   useNotificationTargetListener(['production-manager'], target => {
     const category = getNotificationCategory({ ...target, role: 'PRODUCTION_TEAM' });
-    const tab = category === 'production_material' ? 'ready_stock' : category === 'production_qc' ? 'qc_queue' : 'new_orders';
+    const stage = String(target.targetStage || '').toLowerCase();
+    const tab = /complete|delivered/.test(stage) ? 'completed' : /reject|cancel/.test(stage) ? 'all_orders' : category === 'production_material' ? 'ready_stock' : category === 'production_qc' ? 'qc_queue' : 'new_orders';
     setActiveNavTab(tab);
     setActiveStage('all');
     setSearchQuery('');
@@ -1006,7 +1007,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 const isOrderCompleted = cancelled || perfInfo.isCompleted;
 
                 return (
-                  <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-order-edit-actor={order.isModifiedBySalesRep ? 'sales' : order.isModifiedByAdmin ? 'admin' : undefined} className={`${cancelled ? getAlternatingOrderCardClass(orderIndex, true) : order.isModifiedBySalesRep ? 'bg-green-100' : order.isModifiedByAdmin ? 'bg-sky-100' : getAlternatingOrderCardClass(orderIndex)} p-2 sm:p-4 md:p-6 transition-colors relative overflow-hidden rounded-2xl`}>
+                  <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-order-edit-actor={order.isModifiedBySalesRep ? 'sales' : order.isModifiedByAdmin ? 'admin' : undefined} className={`${cancelled ? getAlternatingOrderCardClass(orderIndex, true) : order.isModifiedBySalesRep ? 'bg-sky-100' : order.isModifiedByAdmin ? 'bg-emerald-100' : getAlternatingOrderCardClass(orderIndex)} p-2 sm:p-4 md:p-6 transition-colors relative overflow-hidden rounded-2xl`}>
                     {cancelled && <div className="absolute top-5 right-5 z-20 pointer-events-none rotate-[-12deg] border-4 border-rose-600 bg-rose-50/95 px-4 py-2 text-rose-700 rounded-xl shadow-lg font-black tracking-widest text-lg sm:text-2xl">✕ CANCELLED ORDER</div>}
                     {/* Urgency Overlapping Stamp (Only for active running orders) */}
                     {!isOrderCompleted && (

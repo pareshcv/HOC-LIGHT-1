@@ -11,6 +11,28 @@ export function stockJvItems(order: any) {
     isRejected: order.isRejected || order.status === 'rejected'
   }];
   const readyStockBypass = Number(order.toManufactureQty) === 0 && Number(order.readyStockQty) > 0;
+  const activeItems = source.filter((item: any) => !(item.isRejected || item.rejected || item.status === 'rejected'));
+  const orderIssueTotal = Math.max(0, Number(order.materialIssuedQty ?? order.stockJournalQuantity ?? order.producedQty) || 0);
+  const orderReadyTotal = Math.max(0, Number(order.readyStockQty) || 0);
+  const hasItemReady = activeItems.some((item: any) => item.readyStockQty !== undefined && item.readyStockQty !== null);
+  const itemReadyTotal = activeItems.reduce((sum: number, item: any) => sum + Math.max(0, Number(item.readyStockQty) || 0), 0);
+  const needsReadyFallback = orderReadyTotal > 0 && (!hasItemReady || itemReadyTotal === 0);
+  const readyWeights = activeItems.map((item: any) => Math.max(0, Number(item.quantity) || 0));
+  const readyWeightTotal = readyWeights.reduce((sum: number, value: number) => sum + value, 0);
+  let assignedReady = 0;
+  const hasItemIssue = activeItems.some((item: any) =>
+    item.issuedQuantity !== undefined || item.actualIssuedQty !== undefined || item.producedQuantity !== undefined
+  );
+  const itemIssueTotal = activeItems.reduce((sum: number, item: any) =>
+    sum + Math.max(0, Number(item.issuedQuantity ?? item.actualIssuedQty ?? item.producedQuantity) || 0), 0
+  );
+  // Some legacy and partially hydrated SQL orders contain the authoritative
+  // order total but no item-level issue splits. Rebuild display rows from the
+  // saved manufacturing plan in that case so the accounting matrix is usable.
+  const needsIssueFallback = !readyStockBypass && orderIssueTotal > 0 && (!hasItemIssue || itemIssueTotal === 0);
+  const issueWeights = activeItems.map((item: any) => Math.max(0, Number(item.toManufactureQty ?? item.quantity) || 0));
+  const issueWeightTotal = issueWeights.reduce((sum: number, value: number) => sum + value, 0);
+  let assignedIssue = 0;
   return source.map((item: any, index: number) => {
     const rejected = Boolean(item.isRejected || item.rejected || item.status === 'rejected');
     const ordered = Number(item.quantity) || 0;
@@ -22,12 +44,27 @@ export function stockJvItems(order: any) {
     const orderIssueFallback = source.length === 1 && !readyStockBypass
       ? order.materialIssuedQty ?? order.producedQty ?? 0
       : 0;
-    const issued = rejected ? 0 : Number(explicitIssue ?? legacyProducedIssue ?? orderIssueFallback);
+    let issued = rejected ? 0 : Number(explicitIssue ?? legacyProducedIssue ?? orderIssueFallback);
+    let readyStockQty = rejected ? 0 : Math.max(0, Number(item.readyStockQty) || 0);
+    if (!rejected && needsReadyFallback) {
+      const activeIndex = activeItems.indexOf(item);
+      const isLastActiveItem = activeIndex === activeItems.length - 1;
+      const share = readyWeightTotal > 0 ? orderReadyTotal * (readyWeights[activeIndex] / readyWeightTotal) : 0;
+      readyStockQty = isLastActiveItem ? Math.max(0, orderReadyTotal - assignedReady) : Math.max(0, Math.floor(share));
+      assignedReady += readyStockQty;
+    }
+    if (!rejected && needsIssueFallback) {
+      const activeIndex = activeItems.indexOf(item);
+      const isLastActiveItem = activeIndex === activeItems.length - 1;
+      const share = issueWeightTotal > 0 ? orderIssueTotal * (issueWeights[activeIndex] / issueWeightTotal) : 0;
+      issued = isLastActiveItem ? Math.max(0, orderIssueTotal - assignedIssue) : Math.max(0, Math.floor(share));
+      assignedIssue += issued;
+    }
     return {
       id: String(item.id || `item-${index}`), modelNumber: item.modelNumber || 'Item',
       productName: item.productName || item.name || item.modelNumber || 'Component',
       description: item.description || item.formattedLine || '', itemType: item.itemType || order.orderType || 'SKD',
-      orderedQuantity: ordered, actualIssuedQty: issued, unit: item.unit || 'pcs',
+      orderedQuantity: ordered, readyStockQty, actualIssuedQty: issued, unit: item.unit || 'pcs',
       isRejected: rejected, checked: !rejected && issued > 0, rawItem: item
     };
   });

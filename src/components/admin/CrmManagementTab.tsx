@@ -2612,7 +2612,7 @@ export const CrmManagementTab: React.FC = () => {
                     data-theme-order-card="true"
                     data-order-id={ord.masterOrderId || ord.id}
                     data-order-edit-actor={(ord as any).isModifiedBySalesRep ? 'sales' : (ord as any).isModifiedByAdmin ? 'admin' : undefined}
-                    className={`rounded-xl border border-slate-200 p-2.5 shadow-sm ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}
+                    className={`rounded-xl border border-slate-200 p-2.5 shadow-sm ${isOrderCancelled(ord) ? getAlternatingOrderCardClass(orderIndex, true) : (ord as any).isModifiedBySalesRep ? 'bg-sky-100' : (ord as any).isModifiedByAdmin ? 'bg-emerald-100' : getAlternatingOrderCardClass(orderIndex)}`}
                   >
                     <div className="flex min-w-0 items-start justify-between gap-2">
                       <a
@@ -2746,7 +2746,7 @@ order-detail/${ord.id}`;
                     const statusPresentation = getOrderStatusPresentation(ord);
 
                     return (
-                      <tr key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.id} data-master-order-id={ord.masterOrderId || undefined} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))} hover:bg-slate-100 transition-colors`}>
+                      <tr key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.id} data-master-order-id={ord.masterOrderId || undefined} data-theme-order-card="true" data-order-edit-actor={(ord as any).isModifiedBySalesRep ? 'sales' : (ord as any).isModifiedByAdmin ? 'admin' : undefined} className={`${isOrderCancelled(ord) ? getAlternatingOrderCardClass(orderIndex, true) : (ord as any).isModifiedBySalesRep ? 'bg-sky-100' : (ord as any).isModifiedByAdmin ? 'bg-emerald-100' : getAlternatingOrderCardClass(orderIndex)} hover:bg-slate-100 transition-colors`}>
                         <td className="lg:min-w-0 lg:overflow-hidden lg:text-ellipsis lg:whitespace-nowrap p-3.5 lg:px-2 lg:py-2 font-mono font-bold text-slate-900 whitespace-nowrap lg:text-[13px]">
                           <a
                             href={`#order-detail/${ord.id}`}

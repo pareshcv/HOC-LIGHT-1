@@ -83,7 +83,8 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   useNotificationCategoryRead('FACTORY_MANAGER', getNotificationCategoryForTab('FACTORY_MANAGER', activeNavTab));
   useNotificationTargetListener(['factory-manager'], target => {
     const category = getNotificationCategory({ ...target, role: 'FACTORY_MANAGER' });
-    const tab = category === 'production_orders' ? 'production_line' : category === 'factory_running' ? 'running_orders' : category === 'dispatch' ? 'completed' : 'new_orders';
+    const stage = String(target.targetStage || '').toLowerCase();
+    const tab = /complete|delivered/.test(stage) || category === 'dispatch' ? 'completed' : /reject|cancel/.test(stage) ? 'all_orders' : category === 'production_orders' ? 'production_line' : category === 'factory_running' ? 'running_orders' : 'new_orders';
     setActiveNavTab(tab);
     setSearchQuery('');
 
@@ -188,6 +189,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   // Routing Modal for New Orders ([PRODUCTION LINE] vs [RAW MATERIAL/SKD LINE])
   const [routingOrder, setRoutingOrder] = useState<OrderRecord | null>(null);
   const [selectedDivision, setSelectedDivision] = useState<'PRODUCTION_LINE' | 'RAW_MATERIAL'>('PRODUCTION_LINE');
+  const [selectedRoutingMemberId, setSelectedRoutingMemberId] = useState('');
   const [routingNotes, setRoutingNotes] = useState('');
   const [routingSubmitting, setRoutingSubmitting] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState('');
@@ -510,6 +512,11 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   // Execute Division Routing
   const handleConfirmRouting = async () => {
     if (!routingOrder) return;
+    const eligibleRoutingMembers = assignableMembers.filter(member => member.role === (selectedDivision === 'RAW_MATERIAL' ? 'STORE_KEEPER_WAREHOUSE' : 'PRODUCTION_TEAM'));
+    if (!eligibleRoutingMembers.some(member => member.id === selectedRoutingMemberId)) {
+      setFeedbackMsg('Select an active operator for the chosen division before routing.');
+      return;
+    }
     if (isOrderCancelled(routingOrder)) {
       setRoutingOrder(null);
       setFeedbackMsg('This order is cancelled and cannot be routed.');
@@ -525,6 +532,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         body: JSON.stringify({
           version: Number((routingOrder as any).version) || 1,
           division: selectedDivision,
+          memberId: selectedRoutingMemberId,
           notes: routingNotes,
           updatedBy: memberUser?.name || 'Kishore Patel (Factory Head)'
         })
@@ -945,9 +953,10 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 <div
                   key={order.id}
                   id={`order-card-${order.id}`}
-                  data-order-id={order.masterOrderId || order.id} data-order-edit-actor={order.isModifiedBySalesRep ? 'sales' : order.isModifiedByAdmin ? 'admin' : undefined}
-                  className={`${isOrderCancelled(order) ? getAlternatingOrderCardClass(orderIndex, true) : order.isModifiedBySalesRep ? 'bg-green-100' : order.isModifiedByAdmin ? 'bg-sky-100' : getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-3 hover:border-amber-400 hover:shadow-xs transition-all space-y-2 relative overflow-hidden`}
+                  data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-order-edit-actor={order.isModifiedBySalesRep ? 'sales' : order.isModifiedByAdmin ? 'admin' : undefined}
+                  className={`${isOrderCancelled(order) ? getAlternatingOrderCardClass(orderIndex, true) : order.isModifiedBySalesRep ? 'bg-sky-100' : order.isModifiedByAdmin ? 'bg-emerald-100' : getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-3 hover:border-amber-400 hover:shadow-xs transition-all space-y-2 relative overflow-hidden`}
                 >
+                  {(order as any).responsibleMemberName && <div className="absolute right-3 top-2 z-10 rounded-full border border-cyan-300 bg-cyan-50 px-2 py-1 text-[10px] font-bold text-cyan-900">Assigned: {(order as any).responsibleMemberName}</div>}
                   {/* Urgent Overlapping Stamp for active running orders */}
                   {!isOrderCompleted && (
                     <UrgentStamp isEmergency={uInfo.isEmergency} isTodayUrgent={uInfo.isTodayUrgent} remainingDays={uInfo.remainingDays} />
@@ -1236,7 +1245,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 {/* 2 Routing Choices */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div
-                    onClick={() => setSelectedDivision('PRODUCTION_LINE')}
+                    onClick={() => { setSelectedDivision('PRODUCTION_LINE'); setSelectedRoutingMemberId(''); }}
                     className={`p-4 rounded-2xl border-2 cursor-pointer transition-all ${
                       selectedDivision === 'PRODUCTION_LINE'
                         ? 'border-blue-600 bg-blue-50/70 shadow-xs ring-2 ring-blue-500/20'
@@ -1258,7 +1267,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                   </div>
 
                   <div
-                    onClick={() => setSelectedDivision('RAW_MATERIAL')}
+                    onClick={() => { setSelectedDivision('RAW_MATERIAL'); setSelectedRoutingMemberId(''); }}
                     className={`p-4 rounded-2xl border-2 cursor-pointer transition-all ${
                       selectedDivision === 'RAW_MATERIAL'
                         ? 'border-purple-600 bg-purple-50/70 shadow-xs ring-2 ring-purple-500/20'
@@ -1279,6 +1288,19 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                     </p>
                   </div>
                 </div>
+              </div>
+
+              <div>
+                <label htmlFor="routing-operator-select" className="text-xs font-bold text-slate-700 block mb-1">
+                  Assign to active operator:
+                </label>
+                <select id="routing-operator-select" required value={selectedRoutingMemberId}
+                  onChange={event => setSelectedRoutingMemberId(event.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900">
+                  <option value="">Select {selectedDivision === 'RAW_MATERIAL' ? 'Storekeeper' : 'Production Line Manager'}</option>
+                  {assignableMembers.filter(member => member.role === (selectedDivision === 'RAW_MATERIAL' ? 'STORE_KEEPER_WAREHOUSE' : 'PRODUCTION_TEAM'))
+                    .map(member => <option key={member.id} value={member.id}>{member.name}</option>)}
+                </select>
               </div>
 
               <div>

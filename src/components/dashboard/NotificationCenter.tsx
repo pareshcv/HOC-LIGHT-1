@@ -47,8 +47,6 @@ export const NotificationCenter: React.FC = () => {
   const hasLoadedInitialPageRef = useRef(false);
 
   // Time-Group Expandable States (Requirement 5)
-  const [show24to48h, setShow24to48h] = useState(false);
-  const [show48to72h, setShow48to72h] = useState(false);
 
   // System Push Notifications State (Requirement 4)
   const [systemNotifsEnabled, setSystemNotifsEnabled] = useState<boolean>(() => {
@@ -660,14 +658,15 @@ export const NotificationCenter: React.FC = () => {
   const nowObj = new Date();
   const todayIstStr = getIstCalendarDateString(nowObj);
   const yesterdayIstStr = getIstCalendarDateString(nowObj.getTime() - 24 * 60 * 60 * 1000);
-  const prevDayIstStr = getIstCalendarDateString(nowObj.getTime() - 2 * 24 * 60 * 60 * 1000);
-
-  const groupToday = notifications.filter(item => getIstCalendarDateString(item.createdAt) === todayIstStr);
-  const groupYesterday = notifications.filter(item => getIstCalendarDateString(item.createdAt) === yesterdayIstStr);
-  const groupPrevDay = notifications.filter(item => getIstCalendarDateString(item.createdAt) === prevDayIstStr);
-  const groupOlderHistory = notifications.filter(item => {
+  const withinRetention = notifications.filter(item => {
+    const timestamp = new Date(item.createdAt).getTime();
+    return Number.isFinite(timestamp) && timestamp >= nowObj.getTime() - 72 * 60 * 60 * 1000;
+  });
+  const groupToday = withinRetention.filter(item => getIstCalendarDateString(item.createdAt) === todayIstStr);
+  const groupYesterday = withinRetention.filter(item => getIstCalendarDateString(item.createdAt) === yesterdayIstStr);
+  const groupOlderHistory = withinRetention.filter(item => {
     const day = getIstCalendarDateString(item.createdAt);
-    return day !== todayIstStr && day !== yesterdayIstStr && day !== prevDayIstStr;
+    return day !== todayIstStr && day !== yesterdayIstStr;
   });
   const groupedOlderHistory = Object.entries(groupOlderHistory.reduce((groups: Record<string, DashboardNotification[]>, item) => {
     const day = getIstCalendarDateString(item.createdAt);
@@ -676,8 +675,8 @@ export const NotificationCenter: React.FC = () => {
   }, {})).sort(([left], [right]) => right.localeCompare(left));
 
   const mainNotificationContent = (
-    <div className="space-y-3 text-xs">
-      <div className="sticky top-0 z-20 -mx-4 -mt-4 flex items-center justify-between gap-2 border-b border-slate-700 bg-slate-950 px-4 py-3 text-white shadow-md sm:-mx-5 sm:-mt-5 sm:px-5">
+    <div className="flex h-full min-h-0 flex-col text-xs">
+      <div className="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-2 border-b border-slate-700 bg-slate-950 px-3 py-3 text-white shadow-md sm:px-4">
         <div>
           <h2 className="font-extrabold text-white text-sm sm:text-base">Notification Center</h2>
           <p className="text-[11px] text-slate-300">Live order & workflow updates (Asia/Kolkata)</p>
@@ -732,147 +731,26 @@ export const NotificationCenter: React.FC = () => {
           </button>
         </div>
       </div>
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 sm:p-4">
 
-      {/* Requirement 5 Group 1: Today */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between font-extrabold text-[11px] text-amber-800 uppercase tracking-wide bg-amber-50/80 px-3 py-1.5 rounded-xl border border-amber-200">
-          <span>Today ({todayIstStr})</span>
-          <span className="bg-amber-500 text-slate-950 px-2 py-0.5 rounded-full text-[10px] font-black">{groupToday.length}</span>
-        </div>
-
-        {groupToday.length === 0 ? (
-          <div className="p-3 text-center text-slate-500 bg-slate-50 rounded-xl border border-slate-200 text-xs">
-            No new notifications today.
-          </div>
-        ) : (
-          groupToday.map(item => (
-            <article
-              key={item.id}
-              onClick={() => openNotification(item)}
-              className={`rounded-xl border p-3 cursor-pointer transition-colors ${
-                item.colorVariant === 'cancellation'
-                  ? 'border-rose-300 bg-rose-50'
-                  : item.colorVariant === 'admin-edit'
-                    ? 'border-emerald-200 bg-emerald-50'
-                    : item.colorVariant === 'rep-edit'
-                      ? 'border-sky-200 bg-sky-50'
-                      : 'border-slate-200 bg-slate-50 hover:bg-slate-100/80'
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <strong className="text-xs text-slate-950 font-bold">{item.title}</strong>
-                {item.read ? <Check className="h-3.5 w-3.5 text-emerald-700 shrink-0" /> : <span className="h-2 w-2 rounded-full bg-rose-600 shrink-0 mt-1" />}
-              </div>
-              <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-slate-700 font-medium">{item.message}</p>
-              <p className="mt-2 flex items-center gap-1 text-[10px] text-slate-500">
-                <Clock3 className="h-3 w-3" />
-                {new Date(item.createdAt).toLocaleString()}
-              </p>
-            </article>
-          ))
-        )}
-      </div>
-
-      {/* Requirement 5 Group 2: Yesterday */}
-      {groupYesterday.length > 0 && (
-        <div className="pt-2 border-t border-slate-200 space-y-2">
-          <button
-            type="button"
-            onClick={() => setShow24to48h(v => !v)}
-            className="w-full py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl border border-slate-300 transition-colors flex items-center justify-between cursor-pointer"
-          >
-            <div className="flex items-center gap-1.5">
-              {show24to48h ? <ChevronDown className="w-4 h-4 text-slate-600" /> : <ChevronRight className="w-4 h-4 text-slate-600" />}
-              <span>Yesterday ({yesterdayIstStr})</span>
-            </div>
-            <span className="bg-slate-200 text-slate-800 px-2 py-0.5 rounded-full text-[10px] font-black">{groupYesterday.length}</span>
-          </button>
-
-          {show24to48h && (
-            <div className="space-y-2 max-h-48 overflow-y-auto pl-1">
-              {groupYesterday.map(item => (
-                <article
-                  key={item.id}
-                  onClick={() => openNotification(item)}
-                  className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 opacity-90 hover:opacity-100 transition-all cursor-pointer"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <strong className="text-xs text-slate-900 font-semibold">{item.title}</strong>
-                    {item.read ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <span className="h-2 w-2 rounded-full bg-rose-600" />}
-                  </div>
-                  <p className="mt-1 text-xs text-slate-700 leading-normal">{item.message}</p>
-                  <p className="mt-1 text-[10px] text-slate-400">{new Date(item.createdAt).toLocaleString()}</p>
-                </article>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Requirement 5 Group 3: Previous Day */}
-      {groupPrevDay.length > 0 && (
-        <div className="pt-2 border-t border-slate-200 space-y-2">
-          <button
-            type="button"
-            onClick={() => setShow48to72h(v => !v)}
-            className="w-full py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl border border-slate-300 transition-colors flex items-center justify-between cursor-pointer"
-          >
-            <div className="flex items-center gap-1.5">
-              {show48to72h ? <ChevronDown className="w-4 h-4 text-slate-600" /> : <ChevronRight className="w-4 h-4 text-slate-600" />}
-              <span>Previous Day ({prevDayIstStr})</span>
-            </div>
-            <span className="bg-slate-200 text-slate-800 px-2 py-0.5 rounded-full text-[10px] font-black">{groupPrevDay.length}</span>
-          </button>
-
-          {show48to72h && (
-            <div className="space-y-2 max-h-48 overflow-y-auto pl-1">
-              {groupPrevDay.map(item => (
-                <article
-                  key={item.id}
-                  onClick={() => openNotification(item)}
-                  className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 opacity-80 hover:opacity-100 transition-all cursor-pointer"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <strong className="text-xs text-slate-900 font-semibold">{item.title}</strong>
-                    {item.read ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <span className="h-2 w-2 rounded-full bg-rose-600" />}
-                  </div>
-                  <p className="mt-1 text-xs text-slate-700 leading-normal">{item.message}</p>
-                  <p className="mt-1 text-[10px] text-slate-400">{new Date(item.createdAt).toLocaleString()}</p>
-                </article>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {groupOlderHistory.length > 0 && (
-        <div className="pt-2 border-t border-slate-200 space-y-2">
-          <div className="flex items-center justify-between bg-slate-100 px-3 py-2 text-xs font-bold text-slate-800 rounded-xl border border-slate-300">
-            <span>Older history</span>
-            <span className="bg-slate-200 px-2 py-0.5 rounded-full text-[10px] font-black">{groupOlderHistory.length}</span>
-          </div>
-          <div className="space-y-2 max-h-64 overflow-y-auto pl-1">
-            {groupedOlderHistory.map(([day, dayNotifications]) => (
-              <div key={day} className="space-y-2">
-                <div className="flex items-center justify-between bg-slate-100 px-3 py-2 text-xs font-bold text-slate-800 rounded-xl border border-slate-300">
-                  <span>{day} (Asia/Kolkata)</span>
-                  <span className="bg-slate-200 px-2 py-0.5 rounded-full text-[10px] font-black">{dayNotifications.length}</span>
-                </div>
-                {dayNotifications.map(item => (
-                  <article key={item.id} onClick={() => openNotification(item)} className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 hover:bg-slate-100 transition-colors cursor-pointer">
-                    <div className="flex items-start justify-between gap-2">
-                      <strong className="text-xs text-slate-900 font-semibold">{item.title}</strong>
-                      {item.read ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <span className="h-2 w-2 rounded-full bg-rose-600" />}
-                    </div>
-                    <p className="mt-1 text-xs text-slate-700 leading-normal">{item.message}</p>
-                    <p className="mt-1 text-[10px] text-slate-400">{new Date(item.createdAt).toLocaleString()}</p>
-                  </article>
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {/* Requirement 5: Today / Yesterday / Older groups */}
+      <details open className="space-y-2">
+        <summary className="flex cursor-pointer list-none items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 font-extrabold text-[11px] uppercase tracking-wide text-amber-900"><span>Today (${todayIstStr})</span><span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-black text-slate-950">{groupToday.length}</span></summary>
+        {groupToday.length === 0 ? <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-center text-xs text-slate-500">No new notifications today.</div> : groupToday.map(item => (
+          <article key={item.id} onClick={() => openNotification(item)} className={`cursor-pointer rounded-xl border p-3 transition-colors ${item.colorVariant === 'cancellation' ? 'border-rose-300 bg-rose-50' : item.colorVariant === 'admin-edit' ? 'border-emerald-200 bg-emerald-50' : item.colorVariant === 'rep-edit' ? 'border-sky-200 bg-sky-50' : 'border-slate-200 bg-slate-50 hover:bg-slate-100/80'}`}>
+            <div className="flex items-start justify-between gap-2"><strong className="text-xs font-bold text-slate-950">{item.title}</strong>{item.read ? <Check className="h-3.5 w-3.5 shrink-0 text-emerald-700" /> : <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-rose-600" />}</div>
+            <p className="mt-1 whitespace-pre-wrap text-xs font-medium leading-relaxed text-slate-700">{item.message}</p><p className="mt-2 flex items-center gap-1 text-[10px] text-slate-500"><Clock3 className="h-3 w-3" />{new Date(item.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</p>
+          </article>
+        ))}
+      </details>
+      <details className="space-y-2 border-t border-slate-200 pt-2">
+        <summary className="flex cursor-pointer list-none items-center justify-between rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-xs font-bold text-slate-800"><span>Yesterday (${yesterdayIstStr})</span><span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-black">{groupYesterday.length}</span></summary>
+        {groupYesterday.map(item => <article key={item.id} onClick={() => openNotification(item)} className="cursor-pointer rounded-xl border border-slate-200 bg-slate-50 p-3 hover:bg-slate-100"><div className="flex items-start justify-between gap-2"><strong className="text-xs font-semibold text-slate-900">{item.title}</strong>{item.read ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <span className="h-2 w-2 rounded-full bg-rose-600" />}</div><p className="mt-1 whitespace-pre-wrap text-xs leading-normal text-slate-700">{item.message}</p><p className="mt-1 text-[10px] text-slate-400">{new Date(item.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</p></article>)}
+      </details>
+      <details className="space-y-2 border-t border-slate-200 pt-2">
+        <summary className="flex cursor-pointer list-none items-center justify-between rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-xs font-bold text-slate-800"><span>Older</span><span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-black">{groupOlderHistory.length}</span></summary>
+        {groupedOlderHistory.map(([day, dayNotifications]) => <div key={day} className="space-y-2"><div className="flex items-center justify-between rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-xs font-bold text-slate-800"><span>{day} (Asia/Kolkata)</span><span>{dayNotifications.length}</span></div>{dayNotifications.map(item => <article key={item.id} onClick={() => openNotification(item)} className="cursor-pointer rounded-xl border border-slate-200 bg-slate-50 p-3 opacity-90 hover:opacity-100"><div className="flex items-start justify-between gap-2"><strong className="text-xs font-semibold text-slate-900">{item.title}</strong>{item.read ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <span className="h-2 w-2 rounded-full bg-rose-600" />}</div><p className="mt-1 whitespace-pre-wrap text-xs leading-normal text-slate-700">{item.message}</p><p className="mt-1 text-[10px] text-slate-400">{new Date(item.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</p></article>)}</div>)}
+      </details>
 
       {hasMore && (
         <button
@@ -884,6 +762,7 @@ export const NotificationCenter: React.FC = () => {
           {loadingOlder ? 'Loading older history…' : 'Load more historical notifications'}
         </button>
       )}
+      </div>
     </div>
   );
 
@@ -969,7 +848,7 @@ export const NotificationCenter: React.FC = () => {
           onClick={() => setOpen(false)}
         >
           <section 
-            data-theme-surface-level="2" className="max-h-[85dvh] w-[min(94vw,440px)] overflow-y-auto rounded-3xl border-2 border-[var(--theme-surface-border-2,#4b5563)] p-4 sm:p-5 shadow-2xl space-y-3" 
+            data-theme-surface-level="2" className="flex max-h-[85dvh] min-h-0 w-[min(94vw,440px)] flex-col overflow-hidden rounded-3xl border-2 border-[var(--theme-surface-border-2,#4b5563)] bg-[var(--theme-surface-2,#cbd5e1)] shadow-2xl" 
             aria-label="Notification history"
             onClick={e => e.stopPropagation()}
           >

@@ -849,7 +849,7 @@ function checkAndBumpOrderVersionRequest(req: Request, res: Response, db: any, o
   if (!result.matched) {
     const user = (req as any).user;
     const role = String(user?.role || '').toUpperCase();
-    res.status(409).json({ error: 'Order was updated by another user. Please refresh.', currentVersion: result.currentVersion, refreshPath: `/api/orders/${encodeURIComponent(String(order?.id || order?.masterOrderId || ''))}`, order: presentStaffOrder(db, user, order, role) });
+    res.status(409).json({ error: 'Order was updated by another user. Please refresh.', code: 'ORDER_VERSION_CONFLICT', currentVersion: result.currentVersion, refreshPath: `/api/orders/${encodeURIComponent(String(order?.id || order?.masterOrderId || ''))}`, order: presentStaffOrder(db, user, order, role) });
     return false;
   }
   return true;
@@ -864,7 +864,20 @@ function presentStaffOrder(db: any, user: any, order: any, authRole: string): an
         includeAccountingData: permission,
         includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
       });
-  return { ...redactOrderTimelineData(withAccounting, hasOrderHistoryTimelinePermission(db, user)), version: Number(order?.version) || 1 };
+  const visible = redactOrderTimelineData(withAccounting, hasOrderHistoryTimelinePermission(db, user));
+  // Give Accounting the non-sensitive flags needed to classify queues without
+  // exposing invoice values, invoice identifiers, or quoted prices.
+  if (authRole === 'ACCOUNTING' && !permission) {
+    return {
+      ...visible,
+      accountingQueue: {
+        billingStatus: String(order?.billingStatus || ''),
+        hasInvoiceNumber: Boolean(String(order?.invoiceNumber || '').trim())
+      },
+      version: Number(order?.version) || 1
+    };
+  }
+  return { ...visible, version: Number(order?.version) || 1 };
 }
 
 
@@ -7263,6 +7276,17 @@ identifier, password } = req.body;
 
     if (authRole === 'SALES_HEAD') filtered = filtered.filter(o => canAccessSalesRecord(db, authUser, o, ['salesRepId']));
 
+    // Route an assigned operational order only to its selected operator.
+    // Unassigned legacy orders remain visible to the full department and the
+    // Factory Head retains the complete factory queue.
+    if (['PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)) {
+      const member = resolveMemberForAuthenticatedUser(db, authUser);
+      const memberId = String(member?.id || authUser.userId || '');
+      if (memberId) filtered = filtered.filter((order: any) =>
+        !order.responsibleMemberId || String(order.responsibleMemberId) === memberId
+      );
+    }
+
     if (salesRepId) {
       const rep = db.salesReps.find(r => r.id === salesRepId);
       const repMobile = rep ? normalizeMobile(rep.mobile) : '';
@@ -8769,15 +8793,15 @@ identifier, password } = req.body;
       targetDepartment: targetDepartmentName,
       updatedBy: updatedBy || 'Sales Rep',
       updatedByRole: 'SALES_REPRESENTATIVE',
-      recipientIds: (db.members || []).filter((member: any) => member.status !== 'inactive' && member.role === targetRole).map((member: any) => String(member.id)),
+      recipientIds: (db.members || []).filter((member: any) => member.status !== 'inactive' && [targetRole, 'FACTORY_MANAGER', 'SALES_HEAD'].includes(String(member.role || '').toUpperCase())).map((member: any) => String(member.id)),
       createdAt: new Date().toISOString(),
       acknowledgedBy: []
     });
     const notificationMessage = `Order #${orderNumber} was modified before factory acceptance. Review the updated line items.`;
-    for (const member of (db.members || []).filter((candidate: any) => candidate.status !== 'inactive' && candidate.role === targetRole)) {
+    for (const member of (db.members || []).filter((candidate: any) => candidate.status !== 'inactive' && [targetRole, 'FACTORY_MANAGER', 'SALES_HEAD'].includes(String(candidate.role || '').toUpperCase()))) {
       addUserNotification(db, String(member.id), member.role, 'Order items modified', notificationMessage, {
-        type: 'order', masterOrderId: orderNumber,
-        customerShopName: order.customerShopName, customerName: order.customerName
+        type: 'order', masterOrderId: orderNumber, targetStage: String(order.factoryStage || 'running'),
+        targetDivision: division, customerShopName: order.customerShopName, customerName: order.customerName
       });
     }
     saveDatabase(db);
@@ -8793,6 +8817,7 @@ identifier, password } = req.body;
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { division, notes, updatedBy } = req.body;
+    const requestedMemberId = String(req.body?.memberId || '').trim();
 
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
@@ -8802,6 +8827,11 @@ identifier, password } = req.body;
     if (division !== 'PRODUCTION_LINE' && division !== 'RAW_MATERIAL') {
       return res.status(400).json({ error: 'Invalid division. Must be PRODUCTION_LINE or RAW_MATERIAL.' });
     }
+    const requiredRole = division === 'RAW_MATERIAL' ? 'STORE_KEEPER_WAREHOUSE' : 'PRODUCTION_TEAM';
+    const assignedMember = requestedMemberId ? (db.members || []).find((member: any) =>
+      String(member.id) === requestedMemberId && member.status !== 'inactive' && member.role === requiredRole
+    ) : null;
+    if (!assignedMember) return res.status(400).json({ error: 'Select an active staff member for the chosen division.' });
 
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected');
@@ -8811,6 +8841,9 @@ identifier, password } = req.body;
 
     order.factoryDivision = division;
     order.orderSource = division === 'PRODUCTION_LINE' ? 'PRODUCTION' : 'DIRECT_SKD';
+    order.responsibleMemberId = String(assignedMember.id);
+    order.responsibleMemberName = String(assignedMember.name);
+    order.responsibleDepartment = String(assignedMember.role);
     order.factoryAcceptanceStatus = 'FULL_ACCEPTED';
     order.acceptedQuantity = totalQty;
     order.totalOrderedQty = totalQty;
@@ -8874,7 +8907,7 @@ identifier, password } = req.body;
       `Factory Head ${updatedBy || 'Kishore Patel'} routed Order #${order.masterOrderId || order.id} to ${division === 'PRODUCTION_LINE' ? 'Production Line' : 'Store Keeper (SKD Line)'}. Notes: ${notes || 'Division assigned'}`,
       updatedBy || 'Factory Head',
       'FACTORY_MANAGER',
-      { division, totalQty }
+      { division, totalQty, assignedMemberId: String(assignedMember.id), assignedMemberName: String(assignedMember.name), assignedDepartment: String(assignedMember.role) }
     );
 
     logAudit(db, updatedBy || 'Factory Head', 'factory_manager', 'STAGE_UPDATE', 
@@ -8883,9 +8916,11 @@ identifier, password } = req.body;
     );
     const routedRole = order.factoryDivision === 'RAW_MATERIAL' ? 'STORE_KEEPER_WAREHOUSE' : (hasZeroToMake ? 'ACCOUNTING' : 'PRODUCTION_TEAM');
     const routedMessage = `Order #${order.masterOrderId || order.id} from ${order.customerShopName || order.customerName} has been routed to ${order.factoryDivision === 'RAW_MATERIAL' ? 'the SKD / Store Keeper line' : 'the Production Line'}.`;
-    for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && (m.role === routedRole || (hasZeroToMake && m.role === 'PRODUCTION_TEAM')))) {
-      addUserNotification(db, member.id, member.role, 'New factory order assigned', routedMessage, { masterOrderId: order.masterOrderId || order.id, customerShopName: order.customerShopName, customerName: order.customerName });
-    }
+    addUserNotification(db, String(assignedMember.id), assignedMember.role, 'New factory order assigned', routedMessage, {
+      type: 'factory', masterOrderId: order.masterOrderId || order.id,
+      targetStage: String(order.factoryStage || 'order_confirmed'), targetDivision: String(order.factoryDivision || division),
+      customerShopName: order.customerShopName, customerName: order.customerName
+    });
     if (String(notes || '').trim()) {
       (order as any).factoryRoutingNotes = String(notes).trim();
       (order as any).factoryRoutingNoteBy = String(orderAuditContext.getStore()?.actorName || updatedBy || '').trim() || undefined;
@@ -10292,6 +10327,8 @@ identifier, password } = req.body;
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { jvNumber, updatedBy } = req.body || {};
+    const cleanJvNumber = String(jvNumber || '').trim();
+    if (!cleanJvNumber) return res.status(400).json({ error: 'Stock JV number is required before posting.' });
     const orderResult = await loadOrderForWorkflowMutation(db, id, true);
     if (orderResult.unavailable) return res.status(503).json({ error: 'Order SQL read failed; refusing to mutate a stale snapshot order.' });
     const order = orderResult.order;
@@ -10314,7 +10351,10 @@ identifier, password } = req.body;
 
     const now = new Date();
     const { dateStr, timeStr } = getIndianDateTime(now);
-    const jvRef = String(jvNumber || '').trim() || `JV-FS-${Date.now().toString().slice(-6)}`;
+    if ((db.stockJvRecords || []).some((record: any) => String(record.jvNumber || '').trim().toUpperCase() === cleanJvNumber.toUpperCase())) {
+      return res.status(409).json({ error: 'This Stock JV number is already in use.' });
+    }
+    const jvRef = cleanJvNumber;
     const jvRecord: StockJvRecord = {
       recordType: 'FINISHED_STOCK_CHANGE', id: `jv-finish-${Date.now()}`, jvNumber: jvRef,
       orderId: order.id, masterOrderId: order.masterOrderId || order.id,
@@ -11777,8 +11817,14 @@ identifier, password } = req.body;
     }
     // Only return posted records (ignore any store keeper pending drafts).
     const validRecords = stockJvRecords.filter((r: any) => r.postedBy !== 'Store Keeper Pending' && !r.orderRevisionReviewRequired && !['REVERSAL_PENDING', 'REVERSED', 'CANCELLED'].includes(String(r.status || '').toUpperCase()));
+    const recordType = String(req.query.recordType || '').trim().toUpperCase();
+    const typedRecords = recordType === 'MATERIAL_ISSUE'
+      ? validRecords.filter((record: any) => !['FINISHED_STOCK_CHANGE', 'PCB_MOUNTING_USAGE'].includes(String(record.recordType || '').toUpperCase()))
+      : recordType === 'FINISHED_STOCK_CHANGE'
+        ? validRecords.filter((record: any) => String(record.recordType || '').toUpperCase() === 'FINISHED_STOCK_CHANGE')
+        : validRecords;
     const query = String(req.query.q || '').trim().toLowerCase();
-    const filtered = query ? validRecords.filter((record: any) => [record.orderId, record.masterOrderId, record.productName, record.itemName, record.model, record.createdBy, record.postedBy, record.notes].some(value => String(value || '').toLowerCase().includes(query))) : validRecords;
+    const filtered = query ? typedRecords.filter((record: any) => [record.orderId, record.masterOrderId, record.productName, record.itemName, record.model, record.createdBy, record.postedBy, record.notes].some(value => String(value || '').toLowerCase().includes(query))) : typedRecords;
     if (!req.query.limit) return res.json(filtered);
     const limit = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
     const offset = Math.max(0, Number(req.query.cursor) || 0);
@@ -15238,7 +15284,7 @@ identifier, password } = req.body;
       return res.status(400).json({ error: 'This order is locked for non-admin edits after packing or dispatch.' });
     }
 
-    const isRepEdit = Boolean(req.body.isSalesRep || actorRole === 'SALES_REPRESENTATIVE');
+    const isRepEdit = Boolean(req.body.isSalesRep || ['SALES_REPRESENTATIVE', 'SALES_REP', 'SALES_HEAD'].includes(actorRole));
     const editorName = updatedBy || (isRepEdit ? 'Sales Representative' : 'Super Admin');
     const editorRole = isRepEdit ? 'SALES_REPRESENTATIVE' : 'MAIN_ADMIN';
 
@@ -15339,7 +15385,8 @@ identifier, password } = req.body;
       colorVariant: isRepEdit ? 'rep-edit' : 'admin-edit',
       recipientIds: (db.members || [])
         .filter((member: any) => member.status !== 'inactive' && (
-          division === 'RAW_MATERIAL' ? member.role === 'STORE_KEEPER_WAREHOUSE' : member.role === 'PRODUCTION_TEAM'
+          (division === 'RAW_MATERIAL' ? member.role === 'STORE_KEEPER_WAREHOUSE' : member.role === 'PRODUCTION_TEAM') ||
+          ['FACTORY_MANAGER', 'SALES_HEAD'].includes(String(member.role || '').toUpperCase())
         ))
         .map((member: any) => String(member.id)),
       createdAt: new Date().toISOString(),
@@ -15358,10 +15405,11 @@ identifier, password } = req.body;
         String(order.billingStatus || '').toUpperCase() === 'BILLING_PENDING' ||
         (Boolean(order.piRequired) && ['PI_PENDING', 'PI_CREATED', 'PI_VERIFICATION_PENDING', 'PI_APPROVED', 'PI_REVISION_REQUIRED'].includes(String(order.piStatus || '').toUpperCase()))
       );
-      if (relevantLine || accountingActive) {
+      const requiredObserver = ['FACTORY_MANAGER', 'SALES_HEAD'].includes(String(member.role || '').toUpperCase());
+      if (relevantLine || accountingActive || requiredObserver) {
         addUserNotification(db, member.id, member.role, 'Order items modified', editedMessage, {
-          type: 'order', masterOrderId: orderNumber, customerShopName: order.customerShopName,
-          customerName: order.customerName
+          type: 'order', masterOrderId: orderNumber, targetStage: String(order.factoryStage || 'running'),
+          targetDivision: division, customerShopName: order.customerShopName, customerName: order.customerName
         });
       }
     }

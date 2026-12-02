@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, KeyRound, LogOut, RefreshCw, X } from 'lucide-react';
+import { KeyRound, LogOut, RefreshCw, X } from 'lucide-react';
 import { MonthlyReportView, monthLongLabel } from '../components/dashboard/MonthlyReportView';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { compressImageFile } from '../utils/imageCompression';
 import { AuthenticatedMediaImage } from '../components/common/AuthenticatedMediaImage';
 import { MountingPcbLedgerExplorer } from '../components/dashboard/MountingPcbLedgerExplorer';
+import { NotificationCenter } from '../components/dashboard/NotificationCenter';
+import { highlightNotificationTarget, useNotificationTargetListener } from '../utils/notificationNavigation';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { MountingPcbParty, MountingPcbSmdItem, MountingPcbStockItem, MountingPcbTransaction, getAvailableMountingPcbFinishVariants, groupMountingPcbTransactionsByVoucher, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../utils/mountingPcbUtils';
 
@@ -81,10 +83,12 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showPasswordForm, setShowPasswordForm] = useState(false);
-  const [showNotifications, setShowNotifications] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
+  useNotificationTargetListener(['mounting-pcb-party'], target => {
+    if (target.orderId || target.masterOrderId) highlightNotificationTarget(target);
+  });
   const [passwordMessage, setPasswordMessage] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [showReturnForm, setShowReturnForm] = useState(false);
@@ -114,10 +118,6 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
   const balances = useMemo(() => data ? summarizeMountingPcbJobWork(data.items, [data.party], data.transactions) : [], [data]);
   const smdBalances = useMemo(() => data ? summarizeMountingPcbSmdStock(data.smdItems, [data.party], data.transactions) : [], [data]);
   const availableFinishOptions = useMemo(() => data ? getAvailableMountingPcbFinishVariants(data.items, data.party.id, balances, smdBalances) : [], [data, balances, smdBalances]);
-  const recentNotifications = useMemo(() => (data?.notifications || []).filter(notification => {
-    const createdAt = Date.parse(notification.createdAt);
-    return Number.isFinite(createdAt) && createdAt >= Date.now() - 30 * 24 * 60 * 60 * 1000;
-  }), [data?.notifications]);
   const itemNames = useMemo(() => new Map((data?.items || []).map(item => [item.id, item.name])), [data]);
   const openReturnForm = (submission?: PartyReturnSubmission) => {
     setEditingReturnId(submission?.id || '');
@@ -202,21 +202,8 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
     <div className="mx-auto max-w-5xl space-y-5">
       <header data-theme-navigation data-theme-role-header="true" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-950 px-5 py-4 text-white shadow">
         <div className="flex min-w-0 items-center gap-3"><div className="flex h-12 w-28 shrink-0 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-1 shadow-sm"><DynamicBrandLogo type="hoc" className="h-7 w-12 object-contain" variant="compact" showSubtitle={false} /><span className="h-7 w-px bg-black" /><DynamicBrandLogo type="lacto" className="h-7 w-12 object-contain" showSubtitle={false} /></div><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wider text-emerald-300">HOC Light · PCB job-work</p><h1 className="text-xl font-black">{data?.party.name || memberUser?.name || 'Party dashboard'}</h1><p className="text-sm text-slate-300">Login ID: {data?.party.memberId || memberUser?.memberId || memberUser?.mobile || '—'}</p></div></div>
-        <div className="flex flex-wrap gap-2"><button type="button" onClick={() => setShowNotifications(true)} aria-label="Notifications" data-theme-button="success-soft" className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-bold hover:bg-slate-700"><Bell className="h-4 w-4" />Notifications</button><button type="button" onClick={() => setShowPasswordForm(true)} data-theme-button="secondary" className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-bold hover:bg-slate-700"><KeyRound className="h-4 w-4" />Change password</button><button type="button" onClick={() => { setLoading(true); void load(); }} data-theme-button="primary" className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-bold hover:bg-slate-700"><RefreshCw className="h-4 w-4" />Refresh</button><button type="button" onClick={() => void handleLogout()} data-theme-button="logout" className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-bold hover:bg-slate-700"><LogOut className="h-4 w-4" />Sign out</button></div>
+        <div className="flex flex-wrap gap-2"><NotificationCenter /><button type="button" onClick={() => setShowPasswordForm(true)} data-theme-button="secondary" className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-bold hover:bg-slate-700"><KeyRound className="h-4 w-4" />Change password</button><button type="button" onClick={() => { setLoading(true); void load(); }} data-theme-button="primary" className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-bold hover:bg-slate-700"><RefreshCw className="h-4 w-4" />Refresh</button><button type="button" onClick={() => void handleLogout()} data-theme-button="logout" className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-bold hover:bg-slate-700"><LogOut className="h-4 w-4" />Sign out</button></div>
       </header>
-
-      {showNotifications && <div data-theme-overlay="true" className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-3 sm:p-5" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setShowNotifications(false); }}>
-        <section data-theme-surface-level="2" role="dialog" aria-modal="true" aria-labelledby="party-notifications-title" className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white p-0 shadow-2xl">
-          <div data-theme-navigation className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3 sm:px-5">
-            <h2 id="party-notifications-title" className="min-w-0 truncate text-base sm:text-lg font-black">HOC notifications</h2>
-            <button type="button" data-theme-button="close" onClick={() => setShowNotifications(false)} aria-label="Close notifications" title="Close" className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl cursor-pointer"><X className="h-4 w-4" /></button>
-          </div>
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
-            <p className="text-xs sm:text-sm text-slate-500">Notifications from the last 30 days.</p>
-            {!recentNotifications.length ? <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No notifications in the last 30 days.</p> : <div className="space-y-3">{recentNotifications.map(notification => <article data-theme-surface-level="3" key={notification.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3"><p className="font-bold text-slate-900">{notification.title}</p><p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{notification.message}</p><p className="mt-2 text-xs text-slate-500">{new Date(notification.createdAt).toLocaleString('en-IN')}</p></article>)}</div>}
-          </div>
-        </section>
-      </div>}
 
       {data && <section data-theme-surface-level="2" className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         {data.party.photoUrl ? <AuthenticatedMediaImage url={data.party.photoUrl} alt={data.party.name} onClick={displayUrl => setOpenedPartyPhoto(displayUrl)} className="h-16 w-16 cursor-pointer rounded-xl border object-cover" /> : <div className="grid h-16 w-16 place-items-center rounded-xl bg-indigo-50 text-2xl font-black text-indigo-800">{data.party.name.slice(0, 1).toUpperCase()}</div>}
