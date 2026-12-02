@@ -1,6 +1,6 @@
 # Phase 2 — Live Bottleneck Audit (Evidence Checkpoint)
 
-**Code snapshot:** GitHub `main` at `e02c974946b4e5e2329aeb33178a7d11eaa0b722` (2026-12-02; PR #530).  
+**Code snapshot:** Application source is from GitHub `main` at `e02c974946b4e5e2329aeb33178a7d11eaa0b722` (PR #530); documentation baseline includes PR #531, merged as `44a25cd6bb6aadf0d494387c7474870781ed0ba1`.  
 **Audit date:** 2026-12-02.  
 **Scope:** Read-only performance and production evidence review. No application code, workflow, database, or hosting configuration was changed.  
 **Status:** Partial. This checkpoint records verified signals and the evidence still needed before any optimization PR.
@@ -23,7 +23,7 @@
 | Orders indexes | Read-only `SHOW INDEX FROM orders` output | Primary key on `id`; composite indexes include `(order_status, created_at, id)`, `(customer_id, created_at, id)`, `(sales_rep_id, created_at, id)`, `(reference_mobile, created_at, id)`, `(terminal_at, id)`, and `(archived_at)`. | Verified metadata; query-plan usage unverified |
 | Production HTTP errors | Hostinger 24-hour dashboard previously observed during this audit | Dashboard showed 815 errors (+110%). The 5xx graph had bursts of 89 at 04:30, 296 at 05:00, and 270 at 05:30; the latest displayed bucket was 0. These are dashboard aggregates, not endpoint-level diagnosis. Preserve Hostinger's displayed time labels; timezone was not established. | Verified aggregate symptom; root cause unknown |
 | Application behavior | Latest source review summary through PR #530 | Existing pagination, debounce, SSE fallback/hidden-tab behavior, build minification, and upload compression already exist in parts of the app. Do not repeat those changes without evidence that a specific screen or request remains a bottleneck. | Source-level only; live performance not measured |
-| PR #531 | GitHub metadata/diff | Phase 1 documentation-only PR is open and mergeable; it contains no workflow or runtime code. | Merge prerequisite remains the owner's fresh backup + code-hash record |
+| PR #531 | GitHub merge result | Phase 1 was a documentation-only inventory/runbook PR; it was merged after the owner confirmed the fresh SQL backup. No workflow or runtime code changed. | Merged as `44a25cd6bb6aadf0d494387c7474870781ed0ba1` |
 
 ## Important limitations
 
