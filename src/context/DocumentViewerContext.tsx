@@ -32,6 +32,29 @@ import {
   Loader2
 } from 'lucide-react';
 
+async function convertPhotoBlobToJpeg(blob: Blob, fileName: string): Promise<File> {
+  if (!blob.type.toLowerCase().startsWith('image/')) {
+    return new File([blob], fileName, { type: blob.type || 'application/octet-stream' });
+  }
+  const bitmap = await createImageBitmap(blob);
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Could not prepare the photo for JPEG export.');
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0);
+    const jpeg = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(value => value ? resolve(value) : reject(new Error('Could not encode the photo as JPEG.')), 'image/jpeg', 0.92);
+    });
+    return new File([jpeg], fileName.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+  } finally {
+    bitmap.close();
+  }
+}
+
 export interface DocumentViewerPayload {
   url?: string;
   images?: string[];
@@ -484,16 +507,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
 
   const getStoredFileExtension = useCallback(() => {
     if (isPdf) return '.pdf';
-    const sourceName = currentDocument?.fileName || (() => {
-      try {
-        return decodeURIComponent(new URL(getFullMediaUrl(activeUrl), window.location.href).pathname.split('/').pop() || '');
-      } catch {
-        return '';
-      }
-    })();
-    const match = /\.(webp|jpe?g|png|gif|bmp)$/i.exec(sourceName);
-    if (match) return '.' + match[1].toLowerCase();
-    return currentDocument?.documentType === 'PI' || currentDocument?.documentType === 'INVOICE' ? '.jpg' : '.jpg';
+    return '.jpg';
   }, [activeUrl, currentDocument?.documentType, currentDocument?.fileName, isPdf]);
 
   const handleDownload = async () => {
@@ -507,9 +521,11 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
       if (!response.ok) throw new Error('Unable to download the original photo.');
       const storedBlob = await response.blob();
       const cleanTitle = (currentDocument?.title || 'photo').replace(/[^a-zA-Z0-9_-]/g, '_');
-      const ext = getStoredFileExtension();
-      const fileName = `${cleanTitle}${imageList.length > 1 ? `-${currentIndex + 1}` : ''}${ext}`;
-      revokeDownload = triggerStoredFileDownload(storedBlob, fileName);
+      const suffix = imageList.length > 1 ? `-${currentIndex + 1}` : '';
+      const baseName = `${cleanTitle}${suffix}`;
+      const fileName = isPdf ? `${baseName}.pdf` : `${baseName}.jpg`;
+      const exportBlob = isPdf ? storedBlob : await convertPhotoBlobToJpeg(storedBlob, fileName);
+      revokeDownload = triggerStoredFileDownload(exportBlob, fileName);
       setDownloaded(true);
       setTimeout(() => setDownloaded(false), 2500);
     } catch {
@@ -527,16 +543,21 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
 
   // Helper: Return the exact stored file bytes for sharing; never render through canvas.
   const getPhotocopyFile = async (): Promise<File | null> => {
-    if (currentDocument?.shareFile && imageList.length <= 1) return currentDocument.shareFile;
-    if (!activeUrl) return null;
     const cleanTitle = (currentDocument?.title || 'photocopy').replace(/[^a-zA-Z0-9_-]/g, '_');
-    const fileName = `${cleanTitle}${imageList.length > 1 ? `-${currentIndex + 1}` : ''}${getStoredFileExtension()}`;
+    const suffix = imageList.length > 1 ? `-${currentIndex + 1}` : '';
+    const fileName = `${cleanTitle}${suffix}${isPdf ? '.pdf' : '.jpg'}`;
+    if (currentDocument?.shareFile && imageList.length <= 1) {
+      return isPdf ? currentDocument.shareFile : convertPhotoBlobToJpeg(currentDocument.shareFile, fileName);
+    }
+    if (!activeUrl) return null;
     const media = await loadAuthenticatedMedia(activeUrl);
     try {
       const response = await fetch(media.src);
       if (!response.ok) return null;
       const storedBlob = await response.blob();
-      return new File([storedBlob], fileName, { type: storedBlob.type || (isPdf ? 'application/pdf' : 'application/octet-stream') });
+      return isPdf
+        ? new File([storedBlob], fileName, { type: storedBlob.type || 'application/pdf' })
+        : convertPhotoBlobToJpeg(storedBlob, fileName);
     } catch (error) {
       console.warn('Could not read the stored photocopy file:', error);
       return null;

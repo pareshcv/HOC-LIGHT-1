@@ -1481,6 +1481,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         body: JSON.stringify({
           decision: 'REJECT',
           reason: finalReason,
+          version: Number(rejectingPiOrder.version) || 1,
           actorName: salesRepUser?.name || 'Sales Representative'
         })
       });

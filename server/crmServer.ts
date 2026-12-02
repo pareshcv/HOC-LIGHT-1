@@ -698,7 +698,7 @@ function hasOrderHistoryTimelinePermission(db: any, user: any): boolean {
 
 function hasOrderAccountingDataPermission(db: any, user: any): boolean {
   const role = String(user?.role || '').toUpperCase();
-  if (['MAIN_ADMIN', 'ADMIN'].includes(role)) return true;
+  if (['MAIN_ADMIN', 'ADMIN', 'ACCOUNTING'].includes(role)) return true;
   const member = resolveMemberForAuthenticatedUser(db, user);
   const rep = resolveSalesRepForAuthenticatedUser(db, user);
   if (typeof member?.canViewAccountingData === 'boolean') return member.canViewAccountingData;
@@ -8266,6 +8266,9 @@ identifier, password } = req.body;
       (newRevision as any).paymentBreakdown = cleanBreakdown;
     }
 
+    const originalPiOrder = JSON.parse(JSON.stringify(order));
+    const originalPiNotifications = JSON.parse(JSON.stringify(db.notifications || []));
+    const originalPiAuditLogs = JSON.parse(JSON.stringify(db.auditLogs || []));
     order.piRevisions.push(newRevision);
     appendWorkflowInstruction(order, accountingMessage, 'ORDER_PI', 'Order PI instructions', newRevision.createdBy, generateHere ? actorRole : 'ACCOUNTING');
     appendWorkflowInstruction(order, changeReason, 'ORDER_PI_REVISION', 'Order PI revision reason', newRevision.createdBy, generateHere ? actorRole : 'ACCOUNTING');
@@ -8311,6 +8314,23 @@ identifier, password } = req.body;
       { revisionNumber: newRevision.revisionNumber, piFileUrl }
     );
     logAudit(db, newRevision.createdBy, generateHere ? actorRole.toLowerCase() : 'accounting', generateHere ? 'PI_GENERATED_AND_APPROVED' : 'PI_CREATED', `Created PI Revision #${newRevision.revisionNumber} for Order #${order.id}`, getClientIp(req));
+    if (isOrdersSqlCutoverRequested()) {
+      try {
+        if (!isOrdersSqlCutoverEnabled()) throw new Error('Orders SQL cutover is not ready.');
+        const orderIds = new Set<string>([String(order.id)]);
+        await withCrmTransaction(async connection => {
+          await persistOrdersWithinTransaction(db, connection, orderIds);
+        });
+        markRelationalSnapshotCommitted(db, orderIds);
+      } catch (error) {
+        const orderIndex = (db.orders || []).findIndex((entry: any) => entry.id === order.id);
+        if (orderIndex >= 0) db.orders[orderIndex] = originalPiOrder;
+        db.notifications = originalPiNotifications;
+        db.auditLogs = originalPiAuditLogs;
+        console.error('[Order PI Submission] Relational persistence failed:', error);
+        return res.status(503).json({ error: 'PI submission could not be saved to the Orders database. Retry after refreshing the order.' });
+      }
+    }
     saveDatabase(db);
 
     return res.json({
@@ -8321,15 +8341,15 @@ identifier, password } = req.body;
   });
 
   // Sales Representative PI Decision: Approve or Reject with Revision Reason
-  router.post('/orders/:id/pi-decision', (req: Request, res: Response) => {
+  router.post('/orders/:id/pi-decision', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { decision, reason, actorName, visibleToCustomer } = req.body;
 
-    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
-    if (!order) {
-      return res.status(404).json({ error: 'Master Order not found.' });
-    }
+    const orderResult = await loadOrderForWorkflowMutation(db, id);
+    if (orderResult.unavailable) return res.status(503).json({ error: 'Order SQL read failed; refusing to decide on a stale snapshot order.' });
+    const order = orderResult.order;
+    if (!order) return res.status(404).json({ error: 'Master Order not found.' });
 
     const actingUser = (req as any).user;
     const actingRole = String(actingUser?.role || '').toUpperCase();
@@ -8339,21 +8359,42 @@ identifier, password } = req.body;
     if (!canAccessSalesRecord(db, actingUser, order, ['salesRepId'])) {
       return res.status(403).json({ error: 'This order is assigned to a different Sales Representative.' });
     }
-
     if (!['APPROVE', 'REJECT'].includes(String(decision))) return res.status(400).json({ error: 'Invalid decision: must be APPROVE or REJECT.' });
     if (decision === 'REJECT' && (!reason || !String(reason).trim())) return res.status(400).json({ error: 'Rejection reason is mandatory.' });
     if (decision === 'APPROVE' && order.piStatus === 'PI_APPROVED') {
-      // A retry after a successful approval is already complete. Avoid repeating
-      // notifications, audit entries, and a full database snapshot write.
-      return res.json({
-        success: true,
-        order,
-        message: 'PI was already approved.'
-      });
+      return res.json({ success: true, order, message: 'PI was already approved.' });
     }
 
+    const originalOrder = JSON.parse(JSON.stringify(order));
+    const originalNotifications = JSON.parse(JSON.stringify(db.notifications || []));
+    const originalAuditLogs = JSON.parse(JSON.stringify(db.auditLogs || []));
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const repName = actingUser?.name || actorName || order.salesRepName || 'Sales Representative';
+    const restoreMutation = () => {
+      const index = (db.orders || []).findIndex((entry: any) => entry.id === order.id);
+      if (index >= 0) db.orders[index] = originalOrder;
+      db.notifications = originalNotifications;
+      db.auditLogs = originalAuditLogs;
+    };
+    const persistDecision = async (): Promise<boolean> => {
+      try {
+        if (isOrdersSqlCutoverRequested()) {
+          if (!isOrdersSqlCutoverEnabled()) throw new Error('Orders SQL cutover is not ready.');
+          const orderIds = new Set<string>([String(order.id)]);
+          await withCrmTransaction(async connection => {
+            await persistOrdersWithinTransaction(db, connection, orderIds);
+          });
+          markRelationalSnapshotCommitted(db, orderIds);
+        } else {
+          saveDatabase(db);
+        }
+        return true;
+      } catch (error) {
+        restoreMutation();
+        console.error('[Order PI Decision] Persistence failed:', error);
+        return false;
+      }
+    };
 
     if (decision === 'APPROVE') {
       if (order.piRevisions && order.piRevisions.length > 0) {
@@ -8363,10 +8404,7 @@ identifier, password } = req.body;
         latestRev.verifiedAt = new Date().toISOString();
         latestRev.isCurrentApproved = true;
         latestRev.visibleToCustomer = Boolean(visibleToCustomer);
-
-        order.piRevisions.forEach(r => {
-          if (r.id !== latestRev.id) r.isCurrentApproved = false;
-        });
+        order.piRevisions.forEach(r => { if (r.id !== latestRev.id) r.isCurrentApproved = false; });
         order.currentApprovedPi = latestRev;
       }
       order.piStatus = 'PI_APPROVED';
@@ -8379,72 +8417,51 @@ identifier, password } = req.body;
         (order as any).accountingReviewRequiredBy = undefined;
       }
       notifyFactoryPiApproved(db, order);
-
       appendOrderAudit(
         order,
         'PI_APPROVED',
         'PI Verified & Approved',
         `Sales Rep ${repName} verified and approved the PI. Ready for customer dispatch and factory production.`,
         repName,
-        'SALES_REPRESENTATIVE'
+        actingRole
       );
-      logAudit(db, repName, 'sales_rep', 'PI_VERIFIED', `Sales Rep approved PI for Order #${order.masterOrderId || order.id}`, getClientIp(req));
-      saveDatabase(db);
-
-      return res.json({
-        success: true,
-        order,
-        message: 'PI successfully approved and unlocked for factory floor!'
-      });
-    } else if (decision === 'REJECT') {
-      if (!reason || !String(reason).trim()) {
-        return res.status(400).json({ error: 'Rejection reason is mandatory.' });
-      }
-      const cleanReason = String(reason).trim();
-      order.piStatus = 'PI_REVISION_REQUIRED';
-      order.piRejectionReason = cleanReason;
-      
-      if (order.piRevisions && order.piRevisions.length > 0) {
-        const latestRev = order.piRevisions[order.piRevisions.length - 1];
-        latestRev.changeReason = `Sales Rep Rejection: ${cleanReason}`;
-      }
-
-      // Notify Accounting
-      if (!db.notifications) db.notifications = [];
-      db.notifications.unshift({
-        id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-        recipientRole: 'ACCOUNTING',
-        title: `PI Revision Required: Order #${order.masterOrderId || order.id}`,
-        message: `Sales Rep ${repName} rejected PI: "${cleanReason}". Please prepare revised PI.`,
-        type: 'pi',
-        masterOrderId: order.masterOrderId || order.id,
-        read: false,
-        createdAt: new Date().toISOString()
-      });
-
-      appendOrderAudit(
-        order,
-        'PI_REJECTED',
-        'PI Rejected (Revision Requested)',
-        `Sales Rep ${repName} requested revision for PI: "${cleanReason}". Returned to Accounting PI queue.`,
-        repName,
-        'SALES_REPRESENTATIVE',
-        { reason: cleanReason }
-      );
-      logAudit(db, repName, 'sales_rep', 'STAGE_UPDATE', `Sales Rep rejected PI for Order #${order.masterOrderId || order.id}: ${cleanReason}`, getClientIp(req));
-      appendWorkflowInstruction(order, reason, 'ORDER_PI_DECISION', 'Order PI decision', actorName || 'Sales Representative', 'SALES_REPRESENTATIVE');
-    saveDatabase(db);
-
-      return res.json({
-        success: true,
-        order,
-        message: 'PI rejected and returned to Accounting queue for revision.'
-      });
-    } else {
-      return res.status(400).json({ error: 'Invalid decision: must be APPROVE or REJECT.' });
+      logAudit(db, repName, actingRole.toLowerCase(), 'PI_VERIFIED', `Sales Rep approved PI for Order #${order.masterOrderId || order.id}`, getClientIp(req));
+      if (!(await persistDecision())) return res.status(503).json({ error: 'PI approval could not be saved to the database. The order was left unchanged.' });
+      return res.json({ success: true, order, message: 'PI successfully approved and unlocked for factory floor!' });
     }
-  });
 
+    const cleanReason = String(reason).trim();
+    order.piStatus = 'PI_REVISION_REQUIRED';
+    order.piRejectionReason = cleanReason;
+    if (order.piRevisions && order.piRevisions.length > 0) {
+      const latestRev = order.piRevisions[order.piRevisions.length - 1];
+      latestRev.changeReason = `Sales Rep Rejection: ${cleanReason}`;
+    }
+    if (!db.notifications) db.notifications = [];
+    db.notifications.unshift({
+      id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      recipientRole: 'ACCOUNTING',
+      title: `PI Revision Required: Order #${order.masterOrderId || order.id}`,
+      message: `Sales Rep ${repName} rejected PI: "${cleanReason}". Please prepare revised PI.`,
+      type: 'pi',
+      masterOrderId: order.masterOrderId || order.id,
+      read: false,
+      createdAt: new Date().toISOString()
+    });
+    appendOrderAudit(
+      order,
+      'PI_REJECTED',
+      'PI Rejected (Revision Requested)',
+      `Sales Rep ${repName} requested revision for PI: "${cleanReason}". Returned to Accounting PI queue for revision.`,
+      repName,
+      actingRole,
+      { reason: cleanReason }
+    );
+    logAudit(db, repName, actingRole.toLowerCase(), 'STAGE_UPDATE', `Sales Rep rejected PI for Order #${order.masterOrderId || order.id}: ${cleanReason}`, getClientIp(req));
+    appendWorkflowInstruction(order, cleanReason, 'ORDER_PI_DECISION', 'Order PI decision', repName, actingRole);
+    if (!(await persistDecision())) return res.status(503).json({ error: 'PI rejection could not be saved to the database. The order was left unchanged.' });
+    return res.json({ success: true, order, message: 'PI rejected and returned to Accounting queue for revision.' });
+  });
   // Sales Representative PI Verification (Backward compatible)
   router.post('/orders/:id/pi/verify', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
@@ -9541,15 +9558,16 @@ identifier, password } = req.body;
   });
 
   // 6. Packing Done with Mandatory Photo(s) (Direct SKD or Production)
-  router.post('/orders/:id/packing-done', (req: Request, res: Response) => {
+  router.post('/orders/:id/packing-done', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { photoUrl, photoUrls, notes, updatedBy } = req.body;
 
-    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
-    if (!order) {
-      return res.status(404).json({ error: 'Master Order not found.' });
-    }
+    const orderResult = await loadOrderForWorkflowMutation(db, id);
+    if (orderResult.unavailable) return res.status(503).json({ error: 'Order SQL read failed; refusing to save photos to a stale snapshot order.' });
+    const order = orderResult.order;
+    if (!order) return res.status(404).json({ error: 'Master Order not found.' });
+    const originalOrder = JSON.parse(JSON.stringify(order));
 
     const allPackingPhotos: string[] = Array.isArray(photoUrls) && photoUrls.length > 0 
       ? photoUrls.filter(Boolean) 
@@ -9590,6 +9608,21 @@ identifier, password } = req.body;
 
     if (String(notes || '').trim()) (order as any).packingInstructions = String(notes).trim();
     appendWorkflowInstruction(order, notes, 'PACKING', 'Packing', updatedBy || 'System', 'PRODUCTION_TEAM');
+    if (isOrdersSqlCutoverRequested()) {
+      try {
+        if (!isOrdersSqlCutoverEnabled()) throw new Error('Orders SQL cutover is not ready.');
+        const orderIds = new Set<string>([String(order.id)]);
+        await withCrmTransaction(async connection => {
+          await persistOrdersWithinTransaction(db, connection, orderIds);
+        });
+        markRelationalSnapshotCommitted(db, orderIds);
+      } catch (error) {
+        const orderIndex = (db.orders || []).findIndex((entry: any) => entry.id === order.id);
+        if (orderIndex >= 0) db.orders[orderIndex] = originalOrder;
+        console.error('[Order Photo Workflow] Packing persistence failed:', error);
+        return res.status(503).json({ error: 'Packing could not be saved. Refresh the order and retry.' });
+      }
+    }
     saveDatabase(db);
     return res.json({
       success: true,
@@ -9599,15 +9632,16 @@ identifier, password } = req.body;
   });
 
   // 7. Dispatch Done with Mandatory Parcel Photo(s) (Multiple) + Bilty Photo (Single)
-  router.post('/orders/:id/dispatch-done', requireRoles('FACTORY_MANAGER', 'PRODUCTION_TEAM'), (req: Request, res: Response) => {
+  router.post('/orders/:id/dispatch-done', requireRoles('FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { parcelPhotoUrl, parcelPhotoUrls, biltyPhotoUrl, transporterName, lrNumber, notes, updatedBy, isLocalDelivery, noBiltyRequired } = req.body;
 
-    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
-    if (!order) {
-      return res.status(404).json({ error: 'Master Order not found.' });
-    }
+    const orderResult = await loadOrderForWorkflowMutation(db, id);
+    if (orderResult.unavailable) return res.status(503).json({ error: 'Order SQL read failed; refusing to save photos to a stale snapshot order.' });
+    const order = orderResult.order;
+    if (!order) return res.status(404).json({ error: 'Master Order not found.' });
+    const originalOrder = JSON.parse(JSON.stringify(order));
 
     const localDelivery = Boolean(isLocalDelivery || noBiltyRequired);
 
@@ -9747,6 +9781,21 @@ identifier, password } = req.body;
     }
     if (String(notes || '').trim()) (order as any).dispatchInstructions = String(notes).trim();
     appendWorkflowInstruction(order, notes, 'DISPATCH', 'Dispatch / delivery', updatedBy || 'System', 'PRODUCTION_TEAM');
+    if (isOrdersSqlCutoverRequested()) {
+      try {
+        if (!isOrdersSqlCutoverEnabled()) throw new Error('Orders SQL cutover is not ready.');
+        const orderIds = new Set<string>([String(order.id)]);
+        await withCrmTransaction(async connection => {
+          await persistOrdersWithinTransaction(db, connection, orderIds);
+        });
+        markRelationalSnapshotCommitted(db, orderIds);
+      } catch (error) {
+        const orderIndex = (db.orders || []).findIndex((entry: any) => entry.id === order.id);
+        if (orderIndex >= 0) db.orders[orderIndex] = originalOrder;
+        console.error('[Order Photo Workflow] Dispatch persistence failed:', error);
+        return res.status(503).json({ error: 'Dispatch could not be saved. Refresh the order and retry.' });
+      }
+    }
     saveDatabase(db);
 
     return res.json({
