@@ -374,7 +374,7 @@ export const developmentTests = [
       const adminSearch: any = await (await request('admin', '/orders/universal-search')).json();
       assert.equal(adminSearch.totalMatches, 4); assert(JSON.stringify(adminSearch).includes('quotedPrice')); assert(JSON.stringify(adminSearch).includes('invoiceAmount'));
       const accountingSearch: any = await (await request('accounting', '/orders/universal-search')).json();
-      assert(!JSON.stringify(accountingSearch).includes('quotedPrice')); assert(!JSON.stringify(accountingSearch).includes('invoiceAmount'));
+      assert(!JSON.stringify(accountingSearch).includes('quotedPrice'), 'Accounting should not receive sales-only quoted prices.'); assert(JSON.stringify(accountingSearch).includes('invoiceAmount'), 'Accounting must receive invoice amounts for billing history.');
       const operational = await request('factory', '/orders/universal-search'); assert.equal(operational.status, 200);
       const redacted = JSON.stringify(await operational.json()); assert(!redacted.includes('quotedPrice')); assert(!redacted.includes('invoiceAmount'));
 
