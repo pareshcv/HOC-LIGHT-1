@@ -6,6 +6,7 @@ import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import { useHorizontalScrollRetention } from '../hooks/useHorizontalScrollRetention';
 import { PiLinePriceTable } from '../components/dashboard/PiLinePriceTable';
+import { formatPiSplitShareMessage } from '../utils/piShareMessage';
 import React, { useState, useEffect, useRef, useMemo, startTransition } from 'react';
 import { reportBackgroundAction } from '../components/BackgroundActionNotice';
 import OrderItemSuggestionInput from '../components/common/OrderItemSuggestionInput';
@@ -1570,8 +1571,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       const res = await fetchOrderWrite(`/api/orders/${order.id}/pi/share-data`);
       const data = await res.json();
       if (res.ok && data.success) {
-        // STRICT ZERO-SLOP RULE: Strictly the uploaded PI link and exact accounting message!
-        const message = [data.piFileUrl, data.accountingMessage].filter(Boolean).join('\n\n');
+        const paymentMessage = formatPiSplitShareMessage(data.paymentBreakdown);
+        const message = [data.piFileUrl, data.accountingMessage, paymentMessage].filter(Boolean).join('\n\n');
         const cleanMobile = (data.customerMobile || order.customerMobile || '').replace(/[^0-9]/g, '');
         const targetNumber = cleanMobile.startsWith('91') ? cleanMobile : `91${cleanMobile.slice(-10)}`;
         const waUrl = `https://wa.me/${targetNumber}?text=${encodeURIComponent(message)}`;
@@ -3871,6 +3872,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                               {isPiNeedsVerification && latestRevision && (
                                 <div className="p-2 bg-blue-50 border border-blue-200 rounded-xl space-y-1 text-[14px]">
                                   <PiLinePriceTable revision={latestRevision} />
+                                  {formatPiSplitShareMessage(latestRevision.paymentBreakdown) && (
+                                    <p className="rounded-lg border border-blue-100 bg-white px-2 py-1 text-[13px] font-semibold text-slate-800 whitespace-pre-line">
+                                      {formatPiSplitShareMessage(latestRevision.paymentBreakdown)}
+                                    </p>
+                                  )}
                                   <div className="flex items-center justify-between flex-wrap gap-2">
                                     <div className="flex items-center gap-1.5 font-bold text-blue-900">
                                       <FileText className="w-4 h-4 text-blue-600" />
