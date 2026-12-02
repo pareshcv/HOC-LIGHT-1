@@ -275,7 +275,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
       } catch (error: any) {
         if (error?.name !== 'AbortError') setSuggestions([]);
       }
-    }, 90);
+    }, 300);
 
     return () => {
       window.clearTimeout(timer);
