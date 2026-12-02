@@ -189,6 +189,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   // Routing Modal for New Orders ([PRODUCTION LINE] vs [RAW MATERIAL/SKD LINE])
   const [routingOrder, setRoutingOrder] = useState<OrderRecord | null>(null);
   const [selectedDivision, setSelectedDivision] = useState<'PRODUCTION_LINE' | 'RAW_MATERIAL'>('PRODUCTION_LINE');
+  const [selectedRoutingMemberId, setSelectedRoutingMemberId] = useState('');
   const [routingNotes, setRoutingNotes] = useState('');
   const [routingSubmitting, setRoutingSubmitting] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState('');
@@ -511,6 +512,11 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   // Execute Division Routing
   const handleConfirmRouting = async () => {
     if (!routingOrder) return;
+    const eligibleRoutingMembers = assignableMembers.filter(member => member.role === (selectedDivision === 'RAW_MATERIAL' ? 'STORE_KEEPER_WAREHOUSE' : 'PRODUCTION_TEAM'));
+    if (!eligibleRoutingMembers.some(member => member.id === selectedRoutingMemberId)) {
+      setFeedbackMsg('Select an active operator for the chosen division before routing.');
+      return;
+    }
     if (isOrderCancelled(routingOrder)) {
       setRoutingOrder(null);
       setFeedbackMsg('This order is cancelled and cannot be routed.');
@@ -526,6 +532,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         body: JSON.stringify({
           version: Number((routingOrder as any).version) || 1,
           division: selectedDivision,
+          memberId: selectedRoutingMemberId,
           notes: routingNotes,
           updatedBy: memberUser?.name || 'Kishore Patel (Factory Head)'
         })
@@ -1237,7 +1244,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 {/* 2 Routing Choices */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div
-                    onClick={() => setSelectedDivision('PRODUCTION_LINE')}
+                    onClick={() => { setSelectedDivision('PRODUCTION_LINE'); setSelectedRoutingMemberId(''); }}
                     className={`p-4 rounded-2xl border-2 cursor-pointer transition-all ${
                       selectedDivision === 'PRODUCTION_LINE'
                         ? 'border-blue-600 bg-blue-50/70 shadow-xs ring-2 ring-blue-500/20'
@@ -1259,7 +1266,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                   </div>
 
                   <div
-                    onClick={() => setSelectedDivision('RAW_MATERIAL')}
+                    onClick={() => { setSelectedDivision('RAW_MATERIAL'); setSelectedRoutingMemberId(''); }}
                     className={`p-4 rounded-2xl border-2 cursor-pointer transition-all ${
                       selectedDivision === 'RAW_MATERIAL'
                         ? 'border-purple-600 bg-purple-50/70 shadow-xs ring-2 ring-purple-500/20'
@@ -1280,6 +1287,19 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                     </p>
                   </div>
                 </div>
+              </div>
+
+              <div>
+                <label htmlFor="routing-operator-select" className="text-xs font-bold text-slate-700 block mb-1">
+                  Assign to active operator:
+                </label>
+                <select id="routing-operator-select" required value={selectedRoutingMemberId}
+                  onChange={event => setSelectedRoutingMemberId(event.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900">
+                  <option value="">Select {selectedDivision === 'RAW_MATERIAL' ? 'Storekeeper' : 'Production Line Manager'}</option>
+                  {assignableMembers.filter(member => member.role === (selectedDivision === 'RAW_MATERIAL' ? 'STORE_KEEPER_WAREHOUSE' : 'PRODUCTION_TEAM'))
+                    .map(member => <option key={member.id} value={member.id}>{member.name}</option>)}
+                </select>
               </div>
 
               <div>
