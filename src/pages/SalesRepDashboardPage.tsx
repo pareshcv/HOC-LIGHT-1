@@ -415,9 +415,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     setActiveTab('orders');
     setOrderSearchQuery('');
     setOrderStatusFilter('ALL');
-
+    const stage = String(target.targetStage || '').toLowerCase();
+    setFactoryOrderSubTab(/complete|delivered/.test(stage) ? 'completed' : /reject|cancel/.test(stage) ? 'cancelled_rejected' : 'running');
     setDueDaysFilter('ALL');
     setPendingNotificationOrder(target);
+    window.setTimeout(() => highlightNotificationTarget(target), 120);
   });
   const [factoryOrderSubTab, setFactoryOrderSubTab] = useState<'running' | 'completed' | 'cancelled_rejected'>(() => getAppNavigationSnapshotValue('hocSalesOrderSubTab', 'running', ['running', 'completed', 'cancelled_rejected'] as const));
   useEffect(() => {
