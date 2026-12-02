@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "test": "node --import tsx/esm scripts/runTests.ts && node --import tsx/esm scripts/startupPreviewTests.ts && node --import tsx/esm scripts/imageCompressionTests.ts && node --import tsx/esm scripts/galleryDownloadTests.ts && node scripts/legacyImageAuditTests.mjs && node --import tsx/esm scripts/masterDataReconciliationTests.ts && node --import tsx/esm scripts/orderMutationPreflightTests.ts && node --import tsx/esm scripts/orderSqlVersionReadTests.ts && node --import tsx/esm scripts/directOrderRecoveryTests.ts && node --import tsx/esm scripts/ordersCutoverReadinessTests.ts && node --import tsx/esm scripts/ordersReadAvailabilityTests.ts",
+    "test": "node --import tsx/esm scripts/runTests.ts && node --import tsx/esm scripts/startupPreviewTests.ts && node --import tsx/esm scripts/imageCompressionTests.ts && node --import tsx/esm scripts/galleryDownloadTests.ts && node scripts/legacyImageAuditTests.mjs && node --import tsx/esm scripts/masterDataReconciliationTests.ts && node --import tsx/esm scripts/orderMutationPreflightTests.ts && node --import tsx/esm scripts/orderSqlVersionReadTests.ts && node --import tsx/esm scripts/directOrderRecoveryTests.ts && node --import tsx/esm scripts/ordersCutoverReadinessTests.ts && node --import tsx/esm scripts/ordersReadAvailabilityTests.ts && node --import tsx/esm scripts/factoryQueuePredicateTests.ts",
     "test:lighting-simulator": "node --import tsx/esm scripts/testLightingSimulator.ts",
     "reconcile:crm": "node --import tsx/esm scripts/reconcileCrmSql.ts",
     "test:theme": "node --import tsx/esm scripts/themeArchitectureTests.ts",
