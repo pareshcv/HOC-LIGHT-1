@@ -88,3 +88,58 @@ Already merged Phase 2-related work remains in its earlier PRs: CRM activity SQL
 4. Reproduce the reported Approvals/PI Revision loading state with its exact route and request/result; compare the list and badge predicates on the same SQL snapshot.
 
 Keep the next production changes evidence-led and separately scoped. Do not add indexes, alter schemas, purge records, or change live database data based only on this audit.
+
+## Expanded database, runtime configuration, and image audit (2026-12-03)
+
+### 6. Database schema and application mapping
+
+A read-only information_schema inventory returned 54 base tables in the live application database. A targeted column-metadata query covered the core persistence and workflow tables (hoc_kv_store, orders, order_items, products, categories, customers, members, sales_reps, notifications, and approval_requests) and returned 77 column rows in 0.0012 seconds. It read schema metadata only; no business-row values were selected. This timing is a metadata lookup, not a performance benchmark.
+
+The inspected schema uses stable string IDs and relational columns for key lookups, with JSON payload columns on several domain tables. For example, hoc_kv_store is keyed by k and stores a LONGTEXT value; orders and order_items have their own relational tables; catalog, customer, member, notification, and approval data have domain tables. The server still persists the canonical application snapshot under hoc_app_db through the KV adapter, while SQL cutover paths and relational projections handle selected domains. No schema-to-code mismatch was proven by the metadata inspected. The inventory does not establish full parity for every one of the 54 tables; that requires a complete mapping audit against the adapter and migrations.
+
+For settings specifically, the frontend reads GET /api/settings; the Admin save calls PUT /api/settings. The backend exposes those same methods. The GET handler uses the hydrated in-memory settings object, and the PUT handler merges the submitted settings, normalizes them, calls saveDatabase, and returns the settings object. Therefore, the inspected frontend/backend method contract matches. The CSV's slow Settings responses do not point to a missing settings-table query: this GET handler does not issue SQL directly. It can still wait on shared startup/persistence middleware or runtime contention.
+
+### 7. Logo and startup image investigation
+
+The live site was freshly opened and the startup overlay was observed. In this browser session, both the displayed HOC logo and the selected startup product image had a visible black rectangular background. The startup scene image loaded from a .jpg URL at 1600×893, so the live asset cannot contain transparency. This confirms the delivered file is opaque; because the original selected file is unavailable, it does not prove whether this particular JPG was originally opaque or had been flattened during upload.
+
+The code supplies a direct explanation for transparent source files being flattened: the shared compressImageForUpload encoder always calls canvas.toBlob(..., 'image/jpeg'). Admin logo uploads use the document preset; startup PNG/JPEG/BMP uploads also use that preset before /api/upload. JPEG cannot store an alpha channel, so transparent PNG/WebP/SVG artwork sent through this route can become a solid-background raster. The logo uploader's UI accepts SVG, but compression rasterizes it instead of preserving vector sharpness. Startup CSS uses object-fit: contain; this preserves the image bounds but cannot restore transparency once the stored asset is JPEG. The visible startup background itself is intentional and controlled by the selected theme.
+
+Two more behavior points are confirmed in code:
+
+- Logo upload stores the returned URL in the Admin form and explicitly asks the user to click “Save All Settings” to publish it. Startup scene upload likewise asks the user to click “Save Startup Preview.” Skipping either second save leaves the site-wide value unchanged even though an upload succeeded.
+- Persistent-disk and R2 uploads generate timestamp/random-suffixed object names. Static uploads are served as immutable cached assets, so a normal replacement gets a new URL; a stale browser cache is less likely to explain the unchanged image than a missed/failed settings save or the image being recompressed with the wrong format. The current live logo URL is a PNG, so the background of that particular logo may already be baked into its source; the original upload was not available for pixel-level comparison.
+
+The inline fallback HOC and Lacto SVG components also reuse fixed IDs for gradients and filters (for example, hoc_h_grad, hoc_text_shadow, and lacto_l_grad). Multiple instances appear on the same page. Repeated SVG fragment IDs are a strong cross-browser rendering candidate because a fill/filter reference can bind to the wrong instance. This is a code-level risk, not proof that it caused the live uploaded PNG's black rectangle.
+
+### 8. Environment-variable audit
+
+The source declares runtime names for MySQL connection settings; Hostinger upload storage; optional Cloudflare R2 storage; startup/admin configuration; VAPID notifications; app URL/port/build metadata; and independent SQL/retention feature gates. The repository's .env.example lists MYSQL_DATABASE, MYSQL_HOST, MYSQL_PASSWORD, MYSQL_PORT, and MYSQL_USER. The R2 module supports either the R2_* or CLOUDFLARE_R2_* names. No secret values are included in this report.
+
+Hostinger's environment-variable page did not render in the available browser session, so the configured names and whether their values are blank cannot be verified here. No variable was changed, and this audit does not claim an environment-variable speed issue. Missing MySQL or persistent-storage configuration could alter fallback behavior, but that hypothesis must be checked against the live variable names/presence and safe runtime status; values must remain masked.
+
+### 9. Image, frontend/backend, and configuration root-cause status
+
+| Symptom | Evidence | Assessment |
+| --- | --- | --- |
+| Transparent startup product image appears with a black rectangle | Live asset is JPEG; shared compression always emits JPEG for processed images | **Confirmed format loss; likely explanation** if the selected original was transparent |
+| Uploaded logo looks soft, distorted, or has a background | Logo accepts SVG/transparent images but routes them through JPEG canvas compression | **Confirmed lossy upload path; likely contributor** |
+| Fallback logo varies across browsers | Fixed gradient/filter SVG IDs are duplicated across component instances | **Strong code-level candidate; not reproduced across browser engines here** |
+| Uploaded image appears unchanged on site | Upload and publish are separate steps; current URLs are unique and immutable | **Two-step save is confirmed; cache collision is less likely** |
+| Website settings save contract mismatch | Frontend uses GET/PUT; backend exposes GET/PUT | **No method/path mismatch found** |
+| Database schema incompatible with application | 54-table inventory and selected domain metadata; canonical KV snapshot plus relational tables in source | **No mismatch established; full table-by-table parity remains unverified** |
+| Environment settings cause latency | Source variable names reviewed, Hostinger env list unavailable | **Unverified; no values changed** |
+| Broad API loading | Request CSV shows cross-route tails and 503s; settings GET is in-memory | **Shared service wait/saturation remains the leading class; exact mechanism unproven** |
+
+### 10. Proposed next PR scope
+
+Use a dedicated follow-up PR, based on fresh read-only findings, to cover the following without changing live settings or database schema during this audit:
+
+1. Preserve alpha for logos and startup product art: add a format-aware upload path that retains transparent PNG/WebP (and safely handles accepted SVG) rather than forcing JPEG; retain the existing photo-compression path for ordinary photos. Confirm output MIME, extension, alpha, and dimensions end to end.
+2. Make logo and startup publishing unmistakable and verifiable: show upload success separately from save success, confirm the persisted URL/settings response, and reload settings before reporting “published.” Keep the current two-step behavior safe if the user leaves before pressing Save.
+3. Give every inline SVG gradient/filter a per-instance ID (for example, React useId) and keep responsive logo sizing within the available mobile header bounds.
+4. Test the same transparent PNG, SVG logo, and startup scene on the Hostinger PR preview in desktop and mobile viewport/browser combinations; verify upload → save → full reload still displays the exact chosen asset. Do not test by changing live production settings.
+5. Complete a table-by-table schema/application mapping for all 54 base tables against the active MySQL adapter, SQL repositories, API DTOs, and migration definitions. Compare list and badge filters on the same SQL result set; use read-only EXPLAIN/metadata before proposing any index. Do not run DDL without explicit approval.
+6. On a working Hostinger environment page, compare required variable names/presence only, with all secret values masked. Add request-correlated, low-overhead timing for handler, MySQL pool wait/query, snapshot serialization/write, and startup gate; correlate with a fresh Hostinger log and resource window before proposing a performance fix.
+
+This PR does not implement the image or telemetry changes above. It keeps the concrete Factory queue count/list correction and records the verified next-step scope so the owner can review it before that follow-up PR is coded.
