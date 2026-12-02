@@ -205,6 +205,28 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
         setError(uploadData?.error || `PI image upload failed (HTTP ${uploadResponse.status}). Please retry.`);
         return;
       }
+      // Do not report a PI as attached until the persisted URL can be rendered.
+      // A completed storage write can briefly precede availability through the
+      // public upload path on shared hosting, so retry the image read briefly.
+      let previewReady = false;
+      for (let attempt = 0; attempt < 3 && !previewReady; attempt += 1) {
+        previewReady = await new Promise<boolean>(resolve => {
+          const uploadedPreview = new Image();
+          const timeout = window.setTimeout(() => resolve(false), 5000);
+          uploadedPreview.onload = () => {
+            window.clearTimeout(timeout);
+            resolve(uploadedPreview.naturalWidth > 0 && uploadedPreview.naturalHeight > 0);
+          };
+          uploadedPreview.onerror = () => {
+            window.clearTimeout(timeout);
+            resolve(false);
+          };
+          const separator = String(uploadData.url).includes('?') ? '&' : '?';
+          uploadedPreview.src = `${uploadData.url}${separator}pi-preview=${Date.now()}-${attempt}`;
+        });
+        if (!previewReady && attempt < 2) await new Promise(resolve => window.setTimeout(resolve, 250 * (attempt + 1)));
+      }
+      if (!previewReady) throw new Error('The generated PI was saved, but its preview is not available yet. Please retry before submitting.');
       const photo = new File([preparedImage.blob], filename, { type: preparedImage.mimeType });
       onGenerated(uploadData.url, filename, {
         paymentMode, bankPercent: paymentMode === 'bank' ? 100 : paymentMode === 'cash' ? 0 : bankPercent,
@@ -284,8 +306,8 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
         </label>
       ))}
     </div>
-    {canGenerateDocument ? <div ref={previewScrollRef} className="min-w-0 overflow-hidden">
-      <div ref={previewRef} className="w-full min-w-0 max-w-full box-border px-2 pt-2 pb-[2px] text-xs font-sans border border-black sm:px-3 sm:text-sm" style={{ backgroundColor: '#ffffff', color: '#000000' }}>
+    {canGenerateDocument ? <div ref={previewScrollRef} className="min-w-0 max-w-full overflow-x-auto overscroll-x-contain touch-pan-x">
+      <div ref={previewRef} className="w-full min-w-[760px] max-w-none box-border px-2 pt-2 pb-[2px] text-xs font-sans border border-black sm:px-3 sm:text-sm" style={{ backgroundColor: '#ffffff', color: '#000000' }}>
         <h2 className="text-center font-bold text-base mb-2 sm:text-xl sm:mb-3">PROFORMA INVOICE</h2>
         <div className="flex min-w-0 justify-between gap-2 mb-2 text-[11px] sm:gap-4 sm:mb-3 sm:text-sm">
           <span><strong>Party:</strong> <strong style={{ fontSize: '1.2em' }}>{party}</strong><br/><strong>Mobile:</strong> {mobile || '-'}</span>
@@ -296,7 +318,7 @@ export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId,
           <thead><tr>{['Sr.', 'Item Description', 'Qty', 'Rate', 'Tax', 'Amount'].map(title => <th key={title} className="border border-black px-1 py-0.5" style={{ backgroundColor: '#dedede', color: '#000000', fontSize: '0.8rem', fontWeight: 800 }}>{title}</th>)}</tr></thead>
           <tbody style={{ backgroundColor: '#ffffff' }}>{invoiceTotals?.lines.map((line, index) => <tr key={line.id + '-' + index}>
             <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{index + 1}</td>
-            <td className="border border-black px-1 py-0.5 break-words" style={{ backgroundColor: '#ffffff' }}>{line.description}</td>
+            <td className="border border-black px-1 py-0.5 whitespace-nowrap" style={{ backgroundColor: '#ffffff' }}>{line.description}</td>
             <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{line.quantity}</td>
             <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{asMoney(line.taxMode === 'inclusive' && line.quantity > 0 ? line.bankBaseAmount / line.quantity : line.bankUnitRate)}</td>
             <td className="border border-black px-1 py-0.5" style={{ backgroundColor: '#ffffff' }}>{line.gstRate}%</td>

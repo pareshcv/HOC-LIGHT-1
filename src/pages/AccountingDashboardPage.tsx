@@ -468,6 +468,22 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     return { response, payload };
   };
 
+  const fetchOrdersWithRetry = async (url: string): Promise<Response> => {
+    let lastError: unknown = null;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        const response = await fetch(url, { cache: 'no-store' });
+        if (response.status < 500 || attempt === 2) return response;
+        lastError = new Error(`Orders request failed (HTTP ${response.status}).`);
+      } catch (error) {
+        lastError = error;
+        if (attempt === 2) throw error;
+      }
+      await new Promise(resolve => window.setTimeout(resolve, 300 * (attempt + 1)));
+    }
+    throw lastError instanceof Error ? lastError : new Error('Orders request failed.');
+  };
+
   const loadData = async (isSilent = false) => {
     const requestSequence = ++ordersRequestSequenceRef.current;
     if (!isSilent) setLoading(true);
@@ -475,7 +491,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       // Hydrate each dashboard feed in parallel so the default view becomes useful
       // as soon as the slowest first-page request completes.
       const [ordersResult, inquiriesResult, stockJvResult, finishedStockHistoryResult, mountingResult] = await Promise.allSettled([
-        fetch(`/api/orders?window=initial&limit=50&pendingFirst=1&q=${encodeURIComponent(searchQuery.trim())}`),
+        fetchOrdersWithRetry(`/api/orders?window=initial&limit=50&pendingFirst=1&q=${encodeURIComponent(searchQuery.trim())}`),
         fetch(`/api/crm/inquiry-pis?limit=50&q=${encodeURIComponent(searchQuery.trim())}`),
         fetch(`/api/accounting/stock-jv-history?recordType=MATERIAL_ISSUE&limit=50&q=${encodeURIComponent(searchQuery.trim())}`),
         fetch(`/api/accounting/stock-jv-history?recordType=FINISHED_STOCK_CHANGE&limit=50&q=${encodeURIComponent(searchQuery.trim())}`),
@@ -723,7 +739,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     try {
       const params = new URLSearchParams({ window: 'older', limit: '50', pendingFirst: '1', q: searchQuery.trim() });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
-      const res = await fetch(`/api/orders?${params.toString()}`);
+      const res = await fetchOrdersWithRetry(`/api/orders?${params.toString()}`);
       if (!res.ok) {
         setOrdersFeedError(`Accounting orders could not be read (HTTP ${res.status}). Retry the request.`);
         return res.status >= 500 ? null : false;

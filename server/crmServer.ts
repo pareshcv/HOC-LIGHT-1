@@ -301,22 +301,24 @@ export function generateEnterpriseOrderId(db: ExtendedDatabase, now = new Date()
     db.orderCounters = {};
   }
 
-  if (typeof db.orderCounters[currentYear] !== 'number') {
-    let maxSeq = 0;
-    (db.orders || []).forEach(o => {
-      if (o.id) {
-        const match = o.id.match(/_(\d+)$/);
-        if (match) {
-          const seqNum = parseInt(match[1], 10);
-          if (!isNaN(seqNum) && seqNum > maxSeq) maxSeq = seqNum;
-        }
-      }
-    });
-    db.orderCounters[currentYear] = maxSeq;
+  // The SQL-cutover order rows are authoritative after hydration, while
+  // orderCounters may come from an older KV snapshot. Reconcile the counter
+  // against the currently loaded order IDs on every allocation so a deploy
+  // cannot reuse a suffix that already exists in SQL.
+  let maxExistingSeq = 0;
+  for (const order of db.orders || []) {
+    const match = String(order?.id || order?.masterOrderId || '').match(/_(\d+)$/);
+    if (!match) continue;
+    const value = Number(match[1]);
+    if (Number.isSafeInteger(value) && value > maxExistingSeq) maxExistingSeq = value;
   }
 
-  db.orderCounters[currentYear] += 1;
-  const seq = String(db.orderCounters[currentYear]).padStart(3, '0');
+  const storedCounter = Number(db.orderCounters[currentYear]);
+  const lastAllocatedSeq = Number.isSafeInteger(storedCounter) && storedCounter > 0 ? storedCounter : 0;
+  const nextSeq = Math.max(maxExistingSeq, lastAllocatedSeq) + 1;
+  if (!Number.isSafeInteger(nextSeq)) throw new Error('Order ID sequence is exhausted.');
+  db.orderCounters[currentYear] = nextSeq;
+  const seq = String(nextSeq).padStart(3, '0');
   return `OD${hh}${min}${dd}${mm}${yy}_${seq}`;
 }
 
@@ -868,8 +870,21 @@ function presentStaffOrder(db: any, user: any, order: any, authRole: string): an
   // Give Accounting the non-sensitive flags needed to classify queues without
   // exposing invoice values, invoice identifiers, or quoted prices.
   if (authRole === 'ACCOUNTING' && !permission) {
+    const revisions = Array.isArray(order?.piRevisions) ? order.piRevisions : [];
+    const finishedChange = order?.finishedStockChangeRequest && typeof order.finishedStockChangeRequest === 'object'
+      ? sanitizeCustomerOrderNestedFinancials(order.finishedStockChangeRequest)
+      : undefined;
     return {
       ...visible,
+      // Queue classification metadata is operational, not financial. The
+      // customer-facing sanitizer removes revision/history payloads and the
+      // finished-stock request object, so re-expose only the safe fields the
+      // Accounting queues need to render the same rows as Admin.
+      hasPiRevisions: Boolean(revisions.length),
+      piRevisionCount: Math.max(Number(order?.piRevisionCount) || 0, revisions.length),
+      piRequired: Boolean(order?.piRequired),
+      piStatus: String(order?.piStatus || ''),
+      finishedStockChangeRequest: finishedChange,
       accountingQueue: {
         billingStatus: String(order?.billingStatus || ''),
         hasInvoiceNumber: Boolean(String(order?.invoiceNumber || '').trim())
@@ -8162,10 +8177,11 @@ identifier, password } = req.body;
     const { piFileUrl, accountingMessage, changeReason, createdBy, paymentBreakdown } = req.body;
     const actor = (req as any).user || {};
     const actorRole = String(actor.role || '').toUpperCase();
+    const directGenerateRoles = ['SALES_REPRESENTATIVE', 'SALES_HEAD'];
+    const canSubmitForReview = ['ACCOUNTING', 'ADMIN', 'MAIN_ADMIN'].includes(actorRole);
     const generateHere = req.body.generateHere === true;
-    const directGenerateRoles = ['SALES_REPRESENTATIVE', 'SALES_HEAD', 'ADMIN', 'MAIN_ADMIN'];
-    if (!actorRole || (actorRole !== 'ACCOUNTING' && (!generateHere || !directGenerateRoles.includes(actorRole)))) {
-      return res.status(403).json({ error: 'Only Accounting can submit a PI for review. Generate here is available to Sales Representative, Sales Head, or Admin.' });
+    if (!actorRole || (!canSubmitForReview && !(generateHere && directGenerateRoles.includes(actorRole)))) {
+      return res.status(403).json({ error: 'Accounting or Admin can submit a PI for review. Sales Representative and Sales Head can use Generate here.' });
     }
 
     if (!piFileUrl) {

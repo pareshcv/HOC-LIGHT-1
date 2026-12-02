@@ -676,7 +676,7 @@ export const NotificationCenter: React.FC = () => {
 
   const mainNotificationContent = (
     <div className="flex h-full min-h-0 flex-col text-xs">
-      <div className="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-2 border-b border-slate-700 bg-slate-950 px-3 py-3 text-white shadow-md sm:px-4">
+      <div className="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-2 border-b border-slate-700 !bg-slate-950 px-3 py-3 !text-white shadow-md sm:px-4">
         <div>
           <h2 className="font-extrabold text-white text-sm sm:text-base">Notification Center</h2>
           <p className="text-[11px] text-slate-300">Live order & workflow updates (Asia/Kolkata)</p>
