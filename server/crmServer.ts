@@ -782,8 +782,14 @@ export function projectOrderListSummary<T>(value: T, preserveInstructionHistory 
     const normalized = key.toLowerCase();
     if (normalized === 'data_json' || normalized === 'datajson') continue;
     if (normalized === 'pirevisions' && includeLatestPiReview && Array.isArray(entry)) {
-      // Sales PI verification needs the latest submitted revision, but not the full revision chain.
-      result[key] = entry.slice(-1).map(revision => projectOrderListSummary(revision, false, false));
+      // Sales verification and Accounting billing need the latest submitted PI and latest approved PI,
+      // without returning the full revision chain in every dashboard list response.
+      const revisions = entry as any[];
+      const latest = revisions[revisions.length - 1];
+      const latestApproved = [...revisions].reverse().find(revision => revision?.verified === true && revision?.isCurrentApproved === true);
+      const relevant = [latestApproved, latest].filter((revision, index, rows) =>
+        revision && rows.findIndex(candidate => candidate?.id === revision.id) === index);
+      result[key] = relevant.map(revision => projectOrderListSummary(revision, false, false));
       continue;
     }
     if (/(?:timeline|history|auditlog|audittrail|instructionhistory|pirevisions|sourceinquiry|stagephotos|factoryphotos|photoarrays)/i.test(key) &&
@@ -7630,7 +7636,7 @@ identifier, password } = req.body;
             presentStaffOrder(db, authUser, order, authRole),
             hasOrderHistoryTimelinePermission(db, authUser) ||
               ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole),
-            ['SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'].includes(authRole)
+            ['SALES_REPRESENTATIVE', 'SALES_HEAD', 'ACCOUNTING', 'MAIN_ADMIN', 'ADMIN'].includes(authRole)
           ));
       const summaryMonth = String(req.query.month || 'ALL');
       const historyOrders = allVisibleOrders.filter((order: any) => isItemInSelectedMonth(order, summaryMonth));
