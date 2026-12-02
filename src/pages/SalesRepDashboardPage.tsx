@@ -1572,11 +1572,16 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       const data = await res.json();
       if (res.ok && data.success) {
         const paymentMessage = formatPiSplitShareMessage(data.paymentBreakdown);
-        const message = [data.piFileUrl, data.accountingMessage, paymentMessage].filter(Boolean).join('\n\n');
-        const cleanMobile = (data.customerMobile || order.customerMobile || '').replace(/[^0-9]/g, '');
-        const targetNumber = cleanMobile.startsWith('91') ? cleanMobile : `91${cleanMobile.slice(-10)}`;
-        const waUrl = `https://wa.me/${targetNumber}?text=${encodeURIComponent(message)}`;
-        void shareContent({ title: `Approved PI for order #${order.id}`, text: message });
+        const shareMessage = [data.accountingMessage, paymentMessage].filter(Boolean).join('\n\n');
+        openDocumentViewer({
+          url: data.piFileUrl,
+          title: `Approved PI for order #${order.id}`,
+          orderNumber: order.masterOrderId || order.id,
+          customerName: order.customerShopName || order.customerName,
+          customerPhone: data.customerMobile || order.customerMobile,
+          documentType: 'PI',
+          shareMessage
+        });
       } else {
         alert(data.error || 'No approved PI available to share.');
       }
