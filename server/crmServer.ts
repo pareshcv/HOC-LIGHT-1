@@ -8532,11 +8532,20 @@ identifier, password } = req.body;
     logAudit(db, order.salesRepName || 'Sales Rep', 'sales_rep', 'PI_SHARED', `Shared approved PI Revision #${order.currentApprovedPi.revisionNumber} to customer ${order.customerShopName}`, getClientIp(req));
     saveDatabase(db);
 
+    const approvedPayment = (order.currentApprovedPi as any).paymentBreakdown || {};
+    const paymentBreakdown = {
+      paymentMode: approvedPayment.paymentMode,
+      bankAmount: Number.isFinite(Number(approvedPayment.bankAmount)) ? Number(approvedPayment.bankAmount) : 0,
+      cashAmount: Number.isFinite(Number(approvedPayment.cashAmount)) ? Number(approvedPayment.cashAmount) : 0,
+      totalAmount: Number.isFinite(Number(approvedPayment.totalAmount)) ? Number(approvedPayment.totalAmount) : 0
+    };
+
     return res.json({
       success: true,
       customerMobile: order.customerMobile,
       piFileUrl: order.currentApprovedPi.piFileUrl,
-      accountingMessage: order.currentApprovedPi.accountingMessage
+      accountingMessage: order.currentApprovedPi.accountingMessage,
+      paymentBreakdown
     });
   });
 
