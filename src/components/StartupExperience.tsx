@@ -117,13 +117,20 @@ const STARTUP_MEDIA_MIME_BY_EXTENSION: Record<string, string> = {
   webp: 'image/webp',
   gif: 'image/gif',
   bmp: 'image/bmp',
-  webm: 'video/webm'
+  webm: 'video/webm',
+  avif: 'image/avif',
+  heic: 'image/heic',
+  heif: 'image/heif',
+  svg: 'image/svg+xml',
+  tif: 'image/tiff',
+  tiff: 'image/tiff'
 };
 
 function getStartupMediaMimeType(file: File): string | undefined {
   const declaredType = file.type.toLowerCase();
   if (STARTUP_MEDIA_MIME_TYPES.has(declaredType)) return declaredType;
   if (declaredType === 'image/x-ms-bmp') return 'image/bmp';
+  if (declaredType.startsWith('image/')) return declaredType;
   const extension = file.name.split('.').pop()?.toLowerCase() || '';
   return STARTUP_MEDIA_MIME_BY_EXTENSION[extension];
 }
