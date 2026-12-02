@@ -696,7 +696,11 @@ function hasOrderHistoryTimelinePermission(db: any, user: any): boolean {
 
 function hasOrderAccountingDataPermission(db: any, user: any): boolean {
   const role = String(user?.role || '').toUpperCase();
-  if (['MAIN_ADMIN', 'ADMIN'].includes(role)) return true;
+  // Accounting operators must receive the financial fields used by the PI,
+  // billing, and dispatch queues. Counts are computed from the raw orders;
+  // stripping these fields here made the list predicates return empty or mixed
+  // results while the badges still showed the correct totals.
+  if (['MAIN_ADMIN', 'ADMIN', 'ACCOUNTING'].includes(role)) return true;
   const member = resolveMemberForAuthenticatedUser(db, user);
   const rep = resolveSalesRepForAuthenticatedUser(db, user);
   if (typeof member?.canViewAccountingData === 'boolean') return member.canViewAccountingData;
