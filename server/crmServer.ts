@@ -849,7 +849,7 @@ function checkAndBumpOrderVersionRequest(req: Request, res: Response, db: any, o
   if (!result.matched) {
     const user = (req as any).user;
     const role = String(user?.role || '').toUpperCase();
-    res.status(409).json({ error: 'Order was updated by another user. Please refresh.', currentVersion: result.currentVersion, refreshPath: `/api/orders/${encodeURIComponent(String(order?.id || order?.masterOrderId || ''))}`, order: presentStaffOrder(db, user, order, role) });
+    res.status(409).json({ error: 'Order was updated by another user. Please refresh.', code: 'ORDER_VERSION_CONFLICT', currentVersion: result.currentVersion, refreshPath: `/api/orders/${encodeURIComponent(String(order?.id || order?.masterOrderId || ''))}`, order: presentStaffOrder(db, user, order, role) });
     return false;
   }
   return true;
