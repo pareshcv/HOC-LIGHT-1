@@ -8177,8 +8177,9 @@ identifier, password } = req.body;
     const { piFileUrl, accountingMessage, changeReason, createdBy, paymentBreakdown } = req.body;
     const actor = (req as any).user || {};
     const actorRole = String(actor.role || '').toUpperCase();
-    const generateHere = req.body.generateHere === true;
     const directGenerateRoles = ['SALES_REPRESENTATIVE', 'SALES_HEAD', 'ADMIN', 'MAIN_ADMIN'];
+    const generateHere = req.body.generateHere === true ||
+      (directGenerateRoles.includes(actorRole) && req.body.generateHere !== false);
     if (!actorRole || (actorRole !== 'ACCOUNTING' && (!generateHere || !directGenerateRoles.includes(actorRole)))) {
       return res.status(403).json({ error: 'Only Accounting can submit a PI for review. Generate here is available to Sales Representative, Sales Head, or Admin.' });
     }
