@@ -8898,7 +8898,7 @@ identifier, password } = req.body;
       `Factory Head ${updatedBy || 'Kishore Patel'} routed Order #${order.masterOrderId || order.id} to ${division === 'PRODUCTION_LINE' ? 'Production Line' : 'Store Keeper (SKD Line)'}. Notes: ${notes || 'Division assigned'}`,
       updatedBy || 'Factory Head',
       'FACTORY_MANAGER',
-      { division, totalQty }
+      { division, totalQty, assignedMemberId: String(assignedMember.id), assignedMemberName: String(assignedMember.name), assignedDepartment: String(assignedMember.role) }
     );
 
     logAudit(db, updatedBy || 'Factory Head', 'factory_manager', 'STAGE_UPDATE', 
