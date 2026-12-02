@@ -696,11 +696,7 @@ function hasOrderHistoryTimelinePermission(db: any, user: any): boolean {
 
 function hasOrderAccountingDataPermission(db: any, user: any): boolean {
   const role = String(user?.role || '').toUpperCase();
-  // Accounting operators must receive the financial fields used by the PI,
-  // billing, and dispatch queues. Counts are computed from the raw orders;
-  // stripping these fields here made the list predicates return empty or mixed
-  // results while the badges still showed the correct totals.
-  if (['MAIN_ADMIN', 'ADMIN', 'ACCOUNTING'].includes(role)) return true;
+  if (['MAIN_ADMIN', 'ADMIN'].includes(role)) return true;
   const member = resolveMemberForAuthenticatedUser(db, user);
   const rep = resolveSalesRepForAuthenticatedUser(db, user);
   if (typeof member?.canViewAccountingData === 'boolean') return member.canViewAccountingData;
@@ -868,7 +864,20 @@ function presentStaffOrder(db: any, user: any, order: any, authRole: string): an
         includeAccountingData: permission,
         includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
       });
-  return { ...redactOrderTimelineData(withAccounting, hasOrderHistoryTimelinePermission(db, user)), version: Number(order?.version) || 1 };
+  const visible = redactOrderTimelineData(withAccounting, hasOrderHistoryTimelinePermission(db, user));
+  // Give Accounting the non-sensitive flags needed to classify queues without
+  // exposing invoice values, invoice identifiers, or quoted prices.
+  if (authRole === 'ACCOUNTING' && !permission) {
+    return {
+      ...visible,
+      accountingQueue: {
+        billingStatus: String(order?.billingStatus || ''),
+        hasInvoiceNumber: Boolean(String(order?.invoiceNumber || '').trim())
+      },
+      version: Number(order?.version) || 1
+    };
+  }
+  return { ...visible, version: Number(order?.version) || 1 };
 }
 
 
