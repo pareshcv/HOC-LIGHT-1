@@ -288,6 +288,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     itemType?: string;
     category?: string;
     orderedQuantity: number;
+    readyStockQty?: number;
     actualIssuedQty: number;
     unit: string;
     checked: boolean;
@@ -361,6 +362,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
   // Tab 6: Stock JV History State
   const [jvHistoryList, setJvHistoryList] = useDashboardSnapshotState<StockJvRecord[]>('accounting:stock-jv-history', []);
+  const [finishedStockHistoryList, setFinishedStockHistoryList] = useDashboardSnapshotState<StockJvRecord[]>('accounting:finished-stock-jv-history', []);
   const [pcbMountingJournals, setPcbMountingJournals] = useState<any[]>([]);
   const [pcbMountingItems, setPcbMountingItems] = useState<any[]>([]);
   const [pcbMountingSmdItems, setPcbMountingSmdItems] = useState<any[]>([]);
@@ -374,13 +376,15 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [stockJvCursor, setStockJvCursor] = useState<string | null>(null);
   const [stockJvHasMore, setStockJvHasMore] = useState(false);
   const [stockJvTotal, setStockJvTotal] = useState(0);
+  const [finishedStockJvCursor, setFinishedStockJvCursor] = useState<string | null>(null);
+  const [finishedStockJvHasMore, setFinishedStockJvHasMore] = useState(false);
+  const [finishedStockJvTotal, setFinishedStockJvTotal] = useState(0);
   const [mountPcbHistoryCursor, setMountPcbHistoryCursor] = useState<string | null>(null);
   const [mountPcbHistoryHasMore, setMountPcbHistoryHasMore] = useState(false);
   const [mountPcbHistoryTotal, setMountPcbHistoryTotal] = useState(0);
   const [loadingAccountingHistory, setLoadingAccountingHistory] = useState(false);
   const [postingPcbMountingJournalId, setPostingPcbMountingJournalId] = useState('');
   const [pcbMountingJournalMessage, setPcbMountingJournalMessage] = useState('');
-  const allJvHistory = jvHistoryList;
   const [jvHistoryLoading, setJvHistoryLoading] = useState(false);
   const [jvModelFilter, setJvModelFilter] = useState('');
   const [selectedJvForVoucher, setSelectedJvForVoucher] = useState<StockJvRecord | null>(null);
@@ -419,15 +423,33 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [inspectingOrder, setInspectingOrder] = useState<OrderRecord | null>(null);
 
   const fetchAccountingOrderMutation = async (url: string, orderId: string, init: RequestInit) => {
-    let response = await fetch(url, init);
+    const order = orders.find(candidate => candidate.id === orderId || candidate.masterOrderId === orderId);
+    const makeVersionedInit = (version?: number): RequestInit => {
+      const next = { ...init, headers: { ...(init.headers as Record<string, string> || {}) } };
+      if (typeof init.body === 'string' && version) {
+        try {
+          const body = JSON.parse(init.body);
+          body.version = version;
+          next.body = JSON.stringify(body);
+        } catch { /* Leave non-JSON request bodies unchanged. */ }
+      }
+      return next;
+    };
+    let response = await fetch(url, makeVersionedInit(order?.version));
     let payload = await response.json().catch(() => ({}));
-    if (response.status === 409 && payload.error === 'ORDER_VERSION_CONFLICT') {
+    if (response.status === 409 && (payload.error === 'ORDER_VERSION_CONFLICT' || payload.code === 'ORDER_VERSION_CONFLICT' || /order version conflict|updated by another user/i.test(String(payload.error || '')))) {
       // The server rejected this write before commit. Refresh the order, then retry
       // the same accounting action once against the latest SQL-backed row.
       const latest = await fetch(`/api/orders/${encodeURIComponent(orderId)}`, { cache: 'no-store' }).catch(() => null);
-      if (latest?.ok) await latest.json().catch(() => ({}));
-      response = await fetch(url, init);
-      payload = await response.json().catch(() => ({}));
+      const refreshed = latest?.ok ? await latest.json().catch(() => ({})) : null;
+      const latestOrder = refreshed?.order || refreshed;
+      const currentVersion = Number(payload.currentVersion || latestOrder?.version);
+      if (latestOrder && Number.isInteger(currentVersion) && currentVersion > 0) {
+        setOrders(current => current.map(candidate => candidate.id === orderId || candidate.masterOrderId === orderId
+          ? { ...candidate, ...latestOrder, version: currentVersion } : candidate));
+        response = await fetch(url, makeVersionedInit(currentVersion));
+        payload = await response.json().catch(() => ({}));
+      }
     }
     return { response, payload };
   };
@@ -438,10 +460,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     try {
       // Hydrate each dashboard feed in parallel so the default view becomes useful
       // as soon as the slowest first-page request completes.
-      const [ordersResult, inquiriesResult, stockJvResult, mountingResult] = await Promise.allSettled([
+      const [ordersResult, inquiriesResult, stockJvResult, finishedStockHistoryResult, mountingResult] = await Promise.allSettled([
         fetch(`/api/orders?window=initial&limit=50&pendingFirst=1&q=${encodeURIComponent(searchQuery.trim())}`),
         fetch(`/api/crm/inquiry-pis?limit=50&q=${encodeURIComponent(searchQuery.trim())}`),
-        fetch(`/api/accounting/stock-jv-history?limit=50&q=${encodeURIComponent(searchQuery.trim())}`),
+        fetch(`/api/accounting/stock-jv-history?recordType=MATERIAL_ISSUE&limit=50&q=${encodeURIComponent(searchQuery.trim())}`),
+        fetch(`/api/accounting/stock-jv-history?recordType=FINISHED_STOCK_CHANGE&limit=50&q=${encodeURIComponent(searchQuery.trim())}`),
         fetch(`/api/accounting/mounting-pcb?limit=50&q=${encodeURIComponent(searchQuery.trim())}`)
       ]);
       if (requestSequence !== ordersRequestSequenceRef.current) return;
@@ -523,6 +546,21 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         console.warn('Stock JV history fetch warning in accounting:', stockJvResult.reason);
       }
 
+      if (finishedStockHistoryResult.status === 'fulfilled' && finishedStockHistoryResult.value.ok) {
+        try {
+          const payload = await finishedStockHistoryResult.value.json();
+          const data = Array.isArray(payload) ? payload : payload.records || [];
+          if (Array.isArray(data)) {
+            setFinishedStockHistoryList(data);
+            setFinishedStockJvCursor(payload.nextCursor || null);
+            setFinishedStockJvHasMore(Boolean(payload.hasMore));
+            setFinishedStockJvTotal(Number(payload.totalMatches ?? data.length));
+          }
+        } catch (err) { console.warn('Finished stock JV history response warning in accounting:', err); }
+      } else if (finishedStockHistoryResult.status === 'rejected') {
+        console.warn('Finished stock JV history fetch warning in accounting:', finishedStockHistoryResult.reason);
+      }
+
       if (mountingResult.status === 'fulfilled' && mountingResult.value.ok) {
         try {
           const data = await mountingResult.value.json();
@@ -572,10 +610,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     if (loadingAccountingHistory) return false;
     setLoadingAccountingHistory(true);
     try {
-      const requests: Array<{ kind: 'inquiry' | 'stock-jv' | 'pcb'; promise: Promise<Response> }> = [];
-      if (inquiryPiHasMore && inquiryPiCursor) requests.push({ kind: 'inquiry', promise: fetch(`/api/crm/inquiry-pis?limit=50&cursor=${encodeURIComponent(inquiryPiCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
-      if (stockJvHasMore && stockJvCursor) requests.push({ kind: 'stock-jv', promise: fetch(`/api/accounting/stock-jv-history?limit=50&cursor=${encodeURIComponent(stockJvCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
-      if (mountPcbHistoryHasMore && mountPcbHistoryCursor) requests.push({ kind: 'pcb', promise: fetch(`/api/accounting/mounting-pcb?limit=50&stockJournalCursor=${encodeURIComponent(mountPcbHistoryCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
+      const requests: Array<{ kind: 'inquiry' | 'stock-jv' | 'finished-stock-jv' | 'pcb'; promise: Promise<Response> }> = [];
+      if (['inquiry_pi', 'inquiry_pi_revisions'].includes(activeNavTab) && inquiryPiHasMore && inquiryPiCursor) requests.push({ kind: 'inquiry', promise: fetch(`/api/crm/inquiry-pis?limit=50&cursor=${encodeURIComponent(inquiryPiCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
+      if (activeNavTab === 'jv_history' && stockJvHasMore && stockJvCursor) requests.push({ kind: 'stock-jv', promise: fetch(`/api/accounting/stock-jv-history?recordType=MATERIAL_ISSUE&limit=50&cursor=${encodeURIComponent(stockJvCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
+      if (activeNavTab === 'finished_stock_history' && finishedStockJvHasMore && finishedStockJvCursor) requests.push({ kind: 'finished-stock-jv', promise: fetch(`/api/accounting/stock-jv-history?recordType=FINISHED_STOCK_CHANGE&limit=50&cursor=${encodeURIComponent(finishedStockJvCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
+      if (activeNavTab === 'pcb_mount_history' && mountPcbHistoryHasMore && mountPcbHistoryCursor) requests.push({ kind: 'pcb', promise: fetch(`/api/accounting/mounting-pcb?limit=50&stockJournalCursor=${encodeURIComponent(mountPcbHistoryCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
       const results = await Promise.allSettled(requests.map(request => request.promise));
       let loadedAnyPage = false;
       for (let index = 0; index < results.length; index += 1) {
@@ -598,6 +637,12 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           setStockJvCursor(payload.nextCursor || null);
           setStockJvHasMore(Boolean(payload.hasMore));
           setStockJvTotal(Number(payload.totalMatches ?? stockJvTotal));
+        } else if (kind === 'finished-stock-jv') {
+          const page = Array.isArray(payload) ? payload : payload.records || [];
+          setFinishedStockHistoryList(current => [...current, ...page.filter((row: any) => !current.some(existing => existing.id === row.id))]);
+          setFinishedStockJvCursor(payload.nextCursor || null);
+          setFinishedStockJvHasMore(Boolean(payload.hasMore));
+          setFinishedStockJvTotal(Number(payload.totalMatches ?? finishedStockJvTotal));
         } else {
           const page = payload.mountingPcbStockJournals || [];
           setPcbMountingJournals(current => [...current, ...page.filter((row: any) => !current.some(existing => existing.id === row.id))]);
@@ -641,11 +686,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     setPostingPcbMountingJournalId(String(journal.id));
     setPcbMountingJournalMessage('');
     try {
-      const { response, payload } = await fetchAccountingOrderMutation(`/api/accounting/mounting-pcb/stock-journals/${encodeURIComponent(journal.id)}/post`, String(journal.orderId || journal.masterOrderId || journal.id), {
+      const response = await fetch(`/api/accounting/mounting-pcb/stock-journals/${encodeURIComponent(journal.id)}/post`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({})
+        headers: { 'Content-Type': 'application/json' }
       });
+      const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.success) throw new Error(payload.error || 'Could not post the PCB mounting stock journal.');
       setPcbMountingJournals(current => current.map(row => row.id === journal.id ? payload.journal : row));
       setPcbMountingJournalMessage(`PCB mounting journal ${journal.sourceVoucherNo} posted to History.`);
@@ -843,9 +888,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   });
   useEnsureQueueRows({
     queueKey: `accounting:stock-history:${activeNavTab}`,
-    expectedCount: ['jv_history', 'finished_stock_history'].includes(activeNavTab) ? stockJvTotal : 0,
-    visibleCount: jvHistoryList.length,
-    hasMore: stockJvHasMore,
+    expectedCount: activeNavTab === 'jv_history' ? stockJvTotal : activeNavTab === 'finished_stock_history' ? finishedStockJvTotal : 0,
+    visibleCount: activeNavTab === 'jv_history' ? jvHistoryList.length : activeNavTab === 'finished_stock_history' ? finishedStockHistoryList.length : 0,
+    hasMore: activeNavTab === 'finished_stock_history' ? finishedStockJvHasMore : stockJvHasMore,
     loadingMore: loadingAccountingHistory,
     searchActive: Boolean(searchQuery.trim()),
     loadMore: loadNextAccountingHistoryPage
@@ -1127,9 +1172,13 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const handlePostFinishedStockChange = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedFinishedStockOrder) return;
+    const ref = finishedJvNumberInput.trim();
+    if (!ref) {
+      setFinishedJvError('Enter the mandatory Stock JV number before posting.');
+      return;
+    }
     setFinishedJvSubmitting(true); setFinishedJvError('');
     try {
-      const ref = finishedJvNumberInput.trim() || ('JV-FS-' + Date.now().toString().slice(-6));
       const { response, payload: data } = await fetchAccountingOrderMutation('/api/accounting/stock-jv/' + selectedFinishedStockOrder.id + '/finished-stock-change/post', selectedFinishedStockOrder.id, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ jvNumber: ref, updatedBy: memberUser?.name || 'Accounting Department' })
@@ -1525,8 +1574,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   { id: 'stock_jv', label: 'Material Issue JV', compactLabel: 'ISSUE', count: accountingOrderCounts.stockJvPending },
                   { id: 'finished_stock_change', label: 'Stock Change JV', compactLabel: 'STK', count: accountingOrderCounts.finishedStockChangePending },
                   { id: 'pcb_mount_pending', label: 'PCB Mount JV', compactLabel: 'PCB JV', count: pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length },
-                  { id: 'jv_history', label: 'Material Issue History', compactLabel: 'ISS H', count: allJvHistory.filter(jv => jv.recordType !== 'FINISHED_STOCK_CHANGE' && jv.recordType !== 'PCB_MOUNTING_USAGE').length },
-                  { id: 'finished_stock_history', label: 'Stock Change History', compactLabel: 'STK H', count: allJvHistory.filter(jv => jv.recordType === 'FINISHED_STOCK_CHANGE').length },
+                  { id: 'jv_history', label: 'Material Issue History', compactLabel: 'ISS H', count: stockJvTotal },
+                  { id: 'finished_stock_history', label: 'Stock Change History', compactLabel: 'STK H', count: finishedStockJvTotal },
                   { id: 'pcb_mount_history', label: 'PCB Mount History', compactLabel: 'PCB H', count: postedPcbMountCount }
                 ],
                 billing_stage: [
@@ -1704,7 +1753,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                               <ShopCardTitle
                                 shopName={order.customerShopName || order.shopName}
                                 shopLogoUrl={order.shopLogoUrl || (order as any).customerPhotoUrl}
-                                city={order.city || order.customerCity}
+                                city={order.customerCity || order.city}
                               />
                             </div>
 
@@ -1835,7 +1884,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                 #{order.masterOrderId || order.id}
                               </span>
                               <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
-                              <span className="text-[11px] text-slate-500">📍 {order.city || 'Surat'}</span>
+                              <span className="text-[11px] text-slate-500">📍 {order.customerCity || order.city || 'Surat'}</span>
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800">
                                 Issued Material to Account: {issuedQty} units
                               </span>
@@ -1892,24 +1941,12 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
                             <span className="rounded-full border border-amber-200 bg-amber-100 px-2 py-0.5 text-[10px] font-black uppercase text-amber-950">Finished Stock Change</span>
                           </div>
-                          <div className="flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-slate-900 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-slate-900">
                             <span className="font-semibold">Ready pieces requiring change: <strong className="font-mono font-black">{request.readyStockQty} pcs</strong></span>
-                            <span className="text-[11px] font-semibold text-slate-700">{request.items?.length || 0} item{request.items?.length === 1 ? '' : 's'}</span>
                           </div>
                           <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-900">
-                            <strong className="font-black text-slate-950">{resolveStockJvInstructionAuthor({ orderId: order.id, masterOrderId: order.masterOrderId || order.id, finishedStockChangeNotes: request.notes, finishedStockChangeNoteBy: request.requestedBy } as StockJvRecord, 'FINISHED_STOCK_CHANGE')} (Finish): </strong>
                             <span className="whitespace-pre-wrap break-words text-slate-800">{request.notes || 'No finish-stock change note provided.'}</span>
                           </div>
-                          {(request.items || []).length > 0 && (
-                            <div className="space-y-1">
-                              {(request.items || []).map((item, index) => (
-                                <div key={item.id || index} className="flex min-w-0 items-start justify-between gap-3 text-xs">
-                                  <span className="min-w-0 break-words text-slate-800">{item.productName} ({item.modelNumber}{item.variant ? ' • ' + item.variant : ''})</span>
-                                  <strong className="shrink-0 font-mono text-slate-950">{item.quantity} pcs</strong>
-                                </div>
-                              ))}
-                            </div>
-                          )}
                         </div>
                         <button type="button" onClick={() => { setSelectedFinishedStockOrder(order); setFinishedJvNumberInput(''); setFinishedJvError(''); }} className="inline-flex shrink-0 items-center justify-center self-end rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-amber-800 lg:self-center">
                           Verify &amp; Post Finished Stock JV
@@ -1950,6 +1987,10 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       const activeItems = (order.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
                       const rejectedItems = (order.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
                       const deliverableQty = calculateOrderDeliverableQty(order);
+                      const itemReadyStockQty = activeItems.reduce((sum, item) => sum + (Number(item.readyStockQty) || 0), 0);
+                      const readyStockDisplayQty = itemReadyStockQty || Number(order.readyStockQty) || 0;
+                      const itemProducedQty = activeItems.reduce((sum, item) => sum + (Number(item.issuedQuantity ?? item.actualIssuedQty ?? item.producedQuantity) || 0), 0);
+                      const producedDisplayQty = itemProducedQty || Number(order.producedQty ?? order.materialIssuedQty ?? order.stockJournalQuantity) || 0;
                       const approvedPayment = getApprovedPiPaymentBreakdown(order);
                       const paymentMode = String(approvedPayment?.paymentMode || '').toLowerCase();
                       const paymentLabel = paymentMode === 'split'
@@ -1965,7 +2006,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                 #{order.masterOrderId || order.id}
                               </span>
                               <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
-                              <span className="text-[11px] text-slate-500">📍 {order.city || 'Surat'}</span>
+                              <span className="text-[11px] text-slate-500">📍 {order.customerCity || order.city || 'Surat'}</span>
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-slate-950">
                                 Billing Required for Clearance
                               </span>
@@ -1983,8 +2024,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
                             <div data-theme-surface-level="3" className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200/60 font-medium">
                               <div>Source: <strong className="text-slate-900">{order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD' ? 'SKD Line (Packing)' : 'Production Line (QC)'}</strong></div>
-                              <div>Ready Stock: <strong className="text-blue-700">{order.readyStockQty || 0}</strong></div>
-                              <div>Produced: <strong className="text-purple-700">{order.producedQty || 0}</strong></div>
+                              <div>Ready Stock: <strong className="text-blue-700">{readyStockDisplayQty}</strong></div>
+                              <div>Produced: <strong className="text-purple-700">{producedDisplayQty}</strong></div>
                               <div>Deliverable: <strong className="text-amber-900 font-bold">{deliverableQty} units</strong></div>
                             </div>
                             {approvedPayment && (
@@ -2161,7 +2202,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                     #{order.masterOrderId || order.id}
                                   </span>
                                   <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
-                                  <span className="text-[11px] text-slate-500">📍 {order.city || 'Surat'}</span>
+                                  <span className="text-[11px] text-slate-500">📍 {order.customerCity || order.city || 'Surat'}</span>
                                   {isApproved ? (
                                     <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1">
                                       <CheckCircle2 className="w-3 h-3 text-emerald-600" />
@@ -2231,7 +2272,9 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   <p className="text-[11px] text-slate-500 font-medium opacity-75">
                     {activeNavTab === 'pcb_mount_history'
                       ? `${postedPcbMountCount} history entries of ${mountPcbHistoryTotal || postedPcbMountCount} total`
-                      : `${stockJvTotal || jvHistoryList.length} total entries (${jvHistoryList.length} loaded)`}
+                      : activeNavTab === 'finished_stock_history'
+                      ? `${finishedStockHistoryList.length} loaded of ${finishedStockJvTotal} total`
+                      : `${jvHistoryList.length} loaded of ${stockJvTotal} total`}
                   </p>
                 </div>
               </div>
@@ -2242,14 +2285,14 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   {pcbMountingJournals.filter(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status)).map(journal => <article id={`order-card-pcb-history-${journal.id}`} data-order-id={journal.sourceVoucherNo || journal.id} data-theme-order-card="true" key={journal.id} className="rounded-2xl border pcb-journal-theme-outline bg-white p-4 sm:p-5 space-y-2.5 accounting-card-neutral"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="font-mono text-base sm:text-lg text-slate-900">{journal.sourceVoucherNo}</strong><span className="text-xs sm:text-sm text-slate-600">{journal.partyName} · {journal.date} · {journal.status} · {journal.postedAt ? new Date(journal.postedAt).toLocaleString('en-IN') : ''}</span></div>{renderPcbMountingJournalUsage(journal)}</article>)}
                 </div>
               )}
-              {(activeNavTab === 'jv_history' ? allJvHistory.filter(jv => jv.recordType !== 'FINISHED_STOCK_CHANGE' && jv.recordType !== 'PCB_MOUNTING_USAGE') : activeNavTab === 'finished_stock_history' ? allJvHistory.filter(jv => jv.recordType === 'FINISHED_STOCK_CHANGE') : []).length === 0 && !(activeNavTab === 'pcb_mount_history' && pcbMountingJournals.some(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status))) ? (
+              {(activeNavTab === 'jv_history' ? jvHistoryList : activeNavTab === 'finished_stock_history' ? finishedStockHistoryList : []).length === 0 && !(activeNavTab === 'pcb_mount_history' && pcbMountingJournals.some(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status))) ? (
                 <div className="p-12 text-center text-slate-400 text-sm">
                   <CheckCircle2 className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                   No stock journal entries posted in ledger yet.
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {(activeNavTab === 'pcb_mount_history' ? [] : activeNavTab === 'finished_stock_history' ? allJvHistory.filter(jv => jv.recordType === 'FINISHED_STOCK_CHANGE') : allJvHistory.filter(jv => jv.recordType !== 'FINISHED_STOCK_CHANGE' && jv.recordType !== 'PCB_MOUNTING_USAGE'))
+                  {(activeNavTab === 'pcb_mount_history' ? [] : activeNavTab === 'finished_stock_history' ? finishedStockHistoryList : jvHistoryList)
                     .filter(jv => {
                       if (!matchesSearch(jv.jvNumber) && !matchesSearch(jv.masterOrderId) && !matchesSearch(jv.customerShopName)) return false;
                       return true;
@@ -2370,7 +2413,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                                     {order.customerShopName || order.customerName}
                                   </span>
                                   <span className="text-[10px] text-slate-500 block truncate">
-                                    📍 {order.city || order.customerCity || 'Surat'}
+                                    📍 {order.customerCity || order.city || 'Surat'}
                                   </span>
                                 </td>
                                 <td className="p-3 font-mono">
@@ -2480,7 +2523,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                               #{order.masterOrderId || order.id}
                             </span>
                             <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
-                            <span className="text-[11px] text-slate-500">📍 {order.city || 'Surat'}</span>
+                            <span className="text-[11px] text-slate-500">📍 {order.customerCity || order.city || 'Surat'}</span>
                             {order.invoiceNumber ? (
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
                                 Invoice #{order.invoiceNumber} (₹{order.invoiceAmount?.toLocaleString('en-IN')})
@@ -2866,7 +2909,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                         Order #{selectedOrderForBilling.masterOrderId || selectedOrderForBilling.id}
                       </button>
                       <span className="text-[11px] font-mono truncate">
-                        {selectedOrderForBilling.customerShopName || selectedOrderForBilling.customerName} ({selectedOrderForBilling.city || 'Surat'})
+                        {selectedOrderForBilling.customerShopName || selectedOrderForBilling.customerName} ({selectedOrderForBilling.customerCity || selectedOrderForBilling.city || 'Surat'})
                       </span>
                     </div>
                   </div>
@@ -3223,7 +3266,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 <div className="space-y-0.5">
                   <div className="font-bold text-cyan-950 flex items-center gap-1.5">
                     <span>Customer:</span>
-                    <span className="font-normal text-slate-800">{selectedOrderForJvPosting.customerShopName || selectedOrderForJvPosting.customerName} ({selectedOrderForJvPosting.city || 'Surat'})</span>
+                    <span className="font-normal text-slate-800">{selectedOrderForJvPosting.customerShopName || selectedOrderForJvPosting.customerName} ({selectedOrderForJvPosting.customerCity || selectedOrderForJvPosting.city || 'Surat'})</span>
                   </div>
                   <div className="text-slate-600">
                     Store Keeper: <strong className="text-cyan-900">{getRecordedStorekeeperName(selectedOrderForJvPosting as any)}</strong> • Status: <strong className="text-cyan-900">{selectedOrderForJvPosting.materialStatus || 'FULL_ISSUED'}</strong>
@@ -3280,7 +3323,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
 
                 <OrderItemMatrixTable
                   
-                  items={jvVerifiedItems.map(item => ({ ...(item.rawItem || item), isRejected: item.isRejected }))}
+                  items={jvVerifiedItems.map(item => ({ ...(item.rawItem || item), readyStockQty: item.readyStockQty, isRejected: item.isRejected }))}
                   factoryDivision={selectedOrderForJvPosting.factoryDivision}
                   showQuotedPrice showTitleHeader={false}
                   selection={{ checked: jvVerifiedItems.map(item => item.checked), onToggle: handleToggleJvItem, onToggleAll: handleToggleAllJvItems }}
@@ -3289,6 +3332,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                     return calculateItemQuantities({
                       ...item.rawItem,
                       quantity: item.orderedQuantity,
+                      readyStockQty: item.readyStockQty,
                       issuedQuantity: item.actualIssuedQty,
                       isRejected: item.isRejected
                     }, selectedOrderForJvPosting.orderSource === 'DIRECT_SKD' || selectedOrderForJvPosting.factoryDivision === 'RAW_MATERIAL' || selectedOrderForJvPosting.orderType === 'SKD');
@@ -4052,8 +4096,20 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
               </button>
             </div>
             <div className="space-y-3 p-4 overflow-y-auto">
-              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><strong className="inline text-xs uppercase">{resolveStockJvInstructionAuthor({ orderId: selectedFinishedStockOrder.id, masterOrderId: selectedFinishedStockOrder.masterOrderId || selectedFinishedStockOrder.id, finishedStockChangeNotes: selectedFinishedStockOrder.finishedStockChangeRequest?.notes, finishedStockChangeNoteBy: selectedFinishedStockOrder.finishedStockChangeRequest?.requestedBy } as StockJvRecord, 'FINISHED_STOCK_CHANGE')} (Finish): </strong><span className="whitespace-pre-wrap break-words">{selectedFinishedStockOrder.finishedStockChangeRequest?.notes}</span></div>
-              <label className="block text-xs font-bold text-slate-700">JV Number (optional)<input value={finishedJvNumberInput} onChange={event => setFinishedJvNumberInput(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 font-mono" placeholder="Auto-generate if blank" /></label>
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><strong className="mb-1 block text-[10px] uppercase tracking-wide">Instruction</strong><span className="whitespace-pre-wrap break-words">{selectedFinishedStockOrder.finishedStockChangeRequest?.notes}</span></div>
+              <div className="space-y-1.5">
+                <h4 className="text-xs font-black uppercase tracking-wide text-slate-800">Order Item Matrix</h4>
+                <OrderItemMatrixTable
+                  items={((selectedFinishedStockOrder.items?.length ? selectedFinishedStockOrder.items : selectedFinishedStockOrder.finishedStockChangeRequest?.items) || []).map((item: any) => {
+                    const requestItem = (selectedFinishedStockOrder.finishedStockChangeRequest?.items || []).find((entry: any) => String(entry.id || '') === String(item.id || '') || String(entry.modelNumber || '').toUpperCase() === String(item.modelNumber || '').toUpperCase());
+                    return { ...item, readyStockQty: item.readyStockQty ?? requestItem?.quantity ?? 0 };
+                  })}
+                  factoryDivision={selectedFinishedStockOrder.factoryDivision}
+                  showTitleHeader={false}
+                  highlightReadyStock
+                />
+              </div>
+              <label className="block text-xs font-bold text-slate-700">JV Number *<input required value={finishedJvNumberInput} onChange={event => setFinishedJvNumberInput(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 font-mono" placeholder="Enter stock JV voucher number" /></label>
               {finishedJvError && <p role="alert" className="rounded-xl bg-rose-50 p-2 text-xs font-bold text-rose-700">{finishedJvError}</p>}
               <div className="flex justify-end gap-2"><button type="button" onClick={() => setSelectedFinishedStockOrder(null)} className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold cursor-pointer">Cancel</button><button type="submit" disabled={finishedJvSubmitting} className="rounded-xl bg-amber-800 px-4 py-2 text-xs font-bold text-white disabled:opacity-50 cursor-pointer">{finishedJvSubmitting ? 'Posting…' : 'Verify & Post JV'}</button></div>
             </div>
@@ -4128,7 +4184,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
         </div>
       )}
       {['order_pi', 'pi_revisions', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'stock_jv', 'finished_stock_change'].includes(activeNavTab) && <InlineLoadMoreButton hasMore={hasOlderOrders} loading={loadingOlderOrders} onClick={() => { void loadOlderOrders(); }} label="Load more orders" loadingLabel="Loading orders…" />}
-      {['inquiry_pi', 'inquiry_pi_revisions', 'jv_history', 'finished_stock_history', 'pcb_mount_history'].includes(activeNavTab) && <InlineLoadMoreButton hasMore={inquiryPiHasMore || stockJvHasMore || mountPcbHistoryHasMore} loading={loadingAccountingHistory} onClick={() => { void loadNextAccountingHistoryPage(); }} label="Load next 50 history records" loadingLabel="Loading history…" />}
+      {['inquiry_pi', 'inquiry_pi_revisions', 'jv_history', 'finished_stock_history', 'pcb_mount_history'].includes(activeNavTab) && <InlineLoadMoreButton hasMore={activeNavTab === 'inquiry_pi' || activeNavTab === 'inquiry_pi_revisions' ? inquiryPiHasMore : activeNavTab === 'finished_stock_history' ? finishedStockJvHasMore : activeNavTab === 'pcb_mount_history' ? mountPcbHistoryHasMore : stockJvHasMore} loading={loadingAccountingHistory} onClick={() => { void loadNextAccountingHistoryPage(); }} label="Load next 50 history records" loadingLabel="Loading history…" />}
     </OperationalDashboardLayout>
   );
 };
