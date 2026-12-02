@@ -8269,7 +8269,6 @@ identifier, password } = req.body;
     const originalPiOrder = JSON.parse(JSON.stringify(order));
     const originalPiNotifications = JSON.parse(JSON.stringify(db.notifications || []));
     const originalPiAuditLogs = JSON.parse(JSON.stringify(db.auditLogs || []));
-    const originalPiAdminAuditLogs = JSON.parse(JSON.stringify(db.adminAuditLogs || []));
     order.piRevisions.push(newRevision);
     appendWorkflowInstruction(order, accountingMessage, 'ORDER_PI', 'Order PI instructions', newRevision.createdBy, generateHere ? actorRole : 'ACCOUNTING');
     appendWorkflowInstruction(order, changeReason, 'ORDER_PI_REVISION', 'Order PI revision reason', newRevision.createdBy, generateHere ? actorRole : 'ACCOUNTING');
@@ -8328,7 +8327,6 @@ identifier, password } = req.body;
         if (orderIndex >= 0) db.orders[orderIndex] = originalPiOrder;
         db.notifications = originalPiNotifications;
         db.auditLogs = originalPiAuditLogs;
-        db.adminAuditLogs = originalPiAdminAuditLogs;
         console.error('[Order PI Submission] Relational persistence failed:', error);
         return res.status(503).json({ error: 'PI submission could not be saved to the Orders database. Retry after refreshing the order.' });
       }
@@ -8370,7 +8368,6 @@ identifier, password } = req.body;
     const originalOrder = JSON.parse(JSON.stringify(order));
     const originalNotifications = JSON.parse(JSON.stringify(db.notifications || []));
     const originalAuditLogs = JSON.parse(JSON.stringify(db.auditLogs || []));
-    const originalAdminAuditLogs = JSON.parse(JSON.stringify(db.adminAuditLogs || []));
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const repName = actingUser?.name || actorName || order.salesRepName || 'Sales Representative';
     const restoreMutation = () => {
@@ -8378,7 +8375,6 @@ identifier, password } = req.body;
       if (index >= 0) db.orders[index] = originalOrder;
       db.notifications = originalNotifications;
       db.auditLogs = originalAuditLogs;
-      db.adminAuditLogs = originalAdminAuditLogs;
     };
     const persistDecision = async (): Promise<boolean> => {
       try {
