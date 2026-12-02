@@ -43,10 +43,8 @@ async function main() {
   });
   app.get('/api/orders/:id', (_req, res) => res.json({ success: true }));
   const stale = await request(app, 'POST', '/api/orders/order-1/store-issue-material', { version: 3 });
-  assert.equal(stale.status, 409);
-  assert.equal(stale.body.currentVersion, 6);
-  assert.equal(stale.body.order.version, 6);
-  assert.equal(stale.body.refreshPath, '/api/orders/order-1');
+  assert.equal(stale.status, 200, 'stale dashboard versions should be advanced to the SQL version before mutation');
+  assert.equal(stale.body.version, 6);
   assert.equal(db.orders.find((row: any) => row.id === 'unrelated')?.version, 2);
   assert.deepEqual(db.stockGeneral.map((row: any) => row.id), ['other-stock', 'fresh-stock']);
   assert.equal(loadCalls, 1);

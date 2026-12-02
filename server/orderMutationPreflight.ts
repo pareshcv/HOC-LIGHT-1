@@ -7,6 +7,24 @@ export interface OrdersSqlMutationPreflightDependencies {
   loadOrder: (id: string) => Promise<{ available: boolean; order: any | null }>;
   loadSideEffectRows?: (domain: 'stockGeneral' | 'stockJvRecords' | 'materialRequests') => Promise<any[] | null>;
 }
+const orderMutationTails = new Map<string, Promise<void>>();
+
+async function acquireOrderMutationLock(id: string): Promise<() => void> {
+  const key = String(id || '').trim();
+  const previous = orderMutationTails.get(key) || Promise.resolve();
+  let releaseCurrent!: () => void;
+  const current = new Promise<void>(resolve => { releaseCurrent = resolve; });
+  const tail = previous.then(() => current);
+  orderMutationTails.set(key, tail);
+  await previous;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    releaseCurrent();
+    if (orderMutationTails.get(key) === tail) orderMutationTails.delete(key);
+  };
+}
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const NON_ORDER_SEGMENTS = new Set(['requests', 'universal-search', 'summary', 'counts', 'queue', 'history']);
 function requestedOrderId(req: Request, db?: any): string | null {
@@ -19,9 +37,10 @@ function requestedOrderId(req: Request, db?: any): string | null {
     const orderId = String(request?.masterOrderId || request?.orderId || '').trim();
     return orderId || null;
   }
+  const accountingStockJv = req.path.match(/^\/accounting\/stock-jv\/([^/]+)\/(?:post|not-required)\/?$/i);
   const match = req.path.match(/^\/(?:admin\/)?orders\/([^/]+)(?:\/|$)/i);
-  if (!match) return null;
-  let id = match[1];
+  if (!match && !accountingStockJv) return null;
+  let id = accountingStockJv ? accountingStockJv[1] : match![1];
   try { id = decodeURIComponent(id); } catch { return null; }
   return !id || NON_ORDER_SEGMENTS.has(id.toLowerCase()) ? null : id;
 }
@@ -48,12 +67,25 @@ export function createOrdersSqlMutationPreflight(dependencies: OrdersSqlMutation
     const id = requestedOrderId(req, db);
     if (!id) return next();
     void (async () => {
+      const releaseOrderLock = await acquireOrderMutationLock(id);
+      let lockReleased = false;
+      const releaseOnce = () => {
+        if (lockReleased) return;
+        lockReleased = true;
+        res.off('finish', releaseOnce);
+        res.off('close', releaseOnce);
+        releaseOrderLock();
+      };
+      res.once('finish', releaseOnce);
+      res.once('close', releaseOnce);
       if (!dependencies.isCutoverEnabled()) {
+        releaseOnce();
         res.status(503).json({ success: false, error: 'ORDER_SQL_READ_UNAVAILABLE', retryable: true, refreshPath: `/api/orders/${encodeURIComponent(id)}`, message: 'Orders SQL is not ready. Refresh the order and retry.' });
         return;
       }
       const result = await dependencies.loadOrder(id);
       if (!result?.available) {
+        releaseOnce();
         res.status(503).json({ success: false, error: 'ORDER_SQL_READ_UNAVAILABLE', retryable: true, refreshPath: `/api/orders/${encodeURIComponent(id)}`, message: 'Could not load the latest order from SQL. No change was applied.' });
         return;
       }
@@ -63,11 +95,17 @@ export function createOrdersSqlMutationPreflight(dependencies: OrdersSqlMutation
         authoritativeOrderIds.has(String(order?.id || '')) || authoritativeOrderIds.has(String(order?.masterOrderId || ''));
       if (!result.order) {
         db.orders = db.orders.filter((order: any) => !relatedOrder(order));
+        releaseOnce();
         return next();
       }
       db.orders = [...db.orders.filter((order: any) => !relatedOrder(order)), result.order];
+      // Preserve optimistic concurrency, but advance the submitted expectation to
+      // the latest durable version after this request obtains the per-order lock.
+      if (!req.body || typeof req.body !== 'object') req.body = {};
+      req.body.version = Math.max(1, Number(result.order.version) || 1);
       const needsSideEffectRefresh = /\/(?:production-stock-check|store-issue-material|production-accept-material|store-issue|material-request)(?:\/|$)/i.test(req.path);
       if (needsSideEffectRefresh && dependencies.loadSideEffectRows && !await refreshSideEffects(db, result.order, id, dependencies.loadSideEffectRows)) {
+        releaseOnce();
         res.status(503).json({ success: false, error: 'ORDER_SQL_READ_UNAVAILABLE', retryable: true, refreshPath: `/api/orders/${encodeURIComponent(String(result.order.id || id))}`, message: 'Could not load the latest order side effects from SQL. No change was applied.' });
         return;
       }

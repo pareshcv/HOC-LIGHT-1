@@ -10228,7 +10228,21 @@ identifier, password } = req.body;
 
     const posted = (db.stockJvRecords || []).find((r: any) => (r.orderId === order.id || r.masterOrderId === (order.masterOrderId || order.id)) && r.recordType !== 'FINISHED_STOCK_CHANGE' && r.postedBy !== 'Store Keeper Pending');
     const isStockJournalRevision = Boolean((order as any).stockJournalReviewRequired);
-    if ((posted || order.stockJournalStatus === 'POSTED') && !isStockJournalRevision) return res.status(409).json({ error: 'Stock JV is already posted. Historical ledger rows are retained.' });
+    if ((posted || String(order.stockJournalStatus || '').toUpperCase() === 'POSTED') && !isStockJournalRevision) {
+      // A completed ledger entry is authoritative. Repair a stale order status
+      // so this order leaves the pending queue, and make retries idempotent.
+      if (String(order.stockJournalStatus || '').toUpperCase() !== 'POSTED') {
+        if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+        order.stockJournalStatus = 'POSTED';
+        if (posted?.jvNumber) order.lastJvNumber = String(posted.jvNumber);
+      }
+      return res.json({
+        success: true,
+        alreadyPosted: true,
+        order,
+        message: 'Stock Journal was already posted. Historical ledger rows are retained.'
+      });
+    }
 
     const jvRef = jvNumber || `JV-${Date.now().toString().slice(-6)}`;
     const now = new Date();

@@ -461,7 +461,10 @@ export const developmentTests = [
       assert.equal(jvEvent.actorDepartment, 'Accounting'); assert.equal(jvEvent.actorId, 'dev-accounting');
 
       const savedJv = JSON.stringify(db.stockJvRecords[0]);
-      assert.equal((await request('accounting', '/accounting/stock-jv/dev-order-a/post', 'POST', { jvNumber: 'JV-OTHER' })).status, 409); assert.equal(JSON.stringify(db.stockJvRecords[0]), savedJv);
+      const duplicateJv = await request('accounting', '/accounting/stock-jv/dev-order-a/post', 'POST', { jvNumber: 'JV-OTHER' });
+      assert.equal(duplicateJv.status, 200);
+      assert.equal((await duplicateJv.json()).alreadyPosted, true);
+      assert.equal(JSON.stringify(db.stockJvRecords[0]), savedJv);
       assert.equal((await request('a', '/orders/dev-order-a/pi', 'POST', { piFileUrl: '/draft.pdf', linePrices: [] })).status, 403);
       assert.equal((await request('accounting', '/orders/dev-order-a/pi', 'POST', { piFileUrl: '/draft.pdf', linePrices: [{ itemId: 'unknown', quantity: 2, unitPrice: 90 }] })).status, 400);
       assert.equal((await request('accounting', '/orders/dev-order-a/pi', 'POST', { piFileUrl: '/draft.pdf', linePrices: [{ itemId: 'dev-item', quantity: 2, unitPrice: -1 }] })).status, 400);
