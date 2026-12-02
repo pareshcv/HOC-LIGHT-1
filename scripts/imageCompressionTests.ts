@@ -92,10 +92,24 @@ try {
   assert.equal(smallerStagePhoto.mimeType, 'image/jpeg', 'stage-photo output uses JPEG for consistent photo sharing');
 
   byteFactor = 0.15;
+  const firstPhotoFallback = await compressImageForUpload(imageFile('large-parcel.jpg', 4000, 3000), { preset: 'photo-3:4' });
+  assert.equal(firstPhotoFallback.width, 1536, 'oversized stage photos fall back to a 20% smaller width');
+  assert.equal(firstPhotoFallback.height, 2048, 'first fallback preserves the 3:4 ratio');
+  assert.equal(firstPhotoFallback.width / firstPhotoFallback.height, 3 / 4, 'first fallback does not change the photo ratio');
+  assert(firstPhotoFallback.sizeBytes <= 409600, 'first fallback stays below the upload cap');
+
+  byteFactor = 0.25;
+  const secondPhotoFallback = await compressImageForUpload(imageFile('large-parcel.jpg', 4000, 3000), { preset: 'photo-3:4' });
+  assert.equal(secondPhotoFallback.width, 1440, 'very large stage photos fall back to a 25% smaller width');
+  assert.equal(secondPhotoFallback.height, 1920, 'second fallback preserves the 3:4 ratio');
+  assert.equal(secondPhotoFallback.width / secondPhotoFallback.height, 3 / 4, 'second fallback does not change the photo ratio');
+  assert(secondPhotoFallback.sizeBytes <= 409600, 'second fallback stays below the upload cap');
+
+  byteFactor = 1;
   await assert.rejects(
-    () => compressImageForUpload(imageFile('large-parcel.jpg', 4000, 3000), { preset: 'photo-3:4' }),
-    /1920 × 2560 photo within the 400 KB upload limit/,
-    'stage photos must fail clearly instead of silently violating the server dimensions'
+    () => compressImageForUpload(imageFile('uncompressible-parcel.jpg', 4000, 3000), { preset: 'photo-3:4' }),
+    /1440 × 1920/,
+    'irreducibly large photos still fail clearly after both ratio-preserving fallbacks'
   );
 
   byteFactor = 0.08;
