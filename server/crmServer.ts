@@ -10807,6 +10807,10 @@ identifier, password } = req.body;
       pagination[cursorKey.replace(/Cursor$/, '')] = { totalMatches: sorted.length, hasMore: offset + records.length < sorted.length, nextCursor: offset + records.length < sorted.length ? String(offset + records.length) : null };
       return records;
     };
+    const mountingPcbStockJournalRows = ((db as any).mountingPcbStockJournals || []) as any[];
+    const mountingPcbHistoryTotal = mountingPcbStockJournalRows.filter((row: any) =>
+      ['POSTED', 'REVERSED', 'CANCELLED'].includes(String(row.status || '').toUpperCase())
+    ).length;
     const transactionPredicate = (row: any) => {
       const date = String(req.query.date || '');
       const partyId = String(req.query.partyId || '');
@@ -10831,7 +10835,8 @@ identifier, password } = req.body;
       transactions: pageCollection((db as any).mountingPcbJobWorkTransactions || [], 'transactionCursor', transactionPredicate),
       mountingPcbPayables: canViewPaymentTracking ? pageCollection((db as any).mountingPcbPayables || [], 'payableCursor') : [],
       mountingPcbPayments: canViewPaymentTracking ? pageCollection((db as any).mountingPcbPayments || [], 'paymentCursor') : [],
-      mountingPcbStockJournals: pageCollection((db as any).mountingPcbStockJournals || [], 'stockJournalCursor'),
+      mountingPcbStockJournals: pageCollection(mountingPcbStockJournalRows, 'stockJournalCursor'),
+      mountingPcbStockJournalHistoryTotal: mountingPcbHistoryTotal,
       returnSubmissions: pageCollection((db as any).mountingPcbReturnSubmissions || [], 'returnSubmissionCursor'),
       pendingReturnSubmissionCount,
       mountingPcbSummary: { bareBalances: summaryBareBalances, smdBalances: summarySmdBalances, automaticUsage: summaryAutomaticUsage, totalPendingJobWorkAmount, cancelledVoucherCredit },
