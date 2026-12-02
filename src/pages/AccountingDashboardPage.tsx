@@ -1131,12 +1131,15 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       if (!res.ok || !data.success) {
         setJvErrorMessage(data.error || 'Failed to post stock JV.');
       } else {
-        setJvSuccessMessage(`Stock Journal JV #${jvRef} posted! Order verified and moved to Stock Journal History.`);
-        // Optimistically update orders list so it immediately leaves pending and shows posted
-        setOrders(prev => prev.map(o => o.id === selectedOrderForJvPosting.id ? { 
-          ...o, 
-          stockJournalStatus: 'POSTED', 
-          lastJvNumber: jvRef 
+        const savedJvRef = String(data.order?.lastJvNumber || jvRef);
+        setJvSuccessMessage(data.alreadyPosted
+          ? `Stock Journal JV #${savedJvRef} was already posted. The order has been moved to Stock Journal History.`
+          : `Stock Journal JV #${savedJvRef} posted! Order verified and moved to Stock Journal History.`);
+        // Reflect the durable SQL state immediately so the order leaves pending.
+        setOrders(prev => prev.map(o => o.id === selectedOrderForJvPosting.id ? {
+          ...o,
+          stockJournalStatus: 'POSTED',
+          lastJvNumber: savedJvRef
         } : o));
 
         setTimeout(() => {
