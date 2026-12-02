@@ -870,8 +870,21 @@ function presentStaffOrder(db: any, user: any, order: any, authRole: string): an
   // Give Accounting the non-sensitive flags needed to classify queues without
   // exposing invoice values, invoice identifiers, or quoted prices.
   if (authRole === 'ACCOUNTING' && !permission) {
+    const revisions = Array.isArray(order?.piRevisions) ? order.piRevisions : [];
+    const finishedChange = order?.finishedStockChangeRequest && typeof order.finishedStockChangeRequest === 'object'
+      ? sanitizeCustomerOrderNestedFinancials(order.finishedStockChangeRequest)
+      : undefined;
     return {
       ...visible,
+      // Queue classification metadata is operational, not financial. The
+      // customer-facing sanitizer removes revision/history payloads and the
+      // finished-stock request object, so re-expose only the safe fields the
+      // Accounting queues need to render the same rows as Admin.
+      hasPiRevisions: Boolean(revisions.length),
+      piRevisionCount: Math.max(Number(order?.piRevisionCount) || 0, revisions.length),
+      piRequired: Boolean(order?.piRequired),
+      piStatus: String(order?.piStatus || ''),
+      finishedStockChangeRequest: finishedChange,
       accountingQueue: {
         billingStatus: String(order?.billingStatus || ''),
         hasInvoiceNumber: Boolean(String(order?.invoiceNumber || '').trim())
