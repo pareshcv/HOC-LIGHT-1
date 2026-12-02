@@ -402,7 +402,24 @@ export async function testMySQLConnection(customConfig?: Partial<PersistentMySQL
   }
 }
 
-export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
+let mysqlPoolInitialization: Promise<mysql.Pool | null> | null = null;
+
+export function initMySQLPool(force = false): Promise<mysql.Pool | null> {
+  if (pool) {
+    if ((pool as any)._closed) pool = null;
+    else return Promise.resolve(pool);
+  }
+  if (mysqlPoolInitialization) return mysqlPoolInitialization;
+  const attempt = createMySQLPool(force);
+  let trackedAttempt: Promise<mysql.Pool | null>;
+  trackedAttempt = attempt.finally(() => {
+    if (mysqlPoolInitialization === trackedAttempt) mysqlPoolInitialization = null;
+  });
+  mysqlPoolInitialization = trackedAttempt;
+  return trackedAttempt;
+}
+
+async function createMySQLPool(force = false): Promise<mysql.Pool | null> {
   if (pool) {
     if ((pool as any)._closed) {
       pool = null;
@@ -423,10 +440,11 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
   }
 
   const targetHost = String(config.host).trim();
+  let tempPool: mysql.Pool | null = null;
   {
 
     try {
-      const tempPool = mysql.createPool({
+      tempPool = mysql.createPool({
         host: targetHost,
         user: config.user,
         password: config.password,
@@ -936,6 +954,9 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
       lastAccessDeniedIp = null;
       return pool;
     } catch (error: any) {
+      if (tempPool) {
+        try { await tempPool.end(); } catch {}
+      }
       const code = error?.code || '';
       const msg = error?.message || String(error);
       lastErrorMsg = msg;
@@ -2927,9 +2948,11 @@ async function persistDeletionTombstones(
   entityType: 'customer' | 'member' | 'sales_rep' | 'order',
   existingIds: ReadonlySet<string>
 ): Promise<void> {
-  const cleanIds = Array.from(new Set(Array.from(ids, id => String(id || '').trim()).filter(Boolean)));
-  for (let offset = 0; offset < cleanIds.length; offset += TOMBSTONE_BATCH_SIZE) {
-    const batch = cleanIds.slice(offset, offset + TOMBSTONE_BATCH_SIZE);
+  // SQL tombstones are durable. Only newly observed IDs need stale-row cleanup.
+  const newIds = Array.from(ids).map(id => String(id || '').trim()).filter(Boolean)
+    .filter((id, index, all) => all.indexOf(id) === index && !existingIds.has(id));
+  for (let offset = 0; offset < newIds.length; offset += TOMBSTONE_BATCH_SIZE) {
+    const batch = newIds.slice(offset, offset + TOMBSTONE_BATCH_SIZE);
     if (entityType === 'customer') {
       await currentPool.execute(
         `DELETE FROM customers WHERE id IN (${batch.map(() => '?').join(', ')})`,
@@ -2956,10 +2979,8 @@ async function persistDeletionTombstones(
       );
     }
 
-    const newIds = batch.filter(id => !existingIds.has(id));
-    if (!newIds.length) continue;
-    const values = newIds.map(() => '(?, ?)').join(', ');
-    const parameters = newIds.flatMap(id => [id, entityType]);
+    const values = batch.map(() => '(?, ?)').join(', ');
+    const parameters = batch.flatMap(id => [id, entityType]);
     await currentPool.execute(
       `INSERT INTO deleted_records (id, entity_type) VALUES ${values}
        ON DUPLICATE KEY UPDATE entity_type = VALUES(entity_type), deleted_at = CURRENT_TIMESTAMP`,
