@@ -10292,6 +10292,8 @@ identifier, password } = req.body;
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { jvNumber, updatedBy } = req.body || {};
+    const cleanJvNumber = String(jvNumber || '').trim();
+    if (!cleanJvNumber) return res.status(400).json({ error: 'Stock JV number is required before posting.' });
     const orderResult = await loadOrderForWorkflowMutation(db, id, true);
     if (orderResult.unavailable) return res.status(503).json({ error: 'Order SQL read failed; refusing to mutate a stale snapshot order.' });
     const order = orderResult.order;
@@ -10314,7 +10316,10 @@ identifier, password } = req.body;
 
     const now = new Date();
     const { dateStr, timeStr } = getIndianDateTime(now);
-    const jvRef = String(jvNumber || '').trim() || `JV-FS-${Date.now().toString().slice(-6)}`;
+    if ((db.stockJvRecords || []).some((record: any) => String(record.jvNumber || '').trim().toUpperCase() === cleanJvNumber.toUpperCase())) {
+      return res.status(409).json({ error: 'This Stock JV number is already in use.' });
+    }
+    const jvRef = cleanJvNumber;
     const jvRecord: StockJvRecord = {
       recordType: 'FINISHED_STOCK_CHANGE', id: `jv-finish-${Date.now()}`, jvNumber: jvRef,
       orderId: order.id, masterOrderId: order.masterOrderId || order.id,
@@ -11777,8 +11782,14 @@ identifier, password } = req.body;
     }
     // Only return posted records (ignore any store keeper pending drafts).
     const validRecords = stockJvRecords.filter((r: any) => r.postedBy !== 'Store Keeper Pending' && !r.orderRevisionReviewRequired && !['REVERSAL_PENDING', 'REVERSED', 'CANCELLED'].includes(String(r.status || '').toUpperCase()));
+    const recordType = String(req.query.recordType || '').trim().toUpperCase();
+    const typedRecords = recordType === 'MATERIAL_ISSUE'
+      ? validRecords.filter((record: any) => !['FINISHED_STOCK_CHANGE', 'PCB_MOUNTING_USAGE'].includes(String(record.recordType || '').toUpperCase()))
+      : recordType === 'FINISHED_STOCK_CHANGE'
+        ? validRecords.filter((record: any) => String(record.recordType || '').toUpperCase() === 'FINISHED_STOCK_CHANGE')
+        : validRecords;
     const query = String(req.query.q || '').trim().toLowerCase();
-    const filtered = query ? validRecords.filter((record: any) => [record.orderId, record.masterOrderId, record.productName, record.itemName, record.model, record.createdBy, record.postedBy, record.notes].some(value => String(value || '').toLowerCase().includes(query))) : validRecords;
+    const filtered = query ? typedRecords.filter((record: any) => [record.orderId, record.masterOrderId, record.productName, record.itemName, record.model, record.createdBy, record.postedBy, record.notes].some(value => String(value || '').toLowerCase().includes(query))) : typedRecords;
     if (!req.query.limit) return res.json(filtered);
     const limit = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
     const offset = Math.max(0, Number(req.query.cursor) || 0);
