@@ -7469,7 +7469,7 @@ identifier, password } = req.body;
       for (const order of allVisibleOrders as any[]) {
         const cancelled = isOrderCancelled(order);
         const status = String(order?.orderStatus || order?.status || '').toLowerCase();
-        const completed = cancelled || order.factoryStage === 'completed' || status === 'completed';
+        const completed = cancelled || normalizeOrderStage(order.factoryStage) === 'completed' || status === 'completed';
         const rejected = status === 'rejected' || order.rejectionStatus === 'APPROVED' ||
           (Array.isArray(order.items) && order.items.length > 0 && order.items.every((item: any) => item.isRejected || item.status === 'rejected' || item.rejected));
         const terminal = completed || rejected || status === 'cancelled';

@@ -67,6 +67,7 @@ import { PrintOrderSelectorModal } from '../components/dashboard/PrintOrderSelec
 import { ThermalPrintModal } from '../components/dashboard/ThermalPrintModal';
 import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
 import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
+import { isFactoryCompletedQueueOrder, isFactoryNewQueueOrder, isFactoryRunningQueueOrder } from '../utils/orderQueuePredicates';
 
 export interface FactoryManagerDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -449,9 +450,9 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     orderSortOption
   );
 
-  // Core Rule: Orders without factoryDivision or in new_order are "New Orders"
-  const newOrders = allOrdersForQueues.filter(o => 
-    !isOrderCancelled(o) && (!o.factoryDivision || o.factoryStage === 'new_order')
+  // Keep list membership aligned with the server's dashboardStageCounts predicates.
+  const newOrders = allOrdersForQueues.filter(o =>
+    !isOrderCancelled(o) && isFactoryNewQueueOrder(o)
   );
 
   const productionLineOrders = allOrdersForQueues.filter(o => 
@@ -462,17 +463,13 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     !isOrderCancelled(o) && (o.factoryDivision === 'RAW_MATERIAL' || o.orderSource === 'DIRECT_SKD')
   );
 
-  const completedOrders = allOrdersForQueues.filter(o => 
-    isOrderCancelled(o) || o.orderStatus === 'completed' || o.factoryStage === 'completed'
+  const completedOrders = allOrdersForQueues.filter(o =>
+    isOrderCancelled(o) || isFactoryCompletedQueueOrder(o)
   );
 
-  // Running Orders: Active orders that are allocated to a floor line and not completed/cancelled
-  const runningOrders = allOrdersForQueues.filter(o => 
-    Boolean(o.factoryDivision) &&
-    !isOrderCancelled(o) &&
-    o.factoryStage !== 'completed' &&
-    o.orderStatus !== 'completed' &&
-    o.orderStatus !== 'cancelled'
+  // Running orders use the same division fallbacks and normalized stage/status fields as the server.
+  const runningOrders = allOrdersForQueues.filter(o =>
+    !isOrderCancelled(o) && isFactoryRunningQueueOrder(o)
   );
 
   // Production Line Stages (all at the end)
