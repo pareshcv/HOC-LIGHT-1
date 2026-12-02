@@ -152,10 +152,8 @@ function canvasToBlob(canvas: HTMLCanvasElement, mimeType: string, quality: numb
 }
 
 async function encodeAtQuality(canvas: HTMLCanvasElement, quality: number): Promise<{ blob: Blob; mimeType: string }> {
-  const webp = await canvasToBlob(canvas, 'image/webp', quality);
-  if (webp.type.toLowerCase() === 'image/webp') return { blob: webp, mimeType: 'image/webp' };
   const jpeg = await canvasToBlob(canvas, 'image/jpeg', quality);
-  if (jpeg.type.toLowerCase() !== 'image/jpeg') throw new Error('This browser cannot export WebP or JPEG photos.');
+  if (jpeg.type.toLowerCase() !== 'image/jpeg') throw new Error('This browser cannot export JPEG photos.');
   return { blob: jpeg, mimeType: 'image/jpeg' };
 }
 
@@ -230,13 +228,13 @@ export async function compressImageForUpload(
 
   const crop = getSourceRect(sourceWidth, sourceHeight, preset);
   const initial = getInitialDimensions(sourceWidth, sourceHeight, crop, options);
-  const isAlreadyWithinBounds = preset === 'photo-3:4'
-    ? !isCanvasSource(input) &&
-      ['image/jpeg', 'image/webp'].includes(input.type.toLowerCase()) &&
-      sourceWidth === PHOTO_WIDTH && sourceHeight === PHOTO_HEIGHT
-    : Math.max(sourceWidth, sourceHeight) <= (options.maxDimension ?? DOCUMENT_MAX_DIMENSION) &&
-      (!options.maxWidth || sourceWidth <= options.maxWidth) &&
-      (!options.maxHeight || sourceHeight <= options.maxHeight);
+  const isAlreadyWithinBounds = !isCanvasSource(input) &&
+    input.type.toLowerCase() === 'image/jpeg' &&
+    (preset === 'photo-3:4'
+      ? sourceWidth === PHOTO_WIDTH && sourceHeight === PHOTO_HEIGHT
+      : Math.max(sourceWidth, sourceHeight) <= (options.maxDimension ?? DOCUMENT_MAX_DIMENSION) &&
+        (!options.maxWidth || sourceWidth <= options.maxWidth) &&
+        (!options.maxHeight || sourceHeight <= options.maxHeight));
   if (!isCanvasSource(input) && isAlreadyWithinBounds && input.size <= maxBytes) {
     const dataUrl = await readBlobAsDataUrl(input);
     const file = outputFile(input, input, input.type);
@@ -245,7 +243,17 @@ export async function compressImageForUpload(
 
   let width = initial.width;
   let height = initial.height;
-  for (let attempt = 0; attempt < 64; attempt++) {
+  const photoFallbackDimensions = [
+    { width: PHOTO_WIDTH, height: PHOTO_HEIGHT },
+    { width: Math.round(PHOTO_WIDTH * 0.8), height: Math.round(PHOTO_HEIGHT * 0.8) },
+    { width: Math.round(PHOTO_WIDTH * 0.75), height: Math.round(PHOTO_HEIGHT * 0.75) }
+  ];
+  const maxAttempts = preset === 'photo-3:4' ? photoFallbackDimensions.length : 64;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    if (preset === 'photo-3:4') {
+      width = photoFallbackDimensions[attempt].width;
+      height = photoFallbackDimensions[attempt].height;
+    }
     const canvas = renderDownscaled(source, crop, width, height);
     options.onProgress?.('Optimizing photo...');
     const encoded = await findCappedEncoding(canvas, maxBytes, targetMinBytes, maxQuality, minQuality);
@@ -262,12 +270,14 @@ export async function compressImageForUpload(
         compressed: true
       };
     }
-    if (preset === 'photo-3:4') {
-      throw new Error('Could not prepare a 1920 × 2560 photo within the 400 KB upload limit. Choose another photo or try again.');
+    if (preset !== 'photo-3:4') {
+      if (width <= 1 && height <= 1) break;
+      width = Math.max(1, Math.floor(width * 0.9));
+      height = Math.max(1, Math.floor(height * 0.9));
     }
-    if (width <= 1 && height <= 1) break;
-    width = Math.max(1, Math.floor(width * 0.9));
-    height = Math.max(1, Math.floor(height * 0.9));
+  }
+  if (preset === 'photo-3:4') {
+    throw new Error('Could not prepare the photo within the 400 KB upload limit, even after reducing the 3:4 resolution to 1440 × 1920. Choose another photo or try again.');
   }
   throw new Error('Could not prepare an image within the 400 KB upload limit.');
 }
