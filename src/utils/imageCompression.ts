@@ -243,17 +243,8 @@ export async function compressImageForUpload(
 
   let width = initial.width;
   let height = initial.height;
-  const photoFallbackDimensions = [
-    { width: PHOTO_WIDTH, height: PHOTO_HEIGHT },
-    { width: Math.round(PHOTO_WIDTH * 0.8), height: Math.round(PHOTO_HEIGHT * 0.8) },
-    { width: Math.round(PHOTO_WIDTH * 0.75), height: Math.round(PHOTO_HEIGHT * 0.75) }
-  ];
-  const maxAttempts = preset === 'photo-3:4' ? photoFallbackDimensions.length : 64;
+  const maxAttempts = preset === 'photo-3:4' ? 1 : 64;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    if (preset === 'photo-3:4') {
-      width = photoFallbackDimensions[attempt].width;
-      height = photoFallbackDimensions[attempt].height;
-    }
     const canvas = renderDownscaled(source, crop, width, height);
     options.onProgress?.('Optimizing photo...');
     const encoded = await findCappedEncoding(canvas, maxBytes, targetMinBytes, maxQuality, minQuality);
@@ -277,7 +268,7 @@ export async function compressImageForUpload(
     }
   }
   if (preset === 'photo-3:4') {
-    throw new Error('Could not prepare the photo within the 400 KB upload limit, even after reducing the 3:4 resolution to 1440 × 1920. Choose another photo or try again.');
+    throw new Error('Could not prepare the photo within the 400 KB upload limit, at the required 1920 × 2560 resolution. Choose another photo or try again.');
   }
   throw new Error('Could not prepare an image within the 400 KB upload limit.');
 }
