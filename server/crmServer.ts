@@ -8522,11 +8522,13 @@ identifier, password } = req.body;
   });
 
   // Approved PI WhatsApp Share Payload (Strictly Approved File + Exact Accounting Message)
-  router.get('/orders/:id/pi/share-data', (req: Request, res: Response) => {
+  router.get('/orders/:id/pi/share-data', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
 
-    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    const loaded = await loadOrderForWorkflowMutation(db, id);
+    if (loaded.unavailable) return res.status(503).json({ error: 'ORDER_SQL_READ_UNAVAILABLE' });
+    const order = loaded.order;
     if (!order) {
       return res.status(404).json({ error: 'Master Order not found.' });
     }
