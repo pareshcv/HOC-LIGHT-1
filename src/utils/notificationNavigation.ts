@@ -283,6 +283,9 @@ export function useNotificationCategoryRead(role: string, category: Notification
       return;
     }
     initialDeepLinkHandled.current = true;
+    // These navigation categories have no bulk mark-read behavior on the server.
+    if (['finished_stock_jv', 'pcb_mount_jv', 'billing_history', 'dispatch_billed', 'other'].includes(category)) return;
+
     const tokenKeys = upperRole === 'CUSTOMER'
       ? 'hoc_customer_token'
       : upperRole.startsWith('SALES_REP') || upperRole === 'SALES_HEAD'
