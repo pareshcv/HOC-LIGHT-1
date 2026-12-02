@@ -8311,6 +8311,19 @@ identifier, password } = req.body;
       { revisionNumber: newRevision.revisionNumber, piFileUrl }
     );
     logAudit(db, newRevision.createdBy, generateHere ? actorRole.toLowerCase() : 'accounting', generateHere ? 'PI_GENERATED_AND_APPROVED' : 'PI_CREATED', `Created PI Revision #${newRevision.revisionNumber} for Order #${order.id}`, getClientIp(req));
+    if (isOrdersSqlCutoverRequested()) {
+      try {
+        if (!isOrdersSqlCutoverEnabled()) throw new Error('Orders SQL cutover is not ready.');
+        const orderIds = new Set<string>([String(order.id)]);
+        await withCrmTransaction(async connection => {
+          await persistOrdersWithinTransaction(db, connection, orderIds);
+        });
+        markRelationalSnapshotCommitted(db, orderIds);
+      } catch (error) {
+        console.error('[Order PI Submission] Relational persistence failed:', error);
+        return res.status(503).json({ error: 'PI submission could not be saved to the Orders database. Retry after refreshing the order.' });
+      }
+    }
     saveDatabase(db);
 
     return res.json({
