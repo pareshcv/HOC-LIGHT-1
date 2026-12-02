@@ -28,8 +28,10 @@ type Props = {
 };
 
 const asMoney = (n: number) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const isRejectedPiItem = (item: any) => Boolean(item?.isRejected || item?.status === 'rejected' || item?.rejected);
+
 const initialLines = (items: any[]): PiLineInput[] => items
-  .filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected)
+  .filter(i => !isRejectedPiItem(i))
   .map((item, index) => ({
     id: String(item.id || index),
     description: String(item.productName || item.modelNumber || item.description || item.itemName || 'Item'),
@@ -39,12 +41,43 @@ const initialLines = (items: any[]): PiLineInput[] => items
     taxMode: item.taxMode === 'inclusive' ? 'inclusive' : 'exclusive',
   }));
 
+const initialPiLines = (items: any[], snapshot?: Record<string, any> | null): PiLineInput[] => {
+  if (!Array.isArray(snapshot?.lines)) return initialLines(items);
+
+  const rejected = items.filter(isRejectedPiItem);
+  const rejectedIds = new Set(rejected.flatMap((item: any) => item?.id ? [String(item.id)] : []));
+  const rejectedSignatures = new Map<string, number>();
+  for (const item of rejected) {
+    const description = String(item.productName || item.modelNumber || item.description || item.itemName || '').trim().toLowerCase();
+    const quantity = Number(item.quantity) || 0;
+    const unitRate = Number(item.quotedPrice ?? item.rate ?? item.unitRate ?? item.price ?? 0) || 0;
+    const signature = `${description}|${quantity}|${unitRate}`;
+    rejectedSignatures.set(signature, (rejectedSignatures.get(signature) || 0) + 1);
+  }
+
+  return (snapshot.lines as PiLineInput[]).filter(line => {
+    const lineId = String(line?.id ?? '');
+    const description = String(line?.description || '').trim().toLowerCase();
+    const signature = `${description}|${Number(line?.quantity) || 0}|${Number(line?.unitRate) || 0}`;
+    const remainingMatches = rejectedSignatures.get(signature) || 0;
+    if (rejectedIds.has(lineId)) {
+      if (remainingMatches > 0) rejectedSignatures.set(signature, remainingMatches - 1);
+      return false;
+    }
+    if (remainingMatches > 0) {
+      rejectedSignatures.set(signature, remainingMatches - 1);
+      return false;
+    }
+    return true;
+  });
+};
+
 const GUJARAT_CITY_NAMES = ['Ahmedabad','Surat','Vadodara','Baroda','Rajkot','Bhavnagar','Jamnagar','Junagadh','Gandhinagar','Anand','Bharuch','Navsari','Valsad','Morbi','Mehsana','Surendranagar','Porbandar','Amreli','Nadiad','Vapi','Dahod','Godhra','Palanpur','Veraval','Gondal','Botad','Patan','Bardoli','Jetpur'];
 const isGujaratParty = (state: string, city: string) =>
   /\bgujarat\b/i.test(state) || GUJARAT_CITY_NAMES.some(name => new RegExp(`\\b${name}\\b`, 'i').test(city));
 
 export const InternalProformaInvoiceGenerator: React.FC<Props> = ({ referenceId, party, mobile, customerState = '', customerCity = '', items, initialSnapshot, onGenerated }) => {
-  const [lines, setLines] = useState<PiLineInput[]>(() => Array.isArray(initialSnapshot?.lines) ? initialSnapshot.lines as PiLineInput[] : initialLines(items));
+  const [lines, setLines] = useState<PiLineInput[]>(() => initialPiLines(items, initialSnapshot));
   const [paymentMode, setPaymentMode] = useState<PiPaymentMode>(() => initialSnapshot?.paymentMode || 'bank');
   const [forceGenerate, setForceGenerate] = useState(() => initialSnapshot?.forceGenerate === true || Number(initialSnapshot?.forceGenerate) === 1);
   const [needTaxChange, setNeedTaxChange] = useState(() => initialSnapshot?.needTaxChange === true);

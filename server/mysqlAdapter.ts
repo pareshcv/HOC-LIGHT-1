@@ -2658,7 +2658,7 @@ export async function loadOrdersFromRelational(): Promise<any[] | null> {
 }
 
 /** Read sales-owned orders by indexed rep, customer, and normalized mobile keys. */
-export type OrderSideEffectCollection = 'stockGeneral' | 'stockJvRecords';
+export type OrderSideEffectCollection = 'stockGeneral' | 'stockJvRecords' | 'materialRequests';
 
 export async function loadOrderByIdFromRelational(id: string): Promise<{ order: any | null; available: boolean }> {
   if (!isOrdersSqlCutoverEnabled()) return { order: null, available: false };
@@ -2698,7 +2698,8 @@ export async function loadOrderSideEffectRecordsFromMySQL(
   if (!isOrdersSqlCutoverEnabled()) return null;
   const tables: Record<OrderSideEffectCollection, string> = {
     stockGeneral: 'stock_general',
-    stockJvRecords: 'stock_jv_records'
+    stockJvRecords: 'stock_jv_records',
+    materialRequests: 'material_requests'
   };
   const currentPool = await initMySQLPool();
   if (!currentPool) return null;
