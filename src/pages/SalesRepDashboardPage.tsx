@@ -433,6 +433,13 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [inquiries, setInquiries] = useDashboardSnapshotState<EnquiryRecord[]>('sales-dashboard:inquiries', []);
   const inquiryItemDraftsRef = useRef(new Map<string, any[]>());
   const inquiryItemWriteQueuesRef = useRef(new Map<string, Promise<void>>());
+  useEffect(() => {
+    for (const enquiry of inquiries) {
+      const id = String(enquiry.id);
+      if (inquiryItemWriteQueuesRef.current.has(id)) continue;
+      inquiryItemDraftsRef.current.set(id, Array.isArray(enquiry.inquiryItems) ? enquiry.inquiryItems : []);
+    }
+  }, [inquiries]);
   const [inquiryStageCounts, setInquiryStageCounts] = useState<Record<string, number>>({});
   const [allTimeInquiryStageCounts, setAllTimeInquiryStageCounts] = useState<Record<string, number>>({});
   const [monthlyOrderSummaries, setMonthlyOrderSummaries] = useState<Array<{ month: string; count: number; billedAmount: number; completedCount: number }>>([]);
