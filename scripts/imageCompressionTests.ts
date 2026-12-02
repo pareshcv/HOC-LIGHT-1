@@ -12,7 +12,7 @@ class MockCanvas {
   getContext() {
     return { imageSmoothingEnabled: false, imageSmoothingQuality: 'low', drawImage() {} };
   }
-  toBlob(callback: (blob: Blob) => void, mimeType = 'image/webp', quality = 0.86) {
+  toBlob(callback: (blob: Blob) => void, mimeType = 'image/jpeg', quality = 0.86) {
     const bytes = Math.max(64, Math.ceil(this.width * this.height * quality * byteFactor));
     callback(new Blob([new Uint8Array(bytes)], { type: mimeType }));
   }
@@ -89,7 +89,7 @@ try {
   const smallerStagePhoto = await compressImageForUpload(imageFile('small-stage.jpg', 1440, 1920, 10 * 1024), { preset: 'photo-3:4' });
   assert.equal(smallerStagePhoto.width, 1920, 'stage-photo preset upscales smaller 3:4 files to the required width');
   assert.equal(smallerStagePhoto.height, 2560, 'stage-photo preset upscales smaller 3:4 files to the required height');
-  assert.equal(smallerStagePhoto.mimeType, 'image/webp', 'stage-photo output uses a server-supported format');
+  assert.equal(smallerStagePhoto.mimeType, 'image/jpeg', 'stage-photo output uses JPEG for consistent photo sharing');
 
   byteFactor = 0.15;
   await assert.rejects(
@@ -107,7 +107,7 @@ try {
   const oversizedDataUrl = 'data:image/jpeg;base64,' + Buffer.alloc(450 * 1024, 17).toString('base64');
   const normalizedDataUrl = await compressImageDataUrlForUpload(oversizedDataUrl, { preset: 'document', maxDimension: 2560 });
   assert(normalizedDataUrl.sizeBytes <= 409600, 'base64 image uploads use the shared hard cap');
-  assert.equal(normalizedDataUrl.mimeType, 'image/webp', 'large image data URLs are normalized to the negotiated output format');
+  assert.equal(normalizedDataUrl.mimeType, 'image/jpeg', 'large image data URLs are normalized to JPEG');
 
   const pdf = new File([new Uint8Array([37, 80, 68, 70])], 'invoice.pdf', { type: 'application/pdf' });
   const untouchedPdf = await compressImageForUpload(pdf, { preset: 'document' });
