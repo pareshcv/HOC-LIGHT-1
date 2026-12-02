@@ -441,6 +441,7 @@ async function createMySQLPool(force = false): Promise<mysql.Pool | null> {
 
   const targetHost = String(config.host).trim();
   let tempPool: mysql.Pool | null = null;
+  let initializationConnection: any = null;
   {
 
     try {
@@ -459,7 +460,8 @@ async function createMySQLPool(force = false): Promise<mysql.Pool | null> {
       });
 
       // Verify connection and setup comprehensive MySQL schema
-      const connection = await tempPool.getConnection();
+      initializationConnection = await tempPool.getConnection();
+      const connection = initializationConnection;
       console.log(`[Hostinger MySQL] Successfully connected to Hostinger MySQL Database "${config.database}" at ${targetHost}:${config.port}`);
       lastFailedAttempt = 0;
       
@@ -949,11 +951,16 @@ async function createMySQLPool(force = false): Promise<mysql.Pool | null> {
     }
     
       connection.release();
+      initializationConnection = null;
       pool = tempPool;
       lastErrorMsg = null;
       lastAccessDeniedIp = null;
       return pool;
     } catch (error: any) {
+      if (initializationConnection) {
+        try { initializationConnection.release(); } catch {}
+        initializationConnection = null;
+      }
       if (tempPool) {
         try { await tempPool.end(); } catch {}
       }
