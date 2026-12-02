@@ -815,7 +815,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
   const handleToggleItemReject = async (inq: EnquiryRecord, idx: number, currentItems: any[]) => {
     const enquiryId = String(inq.id);
-    const items = inquiryItemDraftsRef.current.get(enquiryId) || currentItems;
+    const latestItems = inquiryItemDraftsRef.current.get(enquiryId);
+    const items = latestItems?.length ? latestItems : currentItems;
     const currentItem = items[idx];
     if (!currentItem) return;
 
