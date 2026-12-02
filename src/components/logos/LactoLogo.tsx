@@ -6,6 +6,7 @@ interface LactoLogoProps {
 }
 
 export const LactoLogo: React.FC<LactoLogoProps> = ({ className = 'h-12 w-auto', showSubtitle = true }) => {
+  const idPrefix = React.useId().replace(/:/g, '');
   return (
     <svg
       viewBox={showSubtitle ? "0 0 540 280" : "22 45 486 170"}
@@ -17,49 +18,49 @@ export const LactoLogo: React.FC<LactoLogoProps> = ({ className = 'h-12 w-auto',
     >
       <defs>
         {/* L Gradient */}
-        <linearGradient id="lacto_l_grad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <linearGradient id={`${idPrefix}-lacto_l_grad`} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#42BDCF" />
           <stop offset="50%" stopColor="#138872" />
           <stop offset="100%" stopColor="#116E5E" />
         </linearGradient>
 
         {/* A Gradient */}
-        <linearGradient id="lacto_a_grad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <linearGradient id={`${idPrefix}-lacto_a_grad`} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#A3E8ED" />
           <stop offset="60%" stopColor="#20A890" />
           <stop offset="100%" stopColor="#116E5E" />
         </linearGradient>
 
         {/* C Gradient (Orange to Magenta) */}
-        <linearGradient id="lacto_c_grad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <linearGradient id={`${idPrefix}-lacto_c_grad`} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#FB7897" />
           <stop offset="50%" stopColor="#FDA4B9" />
           <stop offset="100%" stopColor="#B82952" />
         </linearGradient>
 
         {/* T Gradient (Cyan tube with yellow core) */}
-        <linearGradient id="lacto_t_grad" x1="0%" y1="0%" x2="100%" y2="0%">
+        <linearGradient id={`${idPrefix}-lacto_t_grad`} x1="0%" y1="0%" x2="100%" y2="0%">
           <stop offset="0%" stopColor="#176D81" />
           <stop offset="50%" stopColor="#42BDCF" />
           <stop offset="100%" stopColor="#195667" />
         </linearGradient>
 
         {/* O Ring Gradient */}
-        <linearGradient id="lacto_o_grad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <linearGradient id={`${idPrefix}-lacto_o_grad`} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#164E63" />
           <stop offset="60%" stopColor="#0B303C" />
           <stop offset="100%" stopColor="#082D29" />
         </linearGradient>
 
         {/* Bulb Golden Gradient */}
-        <linearGradient id="lacto_bulb_grad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <linearGradient id={`${idPrefix}-lacto_bulb_grad`} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#FECDD8" />
           <stop offset="50%" stopColor="#42BDCF" />
           <stop offset="100%" stopColor="#138872" />
         </linearGradient>
 
         {/* Bulb Base Screw Gradient */}
-        <linearGradient id="lacto_base_grad" x1="0%" y1="0%" x2="0%" y2="100%">
+        <linearGradient id={`${idPrefix}-lacto_base_grad`} x1="0%" y1="0%" x2="0%" y2="100%">
           <stop offset="0%" stopColor="#42BDCF" />
           <stop offset="100%" stopColor="#116E5E" />
         </linearGradient>
@@ -69,7 +70,7 @@ export const LactoLogo: React.FC<LactoLogoProps> = ({ className = 'h-12 w-auto',
       <g>
         <path
           d="M 28 85 C 28 80 32 76 38 76 L 54 76 C 60 76 64 80 64 85 L 64 165 L 86 165 C 92 165 96 169 96 175 L 96 189 C 96 195 92 199 86 199 L 38 199 C 32 199 28 195 28 189 Z"
-          fill="url(#lacto_l_grad)"
+          fill="url(#${idPrefix}-lacto_l_grad)"
           stroke="#116E5E"
           strokeWidth="2.5"
         />
@@ -85,7 +86,7 @@ export const LactoLogo: React.FC<LactoLogoProps> = ({ className = 'h-12 w-auto',
       <g>
         <path
           d="M 126 76 C 134 76 141 81 144 89 L 176 186 C 178 192 174 199 166 199 L 152 199 C 147 199 142 195 140 190 L 133 167 L 110 167 L 103 190 C 101 195 96 199 91 199 L 77 199 C 69 199 65 192 68 186 L 100 89 C 103 81 110 76 118 76 Z M 121 116 L 114 144 L 129 144 Z"
-          fill="url(#lacto_a_grad)"
+          fill="url(#${idPrefix}-lacto_a_grad)"
           stroke="#116E5E"
           strokeWidth="2.5"
         />
@@ -95,7 +96,7 @@ export const LactoLogo: React.FC<LactoLogoProps> = ({ className = 'h-12 w-auto',
       <g>
         <path
           d="M 242 108 C 238 98 228 85 210 85 C 185 85 166 106 166 137 C 166 168 185 190 210 190 C 230 190 240 176 244 166 C 246 160 252 157 258 159 L 268 162 C 274 164 277 171 274 177 C 266 195 244 213 210 213 C 168 213 138 180 138 137 C 138 94 168 62 210 62 C 242 62 265 78 273 98 C 276 104 273 111 266 113 L 255 116 C 250 117 244 114 242 108 Z"
-          fill="url(#lacto_c_grad)"
+          fill="url(#${idPrefix}-lacto_c_grad)"
           stroke="#990033"
           strokeWidth="2.5"
         />
@@ -110,7 +111,7 @@ export const LactoLogo: React.FC<LactoLogoProps> = ({ className = 'h-12 w-auto',
           width="78"
           height="24"
           rx="12"
-          fill="url(#lacto_t_grad)"
+          fill="url(#${idPrefix}-lacto_t_grad)"
           stroke="#176D81"
           strokeWidth="2.5"
         />
@@ -121,7 +122,7 @@ export const LactoLogo: React.FC<LactoLogoProps> = ({ className = 'h-12 w-auto',
           width="22"
           height="106"
           rx="10"
-          fill="url(#lacto_t_grad)"
+          fill="url(#${idPrefix}-lacto_t_grad)"
           stroke="#176D81"
           strokeWidth="2.5"
         />
@@ -133,7 +134,7 @@ export const LactoLogo: React.FC<LactoLogoProps> = ({ className = 'h-12 w-auto',
       {/* ================= LETTER O & WRAPPING BULB ================= */}
       <g>
         {/* Base Navy O Ring */}
-        <circle cx="380" cy="138" r="48" fill="url(#lacto_o_grad)" stroke="#001144" strokeWidth="3" />
+        <circle cx="380" cy="138" r="48" fill="url(#${idPrefix}-lacto_o_grad)" stroke="#001144" strokeWidth="3" />
         <circle cx="380" cy="138" r="32" fill="#FFFFFF" />
 
         {/* Concentric Yellow/Cyan Glowing Core */}
@@ -143,12 +144,12 @@ export const LactoLogo: React.FC<LactoLogoProps> = ({ className = 'h-12 w-auto',
         {/* Right Crescent Arc of Glowing Bulb */}
         <path
           d="M 370 70 C 420 70 460 100 460 142 C 460 162 448 180 435 195 L 420 185 C 430 172 440 158 440 142 C 440 112 408 88 370 88 Z"
-          fill="url(#lacto_bulb_grad)"
+          fill="url(#${idPrefix}-lacto_bulb_grad)"
         />
 
         {/* Screw Base of the Bulb */}
-        <path d="M 358 200 Q 395 208 430 196 L 428 206 Q 395 218 360 208 Z" fill="url(#lacto_base_grad)" />
-        <path d="M 364 212 Q 395 224 424 212 L 420 222 Q 395 232 368 220 Z" fill="url(#lacto_base_grad)" />
+        <path d="M 358 200 Q 395 208 430 196 L 428 206 Q 395 218 360 208 Z" fill="url(#${idPrefix}-lacto_base_grad)" />
+        <path d="M 364 212 Q 395 224 424 212 L 420 222 Q 395 232 368 220 Z" fill="url(#${idPrefix}-lacto_base_grad)" />
         <path d="M 372 226 Q 395 236 416 226 L 410 236 Q 395 244 378 234 Z" fill="#116E5E" />
 
         {/* Glowing Rays / Sparks */}

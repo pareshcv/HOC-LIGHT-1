@@ -98,6 +98,27 @@ process.on('unhandledRejection', (reason) => {
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 const app = express();
+app.use((req: Request, res: Response, next: NextFunction) => {
+  const requestId = crypto.randomUUID();
+  const startedAt = performance.now();
+  (req as any).hocRequestId = requestId;
+  res.setHeader('X-Request-ID', requestId);
+  res.once('finish', () => {
+    const durationMs = Math.round(performance.now() - startedAt);
+    if (req.path.startsWith('/api/') && (durationMs >= 1000 || res.statusCode >= 500)) {
+      console.info('[HTTP API Perf]', JSON.stringify({
+        requestId,
+        method: req.method,
+        path: req.path,
+        status: res.statusCode,
+        durationMs,
+        responseBytes: Number(res.getHeader('Content-Length')) || undefined,
+        startupWaitMs: Number(res.getHeader('X-HOC-Startup-Wait-Ms')) || undefined
+      }));
+    }
+  });
+  next();
+});
 // Parse JSON/form request bodies before registering API routes. Simulator APIs
 // and other JSON endpoints read req.body, so placing these parsers after the
 // routes makes valid POST/PUT payloads look empty to those handlers.
@@ -112,6 +133,7 @@ interface PersistenceRequestContext {
   orderIds?: string[];
   rollbackSnapshot?: Record<string, unknown>;
   databaseRef?: Record<string, any>;
+  requestId?: string;
 }
 const ORDERS_SQL_OVERLAY_KEYS = [
   'orders', 'auditLogs', 'deletedOrderIds', 'notifications',
@@ -286,7 +308,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
       const durationMs = Date.now() - confirmationStartedAt;
       if (durationMs >= 1000) {
         console.warn(
-          `[Database API] Persistence confirmation ${outcome} for ${req.method} ${req.path} took ${durationMs}ms`
+          `[Database API] Persistence confirmation ${outcome} requestId=${context.requestId || 'unknown'} ${req.method} ${req.path} took ${durationMs}ms`
         );
       }
     };
@@ -340,6 +362,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   const context: PersistenceRequestContext = {
     writePromises: [],
     domains,
+    requestId: (req as any).hocRequestId,
     ...(requestedOrderId ? { orderIds: [requestedOrderId] } : {})
   };
   if (isOrdersSqlCutoverEnabled() && domains.includes('orders')) {
@@ -375,7 +398,9 @@ app.use('/api', async (req: Request, res: Response, next: NextFunction) => {
     // snapshot and session tables hydrate. This avoids transient empty dashboards
     // and lets the HTTP service serve the app shell during a cold start.
     if (persistenceStartup) {
+      const startupWaitStartedAt = performance.now();
       try { await persistenceStartup; } catch {}
+      res.setHeader('X-HOC-Startup-Wait-Ms', String(Math.round(performance.now() - startupWaitStartedAt)));
     }
     if (!mysqlStartupReady) {
       res.setHeader('X-Session-Store-Unavailable', '1');
@@ -1266,6 +1291,7 @@ async function saveBase64Image(dataUrl: string, prefix = 'upload'): Promise<stri
     let ext = 'jpg';
     let mimeType = 'image/jpeg';
     if (metaPart.includes('image/png')) { ext = 'png'; mimeType = 'image/png'; }
+    else if (metaPart.includes('image/avif')) { ext = 'avif'; mimeType = 'image/avif'; }
     else if (metaPart.includes('image/webp')) { ext = 'webp'; mimeType = 'image/webp'; }
     else if (metaPart.includes('image/gif')) { ext = 'gif'; mimeType = 'image/gif'; }
     else if (metaPart.includes('image/bmp') || metaPart.includes('image/x-ms-bmp')) { ext = 'bmp'; mimeType = 'image/bmp'; }
@@ -1273,6 +1299,15 @@ async function saveBase64Image(dataUrl: string, prefix = 'upload'): Promise<stri
     else if (metaPart.includes('image/svg')) { ext = 'svg'; mimeType = 'image/svg+xml'; }
     else if (metaPart.includes('image/jpeg') || metaPart.includes('image/jpg')) { ext = 'jpg'; mimeType = 'image/jpeg'; }
     else if (metaPart.includes('application/pdf')) { ext = 'pdf'; mimeType = 'application/pdf'; }
+    else {
+      const declaredMimeType = /^data:([^;,]+)/i.exec(metaPart)?.[1]?.toLowerCase() || '';
+      if (declaredMimeType.startsWith('image/')) {
+        mimeType = declaredMimeType;
+        const subtype = declaredMimeType.split('/')[1] || 'bin';
+        ext = (subtype.split('+')[0] || 'img').replace(/[^a-z0-9]/g, '').slice(0, 10) || 'img';
+        if (ext === 'jpeg') ext = 'jpg';
+      }
+    }
 
     const buffer = Buffer.from(base64Data, 'base64');
 
@@ -1564,7 +1599,7 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
     if (ordersCutoverEnabled && isOrderMutationRequest && requestContext?.orderIds?.length) {
       // Only requests classified as order mutations enter the narrow relational
       // transaction. Other domains continue through their legacy persistence path.
-      pendingWrite = saveToMySQL('hoc_app_db', db, undefined, (db as any).orders, true, requestContext.orderIds);
+      pendingWrite = saveToMySQL('hoc_app_db', db, undefined, (db as any).orders, true, requestContext.orderIds, requestContext.requestId);
       if (requestContext) {
         requestContext.databaseRef = db as any;
         requestContext.writePromises.push(pendingWrite);
@@ -1604,7 +1639,7 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
 
     // Save instantly to Hostinger MySQL Database if configured
     if (isMySQLConfigured()) {
-      pendingWrite = saveToMySQL('hoc_app_db', snapshotForPersistence, serializedSnapshot, ordersSnapshot);
+      pendingWrite = saveToMySQL('hoc_app_db', snapshotForPersistence, serializedSnapshot, ordersSnapshot, false, undefined, persistenceRequestContext.getStore()?.requestId);
       const context = persistenceRequestContext.getStore();
       if (context) context.writePromises.push(pendingWrite);
       pendingWrite.then(success => {
@@ -1624,6 +1659,7 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
         snapshotBytes: Buffer.byteLength(serializedSnapshot),
         serializeMs: Math.round(serializedAt - startedAt),
         localAndQueueCaptureMs: Math.round(saveElapsedMs),
+        requestId: persistenceRequestContext.getStore()?.requestId
       }));
     }
 
@@ -2763,8 +2799,16 @@ function buildPwaManifest(db: DatabaseSchema) {
   const maskableIconUrl = db.settings?.pwaAppMaskableIconUrl || '/icons/icon-maskable.png';
   const iconMimeType = (url: string) => {
     const pathname = url.toLowerCase().split('?')[0].split('#')[0];
-    return pathname.endsWith('.webp') ? 'image/webp' : pathname.endsWith('.jpg') || pathname.endsWith('.jpeg') ? 'image/jpeg' : 'image/png';
+    if (pathname.endsWith('.webp')) return 'image/webp';
+    if (pathname.endsWith('.jpg') || pathname.endsWith('.jpeg')) return 'image/jpeg';
+    if (pathname.endsWith('.gif')) return 'image/gif';
+    if (pathname.endsWith('.bmp')) return 'image/bmp';
+    if (pathname.endsWith('.svg')) return 'image/svg+xml';
+    if (pathname.endsWith('.avif')) return 'image/avif';
+    return 'image/png';
   };
+  const sameOriginalIcon = icon192Url === icon512Url && icon512Url === maskableIconUrl;
+  const iconSize = (size: string) => sameOriginalIcon ? {} : { sizes: size };
 
   return {
     id: '/',
@@ -2781,19 +2825,19 @@ function buildPwaManifest(db: DatabaseSchema) {
     icons: [
       {
         src: icon192Url,
-        sizes: '192x192',
+        ...iconSize('192x192'),
         type: iconMimeType(icon192Url),
         purpose: 'any'
       },
       {
         src: icon512Url,
-        sizes: '512x512',
+        ...iconSize('512x512'),
         type: iconMimeType(icon512Url),
         purpose: 'any'
       },
       {
         src: maskableIconUrl,
-        sizes: '512x512',
+        ...iconSize('512x512'),
         type: iconMimeType(maskableIconUrl),
         purpose: 'maskable'
       }
@@ -2944,9 +2988,26 @@ app.put('/api/settings', requireAdminAuth, async (req: Request, res: Response) =
 // PWA Icon & App Name Customization Endpoint
 app.post('/api/settings/pwa-icon', requireAdminAuth, async (req: Request, res: Response) => {
   try {
-    const { icon192Base64, icon512Base64, maskableBase64, appleTouchBase64, appName, appShortName, resetToDefault } = req.body;
+    const {
+      originalIconDataUrl,
+      icon192Base64,
+      icon512Base64,
+      maskableBase64,
+      appleTouchBase64,
+      appName,
+      appShortName,
+      resetToDefault
+    } = req.body;
     const db = getDatabase();
     const isCustom = !resetToDefault;
+    const isOriginalIcon = typeof originalIconDataUrl === 'string';
+    const isValidOriginalPwaIcon = (value: unknown): value is string => {
+      if (typeof value !== 'string') return false;
+      const match = /^data:(image\/[a-z0-9.+-]+);base64,([a-z0-9+/=]+)$/i.exec(value);
+      if (!match || !['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/bmp', 'image/svg+xml', 'image/avif'].includes(match[1].toLowerCase())) return false;
+      const bytes = Buffer.from(match[2], 'base64');
+      return bytes.length > 0 && bytes.length <= 8 * 1024 * 1024;
+    };
     const isValidCappedPwaIcon = (value: unknown): value is string => {
       if (typeof value !== 'string') return false;
       const match = /^data:(image\/(?:png|jpeg|webp));base64,([a-z0-9+/=]+)$/i.exec(value);
@@ -2958,11 +3019,22 @@ app.post('/api/settings/pwa-icon', requireAdminAuth, async (req: Request, res: R
       if (mimeType === 'image/jpeg') return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
       return bytes.subarray(0, 4).toString('ascii') === 'RIFF' && bytes.subarray(8, 12).toString('ascii') === 'WEBP';
     };
-    if (isCustom && ![icon192Base64, icon512Base64, maskableBase64, appleTouchBase64].every(isValidCappedPwaIcon)) {
+    if (isCustom && isOriginalIcon && !isValidOriginalPwaIcon(originalIconDataUrl)) {
+      return res.status(400).json({ success: false, error: 'INVALID_ORIGINAL_ICON', message: 'Choose a valid image file no larger than 8 MB.' });
+    }
+    if (isCustom && !isOriginalIcon && ![icon192Base64, icon512Base64, maskableBase64, appleTouchBase64].every(isValidCappedPwaIcon)) {
       return res.status(400).json({ success: false, error: 'INVALID_ICON_SET', message: 'Every generated PWA icon must be a valid PNG, JPEG, or WebP image no larger than 400 KB.' });
     }
 
-    const iconUrls = isCustom ? {
+    const originalIconUrl = isCustom && isOriginalIcon
+      ? await saveBase64Image(originalIconDataUrl, 'pwa_icon_original')
+      : undefined;
+    const iconUrls = isCustom ? originalIconUrl ? {
+      pwaAppIcon192Url: originalIconUrl,
+      pwaAppIconUrl: originalIconUrl,
+      pwaAppMaskableIconUrl: originalIconUrl,
+      pwaAppleTouchIconUrl: originalIconUrl
+    } : {
       pwaAppIcon192Url: await saveBase64Image(icon192Base64, 'pwa_icon_192'),
       pwaAppIconUrl: await saveBase64Image(icon512Base64, 'pwa_icon_512'),
       pwaAppMaskableIconUrl: await saveBase64Image(maskableBase64, 'pwa_icon_maskable'),
@@ -2988,7 +3060,7 @@ app.post('/api/settings/pwa-icon', requireAdminAuth, async (req: Request, res: R
     const manifestData = buildPwaManifest(db);
     syncManifestFiles(manifestData);
 
-    console.log(`[PWA] Saved durable icon set & updated settings for App Name: "${updatedSettings.pwaAppName}" (custom: ${isCustom})`);
+    console.log(`[PWA] Saved icon & updated settings for App Name: "${updatedSettings.pwaAppName}" (custom: ${isCustom})`);
 
     return res.json({
       success: true,
