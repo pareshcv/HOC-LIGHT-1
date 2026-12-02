@@ -37,9 +37,10 @@ function requestedOrderId(req: Request, db?: any): string | null {
     const orderId = String(request?.masterOrderId || request?.orderId || '').trim();
     return orderId || null;
   }
+  const accountingStockJv = req.path.match(/^\/accounting\/stock-jv\/([^/]+)\/(?:post|not-required)\/?$/i);
   const match = req.path.match(/^\/(?:admin\/)?orders\/([^/]+)(?:\/|$)/i);
-  if (!match) return null;
-  let id = match[1];
+  if (!match && !accountingStockJv) return null;
+  let id = accountingStockJv ? accountingStockJv[1] : match![1];
   try { id = decodeURIComponent(id); } catch { return null; }
   return !id || NON_ORDER_SEGMENTS.has(id.toLowerCase()) ? null : id;
 }
