@@ -79,9 +79,9 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   useNotificationTargetListener(['production-manager'], target => {
     const category = getNotificationCategory({ ...target, role: 'PRODUCTION_TEAM' });
     const stage = String(target.targetStage || '').toLowerCase();
-    const tab = category === 'production_material' ? 'ready_stock' : category === 'production_qc' ? 'qc_queue' : 'new_orders';
+    const tab = /complete|delivered/.test(stage) ? 'completed' : /reject|cancel/.test(stage) ? 'all_orders' : category === 'production_material' ? 'ready_stock' : category === 'production_qc' ? 'qc_queue' : 'new_orders';
     setActiveNavTab(tab);
-    setActiveStage(/complete|delivered/.test(stage) ? 'completed' : /reject|cancel/.test(stage) ? 'cancelled' : 'all');
+    setActiveStage('all');
     setSearchQuery('');
 
     setDueDaysFilter('ALL');
