@@ -680,7 +680,7 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
                 <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-current/30 px-3 py-2 text-[11px] font-semibold">
                   <Upload className="h-4 w-4" />
                   {uploadingSceneId === scene.id ? 'Uploading original media…' : 'Browse files'}
-                  <input type="file" accept="image/*,video/webm" className="hidden" disabled={Boolean(uploadingSceneId)} onChange={event => { void uploadSceneImage(scene.id, event.target.files?.[0]); event.target.value = ''; }} />
+                  <input type="file" accept="*/*" className="hidden" disabled={Boolean(uploadingSceneId)} onChange={event => { void uploadSceneImage(scene.id, event.target.files?.[0]); event.target.value = ''; }} />
                 </label>
               </div>
             </div>
