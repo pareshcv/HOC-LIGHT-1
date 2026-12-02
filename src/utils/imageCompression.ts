@@ -1,6 +1,6 @@
 /**
  * Client-side image preparation for photo and document uploads.
- * Uses high-quality multi-step downscaling and an adaptive WebP/JPEG encoder.
+ * Uses high-quality multi-step downscaling and JPEG output.
  */
 export type ImageUploadPreset = 'photo-3:4' | 'document';
 
