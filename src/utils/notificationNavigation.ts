@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 export type NotificationCategory =
-  | 'orders' | 'inquiries' | 'inquiry_pi' | 'order_pi' | 'stock_jv' | 'billing'
+  | 'orders' | 'inquiries' | 'inquiry_pi' | 'order_pi' | 'stock_jv' | 'finished_stock_jv' | 'pcb_mount_jv' | 'billing' | 'billing_history' | 'dispatch_billed'
   | 'factory_orders' | 'production_orders' | 'production_material' | 'production_qc'
   | 'store_orders' | 'store_issued' | 'factory_running' | 'dispatch' | 'other';
 
@@ -25,7 +25,7 @@ const dashboardByRole: Record<string, string> = {
   CUSTOMER: 'customer-dashboard',
   SALES_REPRESENTATIVE: 'rep-dashboard', SALES_REP: 'rep-dashboard', SALES_HEAD: 'sales-head-dashboard',
   ACCOUNTING: 'accounting-dashboard', PRODUCTION_TEAM: 'production-manager',
-  STORE_KEEPER_WAREHOUSE: 'store-keeper', FACTORY_MANAGER: 'factory-manager',
+  STORE_KEEPER_WAREHOUSE: 'store-keeper', FACTORY_MANAGER: 'factory-manager', PCB_JOB_WORK_PARTY: 'mounting-pcb-party',
   MAIN_ADMIN: 'admin', ADMIN: 'admin', SUPER_ADMIN: 'admin'
 };
 
@@ -75,7 +75,7 @@ export function getNotificationDashboard(target: NotificationTarget): string {
 export function getNotificationCategoryForTab(roleName: string, tab: string): NotificationCategory | null {
   const role = String(roleName || '').toUpperCase();
   const byTab: Record<string, NotificationCategory> = {
-    inquiry_pi: 'inquiry_pi', order_pi: 'order_pi', stock_jv: 'stock_jv', billing: 'billing',
+    inquiry_pi: 'inquiry_pi', order_pi: 'order_pi', stock_jv: 'stock_jv', finished_stock_change: 'finished_stock_jv', finished_stock_history: 'finished_stock_jv', pcb_mount_pending: 'pcb_mount_jv', pcb_mount_history: 'pcb_mount_jv', billing: 'billing', billing_history: 'billing_history', delivery_without_bill: 'dispatch', delivery_with_bill: 'dispatch_billed',
     new_orders: role === 'PRODUCTION_TEAM' ? 'production_orders' : 'factory_orders',
     all_orders: role === 'PRODUCTION_TEAM' ? 'production_orders' : role === 'STORE_KEEPER_WAREHOUSE' ? 'store_orders' : 'factory_orders',
     production_line: 'production_orders', ready_stock: role === 'PRODUCTION_TEAM' ? 'production_material' : 'store_issued',
@@ -224,7 +224,11 @@ export function categoryForNotificationType(category: NotificationCategory): str
     case 'inquiry_pi': return ['pi'];
     case 'order_pi': return ['pi', 'order'];
     case 'stock_jv': return ['billing'];
+    case 'finished_stock_jv': return ['billing'];
+    case 'pcb_mount_jv': return ['billing'];
     case 'billing': return ['billing'];
+    case 'billing_history': return ['billing'];
+    case 'dispatch_billed': return ['order', 'billing'];
     case 'production_orders': return ['order', 'factory', 'cancellation'];
     case 'production_material': return ['factory'];
     case 'production_qc': return ['factory', 'billing'];
