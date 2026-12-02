@@ -9553,15 +9553,16 @@ identifier, password } = req.body;
   });
 
   // 6. Packing Done with Mandatory Photo(s) (Direct SKD or Production)
-  router.post('/orders/:id/packing-done', (req: Request, res: Response) => {
+  router.post('/orders/:id/packing-done', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { photoUrl, photoUrls, notes, updatedBy } = req.body;
 
-    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
-    if (!order) {
-      return res.status(404).json({ error: 'Master Order not found.' });
-    }
+    const orderResult = await loadOrderForWorkflowMutation(db, id);
+    if (orderResult.unavailable) return res.status(503).json({ error: 'Order SQL read failed; refusing to save photos to a stale snapshot order.' });
+    const order = orderResult.order;
+    if (!order) return res.status(404).json({ error: 'Master Order not found.' });
+    const originalOrder = JSON.parse(JSON.stringify(order));
 
     const allPackingPhotos: string[] = Array.isArray(photoUrls) && photoUrls.length > 0 
       ? photoUrls.filter(Boolean) 
@@ -9602,7 +9603,23 @@ identifier, password } = req.body;
 
     if (String(notes || '').trim()) (order as any).packingInstructions = String(notes).trim();
     appendWorkflowInstruction(order, notes, 'PACKING', 'Packing', updatedBy || 'System', 'PRODUCTION_TEAM');
-    saveDatabase(db);
+    if (isOrdersSqlCutoverRequested()) {
+      try {
+        if (!isOrdersSqlCutoverEnabled()) throw new Error('Orders SQL cutover is not ready.');
+        const orderIds = new Set<string>([String(order.id)]);
+        await withCrmTransaction(async connection => {
+          await persistOrdersWithinTransaction(db, connection, orderIds);
+        });
+        markRelationalSnapshotCommitted(db, orderIds);
+      } catch (error) {
+        const orderIndex = (db.orders || []).findIndex((entry: any) => entry.id === order.id);
+        if (orderIndex >= 0) db.orders[orderIndex] = originalOrder;
+        console.error('[Order Photo Workflow] Packing persistence failed:', error);
+        return res.status(503).json({ error: 'Packing could not be saved. Refresh the order and retry.' });
+      }
+    } else {
+      saveDatabase(db);
+    }
     return res.json({
       success: true,
       order,
@@ -9611,15 +9628,16 @@ identifier, password } = req.body;
   });
 
   // 7. Dispatch Done with Mandatory Parcel Photo(s) (Multiple) + Bilty Photo (Single)
-  router.post('/orders/:id/dispatch-done', requireRoles('FACTORY_MANAGER', 'PRODUCTION_TEAM'), (req: Request, res: Response) => {
+  router.post('/orders/:id/dispatch-done', requireRoles('FACTORY_MANAGER', 'PRODUCTION_TEAM'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { parcelPhotoUrl, parcelPhotoUrls, biltyPhotoUrl, transporterName, lrNumber, notes, updatedBy, isLocalDelivery, noBiltyRequired } = req.body;
 
-    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
-    if (!order) {
-      return res.status(404).json({ error: 'Master Order not found.' });
-    }
+    const orderResult = await loadOrderForWorkflowMutation(db, id);
+    if (orderResult.unavailable) return res.status(503).json({ error: 'Order SQL read failed; refusing to save photos to a stale snapshot order.' });
+    const order = orderResult.order;
+    if (!order) return res.status(404).json({ error: 'Master Order not found.' });
+    const originalOrder = JSON.parse(JSON.stringify(order));
 
     const localDelivery = Boolean(isLocalDelivery || noBiltyRequired);
 
@@ -9759,7 +9777,23 @@ identifier, password } = req.body;
     }
     if (String(notes || '').trim()) (order as any).dispatchInstructions = String(notes).trim();
     appendWorkflowInstruction(order, notes, 'DISPATCH', 'Dispatch / delivery', updatedBy || 'System', 'PRODUCTION_TEAM');
-    saveDatabase(db);
+    if (isOrdersSqlCutoverRequested()) {
+      try {
+        if (!isOrdersSqlCutoverEnabled()) throw new Error('Orders SQL cutover is not ready.');
+        const orderIds = new Set<string>([String(order.id)]);
+        await withCrmTransaction(async connection => {
+          await persistOrdersWithinTransaction(db, connection, orderIds);
+        });
+        markRelationalSnapshotCommitted(db, orderIds);
+      } catch (error) {
+        const orderIndex = (db.orders || []).findIndex((entry: any) => entry.id === order.id);
+        if (orderIndex >= 0) db.orders[orderIndex] = originalOrder;
+        console.error('[Order Photo Workflow] Dispatch persistence failed:', error);
+        return res.status(503).json({ error: 'Dispatch could not be saved. Refresh the order and retry.' });
+      }
+    } else {
+      saveDatabase(db);
+    }
 
     return res.json({
       success: true,
