@@ -182,7 +182,21 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   useNotificationCategoryRead('ACCOUNTING', getNotificationCategoryForTab('ACCOUNTING', activeNavTab));
   useNotificationTargetListener(['accounting-dashboard'], target => {
     const category = getNotificationCategory({ ...target, role: 'ACCOUNTING' });
-    const targetTab = category === 'inquiry_pi' ? 'inquiry_pi' : category === 'stock_jv' ? 'stock_jv' : category === 'billing' ? 'billing' : 'order_pi';
+    const targetTab = category === 'inquiry_pi'
+      ? 'inquiry_pi'
+      : category === 'stock_jv'
+        ? 'stock_jv'
+        : category === 'finished_stock_jv'
+          ? 'finished_stock_change'
+          : category === 'pcb_mount_jv'
+            ? 'pcb_mount_pending'
+            : category === 'billing_history'
+              ? 'billing_history'
+              : category === 'billing'
+                ? 'billing'
+                : category === 'dispatch_billed'
+                  ? 'delivery_with_bill'
+                  : 'order_pi';
     setActiveNavTab(targetTab);
     setSearchQuery('');
     highlightNotificationTarget(target);
