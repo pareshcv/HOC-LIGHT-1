@@ -301,22 +301,24 @@ export function generateEnterpriseOrderId(db: ExtendedDatabase, now = new Date()
     db.orderCounters = {};
   }
 
-  if (typeof db.orderCounters[currentYear] !== 'number') {
-    let maxSeq = 0;
-    (db.orders || []).forEach(o => {
-      if (o.id) {
-        const match = o.id.match(/_(\d+)$/);
-        if (match) {
-          const seqNum = parseInt(match[1], 10);
-          if (!isNaN(seqNum) && seqNum > maxSeq) maxSeq = seqNum;
-        }
-      }
-    });
-    db.orderCounters[currentYear] = maxSeq;
+  // The SQL-cutover order rows are authoritative after hydration, while
+  // orderCounters may come from an older KV snapshot. Reconcile the counter
+  // against the currently loaded order IDs on every allocation so a deploy
+  // cannot reuse a suffix that already exists in SQL.
+  let maxExistingSeq = 0;
+  for (const order of db.orders || []) {
+    const match = String(order?.id || order?.masterOrderId || '').match(/_(\d+)$/);
+    if (!match) continue;
+    const value = Number(match[1]);
+    if (Number.isSafeInteger(value) && value > maxExistingSeq) maxExistingSeq = value;
   }
 
-  db.orderCounters[currentYear] += 1;
-  const seq = String(db.orderCounters[currentYear]).padStart(3, '0');
+  const storedCounter = Number(db.orderCounters[currentYear]);
+  const lastAllocatedSeq = Number.isSafeInteger(storedCounter) && storedCounter > 0 ? storedCounter : 0;
+  const nextSeq = Math.max(maxExistingSeq, lastAllocatedSeq) + 1;
+  if (!Number.isSafeInteger(nextSeq)) throw new Error('Order ID sequence is exhausted.');
+  db.orderCounters[currentYear] = nextSeq;
+  const seq = String(nextSeq).padStart(3, '0');
   return `OD${hh}${min}${dd}${mm}${yy}_${seq}`;
 }
 
