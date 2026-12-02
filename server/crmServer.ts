@@ -122,7 +122,7 @@ import {
   ORDER_SUGGESTION_CATEGORIES
 } from './orderItemSuggestionUtils';
 import { addDeletedRecordIds, filterDeletedRecords, addDeletedCustomerIds } from './customerDeletionUtils';
-import { buildDirectOrderRecoveryDraft, DIRECT_ORDER_RECOVERY_TEMPLATES, isRecoveryOrderMutationBlocked } from './directOrderRecovery';
+import { buildDirectOrderRecoveryDraft, DIRECT_ORDER_RECOVERY_TEMPLATES } from './directOrderRecovery';
 import { INVALID_LOGIN_MESSAGE } from '../src/utils/authMessages';
 import { sanitizeCustomerOrderNestedFinancials } from './customerOrderSanitizer';
 import {
@@ -1596,21 +1596,8 @@ export function createCrmRouter(
   // write is allowed, otherwise defaults can replace the persisted snapshot.
 
   const router = Router();
-  router.use('/orders/:id', (req: Request, res: Response, next: () => void) => {
-    const db = getDatabase();
-    const targetId = String(req.params.id || '').trim();
-    const order = (db.orders || []).find((row: any) => String(row?.id || row?.masterOrderId || '') === targetId);
-    if (isRecoveryOrderMutationBlocked(order, req.method, req.originalUrl || req.path)) {
-      return res.status(409).json({
-        success: false,
-        error: 'RECOVERY_ORDER_DETAILS_REQUIRED',
-        message: 'Add the missing order items and quantities before moving this recovery order to an operational stage.',
-        orderId: targetId,
-        refreshPath: `/api/orders/${encodeURIComponent(targetId)}`
-      });
-    }
-    next();
-  });
+  // Recovered orders use the same guarded, versioned workflow as every other order.
+  // Sales can restore missing line details while authorized staff continue normal processing.
   const loadScopedSalesOrders = async (db: ExtendedDatabase, actor: any, selectedRepId?: string): Promise<any[]> => {
     const role = String(actor?.role || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
     if (['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(role)) return db.orders || [];
@@ -10283,6 +10270,17 @@ identifier, password } = req.body;
     order.stockJvRecords.unshift(jvRecord);
 
     order.stockJournalStatus = 'POSTED';
+    // Clear the matching pending queue row in the same persistence snapshot as
+    // the order transition so stale queue data cannot make the JV reappear.
+    for (const queueRow of (db.stockGeneral || []) as any[]) {
+      if ((queueRow.masterOrderId === (order.masterOrderId || order.id) || queueRow.orderId === order.id) &&
+          queueRow.recordType !== 'FINISHED_STOCK_CHANGE') {
+        queueRow.status = 'POSTED';
+        queueRow.stockJournalStatus = 'POSTED';
+        queueRow.jvNumber = jvRef;
+        queueRow.postedAt = now.toISOString();
+      }
+    }
     order.lastJvNumber = jvRef;
     (order as any).stockJournalReviewVoucherNumber = undefined;
     (order as any).stockJournalReviewVoucherDate = undefined;
