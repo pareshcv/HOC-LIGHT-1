@@ -399,7 +399,7 @@ export const developmentTests = [
       assert(!JSON.stringify(grantedHead).includes('invoiceAmount'));
       db.members.find((member: any) => member.id === 'dev-accounting').canViewOrderHistoryTimeline = true;
       const grantedAccounting: any = await (await request('accounting', '/orders/universal-search')).json();
-      assert(!JSON.stringify(grantedAccounting).includes('invoiceAmount'));
+      assert(JSON.stringify(grantedAccounting).includes('invoiceAmount'), 'Accounting role must receive billing fields without an extra member flag.');
       db.members.find((member: any) => member.id === 'dev-accounting').canViewAccountingData = true;
       const explicitlyGrantedAccounting: any = await (await request('accounting', '/orders/universal-search')).json();
       assert(!JSON.stringify(explicitlyGrantedAccounting).includes('quotedPrice')); assert(JSON.stringify(explicitlyGrantedAccounting).includes('invoiceAmount'));
