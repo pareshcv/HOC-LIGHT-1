@@ -15275,7 +15275,7 @@ identifier, password } = req.body;
       return res.status(400).json({ error: 'This order is locked for non-admin edits after packing or dispatch.' });
     }
 
-    const isRepEdit = Boolean(req.body.isSalesRep || actorRole === 'SALES_REPRESENTATIVE');
+    const isRepEdit = Boolean(req.body.isSalesRep || ['SALES_REPRESENTATIVE', 'SALES_REP', 'SALES_HEAD'].includes(actorRole));
     const editorName = updatedBy || (isRepEdit ? 'Sales Representative' : 'Super Admin');
     const editorRole = isRepEdit ? 'SALES_REPRESENTATIVE' : 'MAIN_ADMIN';
 
