@@ -431,6 +431,15 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [customers, setCustomers] = useDashboardSnapshotState<Customer[]>('sales-dashboard:customers', []);
   const [customerTotalCount, setCustomerTotalCount] = useState(0);
   const [inquiries, setInquiries] = useDashboardSnapshotState<EnquiryRecord[]>('sales-dashboard:inquiries', []);
+  const inquiryItemDraftsRef = useRef(new Map<string, any[]>());
+  const inquiryItemWriteQueuesRef = useRef(new Map<string, Promise<void>>());
+  useEffect(() => {
+    for (const enquiry of inquiries) {
+      const id = String(enquiry.id);
+      if (inquiryItemWriteQueuesRef.current.has(id)) continue;
+      inquiryItemDraftsRef.current.set(id, Array.isArray(enquiry.inquiryItems) ? enquiry.inquiryItems : []);
+    }
+  }, [inquiries]);
   const [inquiryStageCounts, setInquiryStageCounts] = useState<Record<string, number>>({});
   const [allTimeInquiryStageCounts, setAllTimeInquiryStageCounts] = useState<Record<string, number>>({});
   const [monthlyOrderSummaries, setMonthlyOrderSummaries] = useState<Array<{ month: string; count: number; billedAmount: number; completedCount: number }>>([]);
@@ -805,29 +814,61 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   };
 
   const handleToggleItemReject = async (inq: EnquiryRecord, idx: number, currentItems: any[]) => {
-    const key = `${inq.id}-${idx}`;
-    setSavingItemKey(key);
-    const updated = [...currentItems];
-    const isCurrentlyRejected = updated[idx].status === 'rejected';
-    updated[idx] = {
-      ...updated[idx],
-      status: isCurrentlyRejected ? 'active' : 'rejected'
-    };
+    const enquiryId = String(inq.id);
+    const latestItems = inquiryItemDraftsRef.current.get(enquiryId);
+    const items = latestItems?.length ? latestItems : currentItems;
+    const currentItem = items[idx];
+    if (!currentItem) return;
 
-    try {
-      const res = await fetch(`/api/crm/enquiries/${inq.id}/items`, {
+    const key = `${enquiryId}-${idx}`;
+    const isCurrentlyRejected = Boolean(currentItem.isRejected || currentItem.rejected || currentItem.status === 'rejected');
+    const updated = items.map((item, row) => row === idx
+      ? { ...item, isRejected: !isCurrentlyRejected, rejected: !isCurrentlyRejected, status: isCurrentlyRejected ? 'active' : 'rejected' }
+      : item);
+    const activeQuantity = updated
+      .filter(item => !item.isRejected && !item.rejected && item.status !== 'rejected')
+      .reduce((total, item) => total + Math.max(0, Number(item.quantity) || 0), 0);
+
+    // Reflect the rejection immediately. Keep the latest full item list in a ref
+    // so quick clicks on different rows cannot build overlapping stale payloads.
+    inquiryItemDraftsRef.current.set(enquiryId, updated);
+    setInquiries(previous => previous.map(entry => entry.id === inq.id
+      ? { ...entry, inquiryItems: updated, quantity: activeQuantity }
+      : entry));
+    setSavingItemKey(key);
+
+    const previousWrite = inquiryItemWriteQueuesRef.current.get(enquiryId) || Promise.resolve();
+    const currentWrite = previousWrite.catch(() => undefined).then(async () => {
+      const response = await fetch(`/api/crm/enquiries/${encodeURIComponent(enquiryId)}/items`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ items: updated })
       });
-      if (res.ok) {
-        const data = await res.json();
-        setInquiries(prev => prev.map(e => e.id === inq.id ? { ...e, inquiryItems: updated, quantity: data.enquiry?.quantity ?? e.quantity } : e));
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data.success === false) {
+        throw new Error(data.message || data.error || 'Failed to save the inquiry line status.');
       }
-    } catch (e) {
-      console.error('Failed to toggle item rejection:', e);
+    });
+    inquiryItemWriteQueuesRef.current.set(enquiryId, currentWrite);
+
+    try {
+      await currentWrite;
+    } catch (error: any) {
+      console.error('Failed to persist inquiry item rejection:', error);
+      reportBackgroundAction({
+        kind: 'error',
+        title: 'Inquiry line update failed',
+        message: error?.message || 'The rejection could not be confirmed by the server. Refresh the inquiry and retry.'
+      });
+      if (inquiryItemWriteQueuesRef.current.get(enquiryId) === currentWrite) {
+        inquiryItemDraftsRef.current.delete(enquiryId);
+        loadRepData(false);
+      }
     } finally {
-      setSavingItemKey(null);
+      if (inquiryItemWriteQueuesRef.current.get(enquiryId) === currentWrite) {
+        inquiryItemWriteQueuesRef.current.delete(enquiryId);
+      }
+      setSavingItemKey(current => current === key ? null : current);
     }
   };
 
@@ -2716,7 +2757,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                   {rawItems.map((item: any, idx: number) => {
                                     const rowKey = `${inq.id}-${idx}`;
                                     const isEditing = editingItemKey === rowKey;
-                                    const isRejected = item.status === 'rejected';
+                                    const isRejected = Boolean(item.isRejected || item.rejected || item.status === 'rejected');
                                     const isSaving = savingItemKey === rowKey;
 
                                     return (
