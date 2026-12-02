@@ -509,7 +509,7 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
     if (!file) return;
     const mediaMimeType = getStartupMediaMimeType(file);
     if (!mediaMimeType) {
-      setMessage('Choose a WebM video or a WebP, GIF, JPG, PNG, or BMP image.');
+      setMessage('Choose a browser-supported image or WebM video.');
       return;
     }
     if (file.size > MAX_STARTUP_MEDIA_BYTES) {
@@ -690,7 +690,7 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
           <button type="button" onClick={addScene} disabled={draft.scenes.length >= MAX_STARTUP_SCENES} className="inline-flex items-center gap-2 rounded-xl border border-current/25 px-3 py-2 text-xs font-bold disabled:opacity-50">
             <Plus className="h-4 w-4" /> Add product scene
           </button>
-          <span className="text-[10px] opacity-70">Up to five scenes · WebM videos and animated GIF/WebP files play in the preview; PNG, JPG, BMP, GIF, and WebP images are supported.</span>
+          <span className="text-[10px] opacity-70">Up to five scenes · Original image files and WebM videos are uploaded without conversion; animated GIF/WebP files play in the preview.</span>
         </div>
       </div>
       {message && <p role="status" aria-live="polite" className="text-xs font-semibold">{message}</p>}
