@@ -76,7 +76,7 @@ After secure sign-in, the live Admin “Order Approvals & Requests” page rende
 
 ## Phase 2 work represented by this PR
 
-This PR fixes a concrete Factory dashboard count/list mismatch by sharing normalized queue predicates between New, Running, and Completed list membership, including the legacy `division` fallback. Regression checks cover 2-, 5-, and 10-item orders. This is a scoped workflow correctness fix; it is not presented as a fix for the broad API latency.
+This PR fixes a concrete Factory dashboard count/list mismatch by sharing normalized queue predicates between New, Running, and Completed list membership, including the legacy `division` fallback. Code review also found that the server Completed aggregate compared the factory stage case-sensitively while the frontend normalized it; the aggregate now normalizes that stage. The frontend helper preserves the server's truthiness semantics for legacy division fields, including whitespace-only values. Regression checks cover 2-, 5-, and 10-item orders plus mixed-case stages and a legacy division edge case. This is a scoped workflow correctness fix; it is not presented as a fix for the broad API latency.
 
 Already merged Phase 2-related work remains in its earlier PRs: CRM activity SQL pagination (#488), notification paging/read receipts and retention (#478), and unsupported notification category handling (#532).
 
