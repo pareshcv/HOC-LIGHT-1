@@ -2805,7 +2805,8 @@ function buildPwaManifest(db: DatabaseSchema) {
     if (pathname.endsWith('.bmp')) return 'image/bmp';
     if (pathname.endsWith('.svg')) return 'image/svg+xml';
     if (pathname.endsWith('.avif')) return 'image/avif';
-    return 'image/png';
+    const extension = pathname.split('.').pop() || '';
+    return /^[a-z0-9]{1,10}$/.test(extension) ? `image/${extension}` : 'image/png';
   };
   const sameOriginalIcon = icon192Url === icon512Url && icon512Url === maskableIconUrl;
   const iconSize = (size: string) => sameOriginalIcon ? {} : { sizes: size };
@@ -3004,7 +3005,7 @@ app.post('/api/settings/pwa-icon', requireAdminAuth, async (req: Request, res: R
     const isValidOriginalPwaIcon = (value: unknown): value is string => {
       if (typeof value !== 'string') return false;
       const match = /^data:(image\/[a-z0-9.+-]+);base64,([a-z0-9+/=]+)$/i.exec(value);
-      if (!match || !['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/bmp', 'image/svg+xml', 'image/avif'].includes(match[1].toLowerCase())) return false;
+      if (!match || !match[1].toLowerCase().startsWith('image/')) return false;
       const bytes = Buffer.from(match[2], 'base64');
       return bytes.length > 0 && bytes.length <= 8 * 1024 * 1024;
     };

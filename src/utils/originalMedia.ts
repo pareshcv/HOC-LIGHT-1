@@ -23,8 +23,9 @@ export function readOriginalMediaAsDataUrl(file: File): Promise<string> {
         return;
       }
       const extension = file.name.split('.').pop()?.toLowerCase() || '';
-      const mimeType = file.type && file.type !== 'application/octet-stream'
-        ? file.type
+      const fileMimeType = file.type.toLowerCase();
+      const mimeType = fileMimeType && fileMimeType !== 'application/octet-stream'
+        ? fileMimeType
         : MIME_BY_EXTENSION[extension];
       if (!mimeType || (!mimeType.startsWith('image/') && mimeType !== 'video/webm')) {
         reject(new Error('Choose a supported image or WebM media file.'));

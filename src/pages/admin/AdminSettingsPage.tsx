@@ -514,7 +514,6 @@ export const AdminSettingsPage: React.FC = () => {
     if (!file) return;
 
     try {
-      if (!file.type.startsWith('image/')) throw new Error('Choose an image file.');
       if (file.size > 5 * 1024 * 1024) throw new Error('Symbol image must be under 5MB.');
 
       const fileData = await readOriginalMediaAsDataUrl(file);
