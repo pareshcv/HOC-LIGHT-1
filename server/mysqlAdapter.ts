@@ -4135,8 +4135,61 @@ export async function persistOrderDeletionTombstonesFromAuditLogs(auditLogs: any
   return persisted;
 }
 
+let notificationRetentionCleanupPromise: Promise<{ notifications: number; enabled: boolean }> | null = null;
+
 /**
- * Sweep only notifications and audit_logs. Physical deletion is opt-in and
+ * Physically remove expired notification rows. Unlike audit-log retention, this
+ * is a user-requested fixed 72-hour policy and does not depend on the audit purge
+ * confirmation gate. Each delete batch is bounded and protected by a MySQL lock.
+ */
+export async function run72HourNotificationRetentionCleanupSweep(): Promise<{ notifications: number; enabled: boolean }> {
+  if (notificationRetentionCleanupPromise) return notificationRetentionCleanupPromise;
+  notificationRetentionCleanupPromise = (async () => {
+    const currentPool = await initMySQLPool();
+    if (!currentPool) return { notifications: 0, enabled: false };
+    const connection = await currentPool.getConnection();
+    let locked = false;
+    let notifications = 0;
+    try {
+      const [lockRows]: any = await connection.query("SELECT GET_LOCK('hoc_72h_notification_retention', 0) AS acquired");
+      locked = Number(lockRows?.[0]?.acquired) === 1;
+      if (!locked) return { notifications: 0, enabled: true };
+      let zeroDeleteRetries = 0;
+      while (true) {
+        const [rows]: any = await connection.query(
+          `SELECT id FROM notifications
+           WHERE ${retentionCreatedAtSql} < UTC_TIMESTAMP() - INTERVAL 72 HOUR
+           ORDER BY created_at ASC, id ASC LIMIT 250`
+        );
+        const ids = (Array.isArray(rows) ? rows : []).map((row: any) => String(row.id || '').trim()).filter(Boolean);
+        if (!ids.length) break;
+        const [result]: any = await connection.execute(
+          `DELETE FROM notifications WHERE id IN (${ids.map(() => '?').join(', ')})
+           AND ${retentionCreatedAtSql} < UTC_TIMESTAMP() - INTERVAL 72 HOUR LIMIT 250`,
+          ids
+        );
+        const deleted = Number(result?.affectedRows || 0);
+        notifications += deleted;
+        if (deleted === 0) {
+          zeroDeleteRetries += 1;
+          if (zeroDeleteRetries >= 3) break;
+        } else {
+          zeroDeleteRetries = 0;
+        }
+      }
+      return { notifications, enabled: true };
+    } finally {
+      if (locked) {
+        try { await connection.query("SELECT RELEASE_LOCK('hoc_72h_notification_retention')"); } catch {}
+      }
+      connection.release();
+    }
+  })().finally(() => { notificationRetentionCleanupPromise = null; });
+  return notificationRetentionCleanupPromise;
+}
+
+/**
+ * Sweep only notifications and audit_logs. Audit-log deletion remains opt-in and
  * every operation is bounded to 250 rows under a cross-process MySQL lock.
  */
 export async function run72HourRetentionCleanupSweep(): Promise<{ notifications: number; auditLogs: number; enabled: boolean }> {
