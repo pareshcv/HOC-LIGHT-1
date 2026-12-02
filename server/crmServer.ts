@@ -7267,6 +7267,17 @@ identifier, password } = req.body;
 
     if (authRole === 'SALES_HEAD') filtered = filtered.filter(o => canAccessSalesRecord(db, authUser, o, ['salesRepId']));
 
+    // Route an assigned operational order only to its selected operator.
+    // Unassigned legacy orders remain visible to the full department and the
+    // Factory Head retains the complete factory queue.
+    if (['PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)) {
+      const member = resolveMemberForAuthenticatedUser(db, authUser);
+      const memberId = String(member?.id || authUser.userId || '');
+      if (memberId) filtered = filtered.filter((order: any) =>
+        !order.responsibleMemberId || String(order.responsibleMemberId) === memberId
+      );
+    }
+
     if (salesRepId) {
       const rep = db.salesReps.find(r => r.id === salesRepId);
       const repMobile = rep ? normalizeMobile(rep.mobile) : '';
@@ -8797,6 +8808,7 @@ identifier, password } = req.body;
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { division, notes, updatedBy } = req.body;
+    const requestedMemberId = String(req.body?.memberId || '').trim();
 
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
@@ -8806,6 +8818,11 @@ identifier, password } = req.body;
     if (division !== 'PRODUCTION_LINE' && division !== 'RAW_MATERIAL') {
       return res.status(400).json({ error: 'Invalid division. Must be PRODUCTION_LINE or RAW_MATERIAL.' });
     }
+    const requiredRole = division === 'RAW_MATERIAL' ? 'STORE_KEEPER_WAREHOUSE' : 'PRODUCTION_TEAM';
+    const assignedMember = requestedMemberId ? (db.members || []).find((member: any) =>
+      String(member.id) === requestedMemberId && member.status !== 'inactive' && member.role === requiredRole
+    ) : null;
+    if (!assignedMember) return res.status(400).json({ error: 'Select an active staff member for the chosen division.' });
 
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected');
@@ -8815,6 +8832,9 @@ identifier, password } = req.body;
 
     order.factoryDivision = division;
     order.orderSource = division === 'PRODUCTION_LINE' ? 'PRODUCTION' : 'DIRECT_SKD';
+    order.responsibleMemberId = String(assignedMember.id);
+    order.responsibleMemberName = String(assignedMember.name);
+    order.responsibleDepartment = String(assignedMember.role);
     order.factoryAcceptanceStatus = 'FULL_ACCEPTED';
     order.acceptedQuantity = totalQty;
     order.totalOrderedQty = totalQty;
@@ -8887,9 +8907,11 @@ identifier, password } = req.body;
     );
     const routedRole = order.factoryDivision === 'RAW_MATERIAL' ? 'STORE_KEEPER_WAREHOUSE' : (hasZeroToMake ? 'ACCOUNTING' : 'PRODUCTION_TEAM');
     const routedMessage = `Order #${order.masterOrderId || order.id} from ${order.customerShopName || order.customerName} has been routed to ${order.factoryDivision === 'RAW_MATERIAL' ? 'the SKD / Store Keeper line' : 'the Production Line'}.`;
-    for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && (m.role === routedRole || (hasZeroToMake && m.role === 'PRODUCTION_TEAM')))) {
-      addUserNotification(db, member.id, member.role, 'New factory order assigned', routedMessage, { masterOrderId: order.masterOrderId || order.id, customerShopName: order.customerShopName, customerName: order.customerName });
-    }
+    addUserNotification(db, String(assignedMember.id), assignedMember.role, 'New factory order assigned', routedMessage, {
+      type: 'factory', masterOrderId: order.masterOrderId || order.id,
+      targetStage: String(order.factoryStage || 'order_confirmed'), targetDivision: String(order.factoryDivision || division),
+      customerShopName: order.customerShopName, customerName: order.customerName
+    });
     if (String(notes || '').trim()) {
       (order as any).factoryRoutingNotes = String(notes).trim();
       (order as any).factoryRoutingNoteBy = String(orderAuditContext.getStore()?.actorName || updatedBy || '').trim() || undefined;
