@@ -2,7 +2,7 @@
 
 **Purpose:** Reduce repeated reads and writes of the large combined application snapshot while preserving existing business workflows, IDs, permissions, and data. Orders, enquiries, CRM activity, notifications, dashboard state, and media should use focused storage and reads.
 
-**Current status:** PR #456 was merged on 2026-11-26. This plan is the implementation baseline; live rollout measurements remain unverified.
+**Historical status:** PR #456 was merged on 2026-11-26. This file retains the original implementation plan and some historical status notes. For the current code-derived Phase 1 inventory, measurement worksheet, and live-evidence limitations, see [PHASE1_BASELINE_AND_DATA_INVENTORY.md](PHASE1_BASELINE_AND_DATA_INVENTORY.md). Latest verified GitHub `main` for that audit: `e02c974946b4e5e2329aeb33178a7d11eaa0b722` (2026-12-02); production flags and live parity remain unverified.
 
 **Part 1 — Master Data Audit:** PR #493 (`https://github.com/pareshcv/HOC-LIGHT-1/pull/493`) merged on 2026-11-30 from `perf/pr4a-column-mismatch-diagnostics`. It added safe column/payload mismatch counts and timestamp comparison buckets to the read-only master-data reconciliation CLI. The source audit remains in `PR4A_MASTER_DATA_AUDIT.md`; live production parity is not verified by that merge.
 
@@ -40,7 +40,7 @@ Persist changed domain rows before removing their mapped arrays or settings from
 
 Each domain backfill is idempotent and checkpointed. It resumes from a durable primary-key checkpoint after restart. A domain remains in the full snapshot until exact row IDs and stored JSON content pass parity. Duplicate IDs, missing IDs, content differences, SQL errors, or interruption must block that domain's cutover.
 
-Set `HOC_DOMAIN_SNAPSHOT_CUTOVER=0` to stop cutover and rehydrate/save the full key-value snapshot on startup. Preserve this switch through rollout. Never run a backfill against a live database as part of code review.
+Keep the existing rollback control available, but do not toggle `HOC_DOMAIN_SNAPSHOT_CUTOVER=0` as an immediate rollback after SQL-first writes. First verify whether SQL has records newer than KV and whether an approved reverse-reconciliation path can preserve them. Never restore an older SQL backup over newer live business data. Do not run a live backfill during code review.
 
 Order ownership indexes have their own versioned checkpoint. When indexed ownership columns are added or changed, increment that checkpoint key so an older completed checkpoint cannot incorrectly skip the new values.
 
@@ -71,10 +71,10 @@ Implemented in this PR: domain tables and checkpointed backfill; ID/content pari
 Still requiring live rollout evidence: actual before/after speed measurements and observed operational behavior under the live workload. Those measurements require the approved merge and deployment, and cannot be truthfully reported from code review alone.
 
 
-## 8. Part 2B — Products and Categories SQL cutover
+## 8. Products and Categories SQL cutover — status correction
 
-- Implementation is prepared on `perf/pr4b-catalog-sql-cutover` for owner review; the PR remains unmerged and both catalog gates default off. The independent switches are `HOC_SQL_CUTOVER_PRODUCTS=true` and `HOC_SQL_CUTOVER_CATEGORIES=true`; no Orders, CRM, or broad snapshot gate behavior is changed.
-- Reuses existing InnoDB tables without DDL. `products` uses `id` (primary key), `model_number`, `name`, `category_id`, `category_name`, `wattage`, `price`, `status`, `main_image`, `data_json`, and auto-maintained `updated_at`. `categories` uses `id` (primary key), `name`, `slug`, `description`, `data_json`, and auto-maintained `updated_at`. Existing keys `products`, `categories`, and untyped legacy `deletedRecordIds` remain intact. Variants, pricing, tax, images, and other product attributes stay inside the complete product `data_json`; no separate variant or price-list table exists in the inspected adapter schema.
-- Gated `/api/products` and `/api/categories` reads use SQL row payloads. Product writes cover create, update, duplicate, reorder, configuration clear, view count, and delete. Category writes cover create, update, and delete. Successful writes await short transactions on the shared pool; deletes insert typed `deleted_records` tombstones. Product edits and deletes, bulk product edits, category edits and deletes, and product duplication check loaded versions before changing rows. Revision events and existing Firestore/image side effects occur after SQL commit. The category JSON response shape stays unchanged; SQL edit versions travel in response headers.
-- The owner-provided read-only live `--catalog-reconcile` output for PR #494 showed categories 11/11 with zero payload or mapped-column differences. Products were 36/36 with no missing or payload differences; all 36 SQL `updated_at` values were newer than the embedded/KV product `updatedAt`. Relationship orphans and product/tombstone collisions were zero. The revised comparator treats this timestamp-only condition as informational parity while keeping payload, other column, ID, relationship, and tombstone mismatches blocking. No KV-to-SQL backfill or overwrite path is added.
-- Product/category gates are still off; no production environment variable, live DDL, data write, backfill, merge, or deployment was performed. Keep both flags off until owner review, a fresh verified SQL backup and code hash, and a fresh read-only production reconciliation confirm no material catalog mismatch. If enabled later, rollback by reverting only the code/flag change after confirming application health; do not restore an older SQL dump over newer live business data.
+The earlier text in this section described PR #495 as unmerged and both gates as off. That status is historical and is superseded: PR #495 was merged to `main` on 2026-11-30 and added independent gated SQL routes for Products and Categories using the existing tables.
+
+The merge confirms the code path exists; it does **not** confirm current Hostinger flag values or current production parity. The prior owner-provided read-only catalog reconciliation (PR #494) reported 36/36 products and 11/11 categories with matching payloads and no relationship or tombstone collisions at that time. Treat those as historical results, not current production evidence. Before any later live flag or data action, collect a fresh owner-authorized read-only reconciliation and verify the current runtime configuration.
+
+No flag, database state, or deployment is changed by this documentation update.
