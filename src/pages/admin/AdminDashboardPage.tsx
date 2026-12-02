@@ -81,6 +81,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     // Admin order notifications belong in the CRM Orders table, where the
     // order is selected and highlighted without changing the search field.
     setActiveTab('crm');
+    window.setTimeout(() => highlightNotificationTarget(target), 120);
   });
 
   const loadOrders = async (isSilent = false) => {
