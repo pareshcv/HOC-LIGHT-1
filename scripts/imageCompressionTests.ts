@@ -12,7 +12,7 @@ class MockCanvas {
   getContext() {
     return { imageSmoothingEnabled: false, imageSmoothingQuality: 'low', drawImage() {} };
   }
-  toBlob(callback: (blob: Blob) => void, mimeType = 'image/webp', quality = 0.86) {
+  toBlob(callback: (blob: Blob) => void, mimeType = 'image/jpeg', quality = 0.86) {
     const bytes = Math.max(64, Math.ceil(this.width * this.height * quality * byteFactor));
     callback(new Blob([new Uint8Array(bytes)], { type: mimeType }));
   }
@@ -89,13 +89,27 @@ try {
   const smallerStagePhoto = await compressImageForUpload(imageFile('small-stage.jpg', 1440, 1920, 10 * 1024), { preset: 'photo-3:4' });
   assert.equal(smallerStagePhoto.width, 1920, 'stage-photo preset upscales smaller 3:4 files to the required width');
   assert.equal(smallerStagePhoto.height, 2560, 'stage-photo preset upscales smaller 3:4 files to the required height');
-  assert.equal(smallerStagePhoto.mimeType, 'image/webp', 'stage-photo output uses a server-supported format');
+  assert.equal(smallerStagePhoto.mimeType, 'image/jpeg', 'stage-photo output uses JPEG for consistent photo sharing');
 
   byteFactor = 0.15;
+  const firstPhotoFallback = await compressImageForUpload(imageFile('large-parcel.jpg', 4000, 3000), { preset: 'photo-3:4' });
+  assert.equal(firstPhotoFallback.width, 1536, 'oversized stage photos fall back to a 20% smaller width');
+  assert.equal(firstPhotoFallback.height, 2048, 'first fallback preserves the 3:4 ratio');
+  assert.equal(firstPhotoFallback.width / firstPhotoFallback.height, 3 / 4, 'first fallback does not change the photo ratio');
+  assert(firstPhotoFallback.sizeBytes <= 409600, 'first fallback stays below the upload cap');
+
+  byteFactor = 0.25;
+  const secondPhotoFallback = await compressImageForUpload(imageFile('large-parcel.jpg', 4000, 3000), { preset: 'photo-3:4' });
+  assert.equal(secondPhotoFallback.width, 1440, 'very large stage photos fall back to a 25% smaller width');
+  assert.equal(secondPhotoFallback.height, 1920, 'second fallback preserves the 3:4 ratio');
+  assert.equal(secondPhotoFallback.width / secondPhotoFallback.height, 3 / 4, 'second fallback does not change the photo ratio');
+  assert(secondPhotoFallback.sizeBytes <= 409600, 'second fallback stays below the upload cap');
+
+  byteFactor = 1;
   await assert.rejects(
-    () => compressImageForUpload(imageFile('large-parcel.jpg', 4000, 3000), { preset: 'photo-3:4' }),
-    /1920 × 2560 photo within the 400 KB upload limit/,
-    'stage photos must fail clearly instead of silently violating the server dimensions'
+    () => compressImageForUpload(imageFile('uncompressible-parcel.jpg', 4000, 3000), { preset: 'photo-3:4' }),
+    /1440 × 1920/,
+    'irreducibly large photos still fail clearly after both ratio-preserving fallbacks'
   );
 
   byteFactor = 0.08;
@@ -107,7 +121,7 @@ try {
   const oversizedDataUrl = 'data:image/jpeg;base64,' + Buffer.alloc(450 * 1024, 17).toString('base64');
   const normalizedDataUrl = await compressImageDataUrlForUpload(oversizedDataUrl, { preset: 'document', maxDimension: 2560 });
   assert(normalizedDataUrl.sizeBytes <= 409600, 'base64 image uploads use the shared hard cap');
-  assert.equal(normalizedDataUrl.mimeType, 'image/webp', 'large image data URLs are normalized to the negotiated output format');
+  assert.equal(normalizedDataUrl.mimeType, 'image/jpeg', 'large image data URLs are normalized to JPEG');
 
   const pdf = new File([new Uint8Array([37, 80, 68, 70])], 'invoice.pdf', { type: 'application/pdf' });
   const untouchedPdf = await compressImageForUpload(pdf, { preset: 'document' });

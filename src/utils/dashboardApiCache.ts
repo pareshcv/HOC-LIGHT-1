@@ -12,6 +12,7 @@ type DashboardApiCacheEntry = {
   lastUsedAt: number;
   inFlight?: Promise<void>;
   domains: string[];
+  invalidated?: boolean;
 };
 
 const CACHE_TTL_MS = 30_000;
@@ -204,7 +205,7 @@ async function storeResponse(key: string, url: string, scope: string, requestHea
   let body = '';
   try { body = await response.clone().text(); } catch { return false; }
   if (!body || body.length > MAX_RESPONSE_CHARS) return false;
-  if (previous && hasDashboardRows(previous.body) && isEmptyDashboardCollection(body)) {
+  if (previous && !previous.invalidated && hasDashboardRows(previous.body) && isEmptyDashboardCollection(body)) {
     // Keep the last useful dashboard snapshot when a transient successful response is empty.
     // Successful mutations already invalidate the relevant GET entries before a true empty state is read.
     previous.freshUntil = Date.now() + CACHE_TTL_MS;
@@ -227,7 +228,8 @@ async function storeResponse(key: string, url: string, scope: string, requestHea
     updatedAt: now,
     freshUntil: now + CACHE_TTL_MS,
     lastUsedAt: now,
-    domains: cacheDomainsForUrl(url)
+    domains: cacheDomainsForUrl(url),
+    invalidated: false
   });
   trimApiCache();
   persistApiCache();
@@ -280,7 +282,10 @@ function invalidateCurrentSessionCache(domains: string[] = ['global']): void {
   const changedDomains = domains.length ? domains : ['global'];
   const now = Date.now();
   for (const entry of apiCache.values()) {
-    if (now - entry.lastUsedAt <= ACTIVE_WINDOW_MS && domainsOverlap(entry.domains, changedDomains)) entry.freshUntil = 0;
+    if (now - entry.lastUsedAt <= ACTIVE_WINDOW_MS && domainsOverlap(entry.domains, changedDomains)) {
+      entry.freshUntil = 0;
+      entry.invalidated = true;
+    }
   }
   if (persistentCacheScope) persistApiCache();
   notifyDashboardDataChanged();

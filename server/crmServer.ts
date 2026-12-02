@@ -774,18 +774,29 @@ function isAfterOrderListCursor(order: any, cursor: { at: number; id: string }):
   return normalizedTime < cursor.at || (normalizedTime === cursor.at && String(order?.id || '').localeCompare(cursor.id) < 0);
 }
 
-export function projectOrderListSummary<T>(value: T, preserveInstructionHistory = false): T {
-  if (Array.isArray(value)) return value.map(item => projectOrderListSummary(item, preserveInstructionHistory)) as T;
+export function projectOrderListSummary<T>(value: T, preserveInstructionHistory = false, includeLatestPiReview = false): T {
+  if (Array.isArray(value)) return value.map(item => projectOrderListSummary(item, preserveInstructionHistory, includeLatestPiReview)) as T;
   if (!value || typeof value !== 'object') return value;
   const result: Record<string, unknown> = {};
   for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
     const normalized = key.toLowerCase();
     if (normalized === 'data_json' || normalized === 'datajson') continue;
+    if (normalized === 'pirevisions' && includeLatestPiReview && Array.isArray(entry)) {
+      // Sales verification and Accounting billing need the latest submitted PI and latest approved PI,
+      // without returning the full revision chain in every dashboard list response.
+      const revisions = entry as any[];
+      const latest = revisions[revisions.length - 1];
+      const latestApproved = [...revisions].reverse().find(revision => revision?.verified === true && revision?.isCurrentApproved === true);
+      const relevant = [latestApproved, latest].filter((revision, index, rows) =>
+        revision && rows.findIndex(candidate => candidate?.id === revision.id) === index);
+      result[key] = relevant.map(revision => projectOrderListSummary(revision, false, false));
+      continue;
+    }
     if (/(?:timeline|history|auditlog|audittrail|instructionhistory|pirevisions|sourceinquiry|stagephotos|factoryphotos|photoarrays)/i.test(key) &&
         !(preserveInstructionHistory && normalized === 'instructionhistory')) continue;
     if (/(?:photos|photo|images|image)/i.test(key) && Array.isArray(entry)) continue;
     if (/(?:photos|photo|images|image)/i.test(key) && typeof entry === 'string' && (entry.length > 4096 || entry.startsWith('data:image/'))) continue;
-    result[key] = projectOrderListSummary(entry, preserveInstructionHistory);
+    result[key] = projectOrderListSummary(entry, preserveInstructionHistory, includeLatestPiReview);
   }
   const source = value as Record<string, unknown>;
   if (Array.isArray(source.piRevisions)) {
@@ -7624,7 +7635,8 @@ identifier, password } = req.body;
         : page.map((order: any) => projectOrderListSummary(
             presentStaffOrder(db, authUser, order, authRole),
             hasOrderHistoryTimelinePermission(db, authUser) ||
-              ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
+              ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole),
+            ['SALES_REPRESENTATIVE', 'SALES_HEAD', 'ACCOUNTING', 'MAIN_ADMIN', 'ADMIN'].includes(authRole)
           ));
       const summaryMonth = String(req.query.month || 'ALL');
       const historyOrders = allVisibleOrders.filter((order: any) => isItemInSelectedMonth(order, summaryMonth));
@@ -8516,11 +8528,13 @@ identifier, password } = req.body;
   });
 
   // Approved PI WhatsApp Share Payload (Strictly Approved File + Exact Accounting Message)
-  router.get('/orders/:id/pi/share-data', (req: Request, res: Response) => {
+  router.get('/orders/:id/pi/share-data', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
 
-    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    const loaded = await loadOrderForWorkflowMutation(db, id);
+    if (loaded.unavailable) return res.status(503).json({ error: 'ORDER_SQL_READ_UNAVAILABLE' });
+    const order = loaded.order;
     if (!order) {
       return res.status(404).json({ error: 'Master Order not found.' });
     }
@@ -8532,11 +8546,20 @@ identifier, password } = req.body;
     logAudit(db, order.salesRepName || 'Sales Rep', 'sales_rep', 'PI_SHARED', `Shared approved PI Revision #${order.currentApprovedPi.revisionNumber} to customer ${order.customerShopName}`, getClientIp(req));
     saveDatabase(db);
 
+    const approvedPayment = (order.currentApprovedPi as any).paymentBreakdown || {};
+    const paymentBreakdown = {
+      paymentMode: approvedPayment.paymentMode,
+      bankAmount: Number.isFinite(Number(approvedPayment.bankAmount)) ? Number(approvedPayment.bankAmount) : 0,
+      cashAmount: Number.isFinite(Number(approvedPayment.cashAmount)) ? Number(approvedPayment.cashAmount) : 0,
+      totalAmount: Number.isFinite(Number(approvedPayment.totalAmount)) ? Number(approvedPayment.totalAmount) : 0
+    };
+
     return res.json({
       success: true,
       customerMobile: order.customerMobile,
       piFileUrl: order.currentApprovedPi.piFileUrl,
-      accountingMessage: order.currentApprovedPi.accountingMessage
+      accountingMessage: order.currentApprovedPi.accountingMessage,
+      paymentBreakdown
     });
   });
 
