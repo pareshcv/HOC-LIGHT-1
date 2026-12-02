@@ -621,7 +621,11 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
       if (!isPdf && navigator.clipboard && 'write' in navigator.clipboard) {
         const file = await getPhotocopyFile();
         if (file && file.type.startsWith('image/')) {
-          await navigator.clipboard.write([new ClipboardItem({ [file.type]: file })]);
+          const clipboardContent: Record<string, Blob> = { [file.type]: file };
+          if (currentDocument.shareMessage?.trim()) {
+            clipboardContent['text/plain'] = new Blob([currentDocument.shareMessage.trim()], { type: 'text/plain' });
+          }
+          await navigator.clipboard.write([new ClipboardItem(clipboardContent)]);
           setCopyFeedback('Photocopy image copied to clipboard.');
           setIsPreparingCopy(false);
           setTimeout(() => setCopyFeedback(null), 3500);
