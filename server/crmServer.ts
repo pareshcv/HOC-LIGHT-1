@@ -8773,15 +8773,15 @@ identifier, password } = req.body;
       targetDepartment: targetDepartmentName,
       updatedBy: updatedBy || 'Sales Rep',
       updatedByRole: 'SALES_REPRESENTATIVE',
-      recipientIds: (db.members || []).filter((member: any) => member.status !== 'inactive' && member.role === targetRole).map((member: any) => String(member.id)),
+      recipientIds: (db.members || []).filter((member: any) => member.status !== 'inactive' && [targetRole, 'FACTORY_MANAGER', 'SALES_HEAD'].includes(String(member.role || '').toUpperCase())).map((member: any) => String(member.id)),
       createdAt: new Date().toISOString(),
       acknowledgedBy: []
     });
     const notificationMessage = `Order #${orderNumber} was modified before factory acceptance. Review the updated line items.`;
-    for (const member of (db.members || []).filter((candidate: any) => candidate.status !== 'inactive' && candidate.role === targetRole)) {
+    for (const member of (db.members || []).filter((candidate: any) => candidate.status !== 'inactive' && [targetRole, 'FACTORY_MANAGER', 'SALES_HEAD'].includes(String(candidate.role || '').toUpperCase()))) {
       addUserNotification(db, String(member.id), member.role, 'Order items modified', notificationMessage, {
-        type: 'order', masterOrderId: orderNumber,
-        customerShopName: order.customerShopName, customerName: order.customerName
+        type: 'order', masterOrderId: orderNumber, targetStage: String(order.factoryStage || 'running'),
+        targetDivision: division, customerShopName: order.customerShopName, customerName: order.customerName
       });
     }
     saveDatabase(db);
@@ -15354,7 +15354,8 @@ identifier, password } = req.body;
       colorVariant: isRepEdit ? 'rep-edit' : 'admin-edit',
       recipientIds: (db.members || [])
         .filter((member: any) => member.status !== 'inactive' && (
-          division === 'RAW_MATERIAL' ? member.role === 'STORE_KEEPER_WAREHOUSE' : member.role === 'PRODUCTION_TEAM'
+          (division === 'RAW_MATERIAL' ? member.role === 'STORE_KEEPER_WAREHOUSE' : member.role === 'PRODUCTION_TEAM') ||
+          ['FACTORY_MANAGER', 'SALES_HEAD'].includes(String(member.role || '').toUpperCase())
         ))
         .map((member: any) => String(member.id)),
       createdAt: new Date().toISOString(),
@@ -15373,10 +15374,11 @@ identifier, password } = req.body;
         String(order.billingStatus || '').toUpperCase() === 'BILLING_PENDING' ||
         (Boolean(order.piRequired) && ['PI_PENDING', 'PI_CREATED', 'PI_VERIFICATION_PENDING', 'PI_APPROVED', 'PI_REVISION_REQUIRED'].includes(String(order.piStatus || '').toUpperCase()))
       );
-      if (relevantLine || accountingActive) {
+      const requiredObserver = ['FACTORY_MANAGER', 'SALES_HEAD'].includes(String(member.role || '').toUpperCase());
+      if (relevantLine || accountingActive || requiredObserver) {
         addUserNotification(db, member.id, member.role, 'Order items modified', editedMessage, {
-          type: 'order', masterOrderId: orderNumber, customerShopName: order.customerShopName,
-          customerName: order.customerName
+          type: 'order', masterOrderId: orderNumber, targetStage: String(order.factoryStage || 'running'),
+          targetDivision: division, customerShopName: order.customerShopName, customerName: order.customerName
         });
       }
     }
