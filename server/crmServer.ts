@@ -774,18 +774,23 @@ function isAfterOrderListCursor(order: any, cursor: { at: number; id: string }):
   return normalizedTime < cursor.at || (normalizedTime === cursor.at && String(order?.id || '').localeCompare(cursor.id) < 0);
 }
 
-export function projectOrderListSummary<T>(value: T, preserveInstructionHistory = false): T {
-  if (Array.isArray(value)) return value.map(item => projectOrderListSummary(item, preserveInstructionHistory)) as T;
+export function projectOrderListSummary<T>(value: T, preserveInstructionHistory = false, includeLatestPiReview = false): T {
+  if (Array.isArray(value)) return value.map(item => projectOrderListSummary(item, preserveInstructionHistory, includeLatestPiReview)) as T;
   if (!value || typeof value !== 'object') return value;
   const result: Record<string, unknown> = {};
   for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
     const normalized = key.toLowerCase();
     if (normalized === 'data_json' || normalized === 'datajson') continue;
+    if (normalized === 'pirevisions' && includeLatestPiReview && Array.isArray(entry)) {
+      // Sales PI verification needs the latest submitted revision, but not the full revision chain.
+      result[key] = entry.slice(-1).map(revision => projectOrderListSummary(revision, false, false));
+      continue;
+    }
     if (/(?:timeline|history|auditlog|audittrail|instructionhistory|pirevisions|sourceinquiry|stagephotos|factoryphotos|photoarrays)/i.test(key) &&
         !(preserveInstructionHistory && normalized === 'instructionhistory')) continue;
     if (/(?:photos|photo|images|image)/i.test(key) && Array.isArray(entry)) continue;
     if (/(?:photos|photo|images|image)/i.test(key) && typeof entry === 'string' && (entry.length > 4096 || entry.startsWith('data:image/'))) continue;
-    result[key] = projectOrderListSummary(entry, preserveInstructionHistory);
+    result[key] = projectOrderListSummary(entry, preserveInstructionHistory, includeLatestPiReview);
   }
   const source = value as Record<string, unknown>;
   if (Array.isArray(source.piRevisions)) {
@@ -7624,7 +7629,8 @@ identifier, password } = req.body;
         : page.map((order: any) => projectOrderListSummary(
             presentStaffOrder(db, authUser, order, authRole),
             hasOrderHistoryTimelinePermission(db, authUser) ||
-              ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
+              ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole),
+            ['SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'].includes(authRole)
           ));
       const summaryMonth = String(req.query.month || 'ALL');
       const historyOrders = allVisibleOrders.filter((order: any) => isItemInSelectedMonth(order, summaryMonth));
