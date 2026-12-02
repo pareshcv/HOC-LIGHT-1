@@ -12,7 +12,7 @@ class MockCanvas {
   getContext() {
     return { imageSmoothingEnabled: false, imageSmoothingQuality: 'low', drawImage() {} };
   }
-  toBlob(callback: (blob: Blob) => void, mimeType = 'image/jpeg', quality = 0.86) {
+  toBlob(callback: (blob: Blob) => void, mimeType = 'image/webp', quality = 0.86) {
     const bytes = Math.max(64, Math.ceil(this.width * this.height * quality * byteFactor));
     callback(new Blob([new Uint8Array(bytes)], { type: mimeType }));
   }
@@ -72,8 +72,8 @@ function imageFile(name: string, width: number, height: number, size = 1024) {
 
 try {
   const photo = await compressImageForUpload(imageFile('parcel.jpg', 4000, 3000), { preset: 'photo-3:4' });
-  assert.equal(photo.width, 1920, 'Preset A starts at the preferred 1920 px width when the cap permits');
-  assert.equal(photo.height, 2560, 'Preset A starts at the preferred 2560 px height when the cap permits');
+  assert.equal(photo.width, 1920, 'Preset A uses 1920 px width');
+  assert.equal(photo.height, 2560, 'Preset A uses 2560 px height');
   assert.equal(photo.width / photo.height, 3 / 4, 'Preset A has exact 3:4 output');
   assert(photo.sizeBytes <= 409600, 'Preset A stays under the 400 KB hard cap');
   assert(photo.sizeBytes >= 300 * 1024, 'high-detail Preset A lands in the target band when the encoder permits');
@@ -89,28 +89,13 @@ try {
   const smallerStagePhoto = await compressImageForUpload(imageFile('small-stage.jpg', 1440, 1920, 10 * 1024), { preset: 'photo-3:4' });
   assert.equal(smallerStagePhoto.width, 1920, 'stage-photo preset upscales smaller 3:4 files to the required width');
   assert.equal(smallerStagePhoto.height, 2560, 'stage-photo preset upscales smaller 3:4 files to the required height');
-  assert.equal(smallerStagePhoto.mimeType, 'image/jpeg', 'uploaded photo output is normalized to JPEG');
+  assert.equal(smallerStagePhoto.mimeType, 'image/webp', 'stage-photo output uses a server-supported format');
 
   byteFactor = 0.15;
-  const reducedStagePhoto = await compressImageForUpload(imageFile('large-parcel.jpg', 4000, 3000), { preset: 'photo-3:4' });
-  assert.equal(reducedStagePhoto.width, 1536, 'high-detail photos use the first 20% 3:4 resolution fallback when 1920 × 2560 exceeds the cap');
-  assert.equal(reducedStagePhoto.height, 2048, 'fallback resolution keeps the exact 3:4 ratio');
-  assert.equal(reducedStagePhoto.width / reducedStagePhoto.height, 3 / 4, 'fallback never changes the photo ratio');
-  assert.equal(reducedStagePhoto.mimeType, 'image/jpeg', 'fallback photos remain JPEG');
-  assert(reducedStagePhoto.sizeBytes <= 409600, 'fallback photo remains under the hard upload limit');
-
-  byteFactor = 0.25;
-  const secondFallbackPhoto = await compressImageForUpload(imageFile('very-detailed-parcel.jpg', 4000, 3000), { preset: 'photo-3:4' });
-  assert.equal(secondFallbackPhoto.width, 1440, 'very detailed photos use the 25% 3:4 resolution fallback');
-  assert.equal(secondFallbackPhoto.height, 1920, 'second fallback keeps the exact 3:4 ratio');
-  assert.equal(secondFallbackPhoto.width / secondFallbackPhoto.height, 3 / 4, 'second fallback never changes the photo ratio');
-  assert(secondFallbackPhoto.sizeBytes <= 409600, 'second fallback remains under the hard upload limit');
-
-  byteFactor = 1;
   await assert.rejects(
-    () => compressImageForUpload(imageFile('uncompressible.jpg', 4000, 3000), { preset: 'photo-3:4' }),
-    /1440 × 1920/,
-    'only irreducibly large photos show an error after both ratio-preserving fallbacks'
+    () => compressImageForUpload(imageFile('large-parcel.jpg', 4000, 3000), { preset: 'photo-3:4' }),
+    /1920 × 2560 photo within the 400 KB upload limit/,
+    'stage photos must fail clearly instead of silently violating the server dimensions'
   );
 
   byteFactor = 0.08;
@@ -122,7 +107,7 @@ try {
   const oversizedDataUrl = 'data:image/jpeg;base64,' + Buffer.alloc(450 * 1024, 17).toString('base64');
   const normalizedDataUrl = await compressImageDataUrlForUpload(oversizedDataUrl, { preset: 'document', maxDimension: 2560 });
   assert(normalizedDataUrl.sizeBytes <= 409600, 'base64 image uploads use the shared hard cap');
-  assert.equal(normalizedDataUrl.mimeType, 'image/jpeg', 'large image data URLs are normalized to JPEG');
+  assert.equal(normalizedDataUrl.mimeType, 'image/webp', 'large image data URLs are normalized to the negotiated output format');
 
   const pdf = new File([new Uint8Array([37, 80, 68, 70])], 'invoice.pdf', { type: 'application/pdf' });
   const untouchedPdf = await compressImageForUpload(pdf, { preset: 'document' });
