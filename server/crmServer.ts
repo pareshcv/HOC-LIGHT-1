@@ -8323,7 +8323,6 @@ identifier, password } = req.body;
           await persistOrdersWithinTransaction(db, connection, orderIds);
         });
         markRelationalSnapshotCommitted(db, orderIds);
-        saveDatabase(db);
       } catch (error) {
         const orderIndex = (db.orders || []).findIndex((entry: any) => entry.id === order.id);
         if (orderIndex >= 0) db.orders[orderIndex] = originalPiOrder;
@@ -9621,16 +9620,14 @@ identifier, password } = req.body;
           await persistOrdersWithinTransaction(db, connection, orderIds);
         });
         markRelationalSnapshotCommitted(db, orderIds);
-        saveDatabase(db);
       } catch (error) {
         const orderIndex = (db.orders || []).findIndex((entry: any) => entry.id === order.id);
         if (orderIndex >= 0) db.orders[orderIndex] = originalOrder;
         console.error('[Order Photo Workflow] Packing persistence failed:', error);
         return res.status(503).json({ error: 'Packing could not be saved. Refresh the order and retry.' });
       }
-    } else {
-      saveDatabase(db);
     }
+    saveDatabase(db);
     return res.json({
       success: true,
       order,
@@ -9639,7 +9636,7 @@ identifier, password } = req.body;
   });
 
   // 7. Dispatch Done with Mandatory Parcel Photo(s) (Multiple) + Bilty Photo (Single)
-  router.post('/orders/:id/dispatch-done', requireRoles('FACTORY_MANAGER', 'PRODUCTION_TEAM'), async (req: Request, res: Response) => {
+  router.post('/orders/:id/dispatch-done', requireRoles('FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { parcelPhotoUrl, parcelPhotoUrls, biltyPhotoUrl, transporterName, lrNumber, notes, updatedBy, isLocalDelivery, noBiltyRequired } = req.body;
@@ -9796,16 +9793,14 @@ identifier, password } = req.body;
           await persistOrdersWithinTransaction(db, connection, orderIds);
         });
         markRelationalSnapshotCommitted(db, orderIds);
-        saveDatabase(db);
       } catch (error) {
         const orderIndex = (db.orders || []).findIndex((entry: any) => entry.id === order.id);
         if (orderIndex >= 0) db.orders[orderIndex] = originalOrder;
         console.error('[Order Photo Workflow] Dispatch persistence failed:', error);
         return res.status(503).json({ error: 'Dispatch could not be saved. Refresh the order and retry.' });
       }
-    } else {
-      saveDatabase(db);
     }
+    saveDatabase(db);
 
     return res.json({
       success: true,
