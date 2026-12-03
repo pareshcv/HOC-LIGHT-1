@@ -10431,7 +10431,12 @@ identifier, password } = req.body;
       return res.status(409).json({ error: 'This order has no material issue to journal.' });
     }
 
-    const posted = (db.stockJvRecords || []).find((r: any) => (r.orderId === order.id || r.masterOrderId === (order.masterOrderId || order.id)) && r.recordType !== 'FINISHED_STOCK_CHANGE' && r.postedBy !== 'Store Keeper Pending');
+    const orderIdentityIds = new Set([order.id, order.masterOrderId].filter(Boolean).map((value: any) => String(value)));
+    const posted = (db.stockJvRecords || []).find((record: any) =>
+      (orderIdentityIds.has(String(record.orderId || '')) || orderIdentityIds.has(String(record.masterOrderId || ''))) &&
+      record.recordType !== 'FINISHED_STOCK_CHANGE' &&
+      record.postedBy !== 'Store Keeper Pending'
+    );
     const isStockJournalRevision = Boolean((order as any).stockJournalReviewRequired);
     if ((posted || String(order.stockJournalStatus || '').toUpperCase() === 'POSTED') && !isStockJournalRevision) {
       // A completed ledger entry is authoritative. Repair a stale order status
@@ -10441,7 +10446,7 @@ identifier, password } = req.body;
         order.stockJournalStatus = 'POSTED';
         if (posted?.jvNumber) order.lastJvNumber = String(posted.jvNumber);
         for (const queueRow of (db.stockGeneral || []) as any[]) {
-          if ((queueRow.masterOrderId === (order.masterOrderId || order.id) || queueRow.orderId === order.id) &&
+          if ((orderIdentityIds.has(String(queueRow.masterOrderId || '')) || orderIdentityIds.has(String(queueRow.orderId || ''))) &&
               queueRow.recordType !== 'FINISHED_STOCK_CHANGE') {
             queueRow.status = 'POSTED';
             queueRow.stockJournalStatus = 'POSTED';
