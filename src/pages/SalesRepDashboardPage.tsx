@@ -3980,6 +3980,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                           title: `Approved Proforma Invoice (Rev #${latestRevision.revisionNumber})`,
                                           orderNumber: ord.masterOrderId || ord.id,
                                           customerName: ord.customerShopName || ord.customerName,
+                                          shareMessage: formatPiSplitShareMessage(latestRevision.paymentBreakdown),
                                           documentType: 'PI'
                                         })}
                                         className="text-[14px] text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 font-bold cursor-pointer"
