@@ -188,9 +188,11 @@ function CatalogueAppContent() {
   useEffect(() => {
     const rawKey = currentView === 'admin-panel' ? `admin-${adminActiveTab}` : currentView;
     const pageKey = rawKey.toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 100);
+    const startupRoute = adminDashboardPreview?.identityKind === 'customer' ? 'customer-dashboard' : currentView;
+    document.documentElement.dataset.hocCurrentView = startupRoute;
     document.documentElement.dataset.pageDesignKey = pageKey || 'home';
     window.dispatchEvent(new CustomEvent('hoc:page-design-key', { detail: pageKey || 'home' }));
-  }, [currentView, adminActiveTab]);
+  }, [currentView, adminActiveTab, adminDashboardPreview]);
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
   const navigationDepthRef = useRef(0);
   const isPopstateRef = useRef(false);
