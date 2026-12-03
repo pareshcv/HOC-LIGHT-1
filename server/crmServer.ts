@@ -105,6 +105,7 @@ import {
   isOrderListBackfillReady,
   claimOrderWriteIdempotency,
   allocateEnterpriseOrderSequence,
+  getNextEnterpriseOrderSequence,
   completeOrderWriteIdempotency,
   isCrmSqlCutoverEnabled,
   isOrdersSqlCutoverEnabled,
@@ -312,7 +313,9 @@ export async function generateEnterpriseOrderId(db: ExtendedDatabase, now = new 
   const storedCounter = Number(db.orderCounters[currentYear]);
   const lastAllocatedSeq = Number.isSafeInteger(storedCounter) && storedCounter > 0 ? storedCounter : 0;
   const minimumSequence = Math.max(maxExistingSeq, lastAllocatedSeq);
-  const allocatedSequence = await allocateEnterpriseOrderSequence(minimumSequence);
+  const allocatedSequence = isOrdersSqlCutoverEnabled()
+    ? await getNextEnterpriseOrderSequence()
+    : await allocateEnterpriseOrderSequence(minimumSequence);
   if (allocatedSequence === null && isOrdersSqlCutoverEnabled()) {
     throw new Error('The SQL order ID allocator is unavailable; order creation was stopped to prevent a duplicate ID.');
   }
