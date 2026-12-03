@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { canGoBackInApp, ensureAppNavigationRoot, getAppNavigationDepth, getAppNavigationSnapshotValue, isAppNavigationState, markCurrentAppNavigation, pushAppNavigation, pushAppNavigationSnapshot, goBackInApp } from './utils/appNavigationHistory';
+import { canGoBackInApp, ensureAppNavigationRoot, getAppNavigationDepth, getAppNavigationSnapshotValue, isAppNavigationState, markCurrentAppNavigation, pushAppNavigation, pushAppNavigationSnapshot, goBackInApp, replaceAppNavigationRoute } from './utils/appNavigationHistory';
 import { AlertOctagon, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { CatalogueProvider, useCatalogue } from './context/CatalogueContext';
 import { ThemeProvider } from './theme/ThemeProvider';
@@ -482,7 +482,7 @@ function CatalogueAppContent() {
   };
 
   // Record each in-app route in browser history so Back restores the previous app screen.
-  const navigateTo = (view: string, slug?: string) => {
+  const navigateTo = (view: string, slug?: string, options: { replaceHistory?: boolean } = {}) => {
     let restoreLiveScrollY: number | null = null;
     // Remember the current public route and scroll position when entering a
     // dashboard so returning to the live site does not always start at Home.
@@ -528,7 +528,9 @@ function CatalogueAppContent() {
     const destination = new URL(window.location.href);
     destination.hash = routeHash;
     if (destination.href !== window.location.href) {
-      navigationDepthRef.current = pushAppNavigation(view, destination.href, view === 'order-detail' ? { hocOrderId: slug } : {});
+      navigationDepthRef.current = options.replaceHistory
+        ? replaceAppNavigationRoute(view, destination.href)
+        : pushAppNavigation(view, destination.href, view === 'order-detail' ? { hocOrderId: slug } : {});
     }
     setCurrentView(view);
     if (restoreLiveScrollY !== null) {
@@ -536,6 +538,56 @@ function CatalogueAppContent() {
     } else {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+  };
+
+  const closeOrderDetailToOrigin = () => {
+    const returnView = () => {
+      try {
+        const saved = sessionStorage.getItem('hoc_prev_return_view');
+        if (saved && saved !== 'order-detail') return saved;
+      } catch {}
+      if (memberRole === 'FACTORY_MANAGER') return 'factory-manager';
+      if (memberRole === 'STORE_KEEPER_WAREHOUSE') return 'store-keeper';
+      if (memberRole === 'PRODUCTION_TEAM') return 'production-manager';
+      if (memberRole === 'ACCOUNTING') return 'accounting-dashboard';
+      if (memberRole === 'SALES_HEAD') return 'sales-head-dashboard';
+      if (memberRole === 'SALES_REPRESENTATIVE' || isRepAuthenticated || role === 'sales_rep') return 'rep-dashboard';
+      if (memberRole === 'MAIN_ADMIN' || isAdminAuthenticated || Boolean(localStorage.getItem('hoc_admin_token'))) return 'admin-panel';
+      if (isCustomerAuthenticated) return 'customer-dashboard';
+      return 'home';
+    };
+
+    const restoreOrigin = () => {
+      const destinationView = returnView();
+      try { sessionStorage.removeItem('hoc_prev_return_view'); } catch {}
+      navigateTo(destinationView, undefined, { replaceHistory: true });
+    };
+
+    if (!canGoBackInApp() || !goBackInApp()) {
+      restoreOrigin();
+      return;
+    }
+
+    let skippedDetailEntries = 0;
+    const settleReturn = () => {
+      const currentHash = window.location.hash.replace(/^#/, '');
+      if (!currentHash.startsWith('order-detail/')) {
+        try { sessionStorage.removeItem('hoc_prev_return_view'); } catch {}
+        return;
+      }
+
+      skippedDetailEntries += 1;
+      if (skippedDetailEntries < 5 && canGoBackInApp() && goBackInApp()) {
+        window.setTimeout(settleReturn, 120);
+        return;
+      }
+
+      // The history stack can contain duplicate order-detail entries. If so,
+      // replace the stuck detail route with the saved origin so one close tap
+      // still returns to the dashboard and its existing search/scroll state.
+      restoreOrigin();
+    };
+    window.setTimeout(settleReturn, 120);
   };
 
   const handleOpenProduct = (slugOrId: string) => {
@@ -866,37 +918,7 @@ function CatalogueAppContent() {
     return (
       <OrderDetailHistoryPage
         orderId={activeOrderId}
-        onBack={() => {
-          if (canGoBackInApp() && goBackInApp()) {
-            try { sessionStorage.removeItem('hoc_prev_return_view'); } catch {}
-            return;
-          }
-          const prevView = typeof window !== 'undefined' ? sessionStorage.getItem('hoc_prev_return_view') : null;
-          if (prevView && prevView !== 'order-detail' && prevView !== 'order-search') {
-            sessionStorage.removeItem('hoc_prev_return_view');
-            navigateTo(prevView);
-            return;
-          }
-          if (memberRole === 'FACTORY_MANAGER') {
-            navigateTo('factory-manager');
-          } else if (memberRole === 'STORE_KEEPER_WAREHOUSE') {
-            navigateTo('store-keeper');
-          } else if (memberRole === 'PRODUCTION_TEAM') {
-            navigateTo('production-manager');
-          } else if (memberRole === 'ACCOUNTING') {
-            navigateTo('accounting-dashboard');
-          } else if (memberRole === 'SALES_HEAD') {
-            navigateTo('sales-head-dashboard');
-          } else if (memberRole === 'SALES_REPRESENTATIVE' || isRepAuthenticated || role === 'sales_rep') {
-            navigateTo('rep-dashboard');
-          } else if (memberRole === 'MAIN_ADMIN' || isAdminAuthenticated || Boolean(localStorage.getItem('hoc_admin_token'))) {
-            navigateTo('admin-panel');
-          } else if (isCustomerAuthenticated) {
-            navigateTo('customer-dashboard');
-          } else {
-            navigateTo('home');
-          }
-        }}
+        onBack={closeOrderDetailToOrigin}
         setCurrentView={navigateTo}
       />
     );
