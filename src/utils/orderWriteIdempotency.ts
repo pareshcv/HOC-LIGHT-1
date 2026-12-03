@@ -49,19 +49,43 @@ export function beginOrderWriteAttempt(scope: string, payload: unknown): { key: 
   };
 }
 
-/** Adds the per-attempt key to any order mutation request; GETs pass through. */
+/**
+ * Adds a per-attempt idempotency key to order mutations. When an optimistic
+ * version check rejects a stale draft, the server includes its authoritative
+ * order snapshot. Refresh the request version and retry the rejected write a
+ * bounded number of times; the server has not committed a request that returns
+ * this structured conflict.
+ */
 export async function fetchOrderWrite(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
   const method = String(init.method || 'GET').toUpperCase();
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) return fetch(input, init);
-  let payload: unknown = init.body;
-  if (typeof init.body === 'string') {
-    try { payload = JSON.parse(init.body); } catch {}
+
+  const originalBody = init.body;
+  let payload: unknown = originalBody;
+  if (typeof originalBody === 'string') {
+    try { payload = JSON.parse(originalBody); } catch {}
   }
+  const canRefreshVersion = Boolean(payload && typeof payload === 'object' && !Array.isArray(payload)
+    && Number.isInteger(Number((payload as Record<string, unknown>).version))
+    && Number((payload as Record<string, unknown>).version) > 0);
   const scope = `order-write:${method}:${String(input)}`;
-  const attempt = beginOrderWriteAttempt(scope, payload);
-  const headers = new Headers(init.headers || {});
-  headers.set('Idempotency-Key', attempt.key);
-  const response = await fetch(input, { ...init, headers });
-  attempt.settle(response.status);
-  return response;
+  const maxConflictRetries = canRefreshVersion ? 3 : 0;
+
+  for (let retry = 0; ; retry += 1) {
+    const attempt = beginOrderWriteAttempt(scope, payload);
+    const headers = new Headers(init.headers || {});
+    headers.set('Idempotency-Key', attempt.key);
+    const response = await fetch(input, { ...init, body: typeof originalBody === 'string' && payload !== originalBody ? JSON.stringify(payload) : originalBody, headers });
+    attempt.settle(response.status);
+
+    if (response.status !== 409 || retry >= maxConflictRetries) return response;
+    const conflict = await response.clone().json().catch(() => ({}));
+    if (conflict?.code !== 'ORDER_VERSION_CONFLICT' || !conflict?.order) return response;
+    const currentVersion = Number(conflict.currentVersion ?? conflict.order.version);
+    const submittedVersion = Number((payload as Record<string, unknown>).version);
+    if (!Number.isInteger(currentVersion) || currentVersion < 1 || currentVersion === submittedVersion) return response;
+
+    payload = { ...(payload as Record<string, unknown>), version: currentVersion };
+    await new Promise(resolve => window.setTimeout(resolve, 80 * (retry + 1)));
+  }
 }
