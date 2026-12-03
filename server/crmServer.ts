@@ -4376,10 +4376,10 @@ identifier, password } = req.body;
     if (requestedRepId) {
       const rep = reps.find((item: any) => String(item.id) === requestedRepId);
       if (!rep) return res.status(404).json({ error: 'Sales representative is not available in this team.' });
+      const repMobile = normalizeMobile(String(rep.mobile || ''));
       const customerIds = new Set(customers.filter((customer: any) =>
         customer.assignedSalesRepId === requestedRepId ||
-        (normalizeMobile(String(rep.mobile || '')) &&
-          normalizeMobile(String(customer.referenceId || '')) === normalizeMobile(String(rep.mobile || '')))
+        (repMobile && normalizeMobile(String(customer.referenceId || '')) === repMobile)
       ).map((customer: any) => customer.id));
       return res.json({
         summary,
@@ -4387,10 +4387,14 @@ identifier, password } = req.body;
         ownSalesRepId,
         customers: customers.filter((customer: any) => customerIds.has(customer.id)),
         inquiries: scopedEnquiries.filter((item: any) =>
-          String(item.salesRepId || '') === requestedRepId || customerIds.has(item.customerId)
+          String(item.salesRepId || '') === requestedRepId ||
+          (repMobile && normalizeMobile(String(item.referenceId || '')) === repMobile) ||
+          customerIds.has(item.customerId)
         ),
         orders: scopedOrders.filter((item: any) =>
-          String(item.salesRepId || item.assignedSalesRepId || '') === requestedRepId || customerIds.has(item.customerId)
+          String(item.salesRepId || item.assignedSalesRepId || '') === requestedRepId ||
+          (repMobile && normalizeMobile(String(item.referenceId || '')) === repMobile) ||
+          customerIds.has(item.customerId)
         )
       });
     }
