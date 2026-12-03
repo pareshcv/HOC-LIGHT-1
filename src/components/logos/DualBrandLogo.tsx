@@ -16,30 +16,28 @@ export const DualBrandLogo: React.FC<DualBrandLogoProps> = ({
 }) => {
   if (layout === 'header') {
     return (
-      <div data-brand-logo-panel className={`flex items-center gap-2.5 sm:gap-3.5 select-none rounded-xl bg-white px-3 py-2 shadow-sm ${className}`} id="dual-brand-header">
-        {/* HOC Light Logo */}
-        <div 
+      <div data-brand-logo-panel className={`grid w-[min(15rem,62vw)] sm:w-72 grid-cols-[minmax(0,1fr)_1px_minmax(0,1fr)] items-center gap-x-3 sm:gap-x-4 select-none overflow-hidden rounded-xl bg-white px-3 sm:px-4 py-2 shadow-sm ${className}`} id="dual-brand-header">
+        {/* Keep each logo anchored to its outside edge so zoom grows toward the divider. */}
+        <div
           onClick={onClickHoc}
-          className="flex items-center gap-1.5 cursor-pointer group"
+          className="flex min-w-0 items-center justify-start cursor-pointer group"
           title="HOC light - Finished Architectural & Commercial Lights"
         >
-          <span><DynamicBrandLogo type="hoc" variant="compact" className="h-12 sm:h-14 w-auto object-contain transition-transform group-hover:scale-105" /></span>
+          <DynamicBrandLogo type="hoc" variant="compact" className="h-6 sm:h-8 w-auto object-contain transition-transform group-hover:scale-105" zoomOrigin="left" />
           <div className="hidden lg:flex flex-col text-left">
             <span className="text-[10px] uppercase font-bold tracking-wider text-blue-700 leading-none">Finished</span>
             <span className="text-[11px] font-extrabold text-slate-800 leading-tight">Light Brand</span>
           </div>
         </div>
 
-        {/* Elegant Vertical Divider */}
-        <div className="h-9 sm:h-11 w-px bg-black mx-0.5 sm:mx-1" />
+        <div aria-hidden="true" className="h-8 sm:h-10 w-px bg-black" />
 
-        {/* Lacto Enterprise Logo */}
-        <div 
+        <div
           onClick={onClickLacto}
-          className="flex items-center gap-1.5 cursor-pointer group"
+          className="flex min-w-0 items-center justify-end cursor-pointer group"
           title="Lacto Enterprise - Complete SKD and Housing Solution (Est. 2016)"
         >
-          <span><DynamicBrandLogo type="lacto" variant="compact" className="h-11 sm:h-12 w-auto object-contain transition-transform group-hover:scale-105" showSubtitle={false} /></span>
+          <DynamicBrandLogo type="lacto" variant="compact" className="h-6 sm:h-8 w-auto object-contain transition-transform group-hover:scale-105" showSubtitle={false} zoomOrigin="right" />
           <div className="hidden lg:flex flex-col text-left">
             <span className="text-[10px] uppercase font-bold tracking-wider text-amber-600 leading-none">SKD & Housing</span>
             <span className="text-[11px] font-extrabold text-slate-800 leading-tight">Raw Materials</span>
