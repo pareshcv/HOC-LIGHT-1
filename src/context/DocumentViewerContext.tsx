@@ -5,7 +5,6 @@ import galleryStyles from './gallery.css?inline';
 import React, { createContext, useContext, useState, useRef, useCallback, useEffect, ReactNode } from 'react';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { useModalHistoryBack } from '../hooks/useModalHistoryBack';
-import { shareContent } from '../utils/universalShare';
 import { getFullMediaUrl, getThumbnailMediaUrl, isPrivateMediaUrl, loadAuthenticatedMedia } from '../utils/privateMedia';
 import { 
   X, 
