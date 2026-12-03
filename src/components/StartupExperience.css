@@ -376,3 +376,39 @@
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Checkers reveal whether an uploaded source actually contains alpha transparency. */
+.hoc-media-transparency-preview {
+  background-color: #fff;
+  background-image:
+    linear-gradient(45deg, #dbe3ec 25%, transparent 25%),
+    linear-gradient(-45deg, #dbe3ec 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #dbe3ec 75%),
+    linear-gradient(-45deg, transparent 75%, #dbe3ec 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+.hoc-startup-skip {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid color-mix(in srgb, var(--hoc-startup-accent, #d5a640) 68%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--hoc-startup-panel, #20252b) 94%, transparent);
+  color: var(--hoc-startup-fg, #f8fafc);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 35%);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.hoc-startup-skip svg { width: 18px; height: 18px; }
+.hoc-startup-skip:focus-visible { outline: 3px solid var(--hoc-startup-accent, #d5a640); outline-offset: 3px; }
