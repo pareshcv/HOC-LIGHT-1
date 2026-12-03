@@ -26,8 +26,12 @@ function applyVersionMessage(message: unknown): void {
 
 function ensureVersionChannel(): void {
   if (typeof window === 'undefined' || versionChannel || typeof BroadcastChannel === 'undefined') return;
-  versionChannel = new BroadcastChannel(VERSION_CHANNEL_NAME);
-  versionChannel.onmessage = event => applyVersionMessage(event.data);
+  try {
+    versionChannel = new BroadcastChannel(VERSION_CHANNEL_NAME);
+    versionChannel.onmessage = event => applyVersionMessage(event.data);
+  } catch {
+    versionChannel = null;
+  }
 }
 
 function broadcastVersion(order: VersionedOrderIdentity): void {
@@ -65,7 +69,7 @@ export function rememberOrderVersion(order: VersionedOrderIdentity | null | unde
   broadcastVersion(order);
 }
 
-/** Seed the shared version registry from an authoritative dashboard order list. */
+/** Seed the shared version registry from an observed dashboard order list. */
 export function rememberOrderVersions(orders: unknown): void {
   if (!Array.isArray(orders)) return;
   orders.forEach(order => {
