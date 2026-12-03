@@ -1,4 +1,5 @@
 import { triggerStoredFileDownload } from '../utils/storedFileDownload';
+import { convertPhotoBlobToJpeg } from '../utils/imageExport';
 import { createPortal } from 'react-dom';
 import galleryStyles from './gallery.css?inline';
 import React, { createContext, useContext, useState, useRef, useCallback, useEffect, ReactNode } from 'react';
@@ -31,29 +32,6 @@ import {
   FolderDown,
   Loader2
 } from 'lucide-react';
-
-async function convertPhotoBlobToJpeg(blob: Blob, fileName: string): Promise<File> {
-  if (!blob.type.toLowerCase().startsWith('image/')) {
-    return new File([blob], fileName, { type: blob.type || 'application/octet-stream' });
-  }
-  const bitmap = await createImageBitmap(blob);
-  try {
-    const canvas = document.createElement('canvas');
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
-    const context = canvas.getContext('2d');
-    if (!context) throw new Error('Could not prepare the photo for JPEG export.');
-    context.fillStyle = '#ffffff';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(bitmap, 0, 0);
-    const jpeg = await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob(value => value ? resolve(value) : reject(new Error('Could not encode the photo as JPEG.')), 'image/jpeg', 0.92);
-    });
-    return new File([jpeg], fileName.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
-  } finally {
-    bitmap.close();
-  }
-}
 
 export interface DocumentViewerPayload {
   url?: string;
@@ -618,27 +596,41 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
     if (!activeUrl) return;
     setIsPreparingCopy(true);
     try {
-      if (!isPdf && navigator.clipboard && 'write' in navigator.clipboard) {
-        const file = await getPhotocopyFile();
-        if (file && file.type.startsWith('image/')) {
-          const clipboardContent: Record<string, Blob> = { [file.type]: file };
-          if (currentDocument.shareMessage?.trim()) {
-            clipboardContent['text/plain'] = new Blob([currentDocument.shareMessage.trim()], { type: 'text/plain' });
-          }
-          await navigator.clipboard.write([new ClipboardItem(clipboardContent)]);
-          setCopyFeedback('Photocopy image copied to clipboard.');
-          setIsPreparingCopy(false);
-          setTimeout(() => setCopyFeedback(null), 3500);
-          return;
+      const file = await getPhotocopyFile();
+      if (!file) throw new Error('Could not prepare the JPG photocopy.');
+
+      // PI captions must travel with the attached JPG through one native share action.
+      if (currentDocument?.shareMessage?.trim()) {
+        const payload = { files: [file], text: currentDocument.shareMessage.trim() };
+        if (navigator.share && navigator.canShare?.({ files: [file] })) {
+          await navigator.share(payload);
+          setCopyFeedback('JPG and PI payment details were sent together to the selected app.');
+        } else {
+          setCopyFeedback('This browser cannot send the JPG and PI payment details together. Use a browser share menu that supports photo captions.');
         }
+        setIsPreparingCopy(false);
+        setTimeout(() => setCopyFeedback(null), 4000);
+        return;
       }
-      setCopyFeedback('This browser cannot copy the stored image format to the clipboard. The stored file was not converted.');
+
+      const supports = typeof ClipboardItem !== 'undefined' ? (ClipboardItem as any).supports : undefined;
+      const jpegClipboardSupported = typeof supports !== 'function' || supports('image/jpeg');
+      if (!isPdf && navigator.clipboard?.write && typeof ClipboardItem !== 'undefined' && jpegClipboardSupported) {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/jpeg': file })]);
+        setCopyFeedback('JPG photocopy copied to clipboard.');
+      } else {
+        const revoke = triggerStoredFileDownload(file, file.name);
+        setTimeout(revoke, 30_000);
+        setCopyFeedback('JPG photocopy downloaded. This browser does not support copying JPEG images to the clipboard.');
+      }
       setIsPreparingCopy(false);
       setTimeout(() => setCopyFeedback(null), 3500);
-    } catch {
-      setCopyFeedback('Could not copy the stored image. The stored file was not converted.');
+    } catch (error: any) {
+      if (error?.name !== 'AbortError') {
+        setCopyFeedback(error?.message || 'Could not prepare the JPG photocopy. Please try again.');
+        setTimeout(() => setCopyFeedback(null), 3500);
+      }
       setIsPreparingCopy(false);
-      setTimeout(() => setCopyFeedback(null), 3000);
     }
   };
 
