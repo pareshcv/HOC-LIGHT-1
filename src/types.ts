@@ -925,6 +925,12 @@ export interface OrderRecord {
   responsibleMemberId?: string;
   responsibleMemberName?: string;
   responsibleDepartment?: string;
+  /** Store Keeper selected for a Production Line material request; independent of the originating production operator. */
+  materialStoreKeeperId?: string;
+  materialStoreKeeperName?: string;
+  /** Snapshot of the Production Line operator who requested the material. */
+  materialRequestOriginMemberId?: string;
+  materialRequestOriginMemberName?: string;
   /** Non-destructive Admin archive; no change to orderStatus or factoryStage. */
   archivedAt?: string;
   archivedBy?: string;
