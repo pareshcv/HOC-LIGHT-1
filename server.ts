@@ -35,6 +35,7 @@ import {
   getMySQLConfig,
   isOrdersSqlCutoverEnabled,
   isOrdersSqlCutoverRequested,
+  acquireOrderWorkflowWriteLock,
   loadOrderByIdFromRelational,
   loadOrderSideEffectRecordsFromMySQL,
   isCrmSqlCutoverEnabled,
@@ -195,6 +196,8 @@ function classifyRevisionDomains(req: Request): string[] {
   if (isDirectFactoryOrderPersistencePath(path)) return ['orders', 'notifications'];
   if (/\/admin\/recover-missing-direct-factory-orders(?:\/|$)/.test(path)) return ['orders', 'notifications'];
   if (/\/material-requests\/[^/]+\/issue(?:\/|$)/.test(path)) return ['orders', 'operations', 'notifications'];
+  const orderReference = String(req.body?.orderId || req.body?.masterOrderId || req.body?.order?.id || '').trim();
+  if (orderReference) return ['orders', 'notifications'];
   if (/\/(orders?|order-)/.test(path)) return ['orders', 'notifications'];
   if (/\/(enquiries|inquiries|enquiry|inquiry)(\/|$|-)/.test(path)) return ['enquiries', 'notifications'];
   if (/\/crm\//.test(path)) return ['crm', 'notifications'];
@@ -223,22 +226,55 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   let releaseCurrent!: () => void;
   orderMutationRequestTail = new Promise<void>(resolve => { releaseCurrent = resolve; });
 
-  void previousRequest.then(() => {
+  void previousRequest.then(async () => {
     let released = false;
+    let releaseDatabaseLock: (() => Promise<void>) | null = null;
     const release = () => {
       if (released) return;
       released = true;
       res.off('finish', release);
       res.off('close', release);
-      releaseCurrent();
+      const finishRelease = () => releaseCurrent();
+      if (releaseDatabaseLock) {
+        const unlock = releaseDatabaseLock;
+        releaseDatabaseLock = null;
+        void unlock().catch(error => {
+          console.warn('[Order Mutation Lock] Could not release MariaDB advisory lock cleanly:', error?.message || error);
+        }).finally(finishRelease);
+      } else {
+        finishRelease();
+      }
     };
-    res.once('finish', release);
-    res.once('close', release);
+
     try {
+      if (isOrdersSqlCutoverRequested()) {
+        releaseDatabaseLock = await acquireOrderWorkflowWriteLock(45);
+        if (!releaseDatabaseLock) {
+          releaseCurrent();
+          res.status(503).json({
+            success: false,
+            error: 'ORDER_MUTATION_LOCK_UNAVAILABLE',
+            retryable: true,
+            message: 'Order processing is busy. No change was applied; please retry.'
+          });
+          return;
+        }
+      }
+      res.once('finish', release);
+      res.once('close', release);
       next();
-    } catch (error) {
-      release();
-      next(error);
+    } catch (error: any) {
+      console.error('[Order Mutation Lock] Could not acquire the MariaDB write lock:', error?.message || error);
+      if (releaseDatabaseLock) release();
+      else releaseCurrent();
+      if (!res.headersSent) {
+        res.status(503).json({
+          success: false,
+          error: 'ORDER_MUTATION_LOCK_UNAVAILABLE',
+          retryable: true,
+          message: 'Order processing is temporarily unavailable. No change was applied; please retry.'
+        });
+      }
     }
   }).catch(error => {
     releaseCurrent();
