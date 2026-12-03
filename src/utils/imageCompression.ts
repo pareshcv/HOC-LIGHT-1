@@ -1,6 +1,6 @@
 /**
  * Client-side image preparation for photo and document uploads.
- * Uses high-quality multi-step downscaling and JPEG output.
+ * Uses high-quality multi-step downscaling and WebP output for dashboard image uploads.
  */
 export type ImageUploadPreset = 'photo-3:4' | 'document';
 
@@ -156,9 +156,9 @@ function canvasToBlob(canvas: HTMLCanvasElement, mimeType: string, quality: numb
 }
 
 async function encodeAtQuality(canvas: HTMLCanvasElement, quality: number): Promise<{ blob: Blob; mimeType: string }> {
-  const jpeg = await canvasToBlob(canvas, 'image/jpeg', quality);
-  if (jpeg.type.toLowerCase() !== 'image/jpeg') throw new Error('This browser cannot export JPEG photos.');
-  return { blob: jpeg, mimeType: 'image/jpeg' };
+  const webp = await canvasToBlob(canvas, 'image/webp', quality);
+  if (webp.type.toLowerCase() !== 'image/webp') throw new Error('This browser cannot export WebP photos. Update the browser and try again.');
+  return { blob: webp, mimeType: 'image/webp' };
 }
 
 async function findCappedEncoding(
@@ -233,7 +233,7 @@ export async function compressImageForUpload(
   const crop = getSourceRect(sourceWidth, sourceHeight, preset);
   const initial = getInitialDimensions(sourceWidth, sourceHeight, crop, options);
   const isAlreadyWithinBounds = !isCanvasSource(input) &&
-    input.type.toLowerCase() === 'image/jpeg' &&
+    input.type.toLowerCase() === 'image/webp' &&
     (preset === 'photo-3:4'
       ? sourceWidth === PHOTO_WIDTH && sourceHeight === PHOTO_HEIGHT
       : Math.max(sourceWidth, sourceHeight) <= (options.maxDimension ?? DOCUMENT_MAX_DIMENSION) &&
