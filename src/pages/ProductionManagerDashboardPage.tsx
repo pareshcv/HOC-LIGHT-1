@@ -12,7 +12,7 @@ import { playSirenAlarm } from '../utils/sirenAlarm';
 import { playIncomingChime } from '../utils/incomingChime';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
-import { formatOrderItemLine, getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
+import { formatOrderItemLine, getAlternatingOrderCardClass, isOrderCancelled, isProductionLineManufacturedItem, parseFinishedStockChangeQuantity } from '../utils/universalOrderItemUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { isProductionLineOrder, normalizeOrderStage } from '../utils/orderQueuePredicates';
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty, calculatePipelineItemQuantities, hasRecordedMaterialIssue } from '../utils/orderQuantityUtils';
@@ -184,14 +184,13 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     orderedQty: number;
     readyStockQty: number;
     toManufactureQty: number;
-    finishedStockChangeQty: number;
+    requiresProduction: boolean;
+    materialRequestQty: number;
     isRejected?: boolean;
     rejected?: boolean;
     status?: string;
     originalQty?: number;
   }>>([]);
-  const [readyStockInput, setReadyStockInput] = useState<string>('0');
-  const [manufacturingInput, setManufacturingInput] = useState<string>('');
   const [stockCheckNotes, setStockCheckNotes] = useState<string>('');
   const [requestFinishedStockChange, setRequestFinishedStockChange] = useState<boolean>(false);
   const [finishedStockChangeNotes, setFinishedStockChangeNotes] = useState<string>('');
@@ -538,8 +537,9 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     const initialSplits = (order.items || []).map((it, idx) => {
       const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
       const qty = isRej ? 0 : (Number(it.quantity) || 1);
-      const ready = isRej ? 0 : (it.readyStockQty ?? 0);
-      const make = isRej ? 0 : (it.toManufactureQty ?? Math.max(0, qty - ready));
+      const requiresProduction = !isRej && isProductionLineManufacturedItem(it);
+      const ready = requiresProduction ? (Number(it.readyStockQty) || 0) : 0;
+      const make = requiresProduction ? (Number(it.toManufactureQty) || Math.max(0, qty - ready)) : 0;
       return {
         id: it.id || `item-${order.masterOrderId || order.id}-${idx + 1}`,
         itemIndex: idx,
@@ -551,14 +551,13 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         isRejected: isRej,
         readyStockQty: ready,
         toManufactureQty: make,
-        finishedStockChangeQty: Number((it as any).finishedStockChangeQty) || 0
+        requiresProduction,
+        materialRequestQty: requiresProduction ? make : qty
       };
     });
     setItemSplits(initialSplits);
     const totalReady = initialSplits.reduce((acc, it) => acc + it.readyStockQty, 0);
     const totalMake = initialSplits.reduce((acc, it) => acc + it.toManufactureQty, 0);
-    setReadyStockInput(totalReady.toString());
-    setManufacturingInput(totalMake.toString());
     setStockCheckNotes('');
     setRequestFinishedStockChange(false);
     setFinishedStockChangeNotes('');
@@ -567,29 +566,23 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   // Action 1 Submit: Submit Material Request for Manufacturing Qty ONLY
   const handleConfirmStockCheck = async () => {
     if (!stockCheckOrder) return;
-    const totalReady = itemSplits.reduce((acc, it) => acc + it.readyStockQty, 0);
-    const totalMake = itemSplits.reduce((acc, it) => acc + it.toManufactureQty, 0);
-    const totalFinishedStockChange = itemSplits.reduce((acc, it) => acc + (it.isRejected || it.status === 'rejected' ? 0 : Number(it.finishedStockChangeQty) || 0), 0);
-
-    if (requestFinishedStockChange && totalReady > 0 && totalFinishedStockChange <= 0) {
-      alert('Enter the number of ready pieces that actually need a finished-stock change.');
+    const activeSplits = itemSplits.filter(it => !it.isRejected && it.status !== 'rejected');
+    const totalReady = activeSplits.reduce((sum, it) => sum + (it.requiresProduction ? it.readyStockQty : 0), 0);
+    const totalMake = activeSplits.reduce((sum, it) => sum + (it.requiresProduction ? it.toManufactureQty : 0), 0);
+    const totalMaterialRequest = activeSplits.reduce((sum, it) => sum + (it.requiresProduction ? it.toManufactureQty : it.orderedQty), 0);
+    const readyMadeQty = activeSplits.reduce((sum, it) => sum + (!it.requiresProduction ? it.orderedQty : 0), 0);
+    const finishedChangeQty = requestFinishedStockChange
+      ? parseFinishedStockChangeQuantity(finishedStockChangeNotes, totalReady)
+      : 0;
+    if (requestFinishedStockChange && (totalReady <= 0 || !finishedChangeQty)) {
+      alert('Include the changed-piece quantity in the description, for example: “10 pcs changed out of 50 ready”.');
       return;
     }
-    if (requestFinishedStockChange && itemSplits.some(it => (Number(it.finishedStockChangeQty) || 0) > (Number(it.readyStockQty) || 0))) {
-      alert('Finished-stock change quantity cannot exceed the ready quantity for an item.');
+    if (totalReady + totalMake + readyMadeQty <= 0) {
+      alert('The total quantity to deliver must be greater than zero.');
       return;
     }
-    if (requestFinishedStockChange && totalReady > 0 && !finishedStockChangeNotes.trim()) {
-      alert('Describe the finished-stock color/specification change before submitting.');
-      return;
-    }
-
-    if (totalReady + totalMake <= 0) {
-      alert('Total Deliverable Quantity (Ready Stock + Manufacturing Qty) must be greater than zero.');
-      return;
-    }
-
-    if (totalMake > 0 && !selectedStoreKeeperId) {
+    if (totalMaterialRequest > 0 && !selectedStoreKeeperId) {
       alert('Select the Store Keeper who will receive this material request.');
       return;
     }
@@ -603,21 +596,23 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
           version: Number((stockCheckOrder as any).version) || 1,
           readyStockQty: totalReady,
           manufacturingQty: totalMake,
-          storeKeeperId: totalMake > 0 ? selectedStoreKeeperId : undefined,
+          materialRequestQty: totalMaterialRequest,
+          storeKeeperId: totalMaterialRequest > 0 ? selectedStoreKeeperId : undefined,
           itemStockSplits: itemSplits.map((it, idx) => ({
             id: it.id,
             itemIndex: idx,
             modelNumber: it.modelNumber,
             productName: it.productName,
             orderedQty: it.orderedQty,
-            readyStockQty: it.readyStockQty,
-            toManufactureQty: it.toManufactureQty,
-            finishedStockChangeQty: Number(it.finishedStockChangeQty) || 0,
+            readyStockQty: it.requiresProduction ? it.readyStockQty : 0,
+            toManufactureQty: it.requiresProduction ? it.toManufactureQty : 0,
+            requiresProduction: it.requiresProduction,
+            materialRequestQty: it.requiresProduction ? it.toManufactureQty : it.orderedQty,
             isRejected: it.isRejected
           })),
           notes: stockCheckNotes,
           finishedStockChangeRequested: requestFinishedStockChange && totalReady > 0,
-          finishedStockChangeQty: totalFinishedStockChange,
+          finishedStockChangeQty: finishedChangeQty || 0,
           finishedStockChangeNotes: requestFinishedStockChange && totalReady > 0 ? finishedStockChangeNotes.trim() : '',
           updatedBy: memberUser?.name || 'Gopal Verma (Production Supervisor)'
         })
@@ -632,15 +627,11 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         throw new Error(data.error || 'Failed to save ready stock check.');
       }
       if (data.order?.version !== undefined) setOrders(prev => prev.map(o => o.id === stockCheckOrder.id ? { ...o, version: Number(data.order.version) || 1 } : o));
-      if (totalMake === 0) {
-        alert(requestFinishedStockChange && totalReady > 0
-          ? `100% Ready stock available (${totalReady} units). A separate Finished Stock Change JV was sent to Accounting; the order is routed directly to QC.`
-          : `100% Ready stock available (${totalReady} units, 0 to manufacture)! Order automatically routed directly to QC inspection.`);
+      if (totalMaterialRequest === 0) {
+        alert(`Ready stock available (${totalReady} units). Order routed directly to QC.`);
         setActiveStage('qc_inspection');
       } else {
-        alert(requestFinishedStockChange && totalReady > 0
-          ? `Ready stock checked (${totalReady} units). A separate Finished Stock Change JV was sent to Accounting, and the material request for ${totalMake} units was sent to Store Keeper.`
-          : `Ready stock checked (${totalReady} units) and Material Request submitted to Store Keeper for ${totalMake} units!`);
+        alert(`Stock checked. Store Keeper material request for ${totalMaterialRequest} units submitted.${finishedChangeQty ? ` Finished Stock Change JV for ${finishedChangeQty} affected pieces sent to Accounting.` : ''}`);
         setActiveStage('material_requested');
       }
       setStockCheckOrder(null);
@@ -1305,8 +1296,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
               <div className="flex items-center gap-2">
                 <Boxes className="w-5 h-5 text-amber-400" />
                 <div>
-                  <h3 className="font-bold text-sm text-white">Ready Stock Check & Manufacturing Request</h3>
-                  <p className="text-[10px] text-amber-400 font-mono">Order #{stockCheckOrder.id}</p>
+                  <h3 className="font-bold text-sm text-white whitespace-nowrap">Stock Check & Manufacturing Request</h3>
                 </div>
               </div>
               <button
@@ -1319,10 +1309,10 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
             <div className="p-3.5 sm:p-5 space-y-4 overflow-y-auto min-h-0 flex-1 overscroll-contain">
               <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200/60">
-                <span className="text-[11px] font-bold text-slate-500 uppercase">Customer & Items</span>
-                <p className="text-xs font-bold text-slate-900 mt-0.5">
-                  {stockCheckOrder.customerShopName || stockCheckOrder.customerName} ({stockCheckOrder.city || 'Surat'})
+                <p className="text-base font-black text-slate-950">
+                  {stockCheckOrder.customerShopName || stockCheckOrder.customerName} <span className="font-semibold text-slate-700">({stockCheckOrder.city || 'Surat'})</span>
                 </p>
+                <p className="text-xs font-mono font-bold text-slate-700 mt-1">Order #{stockCheckOrder.masterOrderId || stockCheckOrder.id}</p>
                 <p className="text-xs text-slate-600 mt-1">
                   Ordered Qty:{' '}
                   <strong className="text-slate-900 font-black">
@@ -1331,7 +1321,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 </p>
               </div>
 
-              {itemSplits.reduce((total, item) => total + (item.isRejected ? 0 : item.toManufactureQty), 0) > 0 && (
+              {itemSplits.some(item => !item.isRejected && item.materialRequestQty > 0) && (
                 <div className="bg-white p-3 rounded-2xl border border-slate-200">
                   <label className="block text-xs font-bold text-slate-800 mb-1" htmlFor="production-material-storekeeper">
                     Store Keeper for this material request
@@ -1358,22 +1348,23 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="block text-xs font-bold text-slate-800">
-                    Item-Wise Ready Stock vs Manufacturing Split
+                    Item-Wise Stock Check & Store Keeper Request
                   </label>
                   <span className="text-[10px] text-slate-500 font-semibold">
-                    Deficit auto-calculated per SKU
+                    Only Finish and Finish drivers are manufactured
                   </span>
                 </div>
 
                 <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-2xs">
-                  <MatrixScrollContainer minWidth="min-w-[500px]" maxHeightClass="max-h-60">
-                    <table className="w-full text-left text-xs min-w-[500px]">
+                  <MatrixScrollContainer minWidth="min-w-[700px]" maxHeightClass="max-h-60">
+                    <table className="w-full text-left text-xs min-w-[700px]">
                     <thead className="bg-slate-100 text-[10px] uppercase font-bold text-slate-600 border-b border-slate-200 sticky top-0">
                       <tr>
-                        <th className="p-2.5">Model & Product</th>
+                        <th className="p-2.5">Supply Type & Product</th>
                         <th className="p-2.5 text-center">Ordered</th>
                         <th className="p-2.5 text-center">Ready Stock</th>
                         <th className="p-2.5 text-center">To Manufacture</th>
+                        <th className="p-2.5 text-center">Store Keeper Request</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -1382,7 +1373,12 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                         return (
                           <tr key={item.id || idx} className={`transition-colors ${isRej ? 'bg-rose-50/70 text-slate-400 line-through decoration-rose-500 decoration-2 opacity-75' : 'hover:bg-slate-50/70'}`}>
                             <td className="p-2.5">
-                              <span className={`font-mono font-bold block ${isRej ? 'text-slate-400 line-through' : 'text-amber-800'}`}>{formatOrderItemLine(item, { includeSupplyType: false })}</span>
+                              <div className="flex items-center gap-2 min-w-0 whitespace-nowrap">
+                                <span className="shrink-0 rounded border border-slate-300 bg-slate-100 px-1.5 py-0.5 text-[9px] font-black uppercase text-slate-700">
+                                  {item.requiresProduction ? (String(item.supplyType || item.supply_type || item.itemType || '').toLowerCase() === 'driver' ? 'Finish Driver' : 'Finish') : String(item.supplyType || item.supply_type || item.itemType || 'Ready-made')}
+                                </span>
+                                <span className={`font-mono font-bold ${isRej ? 'text-slate-400 line-through' : 'text-amber-800'}`}>{formatOrderItemLine(item, { includeSupplyType: false })}</span>
+                              </div>
                             </td>
                             <td className="p-2.5 text-center font-mono font-bold">
                               {isRej ? (
@@ -1392,60 +1388,10 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                               )}
                             </td>
                             <td className="p-2.5 text-center">
-                              {isRej ? (
-                                <span className="no-underline px-2 py-0.5 rounded text-[9px] font-black bg-rose-100 text-rose-700 border border-rose-200 uppercase tracking-wider inline-block">
-                                  REJECTED
-                                </span>
-                              ) : (
-                                <input
-                                  type="number"
-                                  min="0"
-                                  max={item.orderedQty}
-                                  value={item.readyStockQty}
-                                  onChange={(e) => {
-                                    const val = Math.max(0, Math.min(item.orderedQty, Number(e.target.value) || 0));
-                                    setItemSplits(prev => prev.map((p, pIdx) => {
-                                      if (pIdx === idx) {
-                                        return {
-                                          ...p,
-                                          readyStockQty: val,
-                                          finishedStockChangeQty: Math.min(val, Number(p.finishedStockChangeQty) || 0),
-                                          toManufactureQty: Math.max(0, p.orderedQty - val)
-                                        };
-                                      }
-                                      return p;
-                                    }));
-                                  }}
-                                  className="w-16 px-2 py-1 bg-emerald-50 border border-emerald-300 rounded-lg text-center font-bold text-emerald-900 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 font-mono text-xs"
-                                />
-                              )}
-                            </td>
-                            <td className="p-2.5 text-center">
-                              {isRej ? (
-                                <span className="text-slate-400 font-mono text-xs line-through">0 pcs</span>
-                              ) : (
-                                <input
-                                  type="number"
-                                  min="0"
-                                  max={item.orderedQty}
-                                  value={item.toManufactureQty}
-                                  onChange={(e) => {
-                                    const val = Math.max(0, Number(e.target.value) || 0);
-                                    setItemSplits(prev => prev.map((p, pIdx) => {
-                                      if (pIdx === idx) {
-                                        return {
-                                          ...p,
-                                          toManufactureQty: val
-                                        };
-                                      }
-                                      return p;
-                                    }));
-                                  }}
-                                  className="w-16 px-2 py-1 bg-orange-50 border border-orange-300 rounded-lg text-center font-bold text-orange-900 focus:outline-hidden focus:ring-2 focus:ring-orange-500 font-mono text-xs"
-                                />
-                              )}
-                            </td>
-                          </tr>
+{isRej ? <span className="text-rose-700">REJECTED</span> : item.requiresProduction ? <input aria-label={`Ready stock for ${item.modelNumber}`} type="number" min="0" max={item.orderedQty} value={item.readyStockQty || ''} onChange={e => { const val=Math.max(0,Math.min(item.orderedQty,Number(e.target.value)||0)); setItemSplits(prev=>prev.map((p,pIdx)=>pIdx===idx?{...p,readyStockQty:val,toManufactureQty:Math.max(0,p.orderedQty-val),materialRequestQty:Math.max(0,p.orderedQty-val)}:p)); }} className="w-16 px-2 py-1 bg-emerald-50 border border-emerald-300 rounded-lg text-center font-bold text-emerald-900 font-mono text-xs" /> : <span className="text-slate-500">Not applicable</span>}
+</td>
+                            <td className="p-2.5 text-center">{isRej ? '0 pcs' : item.requiresProduction ? <span className="font-mono font-bold text-orange-800">{item.toManufactureQty} pcs</span> : <span className="text-slate-500">Ready-made</span>}</td>
+                          <td className="p-2.5 text-center font-mono font-bold">{isRej?'—':item.requiresProduction?item.toManufactureQty:item.orderedQty} pcs</td></tr>
                         );
                       })}
                     </tbody>
@@ -1458,9 +1404,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                         <td className="p-2.5 text-center font-mono text-emerald-700">
                           {itemSplits.reduce((acc, it) => acc + (it.isRejected || it.status === 'rejected' ? 0 : it.readyStockQty), 0)} Ready
                         </td>
-                        <td className="p-2.5 text-center font-mono text-orange-700">
-                          {itemSplits.reduce((acc, it) => acc + (it.isRejected || it.status === 'rejected' ? 0 : it.toManufactureQty), 0)} Mfg
-                        </td>
+                        <td className="p-2.5 text-center font-mono text-orange-700">{itemSplits.reduce((a,it)=>a+(it.isRejected||it.status==='rejected'||!it.requiresProduction?0:it.toManufactureQty),0)} Mfg</td>
+                        <td className="p-2.5 text-center font-mono">{itemSplits.reduce((a,it)=>a+(it.isRejected||it.status==='rejected'?0:(it.requiresProduction?it.toManufactureQty:it.orderedQty)),0)} Request</td>
                       </tr>
                     </tfoot>
                   </table>
@@ -1473,16 +1418,16 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 <div>
                   <span className="text-[10px] uppercase font-bold text-amber-900">Total Deliverable / Billing Qty</span>
                   <p className="text-xs text-amber-800">
-                    Ready Stock ({itemSplits.reduce((acc, it) => acc + it.readyStockQty, 0)}) + Mfg ({itemSplits.reduce((acc, it) => acc + it.toManufactureQty, 0)})
+                    Ready finished stock ({itemSplits.reduce((a,it)=>a+(it.requiresProduction?it.readyStockQty:0),0)}) + manufacturing ({itemSplits.reduce((a,it)=>a+(it.requiresProduction?it.toManufactureQty:0),0)}) + ready-made ({itemSplits.reduce((a,it)=>a+(!it.requiresProduction?it.orderedQty:0),0)})
                   </p>
                 </div>
                 <span className="text-xl font-black text-amber-950 font-mono">
-                  {itemSplits.reduce((acc, it) => acc + it.readyStockQty + it.toManufactureQty, 0)} units
+                  {itemSplits.reduce((a,it)=>a+(it.requiresProduction?it.readyStockQty+it.toManufactureQty:it.orderedQty),0)} units
                 </span>
               </div>
 
               {/* If 0 to manufacture -> 100% Ready Stock -> Direct to QC notice */}
-              {itemSplits.reduce((acc, it) => acc + (it.isRejected || it.status === 'rejected' ? 0 : it.toManufactureQty), 0) === 0 && (
+              {itemSplits.reduce((acc,it)=>acc+(it.isRejected||it.status==='rejected'?0:(it.requiresProduction?it.toManufactureQty:it.orderedQty)),0)===0 && (
                 <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-2xl flex items-center gap-2.5 text-xs text-emerald-950 font-bold">
                   <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
                   <div>
@@ -1502,7 +1447,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                   rows={2}
                   value={stockCheckNotes}
                   onChange={(e) => setStockCheckNotes(e.target.value)}
-                  placeholder="e.g. Standard housing components and cool white drivers requested"
                   className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500 text-slate-800"
                 />
               </div>
@@ -1517,58 +1461,12 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                       className="mt-0.5 h-4 w-4 accent-violet-700"
                     />
                     <span className="space-y-0.5">
-                      <strong className="block text-xs text-violet-950">Finished Stock Change — separate Accounting Stock JV</strong>
-                      <span className="block text-[11px] text-violet-800">
-                        Select this only when some ready finished pieces need a colour/specification change. The separate JV records only the affected quantity; it is unchecked by default.
-                      </span>
+                      <strong className="block text-xs text-violet-950">Finished Stock Change JV</strong>
                     </span>
                   </label>
                   {requestFinishedStockChange && (
                     <div>
-                      <label className="block text-xs font-bold text-violet-950 mb-1">
-                        What change is required in finished stock? *
-                      </label>
-                      <textarea
-                        rows={3}
-                        required
-                        maxLength={1000}
-                        value={finishedStockChangeNotes}
-                        onChange={(e) => setFinishedStockChangeNotes(e.target.value)}
-                        placeholder="e.g. Convert 20 ready pieces from 6K colour to 4K for this order."
-                        className="w-full px-3 py-2 text-xs bg-white border border-violet-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-violet-500 text-slate-800"
-                      />
-                      <div className="mt-2 space-y-2">
-                        <p className="text-[10px] font-bold uppercase tracking-wide text-violet-900">Pieces requiring a change, by item</p>
-                        {itemSplits.map((item, idx) => {
-                          const readyQty = item.isRejected || item.status === 'rejected' ? 0 : Number(item.readyStockQty) || 0;
-                          if (readyQty <= 0) return null;
-                          return (
-                            <label key={item.id || idx} className="flex items-center justify-between gap-3 rounded-lg border border-violet-200 bg-white px-2.5 py-2 text-[11px]">
-                              <span className="min-w-0 flex-1 truncate text-slate-800">{formatOrderItemLine(item, { includeSupplyType: false })}<span className="ml-1 text-violet-700">({readyQty} ready)</span></span>
-                              <input
-                                aria-label={`Pieces requiring finish change for ${item.modelNumber}`}
-                                type="number"
-                                min="0"
-                                max={readyQty}
-                                step="1"
-                                value={Number(item.finishedStockChangeQty) || 0}
-                                onChange={event => {
-                                  const nextQty = Math.min(readyQty, Math.max(0, Math.floor(Number(event.target.value) || 0)));
-                                  setItemSplits(previous => previous.map((entry, entryIndex) =>
-                                    entryIndex === idx ? { ...entry, finishedStockChangeQty: nextQty } : entry
-                                  ));
-                                }}
-                                className="w-20 rounded-lg border border-violet-300 bg-violet-50 px-2 py-1 text-center font-mono font-bold text-violet-950"
-                              />
-                            </label>
-                          );
-                        })}
-                        <p className="text-[10px] text-violet-800">
-                          Ready: <strong>{itemSplits.reduce((sum, item) => sum + (item.isRejected || item.status === 'rejected' ? 0 : item.readyStockQty), 0)} pcs</strong>
-                          <span className="mx-1.5">·</span>
-                          Requiring change: <strong>{itemSplits.reduce((sum, item) => sum + (item.isRejected || item.status === 'rejected' ? 0 : Number(item.finishedStockChangeQty) || 0), 0)} pcs</strong>
-                        </p>
-                      </div>
+                      <textarea aria-label="Finished stock change description" rows={3} required maxLength={1000} value={finishedStockChangeNotes} onChange={(e) => setFinishedStockChangeNotes(e.target.value)} className="w-full px-3 py-2 text-xs bg-white border border-violet-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-violet-500 text-slate-800" />
                     </div>
                   )}
                 </div>
@@ -1588,15 +1486,15 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 onClick={handleConfirmStockCheck}
                 disabled={submittingStockCheck}
                 className={`px-5 py-2.5 text-xs font-black rounded-xl shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5 transition-all ${
-                  itemSplits.reduce((acc, it) => acc + (it.isRejected || it.status === 'rejected' ? 0 : it.toManufactureQty), 0) === 0
+                  itemSplits.reduce((acc,it)=>acc+(it.isRejected||it.status==='rejected'?0:(it.requiresProduction?it.toManufactureQty:it.orderedQty)),0)===0
                     ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-200 ring-2 ring-emerald-300'
                     : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
                 }`}
               >
                 {submittingStockCheck
                   ? 'Processing...'
-                  : itemSplits.reduce((acc, it) => acc + (it.isRejected || it.status === 'rejected' ? 0 : it.toManufactureQty), 0) === 0
-                  ? '✓ 100% Ready Stock → Send Directly to QC (Skip SKD)'
+                  : itemSplits.reduce((acc,it)=>acc+(it.isRejected||it.status==='rejected'?0:(it.requiresProduction?it.toManufactureQty:it.orderedQty)),0)===0
+                  ? '✓ Ready Stock → Send Directly to QC'
                   : 'Submit Material Request to Store Keeper'}
               </button>
             </div>
