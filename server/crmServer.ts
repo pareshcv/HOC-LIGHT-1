@@ -10743,11 +10743,21 @@ identifier, password } = req.body;
     if (isTerminalCancelledOrder(order)) return res.status(409).json({ error: 'Cancelled orders cannot post stock journals.' });
     const request = order.finishedStockChangeRequest;
     if (!request || request.status !== 'PENDING') return res.status(409).json({ error: 'No pending finished stock change request exists for this order.' });
-    const qty = Number(request.readyStockQty) || 0;
     const changeNotes = String(request.notes || '').trim();
     const items = Array.isArray(request.items) ? request.items : [];
-    const itemQty = items.reduce((sum: number, item: any) => sum + (Number(item.quantity) || 0), 0);
-    if (qty <= 0 || changeNotes.length < 5 || Math.abs(itemQty - qty) > 0.000001) {
+    const hasExplicitChangeQuantities = request.changeQuantity !== undefined || items.some((item: any) => item.changeQuantity !== undefined);
+    const changeQtyForItem = (item: any) => item.changeQuantity !== undefined
+      ? Math.max(0, Number(item.changeQuantity) || 0)
+      : hasExplicitChangeQuantities ? 0 : Math.max(0, Number(item.quantity) || 0);
+    const postingItems = items.filter((item: any) => changeQtyForItem(item) > 0);
+    const qty = request.changeQuantity !== undefined
+      ? Number(request.changeQuantity) || 0
+      : hasExplicitChangeQuantities
+        ? postingItems.reduce((sum: number, item: any) => sum + changeQtyForItem(item), 0)
+        : Number(request.readyStockQty) || 0;
+    const itemQty = postingItems.reduce((sum: number, item: any) => sum + changeQtyForItem(item), 0);
+    const invalidItemChange = postingItems.some((item: any) => changeQtyForItem(item) > (Number(item.quantity) || 0));
+    if (qty <= 0 || qty > (Number(request.readyStockQty) || 0) || changeNotes.length < 5 || invalidItemChange || Math.abs(itemQty - qty) > 0.000001) {
       return res.status(409).json({ error: 'Finished stock request is incomplete or item quantities do not match.' });
     }
     if ((db.stockJvRecords || []).some((record: any) =>
@@ -10772,13 +10782,16 @@ identifier, password } = req.body;
       issuedBy: request.requestedBy, notes: 'Finished stock specification/color change verified and posted.',
       finishedStockChangeNotes: changeNotes,
       finishedStockChangeNoteBy: request.requestedBy,
-      items: items.map((item: any) => ({
-        id: item.id, modelNumber: String(item.modelNumber || 'Unspecified model'),
-        productName: String(item.productName || item.modelNumber || 'Finished product'),
-        quantity: Number(item.quantity) || 0, orderedQuantity: Number(item.quantity) || 0,
-        issuedQuantity: Number(item.quantity) || 0, unit: 'pcs',
-        description: item.variant || 'Finished stock specification change', checked: true, isRejected: false
-      })),
+      items: postingItems.map((item: any) => {
+        const changedQty = changeQtyForItem(item);
+        return {
+          id: item.id, modelNumber: String(item.modelNumber || 'Unspecified model'),
+          productName: String(item.productName || item.modelNumber || 'Finished product'),
+          quantity: changedQty, orderedQuantity: Number(item.quantity) || 0,
+          issuedQuantity: changedQty, unit: 'pcs',
+          description: item.variant || 'Finished stock specification change', checked: true, isRejected: false
+        };
+      }),
       totalQuantity: qty, checkedCount: items.length
     };
     if (!db.stockJvRecords) db.stockJvRecords = [];
@@ -10795,7 +10808,7 @@ identifier, password } = req.body;
       stockEntry.postedAt = now.toISOString(); stockEntry.postedBy = jvRecord.postedBy;
     }
     appendOrderAudit(order, 'FINISHED_STOCK_CHANGE_JV_POSTED', `Finished Stock Change JV Posted: ${jvRef}`,
-      `Accounting posted a finished stock change JV for ${qty} ready pieces. Instructions: ${changeNotes}`,
+      `Accounting posted a finished stock change JV for ${qty} pieces requiring change from ${Number(request.readyStockQty) || 0} ready pieces. Instructions: ${changeNotes}`,
       updatedBy || jvRecord.postedBy, 'ACCOUNTING', { jvNumber: jvRef, quantity: qty, items: jvRecord.items });
     saveDatabase(db);
     return res.json({ success: true, order, jvRecord, message: `Finished Stock Change JV #${jvRef} posted successfully.` });
