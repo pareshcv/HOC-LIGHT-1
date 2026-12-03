@@ -104,6 +104,7 @@ import {
   startOrderListColumnBackfill,
   isOrderListBackfillReady,
   claimOrderWriteIdempotency,
+  allocateEnterpriseOrderSequence,
   completeOrderWriteIdempotency,
   isCrmSqlCutoverEnabled,
   isOrdersSqlCutoverEnabled,
@@ -269,7 +270,7 @@ export function getIndianDateTime(now = new Date()): { dateStr: string; timeStr:
   return { dateStr, timeStr };
 }
 
-export function generateEnterpriseOrderId(db: ExtendedDatabase, now = new Date()): string {
+export async function generateEnterpriseOrderId(db: ExtendedDatabase, now = new Date()): Promise<string> {
   // Format: OD{HHmm}{DD}{MM}{YY}_{001} (Asia/Kolkata timezone)
   const formatter = new Intl.DateTimeFormat('en-IN', {
     timeZone: 'Asia/Kolkata',
@@ -290,21 +291,16 @@ export function generateEnterpriseOrderId(db: ExtendedDatabase, now = new Date()
   const mm = (partMap.month || '01').padStart(2, '0');
   const yy = (partMap.year || '26').padStart(2, '0');
 
-  // Annual counter reset: key is full 4-digit year
+  // Keep the historical year counter, but reconcile it with both the loaded
+  // orders and the SQL allocator on every create. The SQL upsert serializes
+  // allocations across simultaneous requests and separate Node processes.
   const fullYearFormatter = new Intl.DateTimeFormat('en-IN', {
     timeZone: 'Asia/Kolkata',
     year: 'numeric'
   });
   const currentYear = fullYearFormatter.format(now);
-  
-  if (!db.orderCounters) {
-    db.orderCounters = {};
-  }
+  if (!db.orderCounters) db.orderCounters = {};
 
-  // The SQL-cutover order rows are authoritative after hydration, while
-  // orderCounters may come from an older KV snapshot. Reconcile the counter
-  // against the currently loaded order IDs on every allocation so a deploy
-  // cannot reuse a suffix that already exists in SQL.
   let maxExistingSeq = 0;
   for (const order of db.orders || []) {
     const match = String(order?.id || order?.masterOrderId || '').match(/_(\d+)$/);
@@ -315,11 +311,15 @@ export function generateEnterpriseOrderId(db: ExtendedDatabase, now = new Date()
 
   const storedCounter = Number(db.orderCounters[currentYear]);
   const lastAllocatedSeq = Number.isSafeInteger(storedCounter) && storedCounter > 0 ? storedCounter : 0;
-  const nextSeq = Math.max(maxExistingSeq, lastAllocatedSeq) + 1;
-  if (!Number.isSafeInteger(nextSeq)) throw new Error('Order ID sequence is exhausted.');
+  const minimumSequence = Math.max(maxExistingSeq, lastAllocatedSeq);
+  const allocatedSequence = await allocateEnterpriseOrderSequence(minimumSequence);
+  if (allocatedSequence === null && isOrdersSqlCutoverEnabled()) {
+    throw new Error('The SQL order ID allocator is unavailable; order creation was stopped to prevent a duplicate ID.');
+  }
+  const nextSeq = allocatedSequence ?? minimumSequence + 1;
+  if (!Number.isSafeInteger(nextSeq) || nextSeq <= 0) throw new Error('Order ID sequence is exhausted.');
   db.orderCounters[currentYear] = nextSeq;
-  const seq = String(nextSeq).padStart(3, '0');
-  return `OD${hh}${min}${dd}${mm}${yy}_${seq}`;
+  return `OD${hh}${min}${dd}${mm}${yy}_${String(nextSeq).padStart(3, '0')}`;
 }
 
 export function generateEnterpriseInquiryId(db: ExtendedDatabase, now = new Date()): string {
@@ -5134,7 +5134,7 @@ identifier, password } = req.body;
       readyStockQty = 0, toManufactureQty, convertedBy, convertedRole = 'sales_rep',
       deliveryTimeline, emergencyProduction } = body;
 
-    const performConversion = (db: ExtendedDatabase): any => {
+    const performConversion = async (db: ExtendedDatabase): Promise<any> => {
       const existingAuditIds = new Set((db.auditLogs || []).map((entry: any) => String(entry?.id || '')));
       const existingNotificationIds = new Set((db.notifications || []).map((entry: any) => String(entry?.id || '')));
       const enquiry = (db.enquiries || []).find(e => e.id === id);
@@ -5153,7 +5153,7 @@ identifier, password } = req.body;
   
       const now = new Date();
       const { dateStr, timeStr } = getIndianDateTime(now);
-      const orderId = generateEnterpriseOrderId(db, now);
+      const orderId = await generateEnterpriseOrderId(db, now);
   
       let orderItems = Array.isArray(items) && items.length > 0 ? items : (enquiry.inquiryItems || []);
       // Preserve ALL items including rejected items with isRejected: true flag and full supplyType retention
@@ -5404,7 +5404,13 @@ identifier, password } = req.body;
 
     if (conversionGateState === 'legacy') {
       const db = ensureCrmDataInitialized(preflightDb);
-      const result = performConversion(db);
+      let result: any;
+      try {
+        result = await performConversion(db);
+      } catch (error) {
+        console.error('[Order ID Allocation] Inquiry conversion stopped:', error);
+        return res.status(503).json({ error: 'ORDER_ID_ALLOCATION_UNAVAILABLE', message: 'Order creation is temporarily unavailable. Please retry shortly.' });
+      }
       if (result.changed) saveDatabase(db);
       return res.status(result.status).json(result.body);
     }
@@ -5509,7 +5515,7 @@ identifier, password } = req.body;
           }
         }
 
-        const result = performConversion(workingDb);
+        const result = await performConversion(workingDb);
         if (result.status !== 200) fail(result.status, result.body);
         if (!result.changed) {
           await completeOrderWriteIdempotency(requestKey, 'crm_conversion', requestHash, 200, result.body, { connection });
@@ -5650,7 +5656,7 @@ identifier, password } = req.body;
   });
 
   // Direct Factory Order (Create Order Directly Without Prior Inquiry by Authorized Sales Rep or Admin)
-  router.post('/crm/direct-factory-order', requireRoles('MAIN_ADMIN', 'ADMIN', 'SALES_REPRESENTATIVE', 'SALES_HEAD'), (req: Request, res: Response) => {
+  router.post('/crm/direct-factory-order', requireRoles('MAIN_ADMIN', 'ADMIN', 'SALES_REPRESENTATIVE', 'SALES_HEAD'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const authSession = (req as any).user as any;
     const authRole = String(authSession?.role || '').toUpperCase();
@@ -5705,7 +5711,13 @@ identifier, password } = req.body;
 
     const now = new Date();
     const { dateStr, timeStr } = getIndianDateTime(now);
-    const orderId = generateEnterpriseOrderId(db, now);
+    let orderId: string;
+    try {
+      orderId = await generateEnterpriseOrderId(db, now);
+    } catch (error) {
+      console.error('[Order ID Allocation] Direct factory order stopped:', error);
+      return res.status(503).json({ success: false, error: 'ORDER_ID_ALLOCATION_UNAVAILABLE', message: 'Order creation is temporarily unavailable. Please retry shortly.' });
+    }
 
     let orderItems = Array.isArray(items) && items.length > 0 ? items : [];
     orderItems = orderItems.map((it: any, itemIndex: number) => ({
@@ -6391,7 +6403,7 @@ identifier, password } = req.body;
   });
 
   // Custom Factory Order & Inquiry Creation (For extra unlisted models, bulk SKD & manual/unregistered client leads)
-  router.post('/crm/custom-order', (req: Request, res: Response) => {
+  router.post('/crm/custom-order', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const authUser = (req as any).user;
     const authRole = String(authUser?.role || '').toUpperCase();
@@ -6579,7 +6591,13 @@ identifier, password } = req.body;
 
     let placedCustomOrder: OrderRecord | null = null;
     if (status === 'converted') {
-      const orderId = generateEnterpriseOrderId(db, now);
+      let orderId: string;
+      try {
+        orderId = await generateEnterpriseOrderId(db, now);
+      } catch (error) {
+        console.error('[Order ID Allocation] Inquiry order creation stopped:', error);
+        return res.status(503).json({ error: 'ORDER_ID_ALLOCATION_UNAVAILABLE', message: 'Order creation is temporarily unavailable. Please retry shortly.' });
+      }
       placedCustomOrder = {
         id: orderId,
         masterOrderId: orderId,
@@ -6727,7 +6745,7 @@ identifier, password } = req.body;
   // ==========================================
 
   // Customer Places Order Request (Auto routed to Assigned Sales Rep)
-  router.post('/orders', (req: Request, res: Response) => {
+  router.post('/orders', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { customerId, items, notes, totalQuantity, shareInstructions, deliveryTimeline, emergencyProduction } = req.body;
     const authUser = (req as any).user;
@@ -6767,7 +6785,13 @@ identifier, password } = req.body;
 
     const now = new Date();
     const { dateStr, timeStr } = getIndianDateTime(now);
-    const orderId = generateEnterpriseOrderId(db, now);
+    let orderId: string;
+    try {
+      orderId = await generateEnterpriseOrderId(db, now);
+    } catch (error) {
+      console.error('[Order ID Allocation] Customer order stopped:', error);
+      return res.status(503).json({ error: 'ORDER_ID_ALLOCATION_UNAVAILABLE', message: 'Order creation is temporarily unavailable. Please retry shortly.' });
+    }
     const activeItems = (items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected');
     const computedTotalQty = activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 1), 0);
 
