@@ -580,15 +580,25 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
   // Destination Action 1: Send directly via WhatsApp to specific destination / party
   const handleSendDestinationWhatsApp = async () => {
     if (!currentDocument) return;
-    const file = await getPhotocopyFile();
-    if (!file) {
-      setCopyFeedback('Could not prepare the document image. No link was shared.');
-      setTimeout(() => setCopyFeedback(null), 4000);
-      return;
+    try {
+      const file = await getPhotocopyFile();
+      if (!file) throw new Error('Could not prepare the JPG photocopy.');
+      if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({
+          title: currentDocument.title,
+          text: currentDocument.shareMessage?.trim() || `Photocopy: ${currentDocument.title}`,
+          files: [file]
+        });
+        setCopyFeedback('JPG photocopy and its details were sent together to the selected app.');
+      } else {
+        const revoke = triggerStoredFileDownload(file, file.name);
+        setTimeout(revoke, 30_000);
+        setCopyFeedback('JPG downloaded. This browser cannot share the photo and details together; attach this JPG in WhatsApp.');
+      }
+    } catch (error: any) {
+      if (error?.name !== 'AbortError') setCopyFeedback(error?.message || 'Could not share the JPG photocopy.');
     }
-    const shared = await shareContent({ title: currentDocument.title, text: currentDocument.shareMessage, files: [file] });
-    setCopyFeedback(shared ? 'Share menu opened. Choose an app to send the document image.' : 'Choose an app in the share prompt to send the document image.');
-    setTimeout(() => setCopyFeedback(null), 3000);
+    setTimeout(() => setCopyFeedback(null), 4000);
   };
 
   // Destination Action 2: Copy image photocopy directly to clipboard (for pasting in WhatsApp Web, Email, Slack, etc.)
@@ -615,13 +625,21 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
 
       const supports = typeof ClipboardItem !== 'undefined' ? (ClipboardItem as any).supports : undefined;
       const jpegClipboardSupported = typeof supports !== 'function' || supports('image/jpeg');
+      let copied = false;
       if (!isPdf && navigator.clipboard?.write && typeof ClipboardItem !== 'undefined' && jpegClipboardSupported) {
-        await navigator.clipboard.write([new ClipboardItem({ 'image/jpeg': file })]);
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/jpeg': file })]);
+          copied = true;
+        } catch {
+          copied = false;
+        }
+      }
+      if (copied) {
         setCopyFeedback('JPG photocopy copied to clipboard.');
       } else {
         const revoke = triggerStoredFileDownload(file, file.name);
         setTimeout(revoke, 30_000);
-        setCopyFeedback('JPG photocopy downloaded. This browser does not support copying JPEG images to the clipboard.');
+        setCopyFeedback('JPG photocopy downloaded. This browser cannot copy JPEG images to the clipboard.');
       }
       setIsPreparingCopy(false);
       setTimeout(() => setCopyFeedback(null), 3500);
@@ -635,23 +653,36 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
   };
 
   // Destination Action 3: Send via Email / Gmail
-  const handleSendDestinationEmail = () => {
+  const handleSendDestinationEmail = async () => {
     if (!currentDocument) return;
-    const docTitle = currentDocument.title || 'Official Document Photocopy';
-    const orderInfo = currentDocument.orderNumber || currentDocument.orderId 
-      ? `Order #${currentDocument.orderNumber || currentDocument.orderId}` 
-      : '';
-    const subject = encodeURIComponent(`[Photocopy] ${docTitle} ${orderInfo ? `- ${orderInfo}` : ''}`);
-    const body = encodeURIComponent(
-      `Hello,\n\nPlease find the requested photocopy of ${docTitle}.\n\n` +
-      (currentDocument.customerName ? `Party Name: ${currentDocument.customerName}\n` : '') +
-      (orderInfo ? `Order: ${orderInfo}\n` : '') +
-      (customNote ? `Notes: ${customNote}\n` : '') +
-      `\nView / Download Photocopy Link:\n${activeUrl}\n\nBest regards,\nHOC Lighting Solutions`
-    );
-    window.open(`mailto:?subject=${subject}&body=${body}`, '_blank');
-    setCopyFeedback('Email application opened!');
-    setTimeout(() => setCopyFeedback(null), 3000);
+    setIsPreparingCopy(true);
+    try {
+      const file = await getPhotocopyFile();
+      if (!file) throw new Error('Could not prepare the photocopy attachment.');
+      const orderInfo = currentDocument.orderNumber || currentDocument.orderId
+        ? `Order #${currentDocument.orderNumber || currentDocument.orderId}`
+        : '';
+      const text = [
+        `Photocopy: ${currentDocument.title || 'Official Document'}`,
+        currentDocument.customerName ? `Party: ${currentDocument.customerName}` : '',
+        orderInfo,
+        currentDocument.shareMessage?.trim() || '',
+        customNote ? `Notes: ${customNote}` : ''
+      ].filter(Boolean).join('\n');
+      if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ title: currentDocument.title || 'Photocopy', text, files: [file] });
+        setCopyFeedback('JPG/PDF attachment and its details were sent together to the selected app.');
+      } else {
+        const revoke = triggerStoredFileDownload(file, file.name);
+        setTimeout(revoke, 30_000);
+        setCopyFeedback('Photocopy downloaded. This browser cannot attach the file and details together; attach it in your email app.');
+      }
+    } catch (error: any) {
+      if (error?.name !== 'AbortError') setCopyFeedback(error?.message || 'Could not prepare the photocopy attachment.');
+    } finally {
+      setIsPreparingCopy(false);
+      setTimeout(() => setCopyFeedback(null), 4000);
+    }
   };
 
   // Destination Action 4: Print Physical Photocopy
