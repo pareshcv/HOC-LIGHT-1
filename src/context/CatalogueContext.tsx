@@ -167,10 +167,12 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
 
   // Fetch remote data from server
   const remoteDataRequestRef = React.useRef<Promise<void> | null>(null);
+  const settingsMutationVersionRef = React.useRef(0);
 
   const fetchRemoteData = useCallback(() => {
     if (remoteDataRequestRef.current) return remoteDataRequestRef.current;
 
+    const requestSettingsVersion = settingsMutationVersionRef.current;
     const request = (async () => {
         try {
           const adminToken = safeLocalStorage.getItem('hoc_admin_token') || safeSessionStorage.getItem('hoc_admin_token');
@@ -193,6 +195,7 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
               if (!normalizedSettings.whatsappTemplate || normalizedSettings.whatsappTemplate.includes('I am interested in inquiry for:') || normalizedSettings.whatsappTemplate.includes('Hello HOC Light & Lacto Enterprise')) {
                 normalizedSettings.whatsappTemplate = 'Hello!  Lacto Enterprise,\\n\\nI am interested in your Products \\n\\nPlease share your Products catelogue.\\n\\nThank you.';
               }
+              if (requestSettingsVersion !== settingsMutationVersionRef.current) return;
               setSettings(normalizedSettings);
               setSettingsRemoteLoaded(true);
               safeLocalStorage.setItem('hoc_settings', JSON.stringify(normalizedSettings));
@@ -652,6 +655,7 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
 
   // Settings Actions
   const updateSettings = async (newSettings: Partial<WebsiteSettings>): Promise<WebsiteSettings> => {
+    const mutationVersion = ++settingsMutationVersionRef.current;
     try {
       const token = safeLocalStorage.getItem('hoc_admin_token') || safeLocalStorage.getItem('hoc_member_token') || '';
       const response = await fetch('/api/settings', {
@@ -670,10 +674,12 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
         throw new Error(result.message || result.error || `Settings save failed (HTTP ${response.status}).`);
       }
       const savedSettings: WebsiteSettings = { ...settings, ...newSettings, ...(result && typeof result === 'object' ? result as Partial<WebsiteSettings> : {}) };
-      setSettings(savedSettings);
-      setSettingsLoaded(true);
-      setSettingsRemoteLoaded(true);
-      safeLocalStorage.setItem('hoc_settings', JSON.stringify(savedSettings));
+      if (mutationVersion === settingsMutationVersionRef.current) {
+        setSettings(savedSettings);
+        setSettingsLoaded(true);
+        setSettingsRemoteLoaded(true);
+        safeLocalStorage.setItem('hoc_settings', JSON.stringify(savedSettings));
+      }
       return savedSettings;
     } catch (e) {
       console.error('Settings were not saved to the server:', e);
