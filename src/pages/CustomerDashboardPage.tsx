@@ -992,7 +992,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                                   title: `Approved Proforma Invoice Rev #${approvedPi.revisionNumber}`,
                                   orderId: ord.id,
                                   customerName: currentUser?.fullName || currentUser?.shopName || ord.customerName,
-                                  shareMessage: formatPiSplitShareMessage(approvedPi.paymentBreakdown),
+                                  shareMessage: formatPiSplitShareMessage((approvedPi as any).paymentBreakdown),
                                   documentType: 'PI'
                                 })}
                                 className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg flex items-center gap-1 shadow-2xs cursor-pointer"
