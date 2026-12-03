@@ -2074,7 +2074,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                           <div className="mt-0.5 text-[10px] text-slate-600">{revision.isCurrentApproved ? 'Current approved PI' : revision.verified ? 'Verified historical revision' : 'Pending revision'}</div>
                         </div>
                         {revision.piFileUrl ? (
-                          <button type="button" onClick={() => openDocumentViewer({url: revision.piFileUrl, title: `Proforma Invoice Rev #${revision.revisionNumber}`, orderId: order.id, customerName: order.customerShopName || order.customerName, documentType: 'PI'})} className="shrink-0 rounded-md border border-blue-200 bg-white px-3 py-1.5 text-[11px] font-bold text-blue-700">View PI</button>
+                          <button type="button" onClick={() => openDocumentViewer({url: revision.piFileUrl, title: `Proforma Invoice Rev #${revision.revisionNumber}`, orderId: order.id, customerName: order.customerShopName || order.customerName, shareMessage: formatPiSplitShareMessage(revision.paymentBreakdown), documentType: 'PI'})} className="shrink-0 rounded-md border border-blue-200 bg-white px-3 py-1.5 text-[11px] font-bold text-blue-700">View PI</button>
                         ) : <span className="shrink-0 text-[10px] text-slate-400">No document</span>}
                       </div>
                     )) : <p className="text-[11px] text-slate-500">No PI revisions are recorded.</p>}
