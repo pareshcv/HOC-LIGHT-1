@@ -868,6 +868,52 @@ function checkAndBumpOrderVersionRequest(req: Request, res: Response, db: any, o
   return true;
 }
 
+function buildStagePhotoPreview(order: any): Array<{ url: string; thumbnailUrl?: string; stageKey: 'MATERIAL' | 'PACKING' | 'PARCEL' | 'BILTY' }> {
+  const photos = new Map<string, { url: string; thumbnailUrl?: string; stageKey: 'MATERIAL' | 'PACKING' | 'PARCEL' | 'BILTY' }>();
+  const add = (rawUrl: unknown, stageKey: 'MATERIAL' | 'PACKING' | 'PARCEL' | 'BILTY', rawThumbnail?: unknown) => {
+    if (typeof rawUrl !== 'string') return;
+    const url = rawUrl.trim();
+    if (!url || url.length > 4096 || url.startsWith('data:image/')) return;
+    const thumbnailUrl = typeof rawThumbnail === 'string' && rawThumbnail.length <= 4096 && !rawThumbnail.startsWith('data:image/')
+      ? rawThumbnail.trim() || undefined
+      : undefined;
+    const existing = photos.get(url);
+    if (existing) {
+      if (!existing.thumbnailUrl && thumbnailUrl) existing.thumbnailUrl = thumbnailUrl;
+      return;
+    }
+    photos.set(url, { url, thumbnailUrl, stageKey });
+  };
+
+  (Array.isArray(order?.materialIssuedPhotos) ? order.materialIssuedPhotos : []).forEach((url: unknown, index: number) =>
+    add(url, 'MATERIAL', order?.materialIssuedPhotoThumbnailUrls?.[index] || order?.materialPhotoThumbnailUrls?.[index]));
+  (Array.isArray(order?.materialPhotoUrls) ? order.materialPhotoUrls : []).forEach((url: unknown, index: number) =>
+    add(url, 'MATERIAL', order?.materialPhotoThumbnailUrls?.[index]));
+  if (order?.materialIssuedPhoto) add(order.materialIssuedPhoto, 'MATERIAL', order?.materialIssuedPhotoThumbnailUrl);
+
+  (Array.isArray(order?.packingPhotoUrls) ? order.packingPhotoUrls : []).forEach((url: unknown, index: number) =>
+    add(url, 'PACKING', order?.packingPhotoThumbnailUrls?.[index]));
+  if (order?.packingPhotoUrl) add(order.packingPhotoUrl, 'PACKING', order?.packingPhotoThumbnailUrl);
+
+  (Array.isArray(order?.parcelPhotoUrls) ? order.parcelPhotoUrls : []).forEach((url: unknown, index: number) =>
+    add(url, 'PARCEL', order?.parcelPhotoThumbnailUrls?.[index]));
+  if (order?.parcelPhotoUrl) add(order.parcelPhotoUrl, 'PARCEL', order?.parcelPhotoThumbnailUrl);
+  if (order?.parcelLabelPhoto) add(order.parcelLabelPhoto, 'PARCEL');
+
+  if (order?.biltyPhotoUrl) add(order.biltyPhotoUrl, 'BILTY');
+  if (order?.biltyPhoto) add(order.biltyPhoto, 'BILTY');
+
+  for (const photo of Array.isArray(order?.factoryPhotos) ? order.factoryPhotos : []) {
+    const stage = String(photo?.stage || '').toUpperCase();
+    if (!photo?.photoUrl || stage.includes('SUPERSEDED')) continue;
+    if (stage.includes('PACK') || stage.includes('SKD_HOUSING')) add(photo.photoUrl, 'PACKING', photo.thumbnailUrl || photo.thumbUrl);
+    else if (stage.includes('PARCEL') || stage.includes('FINAL_PARCEL')) add(photo.photoUrl, 'PARCEL', photo.thumbnailUrl || photo.thumbUrl);
+    else if (stage.includes('BILTY') || stage.includes('LR')) add(photo.photoUrl, 'BILTY', photo.thumbnailUrl || photo.thumbUrl);
+    else if (stage.includes('MAT') || stage.includes('RAW')) add(photo.photoUrl, 'MATERIAL', photo.thumbnailUrl || photo.thumbUrl);
+  }
+  return [...photos.values()];
+}
+
 function presentStaffOrder(db: any, user: any, order: any, authRole: string): any {
   const permission = hasOrderAccountingDataPermission(db, user);
   const role = String(user?.role || '').toUpperCase();
@@ -7632,12 +7678,16 @@ identifier, password } = req.body;
       }
       const visibleOrders = authRole === 'CUSTOMER'
         ? page.map((order: any) => projectOrderListSummary(sanitizeCustomerOrderNestedFinancials(order)))
-        : page.map((order: any) => projectOrderListSummary(
-            presentStaffOrder(db, authUser, order, authRole),
-            hasOrderHistoryTimelinePermission(db, authUser) ||
-              ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole),
-            ['SALES_REPRESENTATIVE', 'SALES_HEAD', 'ACCOUNTING', 'MAIN_ADMIN', 'ADMIN'].includes(authRole)
-          ));
+        : page.map((order: any) => ({
+            ...projectOrderListSummary(
+              presentStaffOrder(db, authUser, order, authRole),
+              hasOrderHistoryTimelinePermission(db, authUser) ||
+                ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole),
+              ['SALES_REPRESENTATIVE', 'SALES_HEAD', 'ACCOUNTING', 'MAIN_ADMIN', 'ADMIN'].includes(authRole)
+            ),
+            // Keep list payloads small: return photo URLs and optional thumbnails only; media bytes stay lazy-loaded.
+            stagePhotoPreview: buildStagePhotoPreview(order)
+          }));
       const summaryMonth = String(req.query.month || 'ALL');
       const historyOrders = allVisibleOrders.filter((order: any) => isItemInSelectedMonth(order, summaryMonth));
       const accountingOrderCounts = {
@@ -9828,103 +9878,134 @@ identifier, password } = req.body;
     });
   });
 
-  // Factory Head & Admin: Replace LR/Bilty or Parcel Photos on Completed/Dispatched Orders
+  // Authorized staff may add or remove Packing, Parcel, and Bilty photos without changing order or billing data.
   router.post('/orders/:id/replace-dispatch-photos', requireRoles('FACTORY_MANAGER', 'STORE_KEEPER_WAREHOUSE', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { parcelPhotoUrl, parcelPhotoUrls, biltyPhotoUrl, replacementReason, updatedBy } = req.body;
-
+    const { parcelPhotoUrl, parcelPhotoUrls, biltyPhotoUrl, packingPhotoUrls, replacementReason, updatedBy } = req.body;
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
-    if (!order) {
-      return res.status(404).json({ error: 'Master Order not found.' });
-    }
-
+    if (!order) return res.status(404).json({ error: 'Master Order not found.' });
     if (!replacementReason || typeof replacementReason !== 'string' || !replacementReason.trim()) {
-      return res.status(400).json({ error: 'Replacement reason is strictly required.' });
+      return res.status(400).json({ error: 'Photo update reason is required.' });
     }
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
 
-    const editorName = updatedBy || (req as any).user?.name || 'Factory Head';
+    const editorName = String(updatedBy || (req as any).user?.name || 'Factory Head').slice(0, 120);
     const nowIso = new Date().toISOString();
-    const reasonText = replacementReason.trim();
+    const reasonText = replacementReason.trim().slice(0, 500);
+    if (!Array.isArray(order.factoryPhotos)) order.factoryPhotos = [];
 
-    if (!order.factoryPhotos) order.factoryPhotos = [];
-
-    // 1. Replace Bilty / LR photo if provided and changed
-    if (biltyPhotoUrl && typeof biltyPhotoUrl === 'string' && biltyPhotoUrl.trim().length > 0) {
-      const newBilty = biltyPhotoUrl.trim();
-      if (newBilty !== order.biltyPhotoUrl) {
-        const oldBilty = order.biltyPhotoUrl || order.biltyPhoto;
-        if (oldBilty) {
-          order.factoryPhotos.push({
-            id: `photo-old-bilty-${Date.now()}`,
-            stage: 'BILTY_SUPERSEDED',
-            photoUrl: oldBilty,
-            uploadedBy: editorName,
-            uploadedAt: nowIso,
-            notes: `Superseded bilty photo. Reason: "${reasonText}"`
-          });
-        }
-        order.biltyPhotoUrl = newBilty;
-        order.biltyPhoto = newBilty;
+    const cleanPhotoList = (value: unknown): string[] => {
+      if (!Array.isArray(value)) return [];
+      return [...new Set(value
+        .filter((url): url is string => typeof url === 'string')
+        .map(url => url.trim())
+        .filter(url => url.length > 0 && url.length <= 4096 && !url.startsWith('data:image/')))]
+        .slice(0, 100);
+    };
+    const unique = (urls: unknown[]): string[] => [...new Set(urls.filter((url): url is string => typeof url === 'string').map(url => url.trim()).filter(Boolean))];
+    const markRemoved = (
+      category: 'PACKING' | 'PARCEL' | 'BILTY',
+      oldUrls: string[],
+      keepUrls: string[],
+      stageNames: string[]
+    ) => {
+      const keep = new Set(keepUrls);
+      const removed = oldUrls.filter(url => !keep.has(url));
+      for (const photo of order.factoryPhotos) {
+        const stage = String(photo?.stage || '').toUpperCase();
+        if (!stageNames.includes(stage) || !removed.includes(String(photo?.photoUrl || ''))) continue;
+        photo.stage = `${category}_SUPERSEDED`;
+        photo.uploadedBy = editorName;
+        photo.uploadedAt = nowIso;
+        photo.notes = [photo.notes, `Removed from current ${category.toLowerCase()} gallery. Reason: "${reasonText}"`].filter(Boolean).join(' | ');
+      }
+      removed.forEach((url, index) => {
+        const alreadyRecorded = order.factoryPhotos.some((photo: any) =>
+          String(photo?.photoUrl || '') === url && String(photo?.stage || '').toUpperCase() === `${category}_SUPERSEDED`);
+        if (alreadyRecorded) return;
         order.factoryPhotos.push({
-          id: `photo-lr-${Date.now()}`,
-          stage: 'BILTY_RECEIPT',
-          photoUrl: newBilty,
+          id: `photo-removed-${category.toLowerCase()}-${Date.now()}-${index}`,
+          stage: `${category}_SUPERSEDED`,
+          photoUrl: url,
           uploadedBy: editorName,
           uploadedAt: nowIso,
-          notes: `Replaced bilty photo. Reason: "${reasonText}"`
-        });
-      }
-    }
-
-    // 2. Replace Parcel photos if provided and changed
-    const newParcels: string[] = Array.isArray(parcelPhotoUrls) && parcelPhotoUrls.length > 0
-      ? parcelPhotoUrls.filter(Boolean)
-      : parcelPhotoUrl ? [parcelPhotoUrl] : [];
-
-    if (newParcels.length > 0) {
-      const oldParcels = order.parcelPhotoUrls || (order.parcelPhotoUrl ? [order.parcelPhotoUrl] : []);
-      if (oldParcels.length > 0 && JSON.stringify(oldParcels) !== JSON.stringify(newParcels)) {
-        oldParcels.forEach((oldP, idx) => {
-          order.factoryPhotos.push({
-            id: `photo-old-par-${Date.now()}-${idx}`,
-            stage: 'PARCEL_SUPERSEDED',
-            photoUrl: oldP,
-            uploadedBy: editorName,
-            uploadedAt: nowIso,
-            notes: `Superseded parcel photo #${idx + 1}. Reason: "${reasonText}"`
-          });
-        });
-      }
-
-      order.parcelPhotoUrl = newParcels[0];
-      order.parcelPhotoUrls = newParcels;
-      order.parcelLabelPhoto = newParcels[0];
-
-      newParcels.forEach((pUrl, idx) => {
-        order.factoryPhotos.push({
-          id: `photo-par-replaced-${Date.now()}-${idx}`,
-          stage: 'FINAL_PARCEL',
-          photoUrl: pUrl,
-          uploadedBy: editorName,
-          uploadedAt: nowIso,
-          notes: `Replaced parcel photo #${idx + 1}. Reason: "${reasonText}"`
+          notes: `Removed from current ${category.toLowerCase()} gallery. Reason: "${reasonText}"`
         });
       });
+    };
+    const addCurrent = (category: 'PACKING' | 'PARCEL' | 'BILTY', urls: string[], stageName: string) => {
+      const active = new Set(order.factoryPhotos
+        .filter((photo: any) => String(photo?.stage || '').toUpperCase() === stageName)
+        .map((photo: any) => String(photo?.photoUrl || '')));
+      urls.forEach((url, index) => {
+        if (active.has(url)) return;
+        order.factoryPhotos.push({
+          id: `photo-${category.toLowerCase()}-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 7)}`,
+          stage: stageName,
+          photoUrl: url,
+          uploadedBy: editorName,
+          uploadedAt: nowIso,
+          notes: `Added to ${category.toLowerCase()} gallery. Reason: "${reasonText}"`
+        });
+        active.add(url);
+      });
+    };
+
+    const replacePacking = req.body.replacePackingPhotos === true || Array.isArray(packingPhotoUrls);
+    const replaceParcel = req.body.replaceParcelPhotos === true || Array.isArray(parcelPhotoUrls) ||
+      (typeof parcelPhotoUrl === 'string' && parcelPhotoUrl.trim().length > 0);
+    const replaceBilty = req.body.replaceBiltyPhotos === true ||
+      (typeof biltyPhotoUrl === 'string' && biltyPhotoUrl.trim().length > 0);
+
+    if (replacePacking) {
+      const oldPacking = unique([
+        ...(Array.isArray(order.packingPhotoUrls) ? order.packingPhotoUrls : []),
+        order.packingPhotoUrl,
+        ...order.factoryPhotos.filter((photo: any) => ['PACKING', 'SKD_HOUSING'].includes(String(photo?.stage || '').toUpperCase())).map((photo: any) => photo.photoUrl)
+      ]);
+      const nextPacking = cleanPhotoList(packingPhotoUrls);
+      markRemoved('PACKING', oldPacking, nextPacking, ['PACKING', 'SKD_HOUSING']);
+      order.packingPhotoUrls = nextPacking;
+      order.packingPhotoUrl = nextPacking[0] || '';
+      addCurrent('PACKING', nextPacking, 'PACKING');
     }
 
-    appendOrderAudit(order, 'PHOTO_REPLACEMENT', 'Dispatch Photos Replaced',
-      `Factory photos replaced by ${editorName}. Reason: "${reasonText}". Order status and billing preserved.`,
+    if (replaceParcel) {
+      const oldParcels = unique([
+        ...(Array.isArray(order.parcelPhotoUrls) ? order.parcelPhotoUrls : []),
+        order.parcelPhotoUrl,
+        order.parcelLabelPhoto,
+        ...order.factoryPhotos.filter((photo: any) => ['PARCEL', 'FINAL_PARCEL'].includes(String(photo?.stage || '').toUpperCase())).map((photo: any) => photo.photoUrl)
+      ]);
+      const supplied = Array.isArray(parcelPhotoUrls) ? parcelPhotoUrls : (parcelPhotoUrl ? [parcelPhotoUrl] : []);
+      const nextParcels = cleanPhotoList(supplied);
+      markRemoved('PARCEL', oldParcels, nextParcels, ['PARCEL', 'FINAL_PARCEL']);
+      order.parcelPhotoUrls = nextParcels;
+      order.parcelPhotoUrl = nextParcels[0] || '';
+      order.parcelLabelPhoto = nextParcels[0] || '';
+      addCurrent('PARCEL', nextParcels, 'FINAL_PARCEL');
+    }
+
+    if (replaceBilty) {
+      const oldBilty = unique([
+        order.biltyPhotoUrl,
+        order.biltyPhoto,
+        ...order.factoryPhotos.filter((photo: any) => ['BILTY', 'BILTY_RECEIPT', 'LR'].includes(String(photo?.stage || '').toUpperCase())).map((photo: any) => photo.photoUrl)
+      ]);
+      const nextBilty = cleanPhotoList(biltyPhotoUrl ? [biltyPhotoUrl] : []);
+      markRemoved('BILTY', oldBilty, nextBilty, ['BILTY', 'BILTY_RECEIPT', 'LR']);
+      order.biltyPhotoUrl = nextBilty[0] || '';
+      order.biltyPhoto = nextBilty[0] || '';
+      addCurrent('BILTY', nextBilty, 'BILTY_RECEIPT');
+    }
+
+    appendOrderAudit(order, 'PHOTO_REPLACEMENT', 'Order Photos Updated',
+      `Packing, Parcel, or Bilty photos updated by ${editorName}. Reason: "${reasonText}". Order status, quantities, and billing preserved.`,
       editorName, (req as any).user?.role || 'FACTORY_MANAGER'
     );
-
     saveDatabase(db);
-    return res.json({
-      success: true,
-      message: 'Dispatch photos replaced successfully.',
-      order
-    });
+    return res.json({ success: true, message: 'Order photos updated successfully.', order });
   });
 
   // Factory Head Order Acceptance (Legacy compatibility wrapper)

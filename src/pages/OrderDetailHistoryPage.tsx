@@ -1,7 +1,7 @@
 import { isAccountingBillingPendingOrder } from '../utils/accountingBillingQueue';
 import { isAccountingStockJvPendingOrder } from '../utils/accountingStockJvQueue';
 import { auditDepartment, formatAuditTimestamp } from '../utils/orderAuditUtils';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useCatalogue } from '../context/CatalogueContext';
@@ -67,6 +67,14 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const { memberUser, memberRole, salesRepUser } = useCustomerAuth();
   const { isAdminAuthenticated } = useCatalogue();
   const { openDocumentViewer } = useDocumentViewer();
+
+  const returnClickHandledRef = useRef(false);
+  const handleReturn = () => {
+    if (returnClickHandledRef.current) return;
+    returnClickHandledRef.current = true;
+    onBack();
+  };
+  useEffect(() => { returnClickHandledRef.current = false; }, [orderId]);
 
   const [order, setOrder] = useState<OrderRecord | null>(null);
   const [loading, setLoading] = useState(true);
@@ -303,7 +311,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
           <h2 className="text-lg font-bold">Order Not Found</h2>
           <p className="text-sm text-[var(--theme-muted)]">{error || `Could not find order ID #${orderId}`}</p>
           <button
-            onClick={onBack}
+            onClick={handleReturn}
             className="w-full py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-sm transition-all"
           >
             Go Back

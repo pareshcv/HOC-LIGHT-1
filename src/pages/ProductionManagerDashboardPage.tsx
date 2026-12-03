@@ -99,7 +99,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const [dashboardStageCounts, setDashboardStageCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(false);
   const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(() => getAppNavigationSnapshotValue('hocProductionSearch', ''));
+  useEffect(() => { replaceAppNavigationSnapshot({ hocProductionSearch: searchQuery }); }, [searchQuery]);
   const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
 
   const handleDueDaysChange = (val: string) => {

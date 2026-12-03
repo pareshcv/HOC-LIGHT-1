@@ -174,6 +174,7 @@ export function extractAllOrderPhotos(order: any): CollectedPhotoItem[] {
     order.factoryPhotos.forEach((fp: FactoryPhoto) => {
       let stage: 'MATERIAL' | 'QC' | 'PACKING' | 'PARCEL' | 'BILTY' | 'OTHER' = 'OTHER';
       const stUpper = (fp.stage || '').toUpperCase();
+      if (stUpper.includes('SUPERSEDED')) return;
       if (stUpper.includes('PACK') || stUpper.includes('SKD_HOUSING')) stage = 'PACKING';
       else if (stUpper.includes('PARCEL') || stUpper.includes('FINAL_PARCEL')) stage = 'PARCEL';
       else if (stUpper.includes('BILTY') || stUpper.includes('LR')) stage = 'BILTY';
@@ -198,6 +199,17 @@ export function extractAllOrderPhotos(order: any): CollectedPhotoItem[] {
       if (details.photoUrl) addPhoto(details.photoUrl, 'PACKING', aud.action || aud.title, aud.performedBy);
       if (details.parcelPhotoUrl) addPhoto(details.parcelPhotoUrl, 'PARCEL', aud.action || aud.title, aud.performedBy);
       if (details.biltyPhotoUrl) addPhoto(details.biltyPhotoUrl, 'BILTY', aud.action || aud.title, aud.performedBy);
+    });
+  }
+
+  // Dashboard list APIs attach URL-only previews so every uploaded stage photo can be reached
+  // without putting media bytes or the full audit trail into each paginated order payload.
+  if (Array.isArray(order.stagePhotoPreview)) {
+    order.stagePhotoPreview.forEach((photo: any) => {
+      const stage = ['MATERIAL', 'PACKING', 'PARCEL', 'BILTY', 'QC', 'OTHER'].includes(String(photo?.stageKey || '').toUpperCase())
+        ? String(photo.stageKey).toUpperCase() as CollectedPhotoItem['stageKey']
+        : 'OTHER';
+      addPhoto(photo?.url, stage, undefined, undefined, undefined, photo?.thumbnailUrl);
     });
   }
 
@@ -258,7 +270,7 @@ export const OrderStagePhotosGrid: React.FC<OrderStagePhotosGridProps> = ({
   // 1. Compact View (Used in dense table rows or cards)
   if (variant === 'compact') {
     return (
-      <div className={`flex items-center gap-1.5 flex-wrap ${className}`}>
+      <div className={`flex max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain py-1 ${className}`} aria-label={`Order photos: ${photos.length} total`}>
         {photos.map((item, idx) => (
           <button
             key={idx}

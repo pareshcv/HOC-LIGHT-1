@@ -1,8 +1,9 @@
 import { StagePhotoPicker } from './StagePhotoPicker';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { OrderRecord } from '../../types';
 import { X, CheckCircle2, RefreshCw } from 'lucide-react';
 import { AuthenticatedMediaImage } from '../common/AuthenticatedMediaImage';
+import { extractAllOrderPhotos } from './OrderStagePhotosGrid';
 
 interface ReplaceDispatchPhotosModalProps {
   isOpen: boolean;
@@ -14,6 +15,9 @@ interface ReplaceDispatchPhotosModalProps {
   onPhotosReplaced?: (updatedOrder: OrderRecord) => void;
 }
 
+const photosForStage = (order: OrderRecord, stage: 'PACKING' | 'PARCEL' | 'BILTY') =>
+  [...new Set(extractAllOrderPhotos(order).filter(photo => photo.stageKey === stage).map(photo => photo.url))];
+
 export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProps> = ({
   isOpen,
   stageCamera = false,
@@ -23,25 +27,43 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
   currentUserName = 'Factory Head',
   onPhotosReplaced
 }) => {
-  const [biltyPhotoUrl, setBiltyPhotoUrl] = useState<string>('');
+  const [biltyPhotoUrls, setBiltyPhotoUrls] = useState<string[]>([]);
+  const [packingPhotoUrls, setPackingPhotoUrls] = useState<string[]>([]);
   const [parcelPhotoUrls, setParcelPhotoUrls] = useState<string[]>([]);
   const [replacementReason, setReplacementReason] = useState<string>('');
-  const [uploadingBilty, setUploadingBilty] = useState(false);
-  const [uploadingParcels, setUploadingParcels] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!isOpen || !order) return;
+    setBiltyPhotoUrls(photosForStage(order, 'BILTY'));
+    setPackingPhotoUrls(photosForStage(order, 'PACKING'));
+    setParcelPhotoUrls(photosForStage(order, 'PARCEL'));
+    setReplacementReason('');
+    setError(null);
+    setSuccessMsg(null);
+  }, [isOpen, order]);
+
   if (!isOpen || !order) return null;
+
+  const originalBilty = photosForStage(order, 'BILTY');
+  const originalPacking = photosForStage(order, 'PACKING');
+  const originalParcels = photosForStage(order, 'PARCEL');
+  const hasChanges =
+    JSON.stringify(biltyPhotoUrls) !== JSON.stringify(originalBilty) ||
+    JSON.stringify(packingPhotoUrls) !== JSON.stringify(originalPacking) ||
+    JSON.stringify(parcelPhotoUrls) !== JSON.stringify(originalParcels);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!replacementReason.trim()) {
-      setError('Please provide a mandatory replacement reason.');
+      setError('Please provide a mandatory photo update reason.');
       return;
     }
-    if (!biltyPhotoUrl && parcelPhotoUrls.length === 0) {
-      setError('Please select or upload at least one replacement Bilty or Parcel photo.');
+    if (!hasChanges) {
+      setError('Add or remove at least one Bilty, Packaging, or Parcel photo before saving.');
       return;
     }
 
@@ -56,8 +78,12 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
         method: 'POST',
         headers,
         body: JSON.stringify({
-          biltyPhotoUrl: biltyPhotoUrl || undefined,
-          parcelPhotoUrls: parcelPhotoUrls.length > 0 ? parcelPhotoUrls : undefined,
+          replaceBiltyPhotos: true,
+          biltyPhotoUrl: biltyPhotoUrls[0] || '',
+          replacePackingPhotos: true,
+          packingPhotoUrls,
+          replaceParcelPhotos: true,
+          parcelPhotoUrls,
           replacementReason: replacementReason.trim(),
           updatedBy: currentUserName
         })
@@ -65,153 +91,129 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to replace dispatch photos.');
+        throw new Error(data.error || 'Failed to update order photos.');
       }
 
-      setSuccessMsg('Dispatch photos replaced successfully!');
-      if (onPhotosReplaced && data.order) {
-        onPhotosReplaced(data.order);
-      }
-      setTimeout(() => {
+      setSuccessMsg('Order photos updated successfully.');
+      if (onPhotosReplaced && data.order) onPhotosReplaced(data.order);
+      window.setTimeout(() => {
         setSuccessMsg(null);
         onClose();
-      }, 1200);
+      }, 700);
     } catch (err: any) {
-      setError(err?.message || 'Could not replace dispatch photos.');
+      setError(err?.message || 'Could not update order photos.');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const currentBilty = order.biltyPhotoUrl || order.biltyPhoto;
-  const currentParcels = order.parcelPhotoUrls || (order.parcelPhotoUrl ? [order.parcelPhotoUrl] : []);
+  const renderCurrentPhotos = (
+    urls: string[],
+    setUrls: React.Dispatch<React.SetStateAction<string[]>>,
+    label: string
+  ) => urls.length > 0 ? (
+    <div className="flex flex-nowrap gap-2 overflow-x-auto overscroll-x-contain pb-2" aria-label={label}>
+      {urls.map((url, index) => (
+        <div key={url + index} className="relative shrink-0">
+          <AuthenticatedMediaImage url={url} alt={`${label} ${index + 1}`} className="h-20 w-20 rounded-lg border border-slate-300 bg-slate-100 object-contain" />
+          <button
+            type="button"
+            aria-label={`Remove ${label} photo ${index + 1}`}
+            title="Remove photo"
+            disabled={submitting}
+            onClick={() => setUrls(current => current.filter((_, itemIndex) => itemIndex !== index))}
+            className="absolute -right-1.5 -top-1.5 z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-red-600 text-white shadow"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ))}
+    </div>
+  ) : (
+    <p className="rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-500">No current {label.toLowerCase()} photos.</p>
+  );
+
+  const section = (
+    number: number,
+    label: string,
+    urls: string[],
+    setUrls: React.Dispatch<React.SetStateAction<string[]>>,
+    kind: 'Bilty' | 'Packing' | 'Parcel',
+    multiple = true
+  ) => (
+    <section className="space-y-2 border-t border-slate-200 pt-3">
+      <div className="flex items-center justify-between gap-2">
+        <label className="font-bold text-slate-800 text-xs">{number}. {label} <span className="font-medium text-slate-500">({urls.length})</span></label>
+      </div>
+      {renderCurrentPhotos(urls, setUrls, label)}
+      <StagePhotoPicker
+        kind={kind}
+        multiple={multiple}
+        cameraEnabled={stageCamera}
+        galleryLabel={`Add ${label} Photo${multiple ? '(s)' : ''}`}
+        disabled={submitting || uploading}
+        onBusy={setUploading}
+        onPhoto={url => setUrls(current => multiple ? [...current, url] : [url])}
+      />
+    </section>
+  );
 
   return (
-    <div className="fixed inset-0 z-[120] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 overflow-y-auto">
-      <div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
-        {/* Header */}
-        <div className="bg-slate-900 text-white p-4 flex items-center justify-between shrink-0">
+    <div className="fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto bg-slate-950/80 p-3 backdrop-blur-xs">
+      <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between bg-slate-900 p-4 text-white">
           <div className="flex items-center gap-2">
-            <RefreshCw className="w-5 h-5 text-amber-400" />
-            <h3 className="font-bold text-sm sm:text-base">Replace Completed Order Photos</h3>
+            <RefreshCw className="h-5 w-5 text-amber-400" />
+            <h3 className="text-sm font-bold sm:text-base">Manage Completed Order Photos</h3>
           </div>
-          <button type="button" disabled={submitting} onClick={onClose} className="text-slate-400 hover:text-white p-1">
-            <X className="w-5 h-5" />
+          <button type="button" disabled={submitting} onClick={onClose} aria-label="Close photo manager" className="rounded-lg p-2 text-slate-300 hover:bg-slate-700 hover:text-white">
+            <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* Content */}
-        <form onSubmit={handleSubmit} className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1 text-xs">
-          <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-amber-900">
+        <form id="order-photo-manager-form" onSubmit={handleSubmit} className="flex-1 space-y-4 overflow-y-auto p-4 text-xs sm:p-6">
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-900">
             <p className="font-bold">Order #{order.masterOrderId || order.id} — {order.customerShopName || order.customerName}</p>
-            <p className="text-[11px] text-amber-800 mt-0.5">
-              Authorized Photo Correction: Order status, quantities, and billing remain 100% untouched. Superseded photo references are saved in audit history.
+            <p className="mt-0.5 text-[11px] text-amber-800">
+              Add or remove Packing, Parcel, and Bilty photos. Order status, quantities, and billing remain unchanged; photo changes are recorded in the audit history.
             </p>
           </div>
 
-          {error && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-800 font-medium">
-              {error}
-            </div>
-          )}
-
+          {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 font-medium text-red-800">{error}</div>}
           {successMsg && (
-            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-900 font-bold flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              <span>{successMsg}</span>
+            <div role="status" className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 font-bold text-emerald-900">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600" /><span>{successMsg}</span>
             </div>
           )}
 
-          {/* Current vs Replacement Bilty */}
-          <div className="space-y-2 pt-1 border-t border-slate-200">
-            <label className="font-bold text-slate-800 block text-xs">
-              1. Bilty / LR Transport Receipt Photo
-            </label>
-            <div className="flex items-center gap-3">
-              {currentBilty ? (
-                <div className="shrink-0 text-center">
-                  <span className="text-[10px] font-bold text-slate-500 block mb-1">Current Photo</span>
-                  <AuthenticatedMediaImage url={currentBilty} alt="Current Bilty" className="w-20 h-20 object-cover rounded-lg border border-slate-200" />
-                </div>
-              ) : (
-                <div className="shrink-0 w-20 h-20 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400 font-bold text-[10px]">
-                  No Current
-                </div>
-              )}
+          {section(1, 'Packing Photos', packingPhotoUrls, setPackingPhotoUrls, 'Packing')}
+          {section(2, 'Parcel Box Photos', parcelPhotoUrls, setParcelPhotoUrls, 'Parcel')}
+          {section(3, 'Bilty / LR Transport Receipt Photo', biltyPhotoUrls, setBiltyPhotoUrls, 'Bilty', false)}
 
-              <div className="flex-1 space-y-1.5 min-w-0">
-                <StagePhotoPicker kind="Bilty" cameraEnabled={stageCamera} galleryLabel="Upload Replacement Bilty" disabled={submitting || uploadingParcels} onBusy={setUploadingBilty} onPhoto={setBiltyPhotoUrl} />
-                {biltyPhotoUrl && (
-                  <div className="text-[11px] text-emerald-700 font-bold flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>New Bilty Photo Ready</span>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Current vs Replacement Parcel Photos */}
-          <div className="space-y-2 pt-2 border-t border-slate-200">
-            <label className="font-bold text-slate-800 block text-xs">
-              2. Parcel Box Photos
-            </label>
-            <div className="space-y-2">
-              {currentParcels.length > 0 && (
-                <div>
-                  <span className="text-[10px] font-bold text-slate-500 block mb-1">Current ({currentParcels.length})</span>
-                  <div className="flex gap-2 overflow-x-auto pb-1">
-                    {currentParcels.map((url, i) => (
-                      <AuthenticatedMediaImage key={i} url={url} alt={`Current Parcel ${i}`} className="w-16 h-16 object-cover rounded-lg border border-slate-200 shrink-0" />
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="flex items-center gap-2 flex-wrap">
-                <StagePhotoPicker kind="Parcel" multiple cameraEnabled={stageCamera} galleryLabel="Upload Replacement Parcel Photo(s)" disabled={submitting || uploadingBilty} onBusy={setUploadingParcels} onPhoto={url => setParcelPhotoUrls(list => [...list, url])} />
-                {parcelPhotoUrls.length > 0 && (
-                  <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
-                    {parcelPhotoUrls.length} Replacement Parcel Photo(s) Added
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Replacement Reason */}
-          <div className="space-y-1 pt-2 border-t border-slate-200">
-            <label className="font-bold text-slate-900 block text-xs">
-              3. Mandatory Replacement Reason <span className="text-red-600">*</span>
-            </label>
+          <div className="space-y-1 border-t border-slate-200 pt-3">
+            <label className="block text-xs font-bold text-slate-900">Photo Update Reason <span className="text-red-600">*</span></label>
             <textarea
               value={replacementReason}
-              onChange={(e) => setReplacementReason(e.target.value)}
-              placeholder="e.g. Cleared blurry scan of transport Bilty receipt / Updated final parcel box photo"
+              onChange={e => setReplacementReason(e.target.value)}
+              placeholder="e.g. Removed duplicate uploads and added the clear final packing photo"
               rows={3}
               required
-              className="w-full p-2.5 border border-slate-300 rounded-xl font-medium outline-none focus:border-amber-500 text-xs"
+              className="w-full rounded-xl border border-slate-300 p-2.5 text-xs font-medium outline-none focus:border-amber-500"
             />
           </div>
-
-          {/* Footer Actions */}
-          <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2 shrink-0">
-            <button
-              type="button"
-              disabled={submitting} onClick={onClose}
-              className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={submitting || uploadingBilty || uploadingParcels || !replacementReason.trim()}
-              className="px-5 py-2 bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-extrabold rounded-xl text-xs flex items-center gap-1.5 shadow-sm"
-            >
-              {submitting ? 'Saving Photo Replacement...' : 'Confirm Photo Replacement'}
-            </button>
-          </div>
         </form>
+
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 p-3">
+          <button type="button" disabled={submitting} onClick={onClose} className="rounded-xl bg-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-300">Cancel</button>
+          <button
+            type="submit"
+            form="order-photo-manager-form"
+            disabled={submitting || uploading || !replacementReason.trim() || !hasChanges}
+            className="flex items-center gap-1.5 rounded-xl bg-amber-500 px-5 py-2 text-xs font-extrabold text-slate-950 shadow-sm hover:bg-amber-400 disabled:opacity-50"
+          >
+            {submitting ? 'Saving Photo Changes...' : 'Save Photo Changes'}
+          </button>
+        </div>
       </div>
     </div>
   );
