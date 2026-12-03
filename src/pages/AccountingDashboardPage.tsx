@@ -2684,6 +2684,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 date={selectedInquiryForPi.date}
                 time={selectedInquiryForPi.time}
                 statusBadge={selectedInquiryForPi.inquiryPiStatus || 'ESTIMATE PI PENDING'}
+                shareMessage={formatPiSplitShareMessage(selectedInquiryForPi.inquiryPiPaymentBreakdown)}
                 items={
                   selectedInquiryForPi.inquiryItems && selectedInquiryForPi.inquiryItems.length > 0
                     ? selectedInquiryForPi.inquiryItems
@@ -2798,6 +2799,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 date={selectedOrderForPi.date}
                 time={selectedOrderForPi.time}
                 statusBadge={selectedOrderForPi.piStatus || 'PI IN PROGRESS'}
+                shareMessage={formatPiSplitShareMessage(getApprovedPiPaymentBreakdown(selectedOrderForPi))}
                 items={selectedOrderForPi.items || []}
                 showQuotedPrice
                 terms={accountingMessage}
