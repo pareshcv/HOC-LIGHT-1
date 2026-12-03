@@ -868,9 +868,9 @@ function checkAndBumpOrderVersionRequest(req: Request, res: Response, db: any, o
   return true;
 }
 
-function buildStagePhotoPreview(order: any): Array<{ url: string; thumbnailUrl?: string; stageKey: 'MATERIAL' | 'PACKING' | 'PARCEL' | 'BILTY' }> {
-  const photos = new Map<string, { url: string; thumbnailUrl?: string; stageKey: 'MATERIAL' | 'PACKING' | 'PARCEL' | 'BILTY' }>();
-  const add = (rawUrl: unknown, stageKey: 'MATERIAL' | 'PACKING' | 'PARCEL' | 'BILTY', rawThumbnail?: unknown) => {
+function buildStagePhotoPreview(order: any): Array<{ url: string; thumbnailUrl?: string; stageKey: 'MATERIAL' | 'PACKING' | 'PARCEL' | 'BILTY' | 'QC' }> {
+  const photos = new Map<string, { url: string; thumbnailUrl?: string; stageKey: 'MATERIAL' | 'PACKING' | 'PARCEL' | 'BILTY' | 'QC' }>();
+  const add = (rawUrl: unknown, stageKey: 'MATERIAL' | 'PACKING' | 'PARCEL' | 'BILTY' | 'QC', rawThumbnail?: unknown) => {
     if (typeof rawUrl !== 'string') return;
     const url = rawUrl.trim();
     if (!url || url.length > 4096 || url.startsWith('data:image/')) return;
@@ -890,6 +890,9 @@ function buildStagePhotoPreview(order: any): Array<{ url: string; thumbnailUrl?:
   (Array.isArray(order?.materialPhotoUrls) ? order.materialPhotoUrls : []).forEach((url: unknown, index: number) =>
     add(url, 'MATERIAL', order?.materialPhotoThumbnailUrls?.[index]));
   if (order?.materialIssuedPhoto) add(order.materialIssuedPhoto, 'MATERIAL', order?.materialIssuedPhotoThumbnailUrl);
+  (Array.isArray(order?.qcPhotoUrls) ? order.qcPhotoUrls : []).forEach((url: unknown, index: number) =>
+    add(url, 'QC', order?.qcPhotoThumbnailUrls?.[index]));
+  if (order?.qcPhotoUrl) add(order.qcPhotoUrl, 'QC', order?.qcPhotoThumbnailUrl);
 
   (Array.isArray(order?.packingPhotoUrls) ? order.packingPhotoUrls : []).forEach((url: unknown, index: number) =>
     add(url, 'PACKING', order?.packingPhotoThumbnailUrls?.[index]));
@@ -910,6 +913,7 @@ function buildStagePhotoPreview(order: any): Array<{ url: string; thumbnailUrl?:
     else if (stage.includes('PARCEL') || stage.includes('FINAL_PARCEL')) add(photo.photoUrl, 'PARCEL', photo.thumbnailUrl || photo.thumbUrl);
     else if (stage.includes('BILTY') || stage.includes('LR')) add(photo.photoUrl, 'BILTY', photo.thumbnailUrl || photo.thumbUrl);
     else if (stage.includes('MAT') || stage.includes('RAW')) add(photo.photoUrl, 'MATERIAL', photo.thumbnailUrl || photo.thumbUrl);
+    else if (stage.includes('QC')) add(photo.photoUrl, 'QC', photo.thumbnailUrl || photo.thumbUrl);
   }
   return [...photos.values()];
 }
