@@ -51,6 +51,8 @@ export const AdminSettingsPage: React.FC = () => {
   // Branding & Logos
   const [hocLogoUrl, setHocLogoUrl] = useState(settings.hocLogoUrl || '');
   const [lactoLogoUrl, setLactoLogoUrl] = useState(settings.lactoLogoUrl || '');
+  const hocLogoDraftDirtyRef = React.useRef(false);
+  const lactoLogoDraftDirtyRef = React.useRef(false);
   const [addressLabelHandleWithCareUrl, setAddressLabelHandleWithCareUrl] = useState(settings.addressLabelHandleWithCareUrl || '');
   const [addressLabelKeepDryUrl, setAddressLabelKeepDryUrl] = useState(settings.addressLabelKeepDryUrl || '');
   const [addressLabelFragileUrl, setAddressLabelFragileUrl] = useState(settings.addressLabelFragileUrl || '');
@@ -234,8 +236,8 @@ export const AdminSettingsPage: React.FC = () => {
 
   // Sync state when settings change from outside or on load
   useEffect(() => {
-    setHocLogoUrl(settings.hocLogoUrl || '');
-    setLactoLogoUrl(settings.lactoLogoUrl || '');
+    if (!hocLogoDraftDirtyRef.current) setHocLogoUrl(settings.hocLogoUrl || '');
+    if (!lactoLogoDraftDirtyRef.current) setLactoLogoUrl(settings.lactoLogoUrl || '');
     setAddressLabelHandleWithCareUrl(settings.addressLabelHandleWithCareUrl || '');
     setAddressLabelKeepDryUrl(settings.addressLabelKeepDryUrl || '');
     setAddressLabelFragileUrl(settings.addressLabelFragileUrl || '');
@@ -867,6 +869,8 @@ export const AdminSettingsPage: React.FC = () => {
         headerMobileEmailText: safeSettingsValue(headerMobileEmailText),
         headerMobileAddressText: safeSettingsValue(headerMobileAddressText)
       });
+      hocLogoDraftDirtyRef.current = false;
+      lactoLogoDraftDirtyRef.current = false;
       triggerToast('All company details & branding updated globally!');
     } catch (err) {
       console.error(err);
@@ -962,7 +966,7 @@ export const AdminSettingsPage: React.FC = () => {
                 {hocLogoUrl ? (
                   <button
                     type="button"
-                    onClick={() => { setHocLogoUrl(''); triggerToast('Reset HOC Light to default vector logo.'); }}
+                    onClick={() => { hocLogoDraftDirtyRef.current = true; setHocLogoUrl(''); triggerToast('Reset HOC Light to default vector logo.'); }}
                     className="text-[10px] text-rose-600 hover:text-rose-700 font-semibold underline cursor-pointer"
                   >
                     Reset to Default
@@ -1000,7 +1004,7 @@ export const AdminSettingsPage: React.FC = () => {
                   type="url"
                   placeholder="https://example.com/hoc-logo.png"
                   value={hocLogoUrl}
-                  onChange={(e) => setHocLogoUrl(e.target.value)}
+                  onChange={(e) => { hocLogoDraftDirtyRef.current = true; setHocLogoUrl(e.target.value); }}
                   className="w-full p-2 bg-white border border-slate-200 rounded-xl focus:border-amber-500 focus:outline-hidden font-mono text-xs"
                 />
               </div>
@@ -1016,7 +1020,7 @@ export const AdminSettingsPage: React.FC = () => {
                   <input
                     type="file"
                     accept="image/*"
-                    onChange={(e) => handleFileUpload(e, setHocLogoUrl, 'hoc_logo')}
+                    onChange={(e) => handleFileUpload(e, (url) => { hocLogoDraftDirtyRef.current = true; setHocLogoUrl(url); }, 'hoc_logo')}
                     className="hidden"
                   />
                 </label>
@@ -1033,7 +1037,7 @@ export const AdminSettingsPage: React.FC = () => {
                 {lactoLogoUrl ? (
                   <button
                     type="button"
-                    onClick={() => { setLactoLogoUrl(''); triggerToast('Reset Lacto Enterprise to default vector logo.'); }}
+                    onClick={() => { lactoLogoDraftDirtyRef.current = true; setLactoLogoUrl(''); triggerToast('Reset Lacto Enterprise to default vector logo.'); }}
                     className="text-[10px] text-rose-600 hover:text-rose-700 font-semibold underline cursor-pointer"
                   >
                     Reset to Default
@@ -1072,7 +1076,7 @@ export const AdminSettingsPage: React.FC = () => {
                   type="url"
                   placeholder="https://example.com/lacto-logo.png"
                   value={lactoLogoUrl}
-                  onChange={(e) => setLactoLogoUrl(e.target.value)}
+                  onChange={(e) => { lactoLogoDraftDirtyRef.current = true; setLactoLogoUrl(e.target.value); }}
                   className="w-full p-2 bg-white border border-slate-200 rounded-xl focus:border-amber-500 focus:outline-hidden font-mono text-xs"
                 />
               </div>
@@ -1088,7 +1092,7 @@ export const AdminSettingsPage: React.FC = () => {
                   <input
                     type="file"
                     accept="image/*"
-                    onChange={(e) => handleFileUpload(e, setLactoLogoUrl, 'lacto_logo')}
+                    onChange={(e) => handleFileUpload(e, (url) => { lactoLogoDraftDirtyRef.current = true; setLactoLogoUrl(url); }, 'lacto_logo')}
                     className="hidden"
                   />
                 </label>
