@@ -2006,7 +2006,7 @@ tests.push({
     assert.equal(isProductionLineManufacturedItem({ supplyType: 'Driver', productName: 'Finish 13-18W driver' }), true);
     assert.equal(isProductionLineManufacturedItem({ supplyType: 'Driver', productName: 'Bare 4-7W driver' }), false);
     assert.equal(isProductionLineManufacturedItem({ supplyType: 'Housing', productName: 'Finish housing' }), false);
-    assert.equal(parseFinishedStockChangeQuantity('10 pcs changed out of 50 ready; convert 6K to 4K', 50), 10);
+    assert.equal(parseFinishedStockChangeQuantity('Convert 10 ready pieces from 6K white to the ordered 4K white specification.', 50), 10);
     assert.equal(parseFinishedStockChangeQuantity('change 6K finish to 4K', 50), null);
   }
 });
