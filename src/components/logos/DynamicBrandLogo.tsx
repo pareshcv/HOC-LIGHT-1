@@ -34,7 +34,7 @@ export const DynamicBrandLogo: React.FC<DynamicLogoProps> = ({
         <img
           src={settings.hocLogoUrl}
           alt={settings.hocBrandName || 'HOC light'}
-          className={`${className} object-contain`}
+          className={`hoc-transparent-media ${className} object-contain`}
           onError={() => setHocImgError(true)}
         />
       );
