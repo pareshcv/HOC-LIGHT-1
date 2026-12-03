@@ -2024,6 +2024,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       const readyStockDisplayQty = itemReadyStockQty || Number(order.readyStockQty) || 0;
                       const itemProducedQty = activeItems.reduce((sum, item) => sum + (Number(item.issuedQuantity ?? item.actualIssuedQty ?? item.producedQuantity) || 0), 0);
                       const producedDisplayQty = itemProducedQty || Number(order.producedQty ?? order.materialIssuedQty ?? order.stockJournalQuantity) || 0;
+                      const reportedProducedQty = Number(order.productionReportedQty);
                       const approvedPayment = getApprovedPiPaymentBreakdown(order);
                       const paymentMode = String(approvedPayment?.paymentMode || '').toLowerCase();
                       const paymentLabel = paymentMode === 'split'
@@ -2059,6 +2060,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                               <div>Source: <strong className="text-slate-900">{order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD' ? 'SKD Line (Packing)' : 'Production Line (QC)'}</strong></div>
                               <div>Ready Stock: <strong className="text-blue-700">{readyStockDisplayQty}</strong></div>
                               <div>Produced: <strong className="text-purple-700">{producedDisplayQty}</strong></div>
+                              {Number.isFinite(reportedProducedQty) && <div>Actual Reported: <strong className="text-indigo-700">{reportedProducedQty}</strong></div>}
                               <div>Deliverable: <strong className="text-amber-900 font-bold">{deliverableQty} units</strong></div>
                             </div>
                             {approvedPayment && (
