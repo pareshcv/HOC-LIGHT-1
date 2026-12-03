@@ -3148,6 +3148,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                                 title: `Approved Inquiry Estimate PI - Order #${ordAny.orderNumber || ordAny.id}`,
                                 subtitle: ordAny.inquiryPiFileName || 'Enquiry_Estimate_PI',
                                 customerName: ordAny.customerShopName || ordAny.customerName,
+                                shareMessage: formatPiSplitShareMessage(getApprovedPiPaymentBreakdown(ordAny)),
                                 documentType: 'PI'
                               })}
                               className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-[11px] flex items-center gap-1 shrink-0 shadow-2xs transition-colors cursor-pointer"
@@ -3174,6 +3175,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                                 title: `Approved Order Proforma Invoice - Order #${ordAny.orderNumber || ordAny.id}`,
                                 subtitle: approvedOrderPi!.fileName,
                                 customerName: ordAny.customerShopName || ordAny.customerName,
+                                shareMessage: formatPiSplitShareMessage(approvedPayment),
                                 documentType: 'PI'
                               })}
                               className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white font-bold rounded-lg text-[11px] flex items-center gap-1 shrink-0 shadow-2xs transition-colors cursor-pointer"
@@ -3817,6 +3819,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                                 url: insAny.piFileUrl,
                                 title: `Order PI - Order #${insAny.masterOrderId || insAny.id}`,
                                 customerName: insAny.customerShopName || insAny.customerName,
+                                shareMessage: formatPiSplitShareMessage(getApprovedPiPaymentBreakdown(insAny)),
                                 documentType: 'PI'
                               })}
                               className="px-2.5 py-1.5 bg-orange-100 hover:bg-orange-200 text-orange-900 border border-orange-300 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
