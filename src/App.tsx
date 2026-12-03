@@ -1245,23 +1245,23 @@ function AlertsOverlayWrapper({ children }: { children: React.ReactNode }) {
 export default function App() {
   return (
     <CatalogueProvider>
-      <StartupExperience>
       <ThemeProvider>
-      <CustomerAuthProvider>
-        <WishlistProvider>
-          <DocumentViewerProvider>
-            <AlertsOverlayWrapper>
-              <PullToRefresh>
-                <PageDesignEditorHost>
-                  <CatalogueAppContent />
-                </PageDesignEditorHost>
-              </PullToRefresh>
-            </AlertsOverlayWrapper>
-          </DocumentViewerProvider>
-        </WishlistProvider>
-      </CustomerAuthProvider>
+        <CustomerAuthProvider>
+          <StartupExperience>
+            <WishlistProvider>
+              <DocumentViewerProvider>
+                <AlertsOverlayWrapper>
+                  <PullToRefresh>
+                    <PageDesignEditorHost>
+                      <CatalogueAppContent />
+                    </PageDesignEditorHost>
+                  </PullToRefresh>
+                </AlertsOverlayWrapper>
+              </DocumentViewerProvider>
+            </WishlistProvider>
+          </StartupExperience>
+        </CustomerAuthProvider>
       </ThemeProvider>
-      </StartupExperience>
     </CatalogueProvider>
   );
 }
