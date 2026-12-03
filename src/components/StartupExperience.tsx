@@ -290,7 +290,7 @@ const StartupPreviewCanvas: React.FC<StartupPreviewCanvasProps> = ({
                   />
                 ) : (
                   <img
-                    className="hoc-startup-product-image"
+                    className="hoc-transparent-media hoc-startup-product-image"
                     key={scene.imageUrl}
                     src={scene.imageUrl}
                     alt={scene.title}
