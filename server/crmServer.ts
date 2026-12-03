@@ -9266,6 +9266,7 @@ identifier, password } = req.body;
     const cleanFinishedChangeNotes = String(finishedStockChangeNotes || '').trim();
     const requestedFinishedChangeQty = Number(finishedStockChangeQty);
     const itemFinishedChangeQty = activeItems.reduce((sum: number, item: any) => sum + (Number(item.finishedStockChangeQty) || 0), 0);
+    if (!requestFinishedChange) activeItems.forEach((item: any) => { item.finishedStockChangeQty = 0; });
     if (requestFinishedChange && rQty <= 0) {
       Object.assign(order, orderBeforeVersionCheck);
       return res.status(400).json({ error: 'Finished stock change requires at least one ready finished piece.' });
