@@ -2684,7 +2684,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 date={selectedInquiryForPi.date}
                 time={selectedInquiryForPi.time}
                 statusBadge={selectedInquiryForPi.inquiryPiStatus || 'ESTIMATE PI PENDING'}
-                shareMessage={formatPiSplitShareMessage(selectedInquiryForPi.inquiryPiPaymentBreakdown)}
+                shareMessage={formatPiSplitShareMessage((selectedInquiryForPi as any).inquiryPiPaymentBreakdown)}
                 items={
                   selectedInquiryForPi.inquiryItems && selectedInquiryForPi.inquiryItems.length > 0
                     ? selectedInquiryForPi.inquiryItems
