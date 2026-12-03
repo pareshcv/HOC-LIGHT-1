@@ -44,7 +44,10 @@ export const DualBrandLogo: React.FC<DualBrandLogoProps> = ({
           </div>
         </div>
       </div>
-    );(layout === 'hero') {
+    );
+  }
+
+  if (layout === 'hero') {
     return (
       <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-4xl mx-auto ${className}`} id="dual-brand-hero">
         {/* Brand 1: HOC light */}
