@@ -343,7 +343,22 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
         body: JSON.stringify(payload)
       });
 
-      const data = await res.json();
+      const responseText = await res.text();
+      let data: any;
+      try {
+        data = JSON.parse(responseText);
+      } catch (parseError) {
+        console.error('Direct factory order returned a non-JSON response.', {
+          status: res.status,
+          requestId: res.headers.get('X-Request-ID'),
+          contentType: res.headers.get('content-type'),
+          responsePreview: responseText.slice(0, 200),
+          parseError
+        });
+        setSubmitting(false);
+        setErrorMessage(`The server returned an unreadable response (HTTP ${res.status}). Refresh the order list before retrying.`);
+        return;
+      }
       setSubmitting(false);
 
       if (!res.ok || !data.success) {

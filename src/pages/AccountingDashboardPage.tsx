@@ -1128,7 +1128,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           setJvVerifiedItems(stockJvItems(latestOrder));
           setJvErrorMessage('This order changed while you were verifying it. The latest order and quantities are loaded; review the checked items and post again.');
         } else {
-          setJvErrorMessage(data.error || 'Failed to post stock JV.');
+          setJvErrorMessage(data.message || data.error || 'Failed to post stock JV.');
         }
       } else {
         const savedJvRef = String(data.order?.lastJvNumber || jvRef);

@@ -105,6 +105,7 @@ import {
   isOrderListBackfillReady,
   claimOrderWriteIdempotency,
   allocateEnterpriseOrderSequence,
+  getNextEnterpriseOrderSequence,
   completeOrderWriteIdempotency,
   isCrmSqlCutoverEnabled,
   isOrdersSqlCutoverEnabled,
@@ -312,7 +313,9 @@ export async function generateEnterpriseOrderId(db: ExtendedDatabase, now = new 
   const storedCounter = Number(db.orderCounters[currentYear]);
   const lastAllocatedSeq = Number.isSafeInteger(storedCounter) && storedCounter > 0 ? storedCounter : 0;
   const minimumSequence = Math.max(maxExistingSeq, lastAllocatedSeq);
-  const allocatedSequence = await allocateEnterpriseOrderSequence(minimumSequence);
+  const allocatedSequence = isOrdersSqlCutoverEnabled()
+    ? await getNextEnterpriseOrderSequence()
+    : await allocateEnterpriseOrderSequence(minimumSequence);
   if (allocatedSequence === null && isOrdersSqlCutoverEnabled()) {
     throw new Error('The SQL order ID allocator is unavailable; order creation was stopped to prevent a duplicate ID.');
   }
@@ -5883,6 +5886,7 @@ identifier, password } = req.body;
     }
 
     recordOrderEntryContext(db, newOrder, 'DIRECT_FACTORY', true);
+    (req as any).hocOrderMutationIds = [String(orderId)];
     await saveDatabase(db);
     return res.status(201).json({ success: true, order: newOrder, message: `Direct Factory Order #${orderId} created successfully.` });
   });
@@ -10578,6 +10582,7 @@ identifier, password } = req.body;
     );
     if (String(notes || '').trim()) (order as any).stockJournalInstructions = String(notes).trim();
     appendWorkflowInstruction(order, notes, 'STOCK_JOURNAL', 'Stock journal', updatedBy || 'System', 'ACCOUNTING');
+    (req as any).hocOrderMutationIds = [String(order.id)];
     const persisted = await saveDatabase(db);
     if (persisted === false) {
       return res.status(503).json({ error: 'Stock Journal could not be confirmed in persistent storage. Refresh before retrying.' });

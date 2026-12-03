@@ -135,6 +135,7 @@ interface PersistenceRequestContext {
   rollbackSnapshot?: Record<string, unknown>;
   databaseRef?: Record<string, any>;
   requestId?: string;
+  requestRef?: Request;
 }
 const ORDERS_SQL_OVERLAY_KEYS = [
   'orders', 'auditLogs', 'deletedOrderIds', 'notifications',
@@ -439,13 +440,15 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 
   const domains = classifyRevisionDomains(req);
   const orderPathMatch = String(req.path || '').match(/\/(?:orders?|order)\/([^/?]+)/i);
-  const requestedOrderId = orderPathMatch ? decodeURIComponent(orderPathMatch[1]) : String(
-    req.body?.orderId || req.body?.masterOrderId || req.body?.order?.id || ''
-  ).trim();
+  const stockJournalPathMatch = String(req.path || '').match(/\/stock-jv\/([^/?]+)/i);
+  const requestedOrderId = orderPathMatch || stockJournalPathMatch
+    ? decodeURIComponent((orderPathMatch || stockJournalPathMatch)![1])
+    : String(req.body?.orderId || req.body?.masterOrderId || req.body?.order?.id || '').trim();
   const context: PersistenceRequestContext = {
     writePromises: [],
     domains,
     requestId: (req as any).hocRequestId,
+    requestRef: req,
     ...(requestedOrderId ? { orderIds: [requestedOrderId] } : {})
   };
   const isMutationRequest = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(String(req.method || '').toUpperCase());
@@ -1672,6 +1675,10 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
     const isOrderMutationRequest = requestDomains.includes('orders');
     const ordersCutoverEnabled = isOrdersSqlCutoverEnabled();
     if (ordersCutoverEnabled && isOrderMutationRequest && requestContext) {
+      const explicitOrderIds = (requestContext.requestRef as any)?.hocOrderMutationIds;
+      if (!requestContext.orderIds?.length && Array.isArray(explicitOrderIds)) {
+        requestContext.orderIds = Array.from(new Set(explicitOrderIds.map((id: any) => String(id || '').trim()).filter(Boolean)));
+      }
       if (!requestContext.orderIds?.length && Array.isArray(requestContext.rollbackSnapshot?.orders)) {
         requestContext.orderIds = getChangedRecordIds(
           requestContext.rollbackSnapshot.orders as any[],
@@ -3536,6 +3543,18 @@ app.use('/api', createCrmRouter(
   },
   () => getDatabaseReadOnlyForConversion() as any
 ));
+
+// Normalize errors from async API routes so clients always receive JSON.
+app.use('/api', (error: any, req: Request, res: Response, next: NextFunction) => {
+  if (res.headersSent) return next(error);
+  const requestId = String((req as any).hocRequestId || 'unknown');
+  if (error?.code === 'ORDER_VERSION_CONFLICT') {
+    console.warn('[API Error]', JSON.stringify({ requestId, method: req.method, path: req.path, code: error.code, orderId: error.orderId }));
+    return res.status(409).json({ success: false, error: 'ORDER_VERSION_CONFLICT', message: 'This order changed in another request. Refresh it before retrying.', orderId: error.orderId, currentVersion: error.currentVersion, requestId });
+  }
+  console.error('[API Error]', JSON.stringify({ requestId, method: req.method, path: req.path, message: error?.message || String(error) }));
+  return res.status(500).json({ success: false, error: 'INTERNAL_API_ERROR', message: 'The request could not be completed. Refresh the dashboard before retrying.', requestId });
+});
 
 // JSON 404 handler for undefined /api routes so they never fall through to Vite SPA HTML
 app.all('/api/*', (req: Request, res: Response) => {

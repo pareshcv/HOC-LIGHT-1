@@ -405,10 +405,31 @@ export async function testMySQLConnection(customConfig?: Partial<PersistentMySQL
 let mysqlPoolInitialization: Promise<mysql.Pool | null> | null = null;
 
 /**
- * Atomically allocate the next enterprise order sequence across all app instances.
- * The existing hoc_kv_store table is used as a small durable counter; no schema
- * change is required. The SQL orders table is consulted on every allocation so
- * an old counter or a stale process snapshot cannot reuse an existing suffix.
+ * Read the next sequence while the caller holds the order workflow lock.
+ * The counter is advanced with the order inside the Orders SQL transaction, so
+ * failed validation or persistence does not consume a number.
+ */
+export async function getNextEnterpriseOrderSequence(): Promise<number | null> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool) return null;
+  const [rows]: any = await currentPool.execute(
+    `SELECT GREATEST(
+       COALESCE((SELECT CAST(v AS UNSIGNED) FROM hoc_kv_store WHERE k = ?), 0),
+       COALESCE(MAX(CAST(SUBSTRING_INDEX(id, '_', -1) AS UNSIGNED)), 0)
+     ) + 1 AS next_sequence
+       FROM orders WHERE id LIKE 'OD%'`,
+    ['hoc_order_id_sequence']
+  );
+  const sequence = Number(rows?.[0]?.next_sequence);
+  if (!Number.isSafeInteger(sequence) || sequence <= 0) {
+    throw new Error('MySQL returned an invalid next enterprise order sequence.');
+  }
+  return sequence;
+}
+
+/**
+ * Atomically reserve the next enterprise order sequence for legacy non-cutover writes.
+ * The SQL orders table is consulted so an old counter cannot reuse an existing suffix.
  */
 export async function allocateEnterpriseOrderSequence(minimumSequence = 0): Promise<number | null> {
   const currentPool = await initMySQLPool();
@@ -2222,6 +2243,18 @@ async function syncRelationalTables(
               batch
             );
           }
+        }
+        const highestCommittedOrderSequence = changedOrderIds.reduce((highest, id) => {
+          const match = id.match(/_(\d+)$/);
+          const sequence = match ? Number(match[1]) : 0;
+          return Number.isSafeInteger(sequence) ? Math.max(highest, sequence) : highest;
+        }, 0);
+        if (highestCommittedOrderSequence > 0) {
+          await orderConnection.execute(
+            `INSERT INTO hoc_kv_store (k, v) VALUES (?, CAST(? AS CHAR))
+             ON DUPLICATE KEY UPDATE v = CAST(GREATEST(CAST(v AS UNSIGNED), CAST(VALUES(v) AS UNSIGNED)) AS CHAR)`,
+            ['hoc_order_id_sequence', highestCommittedOrderSequence]
+          );
         }
         if (ownsOrderConnection) await orderConnection.commit();
       } catch (error) {
