@@ -9151,7 +9151,7 @@ identifier, password } = req.body;
   router.post('/orders/:id/production-stock-check', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { readyStockQty, manufacturingQty, itemStockSplits, notes, updatedBy, finishedStockChangeRequested, finishedStockChangeNotes } = req.body;
+    const { readyStockQty, manufacturingQty, itemStockSplits, notes, updatedBy, finishedStockChangeRequested, finishedStockChangeQty, finishedStockChangeNotes } = req.body;
     const requestedStoreKeeperId = String(req.body?.storeKeeperId || '').trim();
 
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
@@ -9215,10 +9215,12 @@ identifier, password } = req.body;
             targetItem.rejected = true;
             targetItem.readyStockQty = 0;
             targetItem.toManufactureQty = 0;
+            targetItem.finishedStockChangeQty = 0;
             targetItem.issuedQuantity = 0;
           } else {
             targetItem.readyStockQty = Math.max(0, Number(split.readyStockQty) || 0);
             targetItem.toManufactureQty = Math.max(0, Number(split.toManufactureQty) || 0);
+            targetItem.finishedStockChangeQty = Math.max(0, Number(split.finishedStockChangeQty) || 0);
           }
         }
       });
@@ -9262,9 +9264,15 @@ identifier, password } = req.body;
       : undefined;
     const requestFinishedChange = finishedStockChangeRequested === true;
     const cleanFinishedChangeNotes = String(finishedStockChangeNotes || '').trim();
+    const requestedFinishedChangeQty = Number(finishedStockChangeQty);
+    const itemFinishedChangeQty = activeItems.reduce((sum: number, item: any) => sum + (Number(item.finishedStockChangeQty) || 0), 0);
     if (requestFinishedChange && rQty <= 0) {
       Object.assign(order, orderBeforeVersionCheck);
       return res.status(400).json({ error: 'Finished stock change requires at least one ready finished piece.' });
+    }
+    if (requestFinishedChange && (!Number.isSafeInteger(requestedFinishedChangeQty) || requestedFinishedChangeQty <= 0 || requestedFinishedChangeQty > rQty || requestedFinishedChangeQty !== itemFinishedChangeQty || activeItems.some((item: any) => (Number(item.finishedStockChangeQty) || 0) > (Number(item.readyStockQty) || 0)))) {
+      Object.assign(order, orderBeforeVersionCheck);
+      return res.status(400).json({ error: 'Enter a valid per-item finished-stock change quantity. It must be positive, match the affected item quantities, and not exceed ready stock.' });
     }
     if (requestFinishedChange && cleanFinishedChangeNotes.length < 5) {
       Object.assign(order, orderBeforeVersionCheck);
@@ -9272,15 +9280,16 @@ identifier, password } = req.body;
     }
     const finishedOrderKey = order.masterOrderId || order.id;
     if (requestFinishedChange) {
-      const finishedItems = activeItems.filter((item: any) => (Number(item.readyStockQty) || 0) > 0).map((item: any) => ({
+      const finishedItems = activeItems.filter((item: any) => (Number(item.finishedStockChangeQty) || 0) > 0).map((item: any) => ({
         id: item.id,
         modelNumber: String(item.modelNumber || 'Unspecified model'),
         productName: String(item.productName || item.modelNumber || 'Finished product'),
         variant: item.variant ? String(item.variant) : undefined,
-        quantity: Number(item.readyStockQty) || 0
+        quantity: Number(item.readyStockQty) || 0,
+        changeQuantity: Number(item.finishedStockChangeQty) || 0
       }));
       order.finishedStockChangeRequest = {
-        status: 'PENDING', readyStockQty: rQty, notes: cleanFinishedChangeNotes,
+        status: 'PENDING', readyStockQty: rQty, changeQuantity: requestedFinishedChangeQty, notes: cleanFinishedChangeNotes,
         items: finishedItems, requestedAt: new Date().toISOString(),
         requestedBy: String(orderAuditContext.getStore()?.actorName || updatedBy || 'Unknown').trim()
       } as any;
@@ -9289,7 +9298,7 @@ identifier, password } = req.body;
       const entry: any = {
         id: oldFinishedEntry?.id || `sg-finish-${Date.now()}`, masterOrderId: finishedOrderKey,
         productModel: finishedItems.map((item: any) => item.productName).join(', ') || 'Finished stock conversion',
-        materialType: 'FINISHED_STOCK_CHANGE', quantity: rQty, status: 'PENDING',
+        materialType: 'FINISHED_STOCK_CHANGE', quantity: requestedFinishedChangeQty, readyStockQty: rQty, status: 'PENDING',
         recordType: 'FINISHED_STOCK_CHANGE', finishedStockChangeNotes: cleanFinishedChangeNotes,
         finishedStockChangeNoteBy: String(orderAuditContext.getStore()?.actorName || updatedBy || 'Unknown').trim(),
         date: new Date().toLocaleDateString('en-GB'), createdAt: new Date().toISOString()
@@ -9406,7 +9415,7 @@ identifier, password } = req.body;
     );
 
     logAudit(db, updatedBy || 'Production Supervisor', 'production_team', 'STAGE_UPDATE',
-      `Stock check for Order #${order.masterOrderId || order.id}: Ready=${rQty}, Mfg=${mQty}`,
+      `Stock check for Order #${order.masterOrderId || order.id}: Ready=${rQty}, Mfg=${mQty}, Finish change=${requestFinishedChange ? requestedFinishedChangeQty : 0}`,
       getClientIp(req)
     );
     if (mQty > 0 && assignedStoreKeeper) {
