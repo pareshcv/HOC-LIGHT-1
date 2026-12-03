@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hoc-light-pwa-v9';
+const CACHE_NAME = 'hoc-light-pwa-v10';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
@@ -60,6 +60,25 @@ self.addEventListener('fetch', (event) => {
         .catch(() => {
           return caches.match(event.request);
         })
+    );
+    return;
+  }
+
+  // Revalidate mutable CMS logos and startup scenes in installed PWAs. Some browsers keep
+  // same-URL uploads in their HTTP cache even after the service worker's network-first fetch.
+  const mutableBrandMedia = url.pathname.startsWith('/uploads/') &&
+    /(?:hoc_logo|lacto_logo|startup_scene)/i.test(url.pathname);
+  if (mutableBrandMedia) {
+    event.respondWith(
+      fetch(new Request(event.request, { cache: 'no-cache' }))
+        .then((response) => {
+          if (response && response.status === 200) {
+            const responseToCache = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseToCache));
+          }
+          return response;
+        })
+        .catch(() => caches.match(event.request))
     );
     return;
   }
