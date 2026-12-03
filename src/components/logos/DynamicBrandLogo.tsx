@@ -48,7 +48,7 @@ export const DynamicBrandLogo: React.FC<DynamicLogoProps> = ({
         <img
           src={settings.lactoLogoUrl}
           alt={settings.lactoBrandName || 'Lacto Enterprise'}
-          className={`${className} object-contain`}
+          className={`hoc-transparent-media ${className} object-contain`}
           onError={() => setLactoImgError(true)}
         />
       );
