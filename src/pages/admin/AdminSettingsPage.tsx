@@ -496,15 +496,16 @@ export const AdminSettingsPage: React.FC = () => {
       if (!response.ok || !result.success || !result.isPersistent || !result.url) {
         throw new Error(result.message || result.error || 'Persistent logo storage is unavailable.');
       }
-      setter(result.url);
       const storedTransparency = await hasTransparentPixelsAtUrl(result.url);
-      triggerToast(transparency === true && storedTransparency === false
-        ? 'This logo has transparency before upload, but the served copy does not. Check the storage response before saving settings.'
-        : transparency === false
-          ? 'Logo uploaded unchanged. The selected file has an opaque background; upload a transparent PNG, WebP, or SVG to keep the background clear.'
-          : transparency === true && storedTransparency === true
-            ? 'Transparent logo verified after upload. Click Save All Settings to apply it across the site.'
-            : 'Logo uploaded unchanged. Click Save All Settings to apply it across the site.');
+      if (transparency === true && storedTransparency === false) {
+        throw new Error('This logo has transparency before upload, but the served copy does not. The existing logo was kept.');
+      }
+      setter(result.url);
+      triggerToast(transparency === false
+        ? 'Logo uploaded unchanged. The selected file has an opaque background; upload a transparent PNG, WebP, or SVG to keep the background clear.'
+        : transparency === true && storedTransparency === true
+          ? 'Transparent logo verified after upload. Click Save All Settings to apply it across the site.'
+          : 'Logo uploaded unchanged. Click Save All Settings to apply it across the site.');
     } catch (err: any) {
       setToast('');
       alert(`Logo upload failed: ${err?.message || 'Please try again.'}`);
