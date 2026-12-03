@@ -1,6 +1,7 @@
 // @ts-nocheck
 import assert from 'node:assert/strict';
 import { compressImageDataUrlForUpload, compressImageForUpload } from '../src/utils/imageCompression';
+import { formatPiSplitShareMessage } from '../src/utils/piShareMessage';
 
 let byteFactor = 0.08;
 const sourceByUrl = new Map<string, any>();
@@ -112,7 +113,14 @@ try {
   const untouchedPdf = await compressImageForUpload(pdf, { preset: 'document' });
   assert.equal(untouchedPdf.file, pdf, 'PDF attachments pass through untouched');
 
-  console.log('Image compression checks passed: Preset A, Preset B, cap fallback, small-image preservation, PDF pass-through.');
+  const piCaption = formatPiSplitShareMessage({ paymentMode: 'split', cashAmount: 400, bankAmount: 600, cashPercent: 40, bankPercent: 60, totalAmount: 1000 });
+  assert.match(piCaption || '', /Cash Amount: ₹400\.00/);
+  assert.match(piCaption || '', /Bank Amount: ₹600\.00/);
+  assert.match(piCaption || '', /Cash Share: 40%/);
+  assert.match(piCaption || '', /Bank Share: 60%/);
+  assert.match(piCaption || '', /Total Amount: ₹1,000\.00/);
+
+  console.log('Image compression and PI share checks passed: WebP cap, resolution fallback, PDF pass-through, and one-message payment details.');
 } finally {
   if (oldImage) globalThis.Image = oldImage;
   else delete (globalThis as any).Image;
