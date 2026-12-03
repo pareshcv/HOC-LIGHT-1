@@ -787,7 +787,7 @@ const tests: Test[] = [
         const duplicateFinishedJv = await post('/accounting/stock-jv/order-finished-change/finished-stock-change/post', { jvNumber: 'JV-FINISH-DUP' }, 'admin_master_session');
         assert.equal(duplicateFinishedJv.status, 409, 'finished stock JV cannot be posted twice');
         const materialJv = await post('/accounting/stock-jv/order-finished-change/post', {
-          jvNumber: 'JV-MATERIAL-80', items: [{ id: 'finish-item', checked: true }], totalQuantity: 80
+          jvNumber: 'JV-MATERIAL-40', items: [{ id: 'finish-item', checked: true }], totalQuantity: 40
         }, 'admin_master_session');
         assert.equal(materialJv.status, 200, 'finished stock change JV must not block raw-material JV for the same order');
         assert.equal(db.stockJvRecords.filter((row: any) => row.masterOrderId === 'order-finished-change').length, 2);
