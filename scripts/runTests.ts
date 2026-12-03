@@ -2007,6 +2007,7 @@ tests.push({
     assert.equal(isProductionLineManufacturedItem({ supplyType: 'Driver', productName: 'Bare 4-7W driver' }), false);
     assert.equal(isProductionLineManufacturedItem({ supplyType: 'Housing', productName: 'Finish housing' }), false);
     assert.equal(parseFinishedStockChangeQuantity('Convert 10 ready pieces from 6K white to the ordered 4K white specification.', 50), 10);
+    assert.equal(parseFinishedStockChangeQuantity('Total 50 ready pieces; change 10 pieces from 6K to 4K.', 50), 10);
     assert.equal(parseFinishedStockChangeQuantity('change 6K finish to 4K', 50), null);
   }
 });
