@@ -101,8 +101,8 @@ try {
   byteFactor = 0.08;
   const small = imageFile('small.jpg', 700, 900, 10 * 1024);
   const preserved = await compressImageForUpload(small, { preset: 'document' });
-  assert.equal(preserved.compressed, false, 'already-small images avoid re-encoding');
-  assert.equal(preserved.file, small, 'already-small images retain original bytes');
+  assert.equal(preserved.mimeType, 'image/webp', 'small dashboard JPEGs are normalized to WebP');
+  assert.notEqual(preserved.file, small, 'small dashboard JPEGs do not bypass WebP normalization');
 
   const oversizedDataUrl = 'data:image/jpeg;base64,' + Buffer.alloc(450 * 1024, 17).toString('base64');
   const normalizedDataUrl = await compressImageDataUrlForUpload(oversizedDataUrl, { preset: 'document', maxDimension: 2560 });
