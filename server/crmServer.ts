@@ -9158,7 +9158,7 @@ identifier, password } = req.body;
     if (!order) {
       return res.status(404).json({ error: 'Master Order not found.' });
     }
-    if (order.factoryDivision !== 'PRODUCTION_LINE' && order.orderSource !== 'PRODUCTION') return res.status(409).json({ error: 'Stock check is only valid for Production Line orders.', code: 'ORDER_WORKFLOW_STAGE_CONFLICT' });
+    if (order.factoryDivision && order.factoryDivision !== 'PRODUCTION_LINE' && order.orderSource !== 'PRODUCTION') return res.status(409).json({ error: 'Stock check is only valid for Production Line orders.', code: 'ORDER_WORKFLOW_STAGE_CONFLICT' });
     if (!enforceWorkflowTransition(req, res, db, order, ['order_confirmed'], ['PRODUCTION_TEAM'])) return;
     if (finishedStockChangeRequested === true && order.finishedStockChangeRequest?.status === 'POSTED') {
       return res.status(409).json({ error: 'A posted finished stock change is historical; create a new order for another conversion.' });
