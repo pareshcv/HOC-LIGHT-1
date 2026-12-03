@@ -53,7 +53,7 @@ export function readOriginalMediaAsDataUrl(file: File): Promise<string> {
  * Reports whether a raster image contains transparent pixels without changing
  * the original upload. null means this browser could not inspect the media.
  */
-export async function hasTransparentPixels(file: File): Promise<boolean | null> {
+export async function hasTransparentPixels(file: Blob): Promise<boolean | null> {
   if (!file.type.startsWith('image/') || typeof createImageBitmap !== 'function') return null;
   let bitmap: ImageBitmap | undefined;
   try {
