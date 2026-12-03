@@ -4347,30 +4347,59 @@ identifier, password } = req.body;
         totalInquiries: inquiries.length,
         totalOrders: orders.length,
         convertedInquiries: inquiries.filter((item: any) => item.status === 'converted').length,
-        completedOrders: orders.filter((item: any) => ['completed', 'confirmed'].includes(item.orderStatus)).length,
+        completedOrders: orders.filter((item: any) => !isOrderCancelled(item) && (item.orderStatus === 'completed' || item.factoryStage === 'completed')).length,
+        runningOrders: orders.filter((item: any) => !isOrderCancelled(item) && item.orderStatus !== 'completed' && item.factoryStage !== 'completed').length,
         inquiryStages
       };
     });
 
     const scopedEnquiries = (db.enquiries || []).filter(e => canAccessSalesRecord(db, actor, e, ['salesRepId']));
     const scopedOrders = scopedOrderRows.filter(o => canAccessSalesRecord(db, actor, o, ['salesRepId']));
-    return res.json({
-      summary: {
+    const summary = {
         salesRepresentatives: reps.filter((rep: any) => rep.role === 'SALES_REPRESENTATIVE').length,
         totalCustomers: customers.length,
         totalInquiries: scopedEnquiries.length,
         totalOrders: scopedOrders.length,
         activeFollowUps: scopedEnquiries.filter((item: any) => ['pending', 'contacted', 'pricing_shared', 'followup_1', 'followup_2', 'followup_3'].includes(item.status)).length
-      },
-      salesReps: reps,
-      ownSalesRepId: (db.salesReps || []).find((rep: any) => {
-        const member = findMemberForSalesRep(db, rep);
-        return String(rep.id) === actorRepId || Boolean(actorMember && member?.id === actorMember.id);
-      })?.id || actorRepId,
-      customers,
-      inquiries: scopedEnquiries,
-      orders: scopedOrders
-    });
+      };
+    const ownSalesRepId = (db.salesReps || []).find((rep: any) => {
+      const member = findMemberForSalesRep(db, rep);
+      return String(rep.id) === actorRepId || Boolean(actorMember && member?.id === actorMember.id);
+    })?.id || actorRepId;
+
+    // The team landing view only needs aggregates. Details are fetched when a
+    // representative is opened, avoiding a large orders/customers payload on mobile.
+    const view = String(req.query.view || '').trim().toLowerCase();
+    if (view === 'summary') return res.json({ summary, salesReps: reps, ownSalesRepId });
+
+    const requestedRepId = String(req.query.repId || '').trim();
+    if (requestedRepId) {
+      const rep = reps.find((item: any) => String(item.id) === requestedRepId);
+      if (!rep) return res.status(404).json({ error: 'Sales representative is not available in this team.' });
+      const repMobile = normalizeMobile(String(rep.mobile || ''));
+      const customerIds = new Set(customers.filter((customer: any) =>
+        customer.assignedSalesRepId === requestedRepId ||
+        (repMobile && normalizeMobile(String(customer.referenceId || '')) === repMobile)
+      ).map((customer: any) => customer.id));
+      return res.json({
+        summary,
+        salesReps: reps,
+        ownSalesRepId,
+        customers: customers.filter((customer: any) => customerIds.has(customer.id)),
+        inquiries: scopedEnquiries.filter((item: any) =>
+          String(item.salesRepId || '') === requestedRepId ||
+          (repMobile && normalizeMobile(String(item.referenceId || '')) === repMobile) ||
+          customerIds.has(item.customerId)
+        ),
+        orders: scopedOrders.filter((item: any) =>
+          String(item.salesRepId || item.assignedSalesRepId || '') === requestedRepId ||
+          (repMobile && normalizeMobile(String(item.referenceId || '')) === repMobile) ||
+          customerIds.has(item.customerId)
+        )
+      });
+    }
+
+    return res.json({ summary, salesReps: reps, ownSalesRepId, customers, inquiries: scopedEnquiries, orders: scopedOrders });
   });
 
   // Sales Rep Dashboard Data: View ONLY Assigned Customers, Inquiries, Orders
@@ -5672,9 +5701,9 @@ identifier, password } = req.body;
         order.submissionKeyHash === submissionKeyHash
       );
       if (existingOrder) {
-        // Re-confirm persistence on a retry: the original response may have been
-        // lost after local state was updated but before MySQL acknowledged it.
-        saveDatabase(db);
+        // The idempotency key is attached to an order that has already been
+        // committed. Replaying the request must return that row without starting
+        // a broad snapshot write that can conflict with newer orders.
         return res.json({ success: true, order: existingOrder, idempotentReplay: true });
       }
     }
@@ -5761,6 +5790,7 @@ identifier, password } = req.body;
     const newOrder: OrderRecord = {
       id: orderId,
       masterOrderId: orderId,
+      version: 1,
       customerId: customerId || `cust-${Date.now()}`,
       customerName: finalCustName,
       customerShopName: finalShopName,
@@ -5853,7 +5883,7 @@ identifier, password } = req.body;
     }
 
     recordOrderEntryContext(db, newOrder, 'DIRECT_FACTORY', true);
-    saveDatabase(db);
+    await saveDatabase(db);
     return res.status(201).json({ success: true, order: newOrder, message: `Direct Factory Order #${orderId} created successfully.` });
   });
 
@@ -10402,15 +10432,46 @@ identifier, password } = req.body;
       return res.status(409).json({ error: 'This order has no material issue to journal.' });
     }
 
-    const posted = (db.stockJvRecords || []).find((r: any) => (r.orderId === order.id || r.masterOrderId === (order.masterOrderId || order.id)) && r.recordType !== 'FINISHED_STOCK_CHANGE' && r.postedBy !== 'Store Keeper Pending');
+    const orderIdentityIds = new Set([order.id, order.masterOrderId].filter(Boolean).map((value: any) => String(value)));
+    const posted = (db.stockJvRecords || []).find((record: any) =>
+      (orderIdentityIds.has(String(record.orderId || '')) || orderIdentityIds.has(String(record.masterOrderId || ''))) &&
+      record.recordType !== 'FINISHED_STOCK_CHANGE' &&
+      record.postedBy !== 'Store Keeper Pending'
+    );
     const isStockJournalRevision = Boolean((order as any).stockJournalReviewRequired);
     if ((posted || String(order.stockJournalStatus || '').toUpperCase() === 'POSTED') && !isStockJournalRevision) {
-      // A completed ledger entry is authoritative. Repair a stale order status
-      // so this order leaves the pending queue, and make retries idempotent.
-      if (String(order.stockJournalStatus || '').toUpperCase() !== 'POSTED') {
+      // The ledger is authoritative after a post. Reconcile both the order and
+      // every matching pending queue row, even when the order already says
+      // POSTED; otherwise a stale queue row can reappear after refresh.
+      const journalNumber = String(posted?.jvNumber || order.lastJvNumber || '').trim();
+      const matchingQueueRows = ((db.stockGeneral || []) as any[]).filter((queueRow: any) =>
+        (orderIdentityIds.has(String(queueRow.masterOrderId || '')) || orderIdentityIds.has(String(queueRow.orderId || ''))) &&
+        queueRow.recordType !== 'FINISHED_STOCK_CHANGE'
+      );
+      const orderNeedsRepair =
+        String(order.stockJournalStatus || '').toUpperCase() !== 'POSTED' ||
+        Boolean(journalNumber && String(order.lastJvNumber || '').trim() !== journalNumber);
+      const queueNeedsRepair = matchingQueueRows.some((queueRow: any) =>
+        String(queueRow.status || '').toUpperCase() !== 'POSTED' ||
+        String(queueRow.stockJournalStatus || '').toUpperCase() !== 'POSTED' ||
+        Boolean(journalNumber && String(queueRow.jvNumber || '').trim() !== journalNumber)
+      );
+      if (orderNeedsRepair || queueNeedsRepair) {
         if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
         order.stockJournalStatus = 'POSTED';
-        if (posted?.jvNumber) order.lastJvNumber = String(posted.jvNumber);
+        if (journalNumber) order.lastJvNumber = journalNumber;
+        const repairedAt = new Date().toISOString();
+        for (const queueRow of matchingQueueRows) {
+          queueRow.status = 'POSTED';
+          queueRow.stockJournalStatus = 'POSTED';
+          if (journalNumber) queueRow.jvNumber = journalNumber;
+          queueRow.postedAt = queueRow.postedAt || posted?.timestamp || repairedAt;
+        }
+        // Persist the order and queue together before acknowledging the retry.
+        const repaired = await saveDatabase(db);
+        if (repaired === false) {
+          return res.status(503).json({ error: 'Unable to persist the already-posted Stock Journal state. Refresh and retry.' });
+        }
       }
       return res.json({
         success: true,
@@ -10517,7 +10578,10 @@ identifier, password } = req.body;
     );
     if (String(notes || '').trim()) (order as any).stockJournalInstructions = String(notes).trim();
     appendWorkflowInstruction(order, notes, 'STOCK_JOURNAL', 'Stock journal', updatedBy || 'System', 'ACCOUNTING');
-    saveDatabase(db);
+    const persisted = await saveDatabase(db);
+    if (persisted === false) {
+      return res.status(503).json({ error: 'Stock Journal could not be confirmed in persistent storage. Refresh before retrying.' });
+    }
     return res.json({
       success: true,
       order,

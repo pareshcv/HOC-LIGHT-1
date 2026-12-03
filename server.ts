@@ -448,9 +448,11 @@ app.use((req: Request, res: Response, next: NextFunction) => {
     requestId: (req as any).hocRequestId,
     ...(requestedOrderId ? { orderIds: [requestedOrderId] } : {})
   };
-  if (isOrdersSqlCutoverEnabled() && domains.includes('orders')) {
+  const isMutationRequest = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(String(req.method || '').toUpperCase());
+  if (isOrdersSqlCutoverEnabled() && domains.includes('orders') && isMutationRequest) {
     try {
       const baseline = getDatabase() as any;
+      context.databaseRef = baseline;
       const rollbackKeys = [
         'orders', 'auditLogs', 'deletedOrderIds', 'notifications', 'stockGeneral',
         'materialRequests', 'enquiries', 'proformaInvoices', 'orderRequests',
@@ -1573,6 +1575,8 @@ interface DatabaseSchema {
 
 // Initialize database file
 function getDatabase(): DatabaseSchema {
+  const requestContext = persistenceRequestContext.getStore();
+  if (requestContext?.databaseRef) return requestContext.databaseRef as DatabaseSchema;
   try {
     if (!fs.existsSync(DB_DIR)) {
       fs.mkdirSync(DB_DIR, { recursive: true });
@@ -1597,6 +1601,7 @@ function getDatabase(): DatabaseSchema {
           if (ordersSqlCutoverCache[key] !== undefined) hydrated[key] = JSON.parse(JSON.stringify(ordersSqlCutoverCache[key]));
         }
       }
+      if (requestContext) requestContext.databaseRef = hydrated;
       return hydrated;
     } else {
       console.log(`[CMS Storage] Deployment initialization: Starting with default data snapshot (MySQL will hydrate if configured).`);
