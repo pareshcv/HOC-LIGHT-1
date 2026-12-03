@@ -1173,7 +1173,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   {/* Single Line Header Banner */}
                   <div className="p-2.5 bg-amber-50 rounded-xl border border-amber-300 flex items-center justify-between gap-2 text-xs">
                     <span className="font-bold text-amber-950">
-                      {isDirectSkd ? 'Requested SKD Component Quantity:' : 'Production Material to Issue (Mfg Qty):'}
+                      {isDirectSkd ? 'Requested SKD Component Quantity:' : 'Material to Issue:'}
                     </span>
                     <strong className="text-sm font-black text-slate-950 font-mono bg-amber-400 px-3 py-0.5 rounded-lg border border-amber-500 shadow-2xs shrink-0">
                       {activeIssueQty} Units
