@@ -332,7 +332,9 @@ const StartupPreviewCanvas: React.FC<StartupPreviewCanvasProps> = ({
 export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { settings, products, startupDataReady, isAdminAuthenticated } = useCatalogue();
   const { isRepAuthenticated, isMemberAuthenticated } = useCustomerAuth();
-  const canSkipIntro = isAdminAuthenticated || isRepAuthenticated || isMemberAuthenticated;
+  const isStaffUser = isAdminAuthenticated || isRepAuthenticated || isMemberAuthenticated;
+  const [staffRouteAllowsSkip, setStaffRouteAllowsSkip] = useState(false);
+  const canSkipIntro = isStaffUser && staffRouteAllowsSkip;
   const startedAtRef = useRef(typeof window !== 'undefined' && Number.isFinite(window.__HOC_STARTUP_STARTED_AT__)
     ? Number(window.__HOC_STARTUP_STARTED_AT__)
     : Date.now());
@@ -374,13 +376,16 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
 
   useEffect(() => {
     const updateReady = () => {
-      const ready = document.documentElement.dataset.hocAppReady === 'true';
+      const root = document.documentElement;
+      const ready = root.dataset.hocAppReady === 'true';
+      const route = root.dataset.hocCurrentView;
       setPageReady(ready);
+      setStaffRouteAllowsSkip(Boolean(route && route !== 'customer-dashboard'));
       if (ready) window.__HOC_STARTUP_APP_READY__ = true;
     };
     window.addEventListener('hoc-app-ready', updateReady);
     const observer = new MutationObserver(updateReady);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-hoc-app-ready'] });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-hoc-app-ready', 'data-hoc-current-view'] });
     updateReady();
     return () => {
       window.removeEventListener('hoc-app-ready', updateReady);
