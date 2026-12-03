@@ -448,6 +448,9 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   const summaryOrderLine = quantity
     ? `${summaryOrderLineWithoutQty} • ${quantity} pcs`
     : summaryOrderLineWithoutQty;
+  const selectedSummaryOrderLine = [product?.modelNumber?.trim(), summaryOrderLine]
+    .filter(Boolean)
+    .join(' • ');
 
 
   const handleRepAddToCart = () => {
@@ -1341,7 +1344,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   Enter Your Quantity
                 </label>
                 <div className="text-[11px] text-slate-500">
-                  Selected: [{supplyPrefix}] • {summaryOrderLine}
+                  Selected: [{supplyPrefix}] • {selectedSummaryOrderLine}
                 </div>
               </div>
 

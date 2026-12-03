@@ -498,7 +498,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               )}
               {/* 4. Close Button */}
               <button
-                onClick={onBack}
+                onClick={handleReturn}
                 className="p-2 sm:p-2.5 rounded-xl transition-all cursor-pointer shrink-0 shadow-2xs ml-1"
                 data-order-detail-action="close"
                 title="Close and return"
@@ -843,7 +843,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
               {/* 8. Close Button (Last right corner) */}
               <button
-                onClick={onBack}
+                onClick={handleReturn}
                 className="p-2 rounded-xl transition-all cursor-pointer shrink-0 shadow-2xs flex items-center justify-center h-9 w-9"
                 data-order-detail-action="close"
                 title="Close and return"

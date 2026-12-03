@@ -46,10 +46,10 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
   const storedAdminToken = typeof window !== 'undefined' ? localStorage.getItem('hoc_admin_token') : null;
   const isAdminAuthed = Boolean(storedAdminToken) || memberRole === 'MAIN_ADMIN';
 
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [statusFilter, setStatusFilter] = useState<string>('ALL');
-  const [repFilter, setRepFilter] = useState<string>('ALL');
-  const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
+  const [searchQuery, setSearchQuery] = useDashboardSnapshotState<string>('universal-order-search:query', '');
+  const [statusFilter, setStatusFilter] = useDashboardSnapshotState<string>('universal-order-search:status-filter', 'ALL');
+  const [repFilter, setRepFilter] = useDashboardSnapshotState<string>('universal-order-search:rep-filter', 'ALL');
+  const [orderSortOption, setOrderSortOption] = useDashboardSnapshotState<UniversalOrderSortOption>('universal-order-search:sort-option', 'NEWEST_FIRST');
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('universal-order-search:orders', []);
   const [loading, setLoading] = useState<boolean>(true);
   const [loadingOlder, setLoadingOlder] = useState<boolean>(false);

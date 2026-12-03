@@ -1,5 +1,5 @@
 import { StagePhotoPicker } from './StagePhotoPicker';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { OrderRecord } from '../../types';
 import { X, CheckCircle2, RefreshCw } from 'lucide-react';
 import { AuthenticatedMediaImage } from '../common/AuthenticatedMediaImage';
@@ -36,11 +36,26 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  const initializedOrderIdRef = useRef<string | null>(null);
+  const originalPhotoListsRef = useRef({ bilty: [] as string[], packing: [] as string[], parcel: [] as string[] });
+
   useEffect(() => {
-    if (!isOpen || !order) return;
-    setBiltyPhotoUrls(photosForStage(order, 'BILTY'));
-    setPackingPhotoUrls(photosForStage(order, 'PACKING'));
-    setParcelPhotoUrls(photosForStage(order, 'PARCEL'));
+    if (!isOpen) {
+      initializedOrderIdRef.current = null;
+      return;
+    }
+    if (!order || initializedOrderIdRef.current === order.id) return;
+
+    initializedOrderIdRef.current = order.id;
+    const originalPhotos = {
+      bilty: photosForStage(order, 'BILTY'),
+      packing: photosForStage(order, 'PACKING'),
+      parcel: photosForStage(order, 'PARCEL')
+    };
+    originalPhotoListsRef.current = originalPhotos;
+    setBiltyPhotoUrls(originalPhotos.bilty);
+    setPackingPhotoUrls(originalPhotos.packing);
+    setParcelPhotoUrls(originalPhotos.parcel);
     setReplacementReason('');
     setError(null);
     setSuccessMsg(null);
@@ -48,13 +63,11 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
 
   if (!isOpen || !order) return null;
 
-  const originalBilty = photosForStage(order, 'BILTY');
-  const originalPacking = photosForStage(order, 'PACKING');
-  const originalParcels = photosForStage(order, 'PARCEL');
+  const originalPhotos = originalPhotoListsRef.current;
   const hasChanges =
-    JSON.stringify(biltyPhotoUrls) !== JSON.stringify(originalBilty) ||
-    JSON.stringify(packingPhotoUrls) !== JSON.stringify(originalPacking) ||
-    JSON.stringify(parcelPhotoUrls) !== JSON.stringify(originalParcels);
+    JSON.stringify(biltyPhotoUrls) !== JSON.stringify(originalPhotos.bilty) ||
+    JSON.stringify(packingPhotoUrls) !== JSON.stringify(originalPhotos.packing) ||
+    JSON.stringify(parcelPhotoUrls) !== JSON.stringify(originalPhotos.parcel);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,7 +134,7 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
             aria-label={`Remove ${label} photo ${index + 1}`}
             title="Remove photo"
             disabled={submitting}
-            onClick={() => setUrls(current => current.filter((_, itemIndex) => itemIndex !== index))}
+            onClick={() => { setUrls(current => current.filter((_, itemIndex) => itemIndex !== index)); setError(null); }}
             className="absolute -right-1.5 -top-1.5 z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-red-600 text-white shadow"
           >
             <X className="h-3.5 w-3.5" />
@@ -153,7 +166,7 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
         galleryLabel={`Add ${label} Photo${multiple ? '(s)' : ''}`}
         disabled={submitting || uploading}
         onBusy={setUploading}
-        onPhoto={url => setUrls(current => multiple ? [...current, url] : [url])}
+        onPhoto={url => { setUrls(current => multiple ? [...current, url] : [url]); setError(null); }}
       />
     </section>
   );
@@ -194,10 +207,10 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
             <label className="block text-xs font-bold text-slate-900">Photo Update Reason <span className="text-red-600">*</span></label>
             <textarea
               value={replacementReason}
-              onChange={e => setReplacementReason(e.target.value)}
+              onChange={e => { setReplacementReason(e.target.value); setError(null); }}
               placeholder="e.g. Removed duplicate uploads and added the clear final packing photo"
               rows={3}
-              required
+              aria-required="true"
               className="w-full rounded-xl border border-slate-300 p-2.5 text-xs font-medium outline-none focus:border-amber-500"
             />
           </div>
@@ -208,7 +221,7 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
           <button
             type="submit"
             form="order-photo-manager-form"
-            disabled={submitting || uploading || !replacementReason.trim() || !hasChanges}
+            disabled={submitting || uploading || !hasChanges}
             className="flex items-center gap-1.5 rounded-xl bg-amber-500 px-5 py-2 text-xs font-extrabold text-slate-950 shadow-sm hover:bg-amber-400 disabled:opacity-50"
           >
             {submitting ? 'Saving Photo Changes...' : 'Save Photo Changes'}
