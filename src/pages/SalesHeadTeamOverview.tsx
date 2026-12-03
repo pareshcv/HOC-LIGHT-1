@@ -57,27 +57,30 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
   const [generatePiHere, setGeneratePiHere] = useState(false);
   const [piFlowTarget, setPiFlowTarget] = useState<GenerateHerePiTarget | null>(null);
 
-  const loadData = useCallback(async (isSilent = false, repId = '') => {
-    if (!isSilent && !repId) setLoading(true);
-    const currentDetailRequest = repId ? ++detailRequestId.current : 0;
-    if (repId) setDetailLoading(true);
+  const loadData = useCallback(async (isSilent = false, repId = '', includeAllDetails = false) => {
+    const isDetailRequest = Boolean(repId || includeAllDetails);
+    if (!isSilent && !isDetailRequest) setLoading(true);
+    const currentDetailRequest = isDetailRequest ? ++detailRequestId.current : 0;
+    if (isDetailRequest) setDetailLoading(true);
     setError('');
     try {
       const token = localStorage.getItem('hoc_member_token') || '';
       const query = repId
         ? `?view=details&repId=${encodeURIComponent(repId)}`
-        : '?view=summary';
+        : includeAllDetails
+          ? '?view=details'
+          : '?view=summary';
       const response = await fetch(`/api/sales-head/dashboard${query}`, { headers: { Authorization: `Bearer ${token}` } });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Unable to load team data.');
-      if (repId) {
+      if (isDetailRequest) {
         if (currentDetailRequest === detailRequestId.current) setDetailData(result);
       } else setData(result);
     } catch (loadError: any) {
       setError(loadError?.message || 'Unable to load team data.');
     } finally {
-      if (repId && currentDetailRequest === detailRequestId.current) setDetailLoading(false);
-      else if (!repId && !isSilent) setLoading(false);
+      if (isDetailRequest && currentDetailRequest === detailRequestId.current) setDetailLoading(false);
+      else if (!isDetailRequest && !isSilent) setLoading(false);
     }
   }, [setData]);
 
@@ -90,8 +93,9 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
     detailRequestId.current += 1;
     setDetailData(null);
     if (selectedRep?.id) void loadData(true, selectedRep.id);
+    else if (activeTab !== 'team') void loadData(true, '', true);
     return () => { detailRequestId.current += 1; };
-  }, [loadData, selectedRep?.id]);
+  }, [loadData, selectedRep?.id, activeTab]);
 
   const repNames = useMemo(() => new Map((data?.salesReps || []).map(rep => [rep.id, rep.name])), [data?.salesReps]);
   const filterRows = (rows: any[], keys: string[]) => rows.filter(row =>
