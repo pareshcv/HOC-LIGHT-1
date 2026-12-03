@@ -556,15 +556,16 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
       if (!response.ok || !result.success || !result.isPersistent || !result.url) {
         throw new Error(result.message || result.error || 'Persistent image storage is unavailable.');
       }
-      updateScene(sceneId, { imageUrl: result.url });
       const storedTransparency = await hasTransparentPixelsAtUrl(result.url);
-      setMessage(transparency === true && storedTransparency === false
-        ? 'The selected file has transparency, but the served upload does not. The source remains unchanged; check the storage response before publishing.'
-        : transparency === false
-          ? 'Image uploaded unchanged. This file has an opaque background; choose a transparent PNG or WebP if you want the background to show through. Save the startup preview to publish it.'
-          : transparency === true && storedTransparency === true
-            ? 'Transparent image verified after upload. Save the startup preview to publish it.'
-            : 'Image uploaded unchanged. Save the startup preview to publish it.');
+      if (transparency === true && storedTransparency === false) {
+        throw new Error('The selected file has transparency, but the served upload does not. This scene was not changed.');
+      }
+      updateScene(sceneId, { imageUrl: result.url });
+      setMessage(transparency === false
+        ? 'Image uploaded unchanged. This file has an opaque background; choose a transparent PNG or WebP if you want the background to show through. Save the startup preview to publish it.'
+        : transparency === true && storedTransparency === true
+          ? 'Transparent image verified after upload. Save the startup preview to publish it.'
+          : 'Image uploaded unchanged. Save the startup preview to publish it.');
     } catch (error: any) {
       setMessage(error?.message || 'Image upload failed.');
     } finally {
