@@ -92,11 +92,10 @@ try {
   assert.equal(smallerStagePhoto.mimeType, 'image/jpeg', 'stage-photo output uses JPEG for consistent photo sharing');
 
   byteFactor = 0.15;
-  await assert.rejects(
-    () => compressImageForUpload(imageFile('large-parcel.jpg', 4000, 3000), { preset: 'photo-3:4' }),
-    /1920 × 2560/,
-    'photos that cannot meet the cap at the required dimensions fail before upload'
-  );
+  const reducedPhoto = await compressImageForUpload(imageFile('large-parcel.jpg', 4000, 3000), { preset: 'photo-3:4' });
+  assert.equal(reducedPhoto.width, 1728, 'Preset A reduces resolution by one 10% step when necessary');
+  assert.equal(reducedPhoto.height, 2304, 'Preset A keeps the 3:4 ratio during fallback');
+  assert(reducedPhoto.sizeBytes <= 409600, 'resolution fallback still respects the 400 KB hard cap');
 
   byteFactor = 0.08;
   const small = imageFile('small.jpg', 700, 900, 10 * 1024);

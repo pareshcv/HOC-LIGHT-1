@@ -1,5 +1,5 @@
-import { STAGE_PHOTO_ERROR, STAGE_PHOTO_HEIGHT, STAGE_PHOTO_WIDTH } from './src/utils/stagePhotoDimensions';
-import { isValidStagePhotoUpload } from './server/stagePhotoUpload';
+import { STAGE_PHOTO_ERROR } from './src/utils/stagePhotoDimensions';
+import { getStagePhotoDimensions, isValidStagePhotoUpload } from './server/stagePhotoUpload';
 import { createOrdersSqlMutationPreflight } from './server/orderMutationPreflight';
 import { onAccountPermissionsChanged, onSessionRevoked, sessionRepository, sessionTokenHash } from './server/sessionStore';
 import express, { Request, Response, NextFunction } from 'express';
@@ -2315,6 +2315,7 @@ app.post(['/api/upload', '/api/upload/image', '/api/upload/stage-photo'], requir
     if (req.path === '/api/upload/stage-photo' && !isValidStagePhotoUpload(fileData)) {
       return res.status(422).json({ error: STAGE_PHOTO_ERROR });
     }
+    const stagePhotoDimensions = req.path === '/api/upload/stage-photo' ? getStagePhotoDimensions(fileData) : null;
 
     const cleanPrefix = (name || 'upload').replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 30);
     const isStartupSceneUpload = cleanPrefix.startsWith('startup_scene_');
@@ -2350,7 +2351,7 @@ app.post(['/api/upload', '/api/upload/image', '/api/upload/stage-photo'], requir
     return res.json({
       success: true,
       url: savedUrl,
-      ...(req.path === '/api/upload/stage-photo' ? { width: STAGE_PHOTO_WIDTH, height: STAGE_PHOTO_HEIGHT } : {}),
+      ...(stagePhotoDimensions ? stagePhotoDimensions : {}),
       storage: isR2 ? 'cloudflare_r2' : (storageStatus.persistenceStatus === 'verified' ? 'persistent_disk' : 'local_disk'),
       isPersistent: isR2 || storageStatus.persistenceStatus === 'verified',
       warning: warningMessage,

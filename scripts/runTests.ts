@@ -2004,7 +2004,7 @@ tests.push({
 });
 
 tests.push({
-  name: 'stage photo upload enforces the upgraded 1920 × 2560 JPEG frame',
+  name: 'stage photo upload accepts the 3:4 resolution fallback band under the 400 KB cap',
   run: () => {
     const photo = (width: number, height: number) => {
       const jpeg = Buffer.from([
@@ -2014,6 +2014,9 @@ tests.push({
       return 'data:image/jpeg;base64,' + jpeg.toString('base64');
     };
     assert.equal(isValidStagePhotoUpload(photo(1920, 2560)), true);
+    assert.equal(isValidStagePhotoUpload(photo(1728, 2304)), true);
+    assert.equal(isValidStagePhotoUpload(photo(1536, 2048)), true);
+    assert.equal(isValidStagePhotoUpload(photo(1440, 1920)), false);
     assert.equal(isValidStagePhotoUpload(photo(800, 1067)), false);
     assert.equal(isValidStagePhotoUpload(photo(2560, 1920)), false);
     assert.equal(isValidStagePhotoUpload('data:image/jpeg;base64,AAAA'), false);
