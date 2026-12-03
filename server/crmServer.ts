@@ -5701,9 +5701,9 @@ identifier, password } = req.body;
         order.submissionKeyHash === submissionKeyHash
       );
       if (existingOrder) {
-        // Re-confirm persistence on a retry: the original response may have been
-        // lost after local state was updated but before MySQL acknowledged it.
-        saveDatabase(db);
+        // The idempotency key is attached to an order that has already been
+        // committed. Replaying the request must return that row without starting
+        // a broad snapshot write that can conflict with newer orders.
         return res.json({ success: true, order: existingOrder, idempotentReplay: true });
       }
     }
@@ -5790,6 +5790,7 @@ identifier, password } = req.body;
     const newOrder: OrderRecord = {
       id: orderId,
       masterOrderId: orderId,
+      version: 1,
       customerId: customerId || `cust-${Date.now()}`,
       customerName: finalCustName,
       customerShopName: finalShopName,
@@ -5882,7 +5883,7 @@ identifier, password } = req.body;
     }
 
     recordOrderEntryContext(db, newOrder, 'DIRECT_FACTORY', true);
-    saveDatabase(db);
+    await saveDatabase(db);
     return res.status(201).json({ success: true, order: newOrder, message: `Direct Factory Order #${orderId} created successfully.` });
   });
 
@@ -10439,24 +10440,34 @@ identifier, password } = req.body;
     );
     const isStockJournalRevision = Boolean((order as any).stockJournalReviewRequired);
     if ((posted || String(order.stockJournalStatus || '').toUpperCase() === 'POSTED') && !isStockJournalRevision) {
-      // A completed ledger entry is authoritative. Repair a stale order status
-      // so this order leaves the pending queue, and make retries idempotent.
-      if (String(order.stockJournalStatus || '').toUpperCase() !== 'POSTED') {
+      // The ledger is authoritative after a post. Reconcile both the order and
+      // every matching pending queue row, even when the order already says
+      // POSTED; otherwise a stale queue row can reappear after refresh.
+      const journalNumber = String(posted?.jvNumber || order.lastJvNumber || '').trim();
+      const matchingQueueRows = ((db.stockGeneral || []) as any[]).filter((queueRow: any) =>
+        (orderIdentityIds.has(String(queueRow.masterOrderId || '')) || orderIdentityIds.has(String(queueRow.orderId || ''))) &&
+        queueRow.recordType !== 'FINISHED_STOCK_CHANGE'
+      );
+      const orderNeedsRepair =
+        String(order.stockJournalStatus || '').toUpperCase() !== 'POSTED' ||
+        Boolean(journalNumber && String(order.lastJvNumber || '').trim() !== journalNumber);
+      const queueNeedsRepair = matchingQueueRows.some((queueRow: any) =>
+        String(queueRow.status || '').toUpperCase() !== 'POSTED' ||
+        String(queueRow.stockJournalStatus || '').toUpperCase() !== 'POSTED' ||
+        Boolean(journalNumber && String(queueRow.jvNumber || '').trim() !== journalNumber)
+      );
+      if (orderNeedsRepair || queueNeedsRepair) {
         if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
         order.stockJournalStatus = 'POSTED';
-        if (posted?.jvNumber) order.lastJvNumber = String(posted.jvNumber);
-        for (const queueRow of (db.stockGeneral || []) as any[]) {
-          if ((orderIdentityIds.has(String(queueRow.masterOrderId || '')) || orderIdentityIds.has(String(queueRow.orderId || ''))) &&
-              queueRow.recordType !== 'FINISHED_STOCK_CHANGE') {
-            queueRow.status = 'POSTED';
-            queueRow.stockJournalStatus = 'POSTED';
-            if (posted?.jvNumber) queueRow.jvNumber = String(posted.jvNumber);
-            queueRow.postedAt = queueRow.postedAt || posted?.timestamp || new Date().toISOString();
-          }
+        if (journalNumber) order.lastJvNumber = journalNumber;
+        const repairedAt = new Date().toISOString();
+        for (const queueRow of matchingQueueRows) {
+          queueRow.status = 'POSTED';
+          queueRow.stockJournalStatus = 'POSTED';
+          if (journalNumber) queueRow.jvNumber = journalNumber;
+          queueRow.postedAt = queueRow.postedAt || posted?.timestamp || repairedAt;
         }
-        // Persist the repaired order and queue state before acknowledging the retry. If this
-        // write is skipped, SQL continues to expose the stale pending row and it
-        // reappears on the next queue refresh.
+        // Persist the order and queue together before acknowledging the retry.
         const repaired = await saveDatabase(db);
         if (repaired === false) {
           return res.status(503).json({ error: 'Unable to persist the already-posted Stock Journal state. Refresh and retry.' });
