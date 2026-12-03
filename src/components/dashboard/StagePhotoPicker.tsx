@@ -1,4 +1,4 @@
-import { STAGE_PHOTO_ERROR, STAGE_PHOTO_HEIGHT, STAGE_PHOTO_WIDTH } from '../../utils/stagePhotoDimensions';
+import { isValidStagePhotoDimensions, STAGE_PHOTO_ERROR } from '../../utils/stagePhotoDimensions';
 import React, { useEffect, useRef, useState } from 'react';
 import { PhotoCaptureDialog, PhotoZoomButtons, photoFrameArea, portraitPhotoFrame } from '../common/PhotoCaptureDialog';
 import { StagePhotoCrop } from './StagePhotoCrop';
@@ -105,7 +105,7 @@ export function StagePhotoPicker({ kind, multiple, disabled, cameraEnabled = tru
       });
       const result = await response.json();
       if (!response.ok || !result.url) throw new Error(result.error || 'Photo upload failed.');
-      if (result.width !== STAGE_PHOTO_WIDTH || result.height !== STAGE_PHOTO_HEIGHT) throw new Error(STAGE_PHOTO_ERROR);
+      if (!isValidStagePhotoDimensions(Number(result.width), Number(result.height))) throw new Error(STAGE_PHOTO_ERROR);
       if (controller.signal.aborted) return;
       onPhoto(result.url);
       setFrozen(null);

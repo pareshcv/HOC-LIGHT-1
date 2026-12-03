@@ -1,4 +1,4 @@
-import { compressImageForUpload } from '../utils/imageCompression';
+import { readOriginalMediaAsDataUrl } from '../utils/originalMedia';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Lightbulb, Plus, Save, Trash2, Upload } from 'lucide-react';
 import { useCatalogue } from '../context/CatalogueContext';
@@ -117,13 +117,20 @@ const STARTUP_MEDIA_MIME_BY_EXTENSION: Record<string, string> = {
   webp: 'image/webp',
   gif: 'image/gif',
   bmp: 'image/bmp',
-  webm: 'video/webm'
+  webm: 'video/webm',
+  avif: 'image/avif',
+  heic: 'image/heic',
+  heif: 'image/heif',
+  svg: 'image/svg+xml',
+  tif: 'image/tiff',
+  tiff: 'image/tiff'
 };
 
 function getStartupMediaMimeType(file: File): string | undefined {
   const declaredType = file.type.toLowerCase();
   if (STARTUP_MEDIA_MIME_TYPES.has(declaredType)) return declaredType;
   if (declaredType === 'image/x-ms-bmp') return 'image/bmp';
+  if (declaredType.startsWith('image/')) return declaredType;
   const extension = file.name.split('.').pop()?.toLowerCase() || '';
   return STARTUP_MEDIA_MIME_BY_EXTENSION[extension];
 }
@@ -502,7 +509,7 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
     if (!file) return;
     const mediaMimeType = getStartupMediaMimeType(file);
     if (!mediaMimeType) {
-      setMessage('Choose a WebM video or a WebP, GIF, JPG, PNG, or BMP image.');
+      setMessage('Choose a browser-supported image or WebM video.');
       return;
     }
     if (file.size > MAX_STARTUP_MEDIA_BYTES) {
@@ -513,18 +520,8 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
     setUploadingSceneId(sceneId);
     setMessage('');
     try {
-      const isPhotoImage = ['image/jpeg', 'image/png', 'image/webp', 'image/bmp'].includes(mediaMimeType);
-      setMessage(isPhotoImage ? 'Optimizing photo...' : 'Preparing media...');
-      const dataUrl = isPhotoImage
-        ? (await compressImageForUpload(file, { preset: 'document' })).dataUrl
-        : await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => typeof reader.result === 'string'
-              ? resolve(reader.result.replace(/^data:[^;,]*/, 'data:' + mediaMimeType))
-              : reject(new Error('The selected media file could not be read.'));
-            reader.onerror = () => reject(new Error('The selected media file could not be read.'));
-            reader.readAsDataURL(file);
-          });
+      setMessage('Uploading original media...');
+      const dataUrl = await readOriginalMediaAsDataUrl(file);
       const response = await fetch('/api/upload', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -682,7 +679,7 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
                 </div>
                 <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-current/30 px-3 py-2 text-[11px] font-semibold">
                   <Upload className="h-4 w-4" />
-                  {uploadingSceneId === scene.id ? 'Optimizing / uploading…' : 'Browse files'}
+                  {uploadingSceneId === scene.id ? 'Uploading original media…' : 'Browse files'}
                   <input type="file" accept="*/*" className="hidden" disabled={Boolean(uploadingSceneId)} onChange={event => { void uploadSceneImage(scene.id, event.target.files?.[0]); event.target.value = ''; }} />
                 </label>
               </div>
@@ -693,7 +690,7 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
           <button type="button" onClick={addScene} disabled={draft.scenes.length >= MAX_STARTUP_SCENES} className="inline-flex items-center gap-2 rounded-xl border border-current/25 px-3 py-2 text-xs font-bold disabled:opacity-50">
             <Plus className="h-4 w-4" /> Add product scene
           </button>
-          <span className="text-[10px] opacity-70">Up to five scenes · WebM videos and animated GIF/WebP files play in the preview; PNG, JPG, BMP, GIF, and WebP images are supported.</span>
+          <span className="text-[10px] opacity-70">Up to five scenes · Original image files and WebM videos are uploaded without conversion; animated GIF/WebP files play in the preview.</span>
         </div>
       </div>
       {message && <p role="status" aria-live="polite" className="text-xs font-semibold">{message}</p>}

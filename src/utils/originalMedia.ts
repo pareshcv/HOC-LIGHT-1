@@ -1,0 +1,49 @@
+const MIME_BY_EXTENSION: Record<string, string> = {
+  avif: 'image/avif',
+  bmp: 'image/bmp',
+  gif: 'image/gif',
+  heic: 'image/heic',
+  heif: 'image/heif',
+  ico: 'image/x-icon',
+  jpeg: 'image/jpeg',
+  jpg: 'image/jpeg',
+  png: 'image/png',
+  svg: 'image/svg+xml',
+  tif: 'image/tiff',
+  tiff: 'image/tiff',
+  webp: 'image/webp',
+  webm: 'video/webm'
+};
+
+/**
+ * Reads a Website Settings media file into a Data URL without decoding,
+ * resizing, cropping, recompressing, or changing its bytes.
+ */
+export function readOriginalMediaAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') {
+        reject(new Error('The selected file could not be read.'));
+        return;
+      }
+      const extension = file.name.split('.').pop()?.toLowerCase() || '';
+      const fileMimeType = file.type.toLowerCase();
+      const mimeType = fileMimeType && fileMimeType !== 'application/octet-stream'
+        ? fileMimeType
+        : MIME_BY_EXTENSION[extension];
+      if (!mimeType || (!mimeType.startsWith('image/') && mimeType !== 'video/webm')) {
+        reject(new Error('Choose a supported image or WebM media file.'));
+        return;
+      }
+      const commaIndex = reader.result.indexOf(',');
+      if (commaIndex < 0) {
+        reject(new Error('The selected file could not be encoded for upload.'));
+        return;
+      }
+      resolve(`data:${mimeType};base64,${reader.result.slice(commaIndex + 1)}`);
+    };
+    reader.onerror = () => reject(new Error('The selected file could not be read.'));
+    reader.readAsDataURL(file);
+  });
+}

@@ -32,6 +32,8 @@ export interface ProformaInvoiceMatrixViewProps {
   terms?: string;
   piFileUrl?: string;
   piFileName?: string;
+  /** Single caption shared with the attached PI photocopy. */
+  shareMessage?: string;
   compact?: boolean;
   showQuotedPrice?: boolean;
 }
@@ -51,6 +53,7 @@ export const ProformaInvoiceMatrixView: React.FC<ProformaInvoiceMatrixViewProps>
   terms,
   piFileUrl,
   piFileName,
+  shareMessage,
   compact = false,
   showQuotedPrice = false
 }) => {
@@ -177,6 +180,7 @@ export const ProformaInvoiceMatrixView: React.FC<ProformaInvoiceMatrixViewProps>
                 title: title || 'Official Master Order PI Document',
                 customerName: customerShopName || customerName,
                 orderNumber: referenceId,
+                shareMessage,
                 documentType: 'PI'
               })}
               className="px-3.5 py-1.5 bg-orange-600 hover:bg-orange-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer active:scale-95 shrink-0"

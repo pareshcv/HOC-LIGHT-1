@@ -2925,7 +2925,8 @@ export function saveToMySQL(
   serializedSnapshot?: string,
   ordersSnapshot?: any[],
   relationalOnly = false,
-  orderIds?: string[]
+  orderIds?: string[],
+  requestId?: string
 ): Promise<boolean> {
   let stableValue: any;
   let stableOrders: any[] | undefined;
@@ -2939,10 +2940,18 @@ export function saveToMySQL(
   }
   const queuedAt = Date.now();
   return enqueueMySQLWrite(async () => {
-    const queueWaitMs = Date.now() - queuedAt;
+    const persistenceStartedAt = Date.now();
+    const queueWaitMs = persistenceStartedAt - queuedAt;
     const saved = await saveToMySQLNow(key, stableValue, false, stableOrders, relationalOnly, orderIds);
-    if (queueWaitMs >= 1000) {
-      console.warn('[Hostinger MySQL Perf] Snapshot write queue wait', JSON.stringify({ key, queueWaitMs }));
+    const mysqlPersistenceMs = Date.now() - persistenceStartedAt;
+    if (queueWaitMs >= 1000 || mysqlPersistenceMs >= 500 || !saved) {
+      console.warn('[Hostinger MySQL Perf] Snapshot persistence timing', JSON.stringify({
+        requestId,
+        key,
+        queueWaitMs,
+        mysqlPersistenceMs,
+        outcome: saved ? 'confirmed' : 'failed'
+      }));
     }
     return saved;
   });

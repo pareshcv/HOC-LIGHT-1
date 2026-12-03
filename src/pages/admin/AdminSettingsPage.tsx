@@ -3,7 +3,7 @@ import { useCatalogue } from '../../context/CatalogueContext';
 import { DynamicBrandLogo } from '../../components/logos/DynamicBrandLogo';
 import { SectionCustomizationManager } from '../../components/admin/SectionCustomizationManager';
 import { safeSettingsValue } from '../../utils/safeSettingsValue';
-import { compressImageDataUrlForUpload, compressImageForUpload } from '../../utils/imageCompression';
+import { readOriginalMediaAsDataUrl } from '../../utils/originalMedia';
 import { ThemeController } from './ThemeController';
 import { StartupPreviewSettingsPanel } from '../../components/StartupExperience';
 import { 
@@ -416,56 +416,16 @@ export const AdminSettingsPage: React.FC = () => {
       return;
     }
     try {
-      setToast('Optimizing app icon…');
-      const image = await compressImageForUpload(file, { preset: 'document' });
-      setPwaIconBase64(image.dataUrl);
-      setPwaIconPreview(image.dataUrl);
+      const originalDataUrl = await readOriginalMediaAsDataUrl(file);
+      setPwaIconBase64(originalDataUrl);
+      setPwaIconPreview(originalDataUrl);
       setPwaSuccessMsg('');
-      triggerToast('App icon optimized.');
+      triggerToast('Original app icon uploaded without image conversion.');
     } catch (error: any) {
       setToast('');
       alert(error?.message || 'Could not optimize the app icon.');
     }
   };
-
-  const renderPwaPng = (source: string, size: number, safePadding = 0): Promise<string> => new Promise((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = size;
-      canvas.height = size;
-      const context = canvas.getContext('2d');
-      if (!context) return reject(new Error('This browser could not prepare the app icon.'));
-
-      // Apply the same subtle corner radius to every generated PWA variant
-      // (Android, iOS and desktop). Keep corners transparent outside the shape.
-      const radius = Math.round(size * 0.20);
-      context.beginPath();
-      context.moveTo(radius, 0);
-      context.lineTo(size - radius, 0);
-      context.quadraticCurveTo(size, 0, size, radius);
-      context.lineTo(size, size - radius);
-      context.quadraticCurveTo(size, size, size - radius, size);
-      context.lineTo(radius, size);
-      context.quadraticCurveTo(0, size, 0, size - radius);
-      context.lineTo(0, radius);
-      context.quadraticCurveTo(0, 0, radius, 0);
-      context.closePath();
-      context.save();
-      context.clip();
-      context.fillStyle = '#ffffff';
-      context.fillRect(0, 0, size, size);
-      const availableSize = size * (1 - safePadding * 2);
-      const scale = Math.min(availableSize / image.naturalWidth, availableSize / image.naturalHeight);
-      const width = image.naturalWidth * scale;
-      const height = image.naturalHeight * scale;
-      context.drawImage(image, (size - width) / 2, (size - height) / 2, width, height);
-      context.restore();
-      resolve(canvas.toDataURL('image/png'));
-    };
-    image.onerror = () => reject(new Error('The selected image could not be read.'));
-    image.src = source;
-  });
 
   // Helper to trigger backend PWA icon generation and manifest update
   const handleApplyPwaIcon = async (resetToDefault: boolean = false) => {
@@ -479,13 +439,7 @@ export const AdminSettingsPage: React.FC = () => {
       if (!resetToDefault && !pwaIconBase64) {
         throw new Error('Select a custom app icon first.');
       }
-      const iconSet = resetToDefault ? {} : {
-        icon192Base64: (await compressImageDataUrlForUpload(await renderPwaPng(pwaIconBase64, 192), { preset: 'document', maxDimension: 512 })).dataUrl,
-        icon512Base64: (await compressImageDataUrlForUpload(await renderPwaPng(pwaIconBase64, 512), { preset: 'document', maxDimension: 512 })).dataUrl,
-        // Keep 30% of the previous 18% safe-area padding (5.4% per edge).
-        maskableBase64: (await compressImageDataUrlForUpload(await renderPwaPng(pwaIconBase64, 512, 0.18 * 0.3), { preset: 'document', maxDimension: 512 })).dataUrl,
-        appleTouchBase64: (await compressImageDataUrlForUpload(await renderPwaPng(pwaIconBase64, 180), { preset: 'document', maxDimension: 512 })).dataUrl,
-      };
+      const iconSet = resetToDefault ? {} : { originalIconDataUrl: pwaIconBase64 };
       const res = await fetch('/api/settings/pwa-icon', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -529,8 +483,8 @@ export const AdminSettingsPage: React.FC = () => {
     }
 
     try {
-      setToast('Optimizing logo…');
-      const fileData = (await compressImageForUpload(file, { preset: 'document' })).dataUrl;
+      setToast('Uploading original logo…');
+      const fileData = await readOriginalMediaAsDataUrl(file);
       const response = await fetch('/api/upload', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -560,28 +514,10 @@ export const AdminSettingsPage: React.FC = () => {
     if (!file) return;
 
     try {
-      if (!file.type.startsWith('image/')) throw new Error('Choose a PNG, JPG, or WebP image.');
       if (file.size > 5 * 1024 * 1024) throw new Error('Symbol image must be under 5MB.');
 
-      const ratio = await new Promise<number>((resolve, reject) => {
-        const image = new Image();
-        const objectUrl = URL.createObjectURL(file);
-        image.onload = () => {
-          URL.revokeObjectURL(objectUrl);
-          resolve(image.naturalWidth / image.naturalHeight);
-        };
-        image.onerror = () => {
-          URL.revokeObjectURL(objectUrl);
-          reject(new Error('Could not read the symbol image.'));
-        };
-        image.src = objectUrl;
-      });
-      if (!Number.isFinite(ratio) || ratio < 0.9 || ratio > 1.1) {
-        throw new Error('Use a square-like image with an aspect ratio from 0.90:1 to 1.10:1.');
-      }
-
-      setToast('Optimizing symbol…');
-      const fileData = (await compressImageForUpload(file, { preset: 'document' })).dataUrl;
+      const fileData = await readOriginalMediaAsDataUrl(file);
+      setToast('Uploading original symbol…');
       const response = await fetch('/api/upload', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -742,19 +678,19 @@ export const AdminSettingsPage: React.FC = () => {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h4 className="text-sm font-bold text-slate-900">{title}</h4>
-          <p className="mt-1 text-[11px] text-slate-500">Shared by both print layouts · target ratio 1:1</p>
+          <p className="mt-1 text-[11px] text-slate-500">Shared by both print layouts · original aspect ratio</p>
         </div>
         {value && <button type="button" onClick={() => setter('')} className="text-xs font-bold text-rose-700 underline">Use default</button>}
       </div>
       <div className="mx-auto mt-3 w-full max-w-[220px] overflow-hidden rounded-xl border border-slate-300 bg-white" style={{ aspectRatio: '1 / 1' }}>
-        <img src={value || defaultUrl} alt={title} className="h-full w-full" style={{ objectFit: 'fill' }} />
+        <img src={value || defaultUrl} alt={title} className="h-full w-full" style={{ objectFit: 'contain' }} />
       </div>
       <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:border-amber-500 hover:bg-amber-50">
         <Upload className="h-4 w-4" />
         <span>{value ? 'Replace symbol image' : 'Upload symbol image'}</span>
-        <input type="file" accept="image/png,image/jpeg,image/webp" onChange={event => handleAddressSymbolUpload(event, setter, uploadName)} className="hidden" />
+        <input type="file" accept="image/*" onChange={event => handleAddressSymbolUpload(event, setter, uploadName)} className="hidden" />
       </label>
-      <p className="mt-2 text-[10px] leading-relaxed text-slate-500">Image is scaled to the complete box without cropping. Save All Changes to apply it to address prints.</p>
+      <p className="mt-2 text-[10px] leading-relaxed text-slate-500">Image is displayed with its original aspect ratio. Website Settings uploads retain the original file. Save All Changes to apply it to address prints.</p>
     </div>
   );
 

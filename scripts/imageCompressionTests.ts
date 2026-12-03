@@ -1,6 +1,7 @@
 // @ts-nocheck
 import assert from 'node:assert/strict';
 import { compressImageDataUrlForUpload, compressImageForUpload } from '../src/utils/imageCompression';
+import { formatPiSplitShareMessage } from '../src/utils/piShareMessage';
 
 let byteFactor = 0.08;
 const sourceByUrl = new Map<string, any>();
@@ -89,31 +90,37 @@ try {
   const smallerStagePhoto = await compressImageForUpload(imageFile('small-stage.jpg', 1440, 1920, 10 * 1024), { preset: 'photo-3:4' });
   assert.equal(smallerStagePhoto.width, 1920, 'stage-photo preset upscales smaller 3:4 files to the required width');
   assert.equal(smallerStagePhoto.height, 2560, 'stage-photo preset upscales smaller 3:4 files to the required height');
-  assert.equal(smallerStagePhoto.mimeType, 'image/jpeg', 'stage-photo output uses JPEG for consistent photo sharing');
+  assert.equal(smallerStagePhoto.mimeType, 'image/webp', 'stage-photo upload is stored as WebP');
 
   byteFactor = 0.15;
-  await assert.rejects(
-    () => compressImageForUpload(imageFile('large-parcel.jpg', 4000, 3000), { preset: 'photo-3:4' }),
-    /1920 × 2560/,
-    'photos that cannot meet the cap at the required dimensions fail before upload'
-  );
+  const reducedPhoto = await compressImageForUpload(imageFile('large-parcel.jpg', 4000, 3000), { preset: 'photo-3:4' });
+  assert.equal(reducedPhoto.width, 1728, 'Preset A reduces resolution by one 10% step when necessary');
+  assert.equal(reducedPhoto.height, 2304, 'Preset A keeps the 3:4 ratio during fallback');
+  assert(reducedPhoto.sizeBytes <= 409600, 'resolution fallback still respects the 400 KB hard cap');
 
   byteFactor = 0.08;
   const small = imageFile('small.jpg', 700, 900, 10 * 1024);
   const preserved = await compressImageForUpload(small, { preset: 'document' });
-  assert.equal(preserved.compressed, false, 'already-small images avoid re-encoding');
-  assert.equal(preserved.file, small, 'already-small images retain original bytes');
+  assert.equal(preserved.mimeType, 'image/webp', 'small dashboard JPEGs are normalized to WebP');
+  assert.notEqual(preserved.file, small, 'small dashboard JPEGs do not bypass WebP normalization');
 
   const oversizedDataUrl = 'data:image/jpeg;base64,' + Buffer.alloc(450 * 1024, 17).toString('base64');
   const normalizedDataUrl = await compressImageDataUrlForUpload(oversizedDataUrl, { preset: 'document', maxDimension: 2560 });
   assert(normalizedDataUrl.sizeBytes <= 409600, 'base64 image uploads use the shared hard cap');
-  assert.equal(normalizedDataUrl.mimeType, 'image/jpeg', 'large image data URLs are normalized to JPEG');
+  assert.equal(normalizedDataUrl.mimeType, 'image/webp', 'large dashboard image data URLs are normalized to WebP');
 
   const pdf = new File([new Uint8Array([37, 80, 68, 70])], 'invoice.pdf', { type: 'application/pdf' });
   const untouchedPdf = await compressImageForUpload(pdf, { preset: 'document' });
   assert.equal(untouchedPdf.file, pdf, 'PDF attachments pass through untouched');
 
-  console.log('Image compression checks passed: Preset A, Preset B, cap fallback, small-image preservation, PDF pass-through.');
+  const piCaption = formatPiSplitShareMessage({ paymentMode: 'split', cashAmount: 400, bankAmount: 600, cashPercent: 40, bankPercent: 60, totalAmount: 1000 });
+  assert.match(piCaption || '', /Cash Amount: ₹400\.00/);
+  assert.match(piCaption || '', /Bank Amount: ₹600\.00/);
+  assert.match(piCaption || '', /Cash Share: 40%/);
+  assert.match(piCaption || '', /Bank Share: 60%/);
+  assert.match(piCaption || '', /Total Amount: ₹1,000\.00/);
+
+  console.log('Image compression and PI share checks passed: WebP cap, resolution fallback, PDF pass-through, and one-message payment details.');
 } finally {
   if (oldImage) globalThis.Image = oldImage;
   else delete (globalThis as any).Image;

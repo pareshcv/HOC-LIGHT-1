@@ -6,6 +6,7 @@ import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useCatalogue } from '../context/CatalogueContext';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
+import { formatPiSplitShareMessage } from '../utils/piShareMessage';
 import { OrderRecord, OrderAuditTrailItem, OrderApprovalRequest } from '../types';
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
@@ -1189,6 +1190,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                                   title: `Approved Proforma Invoice Rev #${approvedRevision?.revisionNumber ?? order.currentApprovedPi?.revisionNumber}`,
                                   orderId: order.id,
                                   customerName: order.customerShopName || order.customerName,
+                                  shareMessage: formatPiSplitShareMessage(payment),
                                   documentType: 'PI'
                                 })}
                                 className="inline-flex min-h-9 items-center justify-center gap-1 rounded-md bg-emerald-700 px-2 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-600"
@@ -1208,7 +1210,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                                 {revision.piFileUrl ? (
                                   <button
                                     type="button"
-                                    onClick={() => openDocumentViewer({url: revision.piFileUrl, title: `Proforma Invoice Rev #${revision.revisionNumber}`, orderId: order.id, customerName: order.customerShopName || order.customerName, documentType: 'PI'})}
+                                    onClick={() => openDocumentViewer({url: revision.piFileUrl, title: `Proforma Invoice Rev #${revision.revisionNumber}`, orderId: order.id, customerName: order.customerShopName || order.customerName, shareMessage: formatPiSplitShareMessage(revision.paymentBreakdown), documentType: 'PI'})}
                                     className="font-semibold text-blue-700 hover:underline"
                                   >View PI</button>
                                 ) : <span className="text-slate-400">Document unavailable</span>}
@@ -1673,6 +1675,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                       title: `Inquiry Estimate PI ${index + 1}`,
                       subtitle: `Source Inquiry #${order.inquiryId} • Issued: ${pi.issuedAt || 'Date not recorded'}`,
                       customerName: order.customerShopName || order.customerName,
+                      shareMessage: formatPiSplitShareMessage(pi.paymentBreakdown),
                       documentType: 'PI'
                     })} className="rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-bold text-indigo-800">
                       View Inquiry PI {index + 1} · {pi.status}
@@ -2055,7 +2058,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                       <div className="col-span-2 rounded-lg bg-white p-2 font-semibold text-slate-800">Total amount<strong className="mt-0.5 block text-sm">{money(payment?.totalAmount)}</strong></div>
                     </div>
                     {approvedFileUrl ? (
-                      <button type="button" onClick={() => openDocumentViewer({url: approvedFileUrl, title: `Approved Proforma Invoice Rev #${approvedRevision?.revisionNumber ?? order.currentApprovedPi?.revisionNumber}`, orderId: order.id, customerName: order.customerShopName || order.customerName, documentType: 'PI'})} className="mt-2 inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white">
+                      <button type="button" onClick={() => openDocumentViewer({url: approvedFileUrl, title: `Approved Proforma Invoice Rev #${approvedRevision?.revisionNumber ?? order.currentApprovedPi?.revisionNumber}`, orderId: order.id, customerName: order.customerShopName || order.customerName, shareMessage: formatPiSplitShareMessage(payment), documentType: 'PI'})} className="mt-2 inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white">
                         <FileText className="h-4 w-4" /> View Approved PI <ExternalLink className="h-3 w-3" />
                       </button>
                     ) : <p className="mt-2 text-[11px] text-slate-600">Approved PI document is not available.</p>}
@@ -2071,7 +2074,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                           <div className="mt-0.5 text-[10px] text-slate-600">{revision.isCurrentApproved ? 'Current approved PI' : revision.verified ? 'Verified historical revision' : 'Pending revision'}</div>
                         </div>
                         {revision.piFileUrl ? (
-                          <button type="button" onClick={() => openDocumentViewer({url: revision.piFileUrl, title: `Proforma Invoice Rev #${revision.revisionNumber}`, orderId: order.id, customerName: order.customerShopName || order.customerName, documentType: 'PI'})} className="shrink-0 rounded-md border border-blue-200 bg-white px-3 py-1.5 text-[11px] font-bold text-blue-700">View PI</button>
+                          <button type="button" onClick={() => openDocumentViewer({url: revision.piFileUrl, title: `Proforma Invoice Rev #${revision.revisionNumber}`, orderId: order.id, customerName: order.customerShopName || order.customerName, shareMessage: formatPiSplitShareMessage(revision.paymentBreakdown), documentType: 'PI'})} className="shrink-0 rounded-md border border-blue-200 bg-white px-3 py-1.5 text-[11px] font-bold text-blue-700">View PI</button>
                         ) : <span className="shrink-0 text-[10px] text-slate-400">No document</span>}
                       </div>
                     )) : <p className="text-[11px] text-slate-500">No PI revisions are recorded.</p>}

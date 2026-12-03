@@ -3902,6 +3902,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                           title: `Proforma Invoice (Rev #${latestRevision.revisionNumber})`,
                                           orderNumber: ord.masterOrderId || ord.id,
                                           customerName: ord.customerShopName || ord.customerName,
+                                          shareMessage: formatPiSplitShareMessage(latestRevision.paymentBreakdown),
                                           documentType: 'PI'
                                         })}
                                         className="text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 font-mono font-bold cursor-pointer"
@@ -3979,6 +3980,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                           title: `Approved Proforma Invoice (Rev #${latestRevision.revisionNumber})`,
                                           orderNumber: ord.masterOrderId || ord.id,
                                           customerName: ord.customerShopName || ord.customerName,
+                                          shareMessage: formatPiSplitShareMessage(latestRevision.paymentBreakdown),
                                           documentType: 'PI'
                                         })}
                                         className="text-[14px] text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 font-bold cursor-pointer"
@@ -4604,6 +4606,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                       }]
                 }
                 terms={viewingPiInquiry.inquiryPiInstructions}
+                shareMessage={formatPiSplitShareMessage((viewingPiInquiry as any).inquiryPiPaymentBreakdown)}
                 piFileUrl={viewingPiInquiry.inquiryPiFileUrl}
               />
             </div>
@@ -4661,6 +4664,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 statusBadge={viewingPiOrder.piStatus || 'CONFIRMED MATRIX'}
                 items={viewingPiOrder.items || []}
                 terms={viewingPiOrder.piRevisions?.[viewingPiOrder.piRevisions.length - 1]?.accountingMessage || viewingPiOrder.piInstructions}
+                shareMessage={formatPiSplitShareMessage(viewingPiOrder.piRevisions?.[viewingPiOrder.piRevisions.length - 1]?.paymentBreakdown)}
                 piFileUrl={viewingPiOrder.piRevisions?.[viewingPiOrder.piRevisions.length - 1]?.piFileUrl}
               />
             </div>

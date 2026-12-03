@@ -1,6 +1,6 @@
 /**
  * Client-side image preparation for photo and document uploads.
- * Uses high-quality multi-step downscaling and JPEG output.
+ * Uses high-quality multi-step downscaling and WebP output for dashboard image uploads.
  */
 export type ImageUploadPreset = 'photo-3:4' | 'document';
 
@@ -18,6 +18,8 @@ export interface CompressImageForUploadOptions {
   /** Highest and lowest encoder quality used during the search. */
   maxQuality?: number;
   minQuality?: number;
+  /** Maximum linear-resolution reduction for fixed 3:4 operational photos (default 20%). */
+  maxResolutionReductionPercent?: number;
   onProgress?: (message: string) => void;
 }
 
@@ -38,6 +40,8 @@ const DOCUMENT_MAX_DIMENSION = 2560;
 const DEFAULT_MAX_BYTES = 400 * 1024;
 const DEFAULT_TARGET_MIN_BYTES = 300 * 1024;
 const TARGET_PREFERRED_BYTES = 350 * 1024;
+const DEFAULT_PHOTO_MAX_RESOLUTION_REDUCTION_PERCENT = 20;
+const PHOTO_RESOLUTION_STEP_PERCENT = 10;
 
 function isCanvasSource(value: File | Blob | HTMLCanvasElement): value is HTMLCanvasElement {
   return typeof value === 'object' && value !== null &&
@@ -152,9 +156,9 @@ function canvasToBlob(canvas: HTMLCanvasElement, mimeType: string, quality: numb
 }
 
 async function encodeAtQuality(canvas: HTMLCanvasElement, quality: number): Promise<{ blob: Blob; mimeType: string }> {
-  const jpeg = await canvasToBlob(canvas, 'image/jpeg', quality);
-  if (jpeg.type.toLowerCase() !== 'image/jpeg') throw new Error('This browser cannot export JPEG photos.');
-  return { blob: jpeg, mimeType: 'image/jpeg' };
+  const webp = await canvasToBlob(canvas, 'image/webp', quality);
+  if (webp.type.toLowerCase() !== 'image/webp') throw new Error('This browser cannot export WebP photos. Update the browser and try again.');
+  return { blob: webp, mimeType: 'image/webp' };
 }
 
 async function findCappedEncoding(
@@ -229,7 +233,7 @@ export async function compressImageForUpload(
   const crop = getSourceRect(sourceWidth, sourceHeight, preset);
   const initial = getInitialDimensions(sourceWidth, sourceHeight, crop, options);
   const isAlreadyWithinBounds = !isCanvasSource(input) &&
-    input.type.toLowerCase() === 'image/jpeg' &&
+    input.type.toLowerCase() === 'image/webp' &&
     (preset === 'photo-3:4'
       ? sourceWidth === PHOTO_WIDTH && sourceHeight === PHOTO_HEIGHT
       : Math.max(sourceWidth, sourceHeight) <= (options.maxDimension ?? DOCUMENT_MAX_DIMENSION) &&
@@ -243,8 +247,18 @@ export async function compressImageForUpload(
 
   let width = initial.width;
   let height = initial.height;
-  const maxAttempts = preset === 'photo-3:4' ? 1 : 64;
+  const maxPhotoReduction = Math.min(20, Math.max(0,
+    options.maxResolutionReductionPercent ?? DEFAULT_PHOTO_MAX_RESOLUTION_REDUCTION_PERCENT));
+  const maxAttempts = preset === 'photo-3:4'
+    ? Math.ceil(maxPhotoReduction / PHOTO_RESOLUTION_STEP_PERCENT) + 1
+    : 64;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    if (preset === 'photo-3:4') {
+      const reduction = Math.min(attempt * PHOTO_RESOLUTION_STEP_PERCENT, maxPhotoReduction);
+      const scale = 1 - reduction / 100;
+      width = Math.max(1, Math.round(PHOTO_WIDTH * scale));
+      height = Math.max(1, Math.round(PHOTO_HEIGHT * scale));
+    }
     const canvas = renderDownscaled(source, crop, width, height);
     options.onProgress?.('Optimizing photo...');
     const encoded = await findCappedEncoding(canvas, maxBytes, targetMinBytes, maxQuality, minQuality);
@@ -268,7 +282,9 @@ export async function compressImageForUpload(
     }
   }
   if (preset === 'photo-3:4') {
-    throw new Error('Could not prepare the photo within the 400 KB upload limit, at the required 1920 × 2560 resolution. Choose another photo or try again.');
+    const minimumWidth = Math.round(PHOTO_WIDTH * (1 - maxPhotoReduction / 100));
+    const minimumHeight = Math.round(PHOTO_HEIGHT * (1 - maxPhotoReduction / 100));
+    throw new Error(`Could not prepare the photo within the 400 KB upload limit after reducing it by up to ${Math.round(maxPhotoReduction)}% (minimum ${minimumWidth} × ${minimumHeight}). Choose another photo or try again.`);
   }
   throw new Error('Could not prepare an image within the 400 KB upload limit.');
 }

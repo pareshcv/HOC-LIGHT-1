@@ -73,11 +73,22 @@ export async function uploadToR2(
         const base64Data = data.substring(commaIdx + 1);
 
         if (metaPart.includes('image/png')) { mimeType = 'image/png'; ext = 'png'; }
+        else if (metaPart.includes('image/avif')) { mimeType = 'image/avif'; ext = 'avif'; }
+        else if (metaPart.includes('image/bmp') || metaPart.includes('image/x-ms-bmp')) { mimeType = 'image/bmp'; ext = 'bmp'; }
         else if (metaPart.includes('image/webp')) { mimeType = 'image/webp'; ext = 'webp'; }
         else if (metaPart.includes('image/svg')) { mimeType = 'image/svg+xml'; ext = 'svg'; }
         else if (metaPart.includes('image/gif')) { mimeType = 'image/gif'; ext = 'gif'; }
         else if (metaPart.includes('image/jpeg') || metaPart.includes('image/jpg')) { mimeType = 'image/jpeg'; ext = 'jpg'; }
         else if (metaPart.includes('application/pdf')) { mimeType = 'application/pdf'; ext = 'pdf'; }
+        else {
+          const declaredMimeType = /^data:([^;,]+)/i.exec(metaPart)?.[1]?.toLowerCase() || '';
+          if (declaredMimeType.startsWith('image/')) {
+            mimeType = declaredMimeType;
+            const subtype = declaredMimeType.split('/')[1] || 'bin';
+            ext = (subtype.split('+')[0] || 'img').replace(/[^a-z0-9]/g, '').slice(0, 10) || 'img';
+            if (ext === 'jpeg') ext = 'jpg';
+          }
+        }
 
         buffer = Buffer.from(base64Data, 'base64');
       } else {
