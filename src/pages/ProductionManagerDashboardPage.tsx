@@ -181,6 +181,9 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     modelNumber: string;
     productName: string;
     variant?: string;
+    supplyType?: string;
+    supply_type?: string;
+    itemType?: string;
     orderedQty: number;
     readyStockQty: number;
     toManufactureQty: number;
@@ -546,6 +549,9 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         modelNumber: it.modelNumber,
         productName: it.productName,
         variant: it.variant,
+        supplyType: it.supplyType,
+        supply_type: it.supply_type,
+        itemType: it.itemType,
         orderedQty: isRej ? 0 : qty,
         originalQty: Number(it.quantity) || 0,
         isRejected: isRej,
@@ -556,8 +562,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       };
     });
     setItemSplits(initialSplits);
-    const totalReady = initialSplits.reduce((acc, it) => acc + it.readyStockQty, 0);
-    const totalMake = initialSplits.reduce((acc, it) => acc + it.toManufactureQty, 0);
     setStockCheckNotes('');
     setRequestFinishedStockChange(false);
     setFinishedStockChangeNotes('');
