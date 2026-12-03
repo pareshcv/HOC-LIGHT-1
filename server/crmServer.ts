@@ -9085,7 +9085,16 @@ identifier, password } = req.body;
       const activeItemsForMat = (order.items || []).filter((i: any) => !i.isRejected && i.status !== 'rejected' && !i.rejected);
       // Create Store Keeper Material Request for SKD components
       if (!db.materialRequests) db.materialRequests = [];
-      db.materialRequests.unshift({
+      const existingSkdRequest = db.materialRequests.find(entry => entry.masterOrderId === (order.masterOrderId || order.id));
+      if (existingSkdRequest) {
+        existingSkdRequest.productModel = activeItemsForMat[0]?.modelNumber || order.items?.[0]?.modelNumber || 'SKD Kit Model';
+        existingSkdRequest.requiredMaterial = activeItemsForMat.map(i => `${i.productName || i.modelNumber} (${i.modelNumber}): Qty ${i.quantity}`).join('; ');
+        existingSkdRequest.requestedQuantity = totalQty;
+        existingSkdRequest.balanceQuantity = totalQty;
+        existingSkdRequest.status = 'PENDING';
+        existingSkdRequest.requesterId = updatedBy || 'factory_mgr';
+        existingSkdRequest.requesterName = updatedBy || 'Factory Head';
+      } else db.materialRequests.unshift({
         id: `mat-req-${Date.now()}`,
         masterOrderId: order.masterOrderId || order.id,
         productModel: activeItemsForMat[0]?.modelNumber || order.items?.[0]?.modelNumber || 'SKD Kit Model',
