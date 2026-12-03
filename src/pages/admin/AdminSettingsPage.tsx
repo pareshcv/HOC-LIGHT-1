@@ -979,7 +979,7 @@ export const AdminSettingsPage: React.FC = () => {
                   <img
                     src={hocLogoUrl}
                     alt="HOC Light Logo Preview"
-                    className="max-h-full max-w-full object-contain"
+                    className="hoc-transparent-media max-h-full max-w-full object-contain"
                     onError={() => triggerToast('Could not load HOC Light image from URL. Check URL.')}
                   />
                 ) : (
@@ -1051,7 +1051,7 @@ export const AdminSettingsPage: React.FC = () => {
                   <img
                     src={lactoLogoUrl}
                     alt="Lacto Enterprise Logo Preview"
-                    className="max-h-full max-w-full object-contain"
+                    className="hoc-transparent-media max-h-full max-w-full object-contain"
                     onError={() => triggerToast('Could not load Lacto Enterprise image from URL. Check URL.')}
                   />
                 ) : (
