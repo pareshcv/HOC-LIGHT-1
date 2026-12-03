@@ -77,3 +77,24 @@ export async function hasTransparentPixels(file: File): Promise<boolean | null> 
     bitmap?.close();
   }
 }
+
+
+/**
+ * Reads back a saved image URL and checks its alpha channel. This verifies the
+ * served upload rather than only the selected local file.
+ */
+export async function hasTransparentPixelsAtUrl(url: string): Promise<boolean | null> {
+  try {
+    const response = await fetch(url, { cache: 'no-store' });
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    if (blob.type.startsWith('image/')) return hasTransparentPixels(blob);
+
+    const extension = url.split(/[?#]/, 1)[0].split('.').pop()?.toLowerCase() || '';
+    const mimeType = MIME_BY_EXTENSION[extension];
+    if (!mimeType?.startsWith('image/')) return null;
+    return hasTransparentPixels(new File([blob], 'stored-image.' + extension, { type: mimeType }));
+  } catch {
+    return null;
+  }
+}
