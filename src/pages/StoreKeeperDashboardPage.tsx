@@ -159,7 +159,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     }
   };
   const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
-  const [searchQuery, setSearchQuery] = useState(() => getAppNavigationSnapshotValue('hocStoreSearch', ''));
+  const [searchQuery, setSearchQuery] = useState<string>(() => getAppNavigationSnapshotValue('hocStoreSearch', ''));
   useEffect(() => { replaceAppNavigationSnapshot({ hocStoreSearch: searchQuery }); }, [searchQuery]);
   const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
 

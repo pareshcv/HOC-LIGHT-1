@@ -106,7 +106,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   const ordersRequestSequenceRef = useRef(0);
   const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
   const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
-  const [searchQuery, setSearchQuery] = useState(() => getAppNavigationSnapshotValue('hocFactorySearch', ''));
+  const [searchQuery, setSearchQuery] = useState<string>(() => getAppNavigationSnapshotValue('hocFactorySearch', ''));
   useEffect(() => { replaceAppNavigationSnapshot({ hocFactorySearch: searchQuery }); }, [searchQuery]);
 
   const handleDueDaysChange = (val: string) => {

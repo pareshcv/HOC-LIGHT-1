@@ -472,7 +472,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   // Month-Year Filter state (defaults dynamically to current running month, auto-updating on rollover)
   const { selectedMonth, setSelectedMonth } = usePipelineMonthFilter();
   const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
-  const [searchQuery, setSearchQuery] = useState(() => getAppNavigationSnapshotValue('hocSalesSearch', ''));
+  const [searchQuery, setSearchQuery] = useState<string>(() => getAppNavigationSnapshotValue('hocSalesSearch', ''));
   useEffect(() => { replaceAppNavigationSnapshot({ hocSalesSearch: searchQuery }); }, [searchQuery]);
   useEffect(() => {
     if (!salesRepUser?.id) return;
