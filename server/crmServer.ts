@@ -9391,7 +9391,22 @@ identifier, password } = req.body;
       return res.status(409).json({ error: 'Cancelled orders cannot issue materials.' });
     }
 
+    const authUser = (req as any).user;
+    const authRole = normalizeRole(authUser?.role);
+    const actorMember = resolveMemberForAuthenticatedUser(db, authUser);
+    const isProductionLineOrder = order.factoryDivision === 'PRODUCTION_LINE' || order.orderSource === 'PRODUCTION';
+    const assignedStoreKeeperId = String(order.materialStoreKeeperId || '');
+    if (isProductionLineOrder && authRole === 'STORE_KEEPER_WAREHOUSE' && assignedStoreKeeperId &&
+        String(actorMember?.id || authUser?.userId || '') !== assignedStoreKeeperId) {
+      return res.status(403).json({ error: 'This production material request is assigned to another Store Keeper.' });
+    }
+
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    if (isProductionLineOrder && authRole === 'STORE_KEEPER_WAREHOUSE' && !assignedStoreKeeperId && actorMember) {
+      // Claim a legacy unassigned request when its first Store Keeper starts issuing it.
+      order.materialStoreKeeperId = String(actorMember.id);
+      order.materialStoreKeeperName = String(actorMember.name || updatedBy || 'Store Keeper');
+    }
     const isDirectSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
     const activeItems = (order.items || []).filter((i: any) => !i.isRejected && i.status !== 'rejected' && !i.rejected);
     
@@ -9483,6 +9498,10 @@ identifier, password } = req.body;
         mReq.balanceQuantity = Math.max(0, mReq.requestedQuantity - actualIssued);
         mReq.status = issueType === 'PARTIAL' ? 'PARTIAL_ISSUED' : 'ISSUED';
         mReq.issuedBy = updatedBy || 'Store Keeper';
+        mReq.storeKeeperId = order.materialStoreKeeperId || mReq.storeKeeperId;
+        mReq.storeKeeperName = order.materialStoreKeeperName || mReq.storeKeeperName;
+        mReq.originMemberId = order.materialRequestOriginMemberId || mReq.originMemberId;
+        mReq.originMemberName = order.materialRequestOriginMemberName || mReq.originMemberName;
         mReq.issuedAt = new Date().toISOString();
         mReq.productionRequisitionNotes = order.productionRequisitionNotes || mReq.productionRequisitionNotes;
       }
