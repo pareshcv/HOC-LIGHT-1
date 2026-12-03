@@ -1966,6 +1966,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   <h3 className="text-sm font-black text-amber-950">Finished Stock Change JVs ({finishedStockChangePendingOrders.length} Pending)</h3>
                   {finishedStockChangePendingOrders.filter(order => matchesSearch(order.masterOrderId) || matchesSearch(order.customerShopName) || matchesSearch(order.customerName)).map(order => {
                     const request = order.finishedStockChangeRequest!;
+                    const changedQty = Number(request.changeQuantity ?? request.items?.reduce((sum, item) => sum + (Number(item.changeQuantity ?? item.quantity) || 0), 0) ?? request.readyStockQty) || 0;
                     return (
                       <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" className="w-full min-w-0 rounded-2xl border-2 border-amber-300 accounting-card-neutral p-3 sm:p-4 text-slate-900 flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4">
                         <div className="space-y-2 min-w-0 flex-1">
@@ -1975,7 +1976,13 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             <span className="rounded-full border border-amber-200 bg-amber-100 px-2 py-0.5 text-[10px] font-black uppercase text-amber-950">Finished Stock Change</span>
                           </div>
                           <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-slate-900">
-                            <span className="font-semibold">Ready pieces requiring change: <strong className="font-mono font-black">{request.readyStockQty} pcs</strong></span>
+                            <div className="flex flex-wrap gap-x-4 gap-y-1">
+                              <span className="font-semibold">Ready stock: <strong className="font-mono font-black">{request.readyStockQty} pcs</strong></span>
+                              <span className="font-semibold">Pieces requiring change: <strong className="font-mono font-black text-amber-900">{changedQty} pcs</strong></span>
+                            </div>
+                            {request.items?.filter(item => (Number(item.changeQuantity ?? item.quantity) || 0) > 0).map(item => (
+                              <p key={item.id || item.modelNumber} className="mt-1 text-[11px]">{item.productName || item.modelNumber}: <strong>{item.changeQuantity ?? item.quantity} pcs to change</strong></p>
+                            ))}
                           </div>
                           <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-900">
                             <span className="whitespace-pre-wrap break-words text-slate-800">{request.notes || 'No finish-stock change note provided.'}</span>
@@ -4129,14 +4136,21 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
             <div data-theme-navigation className="bg-amber-900 px-4 py-3 text-white flex items-center justify-between gap-3 shrink-0">
               <div>
                 <h3 className="font-black">Finished Stock Change Verification</h3>
-                <p className="mt-1 text-xs text-amber-100">Order #{selectedFinishedStockOrder.masterOrderId || selectedFinishedStockOrder.id} • {selectedFinishedStockOrder.finishedStockChangeRequest?.readyStockQty} ready pcs</p>
+                <p className="mt-1 text-xs text-amber-100">Order #{selectedFinishedStockOrder.masterOrderId || selectedFinishedStockOrder.id} • {selectedFinishedStockOrder.finishedStockChangeRequest?.changeQuantity ?? selectedFinishedStockOrder.finishedStockChangeRequest?.readyStockQty} pcs to change from {selectedFinishedStockOrder.finishedStockChangeRequest?.readyStockQty} ready pcs</p>
               </div>
               <button type="button" onClick={() => setSelectedFinishedStockOrder(null)} data-theme-button="close" aria-label="Close finished stock verification" className="p-1.5 rounded-xl cursor-pointer shrink-0">
                 <X className="w-5 h-5" />
               </button>
             </div>
             <div className="space-y-3 p-4 overflow-y-auto">
-              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><strong className="mb-1 block text-[10px] uppercase tracking-wide">Instruction</strong><span className="whitespace-pre-wrap break-words">{selectedFinishedStockOrder.finishedStockChangeRequest?.notes}</span></div>
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+                <strong className="mb-1 block text-[10px] uppercase tracking-wide">Instruction</strong>
+                <span className="whitespace-pre-wrap break-words">{selectedFinishedStockOrder.finishedStockChangeRequest?.notes}</span>
+                <p className="mt-2 font-bold">Ready stock: {selectedFinishedStockOrder.finishedStockChangeRequest?.readyStockQty} pcs · Requiring change: {selectedFinishedStockOrder.finishedStockChangeRequest?.changeQuantity ?? selectedFinishedStockOrder.finishedStockChangeRequest?.readyStockQty} pcs</p>
+                {selectedFinishedStockOrder.finishedStockChangeRequest?.items?.map(item => (
+                  <p key={item.id || item.modelNumber} className="mt-1 text-xs">{item.productName || item.modelNumber}: {item.changeQuantity ?? item.quantity} pcs to change</p>
+                ))}
+              </div>
               <div className="space-y-1.5">
                 <h4 className="text-xs font-black uppercase tracking-wide text-slate-800">Order Item Matrix</h4>
                 <OrderItemMatrixTable
