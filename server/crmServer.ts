@@ -1680,7 +1680,7 @@ export function createCrmRouter(
     assignmentField = 'responsibleMemberId'
   ): boolean => {
     const actor: any = (req as any).user || {};
-    const role = String(actor.role || '').trim().toUpperCase().replace(/[\\s-]+/g, '_');
+    const role = String(actor.role || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
     if (!['MAIN_ADMIN', 'ADMIN'].includes(role) && !allowedRoles.includes(role) && role !== 'FACTORY_MANAGER') {
       res.status(403).json({ error: 'You are not allowed to perform this workflow step.' });
       return false;
@@ -1699,7 +1699,7 @@ export function createCrmRouter(
       const assignedId = String(order?.[assignmentField] || '').replace(/^member-/, '');
       const actorMember = resolveMemberForAuthenticatedUser(db, actor);
       const actorId = String(actorMember?.id || actor.userId || actor.id || '').replace(/^member-/, '');
-      if (assignedId && actorId && assignedId !== actorId) {
+      if (assignedId && assignedId !== actorId) {
         res.status(403).json({ error: 'This order is assigned to another staff member.' });
         return false;
       }
@@ -9137,7 +9137,7 @@ identifier, password } = req.body;
   });
 
   // 2. Production Manager: Check Ready Stock & Enter Manufacturing Qty
-  router.post('/orders/:id/production-stock-check', requireRoles('PRODUCTION_TEAM'), (req: Request, res: Response) => {
+  router.post('/orders/:id/production-stock-check', requireRoles('PRODUCTION_TEAM', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { readyStockQty, manufacturingQty, itemStockSplits, notes, updatedBy, finishedStockChangeRequested, finishedStockChangeNotes } = req.body;
@@ -9147,6 +9147,7 @@ identifier, password } = req.body;
     if (!order) {
       return res.status(404).json({ error: 'Master Order not found.' });
     }
+    if (order.factoryDivision !== 'PRODUCTION_LINE' && order.orderSource !== 'PRODUCTION') return res.status(409).json({ error: 'Stock check is only valid for Production Line orders.', code: 'ORDER_WORKFLOW_STAGE_CONFLICT' });
     if (!enforceWorkflowTransition(req, res, db, order, ['order_confirmed'], ['PRODUCTION_TEAM'])) return;
     if (finishedStockChangeRequested === true && order.finishedStockChangeRequest?.status === 'POSTED') {
       return res.status(409).json({ error: 'A posted finished stock change is historical; create a new order for another conversion.' });
@@ -9415,7 +9416,7 @@ identifier, password } = req.body;
   });
 
   // 3. Store Keeper: Material Issue (Full vs Partial Forward with mandatory photo)
-  router.post('/orders/:id/store-issue-material', requireRoles('STORE_KEEPER_WAREHOUSE'), (req: Request, res: Response) => {
+  router.post('/orders/:id/store-issue-material', requireRoles('STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { issueType, issuedQuantity, itemIssuedSplits, photoUrl, photoUrls, notes, updatedBy } = req.body;
@@ -9652,7 +9653,7 @@ identifier, password } = req.body;
   });
 
   // 4. Production Manager: Accept Material from Store Keeper
-  router.post('/orders/:id/production-accept-material', requireRoles('PRODUCTION_TEAM'), (req: Request, res: Response) => {
+  router.post('/orders/:id/production-accept-material', requireRoles('PRODUCTION_TEAM', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { notes, updatedBy } = req.body;
@@ -9662,11 +9663,12 @@ identifier, password } = req.body;
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
+    if (!enforceWorkflowTransition(req, res, db, order, ['material_issued'], ['PRODUCTION_TEAM'])) return;
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+
     // Actual issued quantity becomes the new "toManufactureQty" of the order and its items!
     if (order.materialIssuedQty !== undefined) {
-      if (!enforceWorkflowTransition(req, res, db, order, ['material_issued'], ['PRODUCTION_TEAM'])) return;
-    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
-    order.toManufactureQty = order.materialIssuedQty;
+      order.toManufactureQty = order.materialIssuedQty;
     }
 
     if (Array.isArray(order.items)) {
@@ -9719,7 +9721,7 @@ identifier, password } = req.body;
   });
 
   // 5. Production Manager: Complete Production (Automatically triggers Billing Pending in Accounting)
-  router.post('/orders/:id/production-complete', requireRoles('PRODUCTION_TEAM'), (req: Request, res: Response) => {
+  router.post('/orders/:id/production-complete', requireRoles('PRODUCTION_TEAM', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { producedQuantity, notes, updatedBy } = req.body;
