@@ -7406,7 +7406,7 @@ identifier, password } = req.body;
         );
       } else if (memberId && authRole === 'STORE_KEEPER_WAREHOUSE') {
         filtered = filtered.filter((order: any) => {
-          const isProductionMaterialRequest = order.factoryDivision === 'PRODUCTION_LINE' &&
+          const isProductionMaterialRequest = (order.factoryDivision === 'PRODUCTION_LINE' || order.orderSource === 'PRODUCTION') &&
             ['material_requested', 'material_issued'].includes(String(order.factoryStage || '').toLowerCase());
           if (isProductionMaterialRequest) {
             const assignedStoreKeeperId = String(order.materialStoreKeeperId || '');
