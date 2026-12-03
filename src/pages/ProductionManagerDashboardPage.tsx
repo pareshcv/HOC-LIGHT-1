@@ -152,8 +152,30 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const [activeStage, setActiveStage] = useState<string>(() => getAppNavigationSnapshotValue('hocProductionStage', 'stock_check', ['stock_check', 'material_requested', 'material_issued', 'in_production', 'qc_inspection', 'packing', 'dispatch', 'completed', 'all'] as const));
   useEffect(() => { replaceAppNavigationSnapshot({ hocProductionStage: activeStage }); }, [activeStage]);
 
+  useEffect(() => {
+    let isActive = true;
+    const loadStoreKeepers = async () => {
+      try {
+        const response = await fetchOrderWrite('/api/orders/assignable-members');
+        if (!response.ok) throw new Error('Unable to load active Store Keepers.');
+        const members = await response.json();
+        if (!isActive || !Array.isArray(members)) return;
+        setStoreKeepers(members
+          .filter((member: any) => String(member.role || '').toUpperCase().replace(/[\\s-]+/g, '_') === 'STORE_KEEPER_WAREHOUSE')
+          .map((member: any) => ({ id: String(member.id || ''), name: String(member.name || '') }))
+          .filter((member: { id: string; name: string }) => member.id && member.name));
+      } catch (error) {
+        console.warn('Error loading Store Keeper assignments:', error);
+      }
+    };
+    void loadStoreKeepers();
+    return () => { isActive = false; };
+  }, []);
+
   // Modal 1: Ready Stock Check & Manufacturing Qty Request
   const [stockCheckOrder, setStockCheckOrder] = useState<OrderRecord | null>(null);
+  const [storeKeepers, setStoreKeepers] = useState<Array<{ id: string; name: string }>>([]);
+  const [selectedStoreKeeperId, setSelectedStoreKeeperId] = useState('');
   const [itemSplits, setItemSplits] = useState<Array<{
     id?: string;
     modelNumber: string;
@@ -511,6 +533,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   // Action 1: Open Stock Check Modal
   const handleOpenStockCheck = (order: OrderRecord) => {
     setStockCheckOrder(order);
+    setSelectedStoreKeeperId(order.materialStoreKeeperId || (storeKeepers.length === 1 ? storeKeepers[0].id : ''));
     const initialSplits = (order.items || []).map((it, idx) => {
       const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
       const qty = isRej ? 0 : (Number(it.quantity) || 1);
@@ -555,6 +578,11 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       return;
     }
 
+    if (totalMake > 0 && !selectedStoreKeeperId) {
+      alert('Select the Store Keeper who will receive this material request.');
+      return;
+    }
+
     setSubmittingStockCheck(true);
     try {
       const res = await fetchOrderWrite(`/api/orders/${stockCheckOrder.id}/production-stock-check`, {
@@ -564,6 +592,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
           version: Number((stockCheckOrder as any).version) || 1,
           readyStockQty: totalReady,
           manufacturingQty: totalMake,
+          storeKeeperId: totalMake > 0 ? selectedStoreKeeperId : undefined,
           itemStockSplits: itemSplits.map((it, idx) => ({
             id: it.id,
             itemIndex: idx,
@@ -1288,6 +1317,29 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                   </strong>
                 </p>
               </div>
+
+              {itemSplits.reduce((total, item) => total + (item.isRejected ? 0 : item.toManufactureQty), 0) > 0 && (
+                <div className="bg-white p-3 rounded-2xl border border-slate-200">
+                  <label className="block text-xs font-bold text-slate-800 mb-1" htmlFor="production-material-storekeeper">
+                    Store Keeper for this material request
+                  </label>
+                  <select
+                    id="production-material-storekeeper"
+                    value={selectedStoreKeeperId}
+                    onChange={(event) => setSelectedStoreKeeperId(event.target.value)}
+                    className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl text-slate-900"
+                    required
+                  >
+                    <option value="">Select a Store Keeper</option>
+                    {storeKeepers.map((member) => (
+                      <option key={member.id} value={member.id}>{member.name}</option>
+                    ))}
+                  </select>
+                  {storeKeepers.length === 0 && (
+                    <p className="mt-1 text-[11px] text-rose-700">No active Store Keeper is available. Refresh after an administrator activates one.</p>
+                  )}
+                </div>
+              )}
 
               {/* Item-by-Item Stock Check Table */}
               <div className="space-y-2">
