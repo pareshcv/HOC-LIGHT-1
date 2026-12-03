@@ -1007,22 +1007,26 @@ export const AdminSettingsPage: React.FC = () => {
 
               {/* Preview Box and persistent per-brand zoom controls */}
               <div className="flex items-center gap-3">
-                <div className="hoc-media-transparency-preview h-20 w-1/2 min-w-0 rounded-xl border border-slate-200 flex items-center justify-center p-3 overflow-hidden shadow-2xs">
-                  {hocLogoUrl ? (
-                    <span className="inline-flex max-h-full max-w-full items-center justify-center" style={{ transform: `scale(${hocLogoScale})`, transformOrigin: 'center' }}>
-                      <img
-                        src={hocLogoUrl}
-                        alt="HOC Light Logo Preview"
-                        className="hoc-transparent-media max-h-full max-w-full object-contain"
-                        onError={() => triggerToast('Could not load HOC Light image from URL. Check URL.')}
-                      />
-                    </span>
-                  ) : (
-                    <div className="flex flex-col items-center">
-                      <DynamicBrandLogo type="hoc" className="h-8 w-auto" zoom={hocLogoScale} />
-                      <span className="text-[9px] text-slate-400 mt-1">Default Built-in Vector Logo</span>
-                    </div>
-                  )}
+                <div className="hoc-media-transparency-preview h-40 sm:h-48 flex-1 min-w-0 rounded-xl border border-slate-200 flex items-center justify-center p-3 overflow-hidden shadow-2xs">
+                  <div className="flex h-full w-full items-center justify-center overflow-hidden">
+                    {hocLogoUrl ? (
+                      <span className="flex h-[48%] w-[48%] items-center justify-center" style={{ transform: `scale(${hocLogoScale})`, transformOrigin: 'center center' }}>
+                        <img
+                          src={hocLogoUrl}
+                          alt="HOC Light Logo Preview"
+                          className="hoc-transparent-media h-full w-full object-contain"
+                          onError={() => triggerToast('Could not load HOC Light image from URL. Check URL.')}
+                        />
+                      </span>
+                    ) : (
+                      <div className="flex h-full w-full flex-col items-center justify-center">
+                        <span className="flex h-[48%] w-[48%] items-center justify-center" style={{ transform: `scale(${hocLogoScale})`, transformOrigin: 'center center' }}>
+                          <DynamicBrandLogo type="hoc" className="h-full w-full" zoom={1} />
+                        </span>
+                        <span className="text-[9px] text-slate-400 mt-1">Default Built-in Vector Logo</span>
+                      </div>
+                    )}
+                  </div>
                 </div>
                 <div className="flex shrink-0 flex-col items-center gap-1.5" aria-label="HOC Light logo zoom controls">
                   <button type="button" onClick={() => adjustHocLogoScale(-0.1)} disabled={hocLogoScale <= 0.5} aria-label="Zoom out HOC Light logo" title="Zoom out" className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40">
@@ -1092,22 +1096,26 @@ export const AdminSettingsPage: React.FC = () => {
 
               {/* Preview Box and persistent per-brand zoom controls */}
               <div className="flex items-center gap-3">
-                <div className="hoc-media-transparency-preview h-20 w-1/2 min-w-0 rounded-xl border border-slate-200 flex items-center justify-center p-3 overflow-hidden shadow-2xs">
-                  {lactoLogoUrl ? (
-                    <span className="inline-flex max-h-full max-w-full items-center justify-center" style={{ transform: `scale(${lactoLogoScale})`, transformOrigin: 'center' }}>
-                      <img
-                        src={lactoLogoUrl}
-                        alt="Lacto Enterprise Logo Preview"
-                        className="hoc-transparent-media max-h-full max-w-full object-contain"
-                        onError={() => triggerToast('Could not load Lacto Enterprise image from URL. Check URL.')}
-                      />
-                    </span>
-                  ) : (
-                    <div className="flex flex-col items-center">
-                      <DynamicBrandLogo type="lacto" className="h-8 w-auto" zoom={lactoLogoScale} />
-                      <span className="text-[9px] text-slate-400 mt-1">Default Built-in Vector Logo</span>
-                    </div>
-                  )}
+                <div className="hoc-media-transparency-preview h-40 sm:h-48 flex-1 min-w-0 rounded-xl border border-slate-200 flex items-center justify-center p-3 overflow-hidden shadow-2xs">
+                  <div className="flex h-full w-full items-center justify-center overflow-hidden">
+                    {lactoLogoUrl ? (
+                      <span className="flex h-[48%] w-[48%] items-center justify-center" style={{ transform: `scale(${lactoLogoScale})`, transformOrigin: 'center center' }}>
+                        <img
+                          src={lactoLogoUrl}
+                          alt="Lacto Enterprise Logo Preview"
+                          className="hoc-transparent-media h-full w-full object-contain"
+                          onError={() => triggerToast('Could not load Lacto Enterprise image from URL. Check URL.')}
+                        />
+                      </span>
+                    ) : (
+                      <div className="flex h-full w-full flex-col items-center justify-center">
+                        <span className="flex h-[48%] w-[48%] items-center justify-center" style={{ transform: `scale(${lactoLogoScale})`, transformOrigin: 'center center' }}>
+                          <DynamicBrandLogo type="lacto" className="h-full w-full" zoom={1} />
+                        </span>
+                        <span className="text-[9px] text-slate-400 mt-1">Default Built-in Vector Logo</span>
+                      </div>
+                    )}
+                  </div>
                 </div>
                 <div className="flex shrink-0 flex-col items-center gap-1.5" aria-label="Lacto Enterprise logo zoom controls">
                   <button type="button" onClick={() => adjustLactoLogoScale(-0.1)} disabled={lactoLogoScale <= 0.5} aria-label="Zoom out Lacto Enterprise logo" title="Zoom out" className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40">
