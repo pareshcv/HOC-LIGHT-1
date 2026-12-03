@@ -6924,9 +6924,12 @@ identifier, password } = req.body;
 
   // F16 — explicit optional ownership; never suppress role-wide alerts.
   // Return only an assignment-safe directory, never member credentials.
-  router.get('/orders/assignable-members', requireRoles('FACTORY_MANAGER'), (req: Request, res: Response) => {
+  router.get('/orders/assignable-members', requireRoles('FACTORY_MANAGER', 'PRODUCTION_TEAM'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
-    const allowed = ['PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER', 'ACCOUNTING'];
+    const authRole = normalizeRole((req as any).user?.role);
+    const allowed = authRole === 'PRODUCTION_TEAM'
+      ? ['STORE_KEEPER_WAREHOUSE']
+      : ['PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER', 'ACCOUNTING'];
     return res.json((db.members || [])
       .filter((m: any) => m.status !== 'inactive' && allowed.includes(String(m.role || '').toUpperCase()))
       .map((m: any) => ({ id: m.id, name: m.name, role: m.role })));
@@ -7392,15 +7395,26 @@ identifier, password } = req.body;
 
     if (authRole === 'SALES_HEAD') filtered = filtered.filter(o => canAccessSalesRecord(db, authUser, o, ['salesRepId']));
 
-    // Route an assigned operational order only to its selected operator.
-    // Unassigned legacy orders remain visible to the full department and the
-    // Factory Head retains the complete factory queue.
+    // Keep Production Line ownership separate from the Store Keeper receiving its material request.
+    // Legacy requests without a recipient stay visible to all Store Keepers for safe recovery.
     if (['PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)) {
       const member = resolveMemberForAuthenticatedUser(db, authUser);
       const memberId = String(member?.id || authUser.userId || '');
-      if (memberId) filtered = filtered.filter((order: any) =>
-        !order.responsibleMemberId || String(order.responsibleMemberId) === memberId
-      );
+      if (memberId && authRole === 'PRODUCTION_TEAM') {
+        filtered = filtered.filter((order: any) =>
+          !order.responsibleMemberId || String(order.responsibleMemberId) === memberId
+        );
+      } else if (memberId && authRole === 'STORE_KEEPER_WAREHOUSE') {
+        filtered = filtered.filter((order: any) => {
+          const isProductionMaterialRequest = order.factoryDivision === 'PRODUCTION_LINE' &&
+            ['material_requested', 'material_issued'].includes(String(order.factoryStage || '').toLowerCase());
+          if (isProductionMaterialRequest) {
+            const assignedStoreKeeperId = String(order.materialStoreKeeperId || '');
+            return !assignedStoreKeeperId || assignedStoreKeeperId === memberId;
+          }
+          return !order.responsibleMemberId || String(order.responsibleMemberId) === memberId;
+        });
+      }
     }
 
     if (salesRepId) {
@@ -9090,6 +9104,7 @@ identifier, password } = req.body;
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { readyStockQty, manufacturingQty, itemStockSplits, notes, updatedBy, finishedStockChangeRequested, finishedStockChangeNotes } = req.body;
+    const requestedStoreKeeperId = String(req.body?.storeKeeperId || '').trim();
 
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
@@ -9098,6 +9113,17 @@ identifier, password } = req.body;
     if (finishedStockChangeRequested === true && order.finishedStockChangeRequest?.status === 'POSTED') {
       return res.status(409).json({ error: 'A posted finished stock change is historical; create a new order for another conversion.' });
     }
+    const activeStoreKeepers = (db.members || []).filter((member: any) =>
+      member.status !== 'inactive' && normalizeRole(member.role) === 'STORE_KEEPER_WAREHOUSE'
+    );
+    let assignedStoreKeeper = requestedStoreKeeperId
+      ? activeStoreKeepers.find((member: any) => String(member.id) === requestedStoreKeeperId)
+      : undefined;
+    if (requestedStoreKeeperId && !assignedStoreKeeper) {
+      return res.status(400).json({ error: 'The selected Store Keeper is inactive or unavailable. Refresh the list and try again.' });
+    }
+    // Preserve compatibility with an already-open client while there is exactly one active Store Keeper.
+    if (!requestedStoreKeeperId && activeStoreKeepers.length === 1) assignedStoreKeeper = activeStoreKeepers[0];
     const orderBeforeVersionCheck = JSON.parse(JSON.stringify(order));
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
 
@@ -9159,6 +9185,10 @@ identifier, password } = req.body;
 
     const rQty = calculatedReady;
     const mQty = calculatedManufacture;
+    if (mQty > 0 && !assignedStoreKeeper) {
+      Object.assign(order, orderBeforeVersionCheck);
+      return res.status(400).json({ error: 'Select an active Store Keeper before submitting a production material request.' });
+    }
     const totalOrderedSum = activeItems.reduce((sum: number, it: any) => sum + (Number(it.quantity) || 0
 ), 0);
     const delivQty = totalOrderedSum || (rQty + mQty);
@@ -9166,6 +9196,15 @@ identifier, password } = req.body;
     order.readyStockQty = rQty;
     order.toManufactureQty = mQty;
     order.materialRequestedQty = mQty;
+    if (mQty > 0 && assignedStoreKeeper) {
+      order.materialStoreKeeperId = String(assignedStoreKeeper.id);
+      order.materialStoreKeeperName = String(assignedStoreKeeper.name || '');
+      order.materialRequestOriginMemberId = String(order.responsibleMemberId || '');
+      order.materialRequestOriginMemberName = String(order.responsibleMemberName || '');
+    } else if (mQty === 0) {
+      order.materialStoreKeeperId = undefined;
+      order.materialStoreKeeperName = undefined;
+    }
     order.totalDeliverableQty = delivQty;
     order.productionRequisitionNotes = mQty > 0 ? String(notes || '').trim() : '';
     (order as any).productionRequisitionNoteBy = order.productionRequisitionNotes
@@ -9277,6 +9316,10 @@ identifier, password } = req.body;
         existingReq.requiredMaterial = itemsDescription;
         existingReq.productionRequisitionNotes = order.productionRequisitionNotes;
         existingReq.productionRequisitionNoteBy = (order as any).productionRequisitionNoteBy;
+        existingReq.storeKeeperId = order.materialStoreKeeperId;
+        existingReq.storeKeeperName = order.materialStoreKeeperName;
+        existingReq.originMemberId = order.materialRequestOriginMemberId;
+        existingReq.originMemberName = order.materialRequestOriginMemberName;
         existingReq.status = 'PENDING';
       } else {
         db.materialRequests.unshift({
@@ -9290,8 +9333,12 @@ identifier, password } = req.body;
           issuedQuantity: 0,
           balanceQuantity: mQty,
           status: 'PENDING',
-          requesterId: 'production_team',
-          requesterName: updatedBy || 'Production Team',
+          requesterId: String(order.responsibleMemberId || 'production_team'),
+          requesterName: order.responsibleMemberName || updatedBy || 'Production Team',
+          storeKeeperId: order.materialStoreKeeperId,
+          storeKeeperName: order.materialStoreKeeperName,
+          originMemberId: order.materialRequestOriginMemberId,
+          originMemberName: order.materialRequestOriginMemberName,
           productionRequisitionNotes: order.productionRequisitionNotes,
           requestedAt: new Date().toISOString()
         } as any);
@@ -9312,12 +9359,10 @@ identifier, password } = req.body;
       `Stock check for Order #${order.masterOrderId || order.id}: Ready=${rQty}, Mfg=${mQty}`,
       getClientIp(req)
     );
-    if (mQty > 0) {
-      for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && m.role === 'STORE_KEEPER_WAREHOUSE')) {
-        addUserNotification(db, member.id, member.role, 'New production material request',
-          `Order #${order.masterOrderId || order.id} needs material for ${mQty} units following production stock check.`,
-          { type: 'factory', masterOrderId: order.masterOrderId || order.id, customerShopName: order.customerShopName, customerName: order.customerName });
-      }
+    if (mQty > 0 && assignedStoreKeeper) {
+      addUserNotification(db, assignedStoreKeeper.id, assignedStoreKeeper.role, 'New production material request',
+        `Order #${order.masterOrderId || order.id} needs material for ${mQty} units following production stock check.`,
+        { type: 'factory', masterOrderId: order.masterOrderId || order.id, customerShopName: order.customerShopName, customerName: order.customerName });
     }
     if (String(notes || '').trim()) (order as any).productionStockCheckInstructions = String(notes).trim();
     appendWorkflowInstruction(order, notes, 'PRODUCTION_STOCK_CHECK', 'Production stock check / material request', updatedBy || 'System', 'PRODUCTION_TEAM');
