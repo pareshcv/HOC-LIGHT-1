@@ -12,6 +12,7 @@ import { compareFinalInvoiceToPi } from '../utils/billingReconciliation';
 import { getInquiryPiHistory } from '../utils/inquiryPiHistory';
 import { formatInstructionByline, getInstructionAuthor, getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
 import { stockJvItems } from '../utils/stockJvUtils';
+import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   isAccountingBillingHistory, isAccountingBillingPending, isAccountingDispatch,
@@ -449,21 +450,13 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       }
       return next;
     };
-    let response = await fetch(url, makeVersionedInit(order?.version));
-    let payload = await response.json().catch(() => ({}));
-    if (response.status === 409 && (payload.error === 'ORDER_VERSION_CONFLICT' || payload.code === 'ORDER_VERSION_CONFLICT' || /order version conflict|updated by another user/i.test(String(payload.error || '')))) {
-      // The server rejected this write before commit. Refresh the order, then retry
-      // the same accounting action once against the latest SQL-backed row.
-      const latest = await fetch(`/api/orders/${encodeURIComponent(orderId)}`, { cache: 'no-store' }).catch(() => null);
-      const refreshed = latest?.ok ? await latest.json().catch(() => ({})) : null;
-      const latestOrder = refreshed?.order || refreshed;
-      const currentVersion = Number(payload.currentVersion || latestOrder?.version);
-      if (latestOrder && Number.isInteger(currentVersion) && currentVersion > 0) {
-        setOrders(current => current.map(candidate => candidate.id === orderId || candidate.masterOrderId === orderId
-          ? { ...candidate, ...latestOrder, version: currentVersion } : candidate));
-        response = await fetch(url, makeVersionedInit(currentVersion));
-        payload = await response.json().catch(() => ({}));
-      }
+    const response = await fetchOrderWrite(url, makeVersionedInit(order?.version));
+    const payload = await response.json().catch(() => ({}));
+    if (response.status === 409 && payload.code === 'ORDER_VERSION_CONFLICT' && payload.order) {
+      const latestOrder = payload.order;
+      const currentVersion = Number(payload.currentVersion ?? latestOrder.version);
+      setOrders(current => current.map(candidate => candidate.id === orderId || candidate.masterOrderId === orderId
+        ? { ...candidate, ...latestOrder, version: currentVersion } : candidate));
     }
     return { response, payload };
   };
@@ -1129,7 +1122,14 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       });
 
       if (!res.ok || !data.success) {
-        setJvErrorMessage(data.error || 'Failed to post stock JV.');
+        if (res.status === 409 && data.code === 'ORDER_VERSION_CONFLICT' && data.order) {
+          const latestOrder = data.order as OrderRecord;
+          setSelectedOrderForJvPosting(current => current ? { ...current, ...latestOrder } : current);
+          setJvVerifiedItems(stockJvItems(latestOrder));
+          setJvErrorMessage('This order changed while you were verifying it. The latest order and quantities are loaded; review the checked items and post again.');
+        } else {
+          setJvErrorMessage(data.error || 'Failed to post stock JV.');
+        }
       } else {
         const savedJvRef = String(data.order?.lastJvNumber || jvRef);
         setJvSuccessMessage(data.alreadyPosted
