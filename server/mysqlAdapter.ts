@@ -2245,7 +2245,7 @@ async function syncRelationalTables(
           }
         }
         const highestCommittedOrderSequence = changedOrderIds.reduce((highest, id) => {
-          const match = id.match(/_(\\d+)$/);
+          const match = id.match(/_(\d+)$/);
           const sequence = match ? Number(match[1]) : 0;
           return Number.isSafeInteger(sequence) ? Math.max(highest, sequence) : highest;
         }, 0);
