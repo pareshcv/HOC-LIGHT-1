@@ -1071,15 +1071,10 @@ export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
     db.adminBootstrapCompleted = true;
   }
   if (!db.orders) db.orders = [];
-  db.orders.forEach((o: any) => {
-    if (Array.isArray(o.items)) {
-      o.items.forEach((it: any, itIdx: number) => {
-        if (!it.id) {
-          it.id = `item-${o.masterOrderId || o.id}-${itIdx + 1}`;
-        }
-      });
-    }
-  });
+  // Do not normalize legacy order lines here. This initializer runs during many
+  // unrelated API writes; adding fallback IDs to every order mutates old orders
+  // without bumping their versions and can make unrelated saves fail the SQL
+  // optimistic-version guard. Persistence derives stable line IDs when needed.
   if (!db.otpLogs) db.otpLogs = [];
   if (!db.auditLogs) db.auditLogs = [];
   if (!db.orderRequests) db.orderRequests = [];

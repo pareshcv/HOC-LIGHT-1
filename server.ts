@@ -197,6 +197,12 @@ function classifyRevisionDomains(req: Request): string[] {
   if (/\/admin\/recover-missing-direct-factory-orders(?:\/|$)/.test(path)) return ['orders', 'notifications'];
   if (/\/material-requests\/[^/]+\/issue(?:\/|$)/.test(path)) return ['orders', 'operations', 'notifications'];
   const orderReference = String(req.body?.orderId || req.body?.masterOrderId || req.body?.order?.id || '').trim();
+  // PCB mounting vouchers are independent operations unless they explicitly
+  // reference an order. Do not pull the whole legacy order snapshot into an
+  // unrelated PCB save.
+  if (/\/mounting-pcb(\/|$)/.test(path)) {
+    return orderReference ? ['operations', 'orders', 'notifications'] : ['operations'];
+  }
   if (orderReference) return ['orders', 'notifications'];
   if (/\/(orders?|order-)/.test(path)) return ['orders', 'notifications'];
   if (/\/(enquiries|inquiries|enquiry|inquiry)(\/|$|-)/.test(path)) return ['enquiries', 'notifications'];
