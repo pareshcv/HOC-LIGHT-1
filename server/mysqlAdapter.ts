@@ -404,6 +404,41 @@ export async function testMySQLConnection(customConfig?: Partial<PersistentMySQL
 
 let mysqlPoolInitialization: Promise<mysql.Pool | null> | null = null;
 
+/**
+ * Atomically allocate the next enterprise order sequence across all app instances.
+ * The existing hoc_kv_store table is used as a small durable counter; no schema
+ * change is required. The SQL orders table is consulted on every allocation so
+ * an old counter or a stale process snapshot cannot reuse an existing suffix.
+ */
+export async function allocateEnterpriseOrderSequence(minimumSequence = 0): Promise<number | null> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool) return null;
+  const minimum = Number.isSafeInteger(Number(minimumSequence)) && Number(minimumSequence) > 0
+    ? Number(minimumSequence)
+    : 0;
+  const key = 'hoc_order_id_sequence';
+  const connection = await currentPool.getConnection();
+  try {
+    await connection.execute(
+      `INSERT INTO hoc_kv_store (k, v)
+       SELECT ?, CAST(LAST_INSERT_ID(GREATEST(COALESCE(MAX(CAST(SUBSTRING_INDEX(id, '_', -1) AS UNSIGNED)), 0), ?) + 1) AS CHAR)
+         FROM orders
+        WHERE id LIKE 'OD%'
+       ON DUPLICATE KEY UPDATE
+         v = CAST(LAST_INSERT_ID(GREATEST(CAST(v AS UNSIGNED) + 1, CAST(VALUES(v) AS UNSIGNED))) AS CHAR)`,
+      [key, minimum]
+    );
+    const [rows]: any = await connection.execute('SELECT LAST_INSERT_ID() AS allocated');
+    const allocated = Number(rows?.[0]?.allocated);
+    if (!Number.isSafeInteger(allocated) || allocated <= 0) {
+      throw new Error('MySQL returned an invalid enterprise order sequence.');
+    }
+    return allocated;
+  } finally {
+    connection.release();
+  }
+}
+
 export function initMySQLPool(force = false): Promise<mysql.Pool | null> {
   if (pool) {
     if ((pool as any)._closed) pool = null;

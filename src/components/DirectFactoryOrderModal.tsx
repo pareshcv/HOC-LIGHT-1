@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import type { ItemTaxPercentage } from '../utils/orderItemTax';
 import { useOrderSupplyTypes } from '../utils/useOrderSupplyTypes';
 import { shareWhatsAppUrl } from '../utils/universalShare';
@@ -65,6 +65,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
   isAdmin = false
 }) => {
   const orderSupplyTypes = useOrderSupplyTypes();
+  const directSubmissionRef = useRef<{ key: string; payload: string } | null>(null);
   // WhatsApp Notification Toggle State
   const [sendWhatsapp, setSendWhatsapp] = useState(true);
   const [whatsappFallbackUrl, setWhatsappFallbackUrl] = useState('');
@@ -327,6 +328,14 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
         createdBy: salesRepUser?.name || 'Sales Representative',
         createdRole: isAdmin ? 'admin' : 'sales_rep'
       };
+      const submissionPayload = JSON.stringify(payload);
+      if (!directSubmissionRef.current || directSubmissionRef.current.payload !== submissionPayload) {
+        const randomPart = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        directSubmissionRef.current = { key: `direct-${randomPart}`, payload: submissionPayload };
+      }
+      (payload as any).clientSubmissionId = directSubmissionRef.current.key;
 
       const res = await fetch('/api/crm/direct-factory-order', {
         method: 'POST',
@@ -338,8 +347,9 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
       setSubmitting(false);
 
       if (!res.ok || !data.success) {
-        setErrorMessage(data.error || 'Failed to place direct factory order.');
+        setErrorMessage(data.message || data.error || 'Failed to place direct factory order.');
       } else {
+        directSubmissionRef.current = null;
         setSuccessMessage(`Order #${data.order?.id || 'Created'} successfully placed!`);
         if (generatePiHere && data.order?.id) {
           setPiFlowTarget({
