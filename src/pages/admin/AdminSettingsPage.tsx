@@ -3,7 +3,7 @@ import { useCatalogue } from '../../context/CatalogueContext';
 import { DynamicBrandLogo } from '../../components/logos/DynamicBrandLogo';
 import { SectionCustomizationManager } from '../../components/admin/SectionCustomizationManager';
 import { safeSettingsValue } from '../../utils/safeSettingsValue';
-import { hasTransparentPixels, readOriginalMediaAsDataUrl } from '../../utils/originalMedia';
+import { hasTransparentPixels, hasTransparentPixelsAtUrl, readOriginalMediaAsDataUrl } from '../../utils/originalMedia';
 import { ThemeController } from './ThemeController';
 import { StartupPreviewSettingsPanel } from '../../components/StartupExperience';
 import { 
@@ -497,9 +497,14 @@ export const AdminSettingsPage: React.FC = () => {
         throw new Error(result.message || result.error || 'Persistent logo storage is unavailable.');
       }
       setter(result.url);
-      triggerToast(transparency === false
-        ? 'Logo uploaded unchanged. The selected file has an opaque background; upload a transparent PNG, WebP, or SVG to keep the background clear.'
-        : 'Logo uploaded unchanged. Click Save All Settings to apply it across the site.');
+      const storedTransparency = await hasTransparentPixelsAtUrl(result.url);
+      triggerToast(transparency === true && storedTransparency === false
+        ? 'This logo has transparency before upload, but the served copy does not. Check the storage response before saving settings.'
+        : transparency === false
+          ? 'Logo uploaded unchanged. The selected file has an opaque background; upload a transparent PNG, WebP, or SVG to keep the background clear.'
+          : transparency === true && storedTransparency === true
+            ? 'Transparent logo verified after upload. Click Save All Settings to apply it across the site.'
+            : 'Logo uploaded unchanged. Click Save All Settings to apply it across the site.');
     } catch (err: any) {
       setToast('');
       alert(`Logo upload failed: ${err?.message || 'Please try again.'}`);
