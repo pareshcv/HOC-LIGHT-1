@@ -161,7 +161,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         const members = await response.json();
         if (!isActive || !Array.isArray(members)) return;
         setStoreKeepers(members
-          .filter((member: any) => String(member.role || '').toUpperCase().replace(/[\\s-]+/g, '_') === 'STORE_KEEPER_WAREHOUSE')
+          .filter((member: any) => String(member.role || '').toUpperCase().replace(/[\s-]+/g, '_') === 'STORE_KEEPER_WAREHOUSE')
           .map((member: any) => ({ id: String(member.id || ''), name: String(member.name || '') }))
           .filter((member: { id: string; name: string }) => member.id && member.name));
       } catch (error) {
