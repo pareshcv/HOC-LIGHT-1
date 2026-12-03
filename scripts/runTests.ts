@@ -745,42 +745,49 @@ const tests: Test[] = [
           items: [{ id: 'finish-item', productName: 'Model 102', modelNumber: '102', variant: '18W White 4K', quantity: 100 }]
         } as any);
         const invalidFinishedRequest = await post('/orders/order-finished-change/production-stock-check', {
-          readyStockQty: 20, manufacturingQty: 80,
-          itemStockSplits: [{ id: 'finish-item', readyStockQty: 20, toManufactureQty: 80 }],
+          readyStockQty: 50, manufacturingQty: 50, finishedStockChangeQty: 10,
+          itemStockSplits: [{ id: 'finish-item', readyStockQty: 50, toManufactureQty: 50, finishedStockChangeQty: 10 }],
           finishedStockChangeRequested: true, finishedStockChangeNotes: '   ', updatedBy: 'Production'
         });
         assert.equal(invalidFinishedRequest.status, 400, 'finished stock change must include a description');
         const finishStockCheck = await post('/orders/order-finished-change/production-stock-check', {
-          readyStockQty: 20, manufacturingQty: 80,
-          itemStockSplits: [{ id: 'finish-item', readyStockQty: 20, toManufactureQty: 80 }],
-          finishedStockChangeRequested: true, finishedStockChangeNotes: 'Convert existing 6K white stock to the ordered 4K white specification.',
+          readyStockQty: 50, manufacturingQty: 50, finishedStockChangeQty: 10,
+          itemStockSplits: [{ id: 'finish-item', readyStockQty: 50, toManufactureQty: 50, finishedStockChangeQty: 10 }],
+          finishedStockChangeRequested: true, finishedStockChangeNotes: 'Convert 10 ready pieces from 6K white to the ordered 4K white specification.',
           notes: 'Issue material only for the remaining 80 pcs.', updatedBy: 'Production'
         });
         assert.equal(finishStockCheck.status, 200);
         const finishOrder: any = db.orders.find((o: any) => o.id === 'order-finished-change');
         assert.equal(finishOrder.finishedStockChangeRequest.status, 'PENDING');
-        assert.equal(finishOrder.finishedStockChangeRequest.readyStockQty, 20);
-        assert.equal(finishOrder.finishedStockChangeRequest.items[0].quantity, 20);
+        assert.equal(finishOrder.finishedStockChangeRequest.readyStockQty, 50);
+        assert.equal(finishOrder.finishedStockChangeRequest.changeQuantity, 10);
+        assert.equal(finishOrder.finishedStockChangeRequest.items[0].quantity, 50);
+        assert.equal(finishOrder.finishedStockChangeRequest.items[0].changeQuantity, 10);
         assert.equal(db.stockGeneral.filter((row: any) => row.masterOrderId === 'order-finished-change').length, 1, 'ready stock change should create its own pending ledger row');
         assert.equal(db.stockGeneral.find((row: any) => row.masterOrderId === 'order-finished-change').recordType, 'FINISHED_STOCK_CHANGE');
+        assert.equal(db.stockGeneral.find((row: any) => row.masterOrderId === 'order-finished-change').quantity, 10);
+        assert.equal(db.stockGeneral.find((row: any) => row.masterOrderId === 'order-finished-change').readyStockQty, 50);
         const rawIssue = await post('/orders/order-finished-change/store-issue-material', {
-          issueType: 'FULL', issuedQuantity: 80, itemIssuedSplits: [{ id: 'finish-item', issuedQty: 80 }],
+          issueType: 'PARTIAL', issuedQuantity: 40, itemIssuedSplits: [{ id: 'finish-item', issuedQty: 40 }],
           photoUrl: 'https://example.test/finished-change-issued.jpg', updatedBy: 'Store'
         });
         assert.equal(rawIssue.status, 200);
         const entriesAfterIssue = db.stockGeneral.filter((row: any) => row.masterOrderId === 'order-finished-change');
         assert.equal(entriesAfterIssue.length, 2, 'actual raw issue and finished stock conversion must be separate ledger rows');
-        assert.equal(entriesAfterIssue.find((row: any) => row.recordType === 'MATERIAL_ISSUE').quantity, 80);
-        assert.equal(entriesAfterIssue.find((row: any) => row.recordType === 'FINISHED_STOCK_CHANGE').quantity, 20);
-        const finishedJv = await post('/accounting/stock-jv/order-finished-change/finished-stock-change/post', { jvNumber: 'JV-FINISH-20' }, 'admin_master_session');
+        assert.equal(entriesAfterIssue.find((row: any) => row.recordType === 'MATERIAL_ISSUE').quantity, 40);
+        assert.equal(entriesAfterIssue.find((row: any) => row.recordType === 'FINISHED_STOCK_CHANGE').quantity, 10);
+        assert.equal(finishOrder.totalDeliverableQty, 90, '50 ready plus 40 actually issued yields 90 deliverable/billing units');
+        const finishedJv = await post('/accounting/stock-jv/order-finished-change/finished-stock-change/post', { jvNumber: 'JV-FINISH-10' }, 'admin_master_session');
         assert.equal(finishedJv.status, 200);
         assert.equal(finishOrder.finishedStockChangeRequest.status, 'POSTED');
-        assert.equal(db.stockJvRecords.find((row: any) => row.recordType === 'FINISHED_STOCK_CHANGE').totalQuantity, 20);
+        assert.equal(db.stockJvRecords.find((row: any) => row.recordType === 'FINISHED_STOCK_CHANGE').totalQuantity, 10);
+        assert.equal(db.stockJvRecords.find((row: any) => row.recordType === 'FINISHED_STOCK_CHANGE').items[0].quantity, 10);
+        assert.equal(db.stockJvRecords.find((row: any) => row.recordType === 'FINISHED_STOCK_CHANGE').items[0].orderedQuantity, 50);
         assert.equal(db.stockJvRecords.find((row: any) => row.recordType === 'FINISHED_STOCK_CHANGE').finishedStockChangeNotes, finishOrder.finishedStockChangeRequest.notes);
         const duplicateFinishedJv = await post('/accounting/stock-jv/order-finished-change/finished-stock-change/post', { jvNumber: 'JV-FINISH-DUP' }, 'admin_master_session');
         assert.equal(duplicateFinishedJv.status, 409, 'finished stock JV cannot be posted twice');
         const materialJv = await post('/accounting/stock-jv/order-finished-change/post', {
-          jvNumber: 'JV-MATERIAL-80', items: [{ id: 'finish-item', checked: true }], totalQuantity: 80
+          jvNumber: 'JV-MATERIAL-40', items: [{ id: 'finish-item', checked: true }], totalQuantity: 40
         }, 'admin_master_session');
         assert.equal(materialJv.status, 200, 'finished stock change JV must not block raw-material JV for the same order');
         assert.equal(db.stockJvRecords.filter((row: any) => row.masterOrderId === 'order-finished-change').length, 2);

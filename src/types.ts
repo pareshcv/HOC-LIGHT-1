@@ -925,6 +925,12 @@ export interface OrderRecord {
   responsibleMemberId?: string;
   responsibleMemberName?: string;
   responsibleDepartment?: string;
+  /** Store Keeper selected for a Production Line material request; independent of the originating production operator. */
+  materialStoreKeeperId?: string;
+  materialStoreKeeperName?: string;
+  /** Snapshot of the Production Line operator who requested the material. */
+  materialRequestOriginMemberId?: string;
+  materialRequestOriginMemberName?: string;
   /** Non-destructive Admin archive; no change to orderStatus or factoryStage. */
   archivedAt?: string;
   archivedBy?: string;
@@ -1075,8 +1081,11 @@ export interface OrderAuditTrailItem {
 export interface FinishedStockChangeRequest {
   status: 'PENDING' | 'POSTED' | 'CANCELLED';
   readyStockQty: number;
+  /** Total pieces that actually require a finish/specification change. */
+  changeQuantity?: number;
   notes: string;
-  items?: { id?: string; modelNumber: string; productName: string; variant?: string; quantity: number }[];
+  /** quantity is the ready stock per item; changeQuantity is the affected subset. */
+  items?: { id?: string; modelNumber: string; productName: string; variant?: string; quantity: number; changeQuantity?: number }[];
   requestedAt: string;
   requestedBy: string;
   jvNumber?: string;
@@ -1150,6 +1159,10 @@ export interface MaterialRequest {
   resolvedAt?: string;
   requesterId: string;
   requesterName: string;
+  storeKeeperId?: string;
+  storeKeeperName?: string;
+  originMemberId?: string;
+  originMemberName?: string;
   issuedBy?: string;
   issuedAt?: string;
   productionRequisitionNotes?: string;
@@ -1171,6 +1184,7 @@ export interface StockGeneralItem {
   productionRequisitionNoteBy?: string;
   updatedAt: string;
   quantity?: number;
+  readyStockQty?: number;
   status?: string;
   date?: string;
   createdAt?: string;

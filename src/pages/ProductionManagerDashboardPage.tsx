@@ -152,8 +152,30 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const [activeStage, setActiveStage] = useState<string>(() => getAppNavigationSnapshotValue('hocProductionStage', 'stock_check', ['stock_check', 'material_requested', 'material_issued', 'in_production', 'qc_inspection', 'packing', 'dispatch', 'completed', 'all'] as const));
   useEffect(() => { replaceAppNavigationSnapshot({ hocProductionStage: activeStage }); }, [activeStage]);
 
+  useEffect(() => {
+    let isActive = true;
+    const loadStoreKeepers = async () => {
+      try {
+        const response = await fetchOrderWrite('/api/orders/assignable-members');
+        if (!response.ok) throw new Error('Unable to load active Store Keepers.');
+        const members = await response.json();
+        if (!isActive || !Array.isArray(members)) return;
+        setStoreKeepers(members
+          .filter((member: any) => String(member.role || '').toUpperCase().replace(/[\s-]+/g, '_') === 'STORE_KEEPER_WAREHOUSE')
+          .map((member: any) => ({ id: String(member.id || ''), name: String(member.name || '') }))
+          .filter((member: { id: string; name: string }) => member.id && member.name));
+      } catch (error) {
+        console.warn('Error loading Store Keeper assignments:', error);
+      }
+    };
+    void loadStoreKeepers();
+    return () => { isActive = false; };
+  }, []);
+
   // Modal 1: Ready Stock Check & Manufacturing Qty Request
   const [stockCheckOrder, setStockCheckOrder] = useState<OrderRecord | null>(null);
+  const [storeKeepers, setStoreKeepers] = useState<Array<{ id: string; name: string }>>([]);
+  const [selectedStoreKeeperId, setSelectedStoreKeeperId] = useState('');
   const [itemSplits, setItemSplits] = useState<Array<{
     id?: string;
     modelNumber: string;
@@ -162,6 +184,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     orderedQty: number;
     readyStockQty: number;
     toManufactureQty: number;
+    finishedStockChangeQty: number;
     isRejected?: boolean;
     rejected?: boolean;
     status?: string;
@@ -511,6 +534,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   // Action 1: Open Stock Check Modal
   const handleOpenStockCheck = (order: OrderRecord) => {
     setStockCheckOrder(order);
+    setSelectedStoreKeeperId(order.materialStoreKeeperId || (storeKeepers.length === 1 ? storeKeepers[0].id : ''));
     const initialSplits = (order.items || []).map((it, idx) => {
       const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
       const qty = isRej ? 0 : (Number(it.quantity) || 1);
@@ -526,7 +550,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         originalQty: Number(it.quantity) || 0,
         isRejected: isRej,
         readyStockQty: ready,
-        toManufactureQty: make
+        toManufactureQty: make,
+        finishedStockChangeQty: Number((it as any).finishedStockChangeQty) || 0
       };
     });
     setItemSplits(initialSplits);
@@ -544,7 +569,16 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     if (!stockCheckOrder) return;
     const totalReady = itemSplits.reduce((acc, it) => acc + it.readyStockQty, 0);
     const totalMake = itemSplits.reduce((acc, it) => acc + it.toManufactureQty, 0);
+    const totalFinishedStockChange = itemSplits.reduce((acc, it) => acc + (it.isRejected || it.status === 'rejected' ? 0 : Number(it.finishedStockChangeQty) || 0), 0);
 
+    if (requestFinishedStockChange && totalReady > 0 && totalFinishedStockChange <= 0) {
+      alert('Enter the number of ready pieces that actually need a finished-stock change.');
+      return;
+    }
+    if (requestFinishedStockChange && itemSplits.some(it => (Number(it.finishedStockChangeQty) || 0) > (Number(it.readyStockQty) || 0))) {
+      alert('Finished-stock change quantity cannot exceed the ready quantity for an item.');
+      return;
+    }
     if (requestFinishedStockChange && totalReady > 0 && !finishedStockChangeNotes.trim()) {
       alert('Describe the finished-stock color/specification change before submitting.');
       return;
@@ -552,6 +586,11 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
     if (totalReady + totalMake <= 0) {
       alert('Total Deliverable Quantity (Ready Stock + Manufacturing Qty) must be greater than zero.');
+      return;
+    }
+
+    if (totalMake > 0 && !selectedStoreKeeperId) {
+      alert('Select the Store Keeper who will receive this material request.');
       return;
     }
 
@@ -564,6 +603,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
           version: Number((stockCheckOrder as any).version) || 1,
           readyStockQty: totalReady,
           manufacturingQty: totalMake,
+          storeKeeperId: totalMake > 0 ? selectedStoreKeeperId : undefined,
           itemStockSplits: itemSplits.map((it, idx) => ({
             id: it.id,
             itemIndex: idx,
@@ -572,10 +612,12 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
             orderedQty: it.orderedQty,
             readyStockQty: it.readyStockQty,
             toManufactureQty: it.toManufactureQty,
+            finishedStockChangeQty: Number(it.finishedStockChangeQty) || 0,
             isRejected: it.isRejected
           })),
           notes: stockCheckNotes,
           finishedStockChangeRequested: requestFinishedStockChange && totalReady > 0,
+          finishedStockChangeQty: totalFinishedStockChange,
           finishedStockChangeNotes: requestFinishedStockChange && totalReady > 0 ? finishedStockChangeNotes.trim() : '',
           updatedBy: memberUser?.name || 'Gopal Verma (Production Supervisor)'
         })
@@ -1289,6 +1331,29 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 </p>
               </div>
 
+              {itemSplits.reduce((total, item) => total + (item.isRejected ? 0 : item.toManufactureQty), 0) > 0 && (
+                <div className="bg-white p-3 rounded-2xl border border-slate-200">
+                  <label className="block text-xs font-bold text-slate-800 mb-1" htmlFor="production-material-storekeeper">
+                    Store Keeper for this material request
+                  </label>
+                  <select
+                    id="production-material-storekeeper"
+                    value={selectedStoreKeeperId}
+                    onChange={(event) => setSelectedStoreKeeperId(event.target.value)}
+                    className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl text-slate-900"
+                    required
+                  >
+                    <option value="">Select a Store Keeper</option>
+                    {storeKeepers.map((member) => (
+                      <option key={member.id} value={member.id}>{member.name}</option>
+                    ))}
+                  </select>
+                  {storeKeepers.length === 0 && (
+                    <p className="mt-1 text-[11px] text-rose-700">No active Store Keeper is available. Refresh after an administrator activates one.</p>
+                  )}
+                </div>
+              )}
+
               {/* Item-by-Item Stock Check Table */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
@@ -1344,6 +1409,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                                         return {
                                           ...p,
                                           readyStockQty: val,
+                                          finishedStockChangeQty: Math.min(val, Number(p.finishedStockChangeQty) || 0),
                                           toManufactureQty: Math.max(0, p.orderedQty - val)
                                         };
                                       }
@@ -1453,7 +1519,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                     <span className="space-y-0.5">
                       <strong className="block text-xs text-violet-950">Finished Stock Change — separate Accounting Stock JV</strong>
                       <span className="block text-[11px] text-violet-800">
-                        Select this when ready finished pieces need a colour/specification change. It creates a separate JV for the ready quantity; it is unchecked by default.
+                        Select this only when some ready finished pieces need a colour/specification change. The separate JV records only the affected quantity; it is unchecked by default.
                       </span>
                     </span>
                   </label>
@@ -1471,9 +1537,38 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                         placeholder="e.g. Convert 20 ready pieces from 6K colour to 4K for this order."
                         className="w-full px-3 py-2 text-xs bg-white border border-violet-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-violet-500 text-slate-800"
                       />
-                      <p className="mt-1 text-[10px] text-violet-700">
-                        Ready quantity in this request: <strong>{itemSplits.reduce((sum, item) => sum + (item.isRejected || item.status === 'rejected' ? 0 : item.readyStockQty), 0)} pcs</strong>
-                      </p>
+                      <div className="mt-2 space-y-2">
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-violet-900">Pieces requiring a change, by item</p>
+                        {itemSplits.map((item, idx) => {
+                          const readyQty = item.isRejected || item.status === 'rejected' ? 0 : Number(item.readyStockQty) || 0;
+                          if (readyQty <= 0) return null;
+                          return (
+                            <label key={item.id || idx} className="flex items-center justify-between gap-3 rounded-lg border border-violet-200 bg-white px-2.5 py-2 text-[11px]">
+                              <span className="min-w-0 flex-1 truncate text-slate-800">{formatOrderItemLine(item, { includeSupplyType: false })}<span className="ml-1 text-violet-700">({readyQty} ready)</span></span>
+                              <input
+                                aria-label={`Pieces requiring finish change for ${item.modelNumber}`}
+                                type="number"
+                                min="0"
+                                max={readyQty}
+                                step="1"
+                                value={Number(item.finishedStockChangeQty) || 0}
+                                onChange={event => {
+                                  const nextQty = Math.min(readyQty, Math.max(0, Math.floor(Number(event.target.value) || 0)));
+                                  setItemSplits(previous => previous.map((entry, entryIndex) =>
+                                    entryIndex === idx ? { ...entry, finishedStockChangeQty: nextQty } : entry
+                                  ));
+                                }}
+                                className="w-20 rounded-lg border border-violet-300 bg-violet-50 px-2 py-1 text-center font-mono font-bold text-violet-950"
+                              />
+                            </label>
+                          );
+                        })}
+                        <p className="text-[10px] text-violet-800">
+                          Ready: <strong>{itemSplits.reduce((sum, item) => sum + (item.isRejected || item.status === 'rejected' ? 0 : item.readyStockQty), 0)} pcs</strong>
+                          <span className="mx-1.5">·</span>
+                          Requiring change: <strong>{itemSplits.reduce((sum, item) => sum + (item.isRejected || item.status === 'rejected' ? 0 : Number(item.finishedStockChangeQty) || 0), 0)} pcs</strong>
+                        </p>
+                      </div>
                     </div>
                   )}
                 </div>

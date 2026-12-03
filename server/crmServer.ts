@@ -1670,6 +1670,43 @@ export function createCrmRouter(
   // write is allowed, otherwise defaults can replace the persisted snapshot.
 
   const router = Router();
+  const enforceWorkflowTransition = (
+    req: Request,
+    res: Response,
+    db: ExtendedDatabase,
+    order: any,
+    allowedStages: string[],
+    allowedRoles: string[],
+    assignmentField = 'responsibleMemberId'
+  ): boolean => {
+    const actor: any = (req as any).user;
+    const role = String(actor?.role || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
+    if (actor && role && !['MAIN_ADMIN', 'ADMIN'].includes(role) && !allowedRoles.includes(role) && role !== 'FACTORY_MANAGER') {
+      res.status(403).json({ error: 'You are not allowed to perform this workflow step.' });
+      return false;
+    }
+    const currentStage = String(order?.factoryStage || '').trim().toLowerCase();
+    const enforceSequence = Boolean(order?.orderEntrySource || order?.workflowGuardVersion === 1);
+    if (enforceSequence && currentStage && !allowedStages.includes(currentStage)) {
+      res.status(409).json({
+        error: `Order is at "${currentStage}" and cannot perform this workflow step.`,
+        code: 'ORDER_WORKFLOW_STAGE_CONFLICT',
+        currentStage,
+        expectedStages: allowedStages
+      });
+      return false;
+    }
+    if (actor && !['MAIN_ADMIN', 'ADMIN', 'FACTORY_MANAGER'].includes(role)) {
+      const assignedId = String(order?.[assignmentField] || '').replace(/^member-/, '');
+      const actorMember = resolveMemberForAuthenticatedUser(db, actor);
+      const actorId = String(actorMember?.id || actor.userId || actor.id || '').replace(/^member-/, '');
+      if (assignedId && assignedId !== actorId) {
+        res.status(403).json({ error: 'This order is assigned to another staff member.' });
+        return false;
+      }
+    }
+    return true;
+  };
   // Recovered orders use the same guarded, versioned workflow as every other order.
   // Sales can restore missing line details while authorized staff continue normal processing.
   const loadScopedSalesOrders = async (db: ExtendedDatabase, actor: any, selectedRepId?: string): Promise<any[]> => {
@@ -6924,9 +6961,12 @@ identifier, password } = req.body;
 
   // F16 — explicit optional ownership; never suppress role-wide alerts.
   // Return only an assignment-safe directory, never member credentials.
-  router.get('/orders/assignable-members', requireRoles('FACTORY_MANAGER'), (req: Request, res: Response) => {
+  router.get('/orders/assignable-members', requireRoles('FACTORY_MANAGER', 'PRODUCTION_TEAM'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
-    const allowed = ['PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER', 'ACCOUNTING'];
+    const authRole = normalizeRole((req as any).user?.role);
+    const allowed = authRole === 'PRODUCTION_TEAM'
+      ? ['STORE_KEEPER_WAREHOUSE']
+      : ['PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER', 'ACCOUNTING'];
     return res.json((db.members || [])
       .filter((m: any) => m.status !== 'inactive' && allowed.includes(String(m.role || '').toUpperCase()))
       .map((m: any) => ({ id: m.id, name: m.name, role: m.role })));
@@ -7392,15 +7432,26 @@ identifier, password } = req.body;
 
     if (authRole === 'SALES_HEAD') filtered = filtered.filter(o => canAccessSalesRecord(db, authUser, o, ['salesRepId']));
 
-    // Route an assigned operational order only to its selected operator.
-    // Unassigned legacy orders remain visible to the full department and the
-    // Factory Head retains the complete factory queue.
+    // Keep Production Line ownership separate from the Store Keeper receiving its material request.
+    // Legacy requests without a recipient stay visible to all Store Keepers for safe recovery.
     if (['PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)) {
       const member = resolveMemberForAuthenticatedUser(db, authUser);
       const memberId = String(member?.id || authUser.userId || '');
-      if (memberId) filtered = filtered.filter((order: any) =>
-        !order.responsibleMemberId || String(order.responsibleMemberId) === memberId
-      );
+      if (memberId && authRole === 'PRODUCTION_TEAM') {
+        filtered = filtered.filter((order: any) =>
+          !order.responsibleMemberId || String(order.responsibleMemberId) === memberId
+        );
+      } else if (memberId && authRole === 'STORE_KEEPER_WAREHOUSE') {
+        filtered = filtered.filter((order: any) => {
+          const isProductionMaterialRequest = (order.factoryDivision === 'PRODUCTION_LINE' || order.orderSource === 'PRODUCTION') &&
+            ['material_requested', 'material_issued'].includes(String(order.factoryStage || '').toLowerCase());
+          if (isProductionMaterialRequest) {
+            const assignedStoreKeeperId = String(order.materialStoreKeeperId || '');
+            return !assignedStoreKeeperId || assignedStoreKeeperId === memberId;
+          }
+          return !order.responsibleMemberId || String(order.responsibleMemberId) === memberId;
+        });
+      }
     }
 
     if (salesRepId) {
@@ -8963,7 +9014,7 @@ identifier, password } = req.body;
   router.post('/orders/:id/edit-pre-factory', handleEditPreFactoryOrder);
 
   // 1. Factory Manager: Dual Division Routing ([PRODUCTION LINE] vs [RAW MATERIAL / SKD LINE])
-  router.post('/orders/:id/route-division', (req: Request, res: Response) => {
+  router.post('/orders/:id/route-division', requireRoles('FACTORY_MANAGER'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { division, notes, updatedBy } = req.body;
@@ -8974,6 +9025,7 @@ identifier, password } = req.body;
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
+    if (!enforceWorkflowTransition(req, res, db, order, ['new_order', 'order_confirmed', 'material_skd'], ['FACTORY_MANAGER'])) return;
     if (division !== 'PRODUCTION_LINE' && division !== 'RAW_MATERIAL') {
       return res.status(400).json({ error: 'Invalid division. Must be PRODUCTION_LINE or RAW_MATERIAL.' });
     }
@@ -9003,7 +9055,7 @@ identifier, password } = req.body;
       (order.readyStockQty !== undefined && order.readyStockQty >= totalQty && order.readyStockQty > 0) ||
       (order.items && order.items.length > 0 && order.items.every((it: any) => it.isRejected || it.toManufactureQty === 0));
 
-    if (hasZeroToMake) {
+    if (division === 'PRODUCTION_LINE' && hasZeroToMake) {
       // 0 to manufacture -> 100% ready stock available!
       // Bypasses SKD/Store completely and routes directly to QC stage!
       order.factoryDivision = 'PRODUCTION_LINE';
@@ -9033,7 +9085,16 @@ identifier, password } = req.body;
       const activeItemsForMat = (order.items || []).filter((i: any) => !i.isRejected && i.status !== 'rejected' && !i.rejected);
       // Create Store Keeper Material Request for SKD components
       if (!db.materialRequests) db.materialRequests = [];
-      db.materialRequests.unshift({
+      const existingSkdRequest = db.materialRequests.find(entry => entry.masterOrderId === (order.masterOrderId || order.id));
+      if (existingSkdRequest) {
+        existingSkdRequest.productModel = activeItemsForMat[0]?.modelNumber || order.items?.[0]?.modelNumber || 'SKD Kit Model';
+        existingSkdRequest.requiredMaterial = activeItemsForMat.map(i => `${i.productName || i.modelNumber} (${i.modelNumber}): Qty ${i.quantity}`).join('; ');
+        existingSkdRequest.requestedQuantity = totalQty;
+        existingSkdRequest.balanceQuantity = totalQty;
+        existingSkdRequest.status = 'PENDING';
+        existingSkdRequest.requesterId = updatedBy || 'factory_mgr';
+        existingSkdRequest.requesterName = updatedBy || 'Factory Head';
+      } else db.materialRequests.unshift({
         id: `mat-req-${Date.now()}`,
         masterOrderId: order.masterOrderId || order.id,
         productModel: activeItemsForMat[0]?.modelNumber || order.items?.[0]?.modelNumber || 'SKD Kit Model',
@@ -9075,6 +9136,7 @@ identifier, password } = req.body;
       (order as any).factoryRoutingNotes = String(notes).trim();
       (order as any).factoryRoutingNoteBy = String(orderAuditContext.getStore()?.actorName || updatedBy || '').trim() || undefined;
     }
+    (order as any).workflowGuardVersion = 1;
     appendWorkflowInstruction(order, notes, 'FACTORY_ROUTING', 'Factory routing', updatedBy || 'System', 'FACTORY_MANAGER');
     saveDatabase(db);
 
@@ -9089,15 +9151,29 @@ identifier, password } = req.body;
   router.post('/orders/:id/production-stock-check', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { readyStockQty, manufacturingQty, itemStockSplits, notes, updatedBy, finishedStockChangeRequested, finishedStockChangeNotes } = req.body;
+    const { readyStockQty, manufacturingQty, itemStockSplits, notes, updatedBy, finishedStockChangeRequested, finishedStockChangeQty, finishedStockChangeNotes } = req.body;
+    const requestedStoreKeeperId = String(req.body?.storeKeeperId || '').trim();
 
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
       return res.status(404).json({ error: 'Master Order not found.' });
     }
+    if (order.factoryDivision && order.factoryDivision !== 'PRODUCTION_LINE' && order.orderSource !== 'PRODUCTION') return res.status(409).json({ error: 'Stock check is only valid for Production Line orders.', code: 'ORDER_WORKFLOW_STAGE_CONFLICT' });
+    if (!enforceWorkflowTransition(req, res, db, order, ['order_confirmed'], ['PRODUCTION_TEAM'])) return;
     if (finishedStockChangeRequested === true && order.finishedStockChangeRequest?.status === 'POSTED') {
       return res.status(409).json({ error: 'A posted finished stock change is historical; create a new order for another conversion.' });
     }
+    const activeStoreKeepers = (db.members || []).filter((member: any) =>
+      member.status !== 'inactive' && normalizeRole(member.role) === 'STORE_KEEPER_WAREHOUSE'
+    );
+    let assignedStoreKeeper = requestedStoreKeeperId
+      ? activeStoreKeepers.find((member: any) => String(member.id) === requestedStoreKeeperId)
+      : undefined;
+    if (requestedStoreKeeperId && !assignedStoreKeeper) {
+      return res.status(400).json({ error: 'The selected Store Keeper is inactive or unavailable. Refresh the list and try again.' });
+    }
+    // Preserve compatibility with an already-open client while there is exactly one active Store Keeper.
+    if (!requestedStoreKeeperId && activeStoreKeepers.length === 1) assignedStoreKeeper = activeStoreKeepers[0];
     const orderBeforeVersionCheck = JSON.parse(JSON.stringify(order));
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
 
@@ -9139,10 +9215,12 @@ identifier, password } = req.body;
             targetItem.rejected = true;
             targetItem.readyStockQty = 0;
             targetItem.toManufactureQty = 0;
+            targetItem.finishedStockChangeQty = 0;
             targetItem.issuedQuantity = 0;
           } else {
             targetItem.readyStockQty = Math.max(0, Number(split.readyStockQty) || 0);
             targetItem.toManufactureQty = Math.max(0, Number(split.toManufactureQty) || 0);
+            targetItem.finishedStockChangeQty = Math.max(0, Number(split.finishedStockChangeQty) || 0);
           }
         }
       });
@@ -9159,6 +9237,10 @@ identifier, password } = req.body;
 
     const rQty = calculatedReady;
     const mQty = calculatedManufacture;
+    if (mQty > 0 && !assignedStoreKeeper) {
+      Object.assign(order, orderBeforeVersionCheck);
+      return res.status(400).json({ error: 'Select an active Store Keeper before submitting a production material request.' });
+    }
     const totalOrderedSum = activeItems.reduce((sum: number, it: any) => sum + (Number(it.quantity) || 0
 ), 0);
     const delivQty = totalOrderedSum || (rQty + mQty);
@@ -9166,6 +9248,15 @@ identifier, password } = req.body;
     order.readyStockQty = rQty;
     order.toManufactureQty = mQty;
     order.materialRequestedQty = mQty;
+    if (mQty > 0 && assignedStoreKeeper) {
+      order.materialStoreKeeperId = String(assignedStoreKeeper.id);
+      order.materialStoreKeeperName = String(assignedStoreKeeper.name || '');
+      order.materialRequestOriginMemberId = String(order.responsibleMemberId || '');
+      order.materialRequestOriginMemberName = String(order.responsibleMemberName || '');
+    } else if (mQty === 0) {
+      order.materialStoreKeeperId = undefined;
+      order.materialStoreKeeperName = undefined;
+    }
     order.totalDeliverableQty = delivQty;
     order.productionRequisitionNotes = mQty > 0 ? String(notes || '').trim() : '';
     (order as any).productionRequisitionNoteBy = order.productionRequisitionNotes
@@ -9173,9 +9264,16 @@ identifier, password } = req.body;
       : undefined;
     const requestFinishedChange = finishedStockChangeRequested === true;
     const cleanFinishedChangeNotes = String(finishedStockChangeNotes || '').trim();
+    const requestedFinishedChangeQty = Number(finishedStockChangeQty);
+    const itemFinishedChangeQty = activeItems.reduce((sum: number, item: any) => sum + (Number(item.finishedStockChangeQty) || 0), 0);
+    if (!requestFinishedChange) activeItems.forEach((item: any) => { item.finishedStockChangeQty = 0; });
     if (requestFinishedChange && rQty <= 0) {
       Object.assign(order, orderBeforeVersionCheck);
       return res.status(400).json({ error: 'Finished stock change requires at least one ready finished piece.' });
+    }
+    if (requestFinishedChange && (!Number.isSafeInteger(requestedFinishedChangeQty) || requestedFinishedChangeQty <= 0 || requestedFinishedChangeQty > rQty || requestedFinishedChangeQty !== itemFinishedChangeQty || activeItems.some((item: any) => (Number(item.finishedStockChangeQty) || 0) > (Number(item.readyStockQty) || 0)))) {
+      Object.assign(order, orderBeforeVersionCheck);
+      return res.status(400).json({ error: 'Enter a valid per-item finished-stock change quantity. It must be positive, match the affected item quantities, and not exceed ready stock.' });
     }
     if (requestFinishedChange && cleanFinishedChangeNotes.length < 5) {
       Object.assign(order, orderBeforeVersionCheck);
@@ -9183,15 +9281,16 @@ identifier, password } = req.body;
     }
     const finishedOrderKey = order.masterOrderId || order.id;
     if (requestFinishedChange) {
-      const finishedItems = activeItems.filter((item: any) => (Number(item.readyStockQty) || 0) > 0).map((item: any) => ({
+      const finishedItems = activeItems.filter((item: any) => (Number(item.finishedStockChangeQty) || 0) > 0).map((item: any) => ({
         id: item.id,
         modelNumber: String(item.modelNumber || 'Unspecified model'),
         productName: String(item.productName || item.modelNumber || 'Finished product'),
         variant: item.variant ? String(item.variant) : undefined,
-        quantity: Number(item.readyStockQty) || 0
+        quantity: Number(item.readyStockQty) || 0,
+        changeQuantity: Number(item.finishedStockChangeQty) || 0
       }));
       order.finishedStockChangeRequest = {
-        status: 'PENDING', readyStockQty: rQty, notes: cleanFinishedChangeNotes,
+        status: 'PENDING', readyStockQty: rQty, changeQuantity: requestedFinishedChangeQty, notes: cleanFinishedChangeNotes,
         items: finishedItems, requestedAt: new Date().toISOString(),
         requestedBy: String(orderAuditContext.getStore()?.actorName || updatedBy || 'Unknown').trim()
       } as any;
@@ -9200,7 +9299,7 @@ identifier, password } = req.body;
       const entry: any = {
         id: oldFinishedEntry?.id || `sg-finish-${Date.now()}`, masterOrderId: finishedOrderKey,
         productModel: finishedItems.map((item: any) => item.productName).join(', ') || 'Finished stock conversion',
-        materialType: 'FINISHED_STOCK_CHANGE', quantity: rQty, status: 'PENDING',
+        materialType: 'FINISHED_STOCK_CHANGE', quantity: requestedFinishedChangeQty, readyStockQty: rQty, status: 'PENDING',
         recordType: 'FINISHED_STOCK_CHANGE', finishedStockChangeNotes: cleanFinishedChangeNotes,
         finishedStockChangeNoteBy: String(orderAuditContext.getStore()?.actorName || updatedBy || 'Unknown').trim(),
         date: new Date().toLocaleDateString('en-GB'), createdAt: new Date().toISOString()
@@ -9277,6 +9376,10 @@ identifier, password } = req.body;
         existingReq.requiredMaterial = itemsDescription;
         existingReq.productionRequisitionNotes = order.productionRequisitionNotes;
         existingReq.productionRequisitionNoteBy = (order as any).productionRequisitionNoteBy;
+        existingReq.storeKeeperId = order.materialStoreKeeperId;
+        existingReq.storeKeeperName = order.materialStoreKeeperName;
+        existingReq.originMemberId = order.materialRequestOriginMemberId;
+        existingReq.originMemberName = order.materialRequestOriginMemberName;
         existingReq.status = 'PENDING';
       } else {
         db.materialRequests.unshift({
@@ -9290,8 +9393,12 @@ identifier, password } = req.body;
           issuedQuantity: 0,
           balanceQuantity: mQty,
           status: 'PENDING',
-          requesterId: 'production_team',
-          requesterName: updatedBy || 'Production Team',
+          requesterId: String(order.responsibleMemberId || 'production_team'),
+          requesterName: order.responsibleMemberName || updatedBy || 'Production Team',
+          storeKeeperId: order.materialStoreKeeperId,
+          storeKeeperName: order.materialStoreKeeperName,
+          originMemberId: order.materialRequestOriginMemberId,
+          originMemberName: order.materialRequestOriginMemberName,
           productionRequisitionNotes: order.productionRequisitionNotes,
           requestedAt: new Date().toISOString()
         } as any);
@@ -9309,16 +9416,15 @@ identifier, password } = req.body;
     );
 
     logAudit(db, updatedBy || 'Production Supervisor', 'production_team', 'STAGE_UPDATE',
-      `Stock check for Order #${order.masterOrderId || order.id}: Ready=${rQty}, Mfg=${mQty}`,
+      `Stock check for Order #${order.masterOrderId || order.id}: Ready=${rQty}, Mfg=${mQty}, Finish change=${requestFinishedChange ? requestedFinishedChangeQty : 0}`,
       getClientIp(req)
     );
-    if (mQty > 0) {
-      for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && m.role === 'STORE_KEEPER_WAREHOUSE')) {
-        addUserNotification(db, member.id, member.role, 'New production material request',
-          `Order #${order.masterOrderId || order.id} needs material for ${mQty} units following production stock check.`,
-          { type: 'factory', masterOrderId: order.masterOrderId || order.id, customerShopName: order.customerShopName, customerName: order.customerName });
-      }
+    if (mQty > 0 && assignedStoreKeeper) {
+      addUserNotification(db, assignedStoreKeeper.id, assignedStoreKeeper.role, 'New production material request',
+        `Order #${order.masterOrderId || order.id} needs material for ${mQty} units following production stock check.`,
+        { type: 'factory', masterOrderId: order.masterOrderId || order.id, customerShopName: order.customerShopName, customerName: order.customerName });
     }
+    (order as any).workflowGuardVersion = 1;
     if (String(notes || '').trim()) (order as any).productionStockCheckInstructions = String(notes).trim();
     appendWorkflowInstruction(order, notes, 'PRODUCTION_STOCK_CHECK', 'Production stock check / material request', updatedBy || 'System', 'PRODUCTION_TEAM');
     appendWorkflowInstruction(order, finishedStockChangeNotes, 'FINISHED_STOCK_CHANGE', 'Finished stock change', updatedBy || 'System', 'PRODUCTION_TEAM');
@@ -9342,12 +9448,30 @@ identifier, password } = req.body;
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
+    const issueStages = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' ? ['material_skd'] : ['material_requested', 'material_issued'];
+    if (!enforceWorkflowTransition(req, res, db, order, issueStages, ['STORE_KEEPER_WAREHOUSE'], 'materialStoreKeeperId')) return;
     if (String(order.orderStatus || '').toLowerCase() === 'cancelled' || String(order.factoryStage || '').toLowerCase() === 'cancelled' || String(order.cancellationStatus || '').toUpperCase() === 'APPROVED') {
       return res.status(409).json({ error: 'Cancelled orders cannot issue materials.' });
     }
 
+    const authUser = (req as any).user;
+    const authRole = normalizeRole(authUser?.role);
+    const actorMember = resolveMemberForAuthenticatedUser(db, authUser);
+    const isProductionLineOrder = order.factoryDivision === 'PRODUCTION_LINE' || order.orderSource === 'PRODUCTION';
+    const assignedStoreKeeperId = String(order.materialStoreKeeperId || '');
+    if (isProductionLineOrder && authRole === 'STORE_KEEPER_WAREHOUSE' && assignedStoreKeeperId &&
+        String(actorMember?.id || authUser?.userId || '') !== assignedStoreKeeperId) {
+      return res.status(403).json({ error: 'This production material request is assigned to another Store Keeper.' });
+    }
+
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+    if (isProductionLineOrder && authRole === 'STORE_KEEPER_WAREHOUSE' && !assignedStoreKeeperId && actorMember) {
+      // Claim a legacy unassigned request when its first Store Keeper starts issuing it.
+      order.materialStoreKeeperId = String(actorMember.id);
+      order.materialStoreKeeperName = String(actorMember.name || updatedBy || 'Store Keeper');
+    }
     const isDirectSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
+    (order as any).workflowGuardVersion = 1;
     const activeItems = (order.items || []).filter((i: any) => !i.isRejected && i.status !== 'rejected' && !i.rejected);
     
     // For Production Line: Target qty is ONLY the toManufactureQty (deficit material requested)!
@@ -9438,6 +9562,10 @@ identifier, password } = req.body;
         mReq.balanceQuantity = Math.max(0, mReq.requestedQuantity - actualIssued);
         mReq.status = issueType === 'PARTIAL' ? 'PARTIAL_ISSUED' : 'ISSUED';
         mReq.issuedBy = updatedBy || 'Store Keeper';
+        mReq.storeKeeperId = order.materialStoreKeeperId || mReq.storeKeeperId;
+        mReq.storeKeeperName = order.materialStoreKeeperName || mReq.storeKeeperName;
+        mReq.originMemberId = order.materialRequestOriginMemberId || mReq.originMemberId;
+        mReq.originMemberName = order.materialRequestOriginMemberName || mReq.originMemberName;
         mReq.issuedAt = new Date().toISOString();
         mReq.productionRequisitionNotes = order.productionRequisitionNotes || mReq.productionRequisitionNotes;
       }
@@ -9558,10 +9686,12 @@ identifier, password } = req.body;
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
+    if (!enforceWorkflowTransition(req, res, db, order, ['material_issued'], ['PRODUCTION_TEAM'])) return;
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+
     // Actual issued quantity becomes the new "toManufactureQty" of the order and its items!
     if (order.materialIssuedQty !== undefined) {
-      if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
-    order.toManufactureQty = order.materialIssuedQty;
+      order.toManufactureQty = order.materialIssuedQty;
     }
 
     if (Array.isArray(order.items)) {
@@ -9624,6 +9754,7 @@ identifier, password } = req.body;
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
+    if (!enforceWorkflowTransition(req, res, db, order, ['in_production'], ['PRODUCTION_TEAM'])) return;
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     order.assemblyNotes = String(notes || '').trim();
 
@@ -9703,6 +9834,7 @@ identifier, password } = req.body;
       ? photoUrls.filter(Boolean) 
       : photoUrl ? [photoUrl] : [];
 
+    if (!enforceWorkflowTransition(req, res, db, order, ['packing', 'packed', 'parcel_packed'], ['PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER'])) return;
     if (allPackingPhotos.length === 0) {
       return res.status(400).json({ error: 'Mandatory Packing Photo Missing: Please attach at least one photo of the packed parcel.' });
     }
@@ -9778,6 +9910,8 @@ identifier, password } = req.body;
     const allParcelPhotos: string[] = Array.isArray(parcelPhotoUrls) && parcelPhotoUrls.length > 0 
       ? parcelPhotoUrls.filter(Boolean) 
       : parcelPhotoUrl ? [parcelPhotoUrl] : [];
+
+    if (!enforceWorkflowTransition(req, res, db, order, ['dispatch', 'packed', 'parcel_packed'], ['PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER'])) return;
 
     // At least 1 Parcel Photo is ALWAYS mandatory
     if (allParcelPhotos.length === 0) {
@@ -10370,6 +10504,7 @@ identifier, password } = req.body;
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
+    if (!enforceWorkflowTransition(req, res, db, order, ['qc_inspection', 'qc'], ['PRODUCTION_TEAM', 'FACTORY_MANAGER'])) return;
     if (!['MATCH', 'MISMATCH'].includes(String(status))) return res.status(400).json({ error: 'QC status must be MATCH or MISMATCH.' });
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     if (status === 'MATCH') {
@@ -10609,11 +10744,21 @@ identifier, password } = req.body;
     if (isTerminalCancelledOrder(order)) return res.status(409).json({ error: 'Cancelled orders cannot post stock journals.' });
     const request = order.finishedStockChangeRequest;
     if (!request || request.status !== 'PENDING') return res.status(409).json({ error: 'No pending finished stock change request exists for this order.' });
-    const qty = Number(request.readyStockQty) || 0;
     const changeNotes = String(request.notes || '').trim();
     const items = Array.isArray(request.items) ? request.items : [];
-    const itemQty = items.reduce((sum: number, item: any) => sum + (Number(item.quantity) || 0), 0);
-    if (qty <= 0 || changeNotes.length < 5 || Math.abs(itemQty - qty) > 0.000001) {
+    const hasExplicitChangeQuantities = request.changeQuantity !== undefined || items.some((item: any) => item.changeQuantity !== undefined);
+    const changeQtyForItem = (item: any) => item.changeQuantity !== undefined
+      ? Math.max(0, Number(item.changeQuantity) || 0)
+      : hasExplicitChangeQuantities ? 0 : Math.max(0, Number(item.quantity) || 0);
+    const postingItems = items.filter((item: any) => changeQtyForItem(item) > 0);
+    const qty = request.changeQuantity !== undefined
+      ? Number(request.changeQuantity) || 0
+      : hasExplicitChangeQuantities
+        ? postingItems.reduce((sum: number, item: any) => sum + changeQtyForItem(item), 0)
+        : Number(request.readyStockQty) || 0;
+    const itemQty = postingItems.reduce((sum: number, item: any) => sum + changeQtyForItem(item), 0);
+    const invalidItemChange = postingItems.some((item: any) => changeQtyForItem(item) > (Number(item.quantity) || 0));
+    if (qty <= 0 || qty > (Number(request.readyStockQty) || 0) || changeNotes.length < 5 || invalidItemChange || Math.abs(itemQty - qty) > 0.000001) {
       return res.status(409).json({ error: 'Finished stock request is incomplete or item quantities do not match.' });
     }
     if ((db.stockJvRecords || []).some((record: any) =>
@@ -10638,13 +10783,16 @@ identifier, password } = req.body;
       issuedBy: request.requestedBy, notes: 'Finished stock specification/color change verified and posted.',
       finishedStockChangeNotes: changeNotes,
       finishedStockChangeNoteBy: request.requestedBy,
-      items: items.map((item: any) => ({
-        id: item.id, modelNumber: String(item.modelNumber || 'Unspecified model'),
-        productName: String(item.productName || item.modelNumber || 'Finished product'),
-        quantity: Number(item.quantity) || 0, orderedQuantity: Number(item.quantity) || 0,
-        issuedQuantity: Number(item.quantity) || 0, unit: 'pcs',
-        description: item.variant || 'Finished stock specification change', checked: true, isRejected: false
-      })),
+      items: postingItems.map((item: any) => {
+        const changedQty = changeQtyForItem(item);
+        return {
+          id: item.id, modelNumber: String(item.modelNumber || 'Unspecified model'),
+          productName: String(item.productName || item.modelNumber || 'Finished product'),
+          quantity: changedQty, orderedQuantity: Number(item.quantity) || 0,
+          issuedQuantity: changedQty, unit: 'pcs',
+          description: item.variant || 'Finished stock specification change', checked: true, isRejected: false
+        };
+      }),
       totalQuantity: qty, checkedCount: items.length
     };
     if (!db.stockJvRecords) db.stockJvRecords = [];
@@ -10661,7 +10809,7 @@ identifier, password } = req.body;
       stockEntry.postedAt = now.toISOString(); stockEntry.postedBy = jvRecord.postedBy;
     }
     appendOrderAudit(order, 'FINISHED_STOCK_CHANGE_JV_POSTED', `Finished Stock Change JV Posted: ${jvRef}`,
-      `Accounting posted a finished stock change JV for ${qty} ready pieces. Instructions: ${changeNotes}`,
+      `Accounting posted a finished stock change JV for ${qty} pieces requiring change from ${Number(request.readyStockQty) || 0} ready pieces. Instructions: ${changeNotes}`,
       updatedBy || jvRecord.postedBy, 'ACCOUNTING', { jvNumber: jvRef, quantity: qty, items: jvRecord.items });
     saveDatabase(db);
     return res.json({ success: true, order, jvRecord, message: `Finished Stock Change JV #${jvRef} posted successfully.` });
