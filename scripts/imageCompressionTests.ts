@@ -89,7 +89,7 @@ try {
   const smallerStagePhoto = await compressImageForUpload(imageFile('small-stage.jpg', 1440, 1920, 10 * 1024), { preset: 'photo-3:4' });
   assert.equal(smallerStagePhoto.width, 1920, 'stage-photo preset upscales smaller 3:4 files to the required width');
   assert.equal(smallerStagePhoto.height, 2560, 'stage-photo preset upscales smaller 3:4 files to the required height');
-  assert.equal(smallerStagePhoto.mimeType, 'image/jpeg', 'stage-photo output uses JPEG for consistent photo sharing');
+  assert.equal(smallerStagePhoto.mimeType, 'image/webp', 'stage-photo upload is stored as WebP');
 
   byteFactor = 0.15;
   const reducedPhoto = await compressImageForUpload(imageFile('large-parcel.jpg', 4000, 3000), { preset: 'photo-3:4' });
@@ -106,7 +106,7 @@ try {
   const oversizedDataUrl = 'data:image/jpeg;base64,' + Buffer.alloc(450 * 1024, 17).toString('base64');
   const normalizedDataUrl = await compressImageDataUrlForUpload(oversizedDataUrl, { preset: 'document', maxDimension: 2560 });
   assert(normalizedDataUrl.sizeBytes <= 409600, 'base64 image uploads use the shared hard cap');
-  assert.equal(normalizedDataUrl.mimeType, 'image/jpeg', 'large image data URLs are normalized to JPEG');
+  assert.equal(normalizedDataUrl.mimeType, 'image/webp', 'large dashboard image data URLs are normalized to WebP');
 
   const pdf = new File([new Uint8Array([37, 80, 68, 70])], 'invoice.pdf', { type: 'application/pdf' });
   const untouchedPdf = await compressImageForUpload(pdf, { preset: 'document' });
