@@ -1,5 +1,5 @@
 import { onAppDataRefresh } from '../utils/appDataRefresh';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { reportBackgroundAction } from '../components/BackgroundActionNotice';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { Activity, Building2, CircleDollarSign, ClipboardList, Phone, Search, ShoppingBag, Target, Users, UserCheck, X, Pencil, Save } from 'lucide-react';
@@ -36,6 +36,7 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
   const [error, setError] = useState('');
   const [detailData, setDetailData] = useState<TeamData | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const detailRequestId = useRef(0);
   const [activeTab, setActiveTab] = useState<TeamTab>('team');
   const [search, setSearch] = useState('');
   const [savingCustomerId, setSavingCustomerId] = useState('');
@@ -58,6 +59,7 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
 
   const loadData = useCallback(async (isSilent = false, repId = '') => {
     if (!isSilent && !repId) setLoading(true);
+    const currentDetailRequest = repId ? ++detailRequestId.current : 0;
     if (repId) setDetailLoading(true);
     setError('');
     try {
@@ -68,13 +70,14 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
       const response = await fetch(`/api/sales-head/dashboard${query}`, { headers: { Authorization: `Bearer ${token}` } });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Unable to load team data.');
-      if (repId) setDetailData(result);
-      else setData(result);
+      if (repId) {
+        if (currentDetailRequest === detailRequestId.current) setDetailData(result);
+      } else setData(result);
     } catch (loadError: any) {
       setError(loadError?.message || 'Unable to load team data.');
     } finally {
-      if (repId) setDetailLoading(false);
-      else if (!isSilent) setLoading(false);
+      if (repId && currentDetailRequest === detailRequestId.current) setDetailLoading(false);
+      else if (!repId && !isSilent) setLoading(false);
     }
   }, [setData]);
 
@@ -84,8 +87,10 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
   }, [loadData]);
 
   useEffect(() => {
+    detailRequestId.current += 1;
     setDetailData(null);
     if (selectedRep?.id) void loadData(true, selectedRep.id);
+    return () => { detailRequestId.current += 1; };
   }, [loadData, selectedRep?.id]);
 
   const repNames = useMemo(() => new Map((data?.salesReps || []).map(rep => [rep.id, rep.name])), [data?.salesReps]);
@@ -388,6 +393,7 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
             </header>
 
             <div className="space-y-4 overflow-y-auto p-4 sm:p-6">
+              {detailLoading && <div role="status" className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm font-semibold text-sky-800">Loading representative records…</div>}
               {/* Metric Cards */}
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 {[
