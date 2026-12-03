@@ -742,7 +742,7 @@ const tests: Test[] = [
           id: 'order-finished-change', masterOrderId: 'order-finished-change',
           orderStatus: 'pending', factoryStage: 'order_confirmed', factoryDivision: 'PRODUCTION_LINE',
           customerShopName: 'Finished conversion test', totalOrderedQty: 100, orderAuditTrail: [],
-          items: [{ id: 'finish-item', productName: 'Model 102', modelNumber: '102', variant: '18W White 4K', quantity: 100 }]
+          items: [{ id: 'finish-item', productName: 'Model 102', modelNumber: '102', variant: '18W White 4K', supplyType: 'Finish', quantity: 100 }]
         } as any);
         const invalidFinishedRequest = await post('/orders/order-finished-change/production-stock-check', {
           readyStockQty: 50, manufacturingQty: 50, finishedStockChangeQty: 10,
