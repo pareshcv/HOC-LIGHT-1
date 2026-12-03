@@ -8,13 +8,22 @@ interface DynamicLogoProps {
   className?: string;
   showSubtitle?: boolean;
   variant?: 'full' | 'compact' | 'monochrome';
+  /** Optional draft scale override for the Website Settings live preview. */
+  zoom?: number;
 }
+
+const normalizeLogoScale = (value: unknown): number => {
+  const parsed = value == null ? 1 : Number(value);
+  if (!Number.isFinite(parsed)) return 1;
+  return Math.min(2, Math.max(0.5, parsed));
+};
 
 export const DynamicBrandLogo: React.FC<DynamicLogoProps> = ({
   type,
   className = 'h-10 w-auto',
   showSubtitle = true,
-  variant = 'full'
+  variant = 'full',
+  zoom
 }) => {
   const { settings } = useCatalogue();
   const [hocImgError, setHocImgError] = useState(false);
@@ -28,9 +37,20 @@ export const DynamicBrandLogo: React.FC<DynamicLogoProps> = ({
     setLactoImgError(false);
   }, [settings.lactoLogoUrl]);
 
+  const configuredScale = type === 'hoc' ? settings.hocLogoScale : settings.lactoLogoScale;
+  const logoScale = normalizeLogoScale(zoom ?? configuredScale);
+  const renderScaled = (logo: React.ReactNode) => (
+    <span
+      className="inline-flex items-center justify-center"
+      style={{ transform: `scale(${logoScale})`, transformOrigin: 'center center' }}
+    >
+      {logo}
+    </span>
+  );
+
   if (type === 'hoc') {
     if (settings.hocLogoUrl && settings.hocLogoUrl.trim() && !hocImgError) {
-      return (
+      return renderScaled(
         <img
           src={settings.hocLogoUrl}
           alt={settings.hocBrandName || 'HOC light'}
@@ -39,12 +59,12 @@ export const DynamicBrandLogo: React.FC<DynamicLogoProps> = ({
         />
       );
     }
-    return <HocLightLogo className={className} variant={variant} />;
+    return renderScaled(<HocLightLogo className={className} variant={variant} />);
   }
 
   if (type === 'lacto') {
     if (settings.lactoLogoUrl && settings.lactoLogoUrl.trim() && !lactoImgError) {
-      return (
+      return renderScaled(
         <img
           src={settings.lactoLogoUrl}
           alt={settings.lactoBrandName || 'Lacto Enterprise'}
@@ -53,7 +73,7 @@ export const DynamicBrandLogo: React.FC<DynamicLogoProps> = ({
         />
       );
     }
-    return <LactoLogo className={className} showSubtitle={showSubtitle} />;
+    return renderScaled(<LactoLogo className={className} showSubtitle={showSubtitle} />);
   }
 
   return null;

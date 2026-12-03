@@ -261,9 +261,11 @@ export interface WebsiteSettings {
   hocBrandName?: string;
   hocBrandTagline?: string;
   hocLogoUrl?: string;
+  hocLogoScale?: number;
   lactoBrandName?: string;
   lactoBrandTagline?: string;
   lactoLogoUrl?: string;
+  lactoLogoScale?: number;
   addressLabelHandleWithCareUrl?: string;
   addressLabelKeepDryUrl?: string;
   addressLabelFragileUrl?: string;

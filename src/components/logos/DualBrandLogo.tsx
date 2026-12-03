@@ -1,6 +1,5 @@
 import React from 'react';
-import { HocLightLogo } from './HocLightLogo';
-import { LactoLogo } from './LactoLogo';
+import { DynamicBrandLogo } from './DynamicBrandLogo';
 
 interface DualBrandLogoProps {
   layout?: 'header' | 'hero' | 'card' | 'footer';
@@ -24,7 +23,7 @@ export const DualBrandLogo: React.FC<DualBrandLogoProps> = ({
           className="flex items-center gap-1.5 cursor-pointer group"
           title="HOC light - Finished Architectural & Commercial Lights"
         >
-          <span><HocLightLogo className="h-12 sm:h-14 w-auto object-contain transition-transform group-hover:scale-105" /></span>
+          <span><DynamicBrandLogo type="hoc" variant="compact" className="h-12 sm:h-14 w-auto object-contain transition-transform group-hover:scale-105" /></span>
           <div className="hidden lg:flex flex-col text-left">
             <span className="text-[10px] uppercase font-bold tracking-wider text-blue-700 leading-none">Finished</span>
             <span className="text-[11px] font-extrabold text-slate-800 leading-tight">Light Brand</span>
@@ -40,7 +39,7 @@ export const DualBrandLogo: React.FC<DualBrandLogoProps> = ({
           className="flex items-center gap-1.5 cursor-pointer group"
           title="Lacto Enterprise - Complete SKD and Housing Solution (Est. 2016)"
         >
-          <span><LactoLogo className="h-11 sm:h-12 w-auto object-contain transition-transform group-hover:scale-105" showSubtitle={false} /></span>
+          <span><DynamicBrandLogo type="lacto" variant="compact" className="h-11 sm:h-12 w-auto object-contain transition-transform group-hover:scale-105" showSubtitle={false} /></span>
           <div className="hidden lg:flex flex-col text-left">
             <span className="text-[10px] uppercase font-bold tracking-wider text-amber-600 leading-none">SKD & Housing</span>
             <span className="text-[11px] font-extrabold text-slate-800 leading-tight">Raw Materials</span>
@@ -56,7 +55,7 @@ export const DualBrandLogo: React.FC<DualBrandLogoProps> = ({
         {/* Brand 1: HOC light */}
         <div className="bg-white/90 backdrop-blur-md rounded-2xl p-5 border border-slate-200/80 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col items-center text-center group">
           <div data-brand-logo-tile className="bg-white rounded-xl p-3 w-full flex items-center justify-center mb-3 border border-slate-200 transition-colors">
-            <HocLightLogo className="h-16 sm:h-20 w-auto" />
+            <DynamicBrandLogo type="hoc" className="h-16 sm:h-20 w-auto" />
           </div>
           <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 text-xs font-bold mb-1.5">
             Finished Lights Division
@@ -70,7 +69,7 @@ export const DualBrandLogo: React.FC<DualBrandLogoProps> = ({
         {/* Brand 2: Lacto Enterprise */}
         <div className="bg-white/90 backdrop-blur-md rounded-2xl p-5 border border-slate-200/80 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col items-center text-center group">
           <div className="bg-slate-50 rounded-xl p-3 w-full flex items-center justify-center mb-3 group-hover:bg-amber-50/50 transition-colors">
-            <LactoLogo className="h-14 sm:h-16 w-auto" showSubtitle={true} />
+            <DynamicBrandLogo type="lacto" className="h-14 sm:h-16 w-auto" showSubtitle={true} />
           </div>
           <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold mb-1.5">
             SKD & Raw Material Division • Est. 2016
@@ -89,7 +88,7 @@ export const DualBrandLogo: React.FC<DualBrandLogoProps> = ({
     <div className={`space-y-4 ${className}`} id="dual-brand-footer">
       <div className="flex flex-wrap items-center gap-4 bg-slate-800/80 p-3 rounded-2xl border border-slate-700">
         <div className="bg-white p-2 rounded-xl flex items-center">
-          <HocLightLogo className="h-8 w-auto" />
+          <DynamicBrandLogo type="hoc" className="h-8 w-auto" />
         </div>
         <div className="text-left">
           <div className="text-xs font-bold text-white tracking-wide">HOC light</div>
@@ -99,7 +98,7 @@ export const DualBrandLogo: React.FC<DualBrandLogoProps> = ({
 
       <div className="flex flex-wrap items-center gap-4 bg-slate-800/80 p-3 rounded-2xl border border-slate-700">
         <div className="bg-white p-2 rounded-xl flex items-center">
-          <LactoLogo className="h-8 w-auto" showSubtitle={false} />
+          <DynamicBrandLogo type="lacto" className="h-8 w-auto" showSubtitle={false} />
         </div>
         <div className="text-left">
           <div className="text-xs font-bold text-white tracking-wide">Lacto Enterprise</div>
