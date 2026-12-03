@@ -18,7 +18,7 @@ import { calculateSplitBillingProgress, compareFinalInvoiceToPi } from '../src/u
 import { hasDuplicateInquiryRecord } from '../src/utils/inquiryDuplicateUtils';
 import { deleteFromR2ByKey, isR2Url } from './r2Storage';
 import { resolveHostingerPersistentUploadsDir } from './uploadStorageUtils';
-import { isOrderCancelled, parseFinishedStockChangeQuantity } from '../src/utils/universalOrderItemUtils';
+import { isOrderCancelled, isProductionLineManufacturedItem, parseFinishedStockChangeQuantity } from '../src/utils/universalOrderItemUtils';
 import { isProductionLineOrder, normalizeOrderStage } from '../src/utils/orderQueuePredicates';
 import { verifiedStockJvItems } from '../src/utils/stockJvUtils';
 import { summarizeMountingPcbAutomaticUsage, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../src/utils/mountingPcbUtils';
@@ -9220,10 +9220,19 @@ identifier, password } = req.body;
             targetItem.finishedStockChangeQty = 0;
             targetItem.issuedQuantity = 0;
           } else {
-            targetItem.requiresProduction = Boolean(split.requiresProduction);
-            targetItem.readyStockQty = targetItem.requiresProduction ? Math.max(0, Number(split.readyStockQty) || 0) : 0;
-            targetItem.toManufactureQty = targetItem.requiresProduction ? Math.max(0, Number(split.toManufactureQty) || 0) : 0;
-            targetItem.materialRequestQty = Math.max(0, Number(split.materialRequestQty) || 0);
+            // Classify from the saved order item on the server. Client-supplied
+            // flags cannot turn ready-made inventory into manufactured output.
+            targetItem.requiresProduction = isProductionLineManufacturedItem(targetItem);
+            const orderedItemQty = Math.max(0, Number(targetItem.quantity) || 0);
+            targetItem.readyStockQty = targetItem.requiresProduction
+              ? Math.min(orderedItemQty, Math.max(0, Number(split.readyStockQty) || 0))
+              : 0;
+            targetItem.toManufactureQty = targetItem.requiresProduction
+              ? Math.max(0, orderedItemQty - targetItem.readyStockQty)
+              : 0;
+            targetItem.materialRequestQty = targetItem.requiresProduction
+              ? targetItem.toManufactureQty
+              : orderedItemQty;
             targetItem.finishedStockChangeQty = 0;
           }
         }
