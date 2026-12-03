@@ -47,3 +47,54 @@ export function readOriginalMediaAsDataUrl(file: File): Promise<string> {
     reader.readAsDataURL(file);
   });
 }
+
+
+/**
+ * Reports whether a raster image contains transparent pixels without changing
+ * the original upload. null means this browser could not inspect the media.
+ */
+export async function hasTransparentPixels(file: Blob): Promise<boolean | null> {
+  if (!file.type.startsWith('image/') || typeof createImageBitmap !== 'function') return null;
+  let bitmap: ImageBitmap | undefined;
+  try {
+    bitmap = await createImageBitmap(file);
+    const canvas = document.createElement('canvas');
+    const sampleSize = 96;
+    canvas.width = sampleSize;
+    canvas.height = sampleSize;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) return null;
+    context.clearRect(0, 0, sampleSize, sampleSize);
+    context.drawImage(bitmap, 0, 0, sampleSize, sampleSize);
+    const pixels = context.getImageData(0, 0, sampleSize, sampleSize).data;
+    for (let index = 3; index < pixels.length; index += 4) {
+      if (pixels[index] < 250) return true;
+    }
+    return false;
+  } catch {
+    return null;
+  } finally {
+    bitmap?.close();
+  }
+}
+
+
+/**
+ * Reads back a saved image URL and checks its alpha channel. This verifies the
+ * served upload rather than only the selected local file.
+ */
+export async function hasTransparentPixelsAtUrl(url: string): Promise<boolean | null> {
+  try {
+    const response = await fetch(url, { cache: 'no-store' });
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    if (blob.type.startsWith('image/')) return hasTransparentPixels(blob);
+
+    const extension = url.split(/[?#]/, 1)[0].split('.').pop()?.toLowerCase() || '';
+    const mimeType = MIME_BY_EXTENSION[extension];
+    if (!mimeType?.startsWith('image/')) return null;
+    return hasTransparentPixels(new File([blob], 'stored-image.' + extension, { type: mimeType }));
+  } catch {
+    return null;
+  }
+}
