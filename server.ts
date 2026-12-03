@@ -265,7 +265,8 @@ app.use((req: Request, res: Response, next: NextFunction) => {
       next();
     } catch (error: any) {
       console.error('[Order Mutation Lock] Could not acquire the MariaDB write lock:', error?.message || error);
-      releaseCurrent();
+      if (releaseDatabaseLock) release();
+      else releaseCurrent();
       if (!res.headersSent) {
         res.status(503).json({
           success: false,
