@@ -1,3 +1,5 @@
+import { getLatestOrderVersion, rememberOrderVersion } from './orderVersionSync';
+
 type StoredOrderWriteAttempt = { fingerprint: string; key: string };
 
 const memoryAttempts = new Map<string, StoredOrderWriteAttempt>();
@@ -68,7 +70,17 @@ export async function fetchOrderWrite(input: RequestInfo | URL, init: RequestIni
   const canRefreshVersion = Boolean(payload && typeof payload === 'object' && !Array.isArray(payload)
     && Number.isInteger(Number((payload as Record<string, unknown>).version))
     && Number((payload as Record<string, unknown>).version) > 0);
-  const scope = `order-write:${method}:${String(input)}`;
+  const inputText = String(input);
+  const orderIdMatch = inputText.match(/\/api\/(?:admin\/)?orders\/([^/?#]+)/);
+  const orderId = orderIdMatch ? decodeURIComponent(orderIdMatch[1]) : '';
+  const bodyRecord = canRefreshVersion ? payload as Record<string, unknown> : null;
+  if (bodyRecord && orderId) {
+    const latestVersion = getLatestOrderVersion(orderId);
+    if (latestVersion && latestVersion > Number(bodyRecord.version)) {
+      payload = { ...bodyRecord, version: latestVersion };
+    }
+  }
+  const scope = `order-write:${method}:${inputText}`;
   const maxConflictRetries = canRefreshVersion ? 3 : 0;
 
   for (let retry = 0; ; retry += 1) {
@@ -78,10 +90,19 @@ export async function fetchOrderWrite(input: RequestInfo | URL, init: RequestIni
     const response = await fetch(input, { ...init, body: typeof originalBody === 'string' && payload !== originalBody ? JSON.stringify(payload) : originalBody, headers });
     attempt.settle(response.status);
 
+    const result = await response.clone().json().catch(() => ({}));
+    const resultOrder = result?.order || (result?.id && result?.version ? result : null);
+    if (response.ok && resultOrder) rememberOrderVersion(resultOrder);
+
     if (response.status !== 409 || retry >= maxConflictRetries) return response;
-    const conflict = await response.clone().json().catch(() => ({}));
-    if (conflict?.code !== 'ORDER_VERSION_CONFLICT' || !conflict?.order) return response;
-    const currentVersion = Number(conflict.currentVersion ?? conflict.order.version);
+    if (result?.code !== 'ORDER_VERSION_CONFLICT' || !result?.order) return response;
+    rememberOrderVersion(result.order);
+    const observedVersion = getLatestOrderVersion(orderId, result.order.id, result.order.masterOrderId);
+    const currentVersion = Math.max(
+      Number(result.currentVersion) || 0,
+      Number(result.order.version) || 0,
+      observedVersion || 0
+    );
     const submittedVersion = Number((payload as Record<string, unknown>).version);
     if (!Number.isInteger(currentVersion) || currentVersion < 1 || currentVersion === submittedVersion) return response;
 
