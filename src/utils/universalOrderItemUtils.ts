@@ -199,20 +199,31 @@ export function parseFinishedStockChangeQuantity(description: unknown, maxReadyQ
   const totalMatch = text.match(/\btotal\b[^.\n]{0,40}?(\d+)\s*(?:pcs?|pieces?|units?)?\b/i);
   const explicitPieceCounts = Array.from(
     text.matchAll(/\b(\d+)\s*(?:(?:ready|finished|affected|changed|requiring)\s+){0,2}(?:pcs?|pieces?|units?)\b/gi),
-    match => Number(match[1])
-  ).filter(value => Number.isSafeInteger(value));
-  let affected: number | null = totalMatch ? Number(totalMatch[1]) : null;
+    match => ({ value: Number(match[1]), index: match.index ?? 0 })
+  ).filter(entry => Number.isSafeInteger(entry.value));
+  const actions = Array.from(text.matchAll(/\b(?:change(?:d)?|convert(?:ed)?|replace(?:d)?|rework(?:ed)?|modify(?:ed)?)\b/gi), match => match.index ?? 0);
+  const actionCounts = new Map<number, number>();
+  for (const actionIndex of actions) {
+    const nearest = explicitPieceCounts
+      .map(entry => ({ ...entry, distance: Math.abs(entry.index - actionIndex) }))
+      .filter(entry => entry.distance <= 64)
+      .sort((left, right) => left.distance - right.distance)[0];
+    if (nearest) actionCounts.set(nearest.index, nearest.value);
+  }
 
-  if (affected === null) {
-    // Prefer explicit piece/unit counts: item specifications often contain other
-    // numbers (wattage, color temperature, model IDs) near the word "change".
-    if (explicitPieceCounts.length === 1) {
-      affected = explicitPieceCounts[0];
-    } else if (explicitPieceCounts.length > 1) {
-      return null;
-    } else if (quantities.length === 1) {
-      affected = quantities[0].value;
-    }
+  let affected: number | null = null;
+  if (actionCounts.size === 1) {
+    affected = Array.from(actionCounts.values())[0];
+  } else if (actionCounts.size > 1) {
+    return null;
+  } else if (totalMatch) {
+    affected = Number(totalMatch[1]);
+  } else if (explicitPieceCounts.length === 1) {
+    affected = explicitPieceCounts[0].value;
+  } else if (explicitPieceCounts.length > 1) {
+    return null;
+  } else if (quantities.length === 1) {
+    affected = quantities[0].value;
   }
 
   if (affected === null || !Number.isSafeInteger(affected) || affected <= 0 || affected > maxReadyQty) return null;
