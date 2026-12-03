@@ -3150,7 +3150,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                                 title: `Approved Inquiry Estimate PI - Order #${ordAny.orderNumber || ordAny.id}`,
                                 subtitle: ordAny.inquiryPiFileName || 'Enquiry_Estimate_PI',
                                 customerName: ordAny.customerShopName || ordAny.customerName,
-                                shareMessage: formatPiSplitShareMessage(getApprovedPiPaymentBreakdown(ordAny)),
+                                shareMessage: formatPiSplitShareMessage(ordAny.inquiryPiPaymentBreakdown),
                                 documentType: 'PI'
                               })}
                               className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-[11px] flex items-center gap-1 shrink-0 shadow-2xs transition-colors cursor-pointer"
