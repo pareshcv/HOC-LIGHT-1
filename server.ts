@@ -205,6 +205,47 @@ function classifyRevisionDomains(req: Request): string[] {
   if (/\/(settings?|users?|members|customers?)(\/|$|-)/.test(path)) return ['settings'];
   return ['global'];
 }
+
+// Order and operations routes mutate the shared in-memory database before their
+// asynchronous MySQL write is confirmed. Serialize those writes for the lifetime
+// of the HTTP request so a concurrent request cannot be mistaken for part of
+// another request's rollback-snapshot diff.
+let orderMutationRequestTail: Promise<void> = Promise.resolve();
+app.use((req: Request, res: Response, next: NextFunction) => {
+  const method = String(req.method || '').toUpperCase();
+  const isWriteRequest = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
+  const isOrderMutation = String(req.path || '').startsWith('/api/') &&
+    isWriteRequest &&
+    classifyRevisionDomains(req).includes('orders');
+  if (!isOrderMutation) return next();
+
+  const previousRequest = orderMutationRequestTail;
+  let releaseCurrent!: () => void;
+  orderMutationRequestTail = new Promise<void>(resolve => { releaseCurrent = resolve; });
+
+  void previousRequest.then(() => {
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      res.off('finish', release);
+      res.off('close', release);
+      releaseCurrent();
+    };
+    res.once('finish', release);
+    res.once('close', release);
+    try {
+      next();
+    } catch (error) {
+      release();
+      next(error);
+    }
+  }).catch(error => {
+    releaseCurrent();
+    next(error);
+  });
+});
+
 const persistenceRequestContext = new AsyncLocalStorage<PersistenceRequestContext>();
 const databaseRevisionSubscribers = new Map<Response, { tokenHash: string; identities: string[] }>();
 
