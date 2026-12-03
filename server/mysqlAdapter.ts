@@ -439,6 +439,44 @@ export async function allocateEnterpriseOrderSequence(minimumSequence = 0): Prom
   }
 }
 
+/**
+ * Serializes all order-affecting API writes across Hostinger Node processes.
+ * The dedicated pooled connection keeps the MariaDB advisory lock held until the
+ * request confirms its SQL persistence and releases it from the response hook.
+ */
+export async function acquireOrderWorkflowWriteLock(
+  timeoutSeconds = 45
+): Promise<(() => Promise<void>) | null> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool) return null;
+  const connection = await currentPool.getConnection();
+  const lockName = 'hoc_order_workflow_write_v1';
+  try {
+    const [rows]: any = await connection.execute(
+      'SELECT GET_LOCK(?, ?) AS acquired',
+      [lockName, Math.max(1, Math.min(60, Math.floor(timeoutSeconds)))]
+    );
+    if (Number(rows?.[0]?.acquired) !== 1) {
+      connection.release();
+      return null;
+    }
+
+    let released = false;
+    return async () => {
+      if (released) return;
+      released = true;
+      try {
+        await connection.execute('SELECT RELEASE_LOCK(?)', [lockName]);
+      } finally {
+        connection.release();
+      }
+    };
+  } catch (error) {
+    connection.release();
+    throw error;
+  }
+}
+
 export function initMySQLPool(force = false): Promise<mysql.Pool | null> {
   if (pool) {
     if ((pool as any)._closed) pool = null;
