@@ -3,7 +3,7 @@ import { useCatalogue } from '../../context/CatalogueContext';
 import { DynamicBrandLogo } from '../../components/logos/DynamicBrandLogo';
 import { SectionCustomizationManager } from '../../components/admin/SectionCustomizationManager';
 import { safeSettingsValue } from '../../utils/safeSettingsValue';
-import { readOriginalMediaAsDataUrl } from '../../utils/originalMedia';
+import { hasTransparentPixels, readOriginalMediaAsDataUrl } from '../../utils/originalMedia';
 import { ThemeController } from './ThemeController';
 import { StartupPreviewSettingsPanel } from '../../components/StartupExperience';
 import { 
@@ -483,7 +483,9 @@ export const AdminSettingsPage: React.FC = () => {
     }
 
     try {
-      setToast('Uploading original logo…');
+      setToast('Checking original logo…');
+      const transparency = await hasTransparentPixels(file);
+      setToast('Uploading original logo without conversion…');
       const fileData = await readOriginalMediaAsDataUrl(file);
       const response = await fetch('/api/upload', {
         method: 'POST',
@@ -495,7 +497,9 @@ export const AdminSettingsPage: React.FC = () => {
         throw new Error(result.message || result.error || 'Persistent logo storage is unavailable.');
       }
       setter(result.url);
-      triggerToast('Logo uploaded to persistent storage. Click Save All Settings to apply it across the site.');
+      triggerToast(transparency === false
+        ? 'Logo uploaded unchanged. The selected file has an opaque background; upload a transparent PNG, WebP, or SVG to keep the background clear.'
+        : 'Logo uploaded unchanged. Click Save All Settings to apply it across the site.');
     } catch (err: any) {
       setToast('');
       alert(`Logo upload failed: ${err?.message || 'Please try again.'}`);
@@ -965,7 +969,7 @@ export const AdminSettingsPage: React.FC = () => {
               </div>
 
               {/* Preview Box */}
-              <div className="h-20 bg-white rounded-xl border border-slate-200 flex items-center justify-center p-3 overflow-hidden shadow-2xs">
+              <div className="hoc-media-transparency-preview h-20 rounded-xl border border-slate-200 flex items-center justify-center p-3 overflow-hidden shadow-2xs">
                 {hocLogoUrl ? (
                   <img
                     src={hocLogoUrl}
@@ -1037,7 +1041,7 @@ export const AdminSettingsPage: React.FC = () => {
               </div>
 
               {/* Preview Box */}
-              <div className="h-20 bg-white rounded-xl border border-slate-200 flex items-center justify-center p-3 overflow-hidden shadow-2xs">
+              <div className="hoc-media-transparency-preview h-20 rounded-xl border border-slate-200 flex items-center justify-center p-3 overflow-hidden shadow-2xs">
                 {lactoLogoUrl ? (
                   <img
                     src={lactoLogoUrl}
