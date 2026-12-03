@@ -121,6 +121,17 @@ export function pushAppNavigationSnapshot(extra: Record<string, unknown>): numbe
   return depth;
 }
 
+export function replaceAppNavigationRoute(view: string, url: string): number {
+  if (!isBrowser()) return 0;
+  const current = window.history.state;
+  const depth = getAppNavigationDepth(current);
+  const next = createAppNavigationState(current, view, depth);
+  delete next.hocOrderId;
+  window.history.replaceState(next, '', url);
+  notifyNavigationChange();
+  return depth;
+}
+
 export function canGoBackInApp(): boolean {
   return canGoBackFromAppState(isBrowser() ? window.history.state : undefined);
 }
