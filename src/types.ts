@@ -1081,8 +1081,11 @@ export interface OrderAuditTrailItem {
 export interface FinishedStockChangeRequest {
   status: 'PENDING' | 'POSTED' | 'CANCELLED';
   readyStockQty: number;
+  /** Total pieces that actually require a finish/specification change. */
+  changeQuantity?: number;
   notes: string;
-  items?: { id?: string; modelNumber: string; productName: string; variant?: string; quantity: number }[];
+  /** quantity is the ready stock per item; changeQuantity is the affected subset. */
+  items?: { id?: string; modelNumber: string; productName: string; variant?: string; quantity: number; changeQuantity?: number }[];
   requestedAt: string;
   requestedBy: string;
   jvNumber?: string;
@@ -1181,6 +1184,7 @@ export interface StockGeneralItem {
   productionRequisitionNoteBy?: string;
   updatedAt: string;
   quantity?: number;
+  readyStockQty?: number;
   status?: string;
   date?: string;
   createdAt?: string;
