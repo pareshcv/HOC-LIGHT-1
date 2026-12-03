@@ -1,7 +1,8 @@
-import { readOriginalMediaAsDataUrl } from '../utils/originalMedia';
+import { hasTransparentPixels, readOriginalMediaAsDataUrl } from '../utils/originalMedia';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Lightbulb, Plus, Save, Trash2, Upload } from 'lucide-react';
+import { Lightbulb, Plus, Save, SkipForward, Trash2, Upload } from 'lucide-react';
 import { useCatalogue } from '../context/CatalogueContext';
+import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { DynamicBrandLogo } from './logos/DynamicBrandLogo';
 import type { Product, StartupPreviewConfig, StartupPreviewScene } from '../types';
 import './StartupExperience.css';
@@ -209,6 +210,9 @@ interface StartupPreviewCanvasProps {
   compact?: boolean;
   networkNotice?: boolean;
   previewVisible?: boolean;
+  canSkip?: boolean;
+  showSkip?: boolean;
+  onSkip?: () => void;
   onPreviewReady?: () => void;
 }
 
@@ -219,6 +223,9 @@ const StartupPreviewCanvas: React.FC<StartupPreviewCanvasProps> = ({
   compact = false,
   networkNotice = false,
   previewVisible = true,
+  canSkip = false,
+  showSkip = false,
+  onSkip,
   onPreviewReady
 }) => {
   const [mediaFailed, setMediaFailed] = useState(false);
@@ -312,12 +319,20 @@ const StartupPreviewCanvas: React.FC<StartupPreviewCanvasProps> = ({
           <span>{navigator.onLine ? 'Please check your network connection. The website is still loading.' : 'Waiting for the website connection to return.'}</span>
         </div>
       )}
+      {canSkip && showSkip && (
+        <button type="button" className="hoc-startup-skip" onClick={onSkip} aria-label="Skip startup preview">
+          <SkipForward aria-hidden="true" />
+          <span>Skip intro</span>
+        </button>
+      )}
     </div>
   );
 };
 
 export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { settings, products, startupDataReady } = useCatalogue();
+  const { settings, products, startupDataReady, isAdminAuthenticated } = useCatalogue();
+  const { isRepAuthenticated, isMemberAuthenticated } = useCustomerAuth();
+  const canSkipIntro = isAdminAuthenticated || isRepAuthenticated || isMemberAuthenticated;
   const startedAtRef = useRef(typeof window !== 'undefined' && Number.isFinite(window.__HOC_STARTUP_STARTED_AT__)
     ? Number(window.__HOC_STARTUP_STARTED_AT__)
     : Date.now());
@@ -328,6 +343,7 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
   const [previewDisplayMinimumElapsed, setPreviewDisplayMinimumElapsed] = useState(false);
   const [networkNotice, setNetworkNotice] = useState(false);
   const [activeScene, setActiveScene] = useState(0);
+  const [introSkipped, setIntroSkipped] = useState(false);
 
   const config = settings.startupPreview;
   const scenes = useMemo(() => resolveScenes(config, products), [config, products]);
@@ -408,7 +424,7 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
   const minimumPreviewElapsed = isRefreshLoad ? pageReady : minimumElapsed && previewDisplayMinimumElapsed;
   const visible = previewReady && !(pageReady && minimumPreviewElapsed);
   const shouldRenderPreview = !pageReady || !minimumPreviewElapsed || !previewReady;
-  if (!shouldRenderPreview) return <>{children}</>;
+  if (introSkipped || !shouldRenderPreview) return <>{children}</>;
 
   return (
     <>
@@ -419,6 +435,9 @@ export const StartupExperience: React.FC<{ children: React.ReactNode }> = ({ chi
         brandName={settings.hocBrandName}
         networkNotice={networkNotice}
         previewVisible={visible}
+        canSkip={canSkipIntro}
+        showSkip={pageReady}
+        onSkip={() => setIntroSkipped(true)}
         onPreviewReady={() => setPreviewReady(true)}
       />
     </>
@@ -521,6 +540,7 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
     setMessage('');
     try {
       setMessage('Uploading original media...');
+      const transparency = await hasTransparentPixels(file);
       const dataUrl = await readOriginalMediaAsDataUrl(file);
       const response = await fetch('/api/upload', {
         method: 'POST',
@@ -532,7 +552,9 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
         throw new Error(result.message || result.error || 'Persistent image storage is unavailable.');
       }
       updateScene(sceneId, { imageUrl: result.url });
-      setMessage('Image uploaded. Save the startup preview to publish it.');
+      setMessage(transparency === false
+        ? 'Image uploaded unchanged. This file has an opaque background; choose a transparent PNG or WebP if you want the background to show through. Save the startup preview to publish it.'
+        : 'Image uploaded unchanged. Save the startup preview to publish it.');
     } catch (error: any) {
       setMessage(error?.message || 'Image upload failed.');
     } finally {
@@ -671,7 +693,7 @@ export const StartupPreviewSettingsPanel: React.FC = () => {
               </div>
 
               <div data-startup-scene-upload className="flex items-center gap-3 rounded-xl p-2 sm:flex-col">
-                <div className="grid h-20 w-24 shrink-0 place-items-center overflow-hidden rounded-xl border bg-white/20" data-startup-scene-image>
+                <div className="hoc-media-transparency-preview grid h-20 w-24 shrink-0 place-items-center overflow-hidden rounded-xl border" data-startup-scene-image>
                   {imageUrl ? (isStartupVideo(imageUrl)
                     ? <video key={imageUrl} src={imageUrl} className="h-full w-full object-contain" autoPlay loop muted playsInline preload="metadata" aria-label={'Scene ' + String(index + 1) + ' video preview'} />
                     : <img key={imageUrl} src={imageUrl} alt="" className="h-full w-full object-contain" />)
