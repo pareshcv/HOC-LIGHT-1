@@ -1156,6 +1156,10 @@ export interface MaterialRequest {
   resolvedAt?: string;
   requesterId: string;
   requesterName: string;
+  storeKeeperId?: string;
+  storeKeeperName?: string;
+  originMemberId?: string;
+  originMemberName?: string;
   issuedBy?: string;
   issuedAt?: string;
   productionRequisitionNotes?: string;
