@@ -14,12 +14,12 @@ type SalesRepRow = {
   id: string; name: string; employeeId?: string; mobile?: string; email?: string; city?: string;
   status?: 'active' | 'inactive'; role: 'SALES_REPRESENTATIVE' | 'SALES_HEAD'; monthlyInquiryTarget?: number;
   monthlyOrderTarget?: number; monthlyAmountTarget?: number; totalCustomers: number;
-  totalInquiries: number; totalOrders: number; convertedInquiries: number; completedOrders: number;
+  totalInquiries: number; totalOrders: number; convertedInquiries: number; completedOrders: number; runningOrders: number;
   inquiryStages: Record<string, number>; photoUrl?: string; avatarUrl?: string; whatsappNumber?: string;
 };
 type TeamData = {
   summary: { salesRepresentatives: number; totalCustomers: number; totalInquiries: number; totalOrders: number; activeFollowUps: number };
-  salesReps: SalesRepRow[]; customers: any[]; inquiries: any[]; orders: any[]; ownSalesRepId?: string;
+  salesReps: SalesRepRow[]; customers?: any[]; inquiries?: any[]; orders?: any[]; ownSalesRepId?: string;
 };
 type TeamTab = 'team' | 'customers' | 'inquiries' | 'orders';
 type OrderScope = 'personal' | 'team';
@@ -31,9 +31,11 @@ const STAGE_LABELS: Record<string, string> = {
 
 /** Team-only view embedded inside the standard Sales Rep dashboard shell. */
 export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, slug?: string) => void }> = () => {
-  const [data, setData] = useDashboardSnapshotState<TeamData | null>('sales-head:team-dashboard', null);
+  const [data, setData] = useDashboardSnapshotState<TeamData | null>('sales-head:team-dashboard-summary-v2', null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [detailData, setDetailData] = useState<TeamData | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<TeamTab>('team');
   const [search, setSearch] = useState('');
   const [savingCustomerId, setSavingCustomerId] = useState('');
@@ -54,26 +56,37 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
   const [generatePiHere, setGeneratePiHere] = useState(false);
   const [piFlowTarget, setPiFlowTarget] = useState<GenerateHerePiTarget | null>(null);
 
-  const loadData = useCallback(async (isSilent = false) => {
-    if (!isSilent) setLoading(true);
+  const loadData = useCallback(async (isSilent = false, repId = '') => {
+    if (!isSilent && !repId) setLoading(true);
+    if (repId) setDetailLoading(true);
     setError('');
     try {
       const token = localStorage.getItem('hoc_member_token') || '';
-      const response = await fetch('/api/sales-head/dashboard', { headers: { Authorization: `Bearer ${token}` } });
+      const query = repId
+        ? `?view=details&repId=${encodeURIComponent(repId)}`
+        : '?view=summary';
+      const response = await fetch(`/api/sales-head/dashboard${query}`, { headers: { Authorization: `Bearer ${token}` } });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Unable to load team data.');
-      setData(result);
+      if (repId) setDetailData(result);
+      else setData(result);
     } catch (loadError: any) {
       setError(loadError?.message || 'Unable to load team data.');
     } finally {
-      if (!isSilent) setLoading(false);
+      if (repId) setDetailLoading(false);
+      else if (!isSilent) setLoading(false);
     }
-  }, []);
+  }, [setData]);
 
   useEffect(() => {
     void loadData();
     return onAppDataRefresh(() => { void loadData(true); });
   }, [loadData]);
+
+  useEffect(() => {
+    setDetailData(null);
+    if (selectedRep?.id) void loadData(true, selectedRep.id);
+  }, [loadData, selectedRep?.id]);
 
   const repNames = useMemo(() => new Map((data?.salesReps || []).map(rep => [rep.id, rep.name])), [data?.salesReps]);
   const filterRows = (rows: any[], keys: string[]) => rows.filter(row =>
@@ -106,8 +119,8 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
     if (isOrderCancelled(order)) return;
     setEditingOrder(order);
     setOrderEditError('');
-    const matchedCustomer = (data?.customers || []).find(customer => customer.id === order.customerId)
-      || (data?.customers || []).find(customer => String(customer.shopName || '').toLowerCase() === String(order.customerShopName || order.shopName || '').toLowerCase());
+    const matchedCustomer = (detailData?.customers || []).find(customer => customer.id === order.customerId)
+      || (detailData?.customers || []).find(customer => String(customer.shopName || '').toLowerCase() === String(order.customerShopName || order.shopName || '').toLowerCase());
     setEditCustomerId(matchedCustomer?.id || '__current__');
     const orderItems = JSON.parse(JSON.stringify(order.items || [])).map((item: any) => ({
       ...item,
@@ -179,8 +192,8 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
   };
 
   const summary = data?.summary;
-  const personalCustomerIds = new Set((data?.customers || []).filter(customer => customer.assignedSalesRepId === data?.ownSalesRepId).map(customer => customer.id));
-  const scopedOrders = (data?.orders || []).filter(order => {
+  const personalCustomerIds = new Set((detailData?.customers || []).filter(customer => customer.assignedSalesRepId === data?.ownSalesRepId).map(customer => customer.id));
+  const scopedOrders = (detailData?.orders || []).filter(order => {
     const isPersonal = order.salesRepId === data?.ownSalesRepId || order.assignedSalesRepId === data?.ownSalesRepId || personalCustomerIds.has(order.customerId);
     return orderScope === 'personal' ? isPersonal : !isPersonal;
   });
@@ -221,9 +234,8 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
           </thead>
           <tbody className="divide-y divide-slate-100">
             {filterRows(data.salesReps,['name','employeeId','mobile','city']).map(rep => {
-              const repOrders = (data.orders || []).filter(o => o.salesRepId === rep.id || (o as any).assignedSalesRepId === rep.id);
-              const runningCount = repOrders.filter(o => !isOrderCancelled(o) && o.orderStatus !== 'completed' && o.factoryStage !== 'completed').length;
-              const completedCount = repOrders.filter(o => !isOrderCancelled(o) && (o.orderStatus === 'completed' || o.factoryStage === 'completed')).length;
+              const runningCount = rep.runningOrders || 0;
+              const completedCount = rep.completedOrders || 0;
 
               const inquiryTgt = rep.monthlyInquiryTarget || 50;
               const inqPct = Math.min(100, Math.round(((rep.totalInquiries || 0) / inquiryTgt) * 100));
@@ -311,20 +323,20 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
           </tbody>
         </table>}
 
-        {activeTab === 'customers' && <table className={tableClass}><thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr>{['Customer / Shop','Contact','Location','Assigned Sales Representative','Status','Manage'].map(label => <th key={label} className={thClass}>{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{filterRows(data.customers,['fullName','shopName','mobile','city','assignedSalesRepName']).map(customer => <tr key={customer.id} className="hover:bg-slate-50/80"><td className={tdClass}><div className="flex items-center gap-3"><UserAvatar src={customer.photoUrl || customer.shopLogoUrl || customer.avatarUrl} name={customer.shopName || customer.fullName} size="md" status={customer.status} className="shrink-0" /><div><div className="font-bold">{customer.shopName || 'Unnamed Shop'}</div><div className="text-slate-500">{customer.fullName || '—'} · {customer.id}</div></div></div></td><td className={tdClass}>{customer.mobile || '—'}<div className="text-slate-500">{customer.email || ''}</div></td><td className={tdClass}>{[customer.city,customer.area].filter(Boolean).join(', ') || '—'}</td><td className={tdClass}><span className="rounded bg-slate-100 px-2 py-1 font-semibold">{customer.assignedSalesRepName || repNames.get(customer.assignedSalesRepId) || 'Unassigned'}</span></td><td className={tdClass}><span className={`record-status-badge ${customer.status === 'inactive' ? 'record-status-inactive' : 'record-status-active'}`}>{customer.status || 'active'}</span></td><td className={tdClass}><button type="button" onClick={() => { setReassignCustomer(customer); setTargetRepId(customer.assignedSalesRepId || data.salesReps[0]?.id || ''); }} className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 font-bold text-amber-800 hover:bg-amber-100"><UserCheck className="h-3.5 w-3.5" />Reassign</button></td></tr>)}</tbody></table>}
+        {activeTab === 'customers' && <table className={tableClass}><thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr>{['Customer / Shop','Contact','Location','Assigned Sales Representative','Status','Manage'].map(label => <th key={label} className={thClass}>{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{filterRows(detailData?.customers || [],['fullName','shopName','mobile','city','assignedSalesRepName']).map(customer => <tr key={customer.id} className="hover:bg-slate-50/80"><td className={tdClass}><div className="flex items-center gap-3"><UserAvatar src={customer.photoUrl || customer.shopLogoUrl || customer.avatarUrl} name={customer.shopName || customer.fullName} size="md" status={customer.status} className="shrink-0" /><div><div className="font-bold">{customer.shopName || 'Unnamed Shop'}</div><div className="text-slate-500">{customer.fullName || '—'} · {customer.id}</div></div></div></td><td className={tdClass}>{customer.mobile || '—'}<div className="text-slate-500">{customer.email || ''}</div></td><td className={tdClass}>{[customer.city,customer.area].filter(Boolean).join(', ') || '—'}</td><td className={tdClass}><span className="rounded bg-slate-100 px-2 py-1 font-semibold">{customer.assignedSalesRepName || repNames.get(customer.assignedSalesRepId) || 'Unassigned'}</span></td><td className={tdClass}><span className={`record-status-badge ${customer.status === 'inactive' ? 'record-status-inactive' : 'record-status-active'}`}>{customer.status || 'active'}</span></td><td className={tdClass}><button type="button" onClick={() => { setReassignCustomer(customer); setTargetRepId(customer.assignedSalesRepId || data.salesReps[0]?.id || ''); }} className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 font-bold text-amber-800 hover:bg-amber-100"><UserCheck className="h-3.5 w-3.5" />Reassign</button></td></tr>)}</tbody></table>}
 
-        {activeTab === 'inquiries' && <table className={tableClass}><thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr>{['Inquiry','Customer / Shop','Item','Stage','Assigned Rep','Updated'].map(label => <th key={label} className={thClass}>{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{filterRows(data.inquiries,['id','customerShopName','shopName','customerName','name','productName','modelNumber','status','salesRepName','createdByName']).map(item => <tr key={item.id}><td className={`${tdClass} font-mono font-bold whitespace-nowrap`}>#{formatShortInquiryId(item)}</td><td className={tdClass}>{item.customerShopName || item.shopName || item.customerName || item.name || '—'}<div className="text-slate-500">{item.customerName && item.customerName.toLowerCase() !== (item.customerShopName || item.shopName || '').toLowerCase() ? `${item.customerName} · ` : ''}{item.createdByName ? `Creator: ${item.createdByName} · ` : ''}{item.customerMobile || item.phone || ''}</div></td><td className={tdClass}>{item.productName || item.modelNumber || item.productModel || '—'}</td><td className={tdClass}><span className="rounded-full bg-blue-50 px-2 py-1 font-bold text-blue-700">{STAGE_LABELS[item.status] || item.status || 'New'}</span></td><td className={tdClass}>{item.salesRepName || repNames.get(item.salesRepId) || '—'}</td><td className={tdClass}>{item.date || item.updatedAt || item.createdAt || '—'}</td></tr>)}</tbody></table>}
+        {activeTab === 'inquiries' && <table className={tableClass}><thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr>{['Inquiry','Customer / Shop','Item','Stage','Assigned Rep','Updated'].map(label => <th key={label} className={thClass}>{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{filterRows(detailData?.inquiries || [],['id','customerShopName','shopName','customerName','name','productName','modelNumber','status','salesRepName','createdByName']).map(item => <tr key={item.id}><td className={`${tdClass} font-mono font-bold whitespace-nowrap`}>#{formatShortInquiryId(item)}</td><td className={tdClass}>{item.customerShopName || item.shopName || item.customerName || item.name || '—'}<div className="text-slate-500">{item.customerName && item.customerName.toLowerCase() !== (item.customerShopName || item.shopName || '').toLowerCase() ? `${item.customerName} · ` : ''}{item.createdByName ? `Creator: ${item.createdByName} · ` : ''}{item.customerMobile || item.phone || ''}</div></td><td className={tdClass}>{item.productName || item.modelNumber || item.productModel || '—'}</td><td className={tdClass}><span className="rounded-full bg-blue-50 px-2 py-1 font-bold text-blue-700">{STAGE_LABELS[item.status] || item.status || 'New'}</span></td><td className={tdClass}>{item.salesRepName || repNames.get(item.salesRepId) || '—'}</td><td className={tdClass}>{item.date || item.updatedAt || item.createdAt || '—'}</td></tr>)}</tbody></table>}
 
         {activeTab === 'orders' && <div className="min-w-[850px] p-4"><div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Sales Head order scope">{([{id:'personal',label:'Personal Orders'},{id:'team',label:'Team Orders'}] as const).map(scope => <button key={scope.id} type="button" role="tab" aria-selected={orderScope === scope.id} data-theme-stage-tab="true" onClick={() => setOrderScope(scope.id)} className="rounded-lg border px-4 py-2 text-xs font-bold cursor-pointer">{scope.label}</button>)}<span className="ml-auto self-center text-xs font-semibold text-slate-500">{scopedOrders.length} orders</span></div><table className={tableClass}><thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr>{['Order','Customer','Items','Status','Assigned Rep','Date','Action'].map(label => <th key={label} className={thClass}>{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{filterRows(scopedOrders,['id','shopName','customerName','orderStatus','salesRepName']).map(order => <tr key={order.id} className={isOrderCancelled(order) ? 'cancelled-order-row' : ''}><td className={`${tdClass} font-bold`}><span className={isOrderCancelled(order) ? 'cancelled-order-id' : ''}>{order.masterOrderId || order.id}</span></td><td className={tdClass}>{order.customerShopName || order.shopName || order.customerName || '—'}<div className="text-slate-500">{order.customerMobile || ''}</div></td><td className={tdClass}>{order.items?.length || order.productName || order.modelNumber || '—'}</td><td className={tdClass}>{isOrderCancelled(order) ? <span className="cancelled-status-badge">CANCELLED</span> : order.orderStatus || order.status || order.factoryStage || '—'}</td><td className={tdClass}>{order.salesRepName || repNames.get(order.salesRepId) || '—'}</td><td className={tdClass}>{order.date || order.createdAt || '—'}</td><td className={tdClass}><button type="button" onClick={() => startOrderEdit(order)} disabled={isOrderCancelled(order) || ['packing','packed','parcel_packed','dispatch','completed'].includes(order.factoryStage || '') || ['dispatched','completed'].includes(order.orderStatus || '')} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1.5 font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"><Pencil className="h-3.5 w-3.5" />{isOrderCancelled(order) ? 'Cancelled' : 'Edit'}</button></td></tr>)}{scopedOrders.length === 0 && <tr><td colSpan={7} className="p-8 text-center text-sm text-slate-500">No {orderScope} orders found.</td></tr>}</tbody></table></div>}
       </div>}
     </section>
     {selectedRep && data && (() => {
-      const repCustomers = data.customers.filter(customer => customer.assignedSalesRepId === selectedRep.id);
+      const repCustomers = (detailData?.customers || []).filter(customer => customer.assignedSalesRepId === selectedRep.id);
       const customerIds = new Set(repCustomers.map(customer => customer.id));
-      const repInquiries = data.inquiries.filter(item => item.salesRepId === selectedRep.id || customerIds.has(item.customerId));
+      const repInquiries = (detailData?.inquiries || []).filter(item => item.salesRepId === selectedRep.id || customerIds.has(item.customerId));
       const stageCounts = Object.entries(repInquiries.reduce((counts: Record<string, number>, item: any) => { const stage = String(item.status || 'pending'); counts[stage] = (counts[stage] || 0) + 1; return counts; }, {})) as [string, number][];
       const stageInquiries = repInquiries.filter(item => selectedRepStage === 'all' || (item.status || 'pending') === selectedRepStage);
-      const repOrders = (data.orders || []).filter(o => o.salesRepId === selectedRep.id || (o as any).assignedSalesRepId === selectedRep.id || customerIds.has(o.customerId));
+      const repOrders = (detailData?.orders || []).filter(o => o.salesRepId === selectedRep.id || (o as any).assignedSalesRepId === selectedRep.id || customerIds.has(o.customerId));
       const repRunningOrders = repOrders.filter(o => !isOrderCancelled(o) && o.orderStatus !== 'completed' && o.factoryStage !== 'completed');
       const repCompletedOrders = repOrders.filter(o => !isOrderCancelled(o) && (o.orderStatus === 'completed' || o.factoryStage === 'completed'));
 
@@ -659,7 +671,7 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
               <label className="text-xs font-bold text-amber-950 block">Select Customer for Order #{editingOrder.masterOrderId || editingOrder.id}</label>
               <select value={editCustomerId} onChange={event => setEditCustomerId(event.target.value)} className="w-full min-h-11 px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-bold text-slate-900">
                 <option value="__current__">{editingOrder.customerShopName || editingOrder.shopName || editingOrder.customerName || 'Keep current customer'}</option>
-                {(data?.customers || []).filter(customer => customer.status !== 'inactive' || customer.id === editingOrder.customerId).map(customer => (
+                {(detailData?.customers || []).filter(customer => customer.status !== 'inactive' || customer.id === editingOrder.customerId).map(customer => (
                   <option key={customer.id} value={customer.id}>{customer.shopName || customer.fullName || 'Customer'} · {customer.city || 'City not set'} · {customer.mobile || 'No mobile'}</option>
                 ))}
               </select>
