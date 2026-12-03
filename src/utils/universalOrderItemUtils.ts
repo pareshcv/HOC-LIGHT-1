@@ -155,6 +155,77 @@ export function getSupplyTypeBadgeKey(type?: unknown): string {
 }
 
 /**
+ * Production Line assembles every Finish supply item and only Driver items whose
+ * specification explicitly says Finish. Other supply types are issued as ready-made
+ * material and must not be counted as manufacturing output.
+ */
+export function isProductionLineManufacturedItem(item: any): boolean {
+  const supplyType = [
+    item?.supplyType,
+    item?.supply_type,
+    item?.supplyPrefix,
+    item?.itemType,
+    item?.orderType
+  ].map(value => tryNormalizeSupplyType(value, false)).find(Boolean) || null;
+
+  if (supplyType === 'Finish') return true;
+  if (supplyType !== 'Driver') return false;
+
+  const specification = [
+    item?.modelNumber,
+    item?.productName,
+    item?.name,
+    item?.variant,
+    item?.orderLine,
+    item?.description
+  ].filter(Boolean).join(' ');
+  return /\\bfinish(?:ed)?\\b/i.test(specification);
+}
+
+/**
+ * Extracts the affected-piece count from a free-form finished-stock change note.
+ * A count must be unambiguous and within the available ready quantity.
+ */
+export function parseFinishedStockChangeQuantity(description: unknown, maxReadyQty: number): number | null {
+  const text = String(description || '').normalize('NFKC').replace(/,/g, '');
+  if (!text.trim()) return null;
+
+  const quantities = Array.from(text.matchAll(/\\d+/g), match => ({
+    value: Number(match[0]),
+    index: match.index ?? 0
+  })).filter(entry => Number.isSafeInteger(entry.value));
+
+  if (quantities.length === 0) return null;
+  const totalMatch = text.match(/\\btotal\\b[^.\\n]{0,40}?(\\d+)\\s*(?:pcs?|pieces?|units?)?\\b/i);
+  let affected: number | null = totalMatch ? Number(totalMatch[1]) : null;
+
+  if (affected === null) {
+    const actions = Array.from(text.matchAll(/\\b(?:change(?:d)?|convert(?:ed)?|replace(?:d)?|rework(?:ed)?|modify(?:ed)?)\\b/gi), match => ({
+      index: match.index ?? 0,
+      end: (match.index ?? 0) + match[0].length
+    }));
+    const related = new Set<number>();
+    for (const action of actions) {
+      const nearby = quantities
+        .filter(quantity => Math.min(Math.abs(quantity.index - action.index), Math.abs(quantity.index - action.end)) <= 48)
+        .sort((left, right) =>
+          Math.min(Math.abs(left.index - action.index), Math.abs(left.index - action.end)) -
+          Math.min(Math.abs(right.index - action.index), Math.abs(right.index - action.end))
+        )[0];
+      if (nearby) related.add(nearby.index);
+    }
+    if (related.size > 0) {
+      affected = quantities.filter(quantity => related.has(quantity.index)).reduce((sum, quantity) => sum + quantity.value, 0);
+    } else if (quantities.length === 1) {
+      affected = quantities[0].value;
+    }
+  }
+
+  if (affected === null || !Number.isSafeInteger(affected) || affected <= 0 || affected > maxReadyQty) return null;
+  return affected;
+}
+
+/**
  * Removes an explicit leading supply-type prefix (e.g. "Finish · ", "Chip & PCB · ",
  * "Strip · ", or duplicated "Strip STRIP ...") while keeping real item names like
  * "STRIP ECO 12V..." or "SMPS 12V 3 amp 36W" intact.
