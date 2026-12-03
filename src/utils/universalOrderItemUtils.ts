@@ -197,25 +197,19 @@ export function parseFinishedStockChangeQuantity(description: unknown, maxReadyQ
 
   if (quantities.length === 0) return null;
   const totalMatch = text.match(/\btotal\b[^.\n]{0,40}?(\d+)\s*(?:pcs?|pieces?|units?)?\b/i);
+  const explicitPieceCounts = Array.from(
+    text.matchAll(/\b(\d+)\s*(?:pcs?|pieces?|units?)\b/gi),
+    match => Number(match[1])
+  ).filter(value => Number.isSafeInteger(value));
   let affected: number | null = totalMatch ? Number(totalMatch[1]) : null;
 
   if (affected === null) {
-    const actions = Array.from(text.matchAll(/\b(?:change(?:d)?|convert(?:ed)?|replace(?:d)?|rework(?:ed)?|modify(?:ed)?)\b/gi), match => ({
-      index: match.index ?? 0,
-      end: (match.index ?? 0) + match[0].length
-    }));
-    const related = new Set<number>();
-    for (const action of actions) {
-      const nearby = quantities
-        .filter(quantity => Math.min(Math.abs(quantity.index - action.index), Math.abs(quantity.index - action.end)) <= 48)
-        .sort((left, right) =>
-          Math.min(Math.abs(left.index - action.index), Math.abs(left.index - action.end)) -
-          Math.min(Math.abs(right.index - action.index), Math.abs(right.index - action.end))
-        )[0];
-      if (nearby) related.add(nearby.index);
-    }
-    if (related.size > 0) {
-      affected = quantities.filter(quantity => related.has(quantity.index)).reduce((sum, quantity) => sum + quantity.value, 0);
+    // Prefer explicit piece/unit counts: item specifications often contain other
+    // numbers (wattage, color temperature, model IDs) near the word "change".
+    if (explicitPieceCounts.length === 1) {
+      affected = explicitPieceCounts[0];
+    } else if (explicitPieceCounts.length > 1) {
+      return null;
     } else if (quantities.length === 1) {
       affected = quantities[0].value;
     }
