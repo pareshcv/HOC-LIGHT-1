@@ -1670,6 +1670,42 @@ export function createCrmRouter(
   // write is allowed, otherwise defaults can replace the persisted snapshot.
 
   const router = Router();
+  const enforceWorkflowTransition = (
+    req: Request,
+    res: Response,
+    db: ExtendedDatabase,
+    order: any,
+    allowedStages: string[],
+    allowedRoles: string[],
+    assignmentField = 'responsibleMemberId'
+  ): boolean => {
+    const actor: any = (req as any).user || {};
+    const role = String(actor.role || '').trim().toUpperCase().replace(/[\\s-]+/g, '_');
+    if (!['MAIN_ADMIN', 'ADMIN'].includes(role) && !allowedRoles.includes(role) && role !== 'FACTORY_MANAGER') {
+      res.status(403).json({ error: 'You are not allowed to perform this workflow step.' });
+      return false;
+    }
+    const currentStage = String(order?.factoryStage || '').trim().toLowerCase();
+    if (currentStage && !allowedStages.includes(currentStage)) {
+      res.status(409).json({
+        error: `Order is at "${currentStage}" and cannot perform this workflow step.`,
+        code: 'ORDER_WORKFLOW_STAGE_CONFLICT',
+        currentStage,
+        expectedStages: allowedStages
+      });
+      return false;
+    }
+    if (!['MAIN_ADMIN', 'ADMIN', 'FACTORY_MANAGER'].includes(role)) {
+      const assignedId = String(order?.[assignmentField] || '').replace(/^member-/, '');
+      const actorMember = resolveMemberForAuthenticatedUser(db, actor);
+      const actorId = String(actorMember?.id || actor.userId || actor.id || '').replace(/^member-/, '');
+      if (assignedId && actorId && assignedId !== actorId) {
+        res.status(403).json({ error: 'This order is assigned to another staff member.' });
+        return false;
+      }
+    }
+    return true;
+  };
   // Recovered orders use the same guarded, versioned workflow as every other order.
   // Sales can restore missing line details while authorized staff continue normal processing.
   const loadScopedSalesOrders = async (db: ExtendedDatabase, actor: any, selectedRepId?: string): Promise<any[]> => {
@@ -8977,7 +9013,7 @@ identifier, password } = req.body;
   router.post('/orders/:id/edit-pre-factory', handleEditPreFactoryOrder);
 
   // 1. Factory Manager: Dual Division Routing ([PRODUCTION LINE] vs [RAW MATERIAL / SKD LINE])
-  router.post('/orders/:id/route-division', (req: Request, res: Response) => {
+  router.post('/orders/:id/route-division', requireRoles('FACTORY_MANAGER'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { division, notes, updatedBy } = req.body;
@@ -8988,6 +9024,7 @@ identifier, password } = req.body;
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
+    if (!enforceWorkflowTransition(req, res, db, order, ['new_order', 'order_confirmed', 'material_skd'], ['FACTORY_MANAGER'])) return;
     if (division !== 'PRODUCTION_LINE' && division !== 'RAW_MATERIAL') {
       return res.status(400).json({ error: 'Invalid division. Must be PRODUCTION_LINE or RAW_MATERIAL.' });
     }
@@ -9017,7 +9054,7 @@ identifier, password } = req.body;
       (order.readyStockQty !== undefined && order.readyStockQty >= totalQty && order.readyStockQty > 0) ||
       (order.items && order.items.length > 0 && order.items.every((it: any) => it.isRejected || it.toManufactureQty === 0));
 
-    if (hasZeroToMake) {
+    if (division === 'PRODUCTION_LINE' && hasZeroToMake) {
       // 0 to manufacture -> 100% ready stock available!
       // Bypasses SKD/Store completely and routes directly to QC stage!
       order.factoryDivision = 'PRODUCTION_LINE';
@@ -9100,7 +9137,7 @@ identifier, password } = req.body;
   });
 
   // 2. Production Manager: Check Ready Stock & Enter Manufacturing Qty
-  router.post('/orders/:id/production-stock-check', (req: Request, res: Response) => {
+  router.post('/orders/:id/production-stock-check', requireRoles('PRODUCTION_TEAM'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { readyStockQty, manufacturingQty, itemStockSplits, notes, updatedBy, finishedStockChangeRequested, finishedStockChangeNotes } = req.body;
@@ -9110,6 +9147,7 @@ identifier, password } = req.body;
     if (!order) {
       return res.status(404).json({ error: 'Master Order not found.' });
     }
+    if (!enforceWorkflowTransition(req, res, db, order, ['order_confirmed'], ['PRODUCTION_TEAM'])) return;
     if (finishedStockChangeRequested === true && order.finishedStockChangeRequest?.status === 'POSTED') {
       return res.status(409).json({ error: 'A posted finished stock change is historical; create a new order for another conversion.' });
     }
@@ -9377,7 +9415,7 @@ identifier, password } = req.body;
   });
 
   // 3. Store Keeper: Material Issue (Full vs Partial Forward with mandatory photo)
-  router.post('/orders/:id/store-issue-material', (req: Request, res: Response) => {
+  router.post('/orders/:id/store-issue-material', requireRoles('STORE_KEEPER_WAREHOUSE'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { issueType, issuedQuantity, itemIssuedSplits, photoUrl, photoUrls, notes, updatedBy } = req.body;
@@ -9387,6 +9425,8 @@ identifier, password } = req.body;
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
+    const issueStages = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' ? ['material_skd'] : ['material_requested', 'material_issued'];
+    if (!enforceWorkflowTransition(req, res, db, order, issueStages, ['STORE_KEEPER_WAREHOUSE'], 'materialStoreKeeperId')) return;
     if (String(order.orderStatus || '').toLowerCase() === 'cancelled' || String(order.factoryStage || '').toLowerCase() === 'cancelled' || String(order.cancellationStatus || '').toUpperCase() === 'APPROVED') {
       return res.status(409).json({ error: 'Cancelled orders cannot issue materials.' });
     }
@@ -9612,7 +9652,7 @@ identifier, password } = req.body;
   });
 
   // 4. Production Manager: Accept Material from Store Keeper
-  router.post('/orders/:id/production-accept-material', (req: Request, res: Response) => {
+  router.post('/orders/:id/production-accept-material', requireRoles('PRODUCTION_TEAM'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { notes, updatedBy } = req.body;
@@ -9624,7 +9664,8 @@ identifier, password } = req.body;
 
     // Actual issued quantity becomes the new "toManufactureQty" of the order and its items!
     if (order.materialIssuedQty !== undefined) {
-      if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
+      if (!enforceWorkflowTransition(req, res, db, order, ['material_issued'], ['PRODUCTION_TEAM'])) return;
+    if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     order.toManufactureQty = order.materialIssuedQty;
     }
 
@@ -9678,7 +9719,7 @@ identifier, password } = req.body;
   });
 
   // 5. Production Manager: Complete Production (Automatically triggers Billing Pending in Accounting)
-  router.post('/orders/:id/production-complete', (req: Request, res: Response) => {
+  router.post('/orders/:id/production-complete', requireRoles('PRODUCTION_TEAM'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { producedQuantity, notes, updatedBy } = req.body;
@@ -9688,6 +9729,7 @@ identifier, password } = req.body;
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
+    if (!enforceWorkflowTransition(req, res, db, order, ['in_production'], ['PRODUCTION_TEAM'])) return;
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     order.assemblyNotes = String(notes || '').trim();
 
@@ -9752,7 +9794,7 @@ identifier, password } = req.body;
   });
 
   // 6. Packing Done with Mandatory Photo(s) (Direct SKD or Production)
-  router.post('/orders/:id/packing-done', async (req: Request, res: Response) => {
+  router.post('/orders/:id/packing-done', requireRoles('PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { photoUrl, photoUrls, notes, updatedBy } = req.body;
@@ -9767,6 +9809,7 @@ identifier, password } = req.body;
       ? photoUrls.filter(Boolean) 
       : photoUrl ? [photoUrl] : [];
 
+    if (!enforceWorkflowTransition(req, res, db, order, ['packing', 'packed', 'parcel_packed'], ['PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER'])) return;
     if (allPackingPhotos.length === 0) {
       return res.status(400).json({ error: 'Mandatory Packing Photo Missing: Please attach at least one photo of the packed parcel.' });
     }
@@ -9842,6 +9885,8 @@ identifier, password } = req.body;
     const allParcelPhotos: string[] = Array.isArray(parcelPhotoUrls) && parcelPhotoUrls.length > 0 
       ? parcelPhotoUrls.filter(Boolean) 
       : parcelPhotoUrl ? [parcelPhotoUrl] : [];
+
+    if (!enforceWorkflowTransition(req, res, db, order, ['dispatch', 'packed', 'parcel_packed'], ['PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER'])) return;
 
     // At least 1 Parcel Photo is ALWAYS mandatory
     if (allParcelPhotos.length === 0) {
@@ -10424,7 +10469,7 @@ identifier, password } = req.body;
   });
 
   // Quality Control (QC) Verification
-  router.post('/orders/:id/qc-verify', (req: Request, res: Response) => {
+  router.post('/orders/:id/qc-verify', requireRoles('PRODUCTION_TEAM', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { status, ledTypeMatch, driverTypeMatch, threeInOneMatch, quantityMatch, mismatchReason, notes, updatedBy } = req.body;
@@ -10434,6 +10479,7 @@ identifier, password } = req.body;
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
+    if (!enforceWorkflowTransition(req, res, db, order, ['qc_inspection', 'qc'], ['PRODUCTION_TEAM', 'FACTORY_MANAGER'])) return;
     if (!['MATCH', 'MISMATCH'].includes(String(status))) return res.status(400).json({ error: 'QC status must be MATCH or MISMATCH.' });
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     if (status === 'MATCH') {
