@@ -335,7 +335,7 @@ export const developmentTests = [
       orders: [
         { id: 'dev-order-a', salesRepId: 'dev-a', customerId: 'dev-customer', createdAt: '2026-10-01', orderStatus: 'pending', factoryDivision: 'PRODUCTION_LINE', items: [{ id: 'dev-item', modelNumber: 'LED', quantity: 2, quotedPrice: 99, issuedQuantity: 2 }], currentApprovedPi: pi, piRevisions: [pi, { id: 'draft', revisionNumber: 2 }], stockJournalStatus: 'PENDING' },
         { id: 'dev-order-b', salesRepId: 'dev-b', createdAt: '2026-10-01', items: [], invoiceAmount: 123, orderAuditTrail: [{ metadata: { invoiceAmount: 123 } }] },
-        { id: 'dev-ready-production', createdAt: '2026-10-01', readyStockQty: 6, toManufactureQty: 6, items: [{ id: 'ready-production-item', modelNumber: 'LED', quantity: 6 }] },
+        { id: 'dev-ready-production', createdAt: '2026-10-01', readyStockQty: 6, toManufactureQty: 6, items: [{ id: 'ready-production-item', modelNumber: 'LED', productName: 'Finished lamp', supplyType: 'Finish', quantity: 6 }] },
         { id: 'dev-ready-legacy', createdAt: '2026-10-01', readyStockQty: 6, toManufactureQty: 0, materialStatus: 'FULL_ISSUED', materialIssuedQty: 6, stockJournalStatus: 'PENDING', items: [{ id: 'ready-legacy-item', modelNumber: 'LED', quantity: 6, readyStockQty: 6, issuedQuantity: 0 }] }
       ],
       crmCalls: [{ id: 'call-a', userId: 'dev-a' }, { id: 'call-b', userId: 'dev-b' }],
