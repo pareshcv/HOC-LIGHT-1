@@ -5883,6 +5883,7 @@ identifier, password } = req.body;
     }
 
     recordOrderEntryContext(db, newOrder, 'DIRECT_FACTORY', true);
+    (req as any).hocOrderMutationIds = [String(orderId)];
     await saveDatabase(db);
     return res.status(201).json({ success: true, order: newOrder, message: `Direct Factory Order #${orderId} created successfully.` });
   });
@@ -10578,6 +10579,7 @@ identifier, password } = req.body;
     );
     if (String(notes || '').trim()) (order as any).stockJournalInstructions = String(notes).trim();
     appendWorkflowInstruction(order, notes, 'STOCK_JOURNAL', 'Stock journal', updatedBy || 'System', 'ACCOUNTING');
+    (req as any).hocOrderMutationIds = [String(order.id)];
     const persisted = await saveDatabase(db);
     if (persisted === false) {
       return res.status(503).json({ error: 'Stock Journal could not be confirmed in persistent storage. Refresh before retrying.' });
