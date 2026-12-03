@@ -2058,7 +2058,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                       <div className="col-span-2 rounded-lg bg-white p-2 font-semibold text-slate-800">Total amount<strong className="mt-0.5 block text-sm">{money(payment?.totalAmount)}</strong></div>
                     </div>
                     {approvedFileUrl ? (
-                      <button type="button" onClick={() => openDocumentViewer({url: approvedFileUrl, title: `Approved Proforma Invoice Rev #${approvedRevision?.revisionNumber ?? order.currentApprovedPi?.revisionNumber}`, orderId: order.id, customerName: order.customerShopName || order.customerName, shareMessage: formatPiSplitShareMessage(revision.paymentBreakdown), documentType: 'PI'})} className="mt-2 inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white">
+                      <button type="button" onClick={() => openDocumentViewer({url: approvedFileUrl, title: `Approved Proforma Invoice Rev #${approvedRevision?.revisionNumber ?? order.currentApprovedPi?.revisionNumber}`, orderId: order.id, customerName: order.customerShopName || order.customerName, shareMessage: formatPiSplitShareMessage(payment), documentType: 'PI'})} className="mt-2 inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white">
                         <FileText className="h-4 w-4" /> View Approved PI <ExternalLink className="h-3 w-3" />
                       </button>
                     ) : <p className="mt-2 text-[11px] text-slate-600">Approved PI document is not available.</p>}
