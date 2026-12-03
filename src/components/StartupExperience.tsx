@@ -276,7 +276,7 @@ const StartupPreviewCanvas: React.FC<StartupPreviewCanvasProps> = ({
               {scene?.imageUrl && !mediaFailed ? (
                 isStartupVideo(scene.imageUrl) ? (
                   <video
-                    className="hoc-startup-product-image"
+                    className="hoc-transparent-media hoc-startup-product-image"
                     key={scene.imageUrl}
                     src={scene.imageUrl}
                     autoPlay
