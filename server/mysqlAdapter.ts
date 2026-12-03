@@ -421,7 +421,7 @@ export async function allocateEnterpriseOrderSequence(minimumSequence = 0): Prom
   try {
     await connection.execute(
       `INSERT INTO hoc_kv_store (k, v)
-       SELECT ?, CAST(GREATEST(COALESCE(MAX(CAST(SUBSTRING_INDEX(id, '_', -1) AS UNSIGNED)), 0), ?) + 1 AS CHAR)
+       SELECT ?, CAST(LAST_INSERT_ID(GREATEST(COALESCE(MAX(CAST(SUBSTRING_INDEX(id, '_', -1) AS UNSIGNED)), 0), ?) + 1) AS CHAR)
          FROM orders
         WHERE id LIKE 'OD%'
        ON DUPLICATE KEY UPDATE
