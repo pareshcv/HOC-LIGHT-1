@@ -10,6 +10,8 @@ interface DynamicLogoProps {
   variant?: 'full' | 'compact' | 'monochrome';
   /** Optional draft scale override for the Website Settings live preview. */
   zoom?: number;
+  /** Anchor the configured zoom to an outer edge in paired brand layouts. */
+  zoomOrigin?: 'center' | 'left' | 'right';
 }
 
 const normalizeLogoScale = (value: unknown): number => {
@@ -23,7 +25,8 @@ export const DynamicBrandLogo: React.FC<DynamicLogoProps> = ({
   className = 'h-10 w-auto',
   showSubtitle = true,
   variant = 'full',
-  zoom
+  zoom,
+  zoomOrigin = 'center'
 }) => {
   const { settings } = useCatalogue();
   const [hocImgError, setHocImgError] = useState(false);
@@ -42,7 +45,7 @@ export const DynamicBrandLogo: React.FC<DynamicLogoProps> = ({
   const renderScaled = (logo: React.ReactNode) => (
     <span
       className="inline-flex items-center justify-center"
-      style={{ transform: `scale(${logoScale})`, transformOrigin: 'center center' }}
+      style={{ transform: `scale(${logoScale})`, transformOrigin: `${zoomOrigin} center` }}
     >
       {logo}
     </span>
