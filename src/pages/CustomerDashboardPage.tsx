@@ -6,6 +6,7 @@ import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useCatalogue } from '../context/CatalogueContext';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
+import { formatPiSplitShareMessage } from '../utils/piShareMessage';
 import { EnquiryRecord, OrderRecord, Product } from '../types';
 import { classifyFactoryOrderTab, getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { getAppNavigationSnapshotValue, isAppNavigationState, pushAppNavigationSnapshot } from '../utils/appNavigationHistory';
@@ -991,6 +992,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                                   title: `Approved Proforma Invoice Rev #${approvedPi.revisionNumber}`,
                                   orderId: ord.id,
                                   customerName: currentUser?.fullName || currentUser?.shopName || ord.customerName,
+                                  shareMessage: formatPiSplitShareMessage(approvedPi.paymentBreakdown),
                                   documentType: 'PI'
                                 })}
                                 className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg flex items-center gap-1 shadow-2xs cursor-pointer"
