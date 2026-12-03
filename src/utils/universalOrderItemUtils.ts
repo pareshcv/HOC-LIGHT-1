@@ -179,7 +179,7 @@ export function isProductionLineManufacturedItem(item: any): boolean {
     item?.orderLine,
     item?.description
   ].filter(Boolean).join(' ');
-  return /\\bfinish(?:ed)?\\b/i.test(specification);
+  return /\bfinish(?:ed)?\b/i.test(specification);
 }
 
 /**
@@ -190,17 +190,17 @@ export function parseFinishedStockChangeQuantity(description: unknown, maxReadyQ
   const text = String(description || '').normalize('NFKC').replace(/,/g, '');
   if (!text.trim()) return null;
 
-  const quantities = Array.from(text.matchAll(/\\d+/g), match => ({
+  const quantities = Array.from(text.matchAll(/\d+/g), match => ({
     value: Number(match[0]),
     index: match.index ?? 0
   })).filter(entry => Number.isSafeInteger(entry.value));
 
   if (quantities.length === 0) return null;
-  const totalMatch = text.match(/\\btotal\\b[^.\\n]{0,40}?(\\d+)\\s*(?:pcs?|pieces?|units?)?\\b/i);
+  const totalMatch = text.match(/\btotal\b[^.\n]{0,40}?(\d+)\s*(?:pcs?|pieces?|units?)?\b/i);
   let affected: number | null = totalMatch ? Number(totalMatch[1]) : null;
 
   if (affected === null) {
-    const actions = Array.from(text.matchAll(/\\b(?:change(?:d)?|convert(?:ed)?|replace(?:d)?|rework(?:ed)?|modify(?:ed)?)\\b/gi), match => ({
+    const actions = Array.from(text.matchAll(/\b(?:change(?:d)?|convert(?:ed)?|replace(?:d)?|rework(?:ed)?|modify(?:ed)?)\b/gi), match => ({
       index: match.index ?? 0,
       end: (match.index ?? 0) + match[0].length
     }));
