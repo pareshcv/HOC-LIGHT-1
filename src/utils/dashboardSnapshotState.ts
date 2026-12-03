@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
+import { rememberOrderVersions } from './orderVersionSync';
 
 const DASHBOARD_SNAPSHOT_PREFIX = 'hoc_dashboard_snapshot_v1:';
 const FACTORY_OPERATIONS_ORDERS_CACHE_KEY = 'factory-operations:orders';
@@ -134,6 +135,7 @@ export function useDashboardSnapshotState<T>(
 ): [T, Dispatch<SetStateAction<T>>] {
   const [value, setValue] = useState<T>(() => readSnapshot(key, initialValue));
   useEffect(() => {
+    rememberOrderVersions(value);
     writeSnapshot(key, value);
   }, [key, value]);
   return [value, setValue];
