@@ -198,7 +198,7 @@ export function parseFinishedStockChangeQuantity(description: unknown, maxReadyQ
   if (quantities.length === 0) return null;
   const totalMatch = text.match(/\btotal\b[^.\n]{0,40}?(\d+)\s*(?:pcs?|pieces?|units?)?\b/i);
   const explicitPieceCounts = Array.from(
-    text.matchAll(/\b(\d+)\s*(?:pcs?|pieces?|units?)\b/gi),
+    text.matchAll(/\b(\d+)\s*(?:(?:ready|finished|affected|changed|requiring)\s+){0,2}(?:pcs?|pieces?|units?)\b/gi),
     match => Number(match[1])
   ).filter(value => Number.isSafeInteger(value));
   let affected: number | null = totalMatch ? Number(totalMatch[1]) : null;
