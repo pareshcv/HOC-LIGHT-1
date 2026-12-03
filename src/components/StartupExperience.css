@@ -412,3 +412,12 @@
 }
 .hoc-startup-skip svg { width: 18px; height: 18px; }
 .hoc-startup-skip:focus-visible { outline: 3px solid var(--hoc-startup-accent, #d5a640); outline-offset: 3px; }
+
+
+/* Uploaded transparent logos and startup images must reveal the page surface. */
+.hoc-transparent-media {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  mix-blend-mode: normal !important;
+}
