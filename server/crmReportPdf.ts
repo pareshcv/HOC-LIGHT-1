@@ -146,44 +146,59 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
     if (target <= 0) continue;
     drawLine(`${metric.toUpperCase()}: ${metric.toLowerCase() === 'revenue' ? 'Rs. ' : ''}${actual.toLocaleString('en-IN')} / ${metric.toLowerCase() === 'revenue' ? 'Rs. ' : ''}${target.toLocaleString('en-IN')} · ${Math.min(100, Math.round(actual * 100 / target))}% achieved`, 8, bodyText);
   }
-  const chartMetrics = targetLines.map(line => { const [, , metric, achievedRaw, targetRaw] = line.split('|'); return { metric, achieved: Number(achievedRaw)||0, target: Number(targetRaw)||0 }; }).filter(item=>item.target>0);
-  if (chartMetrics.length) {
-    const cols = 2;
-    const gap = 9;
-    const cardWidth = (523 - gap) / 2;
-    const cardHeight = 98;
-    const rows = Math.ceil(chartMetrics.length / cols);
-    const chartBlockHeight = rows * (cardHeight + 7);
-    if (y - chartBlockHeight < 95) newPage();
-    chartMetrics.forEach((entry, index) => {
-      const col = index % cols;
-      const row = Math.floor(index / cols);
-      const x = left + col * (cardWidth + gap);
-      const top = y - row * (cardHeight + 7);
-      const bottom = top - cardHeight;
-      page.drawRectangle({ x, y: bottom, width: cardWidth, height: cardHeight, color: surface3, borderColor: card, borderWidth: .65 });
-      page.drawText(entry.metric.toUpperCase(), { x: x + 8, y: top - 13, size: 8.5, font, color: panelText });
+  const metricLabels: Record<string, string> = {
+    calls: 'Calls', visits: 'Shop Visits', inquiries: 'Inquiries', orders: 'Completed Orders', revenue: 'Revenue'
+  };
+  const chartMetrics = targetLines.map(line => {
+    const [, , metric, achieved, target] = line.split('|');
+    return { metric, achieved: Number(achieved) || 0, target: Number(target) || 0 };
+  }).filter(entry => entry.target > 0);
+  const columns = 5;
+  const gap = 7;
+  const chartWidth = (523 - gap * (columns - 1)) / columns;
+  const chartHeight = 133;
+  const targetColor = rgb(37 / 255, 99 / 255, 235 / 255);
+  const achievedColor = rgb(22 / 255, 163 / 255, 74 / 255);
+  const compactNumber = new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 });
+
+  for (let offset = 0; offset < chartMetrics.length; offset += columns) {
+    if (y - chartHeight < 60) newPage();
+    const bottom = y - chartHeight;
+    chartMetrics.slice(offset, offset + columns).forEach((entry, col) => {
+      const x = left + col * (chartWidth + gap);
+      const title = metricLabels[entry.metric] || toEnglishText(entry.metric);
+      const revenue = entry.metric === 'revenue';
+      const valueLabel = (value: number) => `${revenue ? 'Rs. ' : ''}${value.toLocaleString('en-IN')}`;
+      page.drawRectangle({ x, y: bottom, width: chartWidth, height: chartHeight, color: surface3, borderColor: card, borderWidth: .65 });
+      page.drawText(title, { x: x + 5, y: y - 13, size: 8, font, color: panelText });
+      page.drawText(`Target: ${valueLabel(entry.target)}`, { x: x + 5, y: y - 24, size: 6.5, font, color: panelText });
+      page.drawText(`Achieved: ${valueLabel(entry.achieved)}`, { x: x + 5, y: y - 34, size: 6.5, font, color: panelText });
+
       const maxValue = Math.max(entry.target, entry.achieved, 1);
-      const baseY = bottom + 21;
-      const maxBarHeight = 40;
-      const barWidth = 28;
-      const pairWidth = 64;
-      const centerX = x + cardWidth * .53;
-      const targetX = centerX - pairWidth / 2;
-      const achievedX = targetX + barWidth + 8;
-      const targetHeight = Math.max(1, entry.target / maxValue * maxBarHeight);
-      const achievedHeight = Math.max(entry.achieved > 0 ? 1 : 0, entry.achieved / maxValue * maxBarHeight);
-      page.drawRectangle({ x: targetX, y: baseY, width: barWidth, height: targetHeight, color: rgb(37/255,99/255,235/255) });
-      if (achievedHeight > 0) page.drawRectangle({ x: achievedX, y: baseY, width: barWidth, height: achievedHeight, color: rgb(22/255,163/255,74/255) });
-      page.drawLine({ start: { x: x + 12, y: baseY }, end: { x: x + cardWidth - 12, y: baseY }, thickness: .5, color: card });
-      page.drawText('Target', { x: targetX - 2, y: bottom + 8, size: 7, font, color: panelText });
-      page.drawText('Achieved', { x: achievedX - 5, y: bottom + 8, size: 7, font, color: panelText });
-      const result = entry.metric.toLowerCase() === 'revenue'
-        ? `Rs. ${entry.achieved.toLocaleString('en-IN')} / Rs. ${entry.target.toLocaleString('en-IN')}`
-        : `${entry.achieved.toLocaleString('en-IN')} / ${entry.target.toLocaleString('en-IN')}`;
-      page.drawText(result, { x: x + 8, y: top - 25, size: 7.5, font, color: panelText, maxWidth: cardWidth - 16 });
+      const baseY = bottom + 24;
+      const plotHeight = 66;
+      const plotLeft = x + 25;
+      const plotRight = x + chartWidth - 6;
+      for (let tick = 0; tick <= 4; tick++) {
+        const tickY = baseY + plotHeight * tick / 4;
+        const label = compactNumber.format(Math.round(maxValue * tick / 4));
+        page.drawLine({ start: { x: plotLeft, y: tickY }, end: { x: plotRight, y: tickY }, thickness: .4, color: panelText, opacity: .45, dashArray: tick ? [2, 2] : undefined });
+        page.drawText(label, { x: plotLeft - 3 - font.widthOfTextAtSize(label, 5.5), y: tickY - 1.5, size: 5.5, font, color: panelText });
+      }
+
+      const center = (plotLeft + plotRight) / 2;
+      const barWidth = 10;
+      page.drawRectangle({ x: center - barWidth - 2, y: baseY, width: barWidth, height: Math.max(1, entry.target / maxValue * plotHeight), color: targetColor });
+      if (entry.achieved > 0) {
+        page.drawRectangle({ x: center + 2, y: baseY, width: barWidth, height: Math.max(1, entry.achieved / maxValue * plotHeight), color: achievedColor });
+      }
+      const legendY = bottom + 9;
+      page.drawRectangle({ x: x + 6, y: legendY, width: 5, height: 5, color: achievedColor });
+      page.drawText('Achieved', { x: x + 14, y: legendY, size: 6.5, font, color: panelText });
+      page.drawRectangle({ x: x + 54, y: legendY, width: 5, height: 5, color: targetColor });
+      page.drawText('Target', { x: x + 62, y: legendY, size: 6.5, font, color: panelText });
     });
-    y -= chartBlockHeight + 8;
+    y -= chartHeight + gap;
   }
   if (detailed) drawLine('Report guide · Calls and Visits list every interaction (repeat parties are expected). Party summaries show unique customers. Inquiries remain in their generated month and indicate conversion; Completed Orders list completed transactions.', 7, bodyText);
   if (detailed) for (const [title, rows] of Object.entries(groups)) {
