@@ -615,6 +615,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                         city={ord.customerCity || (ord as any).city}
                         largerShopName
                         compactCity
+                        universalSearchStyle
                         className="font-black text-slate-900 text-xs"
                       />
                     </div>
@@ -674,6 +675,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                       city={ord.customerCity || (ord as any).city}
                       largerShopName
                       compactCity
+                        universalSearchStyle
                       className="!min-w-0"
                     />
                     <div className="flex min-w-0 items-center gap-2 border-t border-slate-100 pt-1">
