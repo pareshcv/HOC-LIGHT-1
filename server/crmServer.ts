@@ -10109,7 +10109,7 @@ identifier, password } = req.body;
   router.post('/orders/:id/replace-dispatch-photos', requireRoles('FACTORY_MANAGER', 'STORE_KEEPER_WAREHOUSE', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { parcelPhotoUrl, parcelPhotoUrls, biltyPhotoUrl, packingPhotoUrls, replacementReason, updatedBy } = req.body;
+    const { parcelPhotoUrl, parcelPhotoUrls, biltyPhotoUrl, packingPhotoUrls, materialPhotoUrls, replacementReason, updatedBy } = req.body;
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) return res.status(404).json({ error: 'Master Order not found.' });
     if (!replacementReason || typeof replacementReason !== 'string' || !replacementReason.trim()) {
@@ -10132,7 +10132,7 @@ identifier, password } = req.body;
     };
     const unique = (urls: unknown[]): string[] => [...new Set(urls.filter((url): url is string => typeof url === 'string').map(url => url.trim()).filter(Boolean))];
     const markRemoved = (
-      category: 'PACKING' | 'PARCEL' | 'BILTY',
+      category: 'MATERIAL' | 'PACKING' | 'PARCEL' | 'BILTY',
       oldUrls: string[],
       keepUrls: string[],
       stageNames: string[]
@@ -10161,7 +10161,7 @@ identifier, password } = req.body;
         });
       });
     };
-    const addCurrent = (category: 'PACKING' | 'PARCEL' | 'BILTY', urls: string[], stageName: string) => {
+    const addCurrent = (category: 'MATERIAL' | 'PACKING' | 'PARCEL' | 'BILTY', urls: string[], stageName: string) => {
       const active = new Set(order.factoryPhotos
         .filter((photo: any) => String(photo?.stage || '').toUpperCase() === stageName)
         .map((photo: any) => String(photo?.photoUrl || '')));
@@ -10179,11 +10179,27 @@ identifier, password } = req.body;
       });
     };
 
+    const replaceMaterial = req.body.replaceMaterialIssuePhotos === true || Array.isArray(materialPhotoUrls);
     const replacePacking = req.body.replacePackingPhotos === true || Array.isArray(packingPhotoUrls);
     const replaceParcel = req.body.replaceParcelPhotos === true || Array.isArray(parcelPhotoUrls) ||
       (typeof parcelPhotoUrl === 'string' && parcelPhotoUrl.trim().length > 0);
     const replaceBilty = req.body.replaceBiltyPhotos === true ||
       (typeof biltyPhotoUrl === 'string' && biltyPhotoUrl.trim().length > 0);
+
+    if (replaceMaterial) {
+      const oldMaterial = unique([
+        ...(Array.isArray(order.materialIssuedPhotos) ? order.materialIssuedPhotos : []),
+        ...(Array.isArray(order.materialPhotoUrls) ? order.materialPhotoUrls : []),
+        order.materialIssuedPhoto,
+        ...order.factoryPhotos.filter((photo: any) => String(photo?.stage || '').toUpperCase() === 'MATERIAL').map((photo: any) => photo.photoUrl)
+      ]);
+      const nextMaterial = cleanPhotoList(materialPhotoUrls);
+      markRemoved('MATERIAL', oldMaterial, nextMaterial, ['MATERIAL']);
+      order.materialIssuedPhotos = nextMaterial;
+      order.materialPhotoUrls = nextMaterial;
+      order.materialIssuedPhoto = nextMaterial[0] || '';
+      addCurrent('MATERIAL', nextMaterial, 'MATERIAL');
+    }
 
     if (replacePacking) {
       const oldPacking = unique([
@@ -10228,7 +10244,7 @@ identifier, password } = req.body;
     }
 
     appendOrderAudit(order, 'PHOTO_REPLACEMENT', 'Order Photos Updated',
-      `Packing, Parcel, or Bilty photos updated by ${editorName}. Reason: "${reasonText}". Order status, quantities, and billing preserved.`,
+      `Material Issue, Packing, Parcel, or Bilty photos updated by ${editorName}. Reason: "${reasonText}". Order status, quantities, and billing preserved.`,
       editorName, (req as any).user?.role || 'FACTORY_MANAGER'
     );
     saveDatabase(db);
