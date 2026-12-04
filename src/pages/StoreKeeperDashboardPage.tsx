@@ -1218,6 +1218,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                             const rdy = it.readyStockQty !== undefined ? Number(it.readyStockQty) : 0;
                             const requiresProduction = !isDirectSkd && (it.requiresProduction !== undefined ? Boolean(it.requiresProduction) : isProductionLineManufacturedItem(it));
                             const mk = isRej ? 0 : Number(it.materialRequestQty ?? (isDirectSkd ? ord : (requiresProduction ? (it.toManufactureQty ?? Math.max(0, ord - rdy)) : ord))) || 0;
+                            if (!isDirectSkd && issuingOrder.readyStockIssue && mk === 0) return null;
 
                             const modelStr = (it.modelNumber || '').trim();
                             const rawSupplyTag = String(it.supplyType || it.supply_type || it.supplyPrefix || it.itemType || '');

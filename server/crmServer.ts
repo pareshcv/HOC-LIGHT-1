@@ -15,7 +15,7 @@ import {
   isAccountingFinishedStockChangePending, isAccountingOrderPiPending,
   isAccountingOrderPiRevision, isAccountingStockJournalPending
 } from '../src/utils/accountingOrderQueuePredicates';
-import { calculateSplitBillingProgress, compareFinalInvoiceToPi } from '../src/utils/billingReconciliation';
+import { calculateSplitBillingProgress, compareFinalInvoiceToPi, compareBillingPaymentAmounts, getBillingPaymentAmounts, getPiBillingPaymentExpectation } from '../src/utils/billingReconciliation';
 import { hasDuplicateInquiryRecord } from '../src/utils/inquiryDuplicateUtils';
 import { deleteFromR2ByKey, isR2Url } from './r2Storage';
 import { resolveHostingerPersistentUploadsDir } from './uploadStorageUtils';
@@ -923,18 +923,34 @@ function buildStagePhotoPreview(order: any): Array<{ url: string; thumbnailUrl?:
   return [...photos.values()];
 }
 
-function presentStaffOrder(db: any, user: any, order: any, authRole: string): any {
+function presentStaffOrder(db: any, user: any, order: any, authRole: string, allowAccountingQuote = true): any {
   const permission = hasOrderAccountingDataPermission(db, user);
   const role = String(user?.role || '').toUpperCase();
   const withAccounting = ['MAIN_ADMIN', 'ADMIN'].includes(role)
     ? order
     : sanitizeCustomerOrderNestedFinancials(order, {
         includeAccountingData: permission,
+        includeQuotedPrice: allowAccountingQuote && authRole === 'ACCOUNTING',
         includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
       });
   const visible = redactOrderTimelineData(withAccounting, hasOrderHistoryTimelinePermission(db, user));
+  if (!permission && ['SALES_HEAD', 'SALES_REPRESENTATIVE'].includes(authRole) &&
+      canAccessSalesRecord(db, user, order, ['salesRepId', 'assignedSalesRepId'])) {
+    const piForApproval = (revision: any) => {
+      if (!revision) return undefined;
+      const { id, revisionNumber, piFileUrl, piFileName, verified, isCurrentApproved, accountingMessage, paymentBreakdown } = revision;
+      const { paymentMode, bankAmount, cashAmount, totalAmount, bankPercent } = paymentBreakdown || {};
+      return { id, revisionNumber, piFileUrl, piFileName, verified, isCurrentApproved, accountingMessage,
+        paymentBreakdown: paymentBreakdown ? { paymentMode, bankAmount, cashAmount, totalAmount, bankPercent } : undefined };
+    };
+    const revisions = Array.isArray(order.piRevisions) ? order.piRevisions : [];
+    const approved = piForApproval(order.currentApprovedPi);
+    const latest = piForApproval(revisions.at(-1));
+    return { ...visible, currentApprovedPi: approved, piRevisions: [approved, latest].filter((revision, index, rows) =>
+      revision && rows.findIndex(candidate => candidate?.id === revision.id) === index) };
+  }
   // Give Accounting the non-sensitive flags needed to classify queues without
-  // exposing invoice values, invoice identifiers, or quoted prices.
+  // exposing invoice values or invoice identifiers.
   if (authRole === 'ACCOUNTING' && !permission) {
     const revisions = Array.isArray(order?.piRevisions) ? order.piRevisions : [];
     const finishedChange = order?.finishedStockChangeRequest && typeof order.finishedStockChangeRequest === 'object'
@@ -8090,7 +8106,7 @@ identifier, password } = req.body;
         const nextCursor = windowMode === 'older' && hasOlderHistory
           ? String(cursorIndex + pageSize)
           : windowMode === 'initial' && hasOlderHistory ? '0' : null;
-        const visible = page.map((order: any) => presentStaffOrder(db, actor, order, actorRole));
+        const visible = page.map((order: any) => presentStaffOrder(db, actor, order, actorRole, false));
         return res.json({
           totalMatches,
           statusCounts,
@@ -8106,7 +8122,7 @@ identifier, password } = req.body;
         const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
         const page = allOrders.slice(offset, offset + pageSize);
         const hasMore = offset + pageSize < allOrders.length;
-        const visible = page.map((order: any) => presentStaffOrder(db, actor, order, actorRole));
+        const visible = page.map((order: any) => presentStaffOrder(db, actor, order, actorRole, false));
         return res.json({
           totalMatches: allOrders.length,
           orders: visible,
@@ -8116,7 +8132,7 @@ identifier, password } = req.body;
       }
       return res.json({
         totalMatches: allOrders.length,
-        orders: allOrders.map((order: any) => presentStaffOrder(db, actor, order, actorRole))
+        orders: allOrders.map((order: any) => presentStaffOrder(db, actor, order, actorRole, false))
       });
     } catch (error: any) {
       console.error('[API Error] /orders/universal-search failed:', error);
@@ -9228,13 +9244,17 @@ identifier, password } = req.body;
   });
 
   // 2. Production Manager: Check Ready Stock & Enter Manufacturing Qty
-  router.post('/orders/:id/production-stock-check', (req: Request, res: Response) => {
+  router.post('/orders/:id/production-stock-check', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { readyStockQty, manufacturingQty, itemStockSplits, notes, updatedBy, finishedStockChangeRequested, finishedStockChangeQty, finishedStockChangeNotes } = req.body;
     const requestedStoreKeeperId = String(req.body?.storeKeeperId || '').trim();
 
-    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    const loaded = await loadOrderForWorkflowMutation(db, id, true);
+    if (loaded.unavailable) return res.status(503).json({ error: 'Order SQL read failed. Refresh the stock check and try again.' });
+    const order = loaded.order;
+    const issueReadyStock = req.body.readyStockIssue === true;
+    const readyStockOnly = issueReadyStock && req.body.readyStockOnly === true;
     if (!order) {
       return res.status(404).json({ error: 'Master Order not found.' });
     }
@@ -9255,6 +9275,15 @@ identifier, password } = req.body;
     // Preserve compatibility with an already-open client while there is exactly one active Store Keeper.
     if (!requestedStoreKeeperId && activeStoreKeepers.length === 1) assignedStoreKeeper = activeStoreKeepers[0];
     const orderBeforeVersionCheck = JSON.parse(JSON.stringify(order));
+    if (issueReadyStock && (!Array.isArray(itemStockSplits) || itemStockSplits.length !== (order.items || []).length ||
+        itemStockSplits.some((split: any, index: number) => {
+          const item = order.items[index];
+          const quantity = Number(split?.readyStockQty);
+          return !split || (item.id && split.id !== item.id) || !Number.isFinite(quantity) ||
+            quantity < 0 || quantity > Number(item.quantity) || (split.isRejected && !(item.isRejected || item.status === 'rejected' || item.rejected));
+        }))) {
+      return res.status(400).json({ error: 'Enter a ready stock quantity from zero to the ordered quantity for every item.' });
+    }
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
 
     if (Array.isArray(itemStockSplits) && itemStockSplits.length > 0 && Array.isArray(order.items)) {
@@ -9304,15 +9333,15 @@ identifier, password } = req.body;
             // flags cannot turn ready-made inventory into manufactured output.
             targetItem.requiresProduction = isProductionLineManufacturedItem(targetItem);
             const orderedItemQty = Math.max(0, Number(targetItem.quantity) || 0);
-            targetItem.readyStockQty = targetItem.requiresProduction
+            targetItem.readyStockQty = (targetItem.requiresProduction || issueReadyStock)
               ? Math.min(orderedItemQty, Math.max(0, Number(split.readyStockQty) || 0))
               : 0;
-            targetItem.toManufactureQty = targetItem.requiresProduction
+            targetItem.toManufactureQty = targetItem.requiresProduction && !readyStockOnly
               ? Math.max(0, orderedItemQty - targetItem.readyStockQty)
               : 0;
             targetItem.materialRequestQty = targetItem.requiresProduction
               ? targetItem.toManufactureQty
-              : orderedItemQty;
+              : issueReadyStock ? 0 : orderedItemQty;
             targetItem.finishedStockChangeQty = 0;
           }
         }
@@ -9343,7 +9372,13 @@ identifier, password } = req.body;
     }
     const totalOrderedSum = activeItems.reduce((sum: number, it: any) => sum + (Number(it.quantity) || 0
 ), 0);
-    const delivQty = totalOrderedSum || (rQty + mQty);
+    if (issueReadyStock) order.readyStockIssue = true;
+    const directPacking = issueReadyStock && requestQty === 0 && !finishedStockChangeRequested;
+    if (issueReadyStock && rQty + requestQty <= 0) {
+      Object.assign(order, orderBeforeVersionCheck);
+      return res.status(400).json({ error: 'Enter a ready stock quantity greater than zero before sending to Packing.' });
+    }
+    const delivQty = issueReadyStock ? rQty + requestQty : totalOrderedSum || (rQty + mQty);
 
     order.readyStockQty = rQty;
     order.toManufactureQty = mQty;
@@ -9424,9 +9459,17 @@ identifier, password } = req.body;
       // Bypasses SKD/Raw Material division completely and moves directly to QC stage!
       order.factoryDivision = 'PRODUCTION_LINE';
       order.orderSource = 'PRODUCTION';
-      order.factoryStage = 'qc_inspection';
-      queueOrderForAccountingBilling(db, order, 'entered Quality Control with ready stock');
-      order.productionStatus = 'STARTED';
+      order.factoryStage = directPacking ? 'packing' : 'qc_inspection';
+      if (directPacking) {
+        order.totalQuantity = `${rQty} Units`;
+        for (const item of activeItems) {
+          item.acceptedQuantity = Number(item.readyStockQty) || 0;
+          item.issuedQuantity = 0;
+          item.actualIssuedQty = 0;
+        }
+      }
+      queueOrderForAccountingBilling(db, order, directPacking ? 'issued ready stock directly to Packing' : 'entered Quality Control with ready stock');
+      order.productionStatus = directPacking ? 'COMPLETED' : 'STARTED';
       // Ready stock goes directly to QC and never represents material issued from Store.
       order.materialStatus = 'NOT_APPLICABLE';
       order.materialIssuedQty = 0;
@@ -9455,7 +9498,7 @@ identifier, password } = req.body;
         request.resolvedBy = updatedBy || 'Production Supervisor';
         request.resolvedAt = new Date().toISOString();
       }
-      logAudit(db, updatedBy || 'Production Supervisor', 'production_team', 'ADMIN_ACTION', `Order #${order.masterOrderId || order.id} has 0 to manufacture (${rQty} units in ready stock). Bypassed SKD/Store and routed directly to QC inspection.`, getClientIp(req));
+      logAudit(db, updatedBy || 'Production Supervisor', 'production_team', 'ADMIN_ACTION', `Order #${order.masterOrderId || order.id} has 0 to manufacture (${rQty} units in ready stock). Bypassed SKD/Store and routed directly to ${directPacking ? 'Packing' : 'QC inspection'}.`, getClientIp(req));
     } else {
       order.factoryStage = 'material_requested';
       order.materialStatus = 'REQUESTED';
@@ -9509,8 +9552,8 @@ identifier, password } = req.body;
     appendOrderAudit(
       order,
       'STOCK_CHECK_DONE',
-      'Ready Stock Checked & Material Requested',
-      `Production Manager checked stock: Ready Stock = ${rQty}, Manufacturing Deficit = ${mQty}, Total Deliverable = ${delivQty}. Material request submitted to Store Keeper.`,
+      requestQty > 0 ? 'Ready Stock Checked & Material Requested' : 'Ready Stock Checked',
+      `Production Manager checked stock: Ready Stock = ${rQty}, Manufacturing Deficit = ${mQty}, Total Deliverable = ${delivQty}. ${requestQty > 0 ? 'Material request submitted to Store Keeper.' : 'No Store Keeper issue required.'}`,
       updatedBy || 'Production Supervisor',
       'PRODUCTION_TEAM',
       { readyStockQty: rQty, manufacturingQty: mQty, totalDeliverableQty: delivQty }
@@ -9534,7 +9577,7 @@ identifier, password } = req.body;
     return res.json({
       success: true,
       order,
-      message: `Stock checked! Material Request for ${requestQty} units submitted to Store Keeper.`
+      message: directPacking ? `${rQty} ready units sent to Packing and Billing Pending.` : requestQty > 0 ? `Material request for ${requestQty} units submitted to Store Keeper.` : 'Ready stock sent to QC.'
     });
   });
 
@@ -9565,6 +9608,12 @@ identifier, password } = req.body;
       return res.status(403).json({ error: 'This production material request is assigned to another Store Keeper.' });
     }
 
+    const newReadyStockFlow = isProductionLineOrder && order.readyStockIssue === true;
+    if (newReadyStockFlow && (issueType === 'PARTIAL' && (!Array.isArray(itemIssuedSplits) ||
+        !itemIssuedSplits.some((split: any) => Number(split.issuedQty) > 0 && (order.items || []).some(item =>
+          item.id === split.id && Number(item.materialRequestQty) > 0))))) {
+      return res.status(400).json({ error: 'Enter an issued quantity for at least one requested manufacturing item.' });
+    }
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     if (isProductionLineOrder && authRole === 'STORE_KEEPER_WAREHOUSE' && !assignedStoreKeeperId && actorMember) {
       // Claim a legacy unassigned request when its first Store Keeper starts issuing it.
@@ -9582,7 +9631,12 @@ identifier, password } = req.body;
       : (order.materialRequestedQty !== undefined ? order.materialRequestedQty : (order.toManufactureQty !== undefined ? order.toManufactureQty : activeItems.reduce((sum: number, it: any) => sum + (it.toManufactureQty !== undefined ? it.toManufactureQty : (Number(it.quantity) || 0)), 0)));
 
     // Item-level issued quantities update
-    if (Array.isArray(itemIssuedSplits) && itemIssuedSplits.length > 0 && Array.isArray(order.items)) {
+    if (newReadyStockFlow && issueType !== 'PARTIAL') {
+      for (const item of activeItems) {
+        item.issuedQuantity = Number(item.materialRequestQty) || 0;
+        item.actualIssuedQty = item.issuedQuantity;
+      }
+    } else if (Array.isArray(itemIssuedSplits) && itemIssuedSplits.length > 0 && Array.isArray(order.items)) {
       itemIssuedSplits.forEach((split: any, idx: number) => {
         let targetItem: any = null;
         if (split.id) {
@@ -9603,7 +9657,8 @@ identifier, password } = req.body;
             targetItem.issuedQuantity = 0;
             targetItem.actualIssuedQty = 0;
           } else {
-            const iss = Math.max(0, Number(split.issuedQty) || 0);
+            const quantity = Math.max(0, Number(split.issuedQty) || 0);
+            const iss = order.readyStockIssue && !isDirectSkd ? Math.min(quantity, Number(targetItem.materialRequestQty) || 0) : quantity;
             targetItem.issuedQuantity = iss;
             targetItem.actualIssuedQty = iss;
           }
@@ -9628,7 +9683,7 @@ identifier, password } = req.body;
 
     const sumItemIssued = activeItems.reduce((acc: number, it: any) => acc + (Number(it.issuedQuantity) || 0), 0);
     const actualIssued = issueType === 'PARTIAL'
-      ? (sumItemIssued > 0 ? sumItemIssued : Math.max(0, Number(issuedQuantity) || 0))
+      ? (order.readyStockIssue && !isDirectSkd ? sumItemIssued : sumItemIssued > 0 ? sumItemIssued : Math.max(0, Number(issuedQuantity) || 0))
       : targetQty;
 
     const allMaterialPhotos: string[] = Array.isArray(photoUrls) && photoUrls.length > 0
@@ -12417,6 +12472,13 @@ identifier, password } = req.body;
     let splitDeliveryComplete = true;
     let splitInvoiceAmount = cleanAmount;
     let splitBilledQuantity = 0;
+    const piBreakdown = getApprovedPiPaymentBreakdown(order);
+    const expectedPayments = getPiBillingPaymentExpectation(piBreakdown);
+    const recordedPayments = getBillingPaymentAmounts(req.body.billingPaymentAmounts);
+    if ((expectedPayments || req.body.billingPaymentAmounts != null) &&
+        (!recordedPayments || !compareFinalInvoiceToPi(cleanAmount, recordedPayments.cashAmount + recordedPayments.bankAmount).matched)) {
+      return res.status(400).json({ error: 'Enter cash and bank amounts that add up to this invoice amount.' });
+    }
     let splitTargetQuantity = 0;
     let splitProgress: ReturnType<typeof calculateSplitBillingProgress> | undefined;
 
@@ -12431,6 +12493,7 @@ identifier, password } = req.body;
         quantity: partQty,
         invoiceNumber: invoiceNumber.trim(),
         invoiceAmount: cleanAmount,
+        billingPaymentAmounts: recordedPayments || undefined,
         invoicePdfUrl: invoicePdfUrl || undefined,
         status: 'billed',
         createdAt: new Date().toISOString()
@@ -12446,20 +12509,29 @@ identifier, password } = req.body;
     }
 
     // Preflight the final bill before mutating delivery parts, history, or order status.
-    const piBreakdown = getApprovedPiPaymentBreakdown(order);
+    const billedParts = candidateDeliveryParts.filter(part => ['billed', 'dispatched'].includes(part.status));
+    const finalPayments = splitDelivery ? (billedParts.every(part => part.billingPaymentAmounts)
+      ? billedParts.reduce((total, part) => ({
+          cashAmount: total.cashAmount + part.billingPaymentAmounts!.cashAmount,
+          bankAmount: total.bankAmount + part.billingPaymentAmounts!.bankAmount
+        }), { cashAmount: 0, bankAmount: 0 })
+      : null) : recordedPayments;
+    const paymentComparison = compareBillingPaymentAmounts(expectedPayments, finalPayments);
     let preflightReconciliation: ReturnType<typeof compareFinalInvoiceToPi> | undefined;
     if ((!splitDelivery || splitDeliveryComplete) && piBreakdown && Number.isFinite(Number(piBreakdown.billingComparableTotal))) {
       preflightReconciliation = compareFinalInvoiceToPi(Number(piBreakdown.billingComparableTotal), splitDelivery ? splitInvoiceAmount : cleanAmount);
+      preflightReconciliation.matched = preflightReconciliation.matched && (paymentComparison?.matched ?? true);
       if (!preflightReconciliation.matched && forceToSave !== true) {
         return res.status(409).json({
           success: false,
-          error: 'PI Amount and Billing Amount do not match.',
+          error: paymentComparison?.matched === false ? 'The cash/bank split does not match the approved PI.' : 'PI Amount and Billing Amount do not match.',
           requiresForceSave: true,
           billingReconciliation: {
             expectedPiAmount: preflightReconciliation.expected,
             finalInvoiceAmount: preflightReconciliation.actual,
             difference: preflightReconciliation.difference,
             matched: false,
+            paymentComparison,
             splitDelivery
           }
         });
@@ -12480,10 +12552,11 @@ identifier, password } = req.body;
       order.billingHistory = [];
       if (order.invoiceNumber) order.billingHistory.push({ invoiceNumber: order.invoiceNumber, invoiceAmount: order.invoiceAmount, invoicePdfUrl: order.invoicePdfUrl, approvedPiReference: null, recordedAt: order.invoiceDate || '', actorId: undefined });
     }
-    order.billingHistory.push({ invoiceNumber: invoiceNumber.trim(), invoiceAmount: cleanAmount, invoicePdfUrl, approvedPiReference: approvedPiReference(order), recordedAt: new Date().toISOString(), actorId: (req as any).user?.userId });
+    order.billingHistory.push({ invoiceNumber: invoiceNumber.trim(), invoiceAmount: cleanAmount, billingPaymentAmounts: recordedPayments || undefined, invoicePdfUrl, approvedPiReference: approvedPiReference(order), recordedAt: new Date().toISOString(), actorId: (req as any).user?.userId });
     order.invoiceNumber = splitDelivery
       ? (order.deliveryParts || []).filter(part => part.status === 'billed' || part.status === 'dispatched').map(part => part.invoiceNumber).join(', ')
       : invoiceNumber.trim();
+    order.billingPaymentAmounts = getBillingPaymentAmounts(finalPayments) || undefined;
     order.invoiceAmount = splitDelivery ? splitInvoiceAmount : cleanAmount;
     order.finalInvoiceAmount = !splitDelivery || splitDeliveryComplete ? order.invoiceAmount : undefined;
     order.billedAmount = order.invoiceAmount;
@@ -12493,7 +12566,7 @@ identifier, password } = req.body;
     let billingReconciliation: any;
     if (preflightReconciliation) {
       const reconciliation = preflightReconciliation;
-      billingReconciliation = { expectedPiAmount: reconciliation.expected, finalInvoiceAmount: reconciliation.actual, difference: reconciliation.difference, matched: reconciliation.matched, forced: !reconciliation.matched && forceToSave === true, checkedAt: new Date().toISOString(), invoiceNumber: splitDelivery ? (order.deliveryParts || []).filter(part => part.status === 'billed' || part.status === 'dispatched').map(part => part.invoiceNumber).join(', ') : invoiceNumber.trim(), splitDelivery, billedQuantity: splitDelivery ? splitBilledQuantity : undefined, totalQuantity: splitDelivery ? splitTargetQuantity : undefined };
+      billingReconciliation = { expectedPiAmount: reconciliation.expected, finalInvoiceAmount: reconciliation.actual, difference: reconciliation.difference, matched: reconciliation.matched, paymentComparison, forced: !reconciliation.matched && forceToSave === true, checkedAt: new Date().toISOString(), invoiceNumber: splitDelivery ? (order.deliveryParts || []).filter(part => part.status === 'billed' || part.status === 'dispatched').map(part => part.invoiceNumber).join(', ') : invoiceNumber.trim(), splitDelivery, billedQuantity: splitDelivery ? splitBilledQuantity : undefined, totalQuantity: splitDelivery ? splitTargetQuantity : undefined };
       (order as any).billingReconciliation = billingReconciliation;
       if (!Array.isArray((order as any).billingReconciliationHistory)) (order as any).billingReconciliationHistory = [];
       (order as any).billingReconciliationHistory.push(billingReconciliation);
@@ -12566,10 +12639,19 @@ identifier, password } = req.body;
     }
 
     const approvedBreakdown = getApprovedPiPaymentBreakdown(order);
+    const expectedPayments = getPiBillingPaymentExpectation(approvedBreakdown);
+    const recordedPayments = getBillingPaymentAmounts(req.body.billingPaymentAmounts);
+    if ((expectedPayments || req.body.billingPaymentAmounts != null) &&
+        (!recordedPayments || !compareFinalInvoiceToPi(cleanAmount, recordedPayments.cashAmount + recordedPayments.bankAmount).matched)) {
+      return res.status(400).json({ error: 'Enter cash and bank amounts that add up to this invoice amount.' });
+    }
+    const paymentComparison = compareBillingPaymentAmounts(expectedPayments, recordedPayments);
     let billingReconciliation: any;
     if (approvedBreakdown && Number.isFinite(Number(approvedBreakdown.billingComparableTotal))) {
       const comparison = compareFinalInvoiceToPi(Number(approvedBreakdown.billingComparableTotal), cleanAmount);
+      comparison.matched = comparison.matched && (paymentComparison?.matched ?? true);
       billingReconciliation = {
+        paymentComparison,
         expectedPiAmount: comparison.expected,
         finalInvoiceAmount: comparison.actual,
         difference: comparison.difference,
@@ -12581,7 +12663,7 @@ identifier, password } = req.body;
       if (!comparison.matched && forceToSave !== true) {
         return res.status(409).json({
           success: false,
-          error: 'PI Amount and Billing Amount do not match.',
+          error: paymentComparison?.matched === false ? 'The cash/bank split does not match the approved PI.' : 'PI Amount and Billing Amount do not match.',
           requiresForceSave: true,
           billingReconciliation
         });
@@ -12596,8 +12678,9 @@ identifier, password } = req.body;
       order.billingHistory = [];
       if (order.invoiceNumber) order.billingHistory.push({ invoiceNumber: order.invoiceNumber, invoiceAmount: order.invoiceAmount, invoicePdfUrl: order.invoicePdfUrl, approvedPiReference: null, recordedAt: order.invoiceDate || '', actorId: undefined });
     }
-    order.billingHistory.push({ invoiceNumber: invoiceNumber.trim(), invoiceAmount: cleanAmount, invoicePdfUrl, approvedPiReference: approvedPiReference(order), recordedAt: new Date().toISOString(), actorId: (req as any).user?.userId });
+    order.billingHistory.push({ invoiceNumber: invoiceNumber.trim(), invoiceAmount: cleanAmount, billingPaymentAmounts: recordedPayments || undefined, invoicePdfUrl, approvedPiReference: approvedPiReference(order), recordedAt: new Date().toISOString(), actorId: (req as any).user?.userId });
     order.invoiceNumber = invoiceNumber.trim();
+    order.billingPaymentAmounts = recordedPayments || undefined;
     order.invoiceAmount = cleanAmount;
     order.finalInvoiceAmount = cleanAmount;
     order.billedAmount = cleanAmount;
@@ -14403,7 +14486,7 @@ identifier, password } = req.body;
   });
 
   // Admin: Delete All Test Customer Accounts (When commanded: Delete test IDs)
-  router.delete('/customers/test-accounts', (req: Request, res: Response) => {
+  router.delete('/customers/test-accounts', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const initialCount = db.customers.length;
     
@@ -14433,7 +14516,7 @@ identifier, password } = req.body;
   });
 
   // Admin: Delete Single Customer Account
-  router.delete('/customers/:id', async (req: Request, res: Response) => {
+  router.delete('/customers/:id', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const target = db.customers.find(c => c.id === id);
@@ -14444,9 +14527,9 @@ identifier, password } = req.body;
 
     db.customers = db.customers.filter(c => c.id !== id);
     db.deletedCustomerIds = addDeletedCustomerIds(db.deletedCustomerIds, [id]);
-    await revokeMatchingSessions(session => Boolean(session.userId === id || session.identifier === target.mobile));
     logAudit(db, 'Admin', 'super_admin', 'ADMIN_ACTION', `Deleted customer: ${target.fullName} (${target.shopName}) [ID: ${target.id}]`, getClientIp(req));
-    saveDatabase(db);
+    if (await saveDatabase(db) === false) return res.status(503).json({ error: 'Could not confirm deletion. Refresh the customer list before retrying.' });
+    await revokeMatchingSessions(session => normalizeRole(session.role) === 'CUSTOMER' && Boolean(session.userId === id || session.identifier === target.mobile));
 
     return res.json({ success: true, message: `Customer ${target.shopName} removed successfully.` });
   });

@@ -106,7 +106,7 @@ export function calculatePipelineItemQuantities(
  * And Accepted Quantity = Total Deliverable Quantity
  */
 export function calculateOrderDeliverableQty(order: OrderRecordQuantitySource): number {
-  const isSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD';
+  const isSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL' || (order.factoryDivision !== 'PRODUCTION_LINE' && order.orderType === 'SKD');
   const activeItems = (order.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
 
   if (order.items && order.items.length > 0) {

@@ -44,6 +44,12 @@ export function isCustomerCreationPersistencePath(method: string, path: unknown)
     /^\/(?:api\/)?(?:customers|accounting\/customers|auth\/customer\/register)\/?$/i.test(String(path || ''));
 }
 
+/** Customer deletes preserve the historical orders attached to the account. */
+export function isCustomerDeletionPersistencePath(method: string, path: unknown): boolean {
+  return method.toUpperCase() === 'DELETE' &&
+    /^\/(?:api\/)?customers\/[^/?]+\/?$/i.test(String(path || ''));
+}
+
 /**
  * Relational rows contain the most recent per-record data_json written by the
  * CRUD routes. Prefer that row for fields it owns, while retaining snapshot-only

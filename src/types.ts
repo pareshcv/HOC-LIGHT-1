@@ -977,13 +977,15 @@ export interface OrderRecord {
   factoryStage?: 'new_order' | 'order_confirmed' | 'material_skd' | 'material_requested' | 'material_issued' | 'in_production' | 'qc' | 'qc_inspection' | 'packing' | 'packed' | 'parcel_packed' | 'billing' | 'dispatch' | 'completed' | 'cancelled';
   factoryPhotos?: FactoryPhoto[];
   billingStatus?: 'NOT_TRIGGERED' | 'BILLING_PENDING' | 'BILLING_IN_PROGRESS' | 'BILLING_COMPLETED';
+  billingPaymentAmounts?: { cashAmount: number; bankAmount: number };
+  readyStockIssue?: boolean;
   billingReconciliationProgress?: { pending: boolean; billedQuantity: number; totalQuantity: number; cumulativeInvoiceAmount: number; partCount: number; updatedAt: string };
   billingReconciliation?: { expectedPiAmount: number; finalInvoiceAmount: number; difference: number; matched: boolean; checkedAt: string; invoiceNumber: string; splitDelivery?: boolean; billedQuantity?: number; totalQuantity?: number };
   invoiceNumber?: string;
   isModifiedByAdmin?: boolean;
   isModifiedBySalesRep?: boolean;
   modifiedAt?: string;
-  billingHistory?: { invoiceNumber: string; invoiceAmount: number; invoicePdfUrl?: string; approvedPiReference: any; recordedAt: string; actorId?: string }[];
+  billingHistory?: { invoiceNumber: string; invoiceAmount: number; billingPaymentAmounts?: { cashAmount: number; bankAmount: number }; invoicePdfUrl?: string; approvedPiReference: any; recordedAt: string; actorId?: string }[];
   invoiceAmount?: number;
   finalInvoiceAmount?: number;
   billedAmount?: number;
@@ -1271,6 +1273,7 @@ export interface PIRevision {
 }
 
 export interface DeliveryPart {
+  billingPaymentAmounts?: { cashAmount: number; bankAmount: number };
   id: string;
   partNumber: number;
   quantity: number;

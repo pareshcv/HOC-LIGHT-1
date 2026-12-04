@@ -289,7 +289,12 @@ export async function createCrmReportPdf(summary: string[], sections: CrmReportS
       let x = left + 4;
       const rowText = index % 2 ? cardText : alternateText;
       lines.forEach((cellLines, col) => {
-        cellLines.forEach((value, lineIndex) => page.drawText(value, { x, y: y - 6 - lineIndex * 10, size: 7.6, font, color: rowText }));
+        const cellBaseline = y - (rowHeight - (cellLines.length - 1) * 10) / 2 - 2.2;
+        const rightAligned = totalAmount !== undefined && col === widths.length - 1;
+        cellLines.forEach((value, lineIndex) => page.drawText(value, {
+          x: rightAligned ? left + tableWidth - 6 - font.widthOfTextAtSize(value, 7.6) : x,
+          y: cellBaseline - lineIndex * 10, size: 7.6, font, color: rowText
+        }));
         x += widths[col];
       });
       y -= rowHeight;
