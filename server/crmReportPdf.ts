@@ -24,6 +24,27 @@ const contrastColor = (background: RGB) => {
   const contrastWithWhite = 1.05 / (lightness + 0.05);
   return contrastWithBlack >= contrastWithWhite ? rgb(0, 0, 0) : rgb(1, 1, 1);
 };
+const mixColor = (color: RGB, toward: RGB, fraction: number): RGB => rgb(
+  color.red + (toward.red - color.red) * fraction,
+  color.green + (toward.green - color.green) * fraction,
+  color.blue + (toward.blue - color.blue) * fraction
+);
+
+const darkBand = (color: RGB): RGB => {
+  while (luminance(color) > 0.15) color = mixColor(color, rgb(0, 0, 0), 0.25);
+  return color;
+};
+
+const accessibleStatus = (color: RGB, background: RGB, foreground: RGB): RGB => {
+  const base = luminance(background) + 0.05;
+  let value = luminance(color) + 0.05;
+  while (Math.max(base / value, value / base) < 4.5) {
+    color = mixColor(color, foreground, 0.25);
+    value = luminance(color) + 0.05;
+  }
+  return color;
+};
+
 const first = (row: any, keys: string[]) => {
   for (const key of keys) {
     const value = row?.[key];
@@ -44,6 +65,7 @@ const amountOf = (row: any) => Number(row?.totalAmount || row?.grandTotal || row
 export async function createCrmReportPdf(summary: string[], groups: Record<string, any[]>, detailed: boolean, theme: CrmReportTheme = {}): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const hocLogoPath = ['public/logos/hoc-light.jpg', 'dist/logos/hoc-light.jpg'].map(p => path.resolve(p)).find(p => fs.existsSync(p));
   const lactoLogoPath = ['public/logos/lacto-enterprise.jpg', 'dist/logos/lacto-enterprise.jpg'].map(p => path.resolve(p)).find(p => fs.existsSync(p));
   const hocLogo = hocLogoPath ? await doc.embedJpg(fs.readFileSync(hocLogoPath)) : null;
@@ -60,6 +82,11 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
   const alternateText = contrastColor(surface2);
   const panelText = contrastColor(surface3);
   const inverseText = contrastColor(primary);
+  const tableHeaderFill = darkBand(primary);
+  const totalFill = darkBand(mixColor(tableHeaderFill, accent, 0.2));
+  const bandText = rgb(1, 1, 1);
+  const belowTargetText = accessibleStatus(hexColor(undefined, darkTheme ? 'FF979D' : 'A20B25'), surface, bodyText);
+  const targetMetText = accessibleStatus(hexColor(undefined, darkTheme ? '8FF0A9' : '00733B'), surface, bodyText);
   const pageSize: [number, number] = [595.28, 841.89];
   const left = 36;
   const widths = [48, 52, 88, 58, 58, 98, 58, 63];
@@ -113,14 +140,21 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
     }
     if (line) { if (y < 55) newPage(); page.drawText(line, { x: left, y, size, font, color }); y -= size + 5; }
   };
+  const tableWidth = widths.reduce((total, width) => total + width, 0);
+  const footerClearance = 55;
+  const tableHeaderHeight = 39;
+  const totalHeight = 23;
+
   const drawTableHeader = (title: string, count: number) => {
-    if (y < 78) newPage();
-    page.drawText(`${title} · ${count} records`, { x: left, y, size: 11, font, color: bodyText });
-    y -= 17;
-    page.drawRectangle({ x: left, y: y - 3, width: 523, height: 20, color: surface3 });
+    page.drawText(`${title} · ${count} records`, { x: left, y, size: 11, font: bold, color: bodyText });
+    const bandBottom = y - 31;
+    page.drawRectangle({ x: left, y: bandBottom, width: tableWidth, height: 21, color: tableHeaderFill });
     let x = left + 4;
-    headers.forEach((header, index) => { page.drawText(header, { x, y: y + 2, size: 7.4, font, color: panelText, maxWidth: widths[index] - 5 }); x += widths[index]; });
-    y -= 21;
+    headers.forEach((header, index) => {
+      page.drawText(header, { x, y: bandBottom + 7, size: 7.4, font: bold, color: bandText, maxWidth: widths[index] - 5 });
+      x += widths[index];
+    });
+    y -= tableHeaderHeight;
   };
   const wrapCell = (value: string, maxWidth: number, size: number) => {
     const out: string[] = [];
@@ -144,7 +178,20 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
     const [, , metric, actualRaw, targetRaw] = line.split('|');
     const actual = Number(actualRaw) || 0; const target = Number(targetRaw) || 0;
     if (target <= 0) continue;
-    drawLine(`${metric.toUpperCase()}: ${metric.toLowerCase() === 'revenue' ? 'Rs. ' : ''}${actual.toLocaleString('en-IN')} / ${metric.toLowerCase() === 'revenue' ? 'Rs. ' : ''}${target.toLocaleString('en-IN')} · ${Math.min(100, Math.round(actual * 100 / target))}% achieved`, 8, bodyText);
+    const currency = metric.toLowerCase() === 'revenue' ? 'Rs. ' : '';
+    const values = `${metric.toUpperCase()}: ${currency}${actual.toLocaleString('en-IN')} / ${currency}${target.toLocaleString('en-IN')}`;
+    const met = actual >= target;
+    const percent = met ? 100 : Math.min(99, Math.round(actual * 100 / target));
+    if (y < footerClearance) newPage();
+    const size = 8;
+    const divider = Math.max(left + 160, left + font.widthOfTextAtSize(values, size) + 12);
+    page.drawText(values, { x: left, y, size, font, color: bodyText });
+    page.drawLine({ start: { x: divider, y: y - 1 }, end: { x: divider, y: y + 7 }, thickness: 0.6, color: bodyText, opacity: 0.65 });
+    const percentLabel = `${percent}%`;
+    const percentX = divider + 9;
+    page.drawText(percentLabel, { x: percentX, y, size, font: bold, color: met ? targetMetText : belowTargetText });
+    page.drawText('achieved', { x: percentX + bold.widthOfTextAtSize(percentLabel, size) + 3, y, size, font, color: bodyText });
+    y -= 13;
   }
   const metricLabels: Record<string, string> = {
     calls: 'Calls', visits: 'Shop Visits', inquiries: 'Inquiries', orders: 'Completed Orders', revenue: 'Revenue'
@@ -203,8 +250,6 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
   if (detailed) drawLine('Report guide · Calls and Visits list every interaction (repeat parties are expected). Party summaries show unique customers. Inquiries remain in their generated month and indicate conversion; Completed Orders list completed transactions.', 7, bodyText);
   if (detailed) for (const [title, rows] of Object.entries(groups)) {
     if (!rows.length) continue;
-    if (y < 82) newPage();
-    drawTableHeader(title, rows.length);
     let groupAmount = 0;
     rows.forEach((row: any, index: number) => {
       const amount = amountOf(row); groupAmount += amount;
@@ -221,8 +266,15 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
       const lines = values.map((value, i) => wrapCell(clean(String(value || '—'), i === 1 ? 80 : 60), widths[i] - 7, 7.6));
       const lineCount = Math.max(1, ...lines.map(value => value.length));
       const rowHeight = lineCount * 10 + 7;
-      if (y - rowHeight < 55) { newPage(); drawTableHeader(title, rows.length); }
-      page.drawRectangle({ x: left, y: y - rowHeight + 3, width: 523, height: rowHeight, color: index % 2 ? card : surface2, borderColor: surface3, borderWidth: .25 });
+      const totalSpace = index === rows.length - 1 ? totalHeight + 5 : 0;
+      const rowSpace = rowHeight + totalSpace;
+      if (y - rowSpace - (index === 0 ? tableHeaderHeight : 0) < footerClearance) {
+        newPage();
+        drawTableHeader(title, rows.length);
+      } else if (index === 0) {
+        drawTableHeader(title, rows.length);
+      }
+      page.drawRectangle({ x: left, y: y - rowHeight, width: tableWidth, height: rowHeight, color: index % 2 ? card : surface2, borderColor: surface3, borderWidth: .25 });
       let x = left + 4;
       const rowText = index % 2 ? cardText : alternateText;
       lines.forEach((cellLines, col) => {
@@ -231,11 +283,14 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
       });
       y -= rowHeight;
     });
-    if (y - 18 < 55) { newPage(); drawTableHeader(title, rows.length); }
-    page.drawRectangle({ x: left, y: y - 18, width: 523, height: 18, color: surface3 });
-    page.drawText(`TOTAL · ${rows.length} records`, { x: left + 5, y: y - 12, size: 7.5, font, color: panelText });
-    page.drawText(`Rs. ${groupAmount.toLocaleString('en-IN')}`, { x: left + 450, y: y - 12, size: 7.5, font, color: panelText });
-    y -= 28;
+    y -= 5;
+    page.drawRectangle({ x: left, y: y - totalHeight, width: tableWidth, height: totalHeight, color: totalFill });
+    const totalLabel = `Rs. ${groupAmount.toLocaleString('en-IN')}`;
+    const totalSize = 10.5;
+    const totalY = y - 15;
+    page.drawText(`TOTAL · ${rows.length} records`, { x: left + 6, y: totalY, size: totalSize, font: bold, color: bandText });
+    page.drawText(totalLabel, { x: left + tableWidth - bold.widthOfTextAtSize(totalLabel, totalSize) - 6, y: totalY, size: totalSize, font: bold, color: bandText });
+    y -= totalHeight + 20;
   }
   if (detailed) {
     const visitRows = groups['Visits'] || [];
