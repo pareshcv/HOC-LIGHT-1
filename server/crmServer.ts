@@ -15432,9 +15432,11 @@ identifier, password } = req.body;
         if (storeWorkActive) activeRoles.add('STORE_KEEPER_WAREHOUSE');
         if (productionWorkActive) activeRoles.add('PRODUCTION_TEAM');
         if (accountingWorkActive) activeRoles.add('ACCOUNTING');
-        if (['new_order', 'order_confirmed'].includes(currentStage)) activeRoles.add('FACTORY_MANAGER');
+        activeRoles.add('FACTORY_MANAGER');
+        activeRoles.add('FACTORY_HEAD');
         const activeDepartmentNames: Record<string, string> = {
           FACTORY_MANAGER: 'Factory Operations',
+          FACTORY_HEAD: 'Factory Operations',
           PRODUCTION_TEAM: 'Production Line',
           STORE_KEEPER_WAREHOUSE: 'Store / Raw Material',
           ACCOUNTING: 'Accounting (PI / Stock Journal / Billing)'
@@ -15466,6 +15468,7 @@ identifier, password } = req.body;
           masterOrderId: orderNumber,
           customerShopName: customerLabel,
           customerName: order.customerName || '',
+          updatedBy: reviewer,
           message: `Order #${orderNumber} for ${customerLabel} was cancelled by Admin.`,
           details: cancellationDetails,
           division: 'BOTH',
