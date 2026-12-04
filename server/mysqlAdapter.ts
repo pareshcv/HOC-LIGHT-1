@@ -4588,7 +4588,11 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false, ordersSn
 
       payloadToStore = {
         ...db,
-        orders: (Array.isArray(db.orders) ? db.orders : []).filter((order: any) => !deletedOrderIds.has(String(order?.id || '').trim())),
+        // A compact snapshot omits Orders. Keep that omission so an unrelated
+        // write cannot be interpreted as a replacement for the Orders collection.
+        orders: Array.isArray(db.orders)
+          ? db.orders.filter((order: any) => !deletedOrderIds.has(String(order?.id || '').trim()))
+          : undefined,
         customers: filterDeletedCustomerRecords(Array.isArray(db.customers) ? db.customers : [], deletedCustomerIds),
         members: filterDeletedRecords(Array.isArray(db.members) ? db.members : [], deletedMemberIds),
         salesReps: filterDeletedRecords(Array.isArray(db.salesReps) ? db.salesReps : [], deletedSalesRepIds),

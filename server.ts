@@ -68,7 +68,7 @@ import {
   run72HourRetentionCleanupSweep,
   run72HourNotificationRetentionCleanupSweep
 } from './server/mysqlAdapter';
-import { getChangedRecordIds, isDirectFactoryOrderPersistencePath, selectOrdersSnapshotForPersistence } from './server/persistenceUtils';
+import { getChangedRecordIds, isCustomerCreationPersistencePath, isDirectFactoryOrderPersistencePath, selectOrdersSnapshotForPersistence } from './server/persistenceUtils';
 import { handleApiEnquirySqlRoute } from './server/crmEnquiryHandlers';
 import { registerPageDesignRoutes } from './server/pageDesignRoutes';
 import {
@@ -191,6 +191,7 @@ function refreshOrdersSqlCutoverCache(db: any, orderIds?: string[]): void {
 
 function classifyRevisionDomains(req: Request): string[] {
   const path = String(req.path || '').toLowerCase();
+  if (isCustomerCreationPersistencePath(req.method, path)) return ['crm', 'notifications'];
   if (/\/enquiries\/[^/]+\/convert-to-order(?:\/|$)/.test(path)) return ['orders', 'enquiries', 'notifications'];
   // Direct factory orders are created under /crm, but they are order writes:
   // route them through the SQL-cutover transaction and wait for its commit.
@@ -226,7 +227,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   const isWriteRequest = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
   const isOrderMutation = String(req.path || '').startsWith('/api/') &&
     isWriteRequest &&
-    classifyRevisionDomains(req).includes('orders');
+    (classifyRevisionDomains(req).includes('orders') || isCustomerCreationPersistencePath(method, req.path));
   if (!isOrderMutation) return next();
 
   const previousRequest = orderMutationRequestTail;
@@ -1761,7 +1762,9 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
     const changedDomains = persistenceRequestContext.getStore()?.domains || ['global'];
     pendingWrite.then(success => {
       if (!success) return;
-      refreshOrdersSqlCutoverCache(db);
+      if (!requestContext?.requestRef || !isCustomerCreationPersistencePath(requestContext.requestRef.method, requestContext.requestRef.path)) {
+        refreshOrdersSqlCutoverCache(db);
+      }
       broadcastDatabaseRevision(savedRevision, savedAt, changedDomains);
     }).catch(() => {});
 

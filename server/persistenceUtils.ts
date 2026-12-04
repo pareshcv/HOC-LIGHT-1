@@ -38,6 +38,12 @@ export function isDirectFactoryOrderPersistencePath(path: unknown): boolean {
   return /^\/(?:api\/)?crm\/direct-factory-order(?:\/|$)/i.test(String(path || '').trim());
 }
 
+/** Customer registration creates an account without changing any existing order. */
+export function isCustomerCreationPersistencePath(method: string, path: unknown): boolean {
+  return method.toUpperCase() === 'POST' &&
+    /^\/(?:api\/)?(?:customers|accounting\/customers|auth\/customer\/register)\/?$/i.test(String(path || ''));
+}
+
 /**
  * Relational rows contain the most recent per-record data_json written by the
  * CRUD routes. Prefer that row for fields it owns, while retaining snapshot-only

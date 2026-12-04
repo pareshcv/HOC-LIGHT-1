@@ -45,24 +45,15 @@ const accessibleStatus = (color: RGB, background: RGB, foreground: RGB): RGB => 
   return color;
 };
 
-const first = (row: any, keys: string[]) => {
-  for (const key of keys) {
-    const value = row?.[key];
-    if (value === undefined || value === null || value === '') continue;
-    if (typeof value === 'object') {
-      const nested = value.name || value.fullName || value.shopName || value.mobile || value.phone || '';
-      if (nested) return String(nested);
-      continue;
-    }
-    return String(value);
-  }
-  return '';
-};
 const toEnglishText = (value: unknown) => String(value ?? '').normalize('NFKD').replace(/[^\x20-\x7E]/g, ' ').replace(/\s+/g, ' ').trim();
-const clean = (value: string, limit: number) => toEnglishText(value.replace(/[\r\n\t]+/g, ' ')).slice(0, limit);
-const amountOf = (row: any) => Number(row?.totalAmount || row?.grandTotal || row?.amount || row?.revenue || 0) || 0;
+export type CrmReportSections = {
+  calls: { date: string; party: string; outcome: string; followUp: string }[];
+  visits: { date: string; party: string; purpose: string; outcome: string; followUp: string; photoUrl?: string }[];
+  inquiries: { date: string; party: string; interest: string; status: string; reason: string }[];
+  orders: { date: string; party: string; status: string; amount: number }[];
+};
 
-export async function createCrmReportPdf(summary: string[], groups: Record<string, any[]>, detailed: boolean, theme: CrmReportTheme = {}): Promise<Uint8Array> {
+export async function createCrmReportPdf(summary: string[], sections: CrmReportSections, detailed: boolean, theme: CrmReportTheme = {}): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -89,8 +80,14 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
   const targetMetText = accessibleStatus(hexColor(undefined, darkTheme ? '8FF0A9' : '00733B'), surface, bodyText);
   const pageSize: [number, number] = [595.28, 841.89];
   const left = 36;
-  const widths = [48, 52, 88, 58, 58, 98, 58, 63];
-  const headers = ['Date', 'Time', 'Shop / Party', 'Contact', 'Mobile', 'Activity / Product', 'Status', 'Amount (Rs.)'];
+  const dateHeaders = ['Date', 'Time', 'Shop / Party'];
+  const dateWidths = [49, 45, 216];
+  const dateTime = (value: string) => {
+    const date = value ? new Date(value) : null;
+    if (!date || Number.isNaN(date.getTime())) return [value, ''];
+    const time = /^\d{4}-\d{2}-\d{2}$/.test(value) ? '' : date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+    return [date.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }), time];
+  };
   let page: PDFPage;
   let y: number;
   const summaryRep = toEnglishText(summary.find(line => line.startsWith('Representative:'))?.replace('Representative:', '').trim() || 'Sales Team');
@@ -140,12 +137,12 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
     }
     if (line) { if (y < 55) newPage(); page.drawText(line, { x: left, y, size, font, color }); y -= size + 5; }
   };
-  const tableWidth = widths.reduce((total, width) => total + width, 0);
+  const tableWidth = 523;
   const footerClearance = 55;
   const tableHeaderHeight = 39;
   const totalHeight = 23;
 
-  const drawTableHeader = (title: string, count: number) => {
+  const drawTableHeader = (title: string, count: number, headers: string[], widths: number[]) => {
     page.drawText(`${title} · ${count} records`, { x: left, y, size: 11, font: bold, color: bodyText });
     const bandBottom = y - 31;
     page.drawRectangle({ x: left, y: bandBottom, width: tableWidth, height: 21, color: tableHeaderFill });
@@ -164,7 +161,7 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
       line += part.segment;
     }
     if (line) out.push(line);
-    return out.slice(0, 3);
+    return out.length > 10 ? [...out.slice(0, 9), out[9].slice(0, -3) + '...'] : out;
   };
   newPage(true);
   page.drawText(summaryRep, { x: left, y, size: 17, font, color: bodyText });
@@ -247,32 +244,46 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
     });
     y -= chartHeight + gap;
   }
-  if (detailed) drawLine('Report guide · Calls and Visits list every interaction (repeat parties are expected). Party summaries show unique customers. Inquiries remain in their generated month and indicate conversion; Completed Orders list completed transactions.', 7, bodyText);
-  if (detailed) for (const [title, rows] of Object.entries(groups)) {
-    if (!rows.length) continue;
-    let groupAmount = 0;
-    rows.forEach((row: any, index: number) => {
-      const amount = amountOf(row); groupAmount += amount;
-      const rawWhen = first(row, ['timestamp','createdAt','completedAt','completionDate','date','dueDate','orderDate']);
-      const parsedWhen = rawWhen ? new Date(rawWhen) : null;
-      const whenDate = parsedWhen && !Number.isNaN(parsedWhen.getTime()) ? parsedWhen.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : rawWhen;
-      const whenTime = parsedWhen && !Number.isNaN(parsedWhen.getTime()) ? parsedWhen.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : '';
-      const party = first(row, ['shopName','customerShopName','customerName','partyName','fullName','companyName']) || '—';
-      const contact = first(row, ['contactPerson','visitorName','name','customerName']);
-      const mobile = first(row, ['mobileNumber','customerMobile','mobile','phone','customerPhone']);
-      const activity = first(row, ['productInterest','productName','modelNumber','purpose','title','description','stage','status']) || title;
-      const status = first(row, ['reportStatus','outcome','response','interestStatus','orderStatus','status']);
-      const values = [whenDate, whenTime, party, contact, mobile, activity, status, amount ? amount.toLocaleString('en-IN') : ''];
-      const lines = values.map((value, i) => wrapCell(clean(String(value || '—'), i === 1 ? 80 : 60), widths[i] - 7, 7.6));
+  const tables = [
+    {
+      title: 'Call Log',
+      headers: [...dateHeaders, 'Outcome / Interest', 'Follow-up'],
+      widths: [...dateWidths, 107, 106],
+      rows: sections.calls.map(row => [...dateTime(row.date), row.party, row.outcome, row.followUp])
+    },
+    {
+      title: 'Visit Log',
+      headers: [...dateHeaders, 'Visit Purpose', 'Outcome / Interest', 'Follow-up'],
+      widths: [...dateWidths, 70, 70, 73],
+      rows: sections.visits.map(row => [...dateTime(row.date), row.party, row.purpose, row.outcome, row.followUp])
+    },
+    {
+      title: 'Inquiries',
+      headers: [...dateHeaders, 'Interest', 'Status', 'Reason'],
+      widths: [...dateWidths, 52, 65, 96],
+      rows: sections.inquiries.map(row => [...dateTime(row.date), row.party, row.interest, row.status, row.reason])
+    },
+    {
+      title: 'Orders',
+      headers: [...dateHeaders, 'Status', 'Order Value (Rs.)'],
+      widths: [...dateWidths, 106, 107],
+      rows: sections.orders.map(row => [...dateTime(row.date), row.party, row.status, row.amount.toLocaleString('en-IN')]),
+      totalAmount: sections.orders.reduce((sum, row) => sum + row.amount, 0)
+    }
+  ];
+
+  if (detailed) for (const { title, headers, widths, rows, totalAmount } of tables) {
+    const data = rows.length ? rows : [['No records for this month.']];
+    data.forEach((values, index) => {
+      const lines = values.map((value, i) => wrapCell(toEnglishText(value) || '-', rows.length ? widths[i] - 8 : tableWidth - 8, 7.6));
       const lineCount = Math.max(1, ...lines.map(value => value.length));
       const rowHeight = lineCount * 10 + 7;
-      const totalSpace = index === rows.length - 1 ? totalHeight + 5 : 0;
-      const rowSpace = rowHeight + totalSpace;
-      if (y - rowSpace - (index === 0 ? tableHeaderHeight : 0) < footerClearance) {
+      const totalSpace = index === data.length - 1 ? totalHeight + 5 : 0;
+      if (y - rowHeight - totalSpace - (index === 0 ? tableHeaderHeight : 0) < footerClearance) {
         newPage();
-        drawTableHeader(title, rows.length);
+        drawTableHeader(title, rows.length, headers, widths);
       } else if (index === 0) {
-        drawTableHeader(title, rows.length);
+        drawTableHeader(title, rows.length, headers, widths);
       }
       page.drawRectangle({ x: left, y: y - rowHeight, width: tableWidth, height: rowHeight, color: index % 2 ? card : surface2, borderColor: surface3, borderWidth: .25 });
       let x = left + 4;
@@ -285,19 +296,21 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
     });
     y -= 5;
     page.drawRectangle({ x: left, y: y - totalHeight, width: tableWidth, height: totalHeight, color: totalFill });
-    const totalLabel = `Rs. ${groupAmount.toLocaleString('en-IN')}`;
     const totalSize = 10.5;
     const totalY = y - 15;
     page.drawText(`TOTAL · ${rows.length} records`, { x: left + 6, y: totalY, size: totalSize, font: bold, color: bandText });
-    page.drawText(totalLabel, { x: left + tableWidth - bold.widthOfTextAtSize(totalLabel, totalSize) - 6, y: totalY, size: totalSize, font: bold, color: bandText });
+    if (totalAmount !== undefined) {
+      const totalLabel = `Rs. ${totalAmount.toLocaleString('en-IN')}`;
+      page.drawText(totalLabel, { x: left + tableWidth - bold.widthOfTextAtSize(totalLabel, totalSize) - 6, y: totalY, size: totalSize, font: bold, color: bandText });
+    }
     y -= totalHeight + 20;
   }
   if (detailed) {
-    const visitRows = groups['Visits'] || [];
-    const visitsWithPhotos = visitRows
-      .filter((row: any) => typeof row?.photoUrl === 'string' && row.photoUrl.startsWith('data:image/'))
-      .slice()
-      .sort((a: any, b: any) => new Date(first(a, ['timestamp', 'createdAt', 'date']) || 0).getTime() - new Date(first(b, ['timestamp', 'createdAt', 'date']) || 0).getTime());
+    const visitsWithPhotos = sections.visits.flatMap((visit, index) =>
+      visit.photoUrl && /^data:image\/(jpeg|jpg|png);base64,/i.test(visit.photoUrl)
+        ? [{ photoUrl: visit.photoUrl, visitNumber: index + 1 }]
+        : []
+    );
     const cols = 5;
     const gap = 6;
     const photoWidth = (523 - gap * (cols - 1)) / cols;
@@ -317,7 +330,7 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
         const encoded = row.photoUrl.split(',')[1] || '';
         try {
           const bytes = Buffer.from(encoded, 'base64');
-          const photo = row.photoUrl.startsWith('data:image/png') ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+          const photo = /^data:image\/png;/i.test(row.photoUrl) ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
           const maxW = photoWidth;
           const maxH = rowHeight - 8;
           const scale = Math.min(maxW / photo.width, maxH / photo.height);
@@ -327,9 +340,9 @@ export async function createCrmReportPdf(summary: string[], groups: Record<strin
           page.drawImage(photo, { x: imageX, y: imageY, width: imageW, height: imageH });
           const badgeWidth = 34;
           page.drawRectangle({ x: imageX + imageW - badgeWidth - 2, y: imageY + imageH - 11, width: badgeWidth, height: 9, color: primary });
-          page.drawText(`Visit ${index + 1}`, { x: imageX + imageW - badgeWidth + 1, y: imageY + imageH - 9, size: 5.4, font, color: inverseText });
+          page.drawText(`Visit ${row.visitNumber}`, { x: imageX + imageW - badgeWidth + 1, y: imageY + imageH - 9, size: 5.4, font, color: inverseText });
         } catch (error) {
-          page.drawText(`Visit ${index + 1} · photo unavailable`, { x, y: top - 18, size: 6, font, color: bodyText, maxWidth: photoWidth });
+          page.drawText(`Visit ${row.visitNumber} · photo unavailable`, { x, y: top - 18, size: 6, font, color: bodyText, maxWidth: photoWidth });
         }
         if (col === cols - 1 || index === visitsWithPhotos.length - 1) y -= rowHeight + 6;
       }

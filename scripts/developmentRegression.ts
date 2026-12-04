@@ -316,8 +316,10 @@ export const developmentTests = [
     assert.equal(sessionDisplayName(staffDb, { role: 'SALES_HEAD', userId: 'head-x' }), 'Head X');
   }},
   { name: 'development: English CRM PDF exports every record across multiple pages', run: async () => {
-    const rows = Array.from({ length: 120 }, (_, i) => ({ id: `call-${i}`, shopName: 'HOC Light House', notes: `Record ${i} - Test notes for pagination` }));
-    const bytes = await createCrmReportPdf(['Total Calls: 120'], { Calls: rows }, true);
+    const calls = Array.from({ length: 120 }, (_, i) => ({
+      date: '2026-11-18T09:00:00Z', party: `HOC Light House ${i}`, outcome: 'Interested', followUp: '0 times'
+    }));
+    const bytes = await createCrmReportPdf(['Total Calls: 120'], { calls, visits: [], inquiries: [], orders: [] }, true);
     const pdf = await PDFDocument.load(bytes);
     assert(pdf.getPageCount() >= 3);
   }},
