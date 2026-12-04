@@ -1,3 +1,4 @@
+import './OrderItemSuggestionsManager.css';
 import React, { useEffect, useRef, useState } from 'react';
 import { Download, RefreshCw, Upload, Save, ListFilter, Plus, Trash2, Copy, Search } from 'lucide-react';
 import { ORDER_SUPPLY_TYPES, tryNormalizeSupplyType } from '../../utils/universalOrderItemUtils';
@@ -391,95 +392,98 @@ export const OrderItemSuggestionsManager: React.FC = () => {
     <section id="order-item-suggestion-settings" className="flex h-full min-h-0 flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 shadow-sm">
 
 
-      <div className="grid grid-cols-12 gap-2 xl:grid-cols-7">
-        <select aria-label="Order suggestion division" value={selectedCategory} disabled={busy}
-          onChange={event => { setSelectedCategory(event.target.value as SuggestionType); setManagedRows([]); setSelectedRowKeys([]); setSourceModel(''); setTargetModel(''); setLoadedCategory(null); setTypeFilter(''); setTaxFilter(''); setMessage(''); setIsError(false); }}
-          className="col-span-4 xl:col-span-1 h-10 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 text-[10px] font-black uppercase tracking-wide text-slate-900 sm:text-xs cursor-pointer">
-          {supplyTypes.map(category => <option key={category} value={category}>{category}</option>)}
-          <option value={SHOW_ALL_ITEMS}>Show All Items</option>
-        </select>
-        <button type="button" onClick={() => void loadManagedRows()} disabled={busy} className={`${buttonClass} col-span-4 xl:col-span-1 border-slate-500 bg-slate-800 text-white hover:bg-slate-700`}><ListFilter className="h-4 w-4"/><span>Load</span></button>
-        <button type="button" onClick={() => void saveManagedRows()} disabled={busy || !loadedCategory} className={`${buttonClass} col-span-4 xl:col-span-1 border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800`}><Save className="h-4 w-4"/><span>Save</span></button>
-        <button type="button" onClick={async () => {
-          const supplyType = window.prompt('New supply type name:')?.trim();
-          if (!supplyType) return;
-          setBusyAction('add-type'); setMessage(''); setIsError(false);
-          try {
-            const response = await fetch('/api/crm/admin/order-item-suggestion-types', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ supplyType }) });
-            const data = await response.json();
-            if (!response.ok || !Array.isArray(data.supplyTypes)) throw new Error(data.error || 'Could not add supply type.');
-            setSupplyTypes(data.supplyTypes); setSelectedCategory(data.supplyTypes.find((type: string) => type.toLowerCase() === supplyType.toLowerCase()) || data.supplyTypes[data.supplyTypes.length - 1] || supplyType); setManagedRows([]); setLoadedCategory(null); setMessage('Supply type added.'); setIsError(false);
-            await refreshOrderSupplyTypes();
-          } catch (error: any) { setMessage(error?.message || 'Could not add supply type.'); setIsError(true); }
-          finally { setBusyAction(''); }
-        }} disabled={busy || selectedCategory === SHOW_ALL_ITEMS} data-theme-button="primary" className={`${buttonClass} col-span-3 xl:col-span-1 border-blue-600 bg-blue-700 text-white hover:bg-blue-800`}><Plus className="h-4 w-4 shrink-0"/><span className="hidden xl:inline">Add supply type</span><span className="xl:hidden">Supply Type</span></button>
-        <button type="button" onClick={async () => {
-          if (!window.confirm(`Delete ${selectedCategory} and its saved suggestions?`)) return;
-          setBusyAction('delete-type'); setMessage(''); setIsError(false);
-          try {
-            const response = await fetch('/api/crm/admin/order-item-suggestion-types', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ supplyType: selectedCategory }) });
-            const data = await response.json();
-            if (!response.ok || !Array.isArray(data.supplyTypes) || !data.supplyTypes.length) throw new Error(data.error || 'At least one supply type must remain.');
-            setSupplyTypes(data.supplyTypes); setSelectedCategory(data.supplyTypes[0]); setManagedRows([]); setLoadedCategory(null); setMessage('Supply type and its suggestions deleted.'); setIsError(false);
-            await refreshOrderSupplyTypes();
-          } catch (error: any) { setMessage(error?.message || 'Could not delete supply type.'); setIsError(true); }
-          finally { setBusyAction(''); }
-        }} disabled={busy || supplyTypes.length <= 1 || selectedCategory === SHOW_ALL_ITEMS} className={`${buttonClass} col-span-3 xl:col-span-1 border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100`}><Trash2 className="h-4 w-4 shrink-0"/><span className="hidden xl:inline">Delete supply type</span><span className="xl:hidden">Supply Type</span></button>
-        <button type="button" onClick={() => void downloadCsv(selectedCategory)} disabled={busy || selectedCategory === SHOW_ALL_ITEMS} className={`${buttonClass} col-span-3 xl:col-span-1 border-blue-700 bg-blue-700 text-white hover:bg-blue-800`}><Download className="h-4 w-4 shrink-0"/><span className="hidden xl:inline">Download CSV</span><span className="xl:hidden">CSV</span></button>
-        <button type="button" onClick={() => { setMessage(''); setIsError(false); fileInputRef.current?.click(); }} disabled={busy || selectedCategory === SHOW_ALL_ITEMS} className={`${buttonClass} col-span-3 xl:col-span-1 border-slate-800 bg-slate-800 text-white hover:bg-slate-700`}><Upload className="h-4 w-4 shrink-0"/><span className="hidden xl:inline">Upload CSV</span><span className="xl:hidden">CSV</span></button>
-      </div>
-      <div className="grid grid-cols-6 items-center gap-2 xl:grid-cols-12">
-        <div className="order-1 col-span-6 flex min-w-0 gap-1 xl:order-none xl:col-span-3">
-          <input aria-label="Find in database" placeholder="Find in database: ID or description" value={rowSearch} onChange={event => setRowSearch(event.target.value)} className="h-10 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 text-[10px] text-slate-900 sm:text-xs" />
-          <button type="button" data-theme-button="primary" className="flex h-10 shrink-0 items-center justify-center gap-1 rounded-lg border border-blue-700 bg-blue-700 px-2 text-[10px] font-bold text-white hover:bg-blue-800 sm:text-xs" disabled={busy}
-            onClick={async () => { setBusyAction('find'); setMessage(''); setIsError(false); try { const rows = await fetchManagedRows(SHOW_ALL_ITEMS); setSelectedCategory(SHOW_ALL_ITEMS); setManagedRows(rows); setLoadedCategory(SHOW_ALL_ITEMS); setSelectedRowKeys([]); setTypeFilter(''); setTaxFilter(''); } catch (error: any) { setMessage(error?.message || 'Could not search suggestions.'); setIsError(true); } finally { setBusyAction(''); } }}><Search className="h-3.5 w-3.5"/><span className="whitespace-nowrap">Find in Database</span></button>
+      <h2 className="suggestion-grid-title shrink-0 md:hidden">Item Suggestion &amp; Tax Settings</h2>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-auto overscroll-contain touch-auto md:overflow-hidden">
+        <div className="grid shrink-0 grid-cols-12 gap-2 xl:grid-cols-7 xl:pr-12">
+          <select aria-label="Order suggestion division" value={selectedCategory} disabled={busy}
+            onChange={event => { setSelectedCategory(event.target.value as SuggestionType); setManagedRows([]); setSelectedRowKeys([]); setSourceModel(''); setTargetModel(''); setLoadedCategory(null); setTypeFilter(''); setTaxFilter(''); setMessage(''); setIsError(false); }}
+            className="col-span-4 xl:col-span-1 h-10 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 text-[10px] font-black uppercase tracking-wide text-slate-900 sm:text-xs cursor-pointer">
+            {supplyTypes.map(category => <option key={category} value={category}>{category}</option>)}
+            <option value={SHOW_ALL_ITEMS}>Show All Items</option>
+          </select>
+          <button type="button" onClick={() => void loadManagedRows()} disabled={busy} className={`${buttonClass} col-span-4 xl:col-span-1 border-slate-500 bg-slate-800 text-white hover:bg-slate-700`}><ListFilter className="h-4 w-4"/><span>Load</span></button>
+          <button type="button" onClick={() => void saveManagedRows()} disabled={busy || !loadedCategory} className={`${buttonClass} col-span-4 xl:col-span-1 border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800`}><Save className="h-4 w-4"/><span>Save</span></button>
+          <button type="button" onClick={async () => {
+            const supplyType = window.prompt('New supply type name:')?.trim();
+            if (!supplyType) return;
+            setBusyAction('add-type'); setMessage(''); setIsError(false);
+            try {
+              const response = await fetch('/api/crm/admin/order-item-suggestion-types', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ supplyType }) });
+              const data = await response.json();
+              if (!response.ok || !Array.isArray(data.supplyTypes)) throw new Error(data.error || 'Could not add supply type.');
+              setSupplyTypes(data.supplyTypes); setSelectedCategory(data.supplyTypes.find((type: string) => type.toLowerCase() === supplyType.toLowerCase()) || data.supplyTypes[data.supplyTypes.length - 1] || supplyType); setManagedRows([]); setLoadedCategory(null); setMessage('Supply type added.'); setIsError(false);
+              await refreshOrderSupplyTypes();
+            } catch (error: any) { setMessage(error?.message || 'Could not add supply type.'); setIsError(true); }
+            finally { setBusyAction(''); }
+          }} disabled={busy || selectedCategory === SHOW_ALL_ITEMS} data-theme-button="primary" className={`${buttonClass} col-span-3 xl:col-span-1 border-blue-600 bg-blue-700 text-white hover:bg-blue-800`}><Plus className="h-4 w-4 shrink-0"/><span className="hidden xl:inline">Add supply type</span><span className="xl:hidden">Supply Type</span></button>
+          <button type="button" onClick={async () => {
+            if (!window.confirm(`Delete ${selectedCategory} and its saved suggestions?`)) return;
+            setBusyAction('delete-type'); setMessage(''); setIsError(false);
+            try {
+              const response = await fetch('/api/crm/admin/order-item-suggestion-types', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ supplyType: selectedCategory }) });
+              const data = await response.json();
+              if (!response.ok || !Array.isArray(data.supplyTypes) || !data.supplyTypes.length) throw new Error(data.error || 'At least one supply type must remain.');
+              setSupplyTypes(data.supplyTypes); setSelectedCategory(data.supplyTypes[0]); setManagedRows([]); setLoadedCategory(null); setMessage('Supply type and its suggestions deleted.'); setIsError(false);
+              await refreshOrderSupplyTypes();
+            } catch (error: any) { setMessage(error?.message || 'Could not delete supply type.'); setIsError(true); }
+            finally { setBusyAction(''); }
+          }} disabled={busy || supplyTypes.length <= 1 || selectedCategory === SHOW_ALL_ITEMS} className={`${buttonClass} col-span-3 xl:col-span-1 border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100`}><Trash2 className="h-4 w-4 shrink-0"/><span className="hidden xl:inline">Delete supply type</span><span className="xl:hidden">Supply Type</span></button>
+          <button type="button" onClick={() => void downloadCsv(selectedCategory)} disabled={busy || selectedCategory === SHOW_ALL_ITEMS} className={`${buttonClass} col-span-3 xl:col-span-1 border-blue-700 bg-blue-700 text-white hover:bg-blue-800`}><Download className="h-4 w-4 shrink-0"/><span className="hidden xl:inline">Download CSV</span><span className="xl:hidden">CSV</span></button>
+          <button type="button" onClick={() => { setMessage(''); setIsError(false); fileInputRef.current?.click(); }} disabled={busy || selectedCategory === SHOW_ALL_ITEMS} className={`${buttonClass} col-span-3 xl:col-span-1 border-slate-800 bg-slate-800 text-white hover:bg-slate-700`}><Upload className="h-4 w-4 shrink-0"/><span className="hidden xl:inline">Upload CSV</span><span className="xl:hidden">CSV</span></button>
         </div>
-        <button type="button" disabled={busy || !selectedRows.length} onClick={() => void deleteSelectedRows()} className="order-4 col-span-2 h-10 min-w-0 whitespace-nowrap rounded-lg border border-rose-400 bg-rose-50 px-1 text-[10px] font-bold text-rose-700 hover:bg-rose-100 xl:order-none xl:col-span-1 xl:text-xs">Delete Selected ({selectedRowKeys.length})</button>
-        <button type="button" disabled={busy || selectedCategory === SHOW_ALL_ITEMS || !loadedCategory} onClick={() => setManagedRows(rows => [...rows, { supplyType: selectedCategory, value: '', taxPercentage: 18, customFields: {} }])} className="order-2 col-span-2 h-10 whitespace-nowrap rounded-lg border border-slate-500 bg-white px-2 text-[10px] font-bold text-slate-900 hover:bg-slate-50 xl:order-none xl:col-span-1 xl:text-xs">Add Row</button>
-        <button type="button" disabled={busy} onClick={() => void addCustomColumn()} className="order-3 col-span-2 h-9 whitespace-nowrap rounded-lg border border-slate-500 bg-white px-2 text-[10px] font-bold text-slate-900 hover:bg-slate-50 xl:order-none xl:col-span-2 xl:text-xs">Add Column</button>
-        <label className="order-5 col-span-2 flex h-10 min-w-0 items-center gap-1 whitespace-nowrap text-[10px] font-semibold text-slate-700 xl:order-none xl:col-span-2 xl:text-xs">Existing model
-          <input aria-label="Existing model prefix" value={sourceModel} onChange={event => setSourceModel(event.target.value)} disabled={busy || !selectedRows.length} className="h-8 min-w-0 flex-1 rounded border border-slate-300 bg-white px-1 text-[10px] sm:text-xs" />
-        </label>
-        <label className="order-6 col-span-2 flex h-9 min-w-0 items-center gap-1 whitespace-nowrap text-[10px] font-semibold text-slate-700 xl:order-none xl:col-span-2 xl:text-xs">New model
-          <input aria-label="New model number" value={targetModel} onChange={event => setTargetModel(event.target.value)} disabled={busy || !selectedRows.length} className="h-8 min-w-0 flex-1 rounded border border-slate-300 bg-white px-1 text-[10px] sm:text-xs" />
-        </label>
-        <button type="button" disabled={busy || !selectedRows.length} onClick={() => void cloneSelectedRows()} className="order-7 col-span-2 flex h-9 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-blue-300 bg-white px-1 text-[10px] font-bold text-blue-800 hover:bg-blue-50 xl:order-none xl:col-span-1 xl:text-xs"><Copy className="h-3.5 w-3.5 shrink-0"/>Copy Variants</button>
-      </div>
-      <input ref={fileInputRef} type="file" accept=".csv,text/csv" className="hidden" aria-label={`Choose updated ${selectedCategory} suggestions CSV`} onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; void uploadCsv(selectedCategory, file); }} />
+        <div className="suggestion-grid-tools grid shrink-0 grid-cols-6 items-center gap-2 xl:pr-12">
+          <div className="order-1 col-span-6 flex min-w-0 gap-1 xl:order-none xl:col-span-3">
+            <input aria-label="Find in database" placeholder="Find in database: ID or description" value={rowSearch} onChange={event => setRowSearch(event.target.value)} className="h-10 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 text-[10px] text-slate-900 sm:text-xs" />
+            <button type="button" data-theme-button="primary" className="flex h-10 shrink-0 items-center justify-center gap-1 rounded-lg border border-blue-700 bg-blue-700 px-2 text-[10px] font-bold text-white hover:bg-blue-800 sm:text-xs" disabled={busy}
+              onClick={async () => { setBusyAction('find'); setMessage(''); setIsError(false); try { const rows = await fetchManagedRows(SHOW_ALL_ITEMS); setSelectedCategory(SHOW_ALL_ITEMS); setManagedRows(rows); setLoadedCategory(SHOW_ALL_ITEMS); setSelectedRowKeys([]); setTypeFilter(''); setTaxFilter(''); } catch (error: any) { setMessage(error?.message || 'Could not search suggestions.'); setIsError(true); } finally { setBusyAction(''); } }}><Search className="h-3.5 w-3.5"/><span className="whitespace-nowrap">Find in Database</span></button>
+          </div>
+          <button type="button" disabled={busy || !selectedRows.length} onClick={() => void deleteSelectedRows()} className="order-4 col-span-2 h-10 min-w-0 whitespace-nowrap rounded-lg border border-rose-400 bg-rose-50 px-1 text-[10px] font-bold text-rose-700 hover:bg-rose-100 xl:order-none xl:col-span-1 xl:text-xs">Delete Selected ({selectedRowKeys.length})</button>
+          <button type="button" disabled={busy || selectedCategory === SHOW_ALL_ITEMS || !loadedCategory} onClick={() => setManagedRows(rows => [...rows, { supplyType: selectedCategory, value: '', taxPercentage: 18, customFields: {} }])} className="order-2 col-span-2 h-10 whitespace-nowrap rounded-lg border border-slate-500 bg-white px-2 text-[10px] font-bold text-slate-900 hover:bg-slate-50 xl:order-none xl:col-span-1 xl:text-xs">Add Row</button>
+          <button type="button" disabled={busy} onClick={() => void addCustomColumn()} className="order-3 col-span-2 h-9 whitespace-nowrap rounded-lg border border-slate-500 bg-white px-2 text-[10px] font-bold text-slate-900 hover:bg-slate-50 xl:order-none xl:col-span-2 xl:text-xs">Add Column</button>
+          <label className="order-5 col-span-2 flex h-10 min-w-0 items-center gap-1 whitespace-nowrap text-[10px] font-semibold text-slate-700 xl:order-none xl:col-span-2 xl:text-xs">Existing model
+            <input aria-label="Existing model prefix" value={sourceModel} onChange={event => setSourceModel(event.target.value)} disabled={busy || !selectedRows.length} className="h-8 min-w-0 flex-1 rounded border border-slate-300 bg-white px-1 text-[10px] sm:text-xs" />
+          </label>
+          <label className="order-6 col-span-2 flex h-9 min-w-0 items-center gap-1 whitespace-nowrap text-[10px] font-semibold text-slate-700 xl:order-none xl:col-span-2 xl:text-xs">New model
+            <input aria-label="New model number" value={targetModel} onChange={event => setTargetModel(event.target.value)} disabled={busy || !selectedRows.length} className="h-8 min-w-0 flex-1 rounded border border-slate-300 bg-white px-1 text-[10px] sm:text-xs" />
+          </label>
+          <button type="button" disabled={busy || !selectedRows.length} onClick={() => void cloneSelectedRows()} className="order-7 col-span-2 flex h-9 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-blue-300 bg-white px-1 text-[10px] font-bold text-blue-800 hover:bg-blue-50 xl:order-none xl:col-span-1 xl:text-xs"><Copy className="h-3.5 w-3.5 shrink-0"/>Copy Variants</button>
+        </div>
+        <input ref={fileInputRef} type="file" accept=".csv,text/csv" className="hidden" aria-label={`Choose updated ${selectedCategory} suggestions CSV`} onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; void uploadCsv(selectedCategory, file); }} />
 
-      <datalist id="order-item-parent-housing-options">{housingRows.map(housing => <option key={housing.id} value={housing.value} />)}</datalist>
-      <div className="min-h-0 max-h-[70vh] overflow-auto xl:max-h-[80vh] rounded-xl border border-slate-950 bg-white">
-        <div className="sticky top-0 z-30 flex h-10 items-center border-b border-slate-950 bg-slate-900 px-3 text-sm font-bold text-white">Item Suggestion &amp; Tax Settings</div>
-        <table className="w-full min-w-[760px] border-collapse bg-white text-left text-[10px] text-black">
-          <thead className="sticky top-10 z-20 bg-slate-900 text-sm font-bold text-white"><tr>
-            <th className="border border-slate-950 bg-slate-900 px-1 py-1 font-bold text-white whitespace-nowrap"><input type="checkbox" aria-label="Select all loaded suggestion rows" checked={allRowsSelected} onChange={event => { if (event.target.checked) { setSelectedRowKeys(managedRows.map(rowKey)); const first = managedRows[0]?.value.trim().split(/\s+/)[0] || ''; setSourceModel(first); } else { setSelectedRowKeys([]); setSourceModel(''); } }} /></th>
-            <th className="border border-slate-950 bg-slate-900 px-1 py-1 font-bold text-white whitespace-nowrap">S.No.</th><th className="border border-slate-950 bg-slate-900 px-1 py-1 font-bold text-white whitespace-nowrap">ID</th><th className="border border-slate-950 bg-slate-900 px-1 py-1 font-bold text-white whitespace-nowrap">{selectedCategory === SHOW_ALL_ITEMS ? <select aria-label="Filter by supply type" value={typeFilter} onChange={event => setTypeFilter(event.target.value)} className="max-w-28 bg-slate-900 text-white"><option value="">All supply types</option>{supplyTypes.map(type => <option key={type} value={type}>{type}</option>)}</select> : "Supply Type"}</th>
-            <th className="border border-slate-950 bg-slate-900 px-1 py-1 font-bold text-white whitespace-nowrap">Item Description</th><th className="border border-slate-950 bg-slate-900 px-1 py-1 font-bold text-white whitespace-nowrap">{selectedCategory === SHOW_ALL_ITEMS ? <select aria-label="Filter by tax percentage" value={taxFilter} onChange={event => setTaxFilter(event.target.value)} className="bg-slate-900 text-white"><option value="">Tax %: All</option><option value="5">5%</option><option value="18">18%</option></select> : "Tax %"}</th>
-            <th className="border border-slate-950 bg-slate-900 px-1 py-1 font-bold text-white whitespace-nowrap">Parent Housing</th>{customColumns.map(column => <th key={column.key} className="border border-slate-950 bg-slate-900 px-1 py-1 font-bold text-white whitespace-nowrap">{column.label}</th>)}
-          </tr></thead>
-          <tbody>{displayedRows.map(({ row, index }, visibleIndex) => {
-            const key = rowKey(row, index);
-            const rowEditable = Boolean(loadedCategory);
-            return (
-              <tr key={key}>
-                <td className="border border-slate-950 bg-white px-1 py-0 text-black"><input type="checkbox" aria-label={`Select suggestion row ${index + 1}`} checked={selectedRowKeys.includes(key)} onChange={event => {
-                  setSelectedRowKeys(previous => event.target.checked ? [...previous, key] : previous.filter(value => value !== key));
-                  if (event.target.checked && !selectedRowKeys.length) setSourceModel(row.value.trim().split(/\s+/)[0] || '');
-                }} /></td>
-                <td className="border border-slate-950 bg-white px-1 py-0 font-mono text-black">{visibleIndex + 1}</td>
-                <td className="border border-slate-950 bg-white px-1 py-0 text-black"><input aria-label="Suggestion ID" value={row.id || ''} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, id: event.target.value } : item))} className="h-4 w-16 rounded-none border-0 bg-white px-1 py-0 text-[10px] text-black disabled:bg-white" /></td>
-                <td className="border border-slate-950 bg-white px-1 py-0 text-black"><select aria-label="Suggestion supply type" value={row.supplyType} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, supplyType: event.target.value } : item))} className="h-4 w-28 rounded-none border-0 bg-white px-1 py-0 text-black text-[10px] disabled:bg-white">{supplyTypes.map(type => <option key={type} value={type}>{type}</option>)}</select></td>
-                <td className="border border-slate-950 bg-white px-1 py-0 text-black"><input aria-label={`Description for ${row.supplyType} row ${visibleIndex + 1}`} value={row.value} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, value: event.target.value } : item))} className="h-4 w-full rounded-none border-0 bg-white px-1 py-0 text-black text-[10px] disabled:bg-white" /></td>
-                <td className="border border-slate-950 bg-white px-1 py-0 text-black"><select aria-label={`Tax percentage for ${row.value || 'new item'}`} value={[5,18].includes(Number(row.taxPercentage)) ? Number(row.taxPercentage) : 18} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, taxPercentage: Number(event.target.value) as ItemTaxPercentage } : item))} className="h-4 rounded-none border-0 bg-white px-1 py-0 text-black text-[10px] disabled:bg-white"><option value={5}>5%</option><option value={18}>18%</option></select></td>
-                <td className="border border-slate-950 bg-white px-1 py-0 text-black">{row.supplyType === 'Finish' ? <input aria-label={`Parent housing for ${row.value || 'item'}`} list="order-item-parent-housing-options" value={row.parentHousingValue || ''} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, parentHousingValue: event.target.value, parentHousingId: undefined } : item))} className="h-4 w-40 rounded-none border-0 bg-white px-1 py-0 text-black text-[10px] text-black disabled:bg-white" /> : '—'}</td>
-                {customColumns.map(column => <td key={column.key} className="border border-slate-950 bg-white px-1 py-0 text-black"><input aria-label={column.label + ' for ' + (row.value || 'new item')} value={row.customFields?.[column.key] || ''} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, customFields: { ...(item.customFields || {}), [column.key]: event.target.value } } : item))} className="h-4 w-full rounded-none border-0 bg-white px-1 py-0 text-[10px] text-black disabled:bg-white" /></td>)}
-              </tr>
-            );
-          })}</tbody>
-        </table>
-      </div>
+        <datalist id="order-item-parent-housing-options">{housingRows.map(housing => <option key={housing.id} value={housing.value} />)}</datalist>
+        <h2 className="suggestion-grid-title hidden shrink-0 md:flex">Item Suggestion &amp; Tax Settings</h2>
+        <div className="suggestion-grid md:min-h-0 md:flex-1 md:overflow-auto">
+          <table className="w-full min-w-[760px] border-separate border-spacing-0 bg-white text-left text-[10px] text-black">
+            <thead className="sticky top-0 z-20 bg-slate-900 text-sm font-bold text-white"><tr>
+              <th className="border border-slate-950 bg-slate-900 px-1 py-1 font-bold text-white whitespace-nowrap"><input type="checkbox" aria-label="Select all loaded suggestion rows" checked={allRowsSelected} onChange={event => { if (event.target.checked) { setSelectedRowKeys(managedRows.map(rowKey)); const first = managedRows[0]?.value.trim().split(/\s+/)[0] || ''; setSourceModel(first); } else { setSelectedRowKeys([]); setSourceModel(''); } }} /></th>
+              <th className="border border-slate-950 bg-slate-900 px-1 py-1 font-bold text-white whitespace-nowrap">S.No.</th><th className="border border-slate-950 bg-slate-900 px-1 py-1 font-bold text-white whitespace-nowrap">ID</th><th className="border border-slate-950 bg-slate-900 px-1 py-1 font-bold text-white whitespace-nowrap">{selectedCategory === SHOW_ALL_ITEMS ? <select aria-label="Filter by supply type" value={typeFilter} onChange={event => setTypeFilter(event.target.value)} className="max-w-28 bg-slate-900 text-white"><option value="">All supply types</option>{supplyTypes.map(type => <option key={type} value={type}>{type}</option>)}</select> : "Supply Type"}</th>
+              <th className="border border-slate-950 bg-slate-900 px-1 py-1 font-bold text-white whitespace-nowrap">Item Description</th><th className="border border-slate-950 bg-slate-900 px-1 py-1 font-bold text-white whitespace-nowrap">{selectedCategory === SHOW_ALL_ITEMS ? <select aria-label="Filter by tax percentage" value={taxFilter} onChange={event => setTaxFilter(event.target.value)} className="bg-slate-900 text-white"><option value="">Tax %: All</option><option value="5">5%</option><option value="18">18%</option></select> : "Tax %"}</th>
+              <th className="border border-slate-950 bg-slate-900 px-1 py-1 font-bold text-white whitespace-nowrap">Parent Housing</th>{customColumns.map(column => <th key={column.key} className="border border-slate-950 bg-slate-900 px-1 py-1 font-bold text-white whitespace-nowrap">{column.label}</th>)}
+            </tr></thead>
+            <tbody>{displayedRows.map(({ row, index }, visibleIndex) => {
+              const key = rowKey(row, index);
+              const rowEditable = Boolean(loadedCategory);
+              return (
+                <tr key={key}>
+                  <td className="border border-slate-950 bg-white px-1 py-0 text-black"><input type="checkbox" aria-label={`Select suggestion row ${index + 1}`} checked={selectedRowKeys.includes(key)} onChange={event => {
+                    setSelectedRowKeys(previous => event.target.checked ? [...previous, key] : previous.filter(value => value !== key));
+                    if (event.target.checked && !selectedRowKeys.length) setSourceModel(row.value.trim().split(/\s+/)[0] || '');
+                  }} /></td>
+                  <td className="border border-slate-950 bg-white px-1 py-0 font-mono text-black">{visibleIndex + 1}</td>
+                  <td className="border border-slate-950 bg-white px-1 py-0 text-black"><input aria-label="Suggestion ID" value={row.id || ''} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, id: event.target.value } : item))} className="h-4 w-16 rounded-none border-0 bg-white px-1 py-0 text-[10px] text-black disabled:bg-white" /></td>
+                  <td className="border border-slate-950 bg-white px-1 py-0 text-black"><select aria-label="Suggestion supply type" value={row.supplyType} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, supplyType: event.target.value } : item))} className="h-4 w-28 rounded-none border-0 bg-white px-1 py-0 text-black text-[10px] disabled:bg-white">{supplyTypes.map(type => <option key={type} value={type}>{type}</option>)}</select></td>
+                  <td className="border border-slate-950 bg-white px-1 py-0 text-black"><input aria-label={`Description for ${row.supplyType} row ${visibleIndex + 1}`} value={row.value} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, value: event.target.value } : item))} className="h-4 w-full rounded-none border-0 bg-white px-1 py-0 text-black text-[10px] disabled:bg-white" /></td>
+                  <td className="border border-slate-950 bg-white px-1 py-0 text-black"><select aria-label={`Tax percentage for ${row.value || 'new item'}`} value={[5,18].includes(Number(row.taxPercentage)) ? Number(row.taxPercentage) : 18} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, taxPercentage: Number(event.target.value) as ItemTaxPercentage } : item))} className="h-4 rounded-none border-0 bg-white px-1 py-0 text-black text-[10px] disabled:bg-white"><option value={5}>5%</option><option value={18}>18%</option></select></td>
+                  <td className="border border-slate-950 bg-white px-1 py-0 text-black">{row.supplyType === 'Finish' ? <input aria-label={`Parent housing for ${row.value || 'item'}`} list="order-item-parent-housing-options" value={row.parentHousingValue || ''} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, parentHousingValue: event.target.value, parentHousingId: undefined } : item))} className="h-4 w-40 rounded-none border-0 bg-white px-1 py-0 text-black text-[10px] text-black disabled:bg-white" /> : '—'}</td>
+                  {customColumns.map(column => <td key={column.key} className="border border-slate-950 bg-white px-1 py-0 text-black"><input aria-label={column.label + ' for ' + (row.value || 'new item')} value={row.customFields?.[column.key] || ''} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, customFields: { ...(item.customFields || {}), [column.key]: event.target.value } } : item))} className="h-4 w-full rounded-none border-0 bg-white px-1 py-0 text-[10px] text-black disabled:bg-white" /></td>)}
+                </tr>
+              );
+            })}</tbody>
+          </table>
+        </div>
 
-      {message && <p role={isError ? 'alert' : 'status'} className={`text-[11px] font-semibold ${isError ? 'text-rose-700' : 'text-emerald-700'}`}>{message}</p>}
+        {message && <p role={isError ? 'alert' : 'status'} className={`shrink-0 text-[11px] font-semibold ${isError ? 'text-rose-700' : 'text-emerald-700'}`}>{message}</p>}
+      </div>
     </section>
   );
 };

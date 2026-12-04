@@ -244,9 +244,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       </aside>
 
       {/* Main Admin Content Container */}
-      <main data-theme-surface-level="1" className={`flex-1 min-h-0 min-w-0 w-full max-w-full overflow-x-hidden p-0 overscroll-contain ${activeTab === 'item_suggestions' ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+      <main data-theme-surface-level="1" className={`flex-1 min-h-0 min-w-0 w-full max-w-full overflow-x-hidden p-0 overscroll-contain ${activeTab === 'item_suggestions' ? 'flex flex-col overflow-hidden [&>div:first-child]:shrink-0' : 'overflow-y-auto'}`}>
         <AdminQuickControls activeTab={activeTab} setActiveTab={setActiveTab} />
-        <div className={activeTab === 'item_suggestions' ? 'flex h-full min-h-0 flex-col px-1.5 py-1 sm:px-4 sm:py-4' : activeTab === 'dashboard' ? 'px-1.5 py-1 sm:p-4' : 'px-1.5 py-1 sm:px-4 sm:py-4'}>{activeTab === 'design_studio' && isMainAdmin ? <PageDesignStudio setCurrentView={onOpenPage} /> : children}</div>
+        <div className={activeTab === 'item_suggestions' ? 'flex min-h-0 flex-1 flex-col px-1.5 py-1 sm:px-4 sm:py-4 md:pt-6' : activeTab === 'dashboard' ? 'px-1.5 py-1 sm:p-4' : 'px-1.5 py-1 sm:px-4 sm:py-4'}>{activeTab === 'design_studio' && isMainAdmin ? <PageDesignStudio setCurrentView={onOpenPage} /> : children}</div>
       </main>
     </div>
   );

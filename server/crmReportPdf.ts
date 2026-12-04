@@ -53,6 +53,10 @@ export type CrmReportSections = {
   orders: { date: string; party: string; status: string; amount: number }[];
 };
 
+export function sumCrmReportRevenue(orders: CrmReportSections['orders']): number {
+  return orders.reduce((paise, order) => paise + Math.round(order.amount * 100), 0) / 100;
+}
+
 export async function createCrmReportPdf(summary: string[], sections: CrmReportSections, detailed: boolean, theme: CrmReportTheme = {}): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
@@ -265,10 +269,10 @@ export async function createCrmReportPdf(summary: string[], sections: CrmReportS
     },
     {
       title: 'Orders',
-      headers: [...dateHeaders, 'Status', 'Order Value (Rs.)'],
+      headers: [...dateHeaders, 'Status', 'Revenue (Rs.)'],
       widths: [...dateWidths, 106, 107],
       rows: sections.orders.map(row => [...dateTime(row.date), row.party, row.status, row.amount.toLocaleString('en-IN')]),
-      totalAmount: sections.orders.reduce((sum, row) => sum + row.amount, 0)
+      totalAmount: sumCrmReportRevenue(sections.orders)
     }
   ];
 

@@ -1,0 +1,61 @@
+#order-item-suggestion-settings .suggestion-grid-title {
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.5rem;
+  background: #000;
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+@media (min-width: 48rem) {
+  #root #admin-layout #order-item-suggestion-settings .suggestion-grid {
+    background: #fff;
+    color-scheme: light;
+  }
+
+  #root #admin-layout #order-item-suggestion-settings .suggestion-grid :is(table, th, td) {
+    background: #fff !important;
+    color: #000 !important;
+    border-color: #000 !important;
+  }
+
+  #root #admin-layout #order-item-suggestion-settings .suggestion-grid :is(th, td) {
+    border-width: 0 1px 1px 0;
+  }
+
+  #root #admin-layout #order-item-suggestion-settings .suggestion-grid tr > :first-child {
+    border-left-width: 1px;
+  }
+
+  #root #admin-layout #order-item-suggestion-settings .suggestion-grid thead th {
+    border-top-width: 1px;
+  }
+
+  #root #admin-layout #order-item-suggestion-settings .suggestion-grid :is(input:not([type="checkbox"]), select) {
+    background: transparent !important;
+    color: #000 !important;
+    border-color: transparent !important;
+  }
+
+  #root #admin-layout #order-item-suggestion-settings .suggestion-grid tr > :nth-child(n+2):nth-child(-n+4) {
+    background: #d1d5db !important;
+  }
+}
+
+@media (min-width: 80rem) {
+  #order-item-suggestion-settings .suggestion-grid-tools {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  #order-item-suggestion-settings .suggestion-grid-tools > * {
+    flex: 1 0 auto;
+    padding-inline: 0.5rem;
+  }
+
+  #order-item-suggestion-settings .suggestion-grid-tools > :first-child {
+    flex-grow: 2;
+  }
+}
