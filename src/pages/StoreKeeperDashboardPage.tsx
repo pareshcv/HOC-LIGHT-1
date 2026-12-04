@@ -246,7 +246,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data)) {
-          setActiveAlerts(data.filter((alert: any) => alert.eventType !== 'ORDER_CANCELLED'));
+          setActiveAlerts(data);
         }
       }
     } catch (e) {
@@ -1689,35 +1689,37 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
       {/* FULLSCREEN BLOCKING ALERT OVERLAY (Admin Order Modification Alert) */}
       {activeAlerts.length > 0 && (
-        <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center p-4 bg-slate-950/95 text-white backdrop-blur-md">
-          <div className={`w-full max-w-xl border-4 rounded-3xl p-6 sm:p-8 space-y-6 text-center shadow-2xl ${activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-50 border-emerald-600 shadow-emerald-900/20' : 'bg-sky-50 border-sky-600 shadow-sky-900/20'}`}>
-            <div className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto border-2 animate-pulse ${activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-100 text-emerald-700 border-emerald-600' : 'bg-sky-100 text-sky-700 border-sky-600'}`}>
+        <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center p-4 ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-700/95' : 'bg-slate-950/95'} text-white backdrop-blur-md">
+          <div className={`w-full max-w-xl border-4 rounded-3xl p-6 sm:p-8 space-y-6 text-center shadow-2xl ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-50 border-rose-700 shadow-rose-900/20' : activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-50 border-emerald-600 shadow-emerald-900/20' : 'bg-sky-50 border-sky-600 shadow-sky-900/20'}`}>
+            <div className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto border-2 animate-pulse ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-100 text-rose-800 border-rose-700' : activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-100 text-emerald-700 border-emerald-600' : 'bg-sky-100 text-sky-700 border-sky-600'}`}>
               <AlertTriangle className="w-10 h-10 animate-bounce" />
             </div>
 
             <div className="space-y-2">
-              <h2 className={`text-2xl sm:text-3xl font-black tracking-tight ${activeAlerts[0]?.colorVariant === 'admin-edit' ? 'text-emerald-900' : 'text-sky-900'}`}>
-                ORDER SPECIFICATION CHANGES!
+              <h2 className={`text-2xl sm:text-3xl font-black tracking-tight ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'text-rose-900' : activeAlerts[0]?.colorVariant === 'admin-edit' ? 'text-emerald-900' : 'text-sky-900'}`}>
+                {activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'ORDER CANCELLED' : 'ORDER SPECIFICATION CHANGES!'}
               </h2>
               <p className="text-slate-800 font-extrabold text-sm sm:text-base">
-                {activeAlerts[0]?.updatedBy || (activeAlerts[0]?.colorVariant === 'admin-edit' ? 'Admin' : 'Sales Representative')} modified the specifications or quantities of this active order.
+                {activeAlerts[0]?.updatedBy || (activeAlerts[0]?.colorVariant === 'admin-edit' ? 'Admin' : 'Sales Representative')} {activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'cancelled this order.' : 'modified this order.'}
               </p>
             </div>
 
             <div className="p-4 rounded-2xl border border-slate-200 bg-white">
               <span className="text-slate-600 text-xs block font-bold uppercase">Impacted Order ID</span>
               <span className={`font-mono font-black text-xl sm:text-2xl tracking-wider block mt-1 ${activeAlerts[0]?.colorVariant === 'admin-edit' ? 'text-emerald-900' : 'text-sky-900'}`}>
-                #{activeAlerts[0].orderId}
+                #{activeAlerts[0].masterOrderId || activeAlerts[0].orderId}
               </span>
             </div>
 
-            <p className="text-xs text-slate-700 leading-relaxed font-semibold">
-              The specifications for this order have been updated. You must acknowledge this notice to review the revised order requirements.
-            </p>
+            <div className="max-h-48 overflow-y-auto rounded-xl border border-rose-200 bg-white p-3 text-left text-xs text-slate-700">
+              <p className="font-semibold">{activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'Acknowledge this cancellation before continuing.' : 'Acknowledge this change before continuing.'}</p>
+              {Array.isArray(activeAlerts[0]?.details) && activeAlerts[0].details.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5">{activeAlerts[0].details.map((detail: string, index: number) => <li key={index}>{detail}</li>)}</ul>}
+              {activeAlerts[0]?.customerShopName && <p className="mt-2 font-bold">Customer: {activeAlerts[0].customerShopName}</p>}
+            </div>
 
             <button
               onClick={() => handleAcknowledgeAlert(activeAlerts[0].id, activeAlerts[0].orderId)}
-              className={`w-full py-4 active:scale-[0.98] text-slate-950 font-black text-sm rounded-2xl shadow-lg cursor-pointer transition-all uppercase tracking-wider flex items-center justify-center gap-2 ${activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-300 hover:bg-emerald-400 shadow-emerald-700/20' : 'bg-sky-300 hover:bg-sky-400 shadow-sky-700/20'}`}
+              className={`w-full py-4 active:scale-[0.98] text-slate-950 font-black text-sm rounded-2xl shadow-lg cursor-pointer transition-all uppercase tracking-wider flex items-center justify-center gap-2 ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-rose-700/20' : activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-300 hover:bg-emerald-400 shadow-emerald-700/20' : 'bg-sky-300 hover:bg-sky-400 shadow-sky-700/20'}`}
             >
               <Check className="w-5 h-5 stroke-[2.5]" />
               <span>OK, Accept & View Changes</span>
