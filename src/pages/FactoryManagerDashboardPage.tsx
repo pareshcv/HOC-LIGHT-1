@@ -681,7 +681,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
           activeStageId={activeNavTab}
           onSelectStage={(s) => setActiveNavTab(s)}
           onSyncData={handleSyncData}
-          headerExtra={!['mounting_pcb', 'order_search', 'profile_settings', 'production_line', 'skd_line'].includes(activeNavTab) ? <MonthlyOrderReport onMonthOrdersChange={setMonthlyOrders} /> : undefined}
+          headerExtra={!['mounting_pcb', 'order_search', 'profile_settings', 'production_line', 'skd_line'].includes(activeNavTab) ? <MonthlyOrderReport scope="factory" onMonthOrdersChange={setMonthlyOrders} /> : undefined}
           syncing={syncing}
         />
 
