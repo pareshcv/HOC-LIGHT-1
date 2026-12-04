@@ -4063,7 +4063,24 @@ tests.push(
         const searched = await searchedResponse.json() as any;
         assert.equal(searched.totalMatches, 1, 'search total reflects the filtered result');
         assert.equal(searched.factoryOrderCounts.total, 4, 'search must not shrink global stage badges');
-        assert.equal(sqlReadCalls, 4, 'summary and each list request use the injected SQL read adapter');
+        const otherMonthResponse = await fetch(`${endpoint}?window=initial&orderMonth=2026-12&pendingFirst=1`, { headers });
+        assert.equal(otherMonthResponse.status, 200);
+        const otherMonth = await otherMonthResponse.json() as any;
+        assert.deepEqual(otherMonth.orders.map((order: any) => order.id), ['route-running']);
+        assert.deepEqual(otherMonth.factoryOrderCounts, { total: 4, running: 1, completed: 0, cancelled: 0, rejected: 0 });
+
+        const cancelledResponse = await fetch(`${endpoint}?window=initial&factoryBucket=cancelled_rejected&orderMonth=2026-11`, { headers });
+        assert.equal(cancelledResponse.status, 200);
+        const cancelled = await cancelledResponse.json() as any;
+        assert.deepEqual(cancelled.orders.map((order: any) => order.id), ['route-cancelled', 'route-rejected']);
+
+        const allFactoryResponse = await fetch(`${endpoint}?window=monthly-report&scope=factory&month=2026-11`, { headers });
+        assert.equal(allFactoryResponse.status, 200);
+        const allFactory = await allFactoryResponse.json() as any;
+        assert.deepEqual(allFactory.records.map((order: any) => order.id), [
+          'route-completed', 'route-cancelled', 'route-rejected', 'route-running'
+        ]);
+        assert.equal(sqlReadCalls, 7, 'summary and each list request use the injected SQL read adapter');
       } finally {
         if (previousFlag === undefined) delete process.env.HOC_SQL_CUTOVER_ORDERS;
         else process.env.HOC_SQL_CUTOVER_ORDERS = previousFlag;

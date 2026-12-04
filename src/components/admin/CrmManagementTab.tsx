@@ -1,5 +1,6 @@
 import { InlineLoadMoreButton } from '../common/InlineLoadMoreButton';
-import { MonthlyOrderReport } from '../dashboard/MonthlyOrderReport';
+import { useOrderMonthOptions } from '../dashboard/MonthlyOrderReport';
+import { MonthSelect } from '../dashboard/MonthSelect';
 import { onAppDataRefresh } from '../../utils/appDataRefresh';
 import { useHorizontalScrollRetention } from '../../hooks/useHorizontalScrollRetention';
 import { EnquiryItemTable } from '../dashboard/EnquiryItemTable';
@@ -762,6 +763,8 @@ export const CrmManagementTab: React.FC = () => {
   useEffect(() => {
     try { sessionStorage.setItem('hoc_crm_factory_order_tab', factoryOrderTab); } catch {}
   }, [factoryOrderTab]);
+  const [orderMonth, setOrderMonth] = useState(currentReportMonth);
+  const { options: orderMonthOptions, currentCount } = useOrderMonthOptions('all');
   const [orderSearchQuery, setOrderSearchQuery] = useState('');
   const [orderRepFilter, setOrderRepFilter] = useState('ALL');
   const [orderCustomerFilter, setOrderCustomerFilter] = useState('ALL');
@@ -951,7 +954,9 @@ export const CrmManagementTab: React.FC = () => {
   const [reportLoading, setReportLoading] = useState(false);
   const [reportError, setReportError] = useState('');
   const [monthlyRepAnalytics, setMonthlyRepAnalytics] = useState<{ month: string; targets: any[] } | null>(null);
-  const openSalesReport = async (rep: SalesRepresentative, month = reportMonth) => {
+  const reportRequestRef = React.useRef(0);
+  const openSalesReport = async (rep: SalesRepresentative, month = currentReportMonth()) => {
+    const request = ++reportRequestRef.current;
     setReportRep(rep); setReportMonth(month); setReportPayload(null); setReportTargets(null); setReportError(''); setReportLoading(true);
     try {
       const token = localStorage.getItem('hoc_member_token') || '';
@@ -960,6 +965,7 @@ export const CrmManagementTab: React.FC = () => {
       const monthOptionsPayload = monthOptionsResponse.ok ? await monthOptionsResponse.json() : { months: [] };
       if (!monthOptionsResponse.ok) throw new Error(monthOptionsPayload.error || 'Unable to load report months.');
       const months = reportMonthOptions(monthOptionsPayload.months || []);
+      if (request !== reportRequestRef.current) return;
       setAvailableReportMonths(months);
       const selectedMonth = months.includes(month) ? month : months[0] || currentReportMonth();
       setReportMonth(selectedMonth);
@@ -968,9 +974,10 @@ export const CrmManagementTab: React.FC = () => {
       const [report, targetData] = await Promise.all([reportResponse.json(), targetResponse.json()]);
       if (!reportResponse.ok) throw new Error(report.error || 'Unable to load this report.');
       if (!targetResponse.ok) throw new Error(targetData.error || 'Unable to load target overview.');
+      if (request !== reportRequestRef.current) return;
       setReportPayload(report); setReportTargets((targetData.targets || []).find((item: any) => item.id === rep.id) || null);
-    } catch (error: any) { setReportError(error?.message || 'Unable to load this report.'); }
-    finally { setReportLoading(false); }
+    } catch (error: any) { if (request === reportRequestRef.current) setReportError(error?.message || 'Unable to load this report.'); }
+    finally { if (request === reportRequestRef.current) setReportLoading(false); }
   };
   const exportSalesReport = async (kind: 'pdf' | 'xlsx') => {
     if (!reportRep || !reportPayload) return;
@@ -1005,8 +1012,8 @@ export const CrmManagementTab: React.FC = () => {
   }, [selectedRepPerformance?.id]);
   const [pipelineStageFilter, setPipelineStageFilter] = useState<string>('all');
 
-  const crmLatestViewRef = React.useRef({ factoryOrderTab, orderSearchQuery, customerSearch, inquirySearch, subTab });
-  crmLatestViewRef.current = { factoryOrderTab, orderSearchQuery, customerSearch, inquirySearch, subTab };
+  const crmLatestViewRef = React.useRef({ factoryOrderTab, orderMonth, orderSearchQuery, customerSearch, inquirySearch, subTab });
+  crmLatestViewRef.current = { factoryOrderTab, orderMonth, orderSearchQuery, customerSearch, inquirySearch, subTab };
 
   useEffect(() => {
     void loadAllCrmData();
@@ -1054,7 +1061,7 @@ export const CrmManagementTab: React.FC = () => {
         fetch('/api/sales-reps?all=true&forAdmin=true').catch(() => null),
         fetch(`/api/customers?limit=50${currentView.customerSearch.trim() ? `&q=${encodeURIComponent(currentView.customerSearch.trim())}` : ''}`).catch(() => null),
         fetch(`/api/crm/enquiries?limit=50${currentView.inquirySearch.trim() ? `&q=${encodeURIComponent(currentView.inquirySearch.trim())}` : ''}`).catch(() => null),
-        fetch(`/api/orders?window=initial&factoryBucket=${currentView.factoryOrderTab}&q=${encodeURIComponent(currentView.orderSearchQuery.trim())}`).catch(() => null),
+        fetch(`/api/orders?window=initial&factoryBucket=${currentView.factoryOrderTab}&orderMonth=${currentView.orderMonth}&q=${encodeURIComponent(currentView.orderSearchQuery.trim())}`).catch(() => null),
         fetch('/api/crm/audit-logs?limit=50').catch(() => null),
         fetch('/api/members').catch(() => null),
         monthlyAnalyticsRequest
@@ -1097,11 +1104,11 @@ export const CrmManagementTab: React.FC = () => {
       if (ordRes?.ok) {
         const payload = await safeJson(ordRes);
         const data = Array.isArray(payload) ? payload : Array.isArray(payload?.orders) ? payload.orders : null;
-        if (orderRequestSequence === crmOrderRequestSequenceRef.current && data && currentView.factoryOrderTab === crmLatestViewRef.current.factoryOrderTab && currentView.orderSearchQuery === crmLatestViewRef.current.orderSearchQuery) {
+        if (orderRequestSequence === crmOrderRequestSequenceRef.current && data && currentView.factoryOrderTab === crmLatestViewRef.current.factoryOrderTab && currentView.orderMonth === crmLatestViewRef.current.orderMonth && currentView.orderSearchQuery === crmLatestViewRef.current.orderSearchQuery) {
           setOrders(data);
           setHasOlderOrders(Boolean(payload?.hasMore));
           setOlderOrdersCursor(payload?.nextCursor || null);
-          setTotalOrderCount(Number(payload?.totalMatches ?? data.length));
+          setTotalOrderCount(Number(payload?.factoryOrderCounts?.total ?? payload?.totalMatches ?? data.length));
           if (payload?.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
           setOrdersFeedError('');
           setOrdersLastSuccessfulRefresh(new Date().toISOString());
@@ -1202,7 +1209,7 @@ export const CrmManagementTab: React.FC = () => {
   }, [inquirySearch]);
 
   const loadCrmOrders = async (tab = factoryOrderTab, append = false): Promise<boolean | null> => {
-    if (loadingOlderOrders) return null;
+    if (append && loadingOlderOrders) return null;
     const orderRequestSequence = ++crmOrderRequestSequenceRef.current;
     setLoadingOlderOrders(true);
     try {
@@ -1210,6 +1217,7 @@ export const CrmManagementTab: React.FC = () => {
         window: append ? 'older' : 'initial',
         limit: '50',
         factoryBucket: tab,
+        orderMonth,
         q: orderSearchQuery.trim()
       });
       if (append && olderOrdersCursor) params.set('cursor', olderOrdersCursor);
@@ -1219,7 +1227,7 @@ export const CrmManagementTab: React.FC = () => {
         return res.status >= 500 ? null : false;
       }
       const payload = await res.json();
-      if (orderRequestSequence !== crmOrderRequestSequenceRef.current || tab !== crmLatestViewRef.current.factoryOrderTab || orderSearchQuery !== crmLatestViewRef.current.orderSearchQuery) return null;
+      if (orderRequestSequence !== crmOrderRequestSequenceRef.current || orderMonth !== crmLatestViewRef.current.orderMonth || tab !== crmLatestViewRef.current.factoryOrderTab || orderSearchQuery !== crmLatestViewRef.current.orderSearchQuery) return null;
       const page: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
       setOrders(current => {
         if (!append) return page;
@@ -1243,16 +1251,13 @@ export const CrmManagementTab: React.FC = () => {
   };
   const loadOlderOrders = () => loadCrmOrders(factoryOrderTab, true);
 
-  const orderSearchEffectReady = React.useRef(false);
   useEffect(() => {
-    if (!orderSearchEffectReady.current) {
-      orderSearchEffectReady.current = true;
-      return;
-    }
     if (subTab !== 'orders') return;
+    setHasOlderOrders(false);
+    setOlderOrdersCursor(null);
     const timer = window.setTimeout(() => { void loadCrmOrders(factoryOrderTab, false); }, orderSearchQuery.trim() ? 300 : 0);
     return () => window.clearTimeout(timer);
-  }, [orderSearchQuery]);
+  }, [subTab, factoryOrderTab, orderMonth, orderSearchQuery]);
 
   const handleOpenAddRep = () => {
     setEditingRep(null);
@@ -1635,16 +1640,17 @@ export const CrmManagementTab: React.FC = () => {
               : 'bg-[var(--theme-surface-2)] text-[var(--theme-surface-heading-2)] border-[var(--theme-surface-border-2)]'
           }`}
         >
-          <div className="flex items-center justify-between w-full">
+          <div className="flex items-center gap-1 w-full">
             <ShoppingBag className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'orders' ? 'text-slate-950' : 'text-purple-600'}`} />
+            <span className="min-w-0 flex-1 break-words text-xs font-extrabold leading-tight sm:text-sm">Customer Orders</span>
             <span data-theme-crm-stat-count className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
               subTab === 'orders' ? 'bg-slate-950 text-amber-400' : 'bg-[var(--theme-surface-3)] text-[var(--theme-surface-heading-3)] border border-[var(--theme-surface-border-3)]'
             }`}>
               {totalOrderCount}
             </span>
           </div>
-          <span className="text-xs sm:text-sm md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
-            Customer Orders
+          <span className="text-[10px] font-semibold leading-tight">
+            Current Month: {currentCount?.toLocaleString('en-IN') ?? '…'}
           </span>
         </button>
 
@@ -2248,7 +2254,7 @@ export const CrmManagementTab: React.FC = () => {
       {/* 4. ORDERS MODULE */}
       {subTab === 'orders' && (
         <div className="space-y-3">
-          <MonthlyOrderReport />
+          <MonthSelect value={orderMonth} options={orderMonthOptions} label="Select customer order month" busy={loadingOlderOrders} onChange={month => { setOrders([]); setFactoryOrderCounts(counts => ({ ...counts, completed: 0, cancelled: 0, rejected: 0 })); setOrderMonth(month); }} />
           {ordersFeedError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
             <div><p className="font-bold">{ordersFeedError}</p><p className="mt-1 text-xs">{ordersLastSuccessfulRefresh ? `Last successful refresh: ${new Date(ordersLastSuccessfulRefresh).toLocaleString('en-IN')}` : 'No successful refresh is available yet.'}</p></div>
             <button type="button" onClick={() => { void loadCrmOrders(factoryOrderTab, false); }} className="rounded-lg border border-red-400 bg-white px-3 py-2 text-xs font-bold text-red-800">Retry</button>
@@ -2262,7 +2268,7 @@ export const CrmManagementTab: React.FC = () => {
           >
             <button
               type="button"
-              onClick={() => preserveFactoryOrderTabScroll(() => { setFactoryOrderTab('running'); setOrderStatusFilter('ALL'); void loadCrmOrders('running', false); })}
+              onClick={() => preserveFactoryOrderTabScroll(() => { setFactoryOrderTab('running'); setOrderStatusFilter('ALL'); })}
               aria-pressed={factoryOrderTab === 'running'}
               className={`theme-filter-tab px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
                 factoryOrderTab === 'running'
@@ -2280,7 +2286,7 @@ export const CrmManagementTab: React.FC = () => {
 
             <button
               type="button"
-              onClick={() => preserveFactoryOrderTabScroll(() => { setFactoryOrderTab('completed'); setOrderStatusFilter('ALL'); void loadCrmOrders('completed', false); })}
+              onClick={() => preserveFactoryOrderTabScroll(() => { setFactoryOrderTab('completed'); setOrderStatusFilter('ALL'); })}
               aria-pressed={factoryOrderTab === 'completed'}
               className={`theme-filter-tab px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
                 factoryOrderTab === 'completed'
@@ -2298,7 +2304,7 @@ export const CrmManagementTab: React.FC = () => {
 
             <button
               type="button"
-              onClick={() => preserveFactoryOrderTabScroll(() => { setFactoryOrderTab('cancelled_rejected'); setOrderStatusFilter('ALL'); void loadCrmOrders('cancelled_rejected', false); })}
+              onClick={() => preserveFactoryOrderTabScroll(() => { setFactoryOrderTab('cancelled_rejected'); setOrderStatusFilter('ALL'); })}
               aria-pressed={factoryOrderTab === 'cancelled_rejected'}
               className={`theme-filter-tab px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
                 factoryOrderTab === 'cancelled_rejected'
@@ -4134,10 +4140,19 @@ span className={`record-status-badge ${rep.status === 'active' ? 'record-status-
           <section data-theme-surface-level="2" className="my-auto w-full max-w-6xl overflow-hidden rounded-2xl border border-[var(--theme-surface-border-2)] bg-[var(--theme-surface-2)] shadow-2xl">
             <div data-theme-navigation className="flex items-center justify-between gap-3 border-b border-[var(--theme-surface-border-2)] px-4 py-3 sm:px-5 sm:py-3.5">
               <div><h2 data-theme-foreground="navigation" className="text-base sm:text-lg font-black">Monthly Sales Report</h2><p data-theme-foreground="navigation" className="mt-0.5 text-xs opacity-85">{reportRep.name} · {reportRep.employeeId} · Month-based achievement and activity registers</p></div>
-              <button type="button" onClick={()=>setReportRep(null)} data-theme-button="close" aria-label="Close monthly sales report" className="p-1.5 rounded-xl cursor-pointer shrink-0"><X className="w-5 h-5" /></button>
+              <button type="button" onClick={() => { reportRequestRef.current++; setReportRep(null); }} data-theme-button="close" aria-label="Close monthly sales report" className="p-1.5 rounded-xl cursor-pointer shrink-0"><X className="w-5 h-5" /></button>
             </div>
             <header data-theme-surface-level="3" className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--theme-surface-border-3)] bg-[var(--theme-surface-3)] px-4 py-2.5 sm:px-5">
-              <label className="flex items-center gap-2 text-xs font-bold text-[var(--theme-surface-body-3)]"><span>Month</span><select aria-label="Report month" value={reportMonth} onChange={event=>void openSalesReport(reportRep,event.target.value)} className="rounded-xl border border-[var(--theme-input-border)] bg-[var(--theme-input)] px-3 py-1.5 text-xs font-semibold text-[var(--theme-input-text)]">{(reportMonthOptions(availableReportMonths).length ? reportMonthOptions(availableReportMonths) : [reportMonth]).map(month=><option key={month} value={month}>{formatReportMonth(month)}</option>)}</select></label>
+              <div className="flex items-center gap-2 text-xs font-bold text-[var(--theme-surface-body-3)]">
+                <span>Month</span>
+                <MonthSelect
+                  value={reportMonth}
+                  options={reportMonthOptions(availableReportMonths).map(month => ({ value: month, label: formatReportMonth(month) }))}
+                  onChange={month => { void openSalesReport(reportRep, month); }}
+                  label="Report month"
+                  busy={reportLoading}
+                />
+              </div>
               <div className="flex flex-wrap items-center gap-2"><button type="button" disabled={reportLoading||!reportPayload} onClick={()=>void exportSalesReport('pdf').catch(error=>setReportError(error.message))} className="rounded-xl bg-[var(--theme-button)] px-3.5 py-1.5 text-xs font-bold text-[var(--theme-button-text)] disabled:opacity-50 cursor-pointer">PDF</button><button type="button" disabled={reportLoading||!reportPayload} onClick={()=>void exportSalesReport('xlsx').catch(error=>setReportError(error.message))} className="rounded-xl bg-[var(--theme-button-success)] px-3.5 py-1.5 text-xs font-bold text-[var(--theme-button-success-text)] disabled:opacity-50 cursor-pointer">Excel</button></div>
             </header>
             <div className="max-h-[calc(100dvh-11rem)] space-y-4 overflow-y-auto p-4 sm:p-5">

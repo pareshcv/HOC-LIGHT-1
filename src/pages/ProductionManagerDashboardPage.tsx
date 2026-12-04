@@ -1,3 +1,6 @@
+import { classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
+import { currentReportMonth } from '../utils/reportMonth';
+import { getYearMonth } from '../utils/pipelineDateUtils';
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { useEnsureQueueRows } from '../hooks/useEnsureQueueRows';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
@@ -320,7 +323,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       if (!isBackground && orders.length === 0) {
         setLoading(true);
       }
-      const res = await fetchOrderWrite('/api/orders?window=initial&pendingFirst=1', {
+      const res = await fetchOrderWrite(`/api/orders?window=initial&pendingFirst=1&orderMonth=${currentReportMonth()}`, {
         headers: getAuthHeaders(),
         credentials: 'same-origin'
       });
@@ -366,7 +369,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     if (loadingOlderOrders) return null;
     setLoadingOlderOrders(true);
     try {
-      const params = new URLSearchParams({ window: 'older', limit: '50', pendingFirst: '1' });
+      const params = new URLSearchParams({ window: 'older', limit: '50', pendingFirst: '1', orderMonth: currentReportMonth() });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetchOrderWrite(`/api/orders?${params.toString()}`, {
         headers: getAuthHeaders(),
@@ -427,9 +430,9 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       monthlyOrders
         ? Array.from(new Map([
             ...monthlyOrders,
-            ...orders.filter(order => !isOrderCancelled(order) && normalizeOrderStage(order.factoryStage) !== 'completed' && normalizeOrderStage(order.orderStatus) !== 'completed')
+            ...orders.filter(order => classifyFactoryOrderTab(order) === 'running')
           ].map(order => [order.id, order])).values())
-        : orders.slice(),
+        : orders.filter(order => classifyFactoryOrderTab(order) === 'running' || getYearMonth(order) === currentReportMonth()),
       dueDaysFilter
     ),
     orderSortOption
@@ -438,7 +441,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   // CORE RULE: Production Manager receives ONLY Production Line orders from Factory Manager
   const productionOrders = allOrdersForQueues.filter(isProductionLineOrder);
   const isProductionTerminal = (order: OrderRecord) =>
-    isOrderCancelled(order) || normalizeOrderStage(order.factoryStage) === 'completed' || normalizeOrderStage(order.orderStatus) === 'completed';
+    classifyFactoryOrderTab(order) !== 'running';
 
   // Sub-stages for Production Line
   const newQueue = productionOrders.filter(o => 
@@ -465,9 +468,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const dispatchQueue = productionOrders.filter(o => 
     !isProductionTerminal(o) && normalizeOrderStage(o.factoryStage) === 'dispatch'
   );
-  const completedQueue = productionOrders.filter(o => 
-    isOrderCancelled(o) || normalizeOrderStage(o.factoryStage) === 'completed' || normalizeOrderStage(o.orderStatus) === 'completed'
-  );
+  const completedQueue = productionOrders.filter(isProductionTerminal);
 
   const stageCount = (key: string, fallback: number) => monthlyOrders ? fallback : (dashboardStageCounts[key] ?? fallback);
 
@@ -526,7 +527,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       return !isProductionTerminal(order) && (stage === 'packing' || stage === 'dispatch');
     }
     if (activeNavTab === 'completed') {
-      return isOrderCancelled(order) || normalizeOrderStage(order.factoryStage) === 'completed' || normalizeOrderStage(order.orderStatus) === 'completed';
+      return isProductionTerminal(order);
     }
     if (activeNavTab === 'all_orders') {
       return true;
@@ -886,7 +887,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     queueKey: `production:${activeNavTab}:${activeStage}`,
     expectedCount: activeQueueCount,
     visibleCount: filteredOrders.length,
-    hasMore: hasOlderOrders,
+    hasMore: !monthlyOrders && hasOlderOrders,
     loadingMore: loadingOlderOrders,
     searchActive: Boolean(searchQuery.trim()) || dueDaysFilter !== 'ALL',
     loadMore: loadOlderOrders
@@ -949,7 +950,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 setActiveNavTab('production_line');
               }}
               onSyncData={handleSyncData}
-              headerExtra={!['order_search', 'profile_settings'].includes(activeNavTab) ? <MonthlyOrderReport scope="production" onMonthOrdersChange={setMonthlyOrders} /> : undefined}
+              headerExtra={!['order_search', 'profile_settings'].includes(activeNavTab) ? <MonthlyOrderReport scope="production" onMonthOrdersChange={setMonthlyOrders} refreshKey={orders} /> : undefined}
               syncing={syncing}
             />
 
@@ -2156,7 +2157,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         onClose={() => setIsScannerOpen(false)}
         onScanSuccess={handleScanSuccess}
       />
-      {!['order_search', 'mounting_pcb', 'profile_settings'].includes(activeNavTab) && <InlineLoadMoreButton hasMore={hasOlderOrders} loading={loadingOlderOrders} onClick={() => { void loadOlderOrders(); }} label="Load more orders" loadingLabel="Loading orders…" />}
+      {!monthlyOrders && !['order_search', 'mounting_pcb', 'profile_settings'].includes(activeNavTab) && <InlineLoadMoreButton hasMore={hasOlderOrders} loading={loadingOlderOrders} onClick={() => { void loadOlderOrders(); }} label="Load more orders" loadingLabel="Loading orders…" />}
     </OperationalDashboardLayout>
   );
 };

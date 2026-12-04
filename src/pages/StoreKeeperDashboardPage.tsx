@@ -1,3 +1,6 @@
+import { classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
+import { currentReportMonth } from '../utils/reportMonth';
+import { getYearMonth } from '../utils/pipelineDateUtils';
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { useEnsureQueueRows } from '../hooks/useEnsureQueueRows';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
@@ -297,7 +300,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       if (!isBackground && orders.length === 0) {
         setLoading(true);
       }
-      const res = await fetchOrderWrite('/api/orders?window=initial&pendingFirst=1', {
+      const res = await fetchOrderWrite(`/api/orders?window=initial&pendingFirst=1&orderMonth=${currentReportMonth()}`, {
         headers: getAuthHeaders(),
         credentials: 'same-origin'
       });
@@ -335,7 +338,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     if (loadingOlderOrders) return null;
     setLoadingOlderOrders(true);
     try {
-      const params = new URLSearchParams({ window: 'older', limit: '50', pendingFirst: '1' });
+      const params = new URLSearchParams({ window: 'older', limit: '50', pendingFirst: '1', orderMonth: currentReportMonth() });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetchOrderWrite(`/api/orders?${params.toString()}`, {
         headers: getAuthHeaders(),
@@ -384,7 +387,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   // Segregation of Orders for Store Keeper:
   // Helper to determine if an order is completed for Store Keeper
   const isStoreCompleted = (o: OrderRecord) => {
-    if (isOrderCancelled(o)) return true;
+    if (classifyFactoryOrderTab(o) !== 'running') return true;
     const isDirectSkd = o.orderSource === 'DIRECT_SKD' || o.factoryDivision === 'RAW_MATERIAL';
     if (isDirectSkd) {
       return o.factoryStage === 'completed' || o.orderStatus === 'completed' || o.orderStatus === 'dispatched';
@@ -443,9 +446,9 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       monthlyOrders
         ? Array.from(new Map([
             ...monthlyOrders,
-            ...orders.filter(order => !isStoreCompleted(order))
+            ...orders.filter(order => !isStoreCompleted(order) && classifyFactoryOrderTab(order) === 'running')
           ].map(order => [order.id, order])).values())
-        : orders.slice(),
+        : orders.filter(order => !isStoreCompleted(order) || getYearMonth(order) === currentReportMonth()),
       dueDaysFilter
     ),
     orderSortOption
@@ -777,7 +780,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     queueKey: `store:${currentStage}`,
     expectedCount: activeQueueCount,
     visibleCount: displayedOrders.length,
-    hasMore: hasOlderOrders,
+    hasMore: !monthlyOrders && hasOlderOrders,
     loadingMore: loadingOlderOrders,
     searchActive: Boolean(searchQuery.trim()) || dueDaysFilter !== 'ALL',
     loadMore: loadOlderOrders
@@ -834,7 +837,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
             setActiveNavTab(s);
           }}
           onSyncData={handleSyncData}
-          headerExtra={!['order_search', 'profile_settings'].includes(activeNavTab) ? <MonthlyOrderReport scope="store" onMonthOrdersChange={setMonthlyOrders} /> : undefined}
+          headerExtra={!['order_search', 'profile_settings'].includes(activeNavTab) ? <MonthlyOrderReport scope="store" onMonthOrdersChange={setMonthlyOrders} refreshKey={orders} /> : undefined}
           syncing={syncing}
         />
 
@@ -1821,7 +1824,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
         onClose={() => setIsScannerOpen(false)}
         onScanSuccess={handleScanSuccess}
       />
-      {!['order_search', 'mounting_pcb', 'profile_settings'].includes(activeNavTab) && <InlineLoadMoreButton hasMore={hasOlderOrders} loading={loadingOlderOrders} onClick={() => { void loadOlderOrders(); }} label="Load more orders" loadingLabel="Loading orders…" />}
+      {!monthlyOrders && !['order_search', 'mounting_pcb', 'profile_settings'].includes(activeNavTab) && <InlineLoadMoreButton hasMore={hasOlderOrders} loading={loadingOlderOrders} onClick={() => { void loadOlderOrders(); }} label="Load more orders" loadingLabel="Loading orders…" />}
     </OperationalDashboardLayout>
   );
 };

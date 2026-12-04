@@ -1,11 +1,9 @@
 import React, { useId } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, X } from 'lucide-react';
+import { X } from 'lucide-react';
 
-const monthLabel = (month: string) => {
-  const [year, value] = month.split('-').map(Number);
-  return new Date(year, value - 1, 1).toLocaleString('en-IN', { month: 'short', year: '2-digit' }).toUpperCase();
-};
+import { MonthSelect } from './MonthSelect';
+import { formatReportMonth } from '../../utils/reportMonth';
 
 export const monthLongLabel = (month: string) => {
   const [year, value] = month.split('-').map(Number);
@@ -33,26 +31,14 @@ export function MonthlyReportView({
   const titleId = useId();
   return (
     <>
-      <label data-month-select-shell="true" className="inline-flex w-[12rem] shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-700 shadow-3xs sm:w-[16rem] md:w-[17rem]" aria-label="Select report month">
-        <span className="hidden sm:inline">{label}:</span>
-        <select
-          aria-label="Select report month"
-          value={monthKey}
-          onChange={event => {
-            onSelect(event.target.value);
-          }}
-          disabled={loading || months.length === 0}
-          className="min-w-0 max-w-none flex-1 cursor-pointer appearance-none bg-transparent text-xs font-black text-slate-900 outline-none disabled:opacity-60"
-        >
-          <option value="" disabled>{loading ? 'Loading…' : months.length === 0 ? 'No months' : 'Month'}</option>
-          {months.map(item => (
-            <option key={item.month} value={item.month}>
-              {monthLabel(item.month)} · {item.count.toLocaleString('en-IN')}
-            </option>
-          ))}
-        </select>
-        <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 shrink-0 pointer-events-none" />
-      </label>
+      <MonthSelect
+        value={monthKey}
+        options={months.map(item => ({ value: item.month, label: `${formatReportMonth(item.month)} · ${item.count.toLocaleString('en-IN')}` }))}
+        onChange={onSelect}
+        label={`Select ${label.toLowerCase()} report month`}
+        busy={loading}
+        allowReselect
+      />
 
       {open && createPortal(
         <div data-theme-scope="admin" data-theme-overlay="true" className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-3 sm:p-6" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}>
