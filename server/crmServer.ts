@@ -15953,7 +15953,6 @@ identifier, password } = req.body;
       targetStage: String(order.factoryStage || 'running'),
       targetDepartment: targetDepartmentName,
       updatedBy: editorName,
-      updatedByRole: isRepEdit ? 'SALES_REPRESENTATIVE' : 'MAIN_ADMIN',
       details: [
         \`Customer: \${order.customerShopName || order.customerName || 'Customer'}\`,
         \`Changed by: \${editorName} (\${isRepEdit ? 'Sales' : 'Admin'})\`,
