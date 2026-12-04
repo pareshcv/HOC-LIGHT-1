@@ -1640,16 +1640,16 @@ export const CrmManagementTab: React.FC = () => {
               : 'bg-[var(--theme-surface-2)] text-[var(--theme-surface-heading-2)] border-[var(--theme-surface-border-2)]'
           }`}
         >
-          <div className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-1 gap-y-0.5 sm:flex sm:items-center sm:gap-1">
+          <div className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-1 gap-y-1.5 sm:flex sm:items-center sm:gap-1">
             <ShoppingBag className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'orders' ? 'text-slate-950' : 'text-purple-600'}`} />
-            <span className="col-span-2 row-start-2 min-w-0 flex-1 text-[11px] font-extrabold leading-none sm:break-words sm:text-sm sm:leading-tight"><span className="whitespace-nowrap sm:whitespace-normal">Customer</span><br className="sm:hidden" /><span className="hidden sm:inline"> </span>Orders</span>
+            <span className="col-span-2 row-start-2 min-w-0 flex-1 max-sm:whitespace-nowrap text-[clamp(9px,2.65vw,11px)] font-extrabold leading-none sm:break-words sm:text-sm sm:leading-tight">Customer Orders</span>
             <span data-theme-crm-stat-count className={`col-start-2 row-start-1 justify-self-end px-1.5 max-sm:min-w-[calc(4ch+0.75rem)] max-sm:text-center max-sm:tabular-nums py-0.5 rounded-full text-xs sm:text-sm font-black ${
               subTab === 'orders' ? 'bg-slate-950 text-amber-400' : 'bg-[var(--theme-surface-3)] text-[var(--theme-surface-heading-3)] border border-[var(--theme-surface-border-3)]'
             }`}>
               {totalOrderCount}
             </span>
           </div>
-          <span className="inline-flex items-baseline gap-x-0.5 whitespace-nowrap text-[9px] font-semibold leading-tight sm:hidden">
+          <span className="mt-1 inline-flex items-baseline gap-x-0.5 whitespace-nowrap text-[9px] font-semibold leading-tight sm:hidden">
             Current Month <span aria-hidden="true">:</span>
             <span className="inline-block min-w-[3ch] text-right tabular-nums">{currentCount?.toLocaleString('en-IN') ?? '…'}</span>
           </span>

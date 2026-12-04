@@ -1302,11 +1302,15 @@ const tests: Test[] = [
     }
   },
   {
-    name: 'sales report PDF text uses the background of each rendered section and striped row',
+    name: 'sales report PDF places all five charts on one row and preserves text contrast',
     run: async () => {
       for (const dark of [false, true]) {
         const bytes = await createCrmReportPdf(
-          ['Representative: Sample Rep', 'Report Month: NOV 26', 'TARGET|Sample Rep|orders|2|10'],
+          [
+            'Representative: Sample Rep', 'Report Month: NOV 26',
+            'TARGET|Sample Rep|calls|0|33', 'TARGET|Sample Rep|visits|0|100', 'TARGET|Sample Rep|inquiries|1|500',
+            'TARGET|Sample Rep|orders|156|300', 'TARGET|Sample Rep|revenue|2477794|4000000'
+          ],
           { 'Completed Orders': [{ shopName: 'First Party', amount: 100 }, { shopName: 'Second Party', amount: 200 }] },
           true,
           {
@@ -1327,12 +1331,20 @@ const tests: Test[] = [
             return Buffer.from(decodePDFRawStream(stream).decode()).toString();
           });
         }).join('\n');
-        const textColor = (value: string) => {
+        const textBlock = (value: string) => {
           const hex = Buffer.from(value, 'latin1').toString('hex').toUpperCase();
           const block = operators.split('BT\n').find(part => part.includes(`<${hex}> Tj`));
           assert(block, `Expected PDF text: ${value}`);
-          return block.match(/^([01] [01] [01]) rg/m)?.[1];
+          return block;
         };
+        const textColor = (value: string) => textBlock(value).match(/^([01] [01] [01]) rg/m)?.[1];
+        const chartTitles = ['Calls', 'Shop Visits', 'Inquiries', 'Completed Orders', 'Revenue'].map(title => {
+          const position = textBlock(title).match(/^1 0 0 1 ([\d.]+) ([\d.]+) Tm/m);
+          assert(position, `Missing chart position: ${title}`);
+          return { x: Number(position[1]), y: Number(position[2]) };
+        });
+        assert.equal(new Set(chartTitles.map(title => title.y)).size, 1);
+        assert.ok(chartTitles.every((title, index) => index === 0 || title.x > chartTitles[index - 1].x));
         const body = dark ? '1 1 1' : '0 0 0';
         assert.equal(textColor('Sample Rep'), body);
         assert.equal(textColor('Target'), body);
@@ -4142,7 +4154,27 @@ tests.push(
         assert.deepEqual(allFactory.records.map((order: any) => order.id), [
           'route-completed', 'route-cancelled', 'route-rejected', 'route-running'
         ]);
-        assert.equal(sqlReadCalls, 7, 'summary and each list request use the injected SQL read adapter');
+        fixture.push(
+          { id: 'route-old-unbilled', orderStatus: 'completed', factoryStage: 'completed', createdAt: '2026-10-10T00:00:00Z', items: [] },
+          { id: 'route-current-billed', orderStatus: 'completed', factoryStage: 'completed', invoiceNumber: 'test-dec', createdAt: '2026-12-05T00:00:00Z', items: [] }
+        );
+        const decemberResponse = await fetch(`${endpoint}?window=initial&pendingFirst=1&month=2026-12&orderMonth=2026-12`, { headers });
+        assert.equal(decemberResponse.status, 200);
+        const december = await decemberResponse.json() as any;
+        assert.ok(december.orders.some((order: any) => order.id === 'route-old-unbilled'));
+        assert.ok(december.orders.some((order: any) => order.id === 'route-current-billed'));
+        assert.ok(!december.orders.some((order: any) => order.id === 'route-completed'));
+        assert.equal(december.accountingOrderCounts.dispatchWithoutBill, 1);
+        assert.equal(december.accountingOrderCounts.dispatchWithBill, 1);
+        assert.equal(december.accountingOrderCounts.dispatch, 2);
+        const novemberResponse = await fetch(`${endpoint}?window=initial&pendingFirst=1&month=2026-11&orderMonth=2026-11`, { headers });
+        assert.equal(novemberResponse.status, 200);
+        const november = await novemberResponse.json() as any;
+        assert.ok(november.orders.some((order: any) => order.id === 'route-completed'));
+        assert.ok(november.orders.some((order: any) => order.id === 'route-old-unbilled'));
+        assert.ok(!november.orders.some((order: any) => order.id === 'route-current-billed'));
+        assert.equal(november.accountingOrderCounts.dispatch, 2);
+        assert.equal(sqlReadCalls, 9, 'summary and each list request use the injected SQL read adapter');
       } finally {
         if (previousFlag === undefined) delete process.env.HOC_SQL_CUTOVER_ORDERS;
         else process.env.HOC_SQL_CUTOVER_ORDERS = previousFlag;

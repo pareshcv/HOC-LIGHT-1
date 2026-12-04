@@ -1,3 +1,4 @@
+import { getYearMonth } from './pipelineDateUtils';
 import { isAccountingBillingPendingOrder } from './accountingBillingQueue';
 import { isAccountingStockJvPendingOrder } from './accountingStockJvQueue';
 import { isOrderCancelled } from './universalOrderItemUtils';
@@ -65,3 +66,6 @@ export const isAccountingDispatchWithoutBill = (order: AccountingOrderQueueRecor
 
 export const isAccountingDispatchWithBill = (order: AccountingOrderQueueRecord): boolean =>
   isAccountingDispatch(order) && Boolean(order.accountingQueue?.hasInvoiceNumber || String(order.invoiceNumber || '').trim());
+
+export const isAccountingDispatchWithBillInMonth = (order: AccountingOrderQueueRecord, month: string): boolean =>
+  isAccountingDispatchWithBill(order) && (month === 'ALL' || getYearMonth(order) === month);

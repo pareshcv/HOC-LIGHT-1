@@ -11,7 +11,7 @@ import { getYearMonth, isItemInSelectedMonth } from '../src/utils/pipelineDateUt
 import { getOrderPartyDisplayName } from '../src/utils/orderNotificationUtils';
 import {
   isAccountingBillingHistory, isAccountingBillingPending, isAccountingDispatch,
-  isAccountingDispatchWithBill, isAccountingDispatchWithoutBill,
+  isAccountingDispatchWithBill, isAccountingDispatchWithBillInMonth, isAccountingDispatchWithoutBill,
   isAccountingFinishedStockChangePending, isAccountingOrderPiPending,
   isAccountingOrderPiRevision, isAccountingStockJournalPending
 } from '../src/utils/accountingOrderQueuePredicates';
@@ -7605,6 +7605,8 @@ identifier, password } = req.body;
       // Active queue work never expires at month-end: keep pending pipeline counts global.
       const pendingOrders = allVisibleOrders;
       const orderPiPending = pendingOrders.filter(isAccountingOrderPiPending).length;
+      const dispatchWithoutBill = pendingOrders.filter(isAccountingDispatchWithoutBill).length;
+      const dispatchWithBill = pendingOrders.filter(order => isAccountingDispatchWithBillInMonth(order, selectedMonth)).length;
       const accountingOrderCounts = {
         orderPiPending,
         stockJvPending: pendingOrders.filter(isAccountingStockJournalPending).length,
@@ -7615,9 +7617,9 @@ identifier, password } = req.body;
         billingTotalAmount: monthOrders
           .filter(isAccountingBillingHistory)
           .reduce((total: number, order: any) => total + (Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount || order.totalAmount) || 0), 0),
-        dispatch: pendingOrders.filter(isAccountingDispatch).length,
-        dispatchWithoutBill: pendingOrders.filter(isAccountingDispatchWithoutBill).length,
-        dispatchWithBill: pendingOrders.filter(isAccountingDispatchWithBill).length
+        dispatch: dispatchWithoutBill + dispatchWithBill,
+        dispatchWithoutBill,
+        dispatchWithBill
       };
       return res.json({ selectedMonth, orderCount: allVisibleOrders.length, accountingOrderCounts });
     }
@@ -7718,14 +7720,18 @@ identifier, password } = req.body;
       const windowPendingFirst = req.query.pendingFirst === '1';
       const accountingHistoryWindow = windowPendingFirst && req.query.month === orderMonth &&
         ['ACCOUNTING', 'MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(authRole);
+      const hasOutstandingAccountingAction = (order: any) =>
+        isAccountingOrderPiPending(order) || isAccountingStockJournalPending(order) ||
+        isAccountingFinishedStockChangePending(order) || isAccountingBillingPending(order);
       let windowOrders = filtered.filter((order: any) => {
         const bucket = classifyFactoryOrderTab(order);
         if (['running', 'completed', 'cancelled_rejected'].includes(factoryBucket) && factoryBucket !== bucket) return false;
-        if (!orderMonth || bucket === 'running' || getYearMonth(order) === orderMonth) return true;
-        // Operational queues can still have outstanding actions on completed orders.
-        return accountingHistoryWindow && !factoryBucket && bucket === 'completed' &&
-          (isAccountingOrderPiPending(order) || isAccountingStockJournalPending(order) ||
-            isAccountingFinishedStockChangePending(order) || isAccountingBillingPending(order) || isAccountingDispatch(order));
+        if (!orderMonth || getYearMonth(order) === orderMonth) return true;
+        if (accountingHistoryWindow && !factoryBucket && bucket !== 'cancelled_rejected') {
+          if (isAccountingDispatchWithoutBill(order) || hasOutstandingAccountingAction(order)) return true;
+          if (isAccountingDispatchWithBill(order)) return false;
+        }
+        return bucket === 'running';
       });
       const orderQuery = String(req.query.q || '').trim().toLowerCase();
       if (orderQuery) {
@@ -7812,6 +7818,8 @@ identifier, password } = req.body;
           }));
       const summaryMonth = String(req.query.month || 'ALL');
       const historyOrders = allVisibleOrders.filter((order: any) => summaryMonth === 'ALL' || getYearMonth(order) === summaryMonth);
+      const dispatchWithoutBill = allVisibleOrders.filter(isAccountingDispatchWithoutBill).length;
+      const dispatchWithBill = allVisibleOrders.filter(order => isAccountingDispatchWithBillInMonth(order, summaryMonth)).length;
       const accountingOrderCounts = {
         orderPiPending: allVisibleOrders.filter(isAccountingOrderPiPending).length,
         stockJvPending: allVisibleOrders.filter(isAccountingStockJournalPending).length,
@@ -7821,9 +7829,9 @@ identifier, password } = req.body;
         billingHistory: historyOrders.filter(isAccountingBillingHistory).length,
         billingTotalAmount: historyOrders.filter(isAccountingBillingHistory)
           .reduce((total: number, order: any) => total + (Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount || order.totalAmount) || 0), 0),
-        dispatch: allVisibleOrders.filter(isAccountingDispatch).length,
-        dispatchWithoutBill: allVisibleOrders.filter(isAccountingDispatchWithoutBill).length,
-        dispatchWithBill: allVisibleOrders.filter(isAccountingDispatchWithBill).length
+        dispatch: dispatchWithoutBill + dispatchWithBill,
+        dispatchWithoutBill,
+        dispatchWithBill
       };
       const canViewAccountingSummary = ['ACCOUNTING', 'MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(authRole);
       return res.json({ orders: visibleOrders, totalMatches: windowOrders.length, statusCounts, factoryOrderCounts, dashboardStageCounts,

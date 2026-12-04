@@ -361,12 +361,12 @@ html[data-theme-preset] body #root #enquiry-modal [data-theme-dialog-title="true
 }
 
 
-/* Custom listbox controls also expose an unmistakable down-chevron. */
-html[data-theme-preset] body #root :is([role="combobox"], button[aria-haspopup="listbox"]) {
+/* Add a fallback chevron to listbox controls that do not render their own. */
+html[data-theme-preset] body #root :is([role="combobox"], button[aria-haspopup="listbox"]):not([data-month-picker-trigger]) {
   position: relative;
   padding-inline-end: 2rem !important;
 }
-html[data-theme-preset] body #root :is([role="combobox"], button[aria-haspopup="listbox"])::after {
+html[data-theme-preset] body #root :is([role="combobox"], button[aria-haspopup="listbox"]):not([data-month-picker-trigger])::after {
   content: "";
   position: absolute;
   inset-inline-end: .8rem;

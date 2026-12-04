@@ -17,8 +17,8 @@ import { stockJvItems } from '../utils/stockJvUtils';
 import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  isAccountingBillingHistory, isAccountingBillingPending, isAccountingDispatch,
-  isAccountingDispatchWithBill, isAccountingDispatchWithoutBill,
+  isAccountingBillingHistory, isAccountingBillingPending,
+  isAccountingDispatchWithBillInMonth, isAccountingDispatchWithoutBill,
   isAccountingFinishedStockChangePending, isAccountingOrderPiPending,
   isAccountingOrderPiRevision, isAccountingStockJournalPending
 } from '../utils/accountingOrderQueuePredicates';
@@ -873,10 +873,13 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     void loadOlderPendingInquiryPis();
   }, [activeNavTab, searchQuery, loadingAccountingHistory, inquiryPiHasMore, inquiryPiCursor, loadOlderPendingInquiryPis]);
 
-  const dispatchOrders = allOrdersForQueues.filter(isAccountingDispatch);
+  const deliveryWithoutBillOrders = allOrdersForQueues.filter(isAccountingDispatchWithoutBill);
+  const deliveryWithBillOrders = allOrdersForQueues.filter(order => isAccountingDispatchWithBillInMonth(order, orderMonth));
+  const dispatchOrders = [...deliveryWithoutBillOrders, ...deliveryWithBillOrders];
+  const deliveryWithoutBillLoadedCount = deliveryWithoutBillOrders.length;
+  const deliveryWithBillLoadedCount = deliveryWithBillOrders.length;
+  const visibleDeliveryOrders = activeNavTab === 'delivery_with_bill' ? deliveryWithBillOrders : deliveryWithoutBillOrders;
   const postedPcbMountCount = pcbMountingJournals.filter(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status)).length;
-  const deliveryWithoutBillLoadedCount = allOrdersForQueues.filter(isAccountingDispatchWithoutBill).length;
-  const deliveryWithBillLoadedCount = allOrdersForQueues.filter(isAccountingDispatchWithBill).length;
   const deliveryWithoutBillTotal = accountingOrderCounts.dispatch > 0
     ? (accountingOrderCounts.dispatchWithoutBill ?? deliveryWithoutBillLoadedCount)
     : deliveryWithoutBillLoadedCount;
@@ -1573,12 +1576,12 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 </span>
               </div>
               <div className="ml-auto flex max-w-full min-w-0 items-center gap-2">
-              <MonthSelect value={orderMonth} options={orderMonthOptions} label="Select billing history month" busy={loading} onChange={month => {
+              <MonthSelect value={orderMonth} options={orderMonthOptions} label="Select billing and delivery history month" busy={loading} onChange={month => {
                 orderMonthRef.current = month;
                 setOrderMonth(month);
                 setOlderOrdersCursor(null);
                 setHasOlderOrders(false);
-                setAccountingOrderCounts(counts => ({ ...counts, billingHistory: 0, billingTotalAmount: 0 }));
+                setAccountingOrderCounts(counts => ({ ...counts, billingHistory: 0, billingTotalAmount: 0, dispatch: counts.dispatchWithoutBill, dispatchWithBill: 0 }));
                 void loadData();
               }} />
               <button
@@ -2559,15 +2562,14 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 </span>
               </div>
 
-              {!ordersFeedError && (activeNavTab === 'delivery_with_bill' ? allOrdersForQueues.filter(isAccountingDispatchWithBill).length : allOrdersForQueues.filter(isAccountingDispatchWithoutBill).length) === 0 ? (
+              {!ordersFeedError && visibleDeliveryOrders.length === 0 ? (
                 <div className="p-12 text-center text-slate-400 text-sm">
                   <Truck className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                   No shipments currently in dispatch transit.
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {dispatchOrders
-                    .filter(o => activeNavTab === 'delivery_with_bill' ? isAccountingDispatchWithBill(o) : isAccountingDispatchWithoutBill(o))
+                  {visibleDeliveryOrders
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.invoiceNumber))
                     .map((order, orderIndex) => (
                       <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-order-edit-actor={order.isModifiedBySalesRep ? 'sales' : order.isModifiedByAdmin ? 'admin' : undefined} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
