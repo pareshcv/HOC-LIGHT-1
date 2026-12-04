@@ -1550,7 +1550,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 <Camera className="w-4 h-4 text-blue-600 shrink-0" />
                 <span>Document & Media Vault (Audited Attachments)</span>
               </h3>
-              {(isMainAdmin || memberRole === 'FACTORY_MANAGER' || memberRole === 'FACTORY_HEAD') && (
+              {(isMainAdmin || memberRole === 'FACTORY_MANAGER' || String(memberRole) === 'FACTORY_HEAD') && (
                 <button
                   type="button"
                   onClick={() => setIsReplacePhotosModalOpen(true)}
@@ -2107,7 +2107,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
       {/* Replace Dispatch Photos Modal */}
       <ReplaceDispatchPhotosModal
-        stageCamera={memberRole === 'FACTORY_MANAGER' || memberRole === 'FACTORY_HEAD'}
+        stageCamera={memberRole === 'FACTORY_MANAGER' || String(memberRole) === 'FACTORY_HEAD'}
         isOpen={isReplacePhotosModalOpen}
         onClose={() => setIsReplacePhotosModalOpen(false)}
         order={order}
