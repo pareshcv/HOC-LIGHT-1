@@ -18,7 +18,8 @@ export const MonthlyOrderReport: React.FC<{
   salesRepId?: string;
   onOpenOrder?: (orderId: string) => void;
   onMonthOrdersChange?: (orders: OrderRecord[] | null) => void;
-}> = ({ salesRepId, onMonthOrdersChange }) => {
+  scope?: 'all' | 'factory' | 'production' | 'store';
+}> = ({ salesRepId, onMonthOrdersChange, scope = 'all' }) => {
   const [months, setMonths] = useState<MonthCount[]>([]);
   const [selectedMonthKey, setSelectedMonthKey] = useState('');
   const [loading, setLoading] = useState(false);
@@ -30,6 +31,7 @@ export const MonthlyOrderReport: React.FC<{
     let active = true;
     const params = new URLSearchParams({ window: 'monthly-summary' });
     if (salesRepId) params.set('salesRepId', salesRepId);
+    params.set('scope', scope);
     fetch(`/api/orders?${params.toString()}`, { cache: 'no-store' })
       .then(response => response.ok ? response.json() : null)
       .then(payload => {
@@ -43,7 +45,7 @@ export const MonthlyOrderReport: React.FC<{
       })
       .catch(() => { if (active) setMonths([]); });
     return () => { active = false; };
-  }, [salesRepId]);
+  }, [salesRepId, scope]);
 
   const handleMonthChange = async (month: string) => {
     setSelectedMonthKey(month);
@@ -62,6 +64,7 @@ export const MonthlyOrderReport: React.FC<{
       do {
         const params = new URLSearchParams({ window: 'monthly-report', month, limit: '50' });
         if (salesRepId) params.set('salesRepId', salesRepId);
+        params.set('scope', scope);
         if (cursor) params.set('cursor', cursor);
         const response = await fetch(`/api/orders?${params.toString()}`, { cache: 'no-store' });
         const payload = await response.json().catch(() => ({}));
