@@ -8251,6 +8251,43 @@ identifier, password } = req.body;
       'MAIN_ADMIN'
     );
 
+    if (!db.settings) db.settings = {};
+    if (!Array.isArray(db.settings.dashboardAlerts)) db.settings.dashboardAlerts = [];
+    const division = String(order.factoryDivision || 'PRODUCTION_LINE').toUpperCase();
+    const targetRole = division === 'RAW_MATERIAL' ? 'STORE_KEEPER_WAREHOUSE' : 'PRODUCTION_TEAM';
+    const activeMembers = (db.members || []).filter((member: any) => member.status !== 'inactive');
+    const alertRecipients = activeMembers.filter((member: any) => {
+      const role = String(member.role || '').toUpperCase();
+      if (role === 'FACTORY_MANAGER') return true;
+      if (role !== targetRole) return false;
+      return !order.responsibleMemberId || String(member.id) === String(order.responsibleMemberId);
+    }).map((member: any) => String(member.id));
+    const oldItems = JSON.parse(previousItemSnapshot || '[]');
+    const describeItems = (list: any[]) => list.filter(item => !item?.isRejected && item?.status !== 'rejected')
+      .slice(0, 12).map(item => `${item.modelNumber || item.productName || 'Item'} · ${Number(item.quantity) || 0} pcs`);
+    db.settings.dashboardAlerts.unshift({
+      id: `alert-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+      eventType: 'ORDER_MODIFIED',
+      orderId: order.id,
+      masterOrderId: order.masterOrderId || order.id,
+      customerShopName: order.customerShopName || order.shopName || '',
+      customerName: order.customerName || '',
+      message: `Order #${order.masterOrderId || order.id} was modified by Main Admin.`,
+      division,
+      targetDepartment: targetRole === 'STORE_KEEPER_WAREHOUSE' ? 'Storehouse / Storekeeper' : 'Production Line',
+      targetStage: String(order.factoryStage || 'new_order'),
+      targetDivision: division,
+      details: [
+        `Previous items: ${describeItems(oldItems).join('; ') || 'No item details recorded'}`,
+        `Updated items: ${describeItems(order.items || []).join('; ') || 'No active item details recorded'}`
+      ],
+      colorVariant: 'admin-edit',
+      updatedBy: 'Main Admin',
+      updatedByRole: 'MAIN_ADMIN',
+      recipientIds: alertRecipients,
+      createdAt: new Date().toISOString(),
+      acknowledgedBy: []
+    });
     logAudit(db, 'Main Admin', 'super_admin', 'ADMIN_ACTION', `Edited Order #${id} specs & details`, getClientIp(req));
     saveDatabase(db);
     return res.json({ success: true, order });
@@ -8985,20 +9022,34 @@ identifier, password } = req.body;
     if (!db.settings) db.settings = {};
     if (!db.settings.dashboardAlerts) db.settings.dashboardAlerts = [];
     const orderNumber = order.masterOrderId || order.id;
-    db.settings.dashboardAlerts.push({
+    const oldItems = JSON.parse(previousItemSnapshot || '[]');
+    const describeItems = (list: any[]) => list.filter(item => !item?.isRejected && item?.status !== 'rejected')
+      .slice(0, 12).map(item => `${item.modelNumber || item.productName || 'Item'} · ${Number(item.quantity) || 0} pcs`);
+    const editDetails = [
+      `Previous items: ${describeItems(oldItems).join('; ') || 'No item details recorded'}`,
+      `Updated items: ${describeItems(order.items || []).join('; ') || 'No active item details recorded'}`
+    ];
+    db.settings.dashboardAlerts.unshift({
       id: `alert-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
       eventType: 'ORDER_MODIFIED',
       orderId: order.id,
+      masterOrderId: orderNumber,
+      customerShopName: order.customerShopName || order.shopName || '',
+      customerName: order.customerName || '',
       message: `Changes to Order #${orderNumber}`,
       division,
       targetDepartment: targetDepartmentName,
+      targetStage: String(order.factoryStage || 'new_order'),
+      targetDivision: division,
+      details: editDetails,
+      colorVariant: 'rep-edit',
       updatedBy: updatedBy || 'Sales Rep',
       updatedByRole: 'SALES_REPRESENTATIVE',
       recipientIds: (db.members || []).filter((member: any) => member.status !== 'inactive' && [targetRole, 'FACTORY_MANAGER', 'SALES_HEAD'].includes(String(member.role || '').toUpperCase())).map((member: any) => String(member.id)),
       createdAt: new Date().toISOString(),
       acknowledgedBy: []
     });
-    const notificationMessage = `Order #${orderNumber} was modified before factory acceptance. Review the updated line items.`;
+    const notificationMessage = `Order #${orderNumber} was modified by ${updatedBy || 'Sales Rep'}. Review the previous and updated line items before proceeding.`;
     for (const member of (db.members || []).filter((candidate: any) => candidate.status !== 'inactive' && [targetRole, 'FACTORY_MANAGER', 'SALES_HEAD'].includes(String(candidate.role || '').toUpperCase()))) {
       addUserNotification(db, String(member.id), member.role, 'Order items modified', notificationMessage, {
         type: 'order', masterOrderId: orderNumber, targetStage: String(order.factoryStage || 'running'),
