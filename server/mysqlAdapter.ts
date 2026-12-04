@@ -1424,14 +1424,19 @@ export async function replaceOrderItemSuggestions(
   }
 }
 
-export async function deleteOrderItemSuggestionRows(idsValue: unknown): Promise<{ removed: number }> {
-  if (!Array.isArray(idsValue) || idsValue.length < 1 || idsValue.length > 500) {
-    throw new Error('Select between 1 and 500 suggestion rows.');
+export function normalizeSelectedSuggestionIds(idsValue: unknown): string[] {
+  if (!Array.isArray(idsValue) || idsValue.length < 1 || idsValue.length > 10000) {
+    throw new Error('Select between 1 and 10,000 suggestion rows.');
   }
   const ids = idsValue.map(value => String(value ?? '').trim());
-  if (ids.some(id => !/^\\d+$/.test(id)) || new Set(ids).size !== ids.length) {
+  if (ids.some(id => !/^[1-9][0-9]*$/.test(id)) || new Set(ids).size !== ids.length) {
     throw new Error('Suggestion IDs must be unique whole numbers.');
   }
+  return ids;
+}
+
+export async function deleteOrderItemSuggestionRows(idsValue: unknown): Promise<{ removed: number }> {
+  const ids = normalizeSelectedSuggestionIds(idsValue);
   const currentPool = await initMySQLPool();
   if (!currentPool) throw new Error('MySQL is unavailable.');
   const connection = await currentPool.getConnection();
