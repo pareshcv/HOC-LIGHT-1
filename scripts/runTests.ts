@@ -1443,6 +1443,47 @@ const tests: Test[] = [
     }
   },
   {
+    name: 'monthly sales PDF reconciles revenue with the order register and removes cancelled invoices',
+    run: async () => {
+      const db: any = {
+        products: [], categories: [], settings: {}, customers: [], members: [],
+        salesReps: [{ id: 'report-rep', name: 'Report Rep', monthlyOrderTarget: 10, monthlyAmountTarget: 5000 }],
+        crmAchievementSnapshots: [{ repId: 'report-rep', month: '2026-11', achievement: { orders: 9, revenue: 9999 } }],
+        orders: [
+          { id: 'completed', assignedSalesRepId: 'report-rep', orderStatus: 'completed', createdAt: '2026-11-04', completedAt: '2026-12-01', invoiceAmount: 1234.56 },
+          { id: 'cancelled', salesRepId: 'report-rep', orderStatus: 'completed', factoryStage: 'cancelled', createdAt: '2026-11-06', invoiceAmount: 750 },
+          { id: 'unbilled', salesRepId: 'report-rep', orderStatus: 'pending', createdAt: '2026-11-07', totalAmount: 400 },
+          { id: 'previous', salesRepId: 'report-rep', orderStatus: 'completed', createdAt: '2026-10-31', completedAt: '2026-11-02', invoiceAmount: 999 }
+        ]
+      };
+      const app = express();
+      app.use('/api', createCrmRouter(() => db, () => {}));
+      const server = app.listen(0, '127.0.0.1');
+      const token = 'monthly-report-regression-admin';
+      activeSessions.set(token, { token, userId: 'report-admin', role: 'MAIN_ADMIN', name: 'Report Admin', identifier: 'admin', createdAt: Date.now() });
+      try {
+        await new Promise<void>(resolve => server.once('listening', resolve));
+        const address = server.address() as { port: number };
+        const response = await fetch(`http://127.0.0.1:${address.port}/api/reports/pdf?type=full&repId=report-rep&month=2026-11`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        assert.equal(response.status, 200);
+        const doc = await PDFDocument.load(await response.arrayBuffer());
+        const text = doc.getPages().flatMap(page => {
+          const contents = page.node.Contents();
+          assert(contents && 'asArray' in contents);
+          return contents.asArray().map(ref => Buffer.from(decodePDFRawStream(doc.context.lookup(ref, PDFRawStream)).decode()).toString());
+        }).join('\n');
+        for (const value of ['ORDERS: 1 / 10', 'REVENUE: Rs. 1,234.56 / Rs. 5,000', 'Achieved: Rs. 1,234.56', 'Rs. 1,234.56', 'Cancelled', 'TOTAL · 3 records']) {
+          assert.ok(text.includes(`<${Buffer.from(value, 'latin1').toString('hex').toUpperCase()}> Tj`), `Missing PDF text: ${value}`);
+        }
+      } finally {
+        activeSessions.delete(token);
+        await new Promise<void>(resolve => server.close(() => resolve()));
+      }
+    }
+  },
+  {
     name: 'product PDF generator exports its public entry point',
     run: async () => {
       const { generateProductPdf } = await import('../server/productPdfGenerator');

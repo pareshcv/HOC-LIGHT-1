@@ -26,7 +26,7 @@ import { summarizeMountingPcbAutomaticUsage, summarizeMountingPcbJobWork, summar
 import { appendInstructionHistory } from '../src/utils/instructionHistoryUtils';
 import { getInquiryPiHistory } from '../src/utils/inquiryPiHistory';
 import { formatUniversalItemLine, editedOrderItemLine } from '../src/utils/universalOrderItemUtils';
-import { createCrmReportPdf, type CrmReportSections } from './crmReportPdf';
+import { createCrmReportPdf, sumCrmReportRevenue, type CrmReportSections } from './crmReportPdf';
 import { listCrmRecords, type CrmSqlCollection } from './crmSqlRepo';
 import { canAccessSalesRecord, salesScopeIds, publicCustomer, sessionDisplayName } from './crmScope';
 import { createCrmEnquiryDraftMiddleware, getCrmEnquiryDraftDatabase, interceptCrmEnquirySnapshotSave } from './crmEnquiryHandlers';
@@ -17324,7 +17324,35 @@ identifier, password } = req.body;
       const visits = scoped(visitRows, ['userId']).filter(row => matchesMonth(row, activityDates));
       const enquiries = scoped(inquiryRows, ['salesRepId', 'assignedSalesRepId']).filter(row => matchesMonth(row, ['createdAt', 'date', 'timestamp']));
       const orders = scoped(orderRows, ['salesRepId', 'assignedSalesRepId']).filter(row => !row.archivedAt);
-      const completedOrders = orders.filter((o: any) => isReportOrderComplete(o) && matchesMonth(o, ['completedAt', 'completionDate', 'dispatchedAt', 'updatedAt', 'date']));
+      const orderDate = (row: any) => String(row.createdAt || row.orderDate || row.date || row.createdDate || '');
+      const party = (row: any) => String(row.customerShopName || row.shopName || row.partyName || row.companyName || '');
+      const statusLabel = (value: unknown) => String(value || '').trim().replace(/[_-]+/g, ' ').replace(/(^|\s)\p{L}/gu, letter => letter.toUpperCase());
+      const monthlyOrders = orders.filter(order => {
+        const placed = orderDate(order);
+        const placedMonth = placed && indianDateKey(placed).slice(0, 7);
+        return (placedMonth || getYearMonth(order)) === month;
+      }).map(order => {
+        const legacyStatus = String(order.status || '').trim().toLowerCase();
+        const cancelled = isOrderCancelled(order) || ['cancelled', 'canceled'].includes(legacyStatus);
+        const bucket = classifyFactoryOrderTab(order);
+        const excluded = cancelled || bucket === 'cancelled_rejected';
+        const completed = !excluded && (bucket === 'completed' || isReportOrderComplete(order));
+        const billed = [order.finalInvoiceAmount, order.invoiceAmount, order.billedAmount]
+          .map(Number).find(value => Number.isFinite(value) && value > 0) || 0;
+        const orderValue = Number(order.totalAmount || order.grandTotal || order.amount) || 0;
+        const revenue = billed || (completed && Number.isFinite(orderValue) ? orderValue : 0);
+        return {
+          date: orderDate(order),
+          party: party(order),
+          status: cancelled ? 'Cancelled' : excluded ? 'Rejected' : completed ? 'Completed'
+            : statusLabel(order.orderStatus || order.factoryStage || order.status) || 'Pending',
+          amount: excluded ? 0 : Math.round(revenue * 100) / 100
+        };
+      });
+      const achievedOrderCount = monthlyOrders.filter(order => order.status === 'Completed').length;
+      const achievedRevenue = sumCrmReportRevenue(monthlyOrders);
+      let combinedOrderTarget = 0;
+      let combinedRevenueTarget = 0;
 
       const monthLabel = new Date(`${month}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: '2-digit', timeZone: 'UTC' }).toUpperCase();
       const targetReps = (db.salesReps || []).filter((r: any) => canAccessSalesRecord(db, user, { userId: r.id }) && belongsToTargetRep({ userId: r.id }, ['userId']));
@@ -17338,23 +17366,24 @@ identifier, password } = req.body;
         const calculatedAchievement = {
           calls: calls.filter((x: any)=>belongsToRep(x,['userId'])).length,
           visits: visits.filter((x: any)=>belongsToRep(x,['userId'])).length,
-          inquiries: enquiries.filter((x: any)=>belongsToRep(x,['salesRepId'])).length,
-          orders: completedOrders.filter((x: any)=>belongsToRep(x,['salesRepId'])).length,
-          revenue: completedOrders.filter((x: any)=>belongsToRep(x,['salesRepId'])).reduce((sum: number,x:any)=>sum+Number(x.totalAmount||x.grandTotal||x.amount||0),0)
+          inquiries: enquiries.filter((x: any)=>belongsToRep(x,['salesRepId'])).length
         };
         const achieved = achievementSnapshot || calculatedAchievement;
         const targets = { calls:Number(t.calls??saved?.monthlyTarget??rep.monthlyTarget??0), visits:Number(t.visits??saved?.monthlyVisitTarget??rep.monthlyVisitTarget??0), inquiries:Number(t.inquiries??rep.monthlyInquiryTarget??0), orders:Number(t.orders??rep.monthlyOrderTarget??0), revenue:Number(t.revenue??rep.monthlyAmountTarget??0) };
-        return (['calls','visits','inquiries','orders','revenue'] as const).filter(key=>Number(targets[key]||0)>0).map(key=>`TARGET|${rep.name}|${key}|${achieved[key]}|${targets[key]}`);
+        combinedOrderTarget += targets.orders || 0;
+        combinedRevenueTarget += targets.revenue || 0;
+        return (['calls','visits','inquiries'] as const).filter(key=>Number(targets[key]||0)>0).map(key=>`TARGET|${rep.name}|${key}|${achieved[key]}|${targets[key]}`);
       });
+      const reportName = targetReps.length === 1 ? targetReps[0].name : 'Sales Team';
+      if (combinedOrderTarget > 0) targetLines.push(`TARGET|${reportName}|orders|${achievedOrderCount}|${combinedOrderTarget}`);
+      if (combinedRevenueTarget > 0) targetLines.push(`TARGET|${reportName}|revenue|${achievedRevenue}|${combinedRevenueTarget}`);
       const summaryLines = [
-        `Representative: ${targetReps.length === 1 ? targetReps[0].name : 'Sales Team'}`,
+        `Representative: ${reportName}`,
         `Report Month: ${monthLabel}`,
-        ...targetLines
+        ...targetLines,
+        ...(combinedRevenueTarget > 0 ? [] : [`REVENUE: Rs. ${achievedRevenue.toLocaleString('en-IN')}`])
       ];
       const activityDate = (row: any) => String(row.timestamp || row.createdAt || row.date || '');
-      const orderDate = (row: any) => String(row.createdAt || row.orderDate || row.date || row.createdDate || '');
-      const party = (row: any) => String(row.customerShopName || row.shopName || row.partyName || row.companyName || '');
-      const statusLabel = (value: unknown) => String(value || '').trim().replace(/[_-]+/g, ' ').replace(/(^|\s)\p{L}/gu, letter => letter.toUpperCase());
       const followUpsByActivity = new Map<string, any[]>();
       for (const followUp of scoped(followUpRows, ['userId', 'assignedSalesRepId'])) {
         const source = String(followUp.sourceActivityId || '');
@@ -17395,21 +17424,7 @@ identifier, password } = req.body;
             ? 'Converted' : statusLabel(inquiry.status || inquiry.stage) || 'Open',
           reason: [...new Set([inquiry.rejectionReason, inquiry.inquiryPiRejectionReason, inquiry.rejectionNotes].filter(Boolean))].join(' - ')
         })),
-        orders: orders.filter(order => {
-          const placed = orderDate(order);
-          const placedMonth = placed && indianDateKey(placed).slice(0, 7);
-          return (placedMonth || getYearMonth(order)) === month;
-        }).map(order => {
-          const bucket = classifyFactoryOrderTab(order);
-          const status = bucket === 'cancelled_rejected'
-            ? (isOrderCancelled(order) ? 'Cancelled' : 'Rejected')
-            : statusLabel(order.orderStatus || order.factoryStage || order.status) || 'Pending';
-          return {
-            date: orderDate(order), party: party(order),
-            status: bucket === 'completed' ? 'Completed' : status,
-            amount: Number(order.totalAmount || order.grandTotal || order.amount || order.invoiceAmount) || 0
-          };
-        })
+        orders: monthlyOrders
       };
       const pdfBytes = await createCrmReportPdf(summaryLines, sections, reportType !== 'summary', {
         primary: typeof req.query.primary === 'string' ? req.query.primary : undefined,
