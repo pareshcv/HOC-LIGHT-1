@@ -879,6 +879,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const deliveryWithoutBillLoadedCount = deliveryWithoutBillOrders.length;
   const deliveryWithBillLoadedCount = deliveryWithBillOrders.length;
   const visibleDeliveryOrders = activeNavTab === 'delivery_with_bill' ? deliveryWithBillOrders : deliveryWithoutBillOrders;
+  const postedPcbMountCount = pcbMountingJournals.filter(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status)).length;
   const deliveryWithoutBillTotal = accountingOrderCounts.dispatch > 0
     ? (accountingOrderCounts.dispatchWithoutBill ?? deliveryWithoutBillLoadedCount)
     : deliveryWithoutBillLoadedCount;
