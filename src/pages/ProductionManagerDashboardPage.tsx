@@ -949,7 +949,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 setActiveNavTab('production_line');
               }}
               onSyncData={handleSyncData}
-              headerExtra={!['order_search', 'profile_settings'].includes(activeNavTab) ? <MonthlyOrderReport onMonthOrdersChange={setMonthlyOrders} /> : undefined}
+              headerExtra={!['order_search', 'profile_settings'].includes(activeNavTab) ? <MonthlyOrderReport scope="production" onMonthOrdersChange={setMonthlyOrders} /> : undefined}
               syncing={syncing}
             />
 
