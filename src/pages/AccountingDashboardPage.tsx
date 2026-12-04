@@ -5,7 +5,9 @@ import { AccountingBankDetailsSettings } from '../components/dashboard/Accountin
 import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfileSettingsSection';
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { CompanyRunningOrdersTab } from '../components/dashboard/CompanyRunningOrdersTab';
-import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
+import { useOrderMonthOptions } from '../components/dashboard/MonthlyOrderReport';
+import { MonthSelect } from '../components/dashboard/MonthSelect';
+import { currentReportMonth } from '../utils/reportMonth';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import { getApprovedPi, getApprovedPiPaymentBreakdown } from '../utils/accountingProvenance';
 import { compareFinalInvoiceToPi } from '../utils/billingReconciliation';
@@ -26,7 +28,7 @@ import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { playIncomingChime } from '../utils/incomingChime';
 import { OrderRecord, PIRevision, DeliveryPart, StockJvRecord, EnquiryRecord } from '../types';
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
-import { sortByOldestFirst, sortByNewestFirst } from '../utils/pipelineDateUtils';
+import { getYearMonth, sortByOldestFirst, sortByNewestFirst } from '../utils/pipelineDateUtils';
 import { formatOrderItemLine, getCleanOrderInstructionEntries, getCleanOrderInstructions, getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { 
   FileText, 
@@ -202,6 +204,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     setSearchQuery('');
     highlightNotificationTarget(target);
   });
+  const [orderMonth, setOrderMonth] = useState(currentReportMonth);
+  const orderMonthRef = React.useRef(orderMonth);
+  const { options: orderMonthOptions } = useOrderMonthOptions('accounting');
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('accounting:orders', []);
   const [ordersFeedError, setOrdersFeedError] = useState('');
   const [ordersLastSuccessfulRefresh, setOrdersLastSuccessfulRefresh] = useState<string | null>(null);
@@ -484,7 +489,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       // Hydrate each dashboard feed in parallel so the default view becomes useful
       // as soon as the slowest first-page request completes.
       const [ordersResult, inquiriesResult, stockJvResult, finishedStockHistoryResult, mountingResult] = await Promise.allSettled([
-        fetchOrdersWithRetry(`/api/orders?window=initial&limit=50&pendingFirst=1&q=${encodeURIComponent(searchQuery.trim())}`),
+        fetchOrdersWithRetry(`/api/orders?window=initial&limit=50&pendingFirst=1&month=${orderMonthRef.current}&orderMonth=${orderMonthRef.current}&q=${encodeURIComponent(searchQuery.trim())}`),
         fetch(`/api/crm/inquiry-pis?limit=50&q=${encodeURIComponent(searchQuery.trim())}`),
         fetch(`/api/accounting/stock-jv-history?recordType=MATERIAL_ISSUE&limit=50&q=${encodeURIComponent(searchQuery.trim())}`),
         fetch(`/api/accounting/stock-jv-history?recordType=FINISHED_STOCK_CHANGE&limit=50&q=${encodeURIComponent(searchQuery.trim())}`),
@@ -730,7 +735,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     const requestSequence = ordersRequestSequenceRef.current;
     setLoadingOlderOrders(true);
     try {
-      const params = new URLSearchParams({ window: 'older', limit: '50', pendingFirst: '1', q: searchQuery.trim() });
+      const params = new URLSearchParams({ window: 'older', limit: '50', pendingFirst: '1', month: orderMonth, orderMonth, q: searchQuery.trim() });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetchOrdersWithRetry(`/api/orders?${params.toString()}`);
       if (!res.ok) {
@@ -854,7 +859,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
   const billingPendingOrders = allOrdersForQueues.filter(isAccountingBillingPending);
 
-  const completedBillingOrders = allOrdersForQueues.filter(isAccountingBillingHistory);
+  const completedBillingOrders = allOrdersForQueues.filter(order => isAccountingBillingHistory(order) && getYearMonth(order) === orderMonth);
 
   const ordersWithRevisions = allOrdersForQueues.filter(isAccountingOrderPiRevision);
 
@@ -1560,15 +1565,22 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         <div data-accounting-pipeline="true" data-theme-surface-level="2" className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
           {/* Pipeline Stage Bar */}
           <div data-accounting-stage-row="true" className="p-2 sm:p-5 border-b border-slate-100 space-y-3">
-            <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 px-0.5 pb-2 sm:pb-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 px-0.5 pb-2 sm:pb-2.5">
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
                 <h3 className="text-sm font-bold tracking-tight text-slate-900 sm:text-lg">Accounting &amp; Commercial Billing Pipelines</h3>
                 <span className="text-[11px] font-semibold text-slate-500 sm:text-xs">
                   Total: <strong className="font-mono text-slate-900">{orders.length}</strong> Orders
                 </span>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
-              <MonthlyOrderReport onOpenOrder={(orderId) => { window.location.hash = `order-detail/${orderId}`; }} />
+              <div className="ml-auto flex max-w-full min-w-0 items-center gap-2">
+              <MonthSelect value={orderMonth} options={orderMonthOptions} label="Select billing history month" busy={loading} onChange={month => {
+                orderMonthRef.current = month;
+                setOrderMonth(month);
+                setOlderOrdersCursor(null);
+                setHasOlderOrders(false);
+                setAccountingOrderCounts(counts => ({ ...counts, billingHistory: 0, billingTotalAmount: 0 }));
+                void loadData();
+              }} />
               <button
                 type="button"
                 onClick={handleSyncData}

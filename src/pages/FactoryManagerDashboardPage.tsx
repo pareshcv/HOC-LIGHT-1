@@ -1,3 +1,6 @@
+import { classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
+import { currentReportMonth } from '../utils/reportMonth';
+import { getYearMonth } from '../utils/pipelineDateUtils';
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { useEnsureQueueRows } from '../hooks/useEnsureQueueRows';
 import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
@@ -352,7 +355,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
       // pendingFirst returns every non-terminal actionable order before paging terminal history.
       // That already includes the running factory queue, so a second factoryBucket=running
       // request only repeats the same full server scan and adds load without adding records.
-      const res = await fetchOrderWrite('/api/orders?window=initial&pendingFirst=1', {
+      const res = await fetchOrderWrite(`/api/orders?window=initial&pendingFirst=1&orderMonth=${currentReportMonth()}`, {
         headers: getAuthHeaders(),
         credentials: 'same-origin'
       });
@@ -399,7 +402,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     if (loadingOlderOrders) return null;
     setLoadingOlderOrders(true);
     try {
-      const params = new URLSearchParams({ window: 'older', limit: '50', pendingFirst: '1' });
+      const params = new URLSearchParams({ window: 'older', limit: '50', pendingFirst: '1', orderMonth: currentReportMonth() });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetchOrderWrite(`/api/orders?${params.toString()}`, {
         headers: getAuthHeaders(),
@@ -451,9 +454,9 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
       monthlyOrders
         ? Array.from(new Map([
             ...monthlyOrders,
-            ...orders.filter(order => !isOrderCancelled(order) && isFactoryRunningQueueOrder(order))
+            ...orders.filter(order => classifyFactoryOrderTab(order) === 'running')
           ].map(order => [order.id, order])).values())
-        : orders.slice(),
+        : orders.filter(order => classifyFactoryOrderTab(order) === 'running' || getYearMonth(order) === currentReportMonth()),
       dueDaysFilter
     ),
     orderSortOption
@@ -472,8 +475,12 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     !isOrderCancelled(o) && (o.factoryDivision === 'RAW_MATERIAL' || o.orderSource === 'DIRECT_SKD')
   );
 
-  const completedOrders = allOrdersForQueues.filter(o =>
-    isOrderCancelled(o) || isFactoryCompletedQueueOrder(o)
+  const allFactoryMonthOrders = filterOrdersByDueDays(
+    monthlyOrders ?? orders.filter(order => getYearMonth(order) === currentReportMonth()),
+    dueDaysFilter
+  );
+  const completedOrders = allFactoryMonthOrders.filter(order =>
+    classifyFactoryOrderTab(order) !== 'running' || isFactoryCompletedQueueOrder(order)
   );
 
   // Running orders use the same division fallbacks and normalized stage/status fields as the server.
@@ -510,8 +517,8 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     { id: 'running_orders', label: '2. Running Orders', icon: RefreshCw, badge: (dashboardStageCounts.factory_running ?? runningOrders.length) > 0 ? (dashboardStageCounts.factory_running ?? runningOrders.length) : undefined },
     { id: 'production_line', label: '3. Production Line', icon: Factory, badge: dashboardStageCounts.factory_production_total ?? productionLineOrders.length },
     { id: 'skd_line', label: '4. SKD Pipeline', icon: Boxes, badge: dashboardStageCounts.factory_skd_total ?? skdLineOrders.length },
-    { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: dashboardStageCounts.factory_completed ?? completedOrders.length },
-    { id: 'all_orders', label: '6. All Factory Orders', icon: Layers, badge: totalOrderCount },
+    { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: completedOrders.length },
+    { id: 'all_orders', label: '6. All Factory Orders', icon: Layers, badge: allFactoryMonthOrders.length },
     { id: 'mounting_pcb', label: 'Mounting PCB Records', icon: Layers }
   ];
 
@@ -590,7 +597,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   } else if (activeNavTab === 'completed') {
     displayedOrders = completedOrders;
   } else if (activeNavTab === 'all_orders') {
-    displayedOrders = orders;
+    displayedOrders = allFactoryMonthOrders;
   }
 
   if (searchQuery.trim()) {
@@ -615,7 +622,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     activeNavTab === 'skd_line' ? (activeSkdStage === 'all'
       ? (dashboardStageCounts.factory_skd_total ?? skdLineOrders.length)
       : (dashboardStageCounts[`factory_skd_stage:${activeSkdStage}`] ?? skdStages.find(stage => stage.id === activeSkdStage)?.count ?? 0)) :
-    activeNavTab === 'completed' ? (dashboardStageCounts.factory_completed ?? completedOrders.length) : 0;
+    activeNavTab === 'completed' ? (completedOrders.length) : 0;
   useEnsureQueueRows({
     queueKey: `factory:${activeNavTab}:${activeProdStage}:${activeSkdStage}`,
     expectedCount: activeQueueCount,
@@ -676,12 +683,12 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
             { id: 'new_orders', label: '1. New Incoming Orders', count: newOrders.length },
             { id: 'running_orders', label: '2. Running Orders', count: runningOrders.length },
             { id: 'completed', label: '3. Completed Deliveries', count: completedOrders.length },
-            { id: 'all_orders', label: '4. All Factory Orders', count: orders.length }
+            { id: 'all_orders', label: '4. All Factory Orders', count: allFactoryMonthOrders.length }
           ]}
           activeStageId={activeNavTab}
           onSelectStage={(s) => setActiveNavTab(s)}
           onSyncData={handleSyncData}
-          headerExtra={!['mounting_pcb', 'order_search', 'profile_settings', 'production_line', 'skd_line'].includes(activeNavTab) ? <MonthlyOrderReport scope="factory" onMonthOrdersChange={setMonthlyOrders} /> : undefined}
+          headerExtra={!['mounting_pcb', 'order_search', 'profile_settings', 'production_line', 'skd_line'].includes(activeNavTab) ? <MonthlyOrderReport scope="factory" onMonthOrdersChange={setMonthlyOrders} refreshKey={orders} /> : undefined}
           syncing={syncing}
         />
 
@@ -1699,7 +1706,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         onClose={() => setIsScannerOpen(false)}
         onScanSuccess={handleScanSuccess}
       />
-      {hasOlderOrders && ['new_orders', 'running_orders', 'completed', 'all_orders'].includes(activeNavTab) && <InlineLoadMoreButton hasMore loading={loadingOlderOrders} onClick={() => { void loadOlderOrders(); }} label="Load more orders" loadingLabel="Loading orders…" />}
+      {hasOlderOrders && ['new_orders', 'running_orders'].includes(activeNavTab) && <InlineLoadMoreButton hasMore loading={loadingOlderOrders} onClick={() => { void loadOlderOrders(); }} label="Load more orders" loadingLabel="Loading orders…" />}
     </OperationalDashboardLayout>
   );
 };

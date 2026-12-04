@@ -2,7 +2,7 @@ import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercen
 import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
 import { useEnsureQueueRows } from '../hooks/useEnsureQueueRows';
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
-import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
+import { MonthSelect } from '../components/dashboard/MonthSelect';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import { useHorizontalScrollRetention } from '../hooks/useHorizontalScrollRetention';
 import { PiLinePriceTable } from '../components/dashboard/PiLinePriceTable';
@@ -19,7 +19,8 @@ import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Legend } from 'recha
 import { CustomOrderFloatingModal } from '../components/CustomOrderFloatingModal';
 import { 
   usePipelineMonthFilter, 
-  isItemInSelectedMonth, 
+  isItemInSelectedMonth,
+  getYearMonth,
   sortByOldestFirst,
   sortByNewestFirst,
   getItemTimestamp,
@@ -126,7 +127,7 @@ import { getInstructionAuthor } from '../utils/instructionHistoryUtils';
 import { getOrderStatusDistribution, getOrderStatusPresentation, classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
 import { SalesHeadTeamOverview } from './SalesHeadTeamOverview';
 import { SalesCrmMasterHub } from '../components/crm/SalesCrmMasterHub';
-import { formatReportMonth, reportMonthOptions } from '../utils/reportMonth';
+import { currentReportMonth, formatReportMonth, reportMonthOptions } from '../utils/reportMonth';
 
 export interface SalesRepDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -469,7 +470,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     setPendingNotificationOrder(null);
     highlightNotificationTarget({ ...pendingNotificationOrder, orderId: order.id, masterOrderId: undefined });
   }, [pendingNotificationOrder, orders]);
-  // Month-Year Filter state (defaults dynamically to current running month, auto-updating on rollover)
+  const [orderMonth, setOrderMonth] = useState(currentReportMonth);
+  const orderMonthRef = useRef(orderMonth);
+  orderMonthRef.current = orderMonth;
+  const orderRequestSequence = useRef(0);
+  const orderMonthOptions = reportMonthOptions(monthlyOrderSummaries).map(month => ({
+    value: month,
+    label: `${formatReportMonth(month)} · ${(monthlyOrderSummaries.find(item => item.month === month)?.count ?? 0).toLocaleString('en-IN')}`
+  }));
   const { selectedMonth, setSelectedMonth } = usePipelineMonthFilter();
   const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>(() => getAppNavigationSnapshotValue('hocSalesSearch', ''));
@@ -1141,6 +1149,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
   const loadRepData = async (isInitial = false) => {
     if (!salesRepUser) return;
+    const month = orderMonthRef.current;
+    const request = ++orderRequestSequence.current;
     if (isInitial) setLoading(true);
     try {
       const safeJson = async (res: Response) => {
@@ -1155,7 +1165,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       const [custRes, inqRes, ordRes] = await Promise.all([
         fetch(`/api/customers?salesRepId=${encodeURIComponent(salesRepUser.id)}&limit=50${searchQuery.trim() ? `&q=${encodeURIComponent(searchQuery.trim())}` : ''}`).catch(() => null),
         fetch(`/api/crm/enquiries?salesRepId=${encodeURIComponent(salesRepUser.id)}&limit=50${searchQuery.trim() ? `&q=${encodeURIComponent(searchQuery.trim())}` : ''}`).catch(() => null),
-        fetchOrderWrite(`/api/orders?salesRepId=${encodeURIComponent(salesRepUser.id)}&window=initial&limit=50&pendingFirst=1`).catch(() => null)
+        fetchOrderWrite(`/api/orders?salesRepId=${encodeURIComponent(salesRepUser.id)}&window=initial&limit=50&pendingFirst=1&orderMonth=${month}`).catch(() => null)
       ]);
 
       if (custRes) {
@@ -1188,6 +1198,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
       if (ordRes) {
         const orderPayload = await safeJson(ordRes);
+        if (month !== orderMonthRef.current || request !== orderRequestSequence.current || !orderPayload) return;
         const ordData: OrderRecord[] = Array.isArray(orderPayload) ? orderPayload : orderPayload?.orders || [];
         setHasOlderOrders(Boolean(orderPayload?.hasMore));
         setOlderOrdersCursor(orderPayload?.nextCursor || null);
@@ -1219,16 +1230,22 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     }
   };
 
+  useEffect(() => {
+    if (salesRepUser && hasInitializedRef.current) void loadRepData(false);
+  }, [orderMonth]);
+
   const loadOlderOrders = async (): Promise<boolean | null> => {
     if (!hasOlderOrders) return false;
     if (loadingOlderOrders || !salesRepUser?.id) return null;
     setLoadingOlderOrders(true);
+    const request = orderRequestSequence.current;
     try {
-      const params = new URLSearchParams({ salesRepId: salesRepUser.id, window: 'older', limit: '50', pendingFirst: '1' });
+      const params = new URLSearchParams({ salesRepId: salesRepUser.id, window: 'older', limit: '50', pendingFirst: '1', orderMonth });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetchOrderWrite(`/api/orders?${params.toString()}`);
       if (!res.ok) return res.status >= 500 ? null : false;
       const payload = await res.json();
+      if (orderMonth !== orderMonthRef.current || request !== orderRequestSequence.current) return null;
       const page: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
       setOrders(current => {
         const ids = new Set(current.map(order => order.id));
@@ -1692,6 +1709,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
   const filteredOrders = useMemo(() => {
     const list = dueFilteredOrders.filter(ord => {
+      if (classifyFactoryOrderTab(ord) !== 'running' && getYearMonth(ord) !== orderMonth) return false;
       // 1. Specific status/stage filter from pie chart or pills
       if (orderStatusFilter !== 'ALL') {
         const isCancelled = isOrderCancelled(ord);
@@ -1733,14 +1751,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     });
 
     return sortOrdersUniversally(list, orderSortOption);
-  }, [dueFilteredOrders, orderStatusFilter, factoryOrderSubTab, orderSearchQuery, orderSortOption]);
+  }, [dueFilteredOrders, orderMonth, orderStatusFilter, factoryOrderSubTab, orderSearchQuery, orderSortOption]);
 
   const activeSalesQueueCount = activeTab !== 'orders' ? 0 :
     factoryOrderSubTab === 'running' ? factoryOrderCounts.running :
     factoryOrderSubTab === 'completed' ? factoryOrderCounts.completed :
     factoryOrderCounts.cancelled + factoryOrderCounts.rejected;
   useEnsureQueueRows({
-    queueKey: `sales-rep:${activeTab}:${factoryOrderSubTab}`,
+    queueKey: `sales-rep:${activeTab}:${factoryOrderSubTab}:${orderMonth}`,
     expectedCount: activeSalesQueueCount,
     visibleCount: filteredOrders.length,
     hasMore: hasOlderOrders,
@@ -2080,7 +2098,13 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
           </h2>
           {activeTab === 'orders' && (
             <div className="shrink-0">
-              <MonthlyOrderReport salesRepId={salesRepUser?.id} />
+              <MonthSelect value={orderMonth} options={orderMonthOptions} label="Select customer order month" onChange={month => {
+                setHasOlderOrders(false);
+                setOlderOrdersCursor(null);
+                prevOrderCountRef.current = null;
+                setFactoryOrderCounts(counts => ({ ...counts, completed: 0, cancelled: 0, rejected: 0 }));
+                setOrderMonth(month);
+              }} />
             </div>
           )}
         </div>
@@ -2205,15 +2229,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 {/* Month Dropdown Filter */}
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-bold text-slate-500 whitespace-nowrap">Select Month:</span>
-                  <select
-                    value={selectedMonth}
-                    onChange={(e) => setSelectedMonth(e.target.value)}
-                    className="bg-white border border-slate-200 text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-lg outline-none cursor-pointer focus:border-amber-500 shadow-2xs"
-                  >
-                    {monthOptions.map(month => (
-                      <option key={month} value={month}>{formatReportMonth(month)}</option>
-                    ))}
-                  </select>
+                  <MonthSelect value={selectedMonth} options={monthOptions.map(month => ({ value: month, label: formatReportMonth(month) }))} onChange={setSelectedMonth} />
                 </div>
               </div>
 

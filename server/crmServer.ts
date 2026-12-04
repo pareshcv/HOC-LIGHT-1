@@ -1,3 +1,4 @@
+import { classifyFactoryOrderTab } from '../src/utils/crmOrderStatusUtils';
 import { hasTaxableGeneratedPi } from '../src/utils/proformaInvoiceCalculator';
 import { STAGE_PHOTO_ERROR } from '../src/utils/stagePhotoDimensions';
 import { isValidStagePhotoUpload } from './stagePhotoUpload';
@@ -7480,6 +7481,76 @@ identifier, password } = req.body;
       });
     }
 
+    const orderWindowMode = String(req.query.window || '').toLowerCase();
+    const monthlyScope = String(req.query.scope || 'all').toLowerCase();
+    const matchesMonthlyScope = (order: any) => {
+      if (monthlyScope === 'accounting') return isAccountingBillingHistory(order);
+      if (monthlyScope === 'production') return isProductionLineOrder(order);
+      if (monthlyScope !== 'store') return true;
+      const division = String(order.factoryDivision || '').toUpperCase();
+      const source = String(order.orderSource || '').toUpperCase();
+      const stage = normalizeOrderStage(order.factoryStage);
+      const materialStatus = String(order.materialStatus || '').toUpperCase();
+      if (division === 'PRODUCTION_LINE' && Number(order.toManufactureQty) === 0 && Number(order.readyStockQty || 0) > 0) return false;
+      return division === 'RAW_MATERIAL' || source === 'DIRECT_SKD' ||
+        ['material_requested', 'material_issued'].includes(stage) ||
+        ['REQUESTED', 'PARTIAL_ISSUED', 'PARTIALLY_ISSUED', 'FULL_ISSUED', 'ISSUED'].includes(materialStatus) ||
+        Boolean(order.materialAcceptedByFactory || order.storeCompleted);
+    };
+    if (orderWindowMode === 'monthly-summary') {
+      const canViewAccountingData = hasOrderAccountingDataPermission(db, authUser);
+      const monthlyCounts = new Map<string, { month: string; count: number; billedAmount: number; completedCount: number }>();
+      for (const order of (filtered as any[]).filter(matchesMonthlyScope)) {
+        const month = getYearMonth(order);
+        if (!month) continue;
+        const summary = monthlyCounts.get(month) || { month, count: 0, billedAmount: 0, completedCount: 0 };
+        summary.count += 1;
+        const billedAmount = Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount) || 0;
+        const partsAmount = Array.isArray(order.deliveryParts)
+          ? order.deliveryParts.reduce((sum: number, part: any) => sum + (Number(part.invoiceAmount) || 0), 0)
+          : 0;
+        summary.billedAmount += billedAmount || partsAmount;
+        const status = String(order.orderStatus || '').toLowerCase();
+        const factoryStage = String(order.factoryStage || '').toLowerCase();
+        if ((status === 'completed' || status === 'confirmed' || factoryStage === 'completed') && !isOrderCancelled(order)) summary.completedCount += 1;
+        monthlyCounts.set(month, summary);
+      }
+      const months = [...monthlyCounts.values()].sort((left, right) => right.month.localeCompare(left.month));
+      return res.json({ months: canViewAccountingData ? months : months.map(({ billedAmount, ...summary }) => summary) });
+    }
+    if (orderWindowMode === 'monthly-report') {
+      const month = String(req.query.month || '').trim();
+      if (!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(month)) return res.status(400).json({ error: 'A valid YYYY-MM month is required.' });
+      const matchingOrders = (filtered as any[])
+        .filter(order => matchesMonthlyScope(order))
+        .filter(order => getYearMonth(order) === month)
+        .slice()
+        .sort((left, right) => {
+          const leftRaw = left.createdAt || left.createdDate || left.date || '';
+          const rightRaw = right.createdAt || right.createdDate || right.date || '';
+          const leftTime = Date.parse(String(leftRaw));
+          const rightTime = Date.parse(String(rightRaw));
+          if (Number.isFinite(leftTime) && Number.isFinite(rightTime)) return rightTime - leftTime;
+          return String(rightRaw).localeCompare(String(leftRaw));
+        });
+      const pageSize = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
+      const rawCursor = Number(req.query.cursor || 0);
+      const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
+      const page = matchingOrders.slice(offset, offset + pageSize);
+      const visible = page.map((order: any) => authRole === 'CUSTOMER'
+        ? projectOrderListSummary(sanitizeCustomerOrderNestedFinancials(order))
+        : {
+            ...projectOrderListSummary(
+              presentStaffOrder(db, authUser, order, authRole),
+              hasOrderHistoryTimelinePermission(db, authUser) ||
+                ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole),
+              ['SALES_REPRESENTATIVE', 'SALES_HEAD', 'ACCOUNTING', 'MAIN_ADMIN', 'ADMIN'].includes(authRole)
+            ),
+            stagePhotoPreview: buildStagePhotoPreview(order)
+          });
+      const hasMore = offset + page.length < matchingOrders.length;
+      return res.json({ records: visible, totalMatches: matchingOrders.length, hasMore, nextCursor: hasMore ? String(offset + page.length) : null });
+    }
     if (authRole !== 'CUSTOMER') {
       filtered = filtered.map((order: any) => {
         if (!order.inquiryId || (order.sourceInquiryTimeline && order.sourceInquiryPiHistory)) return order;
@@ -7525,70 +7596,6 @@ identifier, password } = req.body;
       });
     }
 
-    const orderWindowMode = String(req.query.window || '').toLowerCase();
-    const monthlyScope = String(req.query.scope || 'all').toLowerCase();
-    const matchesMonthlyScope = (order: any) => {
-      if (monthlyScope === 'production') return isProductionLineOrder(order);
-      if (monthlyScope !== 'store') return true;
-      const division = String(order.factoryDivision || '').toUpperCase();
-      const source = String(order.orderSource || '').toUpperCase();
-      const stage = normalizeOrderStage(order.factoryStage);
-      const materialStatus = String(order.materialStatus || '').toUpperCase();
-      if (division === 'PRODUCTION_LINE' && Number(order.toManufactureQty) === 0 && Number(order.readyStockQty || 0) > 0) return false;
-      return division === 'RAW_MATERIAL' || source === 'DIRECT_SKD' ||
-        ['material_requested', 'material_issued'].includes(stage) ||
-        ['REQUESTED', 'PARTIAL_ISSUED', 'PARTIALLY_ISSUED', 'FULL_ISSUED', 'ISSUED'].includes(materialStatus) ||
-        Boolean(order.materialAcceptedByFactory || order.storeCompleted);
-    };
-    if (orderWindowMode === 'monthly-summary') {
-      const canViewAccountingData = hasOrderAccountingDataPermission(db, authUser);
-      const monthlyCounts = new Map<string, { month: string; count: number; billedAmount: number; completedCount: number }>();
-      for (const order of (filtered as any[]).filter(matchesMonthlyScope)) {
-        const month = getYearMonth(order);
-        if (!month) continue;
-        const summary = monthlyCounts.get(month) || { month, count: 0, billedAmount: 0, completedCount: 0 };
-        summary.count += 1;
-        const billedAmount = Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount) || 0;
-        const partsAmount = Array.isArray(order.deliveryParts)
-          ? order.deliveryParts.reduce((sum: number, part: any) => sum + (Number(part.invoiceAmount) || 0), 0)
-          : 0;
-        summary.billedAmount += billedAmount || partsAmount;
-        const status = String(order.orderStatus || '').toLowerCase();
-        const factoryStage = String(order.factoryStage || '').toLowerCase();
-        if ((status === 'completed' || status === 'confirmed' || factoryStage === 'completed') && !isOrderCancelled(order)) summary.completedCount += 1;
-        monthlyCounts.set(month, summary);
-      }
-      const months = [...monthlyCounts.values()].sort((left, right) => right.month.localeCompare(left.month));
-      return res.json({ months: canViewAccountingData ? months : months.map(({ billedAmount, ...summary }) => summary) });
-    }
-    if (orderWindowMode === 'monthly-report') {
-      const month = String(req.query.month || '').trim();
-      if (!/^\d{4}-\d{2}$/.test(month)) return res.status(400).json({ error: 'A valid YYYY-MM month is required.' });
-      const matchingOrders = (filtered as any[])
-        .filter(order => matchesMonthlyScope(order))
-        .filter(order => {
-          const status = String(order.orderStatus || '').toLowerCase();
-          const factoryStage = String(order.factoryStage || '').toLowerCase();
-          return getYearMonth(order) === month &&
-            (isOrderCancelled(order) || status === 'completed' || status === 'confirmed' || factoryStage === 'completed');
-        })
-        .slice()
-        .sort((left, right) => {
-          const leftRaw = left.createdAt || left.createdDate || left.date || '';
-          const rightRaw = right.createdAt || right.createdDate || right.date || '';
-          const leftTime = Date.parse(String(leftRaw));
-          const rightTime = Date.parse(String(rightRaw));
-          if (Number.isFinite(leftTime) && Number.isFinite(rightTime)) return rightTime - leftTime;
-          return String(rightRaw).localeCompare(String(leftRaw));
-        });
-      const pageSize = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
-      const rawCursor = Number(req.query.cursor || 0);
-      const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
-      const page = matchingOrders.slice(offset, offset + pageSize);
-      const visible = page.map((order: any) => presentStaffOrder(db, authUser, order, authRole));
-      const hasMore = offset + page.length < matchingOrders.length;
-      return res.json({ records: visible, totalMatches: matchingOrders.length, hasMore, nextCursor: hasMore ? String(offset + page.length) : null });
-    }
     if (orderWindowMode === 'summary') {
       if (!['ACCOUNTING', 'MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(authRole)) {
         return res.status(403).json({ error: 'Accounting summary access required.' });
@@ -7615,20 +7622,19 @@ identifier, password } = req.body;
       return res.json({ selectedMonth, orderCount: allVisibleOrders.length, accountingOrderCounts });
     }
     if (orderWindowMode === 'initial' || orderWindowMode === 'older') {
+      const requestedOrderMonth = String(req.query.orderMonth || '');
+      const orderMonth = /^\d{4}-(?:0[1-9]|1[0-2])$/.test(requestedOrderMonth) ? requestedOrderMonth : '';
       const statusCounts: Record<string, number> = {};
       const factoryOrderCounts = { total: allVisibleOrders.length, running: 0, completed: 0, cancelled: 0, rejected: 0 };
       for (const order of allVisibleOrders) {
-        const rawStatus = String(order?.orderStatus || (order as any)?.status || order?.factoryStage || 'PENDING');
-        const status = rawStatus.toUpperCase();
+        const bucket = classifyFactoryOrderTab(order);
+        if (bucket !== 'running' && orderMonth && getYearMonth(order) !== orderMonth) continue;
+        const status = String(order?.orderStatus || (order as any)?.status || order?.factoryStage || 'PENDING').toUpperCase();
         statusCounts[status] = (statusCounts[status] || 0) + 1;
-        const lowerStatus = rawStatus.toLowerCase();
-        const fullyRejected = lowerStatus === 'rejected' || (order as any)?.rejectionStatus === 'APPROVED' ||
-          (Array.isArray(order?.items) && order.items.length > 0 && order.items.every((item: any) => item.isRejected || item.status === 'rejected' || item.rejected));
-        if (isOrderCancelled(order) || fullyRejected) {
-          if (isOrderCancelled(order)) factoryOrderCounts.cancelled++;
-          else factoryOrderCounts.rejected++;
-        } else if (order?.factoryStage === 'completed' || lowerStatus === 'completed') factoryOrderCounts.completed++;
-        else factoryOrderCounts.running++;
+        if (bucket === 'running') factoryOrderCounts.running++;
+        else if (bucket === 'completed') factoryOrderCounts.completed++;
+        else if (isOrderCancelled(order)) factoryOrderCounts.cancelled++;
+        else factoryOrderCounts.rejected++;
       }
       const dashboardStageCounts: Record<string, number> = {};
       const incrementDashboardCount = (key: string, matches: boolean) => {
@@ -7709,24 +7715,16 @@ identifier, password } = req.body;
       }
 
       const factoryBucket = String(req.query.factoryBucket || '').toLowerCase();
-      let windowOrders = filtered;
-      if (factoryBucket === 'running') {
-        windowOrders = filtered.filter((order: any) => {
-          const status = String(order?.orderStatus || order?.status || '').toLowerCase();
-          const rejected = status === 'rejected' || order.rejectionStatus === 'APPROVED' ||
-            (Array.isArray(order.items) && order.items.length > 0 && order.items.every((item: any) => item.isRejected || item.status === 'rejected' || item.rejected));
-          return !isOrderCancelled(order) && !rejected && order.factoryStage !== 'completed' && status !== 'completed';
-        });
-      } else if (factoryBucket === 'completed') {
-        windowOrders = filtered.filter((order: any) => order.factoryStage === 'completed' || String(order.orderStatus || order.status || '').toLowerCase() === 'completed');
-      } else if (factoryBucket === 'cancelled_rejected') {
-        windowOrders = filtered.filter((order: any) => {
-          const status = String(order?.orderStatus || order?.status || '').toLowerCase();
-          const rejected = status === 'rejected' || order.rejectionStatus === 'APPROVED' ||
-            (Array.isArray(order.items) && order.items.length > 0 && order.items.every((item: any) => item.isRejected || item.status === 'rejected' || item.rejected));
-          return isOrderCancelled(order) || rejected;
-        });
-      }
+      const windowPendingFirst = req.query.pendingFirst === '1';
+      let windowOrders = filtered.filter((order: any) => {
+        const bucket = classifyFactoryOrderTab(order);
+        if (['running', 'completed', 'cancelled_rejected'].includes(factoryBucket) && factoryBucket !== bucket) return false;
+        if (!orderMonth || bucket === 'running' || getYearMonth(order) === orderMonth) return true;
+        // Operational queues can still have outstanding actions on completed orders.
+        return windowPendingFirst && !factoryBucket && bucket === 'completed' &&
+          (isAccountingOrderPiPending(order) || isAccountingStockJournalPending(order) ||
+            isAccountingFinishedStockChangePending(order) || isAccountingBillingPending(order) || isAccountingDispatch(order));
+      });
       const orderQuery = String(req.query.q || '').trim().toLowerCase();
       if (orderQuery) {
         const digits = orderQuery.replace(/\D/g, '');
@@ -7811,7 +7809,7 @@ identifier, password } = req.body;
             stagePhotoPreview: buildStagePhotoPreview(order)
           }));
       const summaryMonth = String(req.query.month || 'ALL');
-      const historyOrders = allVisibleOrders.filter((order: any) => isItemInSelectedMonth(order, summaryMonth));
+      const historyOrders = allVisibleOrders.filter((order: any) => summaryMonth === 'ALL' || getYearMonth(order) === summaryMonth);
       const accountingOrderCounts = {
         orderPiPending: allVisibleOrders.filter(isAccountingOrderPiPending).length,
         stockJvPending: allVisibleOrders.filter(isAccountingStockJournalPending).length,

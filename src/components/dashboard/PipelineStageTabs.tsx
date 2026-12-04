@@ -56,7 +56,7 @@ export const PipelineStageTabs: React.FC<PipelineStageTabsProps> = ({
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex max-w-full min-w-0 items-center gap-2">
           {headerExtra}
           {onSyncData && (
           <button
@@ -67,7 +67,7 @@ export const PipelineStageTabs: React.FC<PipelineStageTabsProps> = ({
             title="Synchronize Live Orders & CRM Data"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-slate-950 ${syncing ? 'animate-spin' : ''}`} />
-            <span>{syncing ? 'Syncing...' : 'Sync Live Data'}</span>
+            <span className="whitespace-nowrap">Sync Live<span className="hidden sm:inline"> Data</span></span>
           </button>
           )}
         </div>
