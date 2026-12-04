@@ -1,6 +1,7 @@
 import React from 'react';
 import { Camera, Package, Truck, FileText, CheckCircle2, Eye, Boxes, Sparkles } from 'lucide-react';
 import { useDocumentViewer } from '../../context/DocumentViewerContext';
+import { getThumbnailMediaUrl } from '../../utils/privateMedia';
 import { AuthenticatedMediaImage } from '../common/AuthenticatedMediaImage';
 import { FactoryPhoto } from '../../types';
 
@@ -10,6 +11,7 @@ export interface OrderStagePhotosGridProps {
   showTitle?: boolean;
   className?: string;
   emptyMessage?: string;
+  thumbnailPreviewsOnly?: boolean;
 }
 
 export interface CollectedPhotoItem {
@@ -221,7 +223,8 @@ export const OrderStagePhotosGrid: React.FC<OrderStagePhotosGridProps> = ({
   variant = 'full',
   showTitle = true,
   className = '',
-  emptyMessage
+  emptyMessage,
+  thumbnailPreviewsOnly = false
 }) => {
   const { openDocumentViewer } = useDocumentViewer();
   const photos = extractAllOrderPhotos(order);
@@ -279,11 +282,17 @@ export const OrderStagePhotosGrid: React.FC<OrderStagePhotosGridProps> = ({
             className="group relative w-9 h-9 rounded-lg overflow-hidden border border-slate-300 hover:border-amber-500 shadow-2xs cursor-pointer bg-slate-900 flex-shrink-0 transition-transform active:scale-95"
             title={`${item.stageLabel}: Click to view full swipeable gallery (${idx + 1}/${photos.length})`}
           >
-            <AuthenticatedMediaImage
-              url={item.thumbnailUrl || item.url}
-              alt={item.stageLabel}
-              className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-150"
-            />
+            {thumbnailPreviewsOnly && !(item.thumbnailUrl || getThumbnailMediaUrl(item.url)) ? (
+              <Camera aria-hidden="true" className="mx-auto h-4 w-4 text-white" />
+            ) : (
+              <AuthenticatedMediaImage
+                url={item.thumbnailUrl || item.url}
+                alt={item.stageLabel}
+                deferUntilVisible={thumbnailPreviewsOnly}
+                thumbnailOnly={thumbnailPreviewsOnly}
+                className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-150"
+              />
+            )}
             <span className={`absolute bottom-0 inset-x-0 text-[8px] font-black uppercase text-center py-0.5 leading-none ${item.badgeBg} ${item.badgeText}`}>
               #{idx + 1}
             </span>
