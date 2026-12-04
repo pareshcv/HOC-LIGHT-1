@@ -15,7 +15,7 @@ import { getLoginFailureMessage, INVALID_LOGIN_MESSAGE, LOGIN_RATE_LIMITED_MESSA
 import { getLoginEnterAction } from '../src/utils/loginKeyboardUtils';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
-import { cloneSnapshotForPersistence, getChangedRecordIds, isDirectFactoryOrderPersistencePath, mergeRelationalRecords, mergeRelationalSettings, selectOrdersSnapshotForPersistence } from '../server/persistenceUtils';
+import { cloneSnapshotForPersistence, getChangedRecordIds, isCustomerCreationPersistencePath, isDirectFactoryOrderPersistencePath, mergeRelationalRecords, mergeRelationalSettings, selectOrdersSnapshotForPersistence } from '../server/persistenceUtils';
 import { parseOrdersSqlArguments, buildOrdersSqlBackfillPlan, executeOrdersSqlBackfill, executeAccountingAudit } from './reconcileOrdersSql';
 import { loadOrderListAfterBackfill } from '../server/mysqlAdapter';
 import { AUTH_RATE_LIMIT_MAX_ATTEMPTS, recordAuthRequest, type AuthRateLimitEntry } from '../server/authRateLimit';
@@ -1302,6 +1302,17 @@ const tests: Test[] = [
     }
   },
   {
+    name: 'each customer creation route is isolated from order persistence',
+    run: () => {
+      for (const path of ['/customers', '/api/customers', '/api/accounting/customers', '/api/auth/customer/register']) {
+        assert.equal(isCustomerCreationPersistencePath('POST', path), true);
+        assert.equal(isCustomerCreationPersistencePath('PUT', path), false);
+      }
+      assert.equal(isCustomerCreationPersistencePath('POST', '/api/customers/example/reassign-rep'), false);
+      assert.equal(isCustomerCreationPersistencePath('POST', '/api/crm/direct-factory-order'), false);
+    }
+  },
+  {
     name: 'sales report PDF places all five charts on one row and preserves text contrast',
     run: async () => {
       for (const dark of [false, true]) {
@@ -1312,8 +1323,14 @@ const tests: Test[] = [
             'TARGET|Sample Rep|orders|156|300', 'TARGET|Sample Rep|revenue|2477794|4000000'
           ],
           {
-            'Completed Orders': [{ shopName: 'First Party', amount: 100 }, { shopName: 'Second Party', amount: 200 }],
-            'Existing Parties': Array.from({ length: 60 }, (_, index) => ({ shopName: `Listed Party ${index + 1}` }))
+            calls: [{ date: '2026-11-18T09:00:00Z', party: 'A Wide Party Name For A Single Line', outcome: 'Interested', followUp: '2 times' }],
+            visits: [{ date: '', party: 'Visit Party', purpose: 'Shop Visit', outcome: 'Not Interested', followUp: 'Scheduled' }],
+            inquiries: [{ date: '', party: 'Inquiry Party', interest: 'Interested', status: 'Rejected', reason: 'Budget Issue' }],
+            orders: [
+              { date: '', party: 'First Party', status: 'Completed', amount: 100 },
+              { date: '', party: 'Second Party', status: 'Pending', amount: 200 },
+              ...Array.from({ length: 60 }, (_, index) => ({ date: '', party: `Listed Party ${index + 1}`, status: 'Completed', amount: 0 }))
+            ]
           },
           true,
           {
@@ -1356,12 +1373,16 @@ const tests: Test[] = [
         assert.equal(textColor('First Party'), body);
         assert.equal(textColor('Second Party'), dark ? '0 0 0' : '1 1 1');
         assert.equal(textColor('Rs. 300'), '1 1 1');
-        assert.match(textBlock('TOTAL · 2 records'), / 10\.5 Tf/);
+        assert.match(textBlock('TOTAL · 62 records'), / 10\.5 Tf/);
+        for (const value of ['Call Log · 1 records', 'Visit Log · 1 records', 'Inquiries · 1 records', 'A Wide Party Name For A Single Line', '2 times', 'Scheduled', 'Budget Issue', 'Pending']) textBlock(value);
+        for (const omitted of ['Contact', 'Mobile', 'Activity / Product', 'New Parties', 'Existing Parties', 'Visit Photos']) {
+          assert.ok(!operators.includes(`<${Buffer.from(omitted, 'latin1').toString('hex').toUpperCase()}> Tj`));
+        }
         const red = textBlock('99%').match(/^([\d.]+) ([\d.]+) ([\d.]+) rg/m)?.slice(1).map(Number);
         const green = textBlock('100%').match(/^([\d.]+) ([\d.]+) ([\d.]+) rg/m)?.slice(1).map(Number);
         assert.ok(red && red[0] > red[1] && red[0] > red[2]);
         assert.ok(green && green[1] > green[0] && green[1] > green[2]);
-        const tableTitle = 'Existing Parties · 60 records';
+        const tableTitle = 'Orders · 62 records';
         const titleToken = `<${Buffer.from(tableTitle, 'latin1').toString('hex').toUpperCase()}> Tj`;
         const tablePages = pageOperators.filter(source => source.includes(titleToken));
         assert.ok(tablePages.length > 1, 'the long table must repeat its heading on continuation pages');
