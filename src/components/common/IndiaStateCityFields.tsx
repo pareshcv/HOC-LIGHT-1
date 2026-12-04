@@ -93,12 +93,13 @@ interface IndiaStateCityFieldsProps {
   cityRequired?: boolean;
   stateLabel?: string;
   districtLabel?: string;
+  disabled?: boolean;
 }
 
 export const IndiaStateCityFields: React.FC<IndiaStateCityFieldsProps> = ({
   state, city, onStateChange, onCityChange, stateInputClassName, cityInputClassName,
   labelClassName, stateRequired = true, cityRequired = true,
-  stateLabel, districtLabel
+  stateLabel, districtLabel, disabled = false
 }) => {
   const canonicalState = normalizeState(state);
   const districts = getIndianDistricts(canonicalState);
@@ -111,6 +112,7 @@ export const IndiaStateCityFields: React.FC<IndiaStateCityFieldsProps> = ({
         options={INDIA_STATES}
         placeholder="Search or select state / UT"
         required={stateRequired}
+        disabled={disabled}
         inputClassName={stateInputClassName}
         labelClassName={labelClassName}
         onChange={value => {
@@ -126,7 +128,7 @@ export const IndiaStateCityFields: React.FC<IndiaStateCityFieldsProps> = ({
         options={districts}
         placeholder={state ? 'Search or select district' : 'Select a state / UT first'}
         required={cityRequired}
-        disabled={!districts.length}
+        disabled={disabled || !districts.length}
         inputClassName={cityInputClassName}
         labelClassName={labelClassName}
         onChange={onCityChange}
