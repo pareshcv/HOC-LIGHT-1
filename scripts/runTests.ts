@@ -1308,10 +1308,13 @@ const tests: Test[] = [
         const bytes = await createCrmReportPdf(
           [
             'Representative: Sample Rep', 'Report Month: NOV 26',
-            'TARGET|Sample Rep|calls|0|33', 'TARGET|Sample Rep|visits|0|100', 'TARGET|Sample Rep|inquiries|1|500',
+            'TARGET|Sample Rep|calls|0|33', 'TARGET|Sample Rep|visits|100|100', 'TARGET|Sample Rep|inquiries|499|500',
             'TARGET|Sample Rep|orders|156|300', 'TARGET|Sample Rep|revenue|2477794|4000000'
           ],
-          { 'Completed Orders': [{ shopName: 'First Party', amount: 100 }, { shopName: 'Second Party', amount: 200 }] },
+          {
+            'Completed Orders': [{ shopName: 'First Party', amount: 100 }, { shopName: 'Second Party', amount: 200 }],
+            'Existing Parties': Array.from({ length: 60 }, (_, index) => ({ shopName: `Listed Party ${index + 1}` }))
+          },
           true,
           {
             primary: dark ? '#EEEEEE' : '#172E4D',
@@ -1323,17 +1326,18 @@ const tests: Test[] = [
         );
         assert.equal(Buffer.from(bytes.subarray(0, 4)).toString(), '%PDF');
         const doc = await PDFDocument.load(bytes);
-        const operators = doc.getPages().flatMap(page => {
+        const pageOperators = doc.getPages().map(page => {
           const contents = page.node.Contents();
           assert(contents && 'asArray' in contents);
           return contents.asArray().map(ref => {
             const stream = doc.context.lookup(ref, PDFRawStream);
             return Buffer.from(decodePDFRawStream(stream).decode()).toString();
-          });
-        }).join('\n');
-        const textBlock = (value: string) => {
+          }).join('\n');
+        });
+        const operators = pageOperators.join('\n');
+        const textBlock = (value: string, source = operators) => {
           const hex = Buffer.from(value, 'latin1').toString('hex').toUpperCase();
-          const block = operators.split('BT\n').find(part => part.includes(`<${hex}> Tj`));
+          const block = source.split('BT\n').find(part => part.includes(`<${hex}> Tj`));
           assert(block, `Expected PDF text: ${value}`);
           return block;
         };
@@ -1348,10 +1352,25 @@ const tests: Test[] = [
         const body = dark ? '1 1 1' : '0 0 0';
         assert.equal(textColor('Sample Rep'), body);
         assert.equal(textColor('Target'), body);
-        assert.equal(textColor('Shop / Party'), body);
+        assert.equal(textColor('Shop / Party'), '1 1 1');
         assert.equal(textColor('First Party'), body);
         assert.equal(textColor('Second Party'), dark ? '0 0 0' : '1 1 1');
-        assert.equal(textColor('Rs. 300'), body);
+        assert.equal(textColor('Rs. 300'), '1 1 1');
+        assert.match(textBlock('TOTAL · 2 records'), / 10\.5 Tf/);
+        const red = textBlock('99%').match(/^([\d.]+) ([\d.]+) ([\d.]+) rg/m)?.slice(1).map(Number);
+        const green = textBlock('100%').match(/^([\d.]+) ([\d.]+) ([\d.]+) rg/m)?.slice(1).map(Number);
+        assert.ok(red && red[0] > red[1] && red[0] > red[2]);
+        assert.ok(green && green[1] > green[0] && green[1] > green[2]);
+        const tableTitle = 'Existing Parties · 60 records';
+        const titleToken = `<${Buffer.from(tableTitle, 'latin1').toString('hex').toUpperCase()}> Tj`;
+        const tablePages = pageOperators.filter(source => source.includes(titleToken));
+        assert.ok(tablePages.length > 1, 'the long table must repeat its heading on continuation pages');
+        const baseline = (block: string) => Number(block.match(/^1 0 0 1 [\d.]+ ([\d.]+) Tm/m)?.[1]);
+        for (const source of tablePages) {
+          const heading = textBlock(tableTitle, source);
+          const column = textBlock('Shop / Party', source.slice(source.indexOf(heading)));
+          assert.ok(baseline(heading) - baseline(column) >= 24, 'leave space between heading and header band on every page');
+        }
       }
     }
   },
