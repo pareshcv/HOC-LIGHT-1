@@ -1553,7 +1553,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
       {/* FULLSCREEN BLOCKING ALERT OVERLAY (Admin Order Modification Alert) */}
       {activeAlerts.length > 0 && (
-        <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center p-4 ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-700/95' : 'bg-slate-950/95'} text-white backdrop-blur-md">
+        <div className={`fixed inset-0 z-[100] flex flex-col items-center justify-center p-4 ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-700/95' : 'bg-slate-950/95'} text-white backdrop-blur-md`}>
           <div className={`w-full max-w-xl border-4 rounded-3xl p-6 sm:p-8 space-y-6 text-center shadow-2xl ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-50 border-rose-700 shadow-rose-900/20' : activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-50 border-emerald-600 shadow-emerald-900/20' : 'bg-sky-50 border-sky-600 shadow-sky-900/20'}`}>
             <div className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto border-2 animate-pulse ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-100 text-rose-800 border-rose-700' : activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-100 text-emerald-700 border-emerald-600' : 'bg-sky-100 text-sky-700 border-sky-600'}`}>
               <AlertTriangle className="w-10 h-10 animate-bounce" />
