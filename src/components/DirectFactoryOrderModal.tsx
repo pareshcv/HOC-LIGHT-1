@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import type { ItemTaxPercentage } from '../utils/orderItemTax';
 import { useOrderSupplyTypes } from '../utils/useOrderSupplyTypes';
 import { shareWhatsAppUrl } from '../utils/universalShare';
+import { IndiaLocationFields } from './common/IndiaLocationFields';
 import { Customer, SalesRepresentative, OrderItem } from '../types';
 import { buildFactoryOrderWhatsAppUrl } from '../utils/factoryOrderWhatsApp';
 import {
@@ -242,7 +243,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
     let finalCustomerName = '';
     let finalMobile = '';
     let finalCity = '';
-  let finalState = '';
+    let finalState = '';
     let finalAddress = '';
     let customerId = '';
 
