@@ -39,11 +39,12 @@ export const MonthlyOrderReport: React.FC<{
         const available = payload.months
           .filter((item: MonthCount) => Number(item.count) > 0)
           .sort((a: MonthCount, b: MonthCount) => b.month.localeCompare(a.month));
-        setMonths(available);
         const current = currentMonthKey();
-        const defaultMonth = available.some((item: MonthCount) => item.month === current) ? current : available[0]?.month || '';
+        if (!available.some((item: MonthCount) => item.month === current)) available.unshift({ month: current, count: 0 });
+        setMonths(available);
+        const defaultMonth = current;
         setSelectedMonthKey(defaultMonth);
-        if (defaultMonth) void handleMonthChange(defaultMonth);
+        void handleMonthChange(defaultMonth);
       })
       .catch(() => { if (active) setMonths([]); });
     return () => { active = false; };
