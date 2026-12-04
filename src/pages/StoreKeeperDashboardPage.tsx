@@ -1214,7 +1214,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                               <tr key={it.id || idx} className={isRej ? 'bg-rose-50/60 line-through text-slate-400' : 'hover:bg-slate-50'}>
                                 <td className="p-2.5">
                                   <div className="flex items-center gap-1.5 flex-nowrap whitespace-nowrap">
-                                    <span data-order-supply-type={supplyTypeKey} data-theme-foreground="fixed" className={`order-supply-badge inline-block px-1.5 py-0.5 text-[9px] font-black uppercase rounded-full tracking-wide shrink-0 ${isRej ? 'bg-slate-100 text-slate-500 border border-slate-200' : 'bg-amber-100 text-amber-900 border border-amber-300'}`}>
+                                    <span data-order-supply-type={supplyTypeKey} data-theme-foreground="fixed" className={`order-supply-badge inline-block px-1.5 py-0.5 text-[9px] font-black uppercase rounded-full tracking-wide shrink-0 ${isRej ? 'bg-slate-100 text-slate-500 border border-slate-200' : ''}`}>
                                       {normalizedSupplyType}
                                     </span>
                                     <span className={`font-bold text-xs whitespace-nowrap ${isRej ? 'text-slate-400 line-through' : 'text-slate-900'}`}>
