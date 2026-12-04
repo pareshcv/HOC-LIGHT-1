@@ -923,14 +923,14 @@ function buildStagePhotoPreview(order: any): Array<{ url: string; thumbnailUrl?:
   return [...photos.values()];
 }
 
-function presentStaffOrder(db: any, user: any, order: any, authRole: string): any {
+function presentStaffOrder(db: any, user: any, order: any, authRole: string, allowAccountingQuote = true): any {
   const permission = hasOrderAccountingDataPermission(db, user);
   const role = String(user?.role || '').toUpperCase();
   const withAccounting = ['MAIN_ADMIN', 'ADMIN'].includes(role)
     ? order
     : sanitizeCustomerOrderNestedFinancials(order, {
         includeAccountingData: permission,
-        includeQuotedPrice: authRole === 'ACCOUNTING',
+        includeQuotedPrice: allowAccountingQuote && authRole === 'ACCOUNTING',
         includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
       });
   const visible = redactOrderTimelineData(withAccounting, hasOrderHistoryTimelinePermission(db, user));
@@ -950,7 +950,7 @@ function presentStaffOrder(db: any, user: any, order: any, authRole: string): an
       revision && rows.findIndex(candidate => candidate?.id === revision.id) === index) };
   }
   // Give Accounting the non-sensitive flags needed to classify queues without
-  // exposing invoice values, invoice identifiers, or quoted prices.
+  // exposing invoice values or invoice identifiers.
   if (authRole === 'ACCOUNTING' && !permission) {
     const revisions = Array.isArray(order?.piRevisions) ? order.piRevisions : [];
     const finishedChange = order?.finishedStockChangeRequest && typeof order.finishedStockChangeRequest === 'object'
@@ -8106,7 +8106,7 @@ identifier, password } = req.body;
         const nextCursor = windowMode === 'older' && hasOlderHistory
           ? String(cursorIndex + pageSize)
           : windowMode === 'initial' && hasOlderHistory ? '0' : null;
-        const visible = page.map((order: any) => presentStaffOrder(db, actor, order, actorRole));
+        const visible = page.map((order: any) => presentStaffOrder(db, actor, order, actorRole, false));
         return res.json({
           totalMatches,
           statusCounts,
@@ -8122,7 +8122,7 @@ identifier, password } = req.body;
         const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
         const page = allOrders.slice(offset, offset + pageSize);
         const hasMore = offset + pageSize < allOrders.length;
-        const visible = page.map((order: any) => presentStaffOrder(db, actor, order, actorRole));
+        const visible = page.map((order: any) => presentStaffOrder(db, actor, order, actorRole, false));
         return res.json({
           totalMatches: allOrders.length,
           orders: visible,
@@ -8132,7 +8132,7 @@ identifier, password } = req.body;
       }
       return res.json({
         totalMatches: allOrders.length,
-        orders: allOrders.map((order: any) => presentStaffOrder(db, actor, order, actorRole))
+        orders: allOrders.map((order: any) => presentStaffOrder(db, actor, order, actorRole, false))
       });
     } catch (error: any) {
       console.error('[API Error] /orders/universal-search failed:', error);
