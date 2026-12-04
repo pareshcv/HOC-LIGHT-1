@@ -9,6 +9,7 @@ type MonthCount = { month: string; count: number };
 
 export function useOrderMonthOptions(scope: Scope) {
   const [months, setMonths] = useState<MonthCount[]>([]);
+  const [orderCount, setOrderCount] = useState<number>();
   useEffect(() => {
     let controller: AbortController | undefined;
     const refresh = () => {
@@ -19,7 +20,10 @@ export function useOrderMonthOptions(scope: Scope) {
       fetch(`/api/orders?${params}`, { cache: 'no-store', signal })
         .then(response => response.ok ? response.json() : null)
         .then(payload => {
-          if (!signal.aborted && Array.isArray(payload?.months)) setMonths(payload.months);
+          if (!signal.aborted && Array.isArray(payload?.months)) {
+            setMonths(payload.months);
+            if (typeof payload.orderCount === 'number') setOrderCount(payload.orderCount);
+          }
         })
         .catch(() => {});
     };
@@ -32,6 +36,7 @@ export function useOrderMonthOptions(scope: Scope) {
   }, [scope]);
 
   return {
+    orderCount,
     currentCount: months.find(item => item.month === currentReportMonth())?.count,
     options: reportMonthOptions(months).map(month => ({
       value: month,

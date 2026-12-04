@@ -767,7 +767,8 @@ export const CrmManagementTab: React.FC = () => {
     try { sessionStorage.setItem('hoc_crm_factory_order_tab', factoryOrderTab); } catch {}
   }, [factoryOrderTab]);
   const [orderMonth, setOrderMonth] = useState(currentReportMonth);
-  const { options: orderMonthOptions, currentCount } = useOrderMonthOptions('all');
+  const { options: orderMonthOptions, currentCount, orderCount } = useOrderMonthOptions('all');
+  const [loadedOrdersView, setLoadedOrdersView] = useState<{ month: string; tab: string; query: string } | null>(null);
   const [orderSearchQuery, setOrderSearchQuery] = useState('');
   const [orderRepFilter, setOrderRepFilter] = useState('ALL');
   const [orderCustomerFilter, setOrderCustomerFilter] = useState('ALL');
@@ -840,7 +841,10 @@ export const CrmManagementTab: React.FC = () => {
   const orderStatusDistributionData = React.useMemo(() => getOrderStatusDistribution(runningOrders), [runningOrders]);
 
   // Compute Filtered and Sorted Orders List
+  const isOrdersViewLoaded = loadedOrdersView?.month === orderMonth
+    && loadedOrdersView.tab === factoryOrderTab && loadedOrdersView.query === orderSearchQuery;
   const filteredOrders = React.useMemo(() => {
+    if (!isOrdersViewLoaded) return [];
     return sortOrdersUniversally(orders.filter(ord => {
       // 0. Filter by Customer Orders 3 Tabs (Running / Completed / Cancelled)
       if (classifyFactoryOrderTab(ord) !== factoryOrderTab) return false;
@@ -896,7 +900,7 @@ export const CrmManagementTab: React.FC = () => {
 
       return true;
     }), orderSortBy);
-  }, [orders, factoryOrderTab, orderSearchQuery, orderRepFilter, orderCustomerFilter, orderStatusFilter, orderSortBy]);
+  }, [orders, isOrdersViewLoaded, factoryOrderTab, orderSearchQuery, orderRepFilter, orderCustomerFilter, orderStatusFilter, orderSortBy]);
 
   const hasActiveOrderFilters = orderSearchQuery.trim() !== '' || orderRepFilter !== 'ALL' || orderCustomerFilter !== 'ALL' || orderStatusFilter !== 'ALL' || orderSortBy !== 'NEWEST_FIRST';
 
@@ -1275,6 +1279,7 @@ export const CrmManagementTab: React.FC = () => {
       setOlderOrdersCursor(payload.nextCursor || null);
       setTotalOrderCount(Number(payload.factoryOrderCounts?.total ?? payload.totalMatches ?? 0));
       if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
+      setLoadedOrdersView({ month: orderMonth, tab, query: orderSearchQuery });
       setOrdersFeedError('');
       setOrdersLastSuccessfulRefresh(new Date().toISOString());
       return Boolean(payload.hasMore);
@@ -1684,7 +1689,7 @@ export const CrmManagementTab: React.FC = () => {
             <span data-theme-crm-stat-count className={`col-start-2 row-start-1 justify-self-end px-1.5 max-sm:min-w-[calc(4ch+0.75rem)] max-sm:text-center max-sm:tabular-nums py-0.5 rounded-full text-xs sm:text-sm font-black ${
               subTab === 'orders' ? 'bg-slate-950 text-amber-400' : 'bg-[var(--theme-surface-3)] text-[var(--theme-surface-heading-3)] border border-[var(--theme-surface-border-3)]'
             }`}>
-              {totalOrderCount}
+              {orderCount ?? (ordersLastSuccessfulRefresh || initialCrmData.factoryOrderCounts ? totalOrderCount : '…')}
             </span>
           </div>
           <span className="mt-1 inline-flex items-baseline gap-x-0.5 whitespace-nowrap text-[9px] font-semibold leading-tight sm:hidden">
@@ -2296,7 +2301,7 @@ export const CrmManagementTab: React.FC = () => {
       {/* 4. ORDERS MODULE */}
       {subTab === 'orders' && (
         <div className="space-y-3">
-          <MonthSelect value={orderMonth} options={orderMonthOptions} label="Select customer order month" busy={loadingOlderOrders} onChange={month => { setOrders([]); setFactoryOrderCounts(counts => ({ ...counts, completed: 0, cancelled: 0, rejected: 0 })); setOrderMonth(month); }} />
+          <MonthSelect value={orderMonth} options={orderMonthOptions} label="Select customer order month" busy={loadingOlderOrders} onChange={month => { setOrderMonth(month); }} />
           {ordersFeedError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
             <div><p className="font-bold">{ordersFeedError}</p><p className="mt-1 text-xs">{ordersLastSuccessfulRefresh ? `Last successful refresh: ${new Date(ordersLastSuccessfulRefresh).toLocaleString('en-IN')}` : 'No successful refresh is available yet.'}</p></div>
             <button type="button" onClick={() => { void loadCrmOrders(factoryOrderTab, false); }} className="rounded-lg border border-red-400 bg-white px-3 py-2 text-xs font-bold text-red-800">Retry</button>
@@ -2322,7 +2327,7 @@ export const CrmManagementTab: React.FC = () => {
               <span data-theme-tab-count className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
                 factoryOrderTab === 'running' ? 'bg-amber-400/20 text-amber-300' : 'bg-slate-100 text-slate-700'
               }`}>
-                {factoryOrderCounts.running}
+                {loadedOrdersView && true ? factoryOrderCounts.running : '…'}
               </span>
             </button>
 
@@ -2340,7 +2345,7 @@ export const CrmManagementTab: React.FC = () => {
               <span data-theme-tab-count className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
                 factoryOrderTab === 'completed' ? 'bg-emerald-400/20 text-emerald-300' : 'bg-slate-100 text-slate-700'
               }`}>
-                {factoryOrderCounts.completed}
+                {loadedOrdersView && loadedOrdersView.month === orderMonth ? factoryOrderCounts.completed : '…'}
               </span>
             </button>
 
@@ -2358,7 +2363,7 @@ export const CrmManagementTab: React.FC = () => {
               <span data-theme-tab-count className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
                 factoryOrderTab === 'cancelled_rejected' ? 'bg-rose-400/20 text-rose-300' : 'bg-slate-100 text-slate-700'
               }`}>
-                {factoryOrderCounts.cancelled + factoryOrderCounts.rejected}
+                {loadedOrdersView && loadedOrdersView.month === orderMonth ? factoryOrderCounts.cancelled + factoryOrderCounts.rejected : '…'}
               </span>
             </button>
           </div>
@@ -2611,7 +2616,7 @@ export const CrmManagementTab: React.FC = () => {
             <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1.5 border-t border-slate-100 flex-wrap gap-2">
               <div className="flex items-center gap-2 flex-wrap font-semibold">
                 <span className="font-bold text-slate-900">
-                  Showing {filteredOrders.length} loaded of {factoryOrderTab === 'running' ? factoryOrderCounts.running : factoryOrderTab === 'completed' ? factoryOrderCounts.completed : factoryOrderCounts.cancelled + factoryOrderCounts.rejected} {factoryOrderTab === 'running' ? 'Running' : factoryOrderTab === 'completed' ? 'Completed' : 'Cancelled'} Orders
+                  {!isOrdersViewLoaded ? (ordersFeedError ? 'Orders unavailable' : 'Loading orders…') : <>Showing {filteredOrders.length} loaded of {factoryOrderTab === 'running' ? factoryOrderCounts.running : factoryOrderTab === 'completed' ? factoryOrderCounts.completed : factoryOrderCounts.cancelled + factoryOrderCounts.rejected} {factoryOrderTab === 'running' ? 'Running' : factoryOrderTab === 'completed' ? 'Completed' : 'Cancelled'} Orders</>}
                 </span>
                 {orderRepFilter !== 'ALL' && (
                   <span className="bg-amber-100 text-amber-900 px-2 py-0.5 rounded font-bold text-[10px]">
@@ -2642,7 +2647,7 @@ export const CrmManagementTab: React.FC = () => {
           <div data-theme-crm-order-list="mobile" className="space-y-3 lg:hidden">
             {filteredOrders.length === 0 && !ordersFeedError ? (
               <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-400 shadow-sm">
-                {hasActiveOrderFilters
+                {!isOrdersViewLoaded ? 'Loading orders…' : hasActiveOrderFilters
                   ? 'No commercial orders match your search and filter criteria.'
                   : 'No commercial orders submitted yet.'}
               </div>
@@ -2782,7 +2787,7 @@ order-detail/${ord.id}`;
                 {filteredOrders.length === 0 && !ordersFeedError ? (
                   <tr>
                     <td colSpan={8} className="p-8 text-center text-slate-400 font-semibold">
-                      {hasActiveOrderFilters
+                      {!isOrdersViewLoaded ? 'Loading orders…' : hasActiveOrderFilters
                         ? 'No commercial orders match your search and filter criteria.'
                         : 'No commercial orders submitted yet.'}
                     </td>

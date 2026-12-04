@@ -7553,7 +7553,10 @@ identifier, password } = req.body;
         monthlyCounts.set(month, summary);
       }
       const months = [...monthlyCounts.values()].sort((left, right) => right.month.localeCompare(left.month));
-      return res.json({ months: canViewAccountingData ? months : months.map(({ billedAmount, ...summary }) => summary) });
+      return res.json({
+        months: canViewAccountingData ? months : months.map(({ billedAmount, ...summary }) => summary),
+        ...(monthlyScope === 'all' ? { orderCount: filtered.length } : {})
+      });
     }
     if (orderWindowMode === 'monthly-report') {
       const month = String(req.query.month || '').trim();
