@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { IndiaLocationFields } from './common/IndiaLocationFields';
 import { shareWhatsAppUrl } from '../utils/universalShare';
 import { useCatalogue } from '../context/CatalogueContext';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
@@ -32,6 +33,7 @@ export const EnquiryModal: React.FC = () => {
   const [email, setEmail] = useState(currentUser?.email || '');
   const [company, setCompany] = useState(currentUser?.shopName || '');
   const [city, setCity] = useState(currentUser?.city || '');
+  const [state, setState] = useState(currentUser?.state || '');
   const [quantity, setQuantity] = useState('');
   const [message, setMessage] = useState('');
   const [selectedVariant, setSelectedVariant] = useState(selectedVariantText || '');
@@ -47,6 +49,7 @@ export const EnquiryModal: React.FC = () => {
       setEmail(currentUser.email);
       setCompany(currentUser.shopName);
       setCity(currentUser.city);
+      setState(currentUser.state || '');
     }
   }, [currentUser]);
 
@@ -104,6 +107,7 @@ export const EnquiryModal: React.FC = () => {
           phone: phone || currentUser?.mobile || '',
           email: email || currentUser?.email || '',
           city: city || currentUser?.city || '',
+          state: state || currentUser?.state || '',
           productName: prodTitle,
           modelNumber: modelNum,
           productId: currentProduct?.id,
@@ -459,18 +463,16 @@ export const EnquiryModal: React.FC = () => {
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    City / Location
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="City / Location"
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    className="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:border-amber-500 focus:outline-hidden"
-                  />
-                </div>
+                <IndiaLocationFields
+                  state={state}
+                  district={city}
+                  onStateChange={setState}
+                  onDistrictChange={setCity}
+                  stateLabel="State / UT"
+                  districtLabel="District"
+                  stateClassName="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:border-amber-500 focus:outline-hidden"
+                  districtClassName="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:border-amber-500 focus:outline-hidden"
+                />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
