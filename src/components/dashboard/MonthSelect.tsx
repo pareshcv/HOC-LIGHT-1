@@ -4,12 +4,13 @@ import { ChevronDown } from 'lucide-react';
 
 type MonthOption = { value: string; label: string };
 
-export function MonthSelect({ value, options, onChange, label = 'Select month', busy = false }: {
+export function MonthSelect({ value, options, onChange, label = 'Select month', busy = false, allowReselect = false }: {
   value: string;
   options: MonthOption[];
   onChange: (value: string) => void;
   label?: string;
   busy?: boolean;
+  allowReselect?: boolean;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -118,7 +119,7 @@ export function MonthSelect({ value, options, onChange, label = 'Select month', 
               onClick={() => {
                 setPosition(null);
                 trigger.current?.focus();
-                if (option.value !== value) onChange(option.value);
+                if (allowReselect || option.value !== value) onChange(option.value);
               }}
             >
               {option.label}

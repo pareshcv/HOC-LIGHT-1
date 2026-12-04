@@ -37,6 +37,7 @@ export function MonthlyReportView({
         onChange={onSelect}
         label={`Select ${label.toLowerCase()} report month`}
         busy={loading}
+        allowReselect
       />
 
       {open && createPortal(

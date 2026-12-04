@@ -1,3 +1,4 @@
+import { currentReportMonth, reportMonthOptions } from '../utils/reportMonth';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { KeyRound, LogOut, RefreshCw, X } from 'lucide-react';
 import { MonthlyReportView, monthLongLabel } from '../components/dashboard/MonthlyReportView';
@@ -52,13 +53,13 @@ function PartyVoucherMonthReport({ data }: { data: PartyDashboardData }) {
     }
     return grouped;
   }, [data.transactions]);
-  const months = [...byMonth.keys()].sort().reverse().map(month => ({ month, count: byMonth.get(month)!.length }));
-  const [month, setMonth] = useState('');
+  const months = reportMonthOptions([...byMonth.keys()]).map(month => ({ month, count: byMonth.get(month)?.length ?? 0 }));
+  const [month, setMonth] = useState(currentReportMonth);
   const [open, setOpen] = useState(false);
   const [limit, setLimit] = useState(50);
   const records = byMonth.get(month) || [];
   return (
-    <MonthlyReportView months={months} monthKey={month || months[0]?.month || ''} label="Vouchers"
+    <MonthlyReportView months={months} monthKey={month} label="Vouchers"
       onSelect={key => { setMonth(key); setLimit(50); setOpen(true); }}
       open={open} close={() => setOpen(false)} title={month ? `${monthLongLabel(month)} PCB Vouchers` : ''}
       summary={`${records.length.toLocaleString('en-IN')} vouchers · ${Math.min(limit, records.length).toLocaleString('en-IN')} loaded`}

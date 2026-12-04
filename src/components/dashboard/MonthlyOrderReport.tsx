@@ -50,6 +50,7 @@ export function MonthlyOrderReport({ onMonthOrdersChange, scope = 'all', refresh
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
+  const liveRefreshKey = month === currentReportMonth() ? refreshKey : undefined;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -76,7 +77,7 @@ export function MonthlyOrderReport({ onMonthOrdersChange, scope = 'all', refresh
       if (!signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [month, scope, onMonthOrdersChange, refreshKey, revision]);
+  }, [month, scope, onMonthOrdersChange, liveRefreshKey, revision]);
 
   return (
     <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
