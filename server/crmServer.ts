@@ -8231,6 +8231,9 @@ identifier, password } = req.body;
     if (notes !== undefined) order.notes = notes;
 
     applyOrderEditsAndAudit(order, { customerShopName, items }, 'Main Admin', 'MAIN_ADMIN');
+    order.isModifiedByAdmin = true;
+    order.isModifiedBySalesRep = false;
+    order.modifiedAt = new Date().toISOString();
 
     if (Array.isArray(items) && items.length > 0) {
       const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected' && !it.rejected);
@@ -8942,6 +8945,9 @@ identifier, password } = req.body;
     const previousItemSnapshot = JSON.stringify(order.items || []);
     const previousOrderRevisionSnapshot = createAccountingOrderRevisionSnapshot(order);
     applyOrderEditsAndAudit(order, { customerShopName: selectedShopName, items }, updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
+    order.isModifiedBySalesRep = true;
+    order.isModifiedByAdmin = false;
+    order.modifiedAt = new Date().toISOString();
     if (order.recoveryIncomplete) {
       const activeItems = (order.items || []).filter((item: any) =>
         !item?.isRejected && item?.status !== 'rejected' && Number(item?.quantity) > 0
