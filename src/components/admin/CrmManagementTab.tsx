@@ -1640,16 +1640,20 @@ export const CrmManagementTab: React.FC = () => {
               : 'bg-[var(--theme-surface-2)] text-[var(--theme-surface-heading-2)] border-[var(--theme-surface-border-2)]'
           }`}
         >
-          <div className="flex items-center gap-1 w-full">
+          <div className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-1 gap-y-0.5 sm:flex sm:items-center sm:gap-1">
             <ShoppingBag className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'orders' ? 'text-slate-950' : 'text-purple-600'}`} />
-            <span className="min-w-0 flex-1 break-words text-xs font-extrabold leading-tight sm:text-sm">Customer Orders</span>
-            <span data-theme-crm-stat-count className={`px-1.5 py-0.5 rounded-full text-xs sm:text-sm font-black ${
+            <span className="col-span-2 row-start-2 min-w-0 flex-1 text-[11px] font-extrabold leading-none sm:break-words sm:text-sm sm:leading-tight"><span className="whitespace-nowrap sm:whitespace-normal">Customer</span><br className="sm:hidden" /><span className="hidden sm:inline"> </span>Orders</span>
+            <span data-theme-crm-stat-count className={`col-start-2 row-start-1 justify-self-end px-1.5 max-sm:min-w-[calc(4ch+0.75rem)] max-sm:text-center max-sm:tabular-nums py-0.5 rounded-full text-xs sm:text-sm font-black ${
               subTab === 'orders' ? 'bg-slate-950 text-amber-400' : 'bg-[var(--theme-surface-3)] text-[var(--theme-surface-heading-3)] border border-[var(--theme-surface-border-3)]'
             }`}>
               {totalOrderCount}
             </span>
           </div>
-          <span className="text-[10px] font-semibold leading-tight">
+          <span className="inline-flex items-baseline gap-x-0.5 whitespace-nowrap text-[9px] font-semibold leading-tight sm:hidden">
+            Current Month <span aria-hidden="true">:</span>
+            <span className="inline-block min-w-[3ch] text-right tabular-nums">{currentCount?.toLocaleString('en-IN') ?? '…'}</span>
+          </span>
+          <span className="hidden text-[10px] font-semibold leading-tight sm:inline">
             Current Month: {currentCount?.toLocaleString('en-IN') ?? '…'}
           </span>
         </button>

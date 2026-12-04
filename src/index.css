@@ -4150,11 +4150,12 @@ html[data-theme-preset] #root [data-theme-product-division-tabs] {
   width: max-content;
   min-width: var(--select-popup-control-width, 7.5rem);
   max-width: calc(100vw - 1rem);
-  overflow-x: auto;
+  overflow-x: hidden;
 }
 .select-picker-option,
 .select-picker-option-label {
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 
@@ -8166,4 +8167,13 @@ html[data-theme-preset] #root :is([data-theme-order-card="true"].cancelled-order
 }
 #root :is(.cancelled-order-row, [data-order-cancelled="true"]) :is([data-cancelled-stamp], .cancelled-order-stamp) {
   background-color: rgba(255, 241, 242, 0.68) !important;
+}
+
+
+/* The month picker supplies its own chevron. */
+html[data-theme-preset] #root button[data-month-picker-trigger] {
+  background-image: none !important;
+}
+#root button[data-month-picker-trigger]::after {
+  content: none;
 }

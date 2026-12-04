@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { measureSelectPopup } from '../../utils/selectPopupPlacement';
 
 interface SelectOption {
   value: string;
@@ -47,6 +48,13 @@ export function SelectPopupHandler() {
       return target instanceof Element && Boolean(target.closest('[data-select-popup-menu]'));
     }
 
+    function getSelectTrigger(select: HTMLSelectElement) {
+      const parent = select.parentElement;
+      return parent?.matches('[data-theme-dropdown-shell], [data-order-sort-control], [data-accounting-sort-control], [data-month-select-shell]')
+        ? parent
+        : select;
+    }
+
     function findSelectAtPoint(x: number, y: number): HTMLSelectElement | null {
       const hit = document.elementFromPoint(x, y);
       if (!(hit instanceof Element) || hit.closest('[data-select-popup-menu]')) return null;
@@ -58,7 +66,7 @@ export function SelectPopupHandler() {
       while (element && element !== document.documentElement) {
         for (const child of Array.from(element.children)) {
           if (!(child instanceof HTMLSelectElement)) continue;
-          const rect = child.getBoundingClientRect();
+          const rect = getSelectTrigger(child).getBoundingClientRect();
           if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return child;
         }
         element = element.parentElement;
@@ -83,40 +91,15 @@ export function SelectPopupHandler() {
 
     function measureSelect(select: HTMLSelectElement): SelectMenuAnchor | null {
       if (!select.isConnected) return null;
-      const rect = select.getBoundingClientRect();
+      const rect = getSelectTrigger(select).getBoundingClientRect();
       const viewportWidth = document.documentElement.clientWidth;
       const viewportHeight = window.innerHeight;
       if (rect.bottom < 0 || rect.top > viewportHeight || rect.right < 0 || rect.left > viewportWidth) return null;
-
-      const gutter = 8;
-      const gap = 4;
-      const canvas = document.createElement('canvas');
-      const context = canvas.getContext('2d');
-      const selectStyle = window.getComputedStyle(select);
-      if (context) context.font = `${selectStyle.fontWeight} 14px ${selectStyle.fontFamily}`;
-      const longestOption = Array.from(select.options).reduce((width, option) => {
-        const labelWidth = context?.measureText(option.textContent || option.value).width || (option.textContent || option.value).length * 8;
-        return Math.max(width, labelWidth);
-      }, 0);
-      const preferredWidth = Math.max(rect.width, Math.ceil(longestOption + 48));
-      const width = Math.max(120, Math.min(preferredWidth, viewportWidth - gutter * 2));
-      const left = Math.max(gutter, Math.min(rect.left, viewportWidth - width - gutter));
-      const below = Math.max(0, viewportHeight - rect.bottom - gap - gutter);
-      const above = Math.max(0, rect.top - gap - gutter);
-      const optionCount = Math.max(1, select.options.length);
-      const estimatedMenuHeight = Math.min(320, optionCount * 38 + 12);
-      const openAbove = below < Math.min(estimatedMenuHeight, 180) && above > below;
-
-      if (openAbove) {
-        const maxHeight = Math.max(60, Math.min(320, above, viewportHeight - gutter * 2));
-        // Anchor bottom edge directly above the clicked select so short menus never float in mid-air.
-        const bottom = Math.max(gutter, Math.min(viewportHeight - rect.top + gap, viewportHeight - gutter - 60));
-        return { bottom, left, width, maxHeight };
-      }
-
-      const maxHeight = Math.max(60, Math.min(320, below, viewportHeight - gutter * 2));
-      const top = Math.max(gutter, Math.min(rect.bottom + gap, viewportHeight - gutter - 60));
-      return { top, left, width, maxHeight };
+      return measureSelectPopup(
+        rect,
+        Array.from(select.options, option => option.label),
+        window.getComputedStyle(select).fontFamily
+      );
     }
 
     function closeMenu() {
@@ -478,6 +461,7 @@ export function SelectPopupHandler() {
         ...(anchor.bottom !== undefined ? { bottom: anchor.bottom } : {}),
         left: anchor.left,
         width: anchor.width,
+        minWidth: 0,
         maxHeight: anchor.maxHeight
       }}
     >

@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
+import { measureSelectPopup } from '../../utils/selectPopupPlacement';
 
 type MonthOption = { value: string; label: string };
 
@@ -19,20 +20,11 @@ export function MonthSelect({ value, options, onChange, label = 'Select month', 
   const selected = options.find(option => option.value === value);
 
   const open = () => {
-    const rect = trigger.current?.getBoundingClientRect();
-    if (!rect || !options.length) return;
-    const width = Math.min(Math.max(128, rect.width), window.innerWidth - 16);
-    const below = window.innerHeight - rect.bottom - 8;
-    const above = rect.top - 8;
-    const placeAbove = below < 160 && above > below;
-    setPosition({
-      width,
-      left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
-      top: placeAbove ? undefined : rect.bottom + 4,
-      bottom: placeAbove ? window.innerHeight - rect.top + 4 : undefined,
-      maxHeight: Math.min(256, placeAbove ? above : below),
-      minWidth: 0
-    });
+    const button = trigger.current;
+    if (!button || !options.length) return;
+    setPosition(measureSelectPopup(
+      button.getBoundingClientRect(), options.map(option => option.label), getComputedStyle(button).fontFamily, 256
+    ));
   };
 
   useEffect(() => {
@@ -59,6 +51,7 @@ export function MonthSelect({ value, options, onChange, label = 'Select month', 
       <button
         ref={trigger}
         type="button"
+        data-month-picker-trigger
         aria-label={selected ? `${label}: ${selected.label}` : label}
         aria-haspopup="listbox"
         aria-expanded={Boolean(position)}
@@ -80,6 +73,7 @@ export function MonthSelect({ value, options, onChange, label = 'Select month', 
       {position && createPortal(
         <div
           ref={menu}
+          data-select-popup-menu
           id={id}
           role="listbox"
           aria-label={label}
