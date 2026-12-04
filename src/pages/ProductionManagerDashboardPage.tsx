@@ -275,7 +275,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     }
   };
 
-  const handleAcknowledgeAlert = async (alertId: string, orderId: string) => {
+  const handleAcknowledgeAlert = async (alertId: string, orderId: string, alert?: any) => {
     try {
       const res = await fetch(`/api/admin/alerts/${alertId}/acknowledge`, {
         method: 'POST',
@@ -284,6 +284,10 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         body: JSON.stringify({ role: 'PRODUCTION_TEAM' })
       });
       if (res.ok) {
+        const knownStages = ['stock_check', 'material_requested', 'material_issued', 'in_production', 'qc_inspection', 'packing', 'dispatch', 'completed', 'all'];
+        const requestedStage = String(alert?.targetStage || '').toLowerCase();
+        setActiveStage(knownStages.includes(requestedStage) ? requestedStage : 'stock_check');
+        setActiveNavTab('production_line');
         setActiveAlerts([]);
         fetchActiveAlerts();
         setTimeout(() => {
@@ -2116,7 +2120,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
             </div>
 
             <button
-              onClick={() => handleAcknowledgeAlert(activeAlerts[0].id, activeAlerts[0].orderId)}
+              onClick={() => handleAcknowledgeAlert(activeAlerts[0].id, activeAlerts[0].orderId, activeAlerts[0])
               className={`w-full py-4 active:scale-[0.98] text-slate-950 font-black text-sm rounded-2xl shadow-lg cursor-pointer transition-all uppercase tracking-wider flex items-center justify-center gap-2 ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-rose-700/20' : activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-300 hover:bg-emerald-400 shadow-emerald-700/20' : 'bg-sky-300 hover:bg-sky-400 shadow-sky-700/20'}`}
             >
               <Check className="w-5 h-5 stroke-[2.5]" />
