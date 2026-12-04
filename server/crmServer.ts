@@ -15769,7 +15769,45 @@ identifier, password } = req.body;
       `Main Admin ${actorName} cancelled this order. Reason: ${reason}. The order record and history were retained.`,
       actorName, 'MAIN_ADMIN', { reason, previousStage, previousDivision });
     logAudit(db, actorName, 'super_admin', 'ORDER_CANCELLED',
-      `Cancelled Order #${order.masterOrderId || order.id}; record retained. Reason: ${reason}`, getClientIp(req));
+      \`Cancelled Order #\${order.masterOrderId || order.id}; record retained. Reason: \${reason}\`, getClientIp(req));
+    if (!db.settings) db.settings = {};
+    if (!Array.isArray(db.settings.dashboardAlerts)) db.settings.dashboardAlerts = [];
+    const cancellationDivision = previousDivision || 'PRODUCTION_LINE';
+    const cancellationTargetRoles = cancellationDivision === 'RAW_MATERIAL'
+      ? ['STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER', 'FACTORY_HEAD']
+      : ['PRODUCTION_TEAM', 'FACTORY_MANAGER', 'FACTORY_HEAD'];
+    const cancellationTargetDepartment = cancellationDivision === 'RAW_MATERIAL'
+      ? 'Store / Raw Material'
+      : 'Production Line';
+    const cancellationDetails = [
+      \`Customer: \${order.customerShopName || order.customerName || 'Customer'}\`,
+      \`Order items: \${(order.items || []).map((item: any) => \`\${item.productName || item.modelNumber || item.itemName || 'Item'} · \${item.quantity || 0} \${item.unit || 'pcs'}\`).join('; ') || 'No item details recorded'}\`,
+      \`Changed by: \${actorName} (Admin)\`,
+      \`Active stage before cancellation: \${previousStage || 'unknown'} · \${cancellationTargetDepartment}\`,
+      \`Cancellation reason: \${reason}\`,
+      'This order is terminal. Do not produce, issue material, bill, dispatch, edit, or forward it.'
+    ];
+    db.settings.dashboardAlerts.unshift({
+      id: \`alert-cancel-\${Date.now()}-\${crypto.randomBytes(3).toString('hex')}\`,
+      eventType: 'ORDER_CANCELLED',
+      orderId: order.masterOrderId || order.id,
+      masterOrderId: order.masterOrderId || order.id,
+      customerShopName: order.customerShopName || order.customerName || 'Customer',
+      customerName: order.customerName || '',
+      message: \`Order #\${order.masterOrderId || order.id} was cancelled by \${actorName}.\`,
+      details: cancellationDetails,
+      division: cancellationDivision,
+      targetDivision: cancellationDivision,
+      targetDepartment: cancellationTargetDepartment,
+      targetStage: previousStage || 'running',
+      updatedBy: actorName,
+      colorVariant: 'cancellation',
+      recipientIds: (db.members || [])
+        .filter((member: any) => member.status !== 'inactive' && cancellationTargetRoles.includes(String(member.role || '').toUpperCase()))
+        .map((member: any) => String(member.id)),
+      createdAt: new Date().toISOString(),
+      acknowledgedBy: []
+    });
     saveDatabase(db);
     return res.json({ success: true, order, message: 'Order cancelled. Its history remains available.' });
   });
@@ -15905,17 +15943,30 @@ identifier, password } = req.body;
     db.settings.dashboardAlerts.push({
       id: alertId,
       eventType: 'ORDER_MODIFIED',
-      orderId: order.id,
-      message: `Changes to Order #${order.id}`,
+      orderId: order.masterOrderId || order.id,
+      masterOrderId: order.masterOrderId || order.id,
+      message: \`Changes to Order #\${order.masterOrderId || order.id}\`,
+      customerShopName: order.customerShopName || order.customerName || 'Customer',
+      customerName: order.customerName || '',
       division: division,
+      targetDivision: division,
+      targetStage: String(order.factoryStage || 'running'),
       targetDepartment: targetDepartmentName,
       updatedBy: editorName,
+      updatedByRole: isRepEdit ? 'SALES_REPRESENTATIVE' : 'MAIN_ADMIN',
+      details: [
+        \`Customer: \${order.customerShopName || order.customerName || 'Customer'}\`,
+        \`Changed by: \${editorName} (\${isRepEdit ? 'Sales' : 'Admin'})\`,
+        \`Active stage: \${String(order.factoryStage || 'running')} · \${targetDepartmentName}\`,
+        \`Before: \${(JSON.parse(previousItemSnapshot) as any[]).map((item: any) => \`\${item.productName || item.modelNumber || item.itemName || 'Item'} · \${item.quantity || 0} \${item.unit || 'pcs'}\`).join('; ') || 'No items'}\`,
+        \`After: \${(order.items || []).map((item: any) => \`\${item.productName || item.modelNumber || item.itemName || 'Item'} · \${item.quantity || 0} \${item.unit || 'pcs'}\`).join('; ') || 'No items'}\`
+      ],
       updatedByRole: isRepEdit ? 'SALES_REPRESENTATIVE' : 'MAIN_ADMIN',
       colorVariant: isRepEdit ? 'rep-edit' : 'admin-edit',
       recipientIds: (db.members || [])
         .filter((member: any) => member.status !== 'inactive' && (
           (division === 'RAW_MATERIAL' ? member.role === 'STORE_KEEPER_WAREHOUSE' : member.role === 'PRODUCTION_TEAM') ||
-          ['FACTORY_MANAGER', 'SALES_HEAD'].includes(String(member.role || '').toUpperCase())
+          ['FACTORY_MANAGER', 'FACTORY_HEAD', 'SALES_HEAD'].includes(String(member.role || '').toUpperCase())
         ))
         .map((member: any) => String(member.id)),
       createdAt: new Date().toISOString(),
