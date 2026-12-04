@@ -7555,8 +7555,7 @@ identifier, password } = req.body;
           const status = String(order.orderStatus || '').toLowerCase();
           const factoryStage = String(order.factoryStage || '').toLowerCase();
           return getYearMonth(order) === month &&
-            !isOrderCancelled(order) &&
-            (status === 'completed' || status === 'confirmed' || factoryStage === 'completed');
+            (isOrderCancelled(order) || status === 'completed' || status === 'confirmed' || factoryStage === 'completed');
         })
         .slice()
         .sort((left, right) => {
