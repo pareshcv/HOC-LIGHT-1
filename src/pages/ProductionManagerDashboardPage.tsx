@@ -1367,9 +1367,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                   </select>
                   {storeKeepers.length === 0 && (
                     <p className="mt-1 text-[11px] text-rose-700">No active Store Keeper is available. Refresh after an administrator activates one.</p>
-                  ) : (
-                <div className="rounded-xl border px-3 py-2 text-xs font-semibold">Store Keeper: Not applicable</div>
-              )}
+                  )}
                 </div>
               ) : (
                 <div className="rounded-xl border px-3 py-2 text-xs font-semibold">Store Keeper: Not applicable</div>
@@ -1461,8 +1459,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 </span>
               </div>
 
-              {/* If 0 to manufacture -> 100% Ready Stock -> Direct to QC notice */}
-              {stockMakeQuantity===0 && (
+              {/* Ready stock routing summary */}
+              {stockMakeQuantity === 0 && (
                 <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-2xl flex items-center gap-2.5 text-xs text-emerald-950 font-bold">
                   <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
                   <div>

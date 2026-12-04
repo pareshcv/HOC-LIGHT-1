@@ -2761,6 +2761,8 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   }}
                   placeholderText="Paste copied Excel table (Ctrl+V), paste screenshot image, drop file, or choose file..."
                 />
+                {inquiryPiFile && !inquiryPiPaymentBreakdown?.generatorSnapshot &&
+                  <ManualPiPaymentFields value={inquiryPiPaymentBreakdown} onChange={setInquiryPiPaymentBreakdown} />}
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Commercial Notes / Terms</label>
@@ -2871,6 +2873,8 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   }}
                   placeholderText="Paste copied Excel table (Ctrl+V), paste screenshot image, drop file, or choose file..."
                 />
+                {piFileUrl && !piPaymentBreakdown?.generatorSnapshot &&
+                  <ManualPiPaymentFields value={piPaymentBreakdown} onChange={setPiPaymentBreakdown} />}
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Commercial Payment Terms & Message (Optional)</label>
@@ -4290,6 +4294,36 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
     </OperationalDashboardLayout>
   );
 };
+
+function ManualPiPaymentFields({ value, onChange }: {
+  value: Record<string, number | string> | null;
+  onChange: (breakdown: Record<string, number | string>) => void;
+}) {
+  return (
+    <fieldset className="grid grid-cols-2 gap-2 rounded-xl border px-3 py-2 text-xs">
+      <legend className="font-bold">Uploaded PI payment amounts for this order</legend>
+      {(['cashAmount', 'bankAmount'] as const).map(field => (
+        <label key={field} className="font-semibold">
+          {field === 'cashAmount' ? 'Cash (₹)' : 'Bank (₹)'}
+          <input type="number" min="0" step="0.01" required value={value?.[field] ?? ''}
+            className="mt-1 w-full rounded-lg border px-2 py-1.5"
+            onChange={event => {
+              const inputs = { cashAmount: value?.cashAmount ?? '', bankAmount: value?.bankAmount ?? '', [field]: event.target.value };
+              const cash = Number(inputs.cashAmount);
+              const bank = Number(inputs.bankAmount);
+              const totalAmount = Math.round((cash + bank) * 100) / 100;
+              onChange({
+                ...inputs, totalAmount, billingComparableTotal: totalAmount,
+                bankPercent: totalAmount ? bank * 100 / totalAmount : 0,
+                paymentMode: cash && bank ? 'split' : cash ? 'cash' : 'bank'
+              });
+            }} />
+        </label>
+      ))}
+      <div className="col-span-2 font-bold">Total: ₹{Number(value?.totalAmount || 0).toFixed(2)}</div>
+    </fieldset>
+  );
+}
 
 export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (props) => (
   <AccountingDashboardPageBoundary>
