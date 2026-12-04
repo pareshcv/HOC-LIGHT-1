@@ -141,7 +141,7 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
             title="Remove photo"
             disabled={submitting}
             onClick={() => { setUrls(current => current.filter((_, itemIndex) => itemIndex !== index)); setError(null); }}
-            className="absolute -right-1.5 -top-1.5 z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-red-600 text-white shadow"
+            className="absolute right-1 top-1 z-10 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-red-600 text-white shadow"
           >
             <X className="h-3.5 w-3.5" />
           </button>
