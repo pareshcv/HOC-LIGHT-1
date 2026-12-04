@@ -1,3 +1,6 @@
+import { PDFDocument, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
+import { createCrmReportPdf } from '../server/crmReportPdf';
+import { getSelectPopupPlacement } from '../src/utils/selectPopupPlacement';
 import { isValidStagePhotoUpload } from '../server/stagePhotoUpload';
 import { developmentTests } from './developmentRegression';
 process.env.NODE_ENV = 'test';
@@ -1279,6 +1282,65 @@ const tests: Test[] = [
       const root = process.cwd();
       assert(fs.existsSync(path.join(root, 'public', 'manifest.json')), 'manifest.json must exist');
       assert(fs.existsSync(path.join(root, 'public', 'sw.js')), 'sw.js must exist');
+    }
+  },
+  {
+    name: 'shared dropdown placement centers wide menus and fits mobile and desktop viewports',
+    run: () => {
+      const desktop = { left: 590, right: 760, top: 640, bottom: 668, width: 170 };
+      assert.deepEqual(getSelectPopupPlacement(desktop, 1600, 900, 238), {
+        left: 556, width: 238, top: 672, bottom: undefined, maxHeight: 220, minWidth: 0
+      });
+      const mobile = { left: 246, right: 348, top: 490, bottom: 520, width: 102 };
+      const menu = getSelectPopupPlacement(mobile, 360, 720, 410);
+      assert.equal(menu.left, 8);
+      assert.equal(menu.width, 344);
+      assert.equal(menu.top, 524);
+      const atBottom = getSelectPopupPlacement({ ...mobile, top: 668, bottom: 706 }, 360, 720, 138);
+      assert.equal(atBottom.top, undefined);
+      assert.equal(atBottom.bottom, 56);
+    }
+  },
+  {
+    name: 'sales report PDF text uses the background of each rendered section and striped row',
+    run: async () => {
+      for (const dark of [false, true]) {
+        const bytes = await createCrmReportPdf(
+          ['Representative: Sample Rep', 'Report Month: NOV 26', 'TARGET|Sample Rep|orders|2|10'],
+          { 'Completed Orders': [{ shopName: 'First Party', amount: 100 }, { shopName: 'Second Party', amount: 200 }] },
+          true,
+          {
+            primary: dark ? '#EEEEEE' : '#172E4D',
+            surface: dark ? '#242833' : '#92A1B1',
+            surface2: dark ? '#303542' : '#A3B3C4',
+            surface3: dark ? '#383D4B' : '#C4CEDB',
+            card: dark ? '#A3B3C4' : '#242833'
+          }
+        );
+        assert.equal(Buffer.from(bytes.subarray(0, 4)).toString(), '%PDF');
+        const doc = await PDFDocument.load(bytes);
+        const operators = doc.getPages().flatMap(page => {
+          const contents = page.node.Contents();
+          assert(contents && 'asArray' in contents);
+          return contents.asArray().map(ref => {
+            const stream = doc.context.lookup(ref, PDFRawStream);
+            return Buffer.from(decodePDFRawStream(stream).decode()).toString();
+          });
+        }).join('\n');
+        const textColor = (value: string) => {
+          const hex = Buffer.from(value, 'latin1').toString('hex').toUpperCase();
+          const block = operators.split('BT\n').find(part => part.includes(`<${hex}> Tj`));
+          assert(block, `Expected PDF text: ${value}`);
+          return block.match(/^([01] [01] [01]) rg/m)?.[1];
+        };
+        const body = dark ? '1 1 1' : '0 0 0';
+        assert.equal(textColor('Sample Rep'), body);
+        assert.equal(textColor('Target'), body);
+        assert.equal(textColor('Shop / Party'), body);
+        assert.equal(textColor('First Party'), body);
+        assert.equal(textColor('Second Party'), dark ? '0 0 0' : '1 1 1');
+        assert.equal(textColor('Rs. 300'), body);
+      }
     }
   },
   {
