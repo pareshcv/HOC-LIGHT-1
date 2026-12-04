@@ -41,7 +41,9 @@ export const MonthlyOrderReport: React.FC<{
           .sort((a: MonthCount, b: MonthCount) => b.month.localeCompare(a.month));
         setMonths(available);
         const current = currentMonthKey();
-        setSelectedMonthKey(available.some((item: MonthCount) => item.month === current) ? current : available[0]?.month || '');
+        const defaultMonth = available.some((item: MonthCount) => item.month === current) ? current : available[0]?.month || '';
+        setSelectedMonthKey(defaultMonth);
+        if (defaultMonth) void handleMonthChange(defaultMonth);
       })
       .catch(() => { if (active) setMonths([]); });
     return () => { active = false; };
@@ -51,7 +53,7 @@ export const MonthlyOrderReport: React.FC<{
     setSelectedMonthKey(month);
     setIsMonthMenuOpen(false);
     setError('');
-    if (!month || month === currentMonthKey()) {
+    if (!month) {
       setLoadedCount(0);
       onMonthOrdersChange?.(null);
       return;
