@@ -115,6 +115,9 @@ button.record-status-inactive:hover { background: #8F1D16; }
 .cancelled-order-row :where([data-cancelled-stamp], .cancelled-order-stamp) {
   background-color: rgba(255, 241, 242, 0.68) !important;
 }
+[data-order-edit-actor="sales"] { background-color: #e0f2fe !important; }
+[data-order-edit-actor="admin"] { background-color: #ecfccb !important; }
+.cancelled-order-row { background-color: rgba(254, 226, 226, 0.78) !important; }
 
 /* Distinct, palette-aware cards for accounting queues and history records. */
 .accounting-card-neutral {
