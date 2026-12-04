@@ -8145,3 +8145,25 @@ html[data-theme-preset] body > button[data-theme-floating-back="true"] :is(span,
 }
 
 
+
+
+/* Ensure workflow state colors win over theme surface rules on every order card. */
+html[data-theme-preset] #root [data-theme-order-card="true"][data-order-edit-actor="sales"] {
+  background: #e0f2fe !important;
+  background-color: #e0f2fe !important;
+  background-image: none !important;
+}
+html[data-theme-preset] #root [data-theme-order-card="true"][data-order-edit-actor="admin"] {
+  background: #ecfccb !important;
+  background-color: #ecfccb !important;
+  background-image: none !important;
+}
+html[data-theme-preset] #root :is([data-theme-order-card="true"].cancelled-order-row, [data-theme-order-card="true"][data-order-cancelled="true"]) {
+  background: rgba(254, 226, 226, 0.82) !important;
+  background-color: rgba(254, 226, 226, 0.82) !important;
+  background-image: none !important;
+  border-color: #fca5a5 !important;
+}
+#root :is(.cancelled-order-row, [data-order-cancelled="true"]) :is([data-cancelled-stamp], .cancelled-order-stamp) {
+  background-color: rgba(255, 241, 242, 0.68) !important;
+}
