@@ -10177,7 +10177,7 @@ identifier, password } = req.body;
   });
 
   // Authorized staff may add or remove Packing, Parcel, and Bilty photos without changing order or billing data.
-  router.post('/orders/:id/replace-dispatch-photos', requireRoles('FACTORY_MANAGER', 'STORE_KEEPER_WAREHOUSE', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.post('/orders/:id/replace-dispatch-photos', requireRoles('FACTORY_MANAGER', 'FACTORY_HEAD', 'STORE_KEEPER_WAREHOUSE', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { parcelPhotoUrl, parcelPhotoUrls, biltyPhotoUrl, packingPhotoUrls, materialPhotoUrls, replacementReason, updatedBy } = req.body;
