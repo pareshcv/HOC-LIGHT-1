@@ -7526,10 +7526,24 @@ identifier, password } = req.body;
     }
 
     const orderWindowMode = String(req.query.window || '').toLowerCase();
+    const monthlyScope = String(req.query.scope || 'all').toLowerCase();
+    const matchesMonthlyScope = (order: any) => {
+      if (monthlyScope === 'production') return isProductionLineOrder(order);
+      if (monthlyScope !== 'store') return true;
+      const division = String(order.factoryDivision || '').toUpperCase();
+      const source = String(order.orderSource || '').toUpperCase();
+      const stage = normalizeOrderStage(order.factoryStage);
+      const materialStatus = String(order.materialStatus || '').toUpperCase();
+      if (division === 'PRODUCTION_LINE' && Number(order.toManufactureQty) === 0 && Number(order.readyStockQty || 0) > 0) return false;
+      return division === 'RAW_MATERIAL' || source === 'DIRECT_SKD' ||
+        ['material_requested', 'material_issued'].includes(stage) ||
+        ['REQUESTED', 'PARTIAL_ISSUED', 'PARTIALLY_ISSUED', 'FULL_ISSUED', 'ISSUED'].includes(materialStatus) ||
+        Boolean(order.materialAcceptedByFactory || order.storeCompleted);
+    };
     if (orderWindowMode === 'monthly-summary') {
       const canViewAccountingData = hasOrderAccountingDataPermission(db, authUser);
       const monthlyCounts = new Map<string, { month: string; count: number; billedAmount: number; completedCount: number }>();
-      for (const order of filtered as any[]) {
+      for (const order of (filtered as any[]).filter(matchesMonthlyScope)) {
         const month = getYearMonth(order);
         if (!month) continue;
         const summary = monthlyCounts.get(month) || { month, count: 0, billedAmount: 0, completedCount: 0 };
@@ -7551,6 +7565,7 @@ identifier, password } = req.body;
       const month = String(req.query.month || '').trim();
       if (!/^\d{4}-\d{2}$/.test(month)) return res.status(400).json({ error: 'A valid YYYY-MM month is required.' });
       const matchingOrders = (filtered as any[])
+        .filter(order => matchesMonthlyScope(order))
         .filter(order => {
           const status = String(order.orderStatus || '').toLowerCase();
           const factoryStage = String(order.factoryStage || '').toLowerCase();
