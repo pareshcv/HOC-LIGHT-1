@@ -25,7 +25,7 @@ const dashboardByRole: Record<string, string> = {
   CUSTOMER: 'customer-dashboard',
   SALES_REPRESENTATIVE: 'rep-dashboard', SALES_REP: 'rep-dashboard', SALES_HEAD: 'sales-head-dashboard',
   ACCOUNTING: 'accounting-dashboard', PRODUCTION_TEAM: 'production-manager',
-  STORE_KEEPER_WAREHOUSE: 'store-keeper', FACTORY_MANAGER: 'factory-manager', PCB_JOB_WORK_PARTY: 'mounting-pcb-party',
+  STORE_KEEPER_WAREHOUSE: 'store-keeper', FACTORY_MANAGER: 'factory-manager', FACTORY_HEAD: 'factory-manager', PCB_JOB_WORK_PARTY: 'mounting-pcb-party',
   MAIN_ADMIN: 'admin', ADMIN: 'admin', SUPER_ADMIN: 'admin'
 };
 
@@ -57,7 +57,7 @@ export function getNotificationCategory(target: NotificationTarget): Notificatio
     if (/issued|issue/.test(title) || stage === 'material_issued') return 'store_issued';
     return 'store_orders';
   }
-  if (role === 'FACTORY_MANAGER') {
+  if (role === 'FACTORY_MANAGER' || role === 'FACTORY_HEAD') {
     if (/dispatch|delivery/.test(title) || ['dispatch', 'completed'].includes(stage)) return 'dispatch';
     if (division.includes('production')) return 'production_orders';
     if (division.includes('raw') || division.includes('skd')) return 'factory_running';
@@ -82,7 +82,7 @@ export function getNotificationCategoryForTab(roleName: string, tab: string): No
     qc_queue: 'production_qc', material_requested: 'production_material', material_issued: 'store_issued',
     new: 'store_orders', new_requests: 'store_orders', issued: 'store_issued', new_orders_factory: 'factory_orders',
     running_orders: 'factory_running', skd_line: 'factory_running', dispatch: 'dispatch', packing_dispatch: 'dispatch',
-    delivery_dispatch: 'dispatch', completed: role === 'FACTORY_MANAGER' ? 'dispatch' : 'store_orders',
+    delivery_dispatch: 'dispatch', completed: role === 'FACTORY_MANAGER' || role === 'FACTORY_HEAD' ? 'dispatch' : 'store_orders',
     packing: role === 'FACTORY_MANAGER' ? 'dispatch' : 'store_orders', inquiries: 'inquiries', orders: 'orders',
     order_requests: 'orders', dashboard: 'orders', enquiries: 'inquiries'
   };
