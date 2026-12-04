@@ -88,6 +88,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     highlightNotificationTarget(target);
   });
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('factory-operations:orders', []);
+  const [monthlyOrders, setMonthlyOrders] = useState<OrderRecord[] | null>(null);
   const [ordersFeedError, setOrdersFeedError] = useState('');
   const [ordersLastSuccessfulRefresh, setOrdersLastSuccessfulRefresh] = useState<string | null>(null);
   const ordersRequestSequenceRef = useRef(0);
@@ -423,7 +424,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   // Work queues are ordered across all months; only pagination limits loaded records.
   const allOrdersForQueues = sortOrdersUniversally(
     filterOrdersByDueDays(
-      orders.slice(),
+      (monthlyOrders ?? orders).slice(),
       dueDaysFilter
     ),
     orderSortOption
@@ -463,28 +464,30 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     isOrderCancelled(o) || normalizeOrderStage(o.factoryStage) === 'completed' || normalizeOrderStage(o.orderStatus) === 'completed'
   );
 
+  const stageCount = (key: string, fallback: number) => monthlyOrders ? fallback : (dashboardStageCounts[key] ?? fallback);
+
   // Pipeline Stage Tabs (First is 1. New / Stock Check, All Orders is LAST)
   const stageTabs: PipelineStageTabItem[] = [
-    { id: 'stock_check', label: '1. New / Stock Check', count: dashboardStageCounts.production_stock_check ?? stockCheckQueue.length },
-    { id: 'material_requested', label: '2. Material Requested', count: dashboardStageCounts.production_material_requested ?? materialReqQueue.length },
-    { id: 'material_issued', label: '3. Material Issued', count: dashboardStageCounts.production_material_issued ?? materialIssuedQueue.length },
-    { id: 'in_production', label: '4. In Production', count: dashboardStageCounts.production_in_production ?? inProductionQueue.length },
-    { id: 'qc_inspection', label: '5. QC Check', count: dashboardStageCounts.production_qc_inspection ?? qcQueue.length },
-    { id: 'packing', label: '6. Packing', count: dashboardStageCounts.production_packing ?? packingQueue.length },
-    { id: 'dispatch', label: '7. Delivery / Dispatch', count: dashboardStageCounts.production_dispatch ?? dispatchQueue.length },
-    { id: 'completed', label: '8. Completed / Cancelled', count: dashboardStageCounts.production_completed ?? completedQueue.length },
-    { id: 'all', label: 'All Orders', count: dashboardStageCounts.production_total ?? productionOrders.length }
+    { id: 'stock_check', label: '1. New / Stock Check', count: stageCount('production_stock_check', stockCheckQueue.length) },
+    { id: 'material_requested', label: '2. Material Requested', count: stageCount('production_material_requested', materialReqQueue.length) },
+    { id: 'material_issued', label: '3. Material Issued', count: stageCount('production_material_issued', materialIssuedQueue.length) },
+    { id: 'in_production', label: '4. In Production', count: stageCount('production_in_production', inProductionQueue.length) },
+    { id: 'qc_inspection', label: '5. QC Check', count: stageCount('production_qc_inspection', qcQueue.length) },
+    { id: 'packing', label: '6. Packing', count: stageCount('production_packing', packingQueue.length) },
+    { id: 'dispatch', label: '7. Delivery / Dispatch', count: stageCount('production_dispatch', dispatchQueue.length) },
+    { id: 'completed', label: '8. Completed / Cancelled', count: stageCount('production_completed', completedQueue.length) },
+    { id: 'all', label: 'All Orders', count: stageCount('production_total', productionOrders.length) }
   ];
 
   const navItems: NavItem[] = [
     { id: 'order_search', label: 'Universal Order Search', icon: Search },
-    { id: 'new_orders', label: '1. New / Stock Check', icon: Clock, badge: (dashboardStageCounts.production_stock_check ?? stockCheckQueue.length) || undefined },
-    { id: 'production_line', label: '2. Active Production Line', icon: Factory, badge: dashboardStageCounts.production_in_production ?? inProductionQueue.length },
-    { id: 'ready_stock', label: '3. Material Requests & Issues', icon: Boxes, badge: ((dashboardStageCounts.production_material_requested ?? materialReqQueue.length) + (dashboardStageCounts.production_material_issued ?? materialIssuedQueue.length)) || undefined },
-    { id: 'qc_queue', label: '4. QC Inspection', icon: ShieldCheck, badge: (dashboardStageCounts.production_qc_inspection ?? qcQueue.length) || undefined },
-    { id: 'packing_dispatch', label: '5. Packing & Dispatch', icon: Truck, badge: ((dashboardStageCounts.production_packing ?? packingQueue.length) + (dashboardStageCounts.production_dispatch ?? dispatchQueue.length)) || undefined },
-    { id: 'completed', label: '6. Completed / Cancelled', icon: CheckCircle2, badge: dashboardStageCounts.production_completed ?? completedQueue.length },
-    { id: 'all_orders', label: '7. All Production Orders', icon: Layers, badge: dashboardStageCounts.production_total ?? productionOrders.length }
+    { id: 'new_orders', label: '1. New / Stock Check', icon: Clock, badge: (stageCount('production_stock_check', stockCheckQueue.length)) || undefined },
+    { id: 'production_line', label: '2. Active Production Line', icon: Factory, badge: stageCount('production_in_production', inProductionQueue.length) },
+    { id: 'ready_stock', label: '3. Material Requests & Issues', icon: Boxes, badge: ((stageCount('production_material_requested', materialReqQueue.length)) + (stageCount('production_material_issued', materialIssuedQueue.length))) || undefined },
+    { id: 'qc_queue', label: '4. QC Inspection', icon: ShieldCheck, badge: (stageCount('production_qc_inspection', qcQueue.length)) || undefined },
+    { id: 'packing_dispatch', label: '5. Packing & Dispatch', icon: Truck, badge: ((stageCount('production_packing', packingQueue.length)) + (stageCount('production_dispatch', dispatchQueue.length))) || undefined },
+    { id: 'completed', label: '6. Completed / Cancelled', icon: CheckCircle2, badge: stageCount('production_completed', completedQueue.length) },
+    { id: 'all_orders', label: '7. All Production Orders', icon: Layers, badge: stageCount('production_total', productionOrders.length) }
   ];
 
   // Filtered orders list
@@ -867,12 +870,12 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   };
 
   const activeQueueCount =
-    activeNavTab === 'new_orders' ? (dashboardStageCounts.production_stock_check ?? stockCheckQueue.length) :
-    activeNavTab === 'ready_stock' ? ((dashboardStageCounts.production_material_requested ?? materialReqQueue.length) + (dashboardStageCounts.production_material_issued ?? materialIssuedQueue.length)) :
-    activeNavTab === 'qc_queue' ? (dashboardStageCounts.production_qc_inspection ?? qcQueue.length) :
-    activeNavTab === 'packing_dispatch' ? ((dashboardStageCounts.production_packing ?? packingQueue.length) + (dashboardStageCounts.production_dispatch ?? dispatchQueue.length)) :
-    activeNavTab === 'completed' ? (dashboardStageCounts.production_completed ?? completedQueue.length) :
-    activeNavTab === 'all_orders' ? (dashboardStageCounts.production_total ?? productionOrders.length) :
+    activeNavTab === 'new_orders' ? (stageCount('production_stock_check', stockCheckQueue.length)) :
+    activeNavTab === 'ready_stock' ? ((stageCount('production_material_requested', materialReqQueue.length)) + (stageCount('production_material_issued', materialIssuedQueue.length))) :
+    activeNavTab === 'qc_queue' ? (stageCount('production_qc_inspection', qcQueue.length)) :
+    activeNavTab === 'packing_dispatch' ? ((stageCount('production_packing', packingQueue.length)) + (stageCount('production_dispatch', dispatchQueue.length))) :
+    activeNavTab === 'completed' ? (stageCount('production_completed', completedQueue.length)) :
+    activeNavTab === 'all_orders' ? (stageCount('production_total', productionOrders.length)) :
     (stageTabs.find(stage => stage.id === activeStage)?.count ?? 0);
   useEnsureQueueRows({
     queueKey: `production:${activeNavTab}:${activeStage}`,
@@ -941,7 +944,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 setActiveNavTab('production_line');
               }}
               onSyncData={handleSyncData}
-              headerExtra={!['order_search', 'profile_settings'].includes(activeNavTab) ? <MonthlyOrderReport /> : undefined}
+              headerExtra={!['order_search', 'profile_settings'].includes(activeNavTab) ? <MonthlyOrderReport onMonthOrdersChange={setMonthlyOrders} /> : undefined}
               syncing={syncing}
             />
 
