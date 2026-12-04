@@ -834,7 +834,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
             setActiveNavTab(s);
           }}
           onSyncData={handleSyncData}
-          headerExtra={!['order_search', 'profile_settings'].includes(activeNavTab) ? <MonthlyOrderReport onMonthOrdersChange={setMonthlyOrders} /> : undefined}
+          headerExtra={!['order_search', 'profile_settings'].includes(activeNavTab) ? <MonthlyOrderReport scope="store" onMonthOrdersChange={setMonthlyOrders} /> : undefined}
           syncing={syncing}
         />
 
