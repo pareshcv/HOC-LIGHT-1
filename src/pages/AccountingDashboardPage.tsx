@@ -620,7 +620,19 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         try {
           const data = await mountingResult.value.json();
           if (!isCurrent()) return;
-          if (Array.isArray(data.mountingPcbStockJournals)) setPcbMountingJournals(data.mountingPcbStockJournals);
+          if (Array.isArray(data.mountingPcbStockJournals)) {
+            const incomingJournals = data.mountingPcbStockJournals;
+            setPcbMountingJournals(current => {
+              const pendingById = new Map(current
+                .filter((journal: any) => journal.status === 'PENDING' || journal.status === 'REVERSAL_PENDING')
+                .map((journal: any) => [journal.id, journal]));
+              const monthHistory = incomingJournals.filter((journal: any) => journal.status !== 'PENDING' && journal.status !== 'REVERSAL_PENDING');
+              for (const journal of incomingJournals) {
+                if (journal.status === 'PENDING' || journal.status === 'REVERSAL_PENDING') pendingById.set(journal.id, journal);
+              }
+              return [...pendingById.values(), ...monthHistory];
+            });
+          }
           if (Array.isArray(data.items)) setPcbMountingItems(data.items);
           if (Array.isArray(data.smdItems)) setPcbMountingSmdItems(data.smdItems);
           if (typeof data.pendingReturnSubmissionCount === 'number') setPendingPcbReturnCount(data.pendingReturnSubmissionCount);
