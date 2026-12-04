@@ -1273,13 +1273,16 @@ function AlertsOverlayWrapper({ children }: { children: React.ReactNode }) {
               </h2>
             </div>
 
-            <p className="text-slate-300 font-mono text-sm bg-slate-950 px-4 py-2 rounded-xl border border-slate-800">
-              Order ID: <strong className="text-white font-black">#{currentAlert.orderId}</strong>
-            </p>
-
-            <div className="text-xs text-slate-300 leading-relaxed font-semibold bg-red-950/20 p-4 border border-red-900/30 rounded-2xl">
-              Admin or Sales Manager has modified item specifications for this order. Please inspect the changes before proceeding. Click 'OK' to acknowledge.
+            <div className="max-w-md w-full space-y-2 rounded-xl border border-red-900 bg-slate-950 p-4 text-left text-sm text-slate-200">
+              <p className="font-mono">Order ID: <strong className="text-white">#{currentAlert.masterOrderId || currentAlert.orderId}</strong></p>
+              {(currentAlert.customerShopName || currentAlert.customerName) && <p>Customer: <strong className="text-white">{currentAlert.customerShopName || currentAlert.customerName}</strong></p>}
+              {currentAlert.updatedBy && <p>Changed by: <strong className="text-white">{currentAlert.updatedBy}</strong></p>}
+              {currentAlert.targetDepartment && <p>Active stage: <strong className="text-white">{currentAlert.targetDepartment}</strong></p>}
+              {Array.isArray(currentAlert.details) && <ul className="max-h-48 space-y-1 overflow-y-auto border-t border-red-900 pt-2 text-xs">{currentAlert.details.map((detail: string, index: number) => <li key={`${index}-${detail}`}>{detail}</li>)}</ul>}
+              {!Array.isArray(currentAlert.details) && <p className="border-t border-red-900 pt-2 text-xs">{currentAlert.message || 'Please inspect the order before continuing work.'}</p>}
             </div>
+
+            <div className="text-xs font-semibold leading-relaxed text-red-100">Review the order changes, then press OK to continue to its active dashboard stage.</div>
 
             <button
               type="button"
