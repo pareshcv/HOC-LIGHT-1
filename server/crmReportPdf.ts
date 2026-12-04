@@ -48,7 +48,7 @@ const accessibleStatus = (color: RGB, background: RGB, foreground: RGB): RGB => 
 const toEnglishText = (value: unknown) => String(value ?? '').normalize('NFKD').replace(/[^\x20-\x7E]/g, ' ').replace(/\s+/g, ' ').trim();
 export type CrmReportSections = {
   calls: { date: string; party: string; outcome: string; followUp: string }[];
-  visits: { date: string; party: string; purpose: string; outcome: string; followUp: string }[];
+  visits: { date: string; party: string; purpose: string; outcome: string; followUp: string; photoUrl?: string }[];
   inquiries: { date: string; party: string; interest: string; status: string; reason: string }[];
   orders: { date: string; party: string; status: string; amount: number }[];
 };
@@ -304,6 +304,49 @@ export async function createCrmReportPdf(summary: string[], sections: CrmReportS
       page.drawText(totalLabel, { x: left + tableWidth - bold.widthOfTextAtSize(totalLabel, totalSize) - 6, y: totalY, size: totalSize, font: bold, color: bandText });
     }
     y -= totalHeight + 20;
+  }
+  if (detailed) {
+    const visitsWithPhotos = sections.visits.flatMap((visit, index) =>
+      visit.photoUrl && /^data:image\/(jpeg|jpg|png);base64,/i.test(visit.photoUrl)
+        ? [{ photoUrl: visit.photoUrl, visitNumber: index + 1 }]
+        : []
+    );
+    const cols = 5;
+    const gap = 6;
+    const photoWidth = (523 - gap * (cols - 1)) / cols;
+    const rowHeight = 146;
+    const drawGalleryHeading = (title: string) => {
+      if (y < rowHeight + 40) newPage();
+      page.drawText(title, { x: left, y, size: 11, font, color: bodyText });
+      y -= 20;
+    };
+    if (visitsWithPhotos.length) {
+      drawGalleryHeading(`Visit Photos · ${visitsWithPhotos.length} photos`);
+      for (const [index, row] of visitsWithPhotos.entries()) {
+        const col = index % cols;
+        if (col === 0 && y - rowHeight < 48) drawGalleryHeading('Visit Photos · continued');
+        const x = left + col * (photoWidth + gap);
+        const top = y;
+        const encoded = row.photoUrl.split(',')[1] || '';
+        try {
+          const bytes = Buffer.from(encoded, 'base64');
+          const photo = /^data:image\/png;/i.test(row.photoUrl) ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+          const maxW = photoWidth;
+          const maxH = rowHeight - 8;
+          const scale = Math.min(maxW / photo.width, maxH / photo.height);
+          const imageW = photo.width * scale, imageH = photo.height * scale;
+          const imageX = x + (maxW - imageW) / 2;
+          const imageY = top - imageH - 2;
+          page.drawImage(photo, { x: imageX, y: imageY, width: imageW, height: imageH });
+          const badgeWidth = 34;
+          page.drawRectangle({ x: imageX + imageW - badgeWidth - 2, y: imageY + imageH - 11, width: badgeWidth, height: 9, color: primary });
+          page.drawText(`Visit ${row.visitNumber}`, { x: imageX + imageW - badgeWidth + 1, y: imageY + imageH - 9, size: 5.4, font, color: inverseText });
+        } catch (error) {
+          page.drawText(`Visit ${row.visitNumber} · photo unavailable`, { x, y: top - 18, size: 6, font, color: bodyText, maxWidth: photoWidth });
+        }
+        if (col === cols - 1 || index === visitsWithPhotos.length - 1) y -= rowHeight + 6;
+      }
+    }
   }
   const pages = doc.getPages();
   pages.forEach((p, index) => { p.drawRectangle({ x: 0, y: 0, width: pageSize[0], height: 3, color: accent }); p.drawText(`HOC LIGHT · LACTO ENTERPRISE  ·  ${index + 1} / ${pages.length}`, { x: left, y: 22, size: 7, font, color: bodyText }); });

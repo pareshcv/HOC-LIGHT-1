@@ -17299,7 +17299,8 @@ identifier, password } = req.body;
           const scheduled = call.nextFollowUpDate || followUpsByActivity.get(String(call.id))?.length;
           return { date: activityDate(call), party: party(call), outcome: String(call.outcome || call.interestStatus || ''), followUp: count ? followUpCount(count) : scheduled ? 'Scheduled' : '0 times' };
         }),
-        visits: visits.map(visit => ({
+        visits: [...visits].sort((left, right) => activityDate(left).localeCompare(activityDate(right)) || String(left.id || '').localeCompare(String(right.id || ''))).map(visit => ({
+          photoUrl: typeof visit.photoUrl === 'string' ? visit.photoUrl : undefined,
           date: activityDate(visit), party: party(visit), purpose: String(visit.purpose || ''),
           outcome: [...new Set([visit.response, visit.interestStatus].filter(Boolean))].join(' / '),
           followUp: finishedFollowUps(visit) ? 'Completed' : visit.followUpDate || followUpsByActivity.get(String(visit.id))?.length ? 'Scheduled' : statusLabel(visit.nextVisitRequired) || 'No'

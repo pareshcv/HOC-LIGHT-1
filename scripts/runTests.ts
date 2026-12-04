@@ -1324,7 +1324,11 @@ const tests: Test[] = [
           ],
           {
             calls: [{ date: '2026-11-18T09:00:00Z', party: 'A Wide Party Name For A Single Line', outcome: 'Interested', followUp: '2 times' }],
-            visits: [{ date: '', party: 'Visit Party', purpose: 'Shop Visit', outcome: 'Not Interested', followUp: 'Scheduled' }],
+            visits: [
+              { date: '', party: 'Visit Party', purpose: 'Shop Visit', outcome: 'Not Interested', followUp: 'Scheduled',
+                photoUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aEl0AAAAASUVORK5CYII=' },
+              { date: '', party: 'Visit Without Photo', purpose: 'Shop Visit', outcome: 'Interested', followUp: 'No' }
+            ],
             inquiries: [{ date: '', party: 'Inquiry Party', interest: 'Interested', status: 'Rejected', reason: 'Budget Issue' }],
             orders: [
               { date: '', party: 'First Party', status: 'Completed', amount: 100 },
@@ -1374,14 +1378,18 @@ const tests: Test[] = [
         assert.equal(textColor('Second Party'), dark ? '0 0 0' : '1 1 1');
         assert.equal(textColor('Rs. 300'), '1 1 1');
         assert.match(textBlock('TOTAL · 62 records'), / 10\.5 Tf/);
-        for (const value of ['Call Log · 1 records', 'Visit Log · 1 records', 'Inquiries · 1 records', 'A Wide Party Name For A Single Line', '2 times', 'Scheduled', 'Budget Issue', 'Pending']) textBlock(value);
-        for (const omitted of ['Contact', 'Mobile', 'Activity / Product', 'New Parties', 'Existing Parties', 'Visit Photos']) {
+        for (const value of ['Call Log · 1 records', 'Visit Log · 2 records', 'Inquiries · 1 records', 'A Wide Party Name For A Single Line', '2 times', 'Scheduled', 'Budget Issue', 'Pending']) textBlock(value);
+        for (const omitted of ['Contact', 'Mobile', 'Activity / Product', 'New Parties', 'Existing Parties']) {
           assert.ok(!operators.includes(`<${Buffer.from(omitted, 'latin1').toString('hex').toUpperCase()}> Tj`));
         }
         const red = textBlock('99%').match(/^([\d.]+) ([\d.]+) ([\d.]+) rg/m)?.slice(1).map(Number);
         const green = textBlock('100%').match(/^([\d.]+) ([\d.]+) ([\d.]+) rg/m)?.slice(1).map(Number);
         assert.ok(red && red[0] > red[1] && red[0] > red[2]);
         assert.ok(green && green[1] > green[0] && green[1] > green[2]);
+        textBlock('Visit Photos · 1 photos');
+        textBlock('Visit 1');
+        const photosStart = operators.indexOf(Buffer.from('Visit Photos · 1 photos', 'latin1').toString('hex').toUpperCase());
+        assert.match(operators.slice(photosStart), /\/Image-[^\s]+ Do/);
         const tableTitle = 'Orders · 62 records';
         const titleToken = `<${Buffer.from(tableTitle, 'latin1').toString('hex').toUpperCase()}> Tj`;
         const tablePages = pageOperators.filter(source => source.includes(titleToken));
