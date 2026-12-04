@@ -911,7 +911,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
         ) : (
           <div ref={orderListStart} className="space-y-3 pt-1 scroll-mt-20">
             {visibleOrders.map((order, index) => {
-              const orderIndex = firstVisibleOrder + index;
+              const orderIndex = index;
               const isDirectSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
               const canIssue = !isOrderCancelled(order) && (order.materialStatus === 'PENDING' || order.materialStatus === 'REQUESTED' || !order.materialStatus) && order.factoryStage !== 'packing' && order.factoryStage !== 'dispatch' && order.factoryStage !== 'completed';
               const canPack = !isOrderCancelled(order) && isDirectSkd && order.factoryStage === 'packing';
