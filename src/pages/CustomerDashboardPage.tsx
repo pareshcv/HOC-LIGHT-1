@@ -1,4 +1,5 @@
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
+import { IndiaLocationFields } from '../components/common/IndiaLocationFields';
 import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
 import { onAppDataRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect } from 'react';
@@ -1398,26 +1399,15 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                       className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none disabled:bg-slate-50 text-sm"
                     />
                   </div>
-                  <div>
-                    <label className="font-semibold text-slate-700 block mb-1">City</label>
-                    <input
-                      type="text"
-                      disabled={!isEditingProfile}
-                      value={profileForm.city}
-                      onChange={(e) => setProfileForm({ ...profileForm, city: e.target.value })}
-                      className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none disabled:bg-slate-50 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="font-semibold text-slate-700 block mb-1">State</label>
-                    <input
-                      type="text"
-                      disabled={!isEditingProfile}
-                      value={profileForm.state}
-                      onChange={(e) => setProfileForm({ ...profileForm, state: e.target.value })}
-                      className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none disabled:bg-slate-50 text-sm"
-                    />
-                  </div>
+                  <IndiaLocationFields
+                    state={profileForm.state}
+                    district={profileForm.city}
+                    onStateChange={(state) => setProfileForm({ ...profileForm, state })}
+                    onDistrictChange={(city) => setProfileForm({ ...profileForm, city })}
+                    disabled={!isEditingProfile}
+                    stateClassName="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none disabled:bg-slate-50 text-sm"
+                    districtClassName="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none disabled:bg-slate-50 text-sm"
+                  />
                   <div>
                     <label className="font-semibold text-slate-700 block mb-1">Pincode</label>
                     <input
