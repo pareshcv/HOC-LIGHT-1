@@ -7716,12 +7716,14 @@ identifier, password } = req.body;
 
       const factoryBucket = String(req.query.factoryBucket || '').toLowerCase();
       const windowPendingFirst = req.query.pendingFirst === '1';
+      const accountingHistoryWindow = windowPendingFirst && req.query.month === orderMonth &&
+        ['ACCOUNTING', 'MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(authRole);
       let windowOrders = filtered.filter((order: any) => {
         const bucket = classifyFactoryOrderTab(order);
         if (['running', 'completed', 'cancelled_rejected'].includes(factoryBucket) && factoryBucket !== bucket) return false;
         if (!orderMonth || bucket === 'running' || getYearMonth(order) === orderMonth) return true;
         // Operational queues can still have outstanding actions on completed orders.
-        return windowPendingFirst && !factoryBucket && bucket === 'completed' &&
+        return accountingHistoryWindow && !factoryBucket && bucket === 'completed' &&
           (isAccountingOrderPiPending(order) || isAccountingStockJournalPending(order) ||
             isAccountingFinishedStockChangePending(order) || isAccountingBillingPending(order) || isAccountingDispatch(order));
       });
@@ -7747,7 +7749,7 @@ identifier, password } = req.body;
       const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
       const stableCursor = decodeOrderListCursor(req.query.cursor);
       const loadAllRunning = factoryBucket === 'running';
-      const pendingFirst = req.query.pendingFirst === '1';
+      const pendingFirst = windowPendingFirst;
       let page: any[];
       let hasMore: boolean;
       let nextCursor: string | null;
