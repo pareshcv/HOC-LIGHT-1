@@ -440,7 +440,12 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   // Work queues are ordered across all months; only pagination limits loaded records.
   const allOrdersForQueues = sortOrdersUniversally(
     filterOrdersByDueDays(
-      (monthlyOrders ?? orders).slice(),
+      monthlyOrders
+        ? Array.from(new Map([
+            ...monthlyOrders,
+            ...orders.filter(order => !isStoreCompleted(order))
+          ].map(order => [order.id, order])).values())
+        : orders.slice(),
       dueDaysFilter
     ),
     orderSortOption
