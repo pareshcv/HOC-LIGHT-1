@@ -105,10 +105,10 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   });
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('factory-operations:orders', []);
   const [monthlyOrders, setMonthlyOrders] = useState<OrderRecord[] | null>(null);
-  const [orderPage, setOrderPage] = useState(0);
+  const [visibleOrderCount, setVisibleOrderCount] = useState(20);
   const orderListStart = useRef<HTMLDivElement>(null);
   const handleMonthlyOrdersChange = React.useCallback((orders: OrderRecord[]) => {
-    if (!orders.length) setOrderPage(0);
+    setVisibleOrderCount(20);
     setMonthlyOrders(orders);
   }, []);
   const [hasOlderOrders, setHasOlderOrders] = useState(false);
@@ -781,17 +781,10 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
   const isAllOrdersView = currentStage === 'all' || currentStage === 'all_orders';
   const ordersPerPage = 20;
-  const pageCount = Math.max(1, Math.ceil(displayedOrders.length / ordersPerPage));
-  const visiblePage = Math.min(orderPage, pageCount - 1);
-  const firstVisibleOrder = isAllOrdersView ? visiblePage * ordersPerPage : 0;
   const visibleOrders = isAllOrdersView
-    ? displayedOrders.slice(firstVisibleOrder, firstVisibleOrder + ordersPerPage)
+    ? displayedOrders.slice(0, visibleOrderCount)
     : displayedOrders;
-  useEffect(() => { setOrderPage(0); }, [currentStage, searchQuery, orderSortOption, dueDaysFilter]);
-  const changeOrderPage = (page: number) => {
-    setOrderPage(page);
-    orderListStart.current?.scrollIntoView({ block: 'start' });
-  };
+  useEffect(() => { setVisibleOrderCount(20); }, [currentStage, searchQuery, orderSortOption, dueDaysFilter]);
 
   const activeQueueCount = currentStage === 'all'
     ? (stageCount('store_total', allStoreOrders.length))
@@ -1165,14 +1158,12 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                 </div>
               );
             })}
-            {isAllOrdersView && pageCount > 1 && (
-              <nav aria-label="All Orders pages" className="flex flex-wrap items-center justify-center gap-2 py-3 text-xs font-bold">
-                <button type="button" disabled={visiblePage === 0} onClick={() => changeOrderPage(visiblePage - 1)}
-                  className="min-h-10 rounded-lg border border-slate-300 px-3 disabled:opacity-40">Previous orders</button>
-                <span role="status">Orders {firstVisibleOrder + 1}–{firstVisibleOrder + visibleOrders.length} of {displayedOrders.length}</span>
-                <button type="button" disabled={visiblePage === pageCount - 1} onClick={() => changeOrderPage(visiblePage + 1)}
-                  className="min-h-10 rounded-lg border border-slate-300 px-3 disabled:opacity-40">Next orders</button>
-              </nav>
+            {isAllOrdersView && visibleOrders.length < displayedOrders.length && (
+              <div className="flex flex-col items-center gap-2 py-3 text-xs font-bold">
+                <span role="status">Showing {visibleOrders.length} of {displayedOrders.length} orders</span>
+                <button type="button" onClick={() => setVisibleOrderCount(count => count + ordersPerPage)}
+                  className="min-h-10 rounded-lg border border-slate-300 px-4">Load more orders</button>
+              </div>
             )}
           </div>
         )}
