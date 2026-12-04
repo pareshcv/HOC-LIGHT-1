@@ -11,6 +11,7 @@ export interface ShopCardTitleProps {
   doubleSize?: boolean;
   largerShopName?: boolean;
   compactCity?: boolean;
+  universalSearchStyle?: boolean;
 }
 
 const canonicalCityLabel = (value?: string) => {
@@ -30,7 +31,8 @@ export const ShopCardTitle: React.FC<ShopCardTitleProps> = ({
   className = '',
   doubleSize = false,
   largerShopName = false,
-  compactCity = false
+  compactCity = false,
+  universalSearchStyle = false
 }) => {
   const rawShop = shopName?.trim() || '';
   const cityLabel = canonicalCityLabel(city);
@@ -100,14 +102,14 @@ export const ShopCardTitle: React.FC<ShopCardTitleProps> = ({
             ref={doubleSize ? undefined : compactTitleRef}
             className={doubleSize
               ? 'min-w-0 flex-[0_1_auto] text-left font-black text-slate-950 tracking-tight leading-tight whitespace-normal break-words [overflow-wrap:anywhere]'
-              : `h-8 sm:h-9 min-w-0 flex-[0_1_auto] overflow-hidden flex items-center text-left font-black text-slate-900 tracking-tight leading-[1.05] whitespace-normal break-words [overflow-wrap:anywhere] ${largerShopName ? 'text-base sm:text-lg' : ''}`}
+              : `${universalSearchStyle ? 'h-10 sm:h-12' : 'h-8 sm:h-9'} min-w-0 flex-[0_1_auto] overflow-hidden flex items-center text-left font-black text-slate-900 tracking-tight leading-[1.05] whitespace-normal break-words [overflow-wrap:anywhere] ${largerShopName ? (universalSearchStyle ? 'text-xl sm:text-2xl' : 'text-base sm:text-lg') : ''}`}
             style={!doubleSize && compactTitleFontSize ? { fontSize: `${compactTitleFontSize}px` } : undefined}
           >
             <span className="block min-w-0 [overflow-wrap:anywhere]">{displayName}</span>
           </h3>
           {cityLabel && (
             <span className={`inline-flex items-center gap-1 font-bold text-slate-700 bg-slate-100 border border-slate-200 shrink-0 whitespace-nowrap ${
-              doubleSize ? 'text-xs sm:text-sm px-2.5 py-1 rounded-full' : compactCity ? 'text-[8px] sm:text-[9px] px-1.5 py-0.5 rounded-full' : 'text-[10px] sm:text-xs px-2 py-0.5 rounded-full'
+              doubleSize ? 'text-xs sm:text-sm px-2.5 py-1 rounded-full' : universalSearchStyle ? 'text-[6.5px] sm:text-[7px] px-1 py-0.5 rounded-full' : compactCity ? 'text-[8px] sm:text-[9px] px-1.5 py-0.5 rounded-full' : 'text-[10px] sm:text-xs px-2 py-0.5 rounded-full'
             }`}>
               <MapPin className={doubleSize ? 'w-3.5 h-3.5 text-slate-500 shrink-0' : 'w-3 h-3 text-slate-400 shrink-0'} />
               <span>{cityLabel}</span>
