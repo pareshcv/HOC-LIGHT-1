@@ -3,10 +3,6 @@ import { PhotoCaptureDialog, PhotoZoomButtons, photoFrameArea, portraitPhotoFram
 import { encodePhotoJpeg, frameStagePhoto } from '../../utils/stagePhoto';
 import { indianDateKey, isClosedFollowup, matchesFollowupView } from '../../utils/followupUtils';
 import React, { useState, useEffect, useRef } from 'react';
-import * as maplibregl from 'maplibre-gl';
-import mapLibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-
-maplibregl.setWorkerUrl(mapLibreWorkerUrl);
 import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
 import { 
   Phone, 
@@ -114,6 +110,11 @@ const lookupVisitNearbyLocation = async (latitude: number, longitude: number): P
 };
 
 const captureVisitMapPreview = async (latitude: number, longitude: number): Promise<string> => {
+  const [maplibregl, { default: workerUrl }] = await Promise.all([
+    import('maplibre-gl'),
+    import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url')
+  ]);
+  maplibregl.setWorkerUrl(workerUrl);
   const container = document.createElement('div');
   container.style.cssText = 'position:fixed;left:-10000px;top:0;width:960px;height:640px;opacity:0.01;pointer-events:none;';
   document.body.appendChild(container);
@@ -600,7 +601,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                         <dl className="grid grid-cols-2 gap-2 text-xs">{[['Type', item.type], ['Status', item.status || item.orderStatus], ['Duration', item.duration || item.callDuration], ['Contact', item.contactPerson], ['Mobile', item.mobileNumber]].filter(([, value]) => Boolean(value)).map(([label, value]) => <div key={label} className="rounded-lg bg-slate-50 p-2"><dt className="font-bold text-slate-500">{label}</dt><dd className="mt-0.5 break-words">{display(value)}</dd></div>)}</dl>
                       </div>
                       {item.timelineKind === 'Shop Visit' && (item.photoUrl || item.gpsLocation) ? <div className="space-y-3">
-                        {item.photoUrl && <img src={item.photoUrl} alt={`Shop visit photo for ${partyName} on ${dateLabel}`} className="max-h-[480px] w-full rounded-xl border border-slate-200 object-contain bg-slate-100" />}
+                        {item.photoUrl && <img loading="lazy" decoding="async" src={item.photoUrl} alt={`Shop visit photo for ${partyName} on ${dateLabel}`} className="max-h-[480px] w-full rounded-xl border border-slate-200 object-contain bg-slate-100" />}
                         {item.gpsLocation && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 text-xs"><span>GPS: {item.gpsLocation.latitude}, {item.gpsLocation.longitude}{item.gpsLocation.accuracy ? ` · ±${Math.round(item.gpsLocation.accuracy)} m` : ''}</span><a href={item.gpsLocation.mapUrl || `https://maps.google.com/?q=${item.gpsLocation.latitude},${item.gpsLocation.longitude}`} target="_blank" rel="noreferrer" className="font-bold text-blue-700 underline">Open Google Maps location</a></div>}
                       </div> : null}
                     </div>

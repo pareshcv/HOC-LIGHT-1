@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { canGoBackInApp, ensureAppNavigationRoot, getAppNavigationDepth, getAppNavigationSnapshotValue, isAppNavigationState, markCurrentAppNavigation, pushAppNavigation, pushAppNavigationSnapshot, goBackInApp, replaceAppNavigationRoute } from './utils/appNavigationHistory';
 import { AlertOctagon, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { CatalogueProvider, useCatalogue } from './context/CatalogueContext';
@@ -38,30 +38,30 @@ import { TermsPage } from './pages/TermsPage';
 
 // CRM & Auth Pages
 import { AuthPortal } from './components/auth/AuthPortal';
-import { CustomerDashboardPage } from './pages/CustomerDashboardPage';
-import { SalesRepDashboardPage } from './pages/SalesRepDashboardPage';
-import { AccountingDashboardPage } from './pages/AccountingDashboardPage';
-import { MountingPcbPartyDashboardPage } from './pages/MountingPcbPartyDashboardPage';
-import { FactoryManagerDashboardPage } from './pages/FactoryManagerDashboardPage';
-import { StoreKeeperDashboardPage } from './pages/StoreKeeperDashboardPage';
-import { ProductionManagerDashboardPage } from './pages/ProductionManagerDashboardPage';
-import { CrmManagementTab } from './components/admin/CrmManagementTab';
-import { AdminOrderRequestsTab } from './components/admin/AdminOrderRequestsTab';
-import { AdminMemberManagementTab } from './components/admin/AdminMemberManagementTab';
-import { AdminHistoryCleanerTab } from './components/admin/AdminHistoryCleanerTab';
-import { OrderDetailHistoryPage } from './pages/OrderDetailHistoryPage';
-import { UniversalOrderSearchPage } from './pages/UniversalOrderSearchPage';
 import { StaffProfileSettingsSection } from './components/dashboard/StaffProfileSettingsSection';
 
-// Admin Pages
 import { AdminLayout } from './pages/admin/AdminLayout';
-import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
-import { AdminProductsPage } from './pages/admin/AdminProductsPage';
-import { AdminCategoriesPage } from './pages/admin/AdminCategoriesPage';
-import { AdminEnquiriesPage } from './pages/admin/AdminEnquiriesPage';
-import { AdminSettingsPage } from './pages/admin/AdminSettingsPage';
-import { AdminItemSuggestionTaxSettingsPage } from './pages/admin/AdminItemSuggestionTaxSettingsPage';
-import { AdminLightingSimulatorTab } from './pages/admin/AdminLightingSimulatorTab';
+
+const CustomerDashboardPage = lazy(() => import('./pages/CustomerDashboardPage').then(module => ({ default: module.CustomerDashboardPage })));
+const SalesRepDashboardPage = lazy(() => import('./pages/SalesRepDashboardPage').then(module => ({ default: module.SalesRepDashboardPage })));
+const AccountingDashboardPage = lazy(() => import('./pages/AccountingDashboardPage').then(module => ({ default: module.AccountingDashboardPage })));
+const MountingPcbPartyDashboardPage = lazy(() => import('./pages/MountingPcbPartyDashboardPage').then(module => ({ default: module.MountingPcbPartyDashboardPage })));
+const FactoryManagerDashboardPage = lazy(() => import('./pages/FactoryManagerDashboardPage').then(module => ({ default: module.FactoryManagerDashboardPage })));
+const StoreKeeperDashboardPage = lazy(() => import('./pages/StoreKeeperDashboardPage').then(module => ({ default: module.StoreKeeperDashboardPage })));
+const ProductionManagerDashboardPage = lazy(() => import('./pages/ProductionManagerDashboardPage').then(module => ({ default: module.ProductionManagerDashboardPage })));
+const CrmManagementTab = lazy(() => import('./components/admin/CrmManagementTab').then(module => ({ default: module.CrmManagementTab })));
+const AdminOrderRequestsTab = lazy(() => import('./components/admin/AdminOrderRequestsTab').then(module => ({ default: module.AdminOrderRequestsTab })));
+const AdminMemberManagementTab = lazy(() => import('./components/admin/AdminMemberManagementTab').then(module => ({ default: module.AdminMemberManagementTab })));
+const AdminHistoryCleanerTab = lazy(() => import('./components/admin/AdminHistoryCleanerTab').then(module => ({ default: module.AdminHistoryCleanerTab })));
+const OrderDetailHistoryPage = lazy(() => import('./pages/OrderDetailHistoryPage').then(module => ({ default: module.OrderDetailHistoryPage })));
+const UniversalOrderSearchPage = lazy(() => import('./pages/UniversalOrderSearchPage').then(module => ({ default: module.UniversalOrderSearchPage })));
+const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage').then(module => ({ default: module.AdminDashboardPage })));
+const AdminProductsPage = lazy(() => import('./pages/admin/AdminProductsPage').then(module => ({ default: module.AdminProductsPage })));
+const AdminCategoriesPage = lazy(() => import('./pages/admin/AdminCategoriesPage').then(module => ({ default: module.AdminCategoriesPage })));
+const AdminEnquiriesPage = lazy(() => import('./pages/admin/AdminEnquiriesPage').then(module => ({ default: module.AdminEnquiriesPage })));
+const AdminSettingsPage = lazy(() => import('./pages/admin/AdminSettingsPage').then(module => ({ default: module.AdminSettingsPage })));
+const AdminItemSuggestionTaxSettingsPage = lazy(() => import('./pages/admin/AdminItemSuggestionTaxSettingsPage').then(module => ({ default: module.AdminItemSuggestionTaxSettingsPage })));
+const AdminLightingSimulatorTab = lazy(() => import('./pages/admin/AdminLightingSimulatorTab').then(module => ({ default: module.AdminLightingSimulatorTab })));
 
 // Resolve hash routes before the first React paint. Otherwise a refresh starts
 // with the public homepage and only switches to the dashboard after useEffect,
@@ -1318,7 +1318,9 @@ export default function App() {
                 <AlertsOverlayWrapper>
                   <PullToRefresh>
                     <PageDesignEditorHost>
-                      <CatalogueAppContent />
+                      <Suspense fallback={<div role="status" className="p-6 text-center text-sm">Loading page…</div>}>
+                        <CatalogueAppContent />
+                      </Suspense>
                     </PageDesignEditorHost>
                   </PullToRefresh>
                 </AlertsOverlayWrapper>

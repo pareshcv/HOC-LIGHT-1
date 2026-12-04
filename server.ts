@@ -3611,6 +3611,7 @@ app.get('/apple-touch-icon.png', (req: Request, res: Response, next: NextFunctio
 app.use(express.static(path.join(process.cwd(), 'public'), {
   maxAge: '1d',
   setHeaders: (res, filePath) => {
+    if (path.basename(filePath) === 'sw.js') res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     if (filePath.endsWith('manifest.json')) {
       res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
@@ -3627,7 +3628,19 @@ async function start() {
 
   if ((hasDist && !isDevLifecycle) || process.env.NODE_ENV === 'production') {
     console.log('[Server] Serving production static bundle from dist/');
-    app.use(express.static(distPath, { setHeaders: (res, filePath) => { if (filePath.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate'); } }));
+    app.use(express.static(distPath, {
+      setHeaders: (res, filePath) => {
+        const basename = path.basename(filePath);
+        if (basename === 'index.html' || basename === 'sw.js') {
+          res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        } else if (path.dirname(filePath) === path.join(distPath, 'assets')
+          && /-[A-Za-z0-9_-]{8}\.(?:js|css|mjs)$/.test(basename)) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        }
+      }
+    }));
+    // A missing old-deployment chunk must not return the HTML application shell.
+    app.use('/assets', (_req, res) => res.status(404).end());
     app.get('*', (req: Request, res: Response, next: NextFunction) => {
       if (req.originalUrl.startsWith('/api/')) {
         return next();
