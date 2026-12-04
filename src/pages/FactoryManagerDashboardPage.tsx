@@ -93,6 +93,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     highlightNotificationTarget(target);
   });
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('factory-operations:orders', []);
+  const [monthlyOrders, setMonthlyOrders] = useState<OrderRecord[] | null>(null);
   const [hasOlderOrders, setHasOlderOrders] = useState(false);
   const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
   const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
@@ -447,7 +448,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   // Work queues are ordered across all months; only pagination limits loaded records.
   const allOrdersForQueues = sortOrdersUniversally(
     filterOrdersByDueDays(
-      orders.slice(),
+      (monthlyOrders ?? orders).slice(),
       dueDaysFilter
     ),
     orderSortOption
@@ -665,7 +666,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         {/* Top Factory Operations Pipeline Navigation Bar with Live Data Sync */}
         <PipelineStageTabs
           title="Factory Operations Pipeline"
-          totalCount={totalOrderCount}
+          totalCount={monthlyOrders ? allOrdersForQueues.length : totalOrderCount}
           stages={[
             { id: 'new_orders', label: '1. New Incoming Orders', count: newOrders.length },
             { id: 'running_orders', label: '2. Running Orders', count: runningOrders.length },
@@ -675,7 +676,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
           activeStageId={activeNavTab}
           onSelectStage={(s) => setActiveNavTab(s)}
           onSyncData={handleSyncData}
-          headerExtra={!['mounting_pcb', 'order_search', 'profile_settings', 'production_line', 'skd_line'].includes(activeNavTab) ? <MonthlyOrderReport /> : undefined}
+          headerExtra={!['mounting_pcb', 'order_search', 'profile_settings', 'production_line', 'skd_line'].includes(activeNavTab) ? <MonthlyOrderReport onMonthOrdersChange={setMonthlyOrders} /> : undefined}
           syncing={syncing}
         />
 
