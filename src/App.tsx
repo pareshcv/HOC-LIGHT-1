@@ -24,6 +24,7 @@ import { PullToRefresh } from './components/PullToRefresh';
 import { StartupExperience } from './components/StartupExperience';
 import { registerBackgroundRefresh } from './utils/appDataRefresh';
 import { SelectPopupHandler } from './components/common/SelectPopupHandler';
+import { openNotificationTarget } from './utils/notificationNavigation';
 
 // Public & Catalogue Pages
 import { HomePage } from './pages/HomePage';
@@ -1188,20 +1189,29 @@ function AlertsOverlayWrapper({ children }: { children: React.ReactNode }) {
     return stopAlertRefresh;
   }, [memberRole, isAdminAuthenticated]);
 
-  const handleAcknowledgeAlert = async (alertId: string, orderId: string) => {
+  const handleAcknowledgeAlert = async (alert: any) => {
     const roleForAlerts = memberRole || (isAdminAuthenticated ? 'MAIN_ADMIN' : '');
     setIsAcknowledging(true);
     try {
-      const res = await fetch(`/api/admin/alerts/${alertId}/acknowledge`, {
+      const res = await fetch(\`/api/admin/alerts/\${alert.id}/acknowledge\`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ role: roleForAlerts })
       });
       if (res.ok) {
-        // Clear locally immediately
-        setActiveAlerts(prev => prev.filter(a => a.id !== alertId));
-        // Redirect to order details instantly
-        window.location.hash = `order-detail/${orderId}`;
+        const payload = await res.json().catch(() => ({}));
+        const acknowledged = payload?.alert || alert;
+        setActiveAlerts(prev => prev.filter(a => a.id !== alert.id));
+        openNotificationTarget({
+          role: roleForAlerts,
+          title: acknowledged.eventType === 'ORDER_CANCELLED' ? 'Order cancelled' : 'Order modified',
+          type: acknowledged.eventType === 'ORDER_CANCELLED' ? 'cancellation' : 'order',
+          orderId: acknowledged.orderId || alert.orderId,
+          masterOrderId: acknowledged.orderId || alert.masterOrderId || alert.orderId,
+          targetStage: acknowledged.targetStage || alert.targetStage,
+          targetDivision: acknowledged.targetDivision || alert.targetDivision,
+          targetDepartment: acknowledged.targetDepartment || alert.targetDepartment
+        });
       }
     } catch (err) {
       console.error('Failed to acknowledge alert:', err);
@@ -1211,6 +1221,34 @@ function AlertsOverlayWrapper({ children }: { children: React.ReactNode }) {
   };
 
   const currentAlert = activeAlerts[0];
+
+  useEffect(() => {
+    if (!currentAlert?.id || typeof window === 'undefined') return;
+    const AudioContextConstructor = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioContextConstructor) return;
+    const context = new AudioContextConstructor();
+    let toneIndex = 0;
+    const playSirenTone = () => {
+      if (context.state === 'suspended') void context.resume().catch(() => {});
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = 'sawtooth';
+      oscillator.frequency.setValueAtTime(toneIndex++ % 2 === 0 ? 740 : 980, context.currentTime);
+      gain.gain.setValueAtTime(0.045, context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.22);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start();
+      oscillator.stop(context.currentTime + 0.23);
+    };
+    playSirenTone();
+    const timer = window.setInterval(playSirenTone, 500);
+    return () => {
+      window.clearInterval(timer);
+      void context.close().catch(() => {});
+    };
+  }, [currentAlert?.id]);
+
 
   return (
     <>
@@ -1222,7 +1260,7 @@ function AlertsOverlayWrapper({ children }: { children: React.ReactNode }) {
         </div>
       )}
       {currentAlert && (
-        <div className="fixed inset-0 z-[99999] bg-slate-950/95 backdrop-blur-md flex flex-col items-center justify-center p-4 text-center">
+        <div className="fixed inset-0 z-[99999] bg-red-950/95 backdrop-blur-md flex flex-col items-center justify-center overflow-y-auto p-4 text-center">
           <div className="max-w-md w-full bg-slate-900 border border-red-500/50 rounded-3xl p-8 shadow-2xl flex flex-col items-center space-y-6 animate-in fade-in zoom-in-95 duration-200">
             {/* Big warning pulsing circle */}
             <div className="w-20 h-20 rounded-full bg-red-950/80 flex items-center justify-center text-red-500 animate-pulse border-2 border-red-500/80">
@@ -1231,7 +1269,7 @@ function AlertsOverlayWrapper({ children }: { children: React.ReactNode }) {
 
             <div className="space-y-2">
               <h2 className="text-2xl sm:text-3xl font-black text-red-500 tracking-wider uppercase">
-                Order Changed Notice!
+                {currentAlert.eventType === 'ORDER_CANCELLED' ? 'Order Cancelled Notice!' : 'Order Changed Notice!'}
               </h2>
             </div>
 
@@ -1245,7 +1283,7 @@ function AlertsOverlayWrapper({ children }: { children: React.ReactNode }) {
 
             <button
               type="button"
-              onClick={() => handleAcknowledgeAlert(currentAlert.id, currentAlert.orderId)}
+              onClick={() => handleAcknowledgeAlert(currentAlert)}
               disabled={isAcknowledging}
               className="w-full py-4 bg-red-600 hover:bg-red-700 disabled:bg-red-800 text-white font-black text-sm tracking-widest rounded-2xl shadow-lg transition-all transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
             >
