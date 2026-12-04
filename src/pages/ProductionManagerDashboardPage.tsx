@@ -12,7 +12,7 @@ import { playSirenAlarm } from '../utils/sirenAlarm';
 import { playIncomingChime } from '../utils/incomingChime';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
-import { formatOrderItemLine, getAlternatingOrderCardClass, isOrderCancelled, isProductionLineManufacturedItem, parseFinishedStockChangeQuantity } from '../utils/universalOrderItemUtils';
+import { formatOrderItemLine, getAlternatingOrderCardClass, getSupplyTypeBadgeKey, isOrderCancelled, isProductionLineManufacturedItem, parseFinishedStockChangeQuantity, tryNormalizeSupplyType } from '../utils/universalOrderItemUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { isProductionLineOrder, normalizeOrderStage } from '../utils/orderQueuePredicates';
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty, calculatePipelineItemQuantities, hasRecordedMaterialIssue } from '../utils/orderQuantityUtils';
@@ -1386,12 +1386,16 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                     <tbody className="divide-y divide-slate-100">
                       {itemSplits.map((item, idx) => {
                         const isRej = Boolean(item.isRejected);
+                        const rawSupplyType = item.supplyType || item.supply_type || item.itemType || item.modelNumber;
+                        const normalizedSupplyType = tryNormalizeSupplyType(rawSupplyType, false) || (item.requiresProduction ? 'Finish' : 'Extra Item');
+                        const supplyBadgeLabel = item.requiresProduction && normalizedSupplyType === 'Driver' ? 'Finish Driver' : normalizedSupplyType;
+                        const supplyBadgeKey = getSupplyTypeBadgeKey(normalizedSupplyType);
                         return (
                           <tr key={item.id || idx} className={`transition-colors ${isRej ? 'bg-rose-50/70 text-slate-400 line-through decoration-rose-500 decoration-2 opacity-75' : 'hover:bg-slate-50/70'}`}>
                             <td className="p-2.5">
                               <div className="flex items-center gap-2 min-w-0 whitespace-nowrap">
-                                <span className="shrink-0 rounded border border-slate-300 bg-slate-100 px-1.5 py-0.5 text-[9px] font-black uppercase text-slate-700">
-                                  {item.requiresProduction ? (String(item.supplyType || item.supply_type || item.itemType || '').toLowerCase() === 'driver' ? 'Finish Driver' : 'Finish') : String(item.supplyType || item.supply_type || item.itemType || 'Ready-made')}
+                                <span data-order-supply-type={supplyBadgeKey} data-theme-foreground="fixed" className={`order-supply-badge shrink-0 rounded border px-1.5 py-0.5 text-[9px] font-black uppercase ${isRej ? 'opacity-60' : ''}`}>
+                                  {supplyBadgeLabel}
                                 </span>
                                 <span className={`font-mono font-bold ${isRej ? 'text-slate-400 line-through' : 'text-amber-800'}`}>{formatOrderItemLine(item, { includeSupplyType: false })}</span>
                               </div>
