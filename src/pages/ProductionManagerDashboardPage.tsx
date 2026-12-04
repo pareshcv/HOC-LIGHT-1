@@ -424,7 +424,12 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   // Work queues are ordered across all months; only pagination limits loaded records.
   const allOrdersForQueues = sortOrdersUniversally(
     filterOrdersByDueDays(
-      (monthlyOrders ?? orders).slice(),
+      monthlyOrders
+        ? Array.from(new Map([
+            ...monthlyOrders,
+            ...orders.filter(order => !isOrderCancelled(order) && normalizeOrderStage(order.factoryStage) !== 'completed' && normalizeOrderStage(order.orderStatus) !== 'completed')
+          ].map(order => [order.id, order])).values())
+        : orders.slice(),
       dueDaysFilter
     ),
     orderSortOption
