@@ -101,6 +101,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     highlightNotificationTarget(target);
   });
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('factory-operations:orders', []);
+  const [monthlyOrders, setMonthlyOrders] = useState<OrderRecord[] | null>(null);
   const [hasOlderOrders, setHasOlderOrders] = useState(false);
   const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
   const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
@@ -439,7 +440,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   // Work queues are ordered across all months; only pagination limits loaded records.
   const allOrdersForQueues = sortOrdersUniversally(
     filterOrdersByDueDays(
-      orders.slice(),
+      (monthlyOrders ?? orders).slice(),
       dueDaysFilter
     ),
     orderSortOption
@@ -468,24 +469,26 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     );
   });
 
+  const stageCount = (key: string, fallback: number) => monthlyOrders ? fallback : (dashboardStageCounts[key] ?? fallback);
+
   // Pipeline Stages Definition (6 Clean Steps)
   const storeStages: PipelineStageTabItem[] = [
-    { id: 'new', label: '1. New Orders', count: dashboardStageCounts.store_new ?? allStoreOrders.filter(isStoreNew).length },
-    { id: 'issued', label: '2. Material Issued', count: dashboardStageCounts.store_issued ?? allStoreOrders.filter(isStoreIssued).length },
-    { id: 'packing', label: '3. Packing (SKD)', count: dashboardStageCounts.store_packing ?? allStoreOrders.filter(isStorePacking).length },
-    { id: 'dispatch', label: '4. Delivery / Dispatch', count: dashboardStageCounts.store_dispatch ?? allStoreOrders.filter(isStoreDispatch).length },
-    { id: 'completed', label: '5. Completed / Cancelled', count: dashboardStageCounts.store_completed ?? allStoreOrders.filter(isStoreCompleted).length },
-    { id: 'all', label: '6. All Orders', count: dashboardStageCounts.store_total ?? totalOrderCount }
+    { id: 'new', label: '1. New Orders', count: stageCount('store_new', allStoreOrders.filter(isStoreNew).length) },
+    { id: 'issued', label: '2. Material Issued', count: stageCount('store_issued', allStoreOrders.filter(isStoreIssued).length) },
+    { id: 'packing', label: '3. Packing (SKD)', count: stageCount('store_packing', allStoreOrders.filter(isStorePacking).length) },
+    { id: 'dispatch', label: '4. Delivery / Dispatch', count: stageCount('store_dispatch', allStoreOrders.filter(isStoreDispatch).length) },
+    { id: 'completed', label: '5. Completed / Cancelled', count: stageCount('store_completed', allStoreOrders.filter(isStoreCompleted).length) },
+    { id: 'all', label: '6. All Orders', count: stageCount('store_total', allStoreOrders.length) }
   ];
 
   const navItems: NavItem[] = [
     { id: 'order_search', label: 'Universal Order Search', icon: Search },
-    { id: 'new', label: '1. New Orders', icon: Clock, badge: (dashboardStageCounts.store_new ?? allStoreOrders.filter(isStoreNew).length) || undefined },
-    { id: 'issued', label: '2. Material Issued', icon: Layers, badge: (dashboardStageCounts.store_issued ?? allStoreOrders.filter(isStoreIssued).length) || undefined },
-    { id: 'packing', label: '3. Packing (SKD)', icon: Package, badge: (dashboardStageCounts.store_packing ?? allStoreOrders.filter(isStorePacking).length) || undefined },
-    { id: 'dispatch', label: '4. Delivery / Dispatch', icon: Truck, badge: (dashboardStageCounts.store_dispatch ?? allStoreOrders.filter(isStoreDispatch).length) || undefined },
-    { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: (dashboardStageCounts.store_completed ?? allStoreOrders.filter(isStoreCompleted).length) || undefined },
-    { id: 'all', label: '6. All Orders', icon: Boxes, badge: dashboardStageCounts.store_total ?? totalOrderCount }
+    { id: 'new', label: '1. New Orders', icon: Clock, badge: (stageCount('store_new', allStoreOrders.filter(isStoreNew).length)) || undefined },
+    { id: 'issued', label: '2. Material Issued', icon: Layers, badge: (stageCount('store_issued', allStoreOrders.filter(isStoreIssued).length)) || undefined },
+    { id: 'packing', label: '3. Packing (SKD)', icon: Package, badge: (stageCount('store_packing', allStoreOrders.filter(isStorePacking).length)) || undefined },
+    { id: 'dispatch', label: '4. Delivery / Dispatch', icon: Truck, badge: (stageCount('store_dispatch', allStoreOrders.filter(isStoreDispatch).length)) || undefined },
+    { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: (stageCount('store_completed', allStoreOrders.filter(isStoreCompleted).length)) || undefined },
+    { id: 'all', label: '6. All Orders', icon: Boxes, badge: stageCount('store_total', allStoreOrders.length) }
   ];
 
   // Helper to open Material Issue modal with row-wise initial splits
@@ -763,7 +766,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   }
 
   const activeQueueCount = currentStage === 'all'
-    ? (dashboardStageCounts.store_total ?? allStoreOrders.length)
+    ? (stageCount('store_total', allStoreOrders.length))
     : (storeStages.find(stage => stage.id === currentStage)?.count ?? 0);
   useEnsureQueueRows({
     queueKey: `store:${currentStage}`,
@@ -826,7 +829,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
             setActiveNavTab(s);
           }}
           onSyncData={handleSyncData}
-          headerExtra={!['order_search', 'profile_settings'].includes(activeNavTab) ? <MonthlyOrderReport /> : undefined}
+          headerExtra={!['order_search', 'profile_settings'].includes(activeNavTab) ? <MonthlyOrderReport onMonthOrdersChange={setMonthlyOrders} /> : undefined}
           syncing={syncing}
         />
 
