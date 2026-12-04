@@ -1,3 +1,4 @@
+import { clampGalleryZoom, MAX_GALLERY_ZOOM, resizeGalleryAtPoint } from '../src/utils/galleryZoom';
 import assert from 'node:assert/strict';
 import { triggerStoredFileDownload } from '../src/utils/storedFileDownload';
 import { convertPhotoBlobToJpeg } from '../src/utils/imageExport';
@@ -70,3 +71,9 @@ try {
   if (originalCreateImageBitmap) (globalThis as any).createImageBitmap = originalCreateImageBitmap;
   else delete (globalThis as any).createImageBitmap;
 }
+
+assert.equal(clampGalleryZoom(7), MAX_GALLERY_ZOOM);
+assert.equal(MAX_GALLERY_ZOOM, 6);
+assert.equal(clampGalleryZoom(0.25), 1);
+assert.equal(clampGalleryZoom(4.5), 4.5);
+assert.deepEqual(resizeGalleryAtPoint({ x: 10, y: 0 }, { x: 40, y: 20 }, { x: 45, y: 25 }, 2), { x: -15, y: -15 });

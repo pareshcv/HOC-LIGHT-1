@@ -1,3 +1,4 @@
+import { clampGalleryZoom, MAX_GALLERY_ZOOM, resizeGalleryAtPoint } from '../utils/galleryZoom';
 import { triggerStoredFileDownload } from '../utils/storedFileDownload';
 import { convertPhotoBlobToJpeg } from '../utils/imageExport';
 import { createPortal } from 'react-dom';
@@ -84,7 +85,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
   const [scale, setScale] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [rotation, setRotation] = useState<number>(0);
-  const [imgNaturalSize, setImgNaturalSize] = useState({ width: 800, height: 800 });
+  const imageRef = useRef<HTMLImageElement>(null);
   const [downloaded, setDownloaded] = useState(false);
   
   // Google Drive Style "Send as Photocopy" modal states
@@ -111,8 +112,13 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
   const touchStartRef = useRef<{ x: number; y: number; time: number }>({ x: 0, y: 0, time: 0 });
   const mouseStartRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const lastPanRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
-  const pinchStartDistRef = useRef<number | null>(null);
-  const pinchStartScaleRef = useRef<number>(1);
+  const pinchStartRef = useRef<{
+    distance: number;
+    point: { x: number; y: number };
+    scale: number;
+    pan: { x: number; y: number };
+  } | null>(null);
+  const hadMultiTouchRef = useRef(false);
 
   // Consolidate images list
   const imageList = React.useMemo(() => {
@@ -182,6 +188,9 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
   );
 
   const resetView = useCallback(() => {
+    pinchStartRef.current = null;
+    hadMultiTouchRef.current = false;
+    tapHistoryRef.current = [];
     setScale(1);
     setPan({ x: 0, y: 0 });
     setSwipeOffset(0);
@@ -242,22 +251,10 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
     const containerW = containerRef.current.clientWidth;
     const containerH = containerRef.current.clientHeight;
 
-    const imgAspect = (imgNaturalSize.width || 800) / (imgNaturalSize.height || 800);
-    const containerAspect = containerW / (containerH || 1);
-
-    let baseW = containerW;
-    let baseH = containerH;
-
-    if (containerAspect > imgAspect) {
-      baseH = containerH * 0.90;
-      baseW = baseH * imgAspect;
-    } else {
-      baseW = containerW * 0.90;
-      baseH = baseW / imgAspect;
-    }
-
-    const scaledW = baseW * targetScale;
-    const scaledH = baseH * targetScale;
+    const image = imageRef.current;
+    const sideways = rotation % 180 !== 0;
+    const scaledW = ((sideways ? image?.offsetHeight : image?.offsetWidth) || containerW) * targetScale;
+    const scaledH = ((sideways ? image?.offsetWidth : image?.offsetHeight) || containerH) * targetScale;
 
     const maxPanX = Math.max(0, (scaledW - containerW) / 2);
     const maxPanY = Math.max(0, (scaledH - containerH) / 2);
@@ -266,7 +263,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
     const clampedY = Math.min(maxPanY, Math.max(-maxPanY, targetY));
 
     return { x: clampedX, y: clampedY };
-  }, [imgNaturalSize]);
+  }, [rotation]);
 
   // Double Tap / Double Click zoom toggle (1x <-> 2x)
   const triggerDoubleTapZoom = useCallback((clientX?: number, clientY?: number) => {
@@ -314,7 +311,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
     if (isPdf) return;
     e.preventDefault();
     const delta = e.deltaY < 0 ? 0.25 : -0.25;
-    const newScale = Math.min(3.5, Math.max(1, scale + delta));
+    const newScale = clampGalleryZoom(scaleRef.current + delta);
     setScale(newScale);
     if (newScale <= 1.01) {
       setPan({ x: 0, y: 0 });
@@ -324,17 +321,33 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
   };
 
   // TOUCH HANDLERS (Mobile & Tablet)
+  const getPinch = (touches: React.TouchList) => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    const first = touches[0];
+    const second = touches[1];
+    return {
+      distance: Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY),
+      point: {
+        x: (first.clientX + second.clientX) / 2 - (rect ? rect.left + rect.width / 2 : 0),
+        y: (first.clientY + second.clientY) / 2 - (rect ? rect.top + rect.height / 2 : 0)
+      }
+    };
+  };
+
   const handleTouchStart = (e: React.TouchEvent) => {
     if (isPdf) return;
-    if (e.touches.length === 2) {
-      const dx = e.touches[0].clientX - e.touches[1].clientX;
-      const dy = e.touches[0].clientY - e.touches[1].clientY;
-      pinchStartDistRef.current = Math.hypot(dx, dy);
-      pinchStartScaleRef.current = scaleRef.current;
+    if (e.touches.length >= 2) {
+      pinchStartRef.current = { ...getPinch(e.touches), scale: scaleRef.current, pan: panRef.current };
+      hadMultiTouchRef.current = true;
+      tapHistoryRef.current = [];
+      setIsPanning(true);
+      setIsSwiping(false);
+      setSwipeOffset(0);
       return;
     }
 
     if (e.touches.length === 1) {
+      hadMultiTouchRef.current = false;
       const touch = e.touches[0];
       const now = Date.now();
 
@@ -351,14 +364,16 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
 
   const handleTouchMove = (e: React.TouchEvent) => {
     if (isPdf) return;
-    if (e.touches.length === 2 && pinchStartDistRef.current) {
-      const dx = e.touches[0].clientX - e.touches[1].clientX;
-      const dy = e.touches[0].clientY - e.touches[1].clientY;
-      const currentDist = Math.hypot(dx, dy);
-      const ratio = currentDist / pinchStartDistRef.current;
-      const newScale = Math.min(3.5, Math.max(1, pinchStartScaleRef.current * ratio));
+    const start = pinchStartRef.current;
+    if (e.touches.length >= 2 && start?.distance) {
+      const current = getPinch(e.touches);
+      const newScale = clampGalleryZoom(start.scale * current.distance / start.distance);
+      const target = resizeGalleryAtPoint(start.pan, start.point, current.point, newScale / start.scale);
+      const nextPan = clampPan(target.x, target.y, newScale);
+      scaleRef.current = newScale;
+      panRef.current = nextPan;
       setScale(newScale);
-      setPan((p) => clampPan(p.x, p.y, newScale));
+      setPan(nextPan);
       return;
     }
 
@@ -371,7 +386,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
         const targetX = lastPanRef.current.x + deltaX;
         const targetY = lastPanRef.current.y + deltaY;
         setPan(clampPan(targetX, targetY, scaleRef.current));
-      } else {
+      } else if (!hadMultiTouchRef.current) {
         setSwipeOffset(deltaX);
       }
     }
@@ -379,8 +394,18 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
 
   const handleTouchEnd = (e: React.TouchEvent) => {
     if (isPdf) return;
-    pinchStartDistRef.current = null;
+    pinchStartRef.current = null;
     setIsPanning(false);
+
+    if (hadMultiTouchRef.current) {
+      if (e.touches.length === 1) {
+        const touch = e.touches[0];
+        touchStartRef.current = { x: touch.clientX, y: touch.clientY, time: Date.now() };
+        lastPanRef.current = { ...panRef.current };
+        setIsPanning(scaleRef.current > 1.1);
+      }
+      return;
+    }
 
     const now = Date.now();
     const touchDuration = now - touchStartRef.current.time;
@@ -422,6 +447,15 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
       }
       setSwipeOffset(0);
     }
+  };
+
+  const handleTouchCancel = () => {
+    pinchStartRef.current = null;
+    hadMultiTouchRef.current = false;
+    tapHistoryRef.current = [];
+    setIsPanning(false);
+    setIsSwiping(false);
+    setSwipeOffset(0);
   };
 
   // MOUSE DRAG HANDLERS
@@ -466,14 +500,14 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
 
   const zoomIn = () => {
     if (isPdf) return;
-    const newScale = Math.min(3.5, scale + 0.5);
+    const newScale = clampGalleryZoom(scale + 0.5);
     setScale(newScale);
     setPan((p) => clampPan(p.x, p.y, newScale));
   };
 
   const zoomOut = () => {
     if (isPdf) return;
-    const newScale = Math.max(1, scale - 0.5);
+    const newScale = clampGalleryZoom(scale - 0.5);
     setScale(newScale);
     if (newScale <= 1.05) {
       resetView();
@@ -808,14 +842,14 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                     className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                       scale <= 1.05 ? 'text-white/30 cursor-not-allowed' : 'hover:bg-white/20 text-white'
                     }`}
-                    title="Zoom Out"
+                    title="Zoom Out" aria-label="Zoom out"
                   >
                     <ZoomOut className="w-4 h-4" />
                   </button>
                   <button
                     type="button"
                     onClick={() => triggerDoubleTapZoom()}
-                    className="px-2 py-1 rounded-lg text-xs font-bold text-amber-400 hover:bg-white/20 transition-colors cursor-pointer"
+                    className="hidden sm:inline-flex px-2 py-1 rounded-lg text-xs font-bold text-amber-400 hover:bg-white/20 transition-colors cursor-pointer"
                     title="Toggle Zoom (100% / 200%)"
                   >
                     {Math.round(scale * 100)}%
@@ -823,11 +857,11 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                   <button
                     type="button"
                     onClick={zoomIn}
-                    disabled={scale >= 3.5}
+                    disabled={scale >= MAX_GALLERY_ZOOM}
                     className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                      scale >= 3.5 ? 'text-white/30 cursor-not-allowed' : 'hover:bg-white/20 text-white'
+                      scale >= MAX_GALLERY_ZOOM ? 'text-white/30 cursor-not-allowed' : 'hover:bg-white/20 text-white'
                     }`}
-                    title="Zoom In"
+                    title="Zoom In" aria-label="Zoom in"
                   >
                     <ZoomIn className="w-4 h-4" />
                   </button>
@@ -863,6 +897,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
+            onTouchCancel={handleTouchCancel}
             onMouseDown={handleMouseDown}
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUp}
@@ -886,7 +921,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
               </div>
             ) : (
               <div 
-                className="relative max-w-full max-h-full flex items-center justify-center transition-transform duration-75"
+                className={`relative max-w-full max-h-full flex items-center justify-center ${isPanning || isSwiping || isMouseDown ? '' : 'transition-transform duration-75'}`}
                 style={{
                   transform: `translate3d(${pan.x + (scale <= 1.1 ? swipeOffset : 0)}px, ${pan.y}px, 0px) scale(${scale}) rotate(${rotation}deg)`,
                   cursor: isZoomed ? (isMouseDown || isPanning ? 'grabbing' : 'grab') : 'zoom-in'
@@ -896,10 +931,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                   <img
                     src={viewerUrl}
                     alt={currentDocument.title}
-                    onLoad={(e) => {
-                      const target = e.target as HTMLImageElement;
-                      setImgNaturalSize({ width: target.naturalWidth || 800, height: target.naturalHeight || 800 });
-                    }}
+                    ref={imageRef}
                     onError={() => { setViewerUrl(''); setMediaError(true); }}
                     className="max-h-[72vh] sm:max-h-[78vh] max-w-full object-contain rounded-xl shadow-2xl pointer-events-none select-none"
                     draggable={false}
