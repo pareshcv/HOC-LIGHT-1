@@ -1193,7 +1193,7 @@ function AlertsOverlayWrapper({ children }: { children: React.ReactNode }) {
     const roleForAlerts = memberRole || (isAdminAuthenticated ? 'MAIN_ADMIN' : '');
     setIsAcknowledging(true);
     try {
-      const res = await fetch(\`/api/admin/alerts/\${alert.id}/acknowledge\`, {
+      const res = await fetch(`/api/admin/alerts/${alert.id}/acknowledge`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ role: roleForAlerts })
