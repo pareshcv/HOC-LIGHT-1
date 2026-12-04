@@ -13,6 +13,14 @@ export interface ShopCardTitleProps {
   compactCity?: boolean;
 }
 
+const canonicalCityLabel = (value?: string) => {
+  const city = String(value || '').trim();
+  const normalized = city.toLowerCase().replace(/[.,]/g, '').replace(/\s+/g, ' ');
+  if (normalized === 'katargam') return 'Surat';
+  if (['madriludipur', 'madriludapur', 'madri udaipur', 'madri, udaipur'].includes(normalized)) return 'Udaipur';
+  return city;
+};
+
 export const ShopCardTitle: React.FC<ShopCardTitleProps> = ({
   shopName,
   contactPerson,
@@ -25,6 +33,7 @@ export const ShopCardTitle: React.FC<ShopCardTitleProps> = ({
   compactCity = false
 }) => {
   const rawShop = shopName?.trim() || '';
+  const cityLabel = canonicalCityLabel(city);
   const isGenericShop = !rawShop || ['trade buyer shop', 'direct b2b buyer', 'b2b client', 'walk-in client', 'end user'].includes(rawShop.toLowerCase());
   const displayName = (!isGenericShop ? rawShop : (contactPerson?.trim() || rawShop)) || 'Trade Buyer Shop';
   const showContact = Boolean(contactPerson?.trim() && contactPerson.trim().toLowerCase() !== displayName.toLowerCase());
@@ -61,7 +70,7 @@ export const ShopCardTitle: React.FC<ShopCardTitleProps> = ({
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fitTitle) : null;
     observer?.observe(title);
     return () => observer?.disconnect();
-  }, [displayName, doubleSize, city]);
+  }, [displayName, doubleSize, cityLabel]);
 
   return (
     <div className={`flex min-w-0 items-center gap-1 ${className}`}>
@@ -96,12 +105,12 @@ export const ShopCardTitle: React.FC<ShopCardTitleProps> = ({
           >
             <span className="block min-w-0 [overflow-wrap:anywhere]">{displayName}</span>
           </h3>
-          {city && (
+          {cityLabel && (
             <span className={`inline-flex items-center gap-1 font-bold text-slate-700 bg-slate-100 border border-slate-200 shrink-0 whitespace-nowrap ${
               doubleSize ? 'text-xs sm:text-sm px-2.5 py-1 rounded-full' : compactCity ? 'text-[8px] sm:text-[9px] px-1.5 py-0.5 rounded-full' : 'text-[10px] sm:text-xs px-2 py-0.5 rounded-full'
             }`}>
               <MapPin className={doubleSize ? 'w-3.5 h-3.5 text-slate-500 shrink-0' : 'w-3 h-3 text-slate-400 shrink-0'} />
-              <span>{city}</span>
+              <span>{cityLabel}</span>
             </span>
           )}
         </div>
