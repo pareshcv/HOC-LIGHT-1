@@ -22,6 +22,7 @@ export const MonthlyOrderReport: React.FC<{
   const [months, setMonths] = useState<MonthCount[]>([]);
   const [selectedMonthKey, setSelectedMonthKey] = useState('');
   const [loading, setLoading] = useState(false);
+  const [isMonthMenuOpen, setIsMonthMenuOpen] = useState(false);
   const [loadedCount, setLoadedCount] = useState(0);
   const [error, setError] = useState('');
 
@@ -46,6 +47,7 @@ export const MonthlyOrderReport: React.FC<{
 
   const handleMonthChange = async (month: string) => {
     setSelectedMonthKey(month);
+    setIsMonthMenuOpen(false);
     setError('');
     if (!month || month === currentMonthKey()) {
       setLoadedCount(0);
@@ -81,24 +83,39 @@ export const MonthlyOrderReport: React.FC<{
 
   return (
     <div className="inline-flex max-w-full items-center gap-2">
-      <label data-month-select-shell="true" className="relative inline-flex w-[12rem] shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-700 shadow-3xs sm:w-[16rem] md:w-[17rem]" aria-label="Select order month">
-        <span className="hidden sm:inline">Month:</span>
-        <select
+      <div className="relative">
+        <button
+          type="button"
+          data-month-select-shell="true"
+          aria-haspopup="listbox"
+          aria-expanded={isMonthMenuOpen}
           aria-label="Select order month"
-          value={selectedMonthKey}
-          onChange={event => void handleMonthChange(event.target.value)}
           disabled={loading || months.length === 0}
-          className="min-w-0 max-w-none flex-1 cursor-pointer appearance-none bg-transparent text-xs font-black text-slate-900 outline-none disabled:opacity-60"
+          onClick={() => setIsMonthMenuOpen(open => !open)}
+          className="inline-flex w-[12rem] shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-left text-[11px] font-bold text-slate-700 shadow-3xs disabled:opacity-60 sm:w-[16rem] md:w-[17rem]"
         >
-          <option value="" disabled>{loading ? 'Loading…' : months.length === 0 ? 'No months' : 'Month'}</option>
-          {months.map(item => (
-            <option key={item.month} value={item.month}>
-              {monthLabel(item.month)} · {item.count.toLocaleString('en-IN')}
-            </option>
-          ))}
-        </select>
-        <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 shrink-0 pointer-events-none" />
-      </label>
+          <span className="hidden sm:inline">Month:</span>
+          <span className="min-w-0 flex-1 truncate text-xs font-black text-slate-900">{months.find(item => item.month === selectedMonthKey) ? `${monthLabel(selectedMonthKey)} · ${months.find(item => item.month === selectedMonthKey)?.count.toLocaleString('en-IN')}` : loading ? 'Loading…' : 'Month'}</span>
+          <ChevronDown aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 transition-transform ${isMonthMenuOpen ? 'rotate-180' : ''}`} />
+        </button>
+        {isMonthMenuOpen && months.length > 0 && (
+          <div role="listbox" aria-label="Order month options" className="absolute left-0 top-full z-40 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-slate-300 bg-white p-1 shadow-xl">
+            {months.map(item => (
+              <button
+                key={item.month}
+                type="button"
+                role="option"
+                aria-selected={item.month === selectedMonthKey}
+                onClick={() => void handleMonthChange(item.month)}
+                className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-bold ${item.month === selectedMonthKey ? 'bg-slate-900 text-white' : 'text-slate-800 hover:bg-slate-100'}`}
+              >
+                <span>{monthLabel(item.month)}</span>
+                <span className="font-mono">{item.count.toLocaleString('en-IN')}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       {loading && <span role="status" className="whitespace-nowrap text-[10px] font-semibold text-slate-500">Loading month…</span>}
       {!loading && selectedMonthKey !== currentMonthKey() && loadedCount > 0 && <span className="whitespace-nowrap text-[10px] font-semibold text-slate-600">{loadedCount.toLocaleString('en-IN')} loaded</span>}
       {error && <span role="alert" className="whitespace-nowrap text-[10px] font-semibold text-rose-700">{error}</span>}
