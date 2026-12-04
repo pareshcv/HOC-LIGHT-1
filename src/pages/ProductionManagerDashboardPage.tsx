@@ -1422,7 +1422,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 <div>
                   <span className="text-[10px] uppercase font-bold text-amber-900">Total Deliverable / Billing Qty</span>
                   <p className="text-xs text-amber-800">
-                    Ready finished stock ({itemSplits.reduce((a,it)=>a+(it.requiresProduction?it.readyStockQty:0),0)}) + manufacturing ({itemSplits.reduce((a,it)=>a+(it.requiresProduction?it.toManufactureQty:0),0)}) + ready-made ({itemSplits.reduce((a,it)=>a+(!it.requiresProduction?it.orderedQty:0),0)})
+                    Finish Stock ({itemSplits.reduce((a,it)=>a+(it.requiresProduction?it.readyStockQty:0),0)}) + Mfg ({itemSplits.reduce((a,it)=>a+(it.requiresProduction?it.toManufactureQty:0),0)})
                   </p>
                 </div>
                 <span className="text-xl font-black text-amber-950 font-mono">
