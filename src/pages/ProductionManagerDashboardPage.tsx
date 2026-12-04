@@ -1053,7 +1053,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
                 return (
                   <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-order-edit-actor={order.isModifiedBySalesRep ? 'sales' : order.isModifiedByAdmin ? 'admin' : undefined} className={`${cancelled ? getAlternatingOrderCardClass(orderIndex, true) : order.isModifiedBySalesRep ? 'bg-sky-100' : order.isModifiedByAdmin ? 'bg-emerald-100' : getAlternatingOrderCardClass(orderIndex)} p-2 sm:p-4 md:p-6 transition-colors relative overflow-hidden rounded-2xl`}>
-                    {cancelled && <div className="absolute top-5 right-5 z-20 pointer-events-none rotate-[-12deg] border-4 border-rose-600 bg-rose-50/95 px-4 py-2 text-rose-700 rounded-xl shadow-lg font-black tracking-widest text-lg sm:text-2xl">✕ CANCELLED ORDER</div>}
+                    {cancelled && <div data-cancelled-stamp="true" className="absolute top-5 right-5 z-20 pointer-events-none rotate-[-12deg] border-4 border-rose-600 bg-rose-50/95 px-4 py-2 text-rose-700 rounded-xl shadow-lg font-black tracking-widest text-lg sm:text-2xl">✕ CANCELLED ORDER</div>}
                     {/* Urgency Overlapping Stamp (Only for active running orders) */}
                     {!isOrderCompleted && (
                       <UrgentStamp isEmergency={uInfo.isEmergency} isTodayUrgent={uInfo.isTodayUrgent} remainingDays={uInfo.remainingDays} />
