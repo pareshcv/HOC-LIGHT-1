@@ -18,7 +18,7 @@ import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
 import { cloneSnapshotForPersistence, getChangedRecordIds, isCustomerCreationPersistencePath, isCustomerDeletionPersistencePath, isDirectFactoryOrderPersistencePath, mergeRelationalRecords, mergeRelationalSettings, selectOrdersSnapshotForPersistence } from '../server/persistenceUtils';
 import { parseOrdersSqlArguments, buildOrdersSqlBackfillPlan, executeOrdersSqlBackfill, executeAccountingAudit } from './reconcileOrdersSql';
-import { loadOrderListAfterBackfill } from '../server/mysqlAdapter';
+import { loadOrderListAfterBackfill, normalizeSelectedSuggestionIds } from '../server/mysqlAdapter';
 import { AUTH_RATE_LIMIT_MAX_ATTEMPTS, recordAuthRequest, type AuthRateLimitEntry } from '../server/authRateLimit';
 import { getSnapshotDomainBackfillForceFull, buildOrderReferenceCandidates, buildOrderItemSyncPlan, collectDeletedOrderIdsFromAuditLogs, evaluateConversionGateState, isProductsSqlCutoverEnabled, isCategoriesSqlCutoverEnabled, isOrdersSqlCutoverEnabled, isOrdersSqlCutoverRequested, isCrmSqlCutoverEnabled, mergeSqlRowsOverSnapshot, isOrdersSchemaMigrationEnabled, getOrdersSqlSchemaMigrationPlan, applyOrdersSqlSchemaMigration, runOrdersReconciliationPreflight, getOrdersSqlCutoverReadiness, refreshOrdersSqlCutoverReadiness, hasOrderListColumnParity, auditOrderListColumnParity, getOrderListBackfillFailureProgress } from '../server/mysqlAdapter';
 import { buildCrmListQuery, compareCrmParity, createCrmSqlRepository, CrmRecordConflictError, encodeCrmCursor } from '../server/crmSqlRepo';
@@ -1110,6 +1110,15 @@ const tests: Test[] = [
       assert.equal(globalAccessLockDurationMs(0.09), null);
       assert.equal(globalAccessLockDurationMs(100.01), null);
       assert.equal(globalAccessLockDurationMs(Number.NaN), null);
+    }
+  },
+  {
+    name: 'selected suggestion deletion accepts numeric IDs and rejects invalid or duplicate IDs',
+    run: () => {
+      assert.deepEqual(normalizeSelectedSuggestionIds([2192, '2153', ' 250 ']), ['2192', '2153', '250']);
+      assert.equal(normalizeSelectedSuggestionIds(Array.from({ length: 501 }, (_, index) => index + 1)).length, 501);
+      assert.throws(() => normalizeSelectedSuggestionIds([2192, '2192']), /unique whole numbers/);
+      assert.throws(() => normalizeSelectedSuggestionIds(['2192x']), /unique whole numbers/);
     }
   },
   {
