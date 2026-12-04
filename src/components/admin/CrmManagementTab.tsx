@@ -988,7 +988,10 @@ export const CrmManagementTab: React.FC = () => {
       Object.entries(theme).forEach(([key,value])=>query.set(key,value));
       const response = await fetch(`/api/crm/reports/pdf?type=detailed&${query}`, { headers: { Authorization: `Bearer ${token}` } });
       if (!response.ok) throw new Error((await response.json()).error || 'PDF export failed.');
-      const blob = await response.blob(); const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = `HOC_Sales_Report_${reportMonth}_${reportRep.id}.pdf`; link.click(); URL.revokeObjectURL(link.href); return;
+      const representativeName = reportRep.name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim() || 'Sales Representative';
+      const monthLabel = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+        .format(new Date(reportMonth + '-01T00:00:00Z'));
+      const blob = await response.blob(); const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = `${representativeName} - ${monthLabel} - CRM Sales Report.pdf`; link.click(); URL.revokeObjectURL(link.href); return;
     }
     const values = (rows: any[]) => rows.map((row: any) => [row.timestamp || row.createdAt || row.date || '', row.shopName || row.customerName || row.partyName || '', row.mobileNumber || row.customerMobile || row.mobile || '', row.title || row.productName || row.purpose || row.status || '', row.outcome || row.response || row.stage || row.orderStatus || '', row.totalAmount || row.grandTotal || row.amount || '', row.partyType || '', [row.notes || row.description || '',row.photoUrl ? `Visit photo: ${String(row.photoUrl).startsWith('data:')?'attached':row.photoUrl}` : '',row.gpsLocation?.mapUrl || ''].filter(Boolean).join(' · ')]);
     const workbook = buildXlsxWorkbook([
