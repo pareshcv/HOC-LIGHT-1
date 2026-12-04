@@ -101,6 +101,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     highlightNotificationTarget(target);
   });
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('factory-operations:orders', []);
+  const [monthlyOrders, setMonthlyOrders] = useState<OrderRecord[] | null>(null);
   const [hasOlderOrders, setHasOlderOrders] = useState(false);
   const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
   const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
@@ -246,7 +247,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data)) {
-          setActiveAlerts(data.filter((alert: any) => alert.eventType !== 'ORDER_CANCELLED'));
+          setActiveAlerts(data);
         }
       }
     } catch (e) {
@@ -254,7 +255,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     }
   };
 
-  const handleAcknowledgeAlert = async (alertId: string, orderId: string) => {
+  const handleAcknowledgeAlert = async (alertId: string, orderId: string, alert?: any) => {
     try {
       const res = await fetch(`/api/admin/alerts/${alertId}/acknowledge`, {
         method: 'POST',
@@ -263,6 +264,9 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
         body: JSON.stringify({ role: 'STORE_KEEPER_WAREHOUSE' })
       });
       if (res.ok) {
+        const requestedStage = String(alert?.targetStage || '').toLowerCase();
+        const stageMap: Record<string, string> = { new_order: 'new', material_skd: 'new', store_issue: 'new', material_requested: 'new', material_issued: 'issued', in_production: 'issued', packing: 'packing', dispatch: 'dispatch', completed: 'completed' };
+        setActiveStage(stageMap[requestedStage] || 'new');
         setActiveAlerts([]);
         fetchActiveAlerts();
         setTimeout(() => {
@@ -436,7 +440,12 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   // Work queues are ordered across all months; only pagination limits loaded records.
   const allOrdersForQueues = sortOrdersUniversally(
     filterOrdersByDueDays(
-      orders.slice(),
+      monthlyOrders
+        ? Array.from(new Map([
+            ...monthlyOrders,
+            ...orders.filter(order => !isStoreCompleted(order))
+          ].map(order => [order.id, order])).values())
+        : orders.slice(),
       dueDaysFilter
     ),
     orderSortOption
@@ -465,24 +474,26 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     );
   });
 
+  const stageCount = (key: string, fallback: number) => monthlyOrders ? fallback : (dashboardStageCounts[key] ?? fallback);
+
   // Pipeline Stages Definition (6 Clean Steps)
   const storeStages: PipelineStageTabItem[] = [
-    { id: 'new', label: '1. New Orders', count: dashboardStageCounts.store_new ?? allStoreOrders.filter(isStoreNew).length },
-    { id: 'issued', label: '2. Material Issued', count: dashboardStageCounts.store_issued ?? allStoreOrders.filter(isStoreIssued).length },
-    { id: 'packing', label: '3. Packing (SKD)', count: dashboardStageCounts.store_packing ?? allStoreOrders.filter(isStorePacking).length },
-    { id: 'dispatch', label: '4. Delivery / Dispatch', count: dashboardStageCounts.store_dispatch ?? allStoreOrders.filter(isStoreDispatch).length },
-    { id: 'completed', label: '5. Completed / Cancelled', count: dashboardStageCounts.store_completed ?? allStoreOrders.filter(isStoreCompleted).length },
-    { id: 'all', label: '6. All Orders', count: dashboardStageCounts.store_total ?? totalOrderCount }
+    { id: 'new', label: '1. New Orders', count: stageCount('store_new', allStoreOrders.filter(isStoreNew).length) },
+    { id: 'issued', label: '2. Material Issued', count: stageCount('store_issued', allStoreOrders.filter(isStoreIssued).length) },
+    { id: 'packing', label: '3. Packing (SKD)', count: stageCount('store_packing', allStoreOrders.filter(isStorePacking).length) },
+    { id: 'dispatch', label: '4. Delivery / Dispatch', count: stageCount('store_dispatch', allStoreOrders.filter(isStoreDispatch).length) },
+    { id: 'completed', label: '5. Completed / Cancelled', count: stageCount('store_completed', allStoreOrders.filter(isStoreCompleted).length) },
+    { id: 'all', label: '6. All Orders', count: stageCount('store_total', allStoreOrders.length) }
   ];
 
   const navItems: NavItem[] = [
     { id: 'order_search', label: 'Universal Order Search', icon: Search },
-    { id: 'new', label: '1. New Orders', icon: Clock, badge: (dashboardStageCounts.store_new ?? allStoreOrders.filter(isStoreNew).length) || undefined },
-    { id: 'issued', label: '2. Material Issued', icon: Layers, badge: (dashboardStageCounts.store_issued ?? allStoreOrders.filter(isStoreIssued).length) || undefined },
-    { id: 'packing', label: '3. Packing (SKD)', icon: Package, badge: (dashboardStageCounts.store_packing ?? allStoreOrders.filter(isStorePacking).length) || undefined },
-    { id: 'dispatch', label: '4. Delivery / Dispatch', icon: Truck, badge: (dashboardStageCounts.store_dispatch ?? allStoreOrders.filter(isStoreDispatch).length) || undefined },
-    { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: (dashboardStageCounts.store_completed ?? allStoreOrders.filter(isStoreCompleted).length) || undefined },
-    { id: 'all', label: '6. All Orders', icon: Boxes, badge: dashboardStageCounts.store_total ?? totalOrderCount }
+    { id: 'new', label: '1. New Orders', icon: Clock, badge: (stageCount('store_new', allStoreOrders.filter(isStoreNew).length)) || undefined },
+    { id: 'issued', label: '2. Material Issued', icon: Layers, badge: (stageCount('store_issued', allStoreOrders.filter(isStoreIssued).length)) || undefined },
+    { id: 'packing', label: '3. Packing (SKD)', icon: Package, badge: (stageCount('store_packing', allStoreOrders.filter(isStorePacking).length)) || undefined },
+    { id: 'dispatch', label: '4. Delivery / Dispatch', icon: Truck, badge: (stageCount('store_dispatch', allStoreOrders.filter(isStoreDispatch).length)) || undefined },
+    { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: (stageCount('store_completed', allStoreOrders.filter(isStoreCompleted).length)) || undefined },
+    { id: 'all', label: '6. All Orders', icon: Boxes, badge: stageCount('store_total', allStoreOrders.length) }
   ];
 
   // Helper to open Material Issue modal with row-wise initial splits
@@ -760,7 +771,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   }
 
   const activeQueueCount = currentStage === 'all'
-    ? (dashboardStageCounts.store_total ?? allStoreOrders.length)
+    ? (stageCount('store_total', allStoreOrders.length))
     : (storeStages.find(stage => stage.id === currentStage)?.count ?? 0);
   useEnsureQueueRows({
     queueKey: `store:${currentStage}`,
@@ -823,7 +834,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
             setActiveNavTab(s);
           }}
           onSyncData={handleSyncData}
-          headerExtra={!['order_search', 'profile_settings'].includes(activeNavTab) ? <MonthlyOrderReport /> : undefined}
+          headerExtra={!['order_search', 'profile_settings'].includes(activeNavTab) ? <MonthlyOrderReport scope="store" onMonthOrdersChange={setMonthlyOrders} /> : undefined}
           syncing={syncing}
         />
 
@@ -905,7 +916,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   )}
                   {/* Big CANCELED stamp watermark if order is cancelled */}
                   {isOrderCancelled(order) && (
-                    <div className="absolute top-6 right-6 z-20 pointer-events-none select-none rotate-[-12deg] border-4 border-rose-600/95 bg-rose-50/95 text-rose-700 px-5 py-2 rounded-xl shadow-xl font-black font-mono tracking-widest text-lg sm:text-2xl uppercase">
+                    <div data-cancelled-stamp="true" className="absolute top-6 right-6 z-20 pointer-events-none select-none rotate-[-12deg] border-4 border-rose-600/95 bg-rose-50/95 text-rose-700 px-5 py-2 rounded-xl shadow-xl font-black font-mono tracking-widest text-lg sm:text-2xl uppercase">
                       ❌ CANCELLED ORDER
                     </div>
                   )}
@@ -1214,7 +1225,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                               <tr key={it.id || idx} className={isRej ? 'bg-rose-50/60 line-through text-slate-400' : 'hover:bg-slate-50'}>
                                 <td className="p-2.5">
                                   <div className="flex items-center gap-1.5 flex-nowrap whitespace-nowrap">
-                                    <span data-order-supply-type={supplyTypeKey} data-theme-foreground="fixed" className={`order-supply-badge inline-block px-1.5 py-0.5 text-[9px] font-black uppercase rounded-full tracking-wide shrink-0 ${isRej ? 'bg-slate-100 text-slate-500 border border-slate-200' : 'bg-amber-100 text-amber-900 border border-amber-300'}`}>
+                                    <span data-order-supply-type={supplyTypeKey} data-theme-foreground="fixed" className={`order-supply-badge inline-block px-1.5 py-0.5 text-[9px] font-black uppercase rounded-full tracking-wide shrink-0 ${isRej ? 'bg-slate-100 text-slate-500 border border-slate-200' : ''}`}>
                                       {normalizedSupplyType}
                                     </span>
                                     <span className={`font-bold text-xs whitespace-nowrap ${isRej ? 'text-slate-400 line-through' : 'text-slate-900'}`}>
@@ -1689,35 +1700,37 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
       {/* FULLSCREEN BLOCKING ALERT OVERLAY (Admin Order Modification Alert) */}
       {activeAlerts.length > 0 && (
-        <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center p-4 bg-slate-950/95 text-white backdrop-blur-md">
-          <div className={`w-full max-w-xl border-4 rounded-3xl p-6 sm:p-8 space-y-6 text-center shadow-2xl ${activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-50 border-emerald-600 shadow-emerald-900/20' : 'bg-sky-50 border-sky-600 shadow-sky-900/20'}`}>
-            <div className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto border-2 animate-pulse ${activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-100 text-emerald-700 border-emerald-600' : 'bg-sky-100 text-sky-700 border-sky-600'}`}>
+        <div className={`fixed inset-0 z-[100] flex flex-col items-center justify-center p-4 ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-700/95' : 'bg-slate-950/95'} text-white backdrop-blur-md`}>
+          <div className={`w-full max-w-xl border-4 rounded-3xl p-6 sm:p-8 space-y-6 text-center shadow-2xl ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-50 border-rose-700 shadow-rose-900/20' : activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-50 border-emerald-600 shadow-emerald-900/20' : 'bg-sky-50 border-sky-600 shadow-sky-900/20'}`}>
+            <div className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto border-2 animate-pulse ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-100 text-rose-800 border-rose-700' : activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-100 text-emerald-700 border-emerald-600' : 'bg-sky-100 text-sky-700 border-sky-600'}`}>
               <AlertTriangle className="w-10 h-10 animate-bounce" />
             </div>
 
             <div className="space-y-2">
-              <h2 className={`text-2xl sm:text-3xl font-black tracking-tight ${activeAlerts[0]?.colorVariant === 'admin-edit' ? 'text-emerald-900' : 'text-sky-900'}`}>
-                ORDER SPECIFICATION CHANGES!
+              <h2 className={`text-2xl sm:text-3xl font-black tracking-tight ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'text-rose-900' : activeAlerts[0]?.colorVariant === 'admin-edit' ? 'text-emerald-900' : 'text-sky-900'}`}>
+                {activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'ORDER CANCELLED' : 'ORDER SPECIFICATION CHANGES!'}
               </h2>
               <p className="text-slate-800 font-extrabold text-sm sm:text-base">
-                {activeAlerts[0]?.updatedBy || (activeAlerts[0]?.colorVariant === 'admin-edit' ? 'Admin' : 'Sales Representative')} modified the specifications or quantities of this active order.
+                {activeAlerts[0]?.updatedBy || (activeAlerts[0]?.colorVariant === 'admin-edit' ? 'Admin' : 'Sales Representative')} {activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'cancelled this order.' : 'modified this order.'}
               </p>
             </div>
 
             <div className="p-4 rounded-2xl border border-slate-200 bg-white">
               <span className="text-slate-600 text-xs block font-bold uppercase">Impacted Order ID</span>
               <span className={`font-mono font-black text-xl sm:text-2xl tracking-wider block mt-1 ${activeAlerts[0]?.colorVariant === 'admin-edit' ? 'text-emerald-900' : 'text-sky-900'}`}>
-                #{activeAlerts[0].orderId}
+                #{activeAlerts[0].masterOrderId || activeAlerts[0].orderId}
               </span>
             </div>
 
-            <p className="text-xs text-slate-700 leading-relaxed font-semibold">
-              The specifications for this order have been updated. You must acknowledge this notice to review the revised order requirements.
-            </p>
+            <div className="max-h-48 overflow-y-auto rounded-xl border border-rose-200 bg-white p-3 text-left text-xs text-slate-700">
+              <p className="font-semibold">{activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'Acknowledge this cancellation before continuing.' : 'Acknowledge this change before continuing.'}</p>
+              {Array.isArray(activeAlerts[0]?.details) && activeAlerts[0].details.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5">{activeAlerts[0].details.map((detail: string, index: number) => <li key={index}>{detail}</li>)}</ul>}
+              {activeAlerts[0]?.customerShopName && <p className="mt-2 font-bold">Customer: {activeAlerts[0].customerShopName}</p>}
+            </div>
 
             <button
-              onClick={() => handleAcknowledgeAlert(activeAlerts[0].id, activeAlerts[0].orderId)}
-              className={`w-full py-4 active:scale-[0.98] text-slate-950 font-black text-sm rounded-2xl shadow-lg cursor-pointer transition-all uppercase tracking-wider flex items-center justify-center gap-2 ${activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-300 hover:bg-emerald-400 shadow-emerald-700/20' : 'bg-sky-300 hover:bg-sky-400 shadow-sky-700/20'}`}
+              onClick={() => handleAcknowledgeAlert(activeAlerts[0].id, activeAlerts[0].orderId, activeAlerts[0])}
+              className={`w-full py-4 active:scale-[0.98] text-slate-950 font-black text-sm rounded-2xl shadow-lg cursor-pointer transition-all uppercase tracking-wider flex items-center justify-center gap-2 ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-rose-700/20' : activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-300 hover:bg-emerald-400 shadow-emerald-700/20' : 'bg-sky-300 hover:bg-sky-400 shadow-sky-700/20'}`}
             >
               <Check className="w-5 h-5 stroke-[2.5]" />
               <span>OK, Accept & View Changes</span>

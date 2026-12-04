@@ -1,6 +1,6 @@
 import React, { useId } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 
 const monthLabel = (month: string) => {
   const [year, value] = month.split('-').map(Number);
@@ -42,7 +42,7 @@ export function MonthlyReportView({
             onSelect(event.target.value);
           }}
           disabled={loading || months.length === 0}
-          className="min-w-0 max-w-none flex-1 cursor-pointer bg-transparent text-xs font-black text-slate-900 outline-none disabled:opacity-60"
+          className="min-w-0 max-w-none flex-1 cursor-pointer appearance-none bg-transparent text-xs font-black text-slate-900 outline-none disabled:opacity-60"
         >
           <option value="" disabled>{loading ? 'Loading…' : months.length === 0 ? 'No months' : 'Month'}</option>
           {months.map(item => (
@@ -51,6 +51,7 @@ export function MonthlyReportView({
             </option>
           ))}
         </select>
+        <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 shrink-0 pointer-events-none" />
       </label>
 
       {open && createPortal(

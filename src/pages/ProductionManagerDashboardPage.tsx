@@ -12,7 +12,7 @@ import { playSirenAlarm } from '../utils/sirenAlarm';
 import { playIncomingChime } from '../utils/incomingChime';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
-import { formatOrderItemLine, getAlternatingOrderCardClass, isOrderCancelled, isProductionLineManufacturedItem, parseFinishedStockChangeQuantity } from '../utils/universalOrderItemUtils';
+import { formatOrderItemLine, getAlternatingOrderCardClass, getSupplyTypeBadgeKey, isOrderCancelled, isProductionLineManufacturedItem, parseFinishedStockChangeQuantity, tryNormalizeSupplyType } from '../utils/universalOrderItemUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { isProductionLineOrder, normalizeOrderStage } from '../utils/orderQueuePredicates';
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty, calculatePipelineItemQuantities, hasRecordedMaterialIssue } from '../utils/orderQuantityUtils';
@@ -88,6 +88,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     highlightNotificationTarget(target);
   });
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('factory-operations:orders', []);
+  const [monthlyOrders, setMonthlyOrders] = useState<OrderRecord[] | null>(null);
   const [ordersFeedError, setOrdersFeedError] = useState('');
   const [ordersLastSuccessfulRefresh, setOrdersLastSuccessfulRefresh] = useState<string | null>(null);
   const ordersRequestSequenceRef = useRef(0);
@@ -267,7 +268,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data)) {
-          setActiveAlerts(data.filter((alert: any) => alert.eventType !== 'ORDER_CANCELLED'));
+          setActiveAlerts(data);
         }
       }
     } catch (e) {
@@ -275,7 +276,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     }
   };
 
-  const handleAcknowledgeAlert = async (alertId: string, orderId: string) => {
+  const handleAcknowledgeAlert = async (alertId: string, orderId: string, alert?: any) => {
     try {
       const res = await fetch(`/api/admin/alerts/${alertId}/acknowledge`, {
         method: 'POST',
@@ -284,6 +285,10 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         body: JSON.stringify({ role: 'PRODUCTION_TEAM' })
       });
       if (res.ok) {
+        const knownStages = ['stock_check', 'material_requested', 'material_issued', 'in_production', 'qc_inspection', 'packing', 'dispatch', 'completed', 'all'];
+        const requestedStage = String(alert?.targetStage || '').toLowerCase();
+        setActiveStage(knownStages.includes(requestedStage) ? requestedStage : 'stock_check');
+        setActiveNavTab('production_line');
         setActiveAlerts([]);
         fetchActiveAlerts();
         setTimeout(() => {
@@ -419,7 +424,12 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   // Work queues are ordered across all months; only pagination limits loaded records.
   const allOrdersForQueues = sortOrdersUniversally(
     filterOrdersByDueDays(
-      orders.slice(),
+      monthlyOrders
+        ? Array.from(new Map([
+            ...monthlyOrders,
+            ...orders.filter(order => !isOrderCancelled(order) && normalizeOrderStage(order.factoryStage) !== 'completed' && normalizeOrderStage(order.orderStatus) !== 'completed')
+          ].map(order => [order.id, order])).values())
+        : orders.slice(),
       dueDaysFilter
     ),
     orderSortOption
@@ -459,28 +469,30 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     isOrderCancelled(o) || normalizeOrderStage(o.factoryStage) === 'completed' || normalizeOrderStage(o.orderStatus) === 'completed'
   );
 
+  const stageCount = (key: string, fallback: number) => monthlyOrders ? fallback : (dashboardStageCounts[key] ?? fallback);
+
   // Pipeline Stage Tabs (First is 1. New / Stock Check, All Orders is LAST)
   const stageTabs: PipelineStageTabItem[] = [
-    { id: 'stock_check', label: '1. New / Stock Check', count: dashboardStageCounts.production_stock_check ?? stockCheckQueue.length },
-    { id: 'material_requested', label: '2. Material Requested', count: dashboardStageCounts.production_material_requested ?? materialReqQueue.length },
-    { id: 'material_issued', label: '3. Material Issued', count: dashboardStageCounts.production_material_issued ?? materialIssuedQueue.length },
-    { id: 'in_production', label: '4. In Production', count: dashboardStageCounts.production_in_production ?? inProductionQueue.length },
-    { id: 'qc_inspection', label: '5. QC Check', count: dashboardStageCounts.production_qc_inspection ?? qcQueue.length },
-    { id: 'packing', label: '6. Packing', count: dashboardStageCounts.production_packing ?? packingQueue.length },
-    { id: 'dispatch', label: '7. Delivery / Dispatch', count: dashboardStageCounts.production_dispatch ?? dispatchQueue.length },
-    { id: 'completed', label: '8. Completed / Cancelled', count: dashboardStageCounts.production_completed ?? completedQueue.length },
-    { id: 'all', label: 'All Orders', count: dashboardStageCounts.production_total ?? productionOrders.length }
+    { id: 'stock_check', label: '1. New / Stock Check', count: stageCount('production_stock_check', stockCheckQueue.length) },
+    { id: 'material_requested', label: '2. Material Requested', count: stageCount('production_material_requested', materialReqQueue.length) },
+    { id: 'material_issued', label: '3. Material Issued', count: stageCount('production_material_issued', materialIssuedQueue.length) },
+    { id: 'in_production', label: '4. In Production', count: stageCount('production_in_production', inProductionQueue.length) },
+    { id: 'qc_inspection', label: '5. QC Check', count: stageCount('production_qc_inspection', qcQueue.length) },
+    { id: 'packing', label: '6. Packing', count: stageCount('production_packing', packingQueue.length) },
+    { id: 'dispatch', label: '7. Delivery / Dispatch', count: stageCount('production_dispatch', dispatchQueue.length) },
+    { id: 'completed', label: '8. Completed / Cancelled', count: stageCount('production_completed', completedQueue.length) },
+    { id: 'all', label: 'All Orders', count: stageCount('production_total', productionOrders.length) }
   ];
 
   const navItems: NavItem[] = [
     { id: 'order_search', label: 'Universal Order Search', icon: Search },
-    { id: 'new_orders', label: '1. New / Stock Check', icon: Clock, badge: (dashboardStageCounts.production_stock_check ?? stockCheckQueue.length) || undefined },
-    { id: 'production_line', label: '2. Active Production Line', icon: Factory, badge: dashboardStageCounts.production_in_production ?? inProductionQueue.length },
-    { id: 'ready_stock', label: '3. Material Requests & Issues', icon: Boxes, badge: ((dashboardStageCounts.production_material_requested ?? materialReqQueue.length) + (dashboardStageCounts.production_material_issued ?? materialIssuedQueue.length)) || undefined },
-    { id: 'qc_queue', label: '4. QC Inspection', icon: ShieldCheck, badge: (dashboardStageCounts.production_qc_inspection ?? qcQueue.length) || undefined },
-    { id: 'packing_dispatch', label: '5. Packing & Dispatch', icon: Truck, badge: ((dashboardStageCounts.production_packing ?? packingQueue.length) + (dashboardStageCounts.production_dispatch ?? dispatchQueue.length)) || undefined },
-    { id: 'completed', label: '6. Completed / Cancelled', icon: CheckCircle2, badge: dashboardStageCounts.production_completed ?? completedQueue.length },
-    { id: 'all_orders', label: '7. All Production Orders', icon: Layers, badge: dashboardStageCounts.production_total ?? productionOrders.length }
+    { id: 'new_orders', label: '1. New / Stock Check', icon: Clock, badge: (stageCount('production_stock_check', stockCheckQueue.length)) || undefined },
+    { id: 'production_line', label: '2. Active Production Line', icon: Factory, badge: stageCount('production_in_production', inProductionQueue.length) },
+    { id: 'ready_stock', label: '3. Material Requests & Issues', icon: Boxes, badge: ((stageCount('production_material_requested', materialReqQueue.length)) + (stageCount('production_material_issued', materialIssuedQueue.length))) || undefined },
+    { id: 'qc_queue', label: '4. QC Inspection', icon: ShieldCheck, badge: (stageCount('production_qc_inspection', qcQueue.length)) || undefined },
+    { id: 'packing_dispatch', label: '5. Packing & Dispatch', icon: Truck, badge: ((stageCount('production_packing', packingQueue.length)) + (stageCount('production_dispatch', dispatchQueue.length))) || undefined },
+    { id: 'completed', label: '6. Completed / Cancelled', icon: CheckCircle2, badge: stageCount('production_completed', completedQueue.length) },
+    { id: 'all_orders', label: '7. All Production Orders', icon: Layers, badge: stageCount('production_total', productionOrders.length) }
   ];
 
   // Filtered orders list
@@ -863,12 +875,12 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   };
 
   const activeQueueCount =
-    activeNavTab === 'new_orders' ? (dashboardStageCounts.production_stock_check ?? stockCheckQueue.length) :
-    activeNavTab === 'ready_stock' ? ((dashboardStageCounts.production_material_requested ?? materialReqQueue.length) + (dashboardStageCounts.production_material_issued ?? materialIssuedQueue.length)) :
-    activeNavTab === 'qc_queue' ? (dashboardStageCounts.production_qc_inspection ?? qcQueue.length) :
-    activeNavTab === 'packing_dispatch' ? ((dashboardStageCounts.production_packing ?? packingQueue.length) + (dashboardStageCounts.production_dispatch ?? dispatchQueue.length)) :
-    activeNavTab === 'completed' ? (dashboardStageCounts.production_completed ?? completedQueue.length) :
-    activeNavTab === 'all_orders' ? (dashboardStageCounts.production_total ?? productionOrders.length) :
+    activeNavTab === 'new_orders' ? (stageCount('production_stock_check', stockCheckQueue.length)) :
+    activeNavTab === 'ready_stock' ? ((stageCount('production_material_requested', materialReqQueue.length)) + (stageCount('production_material_issued', materialIssuedQueue.length))) :
+    activeNavTab === 'qc_queue' ? (stageCount('production_qc_inspection', qcQueue.length)) :
+    activeNavTab === 'packing_dispatch' ? ((stageCount('production_packing', packingQueue.length)) + (stageCount('production_dispatch', dispatchQueue.length))) :
+    activeNavTab === 'completed' ? (stageCount('production_completed', completedQueue.length)) :
+    activeNavTab === 'all_orders' ? (stageCount('production_total', productionOrders.length)) :
     (stageTabs.find(stage => stage.id === activeStage)?.count ?? 0);
   useEnsureQueueRows({
     queueKey: `production:${activeNavTab}:${activeStage}`,
@@ -937,7 +949,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 setActiveNavTab('production_line');
               }}
               onSyncData={handleSyncData}
-              headerExtra={!['order_search', 'profile_settings'].includes(activeNavTab) ? <MonthlyOrderReport /> : undefined}
+              headerExtra={!['order_search', 'profile_settings'].includes(activeNavTab) ? <MonthlyOrderReport scope="production" onMonthOrdersChange={setMonthlyOrders} /> : undefined}
               syncing={syncing}
             />
 
@@ -1046,7 +1058,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
                 return (
                   <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-order-edit-actor={order.isModifiedBySalesRep ? 'sales' : order.isModifiedByAdmin ? 'admin' : undefined} className={`${cancelled ? getAlternatingOrderCardClass(orderIndex, true) : order.isModifiedBySalesRep ? 'bg-sky-100' : order.isModifiedByAdmin ? 'bg-emerald-100' : getAlternatingOrderCardClass(orderIndex)} p-2 sm:p-4 md:p-6 transition-colors relative overflow-hidden rounded-2xl`}>
-                    {cancelled && <div className="absolute top-5 right-5 z-20 pointer-events-none rotate-[-12deg] border-4 border-rose-600 bg-rose-50/95 px-4 py-2 text-rose-700 rounded-xl shadow-lg font-black tracking-widest text-lg sm:text-2xl">✕ CANCELLED ORDER</div>}
+                    {cancelled && <div data-cancelled-stamp="true" className="absolute top-5 right-5 z-20 pointer-events-none rotate-[-12deg] border-4 border-rose-600 bg-rose-50/95 px-4 py-2 text-rose-700 rounded-xl shadow-lg font-black tracking-widest text-lg sm:text-2xl">✕ CANCELLED ORDER</div>}
                     {/* Urgency Overlapping Stamp (Only for active running orders) */}
                     {!isOrderCompleted && (
                       <UrgentStamp isEmergency={uInfo.isEmergency} isTodayUrgent={uInfo.isTodayUrgent} remainingDays={uInfo.remainingDays} />
@@ -1374,12 +1386,16 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                     <tbody className="divide-y divide-slate-100">
                       {itemSplits.map((item, idx) => {
                         const isRej = Boolean(item.isRejected);
+                        const rawSupplyType = item.supplyType || item.supply_type || item.itemType || item.modelNumber;
+                        const normalizedSupplyType = tryNormalizeSupplyType(rawSupplyType, false) || (item.requiresProduction ? 'Finish' : 'Extra Item');
+                        const supplyBadgeLabel = item.requiresProduction && normalizedSupplyType === 'Driver' ? 'Finish Driver' : normalizedSupplyType;
+                        const supplyBadgeKey = getSupplyTypeBadgeKey(normalizedSupplyType);
                         return (
                           <tr key={item.id || idx} className={`transition-colors ${isRej ? 'bg-rose-50/70 text-slate-400 line-through decoration-rose-500 decoration-2 opacity-75' : 'hover:bg-slate-50/70'}`}>
                             <td className="p-2.5">
                               <div className="flex items-center gap-2 min-w-0 whitespace-nowrap">
-                                <span className="shrink-0 rounded border border-slate-300 bg-slate-100 px-1.5 py-0.5 text-[9px] font-black uppercase text-slate-700">
-                                  {item.requiresProduction ? (String(item.supplyType || item.supply_type || item.itemType || '').toLowerCase() === 'driver' ? 'Finish Driver' : 'Finish') : String(item.supplyType || item.supply_type || item.itemType || 'Ready-made')}
+                                <span data-order-supply-type={supplyBadgeKey} data-theme-foreground="fixed" className={`order-supply-badge shrink-0 rounded border px-1.5 py-0.5 text-[9px] font-black uppercase ${isRej ? 'opacity-60' : ''}`}>
+                                  {supplyBadgeLabel}
                                 </span>
                                 <span className={`font-mono font-bold ${isRej ? 'text-slate-400 line-through' : 'text-amber-800'}`}>{formatOrderItemLine(item, { includeSupplyType: false })}</span>
                               </div>
@@ -1422,7 +1438,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 <div>
                   <span className="text-[10px] uppercase font-bold text-amber-900">Total Deliverable / Billing Qty</span>
                   <p className="text-xs text-amber-800">
-                    Ready finished stock ({itemSplits.reduce((a,it)=>a+(it.requiresProduction?it.readyStockQty:0),0)}) + manufacturing ({itemSplits.reduce((a,it)=>a+(it.requiresProduction?it.toManufactureQty:0),0)}) + ready-made ({itemSplits.reduce((a,it)=>a+(!it.requiresProduction?it.orderedQty:0),0)})
+                    Finish Stock ({itemSplits.reduce((a,it)=>a+(it.requiresProduction?it.readyStockQty:0),0)}) + Mfg ({itemSplits.reduce((a,it)=>a+(it.requiresProduction?it.toManufactureQty:0),0)})
                   </p>
                 </div>
                 <span className="text-xl font-black text-amber-950 font-mono">
@@ -2087,35 +2103,37 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
       {/* FULLSCREEN BLOCKING ALERT OVERLAY (Admin Order Modification Alert) */}
       {activeAlerts.length > 0 && (
-        <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center p-4 bg-slate-950/95 text-white backdrop-blur-md">
-          <div className={`w-full max-w-xl border-4 rounded-3xl p-6 sm:p-8 space-y-6 text-center shadow-2xl ${activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-50 border-emerald-600 shadow-emerald-900/20' : 'bg-sky-50 border-sky-600 shadow-sky-900/20'}`}>
-            <div className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto border-2 animate-pulse ${activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-100 text-emerald-700 border-emerald-600' : 'bg-sky-100 text-sky-700 border-sky-600'}`}>
+        <div className={`fixed inset-0 z-[100] flex flex-col items-center justify-center p-4 ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-700/95' : 'bg-slate-950/95'} text-white backdrop-blur-md`}>
+          <div className={`w-full max-w-xl border-4 rounded-3xl p-6 sm:p-8 space-y-6 text-center shadow-2xl ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-50 border-rose-700 shadow-rose-900/20' : activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-50 border-emerald-600 shadow-emerald-900/20' : 'bg-sky-50 border-sky-600 shadow-sky-900/20'}`}>
+            <div className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto border-2 animate-pulse ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-100 text-rose-800 border-rose-700' : activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-100 text-emerald-700 border-emerald-600' : 'bg-sky-100 text-sky-700 border-sky-600'}`}>
               <AlertTriangle className="w-10 h-10 animate-bounce" />
             </div>
 
             <div className="space-y-2">
-              <h2 className={`text-2xl sm:text-3xl font-black tracking-tight ${activeAlerts[0]?.colorVariant === 'admin-edit' ? 'text-emerald-900' : 'text-sky-900'}`}>
-                ORDER SPECIFICATION CHANGES!
+              <h2 className={`text-2xl sm:text-3xl font-black tracking-tight ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'text-rose-900' : activeAlerts[0]?.colorVariant === 'admin-edit' ? 'text-emerald-900' : 'text-sky-900'}`}>
+                {activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'ORDER CANCELLED' : 'ORDER SPECIFICATION CHANGES!'}
               </h2>
               <p className="text-slate-800 font-extrabold text-sm sm:text-base">
-                {activeAlerts[0]?.updatedBy || (activeAlerts[0]?.colorVariant === 'admin-edit' ? 'Admin' : 'Sales Representative')} modified the specifications or quantities of this active order.
+                {activeAlerts[0]?.updatedBy || (activeAlerts[0]?.colorVariant === 'admin-edit' ? 'Admin' : 'Sales Representative')} {activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'cancelled this order.' : 'modified this order.'}
               </p>
             </div>
 
             <div className="p-4 rounded-2xl border border-slate-200 bg-white">
               <span className="text-slate-600 text-xs block font-bold uppercase">Impacted Order ID</span>
               <span className={`font-mono font-black text-xl sm:text-2xl tracking-wider block mt-1 ${activeAlerts[0]?.colorVariant === 'admin-edit' ? 'text-emerald-900' : 'text-sky-900'}`}>
-                #{activeAlerts[0].orderId}
+                #{activeAlerts[0].masterOrderId || activeAlerts[0].orderId}
               </span>
             </div>
 
-            <p className="text-xs text-slate-700 leading-relaxed font-semibold">
-              The specifications for this order have been updated. You must acknowledge this notice to review the revised order requirements.
-            </p>
+            <div className="max-h-48 overflow-y-auto rounded-xl border border-rose-200 bg-white p-3 text-left text-xs text-slate-700">
+              <p className="font-semibold">{activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'Acknowledge this cancellation before continuing.' : 'Acknowledge this change before continuing.'}</p>
+              {Array.isArray(activeAlerts[0]?.details) && activeAlerts[0].details.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5">{activeAlerts[0].details.map((detail: string, index: number) => <li key={index}>{detail}</li>)}</ul>}
+              {activeAlerts[0]?.customerShopName && <p className="mt-2 font-bold">Customer: {activeAlerts[0].customerShopName}</p>}
+            </div>
 
             <button
-              onClick={() => handleAcknowledgeAlert(activeAlerts[0].id, activeAlerts[0].orderId)}
-              className={`w-full py-4 active:scale-[0.98] text-slate-950 font-black text-sm rounded-2xl shadow-lg cursor-pointer transition-all uppercase tracking-wider flex items-center justify-center gap-2 ${activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-300 hover:bg-emerald-400 shadow-emerald-700/20' : 'bg-sky-300 hover:bg-sky-400 shadow-sky-700/20'}`}
+              onClick={() => handleAcknowledgeAlert(activeAlerts[0].id, activeAlerts[0].orderId, activeAlerts[0])}
+              className={`w-full py-4 active:scale-[0.98] text-slate-950 font-black text-sm rounded-2xl shadow-lg cursor-pointer transition-all uppercase tracking-wider flex items-center justify-center gap-2 ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-rose-700/20' : activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-300 hover:bg-emerald-400 shadow-emerald-700/20' : 'bg-sky-300 hover:bg-sky-400 shadow-sky-700/20'}`}
             >
               <Check className="w-5 h-5 stroke-[2.5]" />
               <span>OK, Accept & View Changes</span>

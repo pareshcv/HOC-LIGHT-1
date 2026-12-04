@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import type { ItemTaxPercentage } from '../utils/orderItemTax';
 import { useOrderSupplyTypes } from '../utils/useOrderSupplyTypes';
 import { shareWhatsAppUrl } from '../utils/universalShare';
+import { IndiaLocationFields } from './common/IndiaLocationFields';
 import { Customer, SalesRepresentative, OrderItem } from '../types';
 import { buildFactoryOrderWhatsAppUrl } from '../utils/factoryOrderWhatsApp';
 import {
@@ -83,6 +84,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
   const [manualCustomerName, setManualCustomerName] = useState('');
   const [manualMobile, setManualMobile] = useState('');
   const [manualCity, setManualCity] = useState('');
+  const [manualState, setManualState] = useState('');
   const [manualAddress, setManualAddress] = useState('');
 
   // Order Line Items (Matching Custom Order Modal Style)
@@ -241,6 +243,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
     let finalCustomerName = '';
     let finalMobile = '';
     let finalCity = '';
+    let finalState = '';
     let finalAddress = '';
     let customerId = '';
 
@@ -254,6 +257,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
       finalCustomerName = selectedCustomer.fullName;
       finalMobile = selectedCustomer.mobile;
       finalCity = selectedCustomer.city;
+      finalState = selectedCustomer.state || '';
       finalAddress = selectedCustomer.address || '';
     } else {
       if (!manualShopName.trim()) {
@@ -267,7 +271,12 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
       finalShopName = manualShopName.trim();
       finalCustomerName = manualCustomerName.trim() || finalShopName;
       finalMobile = manualMobile.replace(/[^0-9]/g, '').slice(-10);
-      finalCity = manualCity.trim() || 'Surat';
+      if (!manualState.trim() || !manualCity.trim()) {
+        setErrorMessage('Please select a State / Union Territory and District.');
+        return;
+      }
+      finalCity = manualCity.trim();
+      finalState = manualState.trim();
       finalAddress = manualAddress.trim();
     }
 
@@ -298,6 +307,8 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
         customerShopName: finalShopName,
         customerMobile: finalMobile,
         customerCity: finalCity,
+        customerState: finalState,
+        state: finalState,
         customerAddress: finalAddress,
         salesRepId: salesRepUser?.id,
         salesRepName: salesRepUser?.name || 'Field Representative',
@@ -600,28 +611,29 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
                   </div>
                 </div>
 
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Mobile Number (10 digits) *</label>
+                  <input
+                    type="tel"
+                    required
+                    placeholder="e.g. 9876543210"
+                    value={manualMobile}
+                    onChange={(e) => setManualMobile(e.target.value)}
+                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-mono text-xs outline-none focus:border-blue-500"
+                  />
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="font-bold text-slate-700 block mb-1">Mobile Number (10 digits) *</label>
-                    <input
-                      type="tel"
-                      required
-                      placeholder="e.g. 9876543210"
-                      value={manualMobile}
-                      onChange={(e) => setManualMobile(e.target.value)}
-                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-mono text-xs outline-none focus:border-blue-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="font-bold text-slate-700 block mb-1">City / Town *</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Surat / Ahmedabad / Mumbai"
-                      value={manualCity}
-                      onChange={(e) => setManualCity(e.target.value)}
-                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs outline-none focus:border-blue-500"
-                    />
-                  </div>
+                  <IndiaLocationFields
+                    state={manualState}
+                    district={manualCity}
+                    onStateChange={setManualState}
+                    onDistrictChange={setManualCity}
+                    stateLabel="State / UT *"
+                    districtLabel="District *"
+                    stateClassName="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs outline-none focus:border-blue-500"
+                    districtClassName="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs outline-none focus:border-blue-500"
+                    preserveLegacyDistrict={false}
+                  />
                 </div>
 
                 <div>

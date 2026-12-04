@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { IndiaLocationFields } from './common/IndiaLocationFields';
 import type { ItemTaxPercentage } from '../utils/orderItemTax';
 import { useOrderSupplyTypes } from '../utils/useOrderSupplyTypes';
 import OrderItemSuggestionInput from './common/OrderItemSuggestionInput';
@@ -239,6 +240,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
   const [unregisteredShop, setUnregisteredShop] = useState('');
   const [unregisteredMobile, setUnregisteredMobile] = useState('');
   const [unregisteredCity, setUnregisteredCity] = useState('');
+  const [unregisteredState, setUnregisteredState] = useState('');
   const [unregisteredAddress, setUnregisteredAddress] = useState('');
 
   // Inquiry PI Checkbox & Instructions
@@ -544,8 +546,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
           setErrorMessage('Please enter a valid 10-digit mobile number.');
           return false;
         }
-        if (!unregisteredCity.trim()) {
-          setErrorMessage('Please enter City / Area.');
+        if (!unregisteredState.trim() || !unregisteredCity.trim()) {
+          setErrorMessage('Please select a State / Union Territory and District.');
           return false;
         }
       } else {
@@ -646,7 +648,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
           payload.customerName = unregisteredName.trim();
           payload.customerShopName = unregisteredShop.trim();
           payload.customerMobile = unregisteredMobile.replace(/[^0-9]/g, '').slice(-10);
-          payload.city = unregisteredCity.trim() || 'Surat';
+          payload.city = unregisteredCity.trim();
+          payload.state = unregisteredState.trim();
           payload.address = unregisteredAddress.trim() || undefined;
         }
       }
@@ -754,7 +757,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
       const targetShop = isUnreg ? unregisteredShop.trim() : (selectedCustomer?.shopName || 'Trade Client');
       const targetName = isUnreg ? unregisteredName.trim() : (selectedCustomer?.fullName || targetShop);
       const targetMobile = isUnreg ? cleanDigits : (selectedCustomer?.mobile || '');
-      const targetCity = isUnreg ? (unregisteredCity.trim() || 'Surat') : (selectedCustomer?.city || 'Surat');
+      const targetCity = isUnreg ? unregisteredCity.trim() : (selectedCustomer?.city || 'Surat');
+      const targetState = isUnreg ? unregisteredState.trim() : (selectedCustomer?.state || '');
       const targetAddress = isUnreg ? (unregisteredAddress.trim() || '') : (selectedCustomer?.address || '');
 
       const existingCustomerRep = !isUnreg && selectedCustomer
@@ -792,6 +796,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
         customerShopName: targetShop,
         customerMobile: targetMobile,
         customerCity: targetCity,
+        customerState: targetState,
+        state: targetState,
         customerAddress: targetAddress,
         salesRepId: isUnreg ? repObj?.id : selectedCustomer?.assignedSalesRepId,
         salesRepName: isUnreg
@@ -1216,18 +1222,17 @@ export const CustomOrderFloatingModal: React.FC = () => {
                             className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono focus:ring-1 focus:ring-amber-500"
                           />
                         </div>
-                        <div>
-                          <label className="block font-bold text-slate-700 mb-1">
-                            City / Market Area <span className="text-red-500">*</span>
-                          </label>
-                          <input
-                            type="text"
-                            value={unregisteredCity}
-                            onChange={(e) => setUnregisteredCity(e.target.value)}
-                            placeholder=""
-                            className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-amber-500"
-                          />
-                        </div>
+                        <IndiaLocationFields
+                          state={unregisteredState}
+                          district={unregisteredCity}
+                          onStateChange={setUnregisteredState}
+                          onDistrictChange={setUnregisteredCity}
+                          stateLabel="State / UT *"
+                          districtLabel="District *"
+                          stateClassName="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-amber-500"
+                          districtClassName="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-amber-500"
+                          preserveLegacyDistrict={false}
+                        />
                       </div>
                     </div>
                   )}

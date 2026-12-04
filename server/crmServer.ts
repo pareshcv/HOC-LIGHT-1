@@ -7526,10 +7526,24 @@ identifier, password } = req.body;
     }
 
     const orderWindowMode = String(req.query.window || '').toLowerCase();
+    const monthlyScope = String(req.query.scope || 'all').toLowerCase();
+    const matchesMonthlyScope = (order: any) => {
+      if (monthlyScope === 'production') return isProductionLineOrder(order);
+      if (monthlyScope !== 'store') return true;
+      const division = String(order.factoryDivision || '').toUpperCase();
+      const source = String(order.orderSource || '').toUpperCase();
+      const stage = normalizeOrderStage(order.factoryStage);
+      const materialStatus = String(order.materialStatus || '').toUpperCase();
+      if (division === 'PRODUCTION_LINE' && Number(order.toManufactureQty) === 0 && Number(order.readyStockQty || 0) > 0) return false;
+      return division === 'RAW_MATERIAL' || source === 'DIRECT_SKD' ||
+        ['material_requested', 'material_issued'].includes(stage) ||
+        ['REQUESTED', 'PARTIAL_ISSUED', 'PARTIALLY_ISSUED', 'FULL_ISSUED', 'ISSUED'].includes(materialStatus) ||
+        Boolean(order.materialAcceptedByFactory || order.storeCompleted);
+    };
     if (orderWindowMode === 'monthly-summary') {
       const canViewAccountingData = hasOrderAccountingDataPermission(db, authUser);
       const monthlyCounts = new Map<string, { month: string; count: number; billedAmount: number; completedCount: number }>();
-      for (const order of filtered as any[]) {
+      for (const order of (filtered as any[]).filter(matchesMonthlyScope)) {
         const month = getYearMonth(order);
         if (!month) continue;
         const summary = monthlyCounts.get(month) || { month, count: 0, billedAmount: 0, completedCount: 0 };
@@ -7551,12 +7565,12 @@ identifier, password } = req.body;
       const month = String(req.query.month || '').trim();
       if (!/^\d{4}-\d{2}$/.test(month)) return res.status(400).json({ error: 'A valid YYYY-MM month is required.' });
       const matchingOrders = (filtered as any[])
+        .filter(order => matchesMonthlyScope(order))
         .filter(order => {
           const status = String(order.orderStatus || '').toLowerCase();
           const factoryStage = String(order.factoryStage || '').toLowerCase();
           return getYearMonth(order) === month &&
-            !isOrderCancelled(order) &&
-            (status === 'completed' || status === 'confirmed' || factoryStage === 'completed');
+            (isOrderCancelled(order) || status === 'completed' || status === 'confirmed' || factoryStage === 'completed');
         })
         .slice()
         .sort((left, right) => {
@@ -8231,6 +8245,9 @@ identifier, password } = req.body;
     if (notes !== undefined) order.notes = notes;
 
     applyOrderEditsAndAudit(order, { customerShopName, items }, 'Main Admin', 'MAIN_ADMIN');
+    order.isModifiedByAdmin = true;
+    order.isModifiedBySalesRep = false;
+    order.modifiedAt = new Date().toISOString();
 
     if (Array.isArray(items) && items.length > 0) {
       const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected' && !it.rejected);
@@ -8251,6 +8268,43 @@ identifier, password } = req.body;
       'MAIN_ADMIN'
     );
 
+    if (!db.settings) db.settings = {};
+    if (!Array.isArray(db.settings.dashboardAlerts)) db.settings.dashboardAlerts = [];
+    const division = String(order.factoryDivision || 'PRODUCTION_LINE').toUpperCase();
+    const targetRole = division === 'RAW_MATERIAL' ? 'STORE_KEEPER_WAREHOUSE' : 'PRODUCTION_TEAM';
+    const activeMembers = (db.members || []).filter((member: any) => member.status !== 'inactive');
+    const alertRecipients = activeMembers.filter((member: any) => {
+      const role = String(member.role || '').toUpperCase();
+      if (role === 'FACTORY_MANAGER') return true;
+      if (role !== targetRole) return false;
+      return !order.responsibleMemberId || String(member.id) === String(order.responsibleMemberId);
+    }).map((member: any) => String(member.id));
+    const oldItems = JSON.parse(previousItemSnapshot || '[]');
+    const describeItems = (list: any[]) => list.filter(item => !item?.isRejected && item?.status !== 'rejected')
+      .slice(0, 12).map(item => `${item.modelNumber || item.productName || 'Item'} · ${Number(item.quantity) || 0} pcs`);
+    db.settings.dashboardAlerts.unshift({
+      id: `alert-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+      eventType: 'ORDER_MODIFIED',
+      orderId: order.id,
+      masterOrderId: order.masterOrderId || order.id,
+      customerShopName: order.customerShopName || order.shopName || '',
+      customerName: order.customerName || '',
+      message: `Order #${order.masterOrderId || order.id} was modified by Main Admin.`,
+      division,
+      targetDepartment: targetRole === 'STORE_KEEPER_WAREHOUSE' ? 'Storehouse / Storekeeper' : 'Production Line',
+      targetStage: String(order.factoryStage || 'new_order'),
+      targetDivision: division,
+      details: [
+        `Previous items: ${describeItems(oldItems).join('; ') || 'No item details recorded'}`,
+        `Updated items: ${describeItems(order.items || []).join('; ') || 'No active item details recorded'}`
+      ],
+      colorVariant: 'admin-edit',
+      updatedBy: 'Main Admin',
+      updatedByRole: 'MAIN_ADMIN',
+      recipientIds: alertRecipients,
+      createdAt: new Date().toISOString(),
+      acknowledgedBy: []
+    });
     logAudit(db, 'Main Admin', 'super_admin', 'ADMIN_ACTION', `Edited Order #${id} specs & details`, getClientIp(req));
     saveDatabase(db);
     return res.json({ success: true, order });
@@ -8905,6 +8959,9 @@ identifier, password } = req.body;
     const previousItemSnapshot = JSON.stringify(order.items || []);
     const previousOrderRevisionSnapshot = createAccountingOrderRevisionSnapshot(order);
     applyOrderEditsAndAudit(order, { customerShopName: selectedShopName, items }, updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
+    order.isModifiedBySalesRep = true;
+    order.isModifiedByAdmin = false;
+    order.modifiedAt = new Date().toISOString();
     if (order.recoveryIncomplete) {
       const activeItems = (order.items || []).filter((item: any) =>
         !item?.isRejected && item?.status !== 'rejected' && Number(item?.quantity) > 0
@@ -8985,20 +9042,34 @@ identifier, password } = req.body;
     if (!db.settings) db.settings = {};
     if (!db.settings.dashboardAlerts) db.settings.dashboardAlerts = [];
     const orderNumber = order.masterOrderId || order.id;
-    db.settings.dashboardAlerts.push({
+    const oldItems = JSON.parse(previousItemSnapshot || '[]');
+    const describeItems = (list: any[]) => list.filter(item => !item?.isRejected && item?.status !== 'rejected')
+      .slice(0, 12).map(item => `${item.modelNumber || item.productName || 'Item'} · ${Number(item.quantity) || 0} pcs`);
+    const editDetails = [
+      `Previous items: ${describeItems(oldItems).join('; ') || 'No item details recorded'}`,
+      `Updated items: ${describeItems(order.items || []).join('; ') || 'No active item details recorded'}`
+    ];
+    db.settings.dashboardAlerts.unshift({
       id: `alert-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
       eventType: 'ORDER_MODIFIED',
       orderId: order.id,
+      masterOrderId: orderNumber,
+      customerShopName: order.customerShopName || order.shopName || '',
+      customerName: order.customerName || '',
       message: `Changes to Order #${orderNumber}`,
       division,
       targetDepartment: targetDepartmentName,
+      targetStage: String(order.factoryStage || 'new_order'),
+      targetDivision: division,
+      details: editDetails,
+      colorVariant: 'rep-edit',
       updatedBy: updatedBy || 'Sales Rep',
       updatedByRole: 'SALES_REPRESENTATIVE',
       recipientIds: (db.members || []).filter((member: any) => member.status !== 'inactive' && [targetRole, 'FACTORY_MANAGER', 'SALES_HEAD'].includes(String(member.role || '').toUpperCase())).map((member: any) => String(member.id)),
       createdAt: new Date().toISOString(),
       acknowledgedBy: []
     });
-    const notificationMessage = `Order #${orderNumber} was modified before factory acceptance. Review the updated line items.`;
+    const notificationMessage = `Order #${orderNumber} was modified by ${updatedBy || 'Sales Rep'}. Review the previous and updated line items before proceeding.`;
     for (const member of (db.members || []).filter((candidate: any) => candidate.status !== 'inactive' && [targetRole, 'FACTORY_MANAGER', 'SALES_HEAD'].includes(String(candidate.role || '').toUpperCase()))) {
       addUserNotification(db, String(member.id), member.role, 'Order items modified', notificationMessage, {
         type: 'order', masterOrderId: orderNumber, targetStage: String(order.factoryStage || 'running'),
@@ -10106,10 +10177,10 @@ identifier, password } = req.body;
   });
 
   // Authorized staff may add or remove Packing, Parcel, and Bilty photos without changing order or billing data.
-  router.post('/orders/:id/replace-dispatch-photos', requireRoles('FACTORY_MANAGER', 'STORE_KEEPER_WAREHOUSE', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.post('/orders/:id/replace-dispatch-photos', requireRoles('FACTORY_MANAGER', 'FACTORY_HEAD', 'STORE_KEEPER_WAREHOUSE', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { parcelPhotoUrl, parcelPhotoUrls, biltyPhotoUrl, packingPhotoUrls, replacementReason, updatedBy } = req.body;
+    const { parcelPhotoUrl, parcelPhotoUrls, biltyPhotoUrl, packingPhotoUrls, materialPhotoUrls, replacementReason, updatedBy } = req.body;
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) return res.status(404).json({ error: 'Master Order not found.' });
     if (!replacementReason || typeof replacementReason !== 'string' || !replacementReason.trim()) {
@@ -10132,7 +10203,7 @@ identifier, password } = req.body;
     };
     const unique = (urls: unknown[]): string[] => [...new Set(urls.filter((url): url is string => typeof url === 'string').map(url => url.trim()).filter(Boolean))];
     const markRemoved = (
-      category: 'PACKING' | 'PARCEL' | 'BILTY',
+      category: 'MATERIAL' | 'PACKING' | 'PARCEL' | 'BILTY',
       oldUrls: string[],
       keepUrls: string[],
       stageNames: string[]
@@ -10161,7 +10232,7 @@ identifier, password } = req.body;
         });
       });
     };
-    const addCurrent = (category: 'PACKING' | 'PARCEL' | 'BILTY', urls: string[], stageName: string) => {
+    const addCurrent = (category: 'MATERIAL' | 'PACKING' | 'PARCEL' | 'BILTY', urls: string[], stageName: string) => {
       const active = new Set(order.factoryPhotos
         .filter((photo: any) => String(photo?.stage || '').toUpperCase() === stageName)
         .map((photo: any) => String(photo?.photoUrl || '')));
@@ -10179,11 +10250,27 @@ identifier, password } = req.body;
       });
     };
 
+    const replaceMaterial = req.body.replaceMaterialIssuePhotos === true || Array.isArray(materialPhotoUrls);
     const replacePacking = req.body.replacePackingPhotos === true || Array.isArray(packingPhotoUrls);
     const replaceParcel = req.body.replaceParcelPhotos === true || Array.isArray(parcelPhotoUrls) ||
       (typeof parcelPhotoUrl === 'string' && parcelPhotoUrl.trim().length > 0);
     const replaceBilty = req.body.replaceBiltyPhotos === true ||
       (typeof biltyPhotoUrl === 'string' && biltyPhotoUrl.trim().length > 0);
+
+    if (replaceMaterial) {
+      const oldMaterial = unique([
+        ...(Array.isArray(order.materialIssuedPhotos) ? order.materialIssuedPhotos : []),
+        ...(Array.isArray(order.materialPhotoUrls) ? order.materialPhotoUrls : []),
+        order.materialIssuedPhoto,
+        ...order.factoryPhotos.filter((photo: any) => String(photo?.stage || '').toUpperCase() === 'MATERIAL').map((photo: any) => photo.photoUrl)
+      ]);
+      const nextMaterial = cleanPhotoList(materialPhotoUrls);
+      markRemoved('MATERIAL', oldMaterial, nextMaterial, ['MATERIAL']);
+      order.materialIssuedPhotos = nextMaterial;
+      order.materialPhotoUrls = nextMaterial;
+      order.materialIssuedPhoto = nextMaterial[0] || '';
+      addCurrent('MATERIAL', nextMaterial, 'MATERIAL');
+    }
 
     if (replacePacking) {
       const oldPacking = unique([
@@ -10228,7 +10315,7 @@ identifier, password } = req.body;
     }
 
     appendOrderAudit(order, 'PHOTO_REPLACEMENT', 'Order Photos Updated',
-      `Packing, Parcel, or Bilty photos updated by ${editorName}. Reason: "${reasonText}". Order status, quantities, and billing preserved.`,
+      `Material Issue, Packing, Parcel, or Bilty photos updated by ${editorName}. Reason: "${reasonText}". Order status, quantities, and billing preserved.`,
       editorName, (req as any).user?.role || 'FACTORY_MANAGER'
     );
     saveDatabase(db);
@@ -15360,9 +15447,11 @@ identifier, password } = req.body;
         if (storeWorkActive) activeRoles.add('STORE_KEEPER_WAREHOUSE');
         if (productionWorkActive) activeRoles.add('PRODUCTION_TEAM');
         if (accountingWorkActive) activeRoles.add('ACCOUNTING');
-        if (['new_order', 'order_confirmed'].includes(currentStage)) activeRoles.add('FACTORY_MANAGER');
+        activeRoles.add('FACTORY_MANAGER');
+        activeRoles.add('FACTORY_HEAD');
         const activeDepartmentNames: Record<string, string> = {
           FACTORY_MANAGER: 'Factory Operations',
+          FACTORY_HEAD: 'Factory Operations',
           PRODUCTION_TEAM: 'Production Line',
           STORE_KEEPER_WAREHOUSE: 'Store / Raw Material',
           ACCOUNTING: 'Accounting (PI / Stock Journal / Billing)'
@@ -15394,6 +15483,7 @@ identifier, password } = req.body;
           masterOrderId: orderNumber,
           customerShopName: customerLabel,
           customerName: order.customerName || '',
+          updatedBy: reviewer,
           message: `Order #${orderNumber} for ${customerLabel} was cancelled by Admin.`,
           details: cancellationDetails,
           division: 'BOTH',
@@ -15698,6 +15788,44 @@ identifier, password } = req.body;
       actorName, 'MAIN_ADMIN', { reason, previousStage, previousDivision });
     logAudit(db, actorName, 'super_admin', 'ORDER_CANCELLED',
       `Cancelled Order #${order.masterOrderId || order.id}; record retained. Reason: ${reason}`, getClientIp(req));
+    if (!db.settings) db.settings = {};
+    if (!Array.isArray(db.settings.dashboardAlerts)) db.settings.dashboardAlerts = [];
+    const cancellationDivision = previousDivision || 'PRODUCTION_LINE';
+    const cancellationTargetRoles = cancellationDivision === 'RAW_MATERIAL'
+      ? ['STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER', 'FACTORY_HEAD']
+      : ['PRODUCTION_TEAM', 'FACTORY_MANAGER', 'FACTORY_HEAD'];
+    const cancellationTargetDepartment = cancellationDivision === 'RAW_MATERIAL'
+      ? 'Store / Raw Material'
+      : 'Production Line';
+    const cancellationDetails = [
+      `Customer: ${order.customerShopName || order.customerName || 'Customer'}`,
+      `Order items: ${(order.items || []).map((item: any) => `${item.productName || item.modelNumber || item.itemName || 'Item'} · ${item.quantity || 0} ${item.unit || 'pcs'}`).join('; ') || 'No item details recorded'}`,
+      `Changed by: ${actorName} (Admin)`,
+      `Active stage before cancellation: ${previousStage || 'unknown'} · ${cancellationTargetDepartment}`,
+      `Cancellation reason: ${reason}`,
+      'This order is terminal. Do not produce, issue material, bill, dispatch, edit, or forward it.'
+    ];
+    db.settings.dashboardAlerts.unshift({
+      id: `alert-cancel-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+      eventType: 'ORDER_CANCELLED',
+      orderId: order.masterOrderId || order.id,
+      masterOrderId: order.masterOrderId || order.id,
+      customerShopName: order.customerShopName || order.customerName || 'Customer',
+      customerName: order.customerName || '',
+      message: `Order #${order.masterOrderId || order.id} was cancelled by ${actorName}.`,
+      details: cancellationDetails,
+      division: cancellationDivision,
+      targetDivision: cancellationDivision,
+      targetDepartment: cancellationTargetDepartment,
+      targetStage: previousStage || 'running',
+      updatedBy: actorName,
+      colorVariant: 'cancellation',
+      recipientIds: (db.members || [])
+        .filter((member: any) => member.status !== 'inactive' && cancellationTargetRoles.includes(String(member.role || '').toUpperCase()))
+        .map((member: any) => String(member.id)),
+      createdAt: new Date().toISOString(),
+      acknowledgedBy: []
+    });
     saveDatabase(db);
     return res.json({ success: true, order, message: 'Order cancelled. Its history remains available.' });
   });
@@ -15833,17 +15961,29 @@ identifier, password } = req.body;
     db.settings.dashboardAlerts.push({
       id: alertId,
       eventType: 'ORDER_MODIFIED',
-      orderId: order.id,
-      message: `Changes to Order #${order.id}`,
+      orderId: order.masterOrderId || order.id,
+      masterOrderId: order.masterOrderId || order.id,
+      message: `Changes to Order #${order.masterOrderId || order.id}`,
+      customerShopName: order.customerShopName || order.customerName || 'Customer',
+      customerName: order.customerName || '',
       division: division,
+      targetDivision: division,
+      targetStage: String(order.factoryStage || 'running'),
       targetDepartment: targetDepartmentName,
       updatedBy: editorName,
+      details: [
+        `Customer: ${order.customerShopName || order.customerName || 'Customer'}`,
+        `Changed by: ${editorName} (${isRepEdit ? 'Sales' : 'Admin'})`,
+        `Active stage: ${String(order.factoryStage || 'running')} · ${targetDepartmentName}`,
+        `Before: ${(JSON.parse(previousItemSnapshot) as any[]).map((item: any) => `${item.productName || item.modelNumber || item.itemName || 'Item'} · ${item.quantity || 0} ${item.unit || 'pcs'}`).join('; ') || 'No items'}`,
+        `After: ${(order.items || []).map((item: any) => `${item.productName || item.modelNumber || item.itemName || 'Item'} · ${item.quantity || 0} ${item.unit || 'pcs'}`).join('; ') || 'No items'}`
+      ],
       updatedByRole: isRepEdit ? 'SALES_REPRESENTATIVE' : 'MAIN_ADMIN',
       colorVariant: isRepEdit ? 'rep-edit' : 'admin-edit',
       recipientIds: (db.members || [])
         .filter((member: any) => member.status !== 'inactive' && (
           (division === 'RAW_MATERIAL' ? member.role === 'STORE_KEEPER_WAREHOUSE' : member.role === 'PRODUCTION_TEAM') ||
-          ['FACTORY_MANAGER', 'SALES_HEAD'].includes(String(member.role || '').toUpperCase())
+          ['FACTORY_MANAGER', 'FACTORY_HEAD', 'SALES_HEAD'].includes(String(member.role || '').toUpperCase())
         ))
         .map((member: any) => String(member.id)),
       createdAt: new Date().toISOString(),

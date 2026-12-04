@@ -15,7 +15,7 @@ interface ReplaceDispatchPhotosModalProps {
   onPhotosReplaced?: (updatedOrder: OrderRecord) => void;
 }
 
-const photosForStage = (order: OrderRecord, stage: 'PACKING' | 'PARCEL' | 'BILTY') =>
+const photosForStage = (order: OrderRecord, stage: 'MATERIAL' | 'PACKING' | 'PARCEL' | 'BILTY') =>
   [...new Set(extractAllOrderPhotos(order).filter(photo => photo.stageKey === stage).map(photo => photo.url))];
 
 export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProps> = ({
@@ -27,6 +27,7 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
   currentUserName = 'Factory Head',
   onPhotosReplaced
 }) => {
+  const [materialPhotoUrls, setMaterialPhotoUrls] = useState<string[]>([]);
   const [biltyPhotoUrls, setBiltyPhotoUrls] = useState<string[]>([]);
   const [packingPhotoUrls, setPackingPhotoUrls] = useState<string[]>([]);
   const [parcelPhotoUrls, setParcelPhotoUrls] = useState<string[]>([]);
@@ -37,7 +38,7 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const initializedOrderIdRef = useRef<string | null>(null);
-  const originalPhotoListsRef = useRef({ bilty: [] as string[], packing: [] as string[], parcel: [] as string[] });
+  const originalPhotoListsRef = useRef({ material: [] as string[], bilty: [] as string[], packing: [] as string[], parcel: [] as string[] });
 
   useEffect(() => {
     if (!isOpen) {
@@ -48,11 +49,13 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
 
     initializedOrderIdRef.current = order.id;
     const originalPhotos = {
+      material: photosForStage(order, 'MATERIAL'),
       bilty: photosForStage(order, 'BILTY'),
       packing: photosForStage(order, 'PACKING'),
       parcel: photosForStage(order, 'PARCEL')
     };
     originalPhotoListsRef.current = originalPhotos;
+    setMaterialPhotoUrls(originalPhotos.material);
     setBiltyPhotoUrls(originalPhotos.bilty);
     setPackingPhotoUrls(originalPhotos.packing);
     setParcelPhotoUrls(originalPhotos.parcel);
@@ -65,6 +68,7 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
 
   const originalPhotos = originalPhotoListsRef.current;
   const hasChanges =
+    JSON.stringify(materialPhotoUrls) !== JSON.stringify(originalPhotos.material) ||
     JSON.stringify(biltyPhotoUrls) !== JSON.stringify(originalPhotos.bilty) ||
     JSON.stringify(packingPhotoUrls) !== JSON.stringify(originalPhotos.packing) ||
     JSON.stringify(parcelPhotoUrls) !== JSON.stringify(originalPhotos.parcel);
@@ -76,7 +80,7 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
       return;
     }
     if (!hasChanges) {
-      setError('Add or remove at least one Bilty, Packaging, or Parcel photo before saving.');
+      setError('Add or remove at least one Material Issue, Packing, Parcel, or Bilty photo before saving.');
       return;
     }
 
@@ -91,6 +95,8 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
         method: 'POST',
         headers,
         body: JSON.stringify({
+          replaceMaterialIssuePhotos: true,
+          materialPhotoUrls,
           replaceBiltyPhotos: true,
           biltyPhotoUrl: biltyPhotoUrls[0] || '',
           replacePackingPhotos: true,
@@ -135,7 +141,7 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
             title="Remove photo"
             disabled={submitting}
             onClick={() => { setUrls(current => current.filter((_, itemIndex) => itemIndex !== index)); setError(null); }}
-            className="absolute -right-1.5 -top-1.5 z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-red-600 text-white shadow"
+            className="absolute right-1 top-1 z-10 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-red-600 text-white shadow"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -151,7 +157,7 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
     label: string,
     urls: string[],
     setUrls: React.Dispatch<React.SetStateAction<string[]>>,
-    kind: 'Bilty' | 'Packing' | 'Parcel',
+    kind: 'Material Issue' | 'Bilty' | 'Packing' | 'Parcel',
     multiple = true
   ) => (
     <section className="space-y-2 border-t border-slate-200 pt-3">
@@ -179,7 +185,7 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
             <RefreshCw className="h-5 w-5 text-amber-400" />
             <h3 className="text-sm font-bold sm:text-base">Manage Completed Order Photos</h3>
           </div>
-          <button type="button" disabled={submitting} onClick={onClose} aria-label="Close photo manager" className="rounded-lg p-2 text-slate-300 hover:bg-slate-700 hover:text-white">
+          <button type="button" disabled={submitting} onClick={onClose} aria-label="Close photo manager" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-300 hover:bg-slate-700 hover:text-white">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -188,7 +194,7 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-900">
             <p className="font-bold">Order #{order.masterOrderId || order.id} — {order.customerShopName || order.customerName}</p>
             <p className="mt-0.5 text-[11px] text-amber-800">
-              Add or remove Packing, Parcel, and Bilty photos. Order status, quantities, and billing remain unchanged; photo changes are recorded in the audit history.
+              Add or remove Material Issue, Packing, Parcel, and Bilty photos. Order status, quantities, and billing remain unchanged; photo changes are recorded in the audit history.
             </p>
           </div>
 
@@ -199,9 +205,10 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
             </div>
           )}
 
-          {section(1, 'Packing Photos', packingPhotoUrls, setPackingPhotoUrls, 'Packing')}
-          {section(2, 'Parcel Box Photos', parcelPhotoUrls, setParcelPhotoUrls, 'Parcel')}
-          {section(3, 'Bilty / LR Transport Receipt Photo', biltyPhotoUrls, setBiltyPhotoUrls, 'Bilty', false)}
+          {section(1, 'Material Issue Photos', materialPhotoUrls, setMaterialPhotoUrls, 'Material Issue')}
+          {section(2, 'Packing Photos', packingPhotoUrls, setPackingPhotoUrls, 'Packing')}
+          {section(3, 'Parcel Box Photos', parcelPhotoUrls, setParcelPhotoUrls, 'Parcel')}
+          {section(4, 'Bilty / LR Transport Receipt Photos', biltyPhotoUrls, setBiltyPhotoUrls, 'Bilty', false)}
 
           <div className="space-y-1 border-t border-slate-200 pt-3">
             <label className="block text-xs font-bold text-slate-900">Photo Update Reason <span className="text-red-600">*</span></label>

@@ -1,4 +1,5 @@
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
+import { IndiaLocationFields } from '../components/common/IndiaLocationFields';
 import { fetchOrderWrite } from '../utils/orderWriteIdempotency';
 import { onAppDataRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect } from 'react';
@@ -783,8 +784,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                     const biltyPhoto = ord.factoryPhotos?.find(p => p.stage === 'BILTY');
 
                     return (
-                      <div key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.masterOrderId || ord.id} className={`p-2.5 sm:p-4 rounded-2xl border shadow-2xs space-y-2.5 sm:space-y-3 relative overflow-hidden ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}>
-                        {isOrderCancelled(ord) && <div className="absolute top-3 right-3 z-10 rotate-[-10deg] border-2 border-rose-600 bg-rose-50/95 px-2 py-1 rounded-lg text-[10px] font-black tracking-wider text-rose-800 pointer-events-none">CANCELLED</div>}
+                      <div key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.masterOrderId || ord.id} data-theme-order-card="true" data-order-edit-actor={ord.isModifiedBySalesRep ? 'sales' : ord.isModifiedByAdmin ? 'admin' : undefined} data-order-cancelled={isOrderCancelled(ord) ? 'true' : undefined} className={`p-2.5 sm:p-4 rounded-2xl border shadow-2xs space-y-2.5 sm:space-y-3 relative overflow-hidden ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}>
+                        {isOrderCancelled(ord) && <div data-cancelled-stamp="true" className="absolute top-3 right-3 z-10 rotate-[-10deg] border-2 border-rose-600 bg-rose-50/95 px-2 py-1 rounded-lg text-[10px] font-black tracking-wider text-rose-800 pointer-events-none">CANCELLED</div>}
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className={`font-mono font-bold text-sm text-slate-900 bg-slate-100 px-2 py-0.5 rounded ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}>
@@ -1398,26 +1399,15 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                       className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none disabled:bg-slate-50 text-sm"
                     />
                   </div>
-                  <div>
-                    <label className="font-semibold text-slate-700 block mb-1">City</label>
-                    <input
-                      type="text"
-                      disabled={!isEditingProfile}
-                      value={profileForm.city}
-                      onChange={(e) => setProfileForm({ ...profileForm, city: e.target.value })}
-                      className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none disabled:bg-slate-50 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="font-semibold text-slate-700 block mb-1">State</label>
-                    <input
-                      type="text"
-                      disabled={!isEditingProfile}
-                      value={profileForm.state}
-                      onChange={(e) => setProfileForm({ ...profileForm, state: e.target.value })}
-                      className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none disabled:bg-slate-50 text-sm"
-                    />
-                  </div>
+                  <IndiaLocationFields
+                    state={profileForm.state}
+                    district={profileForm.city}
+                    onStateChange={(state) => setProfileForm({ ...profileForm, state })}
+                    onDistrictChange={(city) => setProfileForm({ ...profileForm, city })}
+                    disabled={!isEditingProfile}
+                    stateClassName="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none disabled:bg-slate-50 text-sm"
+                    districtClassName="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none disabled:bg-slate-50 text-sm"
+                  />
                   <div>
                     <label className="font-semibold text-slate-700 block mb-1">Pincode</label>
                     <input

@@ -610,13 +610,14 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                       <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider flex items-center gap-1">
                         <Store className="w-3 h-3 text-amber-600" /> Customer Shop
                       </span>
-                      <ShopCardTitle 
-                        shopName={shopDisplayName} 
-                        className="font-black text-slate-900 text-xs" 
+                      <ShopCardTitle
+                        shopName={shopDisplayName}
+                        city={ord.customerCity || (ord as any).city}
+                        largerShopName
+                        compactCity
+                        universalSearchStyle
+                        className="font-black text-slate-900 text-xs"
                       />
-                      {(ord.customerCity || (ord as any).city) && (
-                        <p className="text-[11px] text-slate-500">{ord.customerCity || (ord as any).city}</p>
-                      )}
                     </div>
 
                     {/* Contact Person */}
@@ -672,6 +673,9 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                     <ShopCardTitle
                       shopName={shopDisplayName}
                       city={ord.customerCity || (ord as any).city}
+                      largerShopName
+                      compactCity
+                        universalSearchStyle
                       className="!min-w-0"
                     />
                     <div className="flex min-w-0 items-center gap-2 border-t border-slate-100 pt-1">
