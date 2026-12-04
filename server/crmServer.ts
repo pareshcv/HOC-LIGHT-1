@@ -95,6 +95,7 @@ import {
   loadOrdersForCustomer,
   loadOrdersForSalesScope,
   loadOrdersFromRelational,
+  loadMonthlyOrderSummaryRows,
   loadNotificationsForUser,
   isSnapshotDomainCutoverEnabled,
   loadNotificationPageForUser,
@@ -1671,7 +1672,10 @@ export function createCrmRouter(
     changes?: { order: any; enquiry: any; auditLogs: any[]; notifications: any[] }
   ) => void,
   getDatabaseReadOnly?: () => ExtendedDatabase,
-  ordersReadAdapter?: { loadAllOrders: () => Promise<any[] | null> }
+  ordersReadAdapter?: {
+    loadAllOrders: () => Promise<any[] | null>;
+    loadMonthlySummary?: typeof loadMonthlyOrderSummaryRows;
+  }
 ): Router {
   const sourceGetDatabase = getDatabase;
   const sourceSaveDatabase = saveDatabase;
@@ -7282,8 +7286,27 @@ identifier, password } = req.body;
     const db = ensureCrmDataInitialized(getDatabase());
     const { salesRepId, customerId } = req.query;
 
+    const orderWindowMode = String(req.query.window || '').toLowerCase();
+    const monthlyScope = String(req.query.scope || 'all').toLowerCase();
+    const orderQuery = String(req.query.q || '').trim().toLowerCase();
+    const summaryLoader = ordersReadAdapter ? ordersReadAdapter.loadMonthlySummary
+      : isOrdersSqlCutoverEnabled() ? loadMonthlyOrderSummaryRows : undefined;
+    const isAdmin = authRole === 'MAIN_ADMIN' || authRole === 'ADMIN';
+    const summary = summaryLoader && orderWindowMode === 'monthly-summary' && !orderQuery && !salesRepId && !customerId
+      && (((isAdmin || authRole === 'ACCOUNTING') && monthlyScope === 'accounting')
+        || ((isAdmin || authRole === 'STORE_KEEPER_WAREHOUSE') && monthlyScope === 'store'))
+      ? await summaryLoader() : null;
+    // Duplicate legacy cancellation requests can change this flag during the
+    // full read's approval reconciliation. Use that path for ambiguous rows.
+    const projected = summary && !summary.orders.some(order =>
+      isOrderCancelled(order) && !isOrderCancelled({ ...order, approvalPendingStatus: undefined }))
+      ? summary : null;
     let scopedOrders: any[] | null = null;
-    if (authRole === 'CUSTOMER') {
+    if (projected) {
+      scopedOrders = projected.orders;
+      res.setHeader('Server-Timing', Object.entries(projected.timing)
+        .map(([phase, duration]) => `orders-${phase};dur=${duration.toFixed(1)}`).join(', '));
+    } else if (authRole === 'CUSTOMER') {
       scopedOrders = await loadOrdersForCustomer(String(authUser.userId || ''));
     } else if (authRole === 'SALES_REPRESENTATIVE') {
       const rep = db.salesReps.find((r: any) =>
@@ -7317,7 +7340,7 @@ identifier, password } = req.body;
     if (isOrdersSqlCutoverRequested() && scopedOrders === null) {
       return res.status(503).json({ error: 'Orders SQL read failed; refusing to serve a stale snapshot fallback.' });
     }
-    if (!['CUSTOMER', 'SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(authRole)) {
+    if (!projected && !['CUSTOMER', 'SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(authRole)) {
       // Normalize legacy approvals on an isolated read copy. The response must
       // not turn GET /orders into an Orders SQL write with a stale row version.
       const repairDb = {
@@ -7487,7 +7510,6 @@ identifier, password } = req.body;
 
     // Keep global stage badges independent from any search text entered by the user.
     const allVisibleOrders = filtered;
-    const orderQuery = String(req.query.q || '').trim().toLowerCase();
     if (orderQuery) {
       const digits = orderQuery.replace(/\D/g, '');
       filtered = filtered.filter((order: any) => {
@@ -7498,8 +7520,6 @@ identifier, password } = req.body;
       });
     }
 
-    const orderWindowMode = String(req.query.window || '').toLowerCase();
-    const monthlyScope = String(req.query.scope || 'all').toLowerCase();
     const matchesMonthlyScope = (order: any) => {
       if (monthlyScope === 'accounting') return isAccountingBillingHistory(order);
       if (monthlyScope === 'production') return isProductionLineOrder(order);

@@ -4233,10 +4233,20 @@ tests.push(
       };
       let sqlReadCalls = 0;
       let saveCalls = 0;
+      let useProjection = true;
+      let projectionReads = 0;
       const app = express();
       app.use(express.json());
       app.use('/api', createCrmRouter(() => db, async () => { saveCalls++; return true; }, undefined, undefined, {
-        loadAllOrders: async () => { sqlReadCalls++; return fixture; }
+        loadAllOrders: async () => { sqlReadCalls++; return fixture; },
+        loadMonthlySummary: async () => {
+          if (!useProjection) return null;
+          projectionReads++;
+          return {
+            orders: fixture.map(({ items, approvalHistory, ...order }) => order),
+            timing: { pool: 0, acquire: 0, sql: 1, decode: 1 }
+          };
+        }
       }));
       const server = app.listen(0, '127.0.0.1');
       await new Promise<void>(resolve => server.once('listening', resolve));
@@ -4247,6 +4257,31 @@ tests.push(
       const endpoint = `http://127.0.0.1:${address.port}/api/orders`;
       const headers = { Authorization: `Bearer ${token}` };
       try {
+        fixture.push(
+          { id: 'OD0900011026_090', createdAt: '2026-11-01', factoryDivision: 'RAW_MATERIAL',
+            orderStatus: 'completed', billingStatus: 'BILLING_COMPLETED', deliveryParts: [{ invoiceAmount: 250 }] },
+          { id: 'route-cancelled-invoice', orderDate: '18/10/2026', orderStatus: 'completed',
+            cancellationStatus: 'APPROVED', orderSource: 'DIRECT_SKD', invoiceNumber: 'cancelled', invoiceAmount: 100 },
+          { id: 'route-review', createdAt: '2026-10-03', billingReviewRequired: true, invoiceNumber: 'review', invoiceAmount: 80 }
+        );
+        for (const scope of ['accounting', 'store']) {
+          const url = `${endpoint}?window=monthly-summary&scope=${scope}`;
+          useProjection = false;
+          const baseline = await fetch(url, { headers });
+          assert.equal(baseline.status, 200);
+          useProjection = true;
+          const optimized = await fetch(url, { headers });
+          assert.equal(optimized.status, 200);
+          assert.match(optimized.headers.get('Server-Timing') || '', /orders-sql/);
+          const expected = await baseline.json();
+          assert.deepEqual(await optimized.json(), expected);
+          assert.deepEqual(expected.months.find((row: any) => row.month === '2026-10'),
+            { month: '2026-10', count: 2, billedAmount: 350, completedCount: 1 });
+        }
+        assert.equal(projectionReads, 2);
+        assert.equal(sqlReadCalls, 2, 'only baseline requests hydrate full orders');
+        fixture.splice(-3);
+
         const summaryResponse = await fetch(`${endpoint}?window=summary&month=2026-11`, { headers });
         assert.equal(summaryResponse.status, 200);
         const summary = await summaryResponse.json() as any;
@@ -4311,7 +4346,7 @@ tests.push(
         assert.ok(november.orders.some((order: any) => order.id === 'route-old-unbilled'));
         assert.ok(!november.orders.some((order: any) => order.id === 'route-current-billed'));
         assert.equal(november.accountingOrderCounts.dispatch, 2);
-        assert.equal(sqlReadCalls, 9, 'summary and each list request use the injected SQL read adapter');
+        assert.equal(sqlReadCalls, 11, 'summary and each list request use the injected SQL read adapter');
       } finally {
         if (previousFlag === undefined) delete process.env.HOC_SQL_CUTOVER_ORDERS;
         else process.env.HOC_SQL_CUTOVER_ORDERS = previousFlag;
