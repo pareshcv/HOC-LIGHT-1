@@ -1068,10 +1068,9 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   )}
 
                   {/* Attached Packaging, Parcel & Bilty Photos Thumbnails */}
-                  <OrderStagePhotosGrid 
+                  <OrderStagePhotosGrid thumbnailPreviewsOnly 
                     order={order} 
-                    variant="compact"
-                    thumbnailPreviewsOnly={isAllOrdersView} 
+                    variant="compact" 
                     showTitle={false} 
                     className="pt-1"
                   />
@@ -1687,7 +1686,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   })()}
 
                   {/* Attached Stage Photos & Documents Grid */}
-                  <OrderStagePhotosGrid 
+                  <OrderStagePhotosGrid thumbnailPreviewsOnly 
                     order={inspectingOrder} 
                     showTitle={true}
                     className="p-3 bg-slate-50 border border-slate-200 rounded-2xl"

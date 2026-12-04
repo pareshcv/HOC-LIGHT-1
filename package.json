@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "test": "node --import tsx/esm scripts/runTests.ts && node --import tsx/esm scripts/startupPreviewTests.ts && node --import tsx/esm scripts/imageCompressionTests.ts && node --import tsx/esm scripts/galleryDownloadTests.ts && node scripts/legacyImageAuditTests.mjs && node --import tsx/esm scripts/masterDataReconciliationTests.ts && node --import tsx/esm scripts/orderMutationPreflightTests.ts && node --import tsx/esm scripts/orderSqlVersionReadTests.ts && node --import tsx/esm scripts/directOrderRecoveryTests.ts && node --import tsx/esm scripts/ordersCutoverReadinessTests.ts && node --import tsx/esm scripts/ordersReadAvailabilityTests.ts && node --import tsx/esm scripts/factoryQueuePredicateTests.ts",
+    "test": "node --import tsx/esm scripts/runTests.ts && node --import tsx/esm scripts/startupPreviewTests.ts && node --import tsx/esm scripts/imageCompressionTests.ts && node --import tsx/esm scripts/galleryDownloadTests.ts && node --import tsx/esm scripts/operationalMediaHistoryTests.ts && node scripts/legacyImageAuditTests.mjs && node --import tsx/esm scripts/masterDataReconciliationTests.ts && node --import tsx/esm scripts/orderMutationPreflightTests.ts && node --import tsx/esm scripts/orderSqlVersionReadTests.ts && node --import tsx/esm scripts/directOrderRecoveryTests.ts && node --import tsx/esm scripts/ordersCutoverReadinessTests.ts && node --import tsx/esm scripts/ordersReadAvailabilityTests.ts && node --import tsx/esm scripts/factoryQueuePredicateTests.ts",
     "test:lighting-simulator": "node --import tsx/esm scripts/testLightingSimulator.ts",
     "reconcile:crm": "node --import tsx/esm scripts/reconcileCrmSql.ts",
     "test:theme": "node --import tsx/esm scripts/themeArchitectureTests.ts",
@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1152.0",
+    "@rollup/rollup-linux-x64-gnu": "4.68.2",
     "@tailwindcss/vite": "^4.0.9",
     "@types/express": "^4.17.21",
     "@types/html2canvas": "^1.0.0",
@@ -48,12 +49,12 @@
     "react-dom": "^19.0.0",
     "react-is": "^19.0.0",
     "recharts": "^3.10.1",
+    "sharp": "0.34.5",
     "tailwindcss": "^4.0.9",
     "tsx": "^4.19.2",
     "typescript": "^5.7.3",
     "vite": "^6.1.1",
-    "web-push": "^3.6.7",
-    "@rollup/rollup-linux-x64-gnu": "4.68.2"
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
     "@types/web-push": "^3.6.4"

@@ -1530,7 +1530,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                   })()}
 
                   {/* Operations, Packing, Parcel & Bilty Photos Gallery */}
-                  <OrderStagePhotosGrid 
+                  <OrderStagePhotosGrid thumbnailPreviewsOnly 
                     order={inspectingOrder} 
                     showTitle={true}
                     className="p-3 bg-slate-50 border border-slate-200 rounded-2xl"

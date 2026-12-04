@@ -4018,7 +4018,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                         <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                           <div className="flex items-center gap-2 flex-wrap">
                             {/* Stage Photos Grid (Packing, Parcel, Bilty, Material) */}
-                            <OrderStagePhotosGrid 
+                            <OrderStagePhotosGrid thumbnailPreviewsOnly 
                               order={ord} 
                               variant="compact" 
                               showTitle={false} 

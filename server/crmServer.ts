@@ -1,3 +1,5 @@
+import { accountingHistoryMonth, hasInquiryPiInMonth, hasOrderPiInMonth } from '../src/utils/accountingHistoryMonth';
+import { encodeVisitThumbnail } from './operationalThumbnail';
 import { classifyFactoryOrderTab } from '../src/utils/crmOrderStatusUtils';
 import { hasTaxableGeneratedPi } from '../src/utils/proformaInvoiceCalculator';
 import { STAGE_PHOTO_ERROR } from '../src/utils/stagePhotoDimensions';
@@ -6033,20 +6035,23 @@ identifier, password } = req.body;
   router.get('/crm/inquiry-pis', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { status } = req.query;
+    const historyMonth = String(req.query.historyMonth || '');
+    const isPending = (entry: any) => entry.status !== 'converted' && !entry.wonOrderId &&
+      ['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').toUpperCase());
+    const hasHistory = (entry: any) => historyMonth
+      ? hasInquiryPiInMonth(entry, historyMonth) : getInquiryPiHistory(entry).length > 0;
     let pis = (db.enquiries || []).filter(e => e.inquiryPiRequired);
     if (status === 'pending') {
       pis = pis.filter(e => e.status !== 'converted' && !e.wonOrderId && (e.inquiryPiStatus === 'PENDING' || !e.inquiryPiStatus || e.inquiryPiStatus === 'REJECTED'));
     } else if (status === 'done') {
       pis = pis.filter(e => ['GENERATED', 'VERIFIED', 'ACCEPTED'].includes(String(e.inquiryPiStatus || '').toUpperCase()) || getInquiryPiHistory(e).length > 0);
     }
+    if (historyMonth) pis = pis.filter(entry => isPending(entry) || hasHistory(entry));
     const query = String(req.query.q || '').trim().toLowerCase();
     const filtered = query ? pis.filter((record: any) => [record.customerName, record.customerShopName, record.customerMobile, record.customerEmail, record.id, record.items?.map((item: any) => item.description).join(' ')].some(value => String(value || '').toLowerCase().includes(query))) : pis;
     if (!req.query.limit) return res.json(filtered);
-    const pendingTotal = filtered.filter((entry: any) =>
-      entry.status !== 'converted' && !entry.wonOrderId &&
-      (entry.inquiryPiStatus === 'PENDING' || !entry.inquiryPiStatus || entry.inquiryPiStatus === 'NONE' || entry.inquiryPiStatus === 'REJECTED')
-    ).length;
-    const doneTotal = filtered.filter((entry: any) => getInquiryPiHistory(entry).length > 0).length;
+    const pendingTotal = filtered.filter(isPending).length;
+    const doneTotal = filtered.filter(hasHistory).length;
     const limit = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
     const offset = Math.max(0, Number(req.query.cursor) || 0);
     const records = filtered.slice().sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(offset, offset + limit);
@@ -7767,6 +7772,8 @@ identifier, password } = req.body;
         const bucket = classifyFactoryOrderTab(order);
         if (['running', 'completed', 'cancelled_rejected'].includes(factoryBucket) && factoryBucket !== bucket) return false;
         if (!orderMonth || getYearMonth(order) === orderMonth) return true;
+        if (accountingHistoryWindow && !factoryBucket && req.query.piHistoryMonth === orderMonth
+          && isAccountingOrderPiRevision(order) && hasOrderPiInMonth(order, orderMonth)) return true;
         if (accountingHistoryWindow && !factoryBucket && bucket !== 'cancelled_rejected') {
           if (isAccountingDispatchWithoutBill(order) || hasOutstandingAccountingAction(order)) return true;
           if (isAccountingDispatchWithBill(order)) return false;
@@ -7854,7 +7861,9 @@ identifier, password } = req.body;
               ['SALES_REPRESENTATIVE', 'SALES_HEAD', 'ACCOUNTING', 'MAIN_ADMIN', 'ADMIN'].includes(authRole)
             ),
             // Keep list payloads small: return photo URLs and optional thumbnails only; media bytes stay lazy-loaded.
-            stagePhotoPreview: buildStagePhotoPreview(order)
+            stagePhotoPreview: buildStagePhotoPreview(order),
+            ...(accountingHistoryWindow && req.query.piHistoryMonth === orderMonth && hasOrderPiInMonth(order, orderMonth)
+              ? { accountingPiHistoryMonth: orderMonth } : {})
           }));
       const summaryMonth = String(req.query.month || 'ALL');
       const historyOrders = allVisibleOrders.filter((order: any) => summaryMonth === 'ALL' || getYearMonth(order) === summaryMonth);
@@ -7865,7 +7874,8 @@ identifier, password } = req.body;
         stockJvPending: allVisibleOrders.filter(isAccountingStockJournalPending).length,
         finishedStockChangePending: allVisibleOrders.filter(isAccountingFinishedStockChangePending).length,
         billingPending: allVisibleOrders.filter(isAccountingBillingPending).length,
-        piRevisions: allVisibleOrders.filter(isAccountingOrderPiRevision).length,
+        piRevisions: (accountingHistoryWindow && req.query.piHistoryMonth === orderMonth ? filtered : allVisibleOrders).filter(order => isAccountingOrderPiRevision(order) &&
+          (!accountingHistoryWindow || req.query.piHistoryMonth !== orderMonth || hasOrderPiInMonth(order, orderMonth))).length,
         billingHistory: historyOrders.filter(isAccountingBillingHistory).length,
         billingTotalAmount: historyOrders.filter(isAccountingBillingHistory)
           .reduce((total: number, order: any) => total + (Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount || order.totalAmount) || 0), 0),
@@ -11478,10 +11488,18 @@ identifier, password } = req.body;
       pagination[cursorKey.replace(/Cursor$/, '')] = { totalMatches: sorted.length, hasMore: offset + records.length < sorted.length, nextCursor: offset + records.length < sorted.length ? String(offset + records.length) : null };
       return records;
     };
-    const mountingPcbStockJournalRows = ((db as any).mountingPcbStockJournals || []) as any[];
-    const mountingPcbHistoryTotal = mountingPcbStockJournalRows.filter((row: any) =>
-      ['POSTED', 'REVERSED', 'CANCELLED'].includes(String(row.status || '').toUpperCase())
-    ).length;
+    const journalHistoryMonth = String(req.query.stockJournalHistoryMonth || '');
+    const isJournalHistory = (row: any) => ['POSTED', 'REVERSED', 'CANCELLED'].includes(String(row.status || '').toUpperCase());
+    const mountingPcbStockJournalRows = (((db as any).mountingPcbStockJournals || []) as any[]).filter(row =>
+      !journalHistoryMonth || !isJournalHistory(row) ||
+      accountingHistoryMonth(row.postedAt, row.reversedAt, row.cancelledAt, row.date, row.createdAt) === journalHistoryMonth);
+    const mountingPcbHistoryTotal = mountingPcbStockJournalRows.filter(isJournalHistory).length;
+    const visibleStockJournals = journalHistoryMonth
+      ? [
+          ...(Number(req.query.stockJournalCursor || 0) === 0 ? mountingPcbStockJournalRows.filter(row => !isJournalHistory(row)) : []),
+          ...pageCollection(mountingPcbStockJournalRows.filter(isJournalHistory), 'stockJournalCursor')
+        ]
+      : pageCollection(mountingPcbStockJournalRows, 'stockJournalCursor');
     const transactionPredicate = (row: any) => {
       const date = String(req.query.date || '');
       const partyId = String(req.query.partyId || '');
@@ -11506,7 +11524,7 @@ identifier, password } = req.body;
       transactions: pageCollection((db as any).mountingPcbJobWorkTransactions || [], 'transactionCursor', transactionPredicate),
       mountingPcbPayables: canViewPaymentTracking ? pageCollection((db as any).mountingPcbPayables || [], 'payableCursor') : [],
       mountingPcbPayments: canViewPaymentTracking ? pageCollection((db as any).mountingPcbPayments || [], 'paymentCursor') : [],
-      mountingPcbStockJournals: pageCollection(mountingPcbStockJournalRows, 'stockJournalCursor'),
+      mountingPcbStockJournals: visibleStockJournals,
       mountingPcbStockJournalHistoryTotal: mountingPcbHistoryTotal,
       returnSubmissions: pageCollection((db as any).mountingPcbReturnSubmissions || [], 'returnSubmissionCursor'),
       pendingReturnSubmissionCount,
@@ -12454,8 +12472,10 @@ identifier, password } = req.body;
       : recordType === 'FINISHED_STOCK_CHANGE'
         ? validRecords.filter((record: any) => String(record.recordType || '').toUpperCase() === 'FINISHED_STOCK_CHANGE')
         : validRecords;
+    const month = String(req.query.historyMonth || '');
+    const monthRecords = month ? typedRecords.filter((record: any) => accountingHistoryMonth(record.postedAt, record.timestamp, record.createdAt, record.date) === month) : typedRecords;
     const query = String(req.query.q || '').trim().toLowerCase();
-    const filtered = query ? typedRecords.filter((record: any) => [record.orderId, record.masterOrderId, record.productName, record.itemName, record.model, record.createdBy, record.postedBy, record.notes].some(value => String(value || '').toLowerCase().includes(query))) : typedRecords;
+    const filtered = query ? monthRecords.filter((record: any) => [record.orderId, record.masterOrderId, record.productName, record.itemName, record.model, record.createdBy, record.postedBy, record.notes].some(value => String(value || '').toLowerCase().includes(query))) : monthRecords;
     if (!req.query.limit) return res.json(filtered);
     const limit = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
     const offset = Math.max(0, Number(req.query.cursor) || 0);
@@ -16760,7 +16780,7 @@ identifier, password } = req.body;
     return res.json({ visits: visits.filter((v: any) => canAccessSalesRecord(db, user, v)) });
   });
 
-  router.post('/crm/visits', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.post('/crm/visits', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     if (isCrmSqlCutoverEnabled()) return handleCrmActivitySqlRoute('crmVisits', req, res, { getDatabase: sourceGetDatabase, onCommit: onSqlCommit });
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
@@ -16790,6 +16810,7 @@ identifier, password } = req.body;
       conversationQuality: conversationQuality || '',
       notes: notes || '',
       photoUrl: photoUrl || '',
+      photoThumbnailDataUrl: await encodeVisitThumbnail(photoUrl),
       productInterest: productInterest || '',
       followUpDate: followUpDate || '',
       gpsLocation: gpsLocation || null,
@@ -16808,7 +16829,7 @@ identifier, password } = req.body;
     return res.json({ success: true, visit: newVisit });
   });
 
-  router.put('/crm/visits/:id', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.put('/crm/visits/:id', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     if (isCrmSqlCutoverEnabled()) return handleCrmActivitySqlRoute('crmVisits', req, res, { getDatabase: sourceGetDatabase, onCommit: onSqlCommit });
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
@@ -16827,7 +16848,7 @@ identifier, password } = req.body;
       return res.status(422).json({ error: STAGE_PHOTO_ERROR });
     }
     const linkedContact = customerId ? updateLinkedCrmContact(db, user, customerId, { shopName, contactPerson, mobileNumber, city, state, area }) : upsertCrmContact(db, user, { shopName, contactPerson, mobileNumber, city, state, area });
-    Object.assign(visit, { customerId: customerId || linkedContact?.id || '', shopName, contactPerson: contactPerson || '', mobileNumber: mobileNumber || '', city: city || '', state: state || '', area, nearbyLocation: String(nearbyLocation || '').trim().slice(0, 120), purpose: purpose || 'Shop Visit',  response: response || 'Positive', interestStatus: interestStatus || '', orderStatus: orderStatus || '', nextVisitRequired: nextVisitRequired || '', conversationQuality: conversationQuality || '', notes: notes || '', ...(photoUrl ? { photoUrl } : {}), productInterest: productInterest || '', followUpDate: followUpDate || '', ...(gpsLocation ? { gpsLocation } : {}) });
+    Object.assign(visit, { customerId: customerId || linkedContact?.id || '', shopName, contactPerson: contactPerson || '', mobileNumber: mobileNumber || '', city: city || '', state: state || '', area, nearbyLocation: String(nearbyLocation || '').trim().slice(0, 120), purpose: purpose || 'Shop Visit',  response: response || 'Positive', interestStatus: interestStatus || '', orderStatus: orderStatus || '', nextVisitRequired: nextVisitRequired || '', conversationQuality: conversationQuality || '', notes: notes || '', ...(photoUrl && photoUrl !== visit.photoUrl ? { photoUrl, photoThumbnailDataUrl: await encodeVisitThumbnail(photoUrl) } : {}), productInterest: productInterest || '', followUpDate: followUpDate || '', ...(gpsLocation ? { gpsLocation } : {}) });
     saveDatabase(db);
     return res.json({ success: true, visit });
   });

@@ -34,6 +34,19 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { buildXlsxWorkbook } from '../../utils/xlsxExport';
 import { currentReportTheme, formatReportMonth, reportMonthOptions } from '../../utils/reportMonth';
 
+function VisitPhotoPreview({ original, thumbnail, party }: { original: string; thumbnail?: string; party: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="space-y-2">
+      <button type="button" onClick={() => setOpen(value => !value)} className="flex items-center gap-2 text-xs font-semibold">
+        {thumbnail && !open && <img src={thumbnail} loading="lazy" decoding="async" alt="" className="h-16 w-16 rounded-lg object-cover" />}
+        {open ? 'Close original visit photo' : 'View original visit photo'}
+      </button>
+      {open && <img src={original} decoding="async" alt={`Shop visit photo for ${party}`} className="max-h-[480px] w-full rounded-xl object-contain" />}
+    </div>
+  );
+}
+
 const CALL_OUTCOME_OPTIONS = [
   'Interested',
   'Not Interested',
@@ -586,7 +599,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                   const notes = item.notes || item.description || item.instructions || item.instruction || item.message || '';
                   const sharedDetails = item.productInterest || item.activity || item.summary || item.sharedText || '';
                   const followDate = item.followUpDate || item.nextFollowUpDate || item.dueDate || item.nextVisitDate;
-                  const internalKeys = new Set(['id', 'customerId', 'userId', 'assignedSalesRepId', 'repId', 'timestamp', 'createdAt', 'updatedAt', 'completedAt', 'photoUrl', 'gpsLocation', 'history', 'timelineKind', '_id', '__v']);
+                  const internalKeys = new Set(['id', 'customerId', 'userId', 'assignedSalesRepId', 'repId', 'timestamp', 'createdAt', 'updatedAt', 'completedAt', 'photoUrl', 'photoThumbnailDataUrl', 'gpsLocation', 'history', 'timelineKind', '_id', '__v']);
                   const extraDetails = Object.entries(item).filter(([key, value]) => !internalKeys.has(key) && (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') && String(value).trim() !== '');
                   return <article key={`${item.timelineKind}-${item.id || index}`} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                     <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 bg-slate-50 px-4 py-3"><div><span className="rounded-full bg-blue-100 px-2.5 py-1 text-xs font-bold text-blue-800">{item.timelineKind}</span><h3 className="mt-2 text-sm font-black">{item.purpose || item.title || item.timelineKind}{item.outcome || item.response ? ` · ${item.outcome || item.response}` : ''}</h3></div><time className="text-xs font-semibold text-slate-600">{dateLabel}</time></div>
@@ -601,7 +614,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                         <dl className="grid grid-cols-2 gap-2 text-xs">{[['Type', item.type], ['Status', item.status || item.orderStatus], ['Duration', item.duration || item.callDuration], ['Contact', item.contactPerson], ['Mobile', item.mobileNumber]].filter(([, value]) => Boolean(value)).map(([label, value]) => <div key={label} className="rounded-lg bg-slate-50 p-2"><dt className="font-bold text-slate-500">{label}</dt><dd className="mt-0.5 break-words">{display(value)}</dd></div>)}</dl>
                       </div>
                       {item.timelineKind === 'Shop Visit' && (item.photoUrl || item.gpsLocation) ? <div className="space-y-3">
-                        {item.photoUrl && <img loading="lazy" decoding="async" src={item.photoUrl} alt={`Shop visit photo for ${partyName} on ${dateLabel}`} className="max-h-[480px] w-full rounded-xl border border-slate-200 object-contain bg-slate-100" />}
+                        {item.photoUrl && <VisitPhotoPreview original={item.photoUrl} thumbnail={item.photoThumbnailDataUrl} party={partyName} />}
                         {item.gpsLocation && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 text-xs"><span>GPS: {item.gpsLocation.latitude}, {item.gpsLocation.longitude}{item.gpsLocation.accuracy ? ` · ±${Math.round(item.gpsLocation.accuracy)} m` : ''}</span><a href={item.gpsLocation.mapUrl || `https://maps.google.com/?q=${item.gpsLocation.latitude},${item.gpsLocation.longitude}`} target="_blank" rel="noreferrer" className="font-bold text-blue-700 underline">Open Google Maps location</a></div>}
                       </div> : null}
                     </div>

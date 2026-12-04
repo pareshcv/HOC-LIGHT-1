@@ -16,6 +16,7 @@ export function isPrivateMediaUrl(url: string): boolean {
   try {
     const parsed = new URL(url, window.location.origin);
     if (parsed.origin !== window.location.origin) return false;
+    if (parsed.pathname === '/api/operational-photo-thumbnail') return true;
     const filename = parsed.pathname.split('/').pop()?.toLowerCase() || '';
     return filename.includes('invoice') || filename.includes('stock_jv') ||
       filename.includes('jv_') || filename.includes('pi_') || filename.includes('bilty') ||
@@ -47,4 +48,10 @@ export async function loadAuthenticatedMedia(url: string): Promise<{ src: string
   if (!response.ok) throw new Error(`Could not load private media (HTTP ${response.status}).`);
   const objectUrl = URL.createObjectURL(await response.blob());
   return { src: objectUrl, revoke: () => URL.revokeObjectURL(objectUrl) };
+}
+
+/** Same-origin, authorized thumbnail lookup for persisted operational photos. */
+export function getOperationalThumbnailUrl(url: string): string | undefined {
+  if (!url || /^(?:data:|blob:)/i.test(url)) return undefined;
+  return '/api/operational-photo-thumbnail?source=' + encodeURIComponent(getFullMediaUrl(url));
 }

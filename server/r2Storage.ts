@@ -1,4 +1,4 @@
-import { S3Client, PutObjectCommand, DeleteObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, GetObjectCommand, PutObjectCommand, DeleteObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
 import crypto from 'crypto';
 
 export interface R2Config {
@@ -171,4 +171,23 @@ export function isR2Url(url: string): boolean {
   const config = getR2Config();
   if (config?.publicUrl && url.startsWith(config.publicUrl)) return true;
   return url.includes('r2.cloudflarestorage.com') || url.includes('.r2.dev');
+}
+
+
+// Only read objects from the configured bucket. A supplied URL is never fetched.
+export async function readR2PhotoForThumbnail(value: string): Promise<Buffer | null> {
+  const config = getR2Config();
+  const client = getS3Client();
+  if (!config || !client) return null;
+  const base = new URL(config.publicUrl || `https://${config.bucketName}.${config.accountId}.r2.cloudflarestorage.com`);
+  const url = new URL(value);
+  const prefix = base.pathname.replace(/\/$/, '') + '/';
+  if (url.origin !== base.origin || !url.pathname.startsWith(prefix)) return null;
+  const key = url.pathname.slice(prefix.length);
+  if (!/^uploads\/[\w.-]+\.(?:jpe?g|png|webp|gif|bmp|avif)$/i.test(key)) return null;
+  const signal = AbortSignal.timeout(8000);
+  const metadata = await client.send(new HeadObjectCommand({ Bucket: config.bucketName, Key: key }), { abortSignal: signal });
+  if (!metadata.ContentLength || metadata.ContentLength > 15 * 1024 * 1024) return null;
+  const result = await client.send(new GetObjectCommand({ Bucket: config.bucketName, Key: key, IfMatch: metadata.ETag }), { abortSignal: signal });
+  return result.Body ? Buffer.from(await result.Body.transformToByteArray()) : null;
 }
