@@ -13,7 +13,7 @@ import { playIncomingChime } from '../utils/incomingChime';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
 import { calculatePipelineItemQuantities, hasRecordedMaterialIssue } from '../utils/orderQuantityUtils';
-import { formatOrderItemLine, getAlternatingOrderCardClass, getCleanOrderInstructionEntries, isOrderCancelled } from '../utils/universalOrderItemUtils';
+import { formatOrderItemLine, getAlternatingOrderCardClass, getCleanOrderInstructionEntries, isOrderCancelled, getSupplyTypeBadgeKey, tryNormalizeSupplyType, isProductionLineManufacturedItem } from '../utils/universalOrderItemUtils';
 import { getInstructionAuthor } from '../utils/instructionHistoryUtils';
 import { sortByOldestFirst } from '../utils/pipelineDateUtils';
 import { 
@@ -494,7 +494,9 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
       const ord = Number(it.quantity) || 0;
       const ready = it.readyStockQty !== undefined ? Number(it.readyStockQty) : 0;
-      const toMfg = isRej ? 0 : (isDirectSkd ? ord : (it.toManufactureQty !== undefined ? Number(it.toManufactureQty) : Math.max(0, ord - ready)));
+      const requiresProduction = !isDirectSkd && (it.requiresProduction !== undefined ? Boolean(it.requiresProduction) : isProductionLineManufacturedItem(it));
+      const requestQty = isRej ? 0 : (isDirectSkd ? ord : Number(it.materialRequestQty ?? (requiresProduction ? (it.toManufactureQty !== undefined ? it.toManufactureQty : Math.max(0, ord - ready)) : ord)) || 0);
+      const toMfg = requestQty;
       return {
         id: it.id || `item-${order.masterOrderId || order.id}-${idx + 1}`,
         itemIndex: idx,
@@ -539,7 +541,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       const activeItems = (issuingOrder.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
       const targetQty = isDirectSkd
         ? (activeItems.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0) || issuingOrder.totalOrderedQty || 100)
-        : (issuingOrder.toManufactureQty !== undefined ? issuingOrder.toManufactureQty : (issuingOrder.materialRequestedQty !== undefined ? issuingOrder.materialRequestedQty : activeItems.reduce((sum, it) => sum + (it.toManufactureQty !== undefined ? it.toManufactureQty : (Number(it.quantity) || 0)), 0)));
+        : (issuingOrder.materialRequestedQty !== undefined ? issuingOrder.materialRequestedQty : issuingOrder.toManufactureQty || activeItems.reduce((sum, it) => sum + (it.toManufactureQty !== undefined ? it.toManufactureQty : (Number(it.quantity) || 0)), 0));
       
       const sumSplits = itemIssueSplits.reduce((acc, s) => acc + (s.isRejected ? 0 : s.issuedQty), 0);
       const actualQty = issueType === 'PARTIAL' ? (sumSplits > 0 ? sumSplits : Math.max(1, Number(issuedQuantity) || 1)) : targetQty;
@@ -1154,10 +1156,10 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
               const activeItems = (issuingOrder.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
               const activeIssueQty = isDirectSkd
                 ? (activeItems.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0) || issuingOrder.totalOrderedQty || 100)
-                : (issuingOrder.toManufactureQty !== undefined 
-                    ? issuingOrder.toManufactureQty 
-                    : (issuingOrder.materialRequestedQty !== undefined 
-                      ? issuingOrder.materialRequestedQty 
+                : (issuingOrder.materialRequestedQty !== undefined
+                    ? issuingOrder.materialRequestedQty
+                    : (issuingOrder.toManufactureQty !== undefined
+                      ? issuingOrder.toManufactureQty
                       : activeItems.reduce((sum, it) => sum + (it.toManufactureQty !== undefined ? it.toManufactureQty : (Number(it.quantity) || 0)), 0)));
 
               return (
@@ -1171,7 +1173,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   {/* Single Line Header Banner */}
                   <div className="p-2.5 bg-amber-50 rounded-xl border border-amber-300 flex items-center justify-between gap-2 text-xs">
                     <span className="font-bold text-amber-950">
-                      {isDirectSkd ? 'Requested SKD Component Quantity:' : 'Production Material to Issue (Mfg Qty):'}
+                      {isDirectSkd ? 'Requested SKD Component Quantity:' : 'Material to Issue:'}
                     </span>
                     <strong className="text-sm font-black text-slate-950 font-mono bg-amber-400 px-3 py-0.5 rounded-lg border border-amber-500 shadow-2xs shrink-0">
                       {activeIssueQty} Units
@@ -1185,8 +1187,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                       <span className="text-[10px] text-slate-500 font-semibold shrink-0">Swipe for Qty →</span>
                     </div>
                     <div className="border border-slate-200/90 rounded-2xl overflow-hidden bg-white shadow-2xs">
-                      <MatrixScrollContainer minWidth="min-w-[440px]" maxHeightClass="max-h-64">
-                        <table className="w-full text-left text-xs border-collapse min-w-[440px]">
+                      <MatrixScrollContainer minWidth="min-w-[640px]" maxHeightClass="max-h-64">
+                        <table className="w-full text-left text-xs border-collapse min-w-[640px]">
                         <thead className="bg-slate-200/90 text-slate-950 font-black text-[10px] uppercase border-b-2 border-slate-300 sticky top-0 z-10 shadow-2xs">
                           <tr>
                             <th className="p-2 text-slate-950 font-black">Supply Type & Order Line</th>
@@ -1200,27 +1202,22 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                             const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
                             const ord = Number(it.quantity) || 0;
                             const rdy = it.readyStockQty !== undefined ? Number(it.readyStockQty) : 0;
-                            const mk = isRej ? 0 : (it.toManufactureQty !== undefined ? Number(it.toManufactureQty) : Math.max(0, ord - rdy));
+                            const requiresProduction = !isDirectSkd && (it.requiresProduction !== undefined ? Boolean(it.requiresProduction) : isProductionLineManufacturedItem(it));
+                            const mk = isRej ? 0 : Number(it.materialRequestQty ?? (isDirectSkd ? ord : (requiresProduction ? (it.toManufactureQty ?? Math.max(0, ord - rdy)) : ord))) || 0;
 
                             const modelStr = (it.modelNumber || '').trim();
-                            const isSkdItem = isDirectSkd || it.itemType === 'SKD' || (it as any).supplyMode === 'skd' || (modelStr && modelStr.toLowerCase().includes('skd'));
                             const rawSupplyTag = String(it.supplyType || it.supply_type || it.supplyPrefix || it.itemType || '');
-                            const finishSkdBadge = /housing/i.test(rawSupplyTag) ? 'Housing' : isSkdItem ? 'SKD' : 'Finish';
+                            const normalizedSupplyType = tryNormalizeSupplyType(rawSupplyTag, false) || ((it as any).supplyMode === 'skd' || modelStr.toLowerCase().includes('skd') ? 'SKD' : 'Finish');
+                            const supplyTypeKey = getSupplyTypeBadgeKey(normalizedSupplyType);
 
                             return (
                               <tr key={it.id || idx} className={isRej ? 'bg-rose-50/60 line-through text-slate-400' : 'hover:bg-slate-50'}>
                                 <td className="p-2.5">
-                                  <div className="flex items-center gap-1.5 flex-wrap">
-                                    <span className={`font-mono font-black px-1.5 py-0.5 rounded text-[10px] uppercase ${
-                                      isRej
-                                        ? 'text-slate-400 line-through bg-slate-100'
-                                        : finishSkdBadge === 'SKD'
-                                        ? 'text-blue-900 bg-blue-100 border border-blue-300'
-                                        : 'text-red-900 bg-red-100 border border-red-300'
-                                    }`}>
-                                      {finishSkdBadge}
+                                  <div className="flex items-center gap-1.5 flex-nowrap whitespace-nowrap">
+                                    <span data-order-supply-type={supplyTypeKey} data-theme-foreground="fixed" className={`order-supply-badge inline-block px-1.5 py-0.5 text-[9px] font-black uppercase rounded-full tracking-wide shrink-0 ${isRej ? 'bg-slate-100 text-slate-500 border border-slate-200' : 'bg-amber-100 text-amber-900 border border-amber-300'}`}>
+                                      {normalizedSupplyType}
                                     </span>
-                                    <span className={`font-bold text-xs ${isRej ? 'text-slate-400 line-through' : 'text-slate-900'}`}>
+                                    <span className={`font-bold text-xs whitespace-nowrap ${isRej ? 'text-slate-400 line-through' : 'text-slate-900'}`}>
                                       {formatOrderItemLine(it, { includeSupplyType: false })}
                                     </span>
                                   </div>

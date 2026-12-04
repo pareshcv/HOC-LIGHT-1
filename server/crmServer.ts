@@ -18,7 +18,7 @@ import { calculateSplitBillingProgress, compareFinalInvoiceToPi } from '../src/u
 import { hasDuplicateInquiryRecord } from '../src/utils/inquiryDuplicateUtils';
 import { deleteFromR2ByKey, isR2Url } from './r2Storage';
 import { resolveHostingerPersistentUploadsDir } from './uploadStorageUtils';
-import { isOrderCancelled } from '../src/utils/universalOrderItemUtils';
+import { isOrderCancelled, isProductionLineManufacturedItem, parseFinishedStockChangeQuantity } from '../src/utils/universalOrderItemUtils';
 import { isProductionLineOrder, normalizeOrderStage } from '../src/utils/orderQueuePredicates';
 import { verifiedStockJvItems } from '../src/utils/stockJvUtils';
 import { summarizeMountingPcbAutomaticUsage, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../src/utils/mountingPcbUtils';
@@ -9215,12 +9215,25 @@ identifier, password } = req.body;
             targetItem.rejected = true;
             targetItem.readyStockQty = 0;
             targetItem.toManufactureQty = 0;
+            targetItem.materialRequestQty = 0;
+            targetItem.requiresProduction = false;
             targetItem.finishedStockChangeQty = 0;
             targetItem.issuedQuantity = 0;
           } else {
-            targetItem.readyStockQty = Math.max(0, Number(split.readyStockQty) || 0);
-            targetItem.toManufactureQty = Math.max(0, Number(split.toManufactureQty) || 0);
-            targetItem.finishedStockChangeQty = Math.max(0, Number(split.finishedStockChangeQty) || 0);
+            // Classify from the saved order item on the server. Client-supplied
+            // flags cannot turn ready-made inventory into manufactured output.
+            targetItem.requiresProduction = isProductionLineManufacturedItem(targetItem);
+            const orderedItemQty = Math.max(0, Number(targetItem.quantity) || 0);
+            targetItem.readyStockQty = targetItem.requiresProduction
+              ? Math.min(orderedItemQty, Math.max(0, Number(split.readyStockQty) || 0))
+              : 0;
+            targetItem.toManufactureQty = targetItem.requiresProduction
+              ? Math.max(0, orderedItemQty - targetItem.readyStockQty)
+              : 0;
+            targetItem.materialRequestQty = targetItem.requiresProduction
+              ? targetItem.toManufactureQty
+              : orderedItemQty;
+            targetItem.finishedStockChangeQty = 0;
           }
         }
       });
@@ -9231,13 +9244,20 @@ identifier, password } = req.body;
       ? activeItems.reduce((sum: number, it: any) => sum + (Number(it.readyStockQty) || 0), 0)
       : Math.max(0, Number(readyStockQty) || 0);
 
-    const calculatedManufacture = activeItems.some((it: any) => it.toManufactureQty !== undefined)
-      ? activeItems.reduce((sum: number, it: any) => sum + (Number(it.toManufactureQty) || 0), 0)
-      : Math.max(0, Number(manufacturingQty) || 0);
+    const calculatedManufacture = activeItems.some((it: any) => it.requiresProduction !== undefined)
+      ? activeItems.reduce((sum: number, it: any) => sum + (it.requiresProduction ? (Number(it.toManufactureQty) || 0) : 0), 0)
+      : activeItems.some((it: any) => it.toManufactureQty !== undefined)
+        ? activeItems.reduce((sum: number, it: any) => sum + (Number(it.toManufactureQty) || 0), 0)
+        : Math.max(0, Number(manufacturingQty) || 0);
+
+    const calculatedMaterialRequest = activeItems.some((it: any) => it.requiresProduction !== undefined)
+      ? activeItems.reduce((sum: number, it: any) => sum + (Number(it.materialRequestQty) || 0), 0)
+      : Math.max(0, Number(req.body?.materialRequestQty) || calculatedManufacture);
 
     const rQty = calculatedReady;
     const mQty = calculatedManufacture;
-    if (mQty > 0 && !assignedStoreKeeper) {
+    const requestQty = calculatedMaterialRequest;
+    if (requestQty > 0 && !assignedStoreKeeper) {
       Object.assign(order, orderBeforeVersionCheck);
       return res.status(400).json({ error: 'Select an active Store Keeper before submitting a production material request.' });
     }
@@ -9247,8 +9267,8 @@ identifier, password } = req.body;
 
     order.readyStockQty = rQty;
     order.toManufactureQty = mQty;
-    order.materialRequestedQty = mQty;
-    if (mQty > 0 && assignedStoreKeeper) {
+    order.materialRequestedQty = requestQty;
+    if (requestQty > 0 && assignedStoreKeeper) {
       order.materialStoreKeeperId = String(assignedStoreKeeper.id);
       order.materialStoreKeeperName = String(assignedStoreKeeper.name || '');
       order.materialRequestOriginMemberId = String(order.responsibleMemberId || '');
@@ -9258,22 +9278,23 @@ identifier, password } = req.body;
       order.materialStoreKeeperName = undefined;
     }
     order.totalDeliverableQty = delivQty;
-    order.productionRequisitionNotes = mQty > 0 ? String(notes || '').trim() : '';
+    order.productionRequisitionNotes = requestQty > 0 ? String(notes || '').trim() : '';
     (order as any).productionRequisitionNoteBy = order.productionRequisitionNotes
       ? String(orderAuditContext.getStore()?.actorName || updatedBy || '').trim() || undefined
       : undefined;
     const requestFinishedChange = finishedStockChangeRequested === true;
     const cleanFinishedChangeNotes = String(finishedStockChangeNotes || '').trim();
-    const requestedFinishedChangeQty = Number(finishedStockChangeQty);
-    const itemFinishedChangeQty = activeItems.reduce((sum: number, item: any) => sum + (Number(item.finishedStockChangeQty) || 0), 0);
-    if (!requestFinishedChange) activeItems.forEach((item: any) => { item.finishedStockChangeQty = 0; });
+    const requestedFinishedChangeQty = requestFinishedChange
+      ? parseFinishedStockChangeQuantity(cleanFinishedChangeNotes, rQty)
+      : 0;
+    activeItems.forEach((item: any) => { item.finishedStockChangeQty = 0; });
     if (requestFinishedChange && rQty <= 0) {
       Object.assign(order, orderBeforeVersionCheck);
       return res.status(400).json({ error: 'Finished stock change requires at least one ready finished piece.' });
     }
-    if (requestFinishedChange && (!Number.isSafeInteger(requestedFinishedChangeQty) || requestedFinishedChangeQty <= 0 || requestedFinishedChangeQty > rQty || requestedFinishedChangeQty !== itemFinishedChangeQty || activeItems.some((item: any) => (Number(item.finishedStockChangeQty) || 0) > (Number(item.readyStockQty) || 0)))) {
+    if (requestFinishedChange && (!Number.isSafeInteger(requestedFinishedChangeQty) || requestedFinishedChangeQty <= 0 || requestedFinishedChangeQty > rQty)) {
       Object.assign(order, orderBeforeVersionCheck);
-      return res.status(400).json({ error: 'Enter a valid per-item finished-stock change quantity. It must be positive, match the affected item quantities, and not exceed ready stock.' });
+      return res.status(400).json({ error: 'Include an unambiguous changed-piece quantity in the description and keep it within ready finished stock.' });
     }
     if (requestFinishedChange && cleanFinishedChangeNotes.length < 5) {
       Object.assign(order, orderBeforeVersionCheck);
@@ -9281,14 +9302,13 @@ identifier, password } = req.body;
     }
     const finishedOrderKey = order.masterOrderId || order.id;
     if (requestFinishedChange) {
-      const finishedItems = activeItems.filter((item: any) => (Number(item.finishedStockChangeQty) || 0) > 0).map((item: any) => ({
-        id: item.id,
-        modelNumber: String(item.modelNumber || 'Unspecified model'),
-        productName: String(item.productName || item.modelNumber || 'Finished product'),
-        variant: item.variant ? String(item.variant) : undefined,
-        quantity: Number(item.readyStockQty) || 0,
-        changeQuantity: Number(item.finishedStockChangeQty) || 0
-      }));
+      const finishedItems = [{
+        id: `finished-change-${finishedOrderKey}`,
+        modelNumber: 'Finished stock conversion',
+        productName: activeItems.filter((item: any) => item.requiresProduction).map((item: any) => String(item.productName || item.modelNumber || 'Finished product')).join(', ') || 'Finished stock conversion',
+        quantity: rQty,
+        changeQuantity: requestedFinishedChangeQty
+      }];
       order.finishedStockChangeRequest = {
         status: 'PENDING', readyStockQty: rQty, changeQuantity: requestedFinishedChangeQty, notes: cleanFinishedChangeNotes,
         items: finishedItems, requestedAt: new Date().toISOString(),
@@ -9319,8 +9339,8 @@ identifier, password } = req.body;
       }
     }
 
-    if (mQty === 0) {
-      // 0 to manufacture -> 100% ready stock available!
+    if (requestQty === 0) {
+      // No Store Keeper materials are required; route the ready stock directly to QC.
       // Bypasses SKD/Raw Material division completely and moves directly to QC stage!
       order.factoryDivision = 'PRODUCTION_LINE';
       order.orderSource = 'PRODUCTION';
@@ -9360,19 +9380,20 @@ identifier, password } = req.body;
       order.factoryStage = 'material_requested';
       order.materialStatus = 'REQUESTED';
 
-      const itemsDescription = activeItems.map((i: any) => {
-        const needMake = i.toManufactureQty !== undefined ? i.toManufactureQty : Math.max(0, (Number(i.quantity) || 0) - (Number(i.readyStockQty) || 0));
-        const ready = i.readyStockQty || 0;
+    const itemsDescription = activeItems.map((i: any) => {
+        const needMake = i.requiresProduction ? (Number(i.toManufactureQty) || 0) : 0;
+        const materialRequest = Number(i.materialRequestQty) || 0;
+        const ready = Number(i.readyStockQty) || 0;
         const total = Number(i.quantity) || 0;
-        return `${i.productName || i.modelNumber}: Ordered ${total} pcs (Ready ${ready} pcs, Need Make ${needMake} pcs)`;
+        return `${i.productName || i.modelNumber}: Ordered ${total} pcs (Ready ${ready} pcs, Need Make ${needMake} pcs, Store Keeper Request ${materialRequest} pcs)`;
       }).join('; ');
 
-      // Submit material request to Store Keeper for manufacturing qty ONLY
+      // Request manufacturing material for buildable lines and full ready-made quantities for all other supply types.
       if (!db.materialRequests) db.materialRequests = [];
       const existingReq = db.materialRequests.find(m => m.masterOrderId === (order.masterOrderId || order.id));
       if (existingReq) {
-        existingReq.requestedQuantity = mQty;
-        existingReq.balanceQuantity = mQty;
+        existingReq.requestedQuantity = requestQty;
+        existingReq.balanceQuantity = requestQty;
         existingReq.requiredMaterial = itemsDescription;
         existingReq.productionRequisitionNotes = order.productionRequisitionNotes;
         existingReq.productionRequisitionNoteBy = (order as any).productionRequisitionNoteBy;
@@ -9388,10 +9409,10 @@ identifier, password } = req.body;
           productModel: (order as any).productModel || activeItems[0]?.productName || activeItems[0]?.modelNumber || 'HOC Custom',
           materialType: order.orderType === 'SKD' ? 'SKD' : 'RAW_MATERIAL',
           requiredMaterial: itemsDescription,
-          requestedQuantity: mQty,
+          requestedQuantity: requestQty,
           availableQuantity: 0,
           issuedQuantity: 0,
-          balanceQuantity: mQty,
+          balanceQuantity: requestQty,
           status: 'PENDING',
           requesterId: String(order.responsibleMemberId || 'production_team'),
           requesterName: order.responsibleMemberName || updatedBy || 'Production Team',
@@ -9419,9 +9440,9 @@ identifier, password } = req.body;
       `Stock check for Order #${order.masterOrderId || order.id}: Ready=${rQty}, Mfg=${mQty}, Finish change=${requestFinishedChange ? requestedFinishedChangeQty : 0}`,
       getClientIp(req)
     );
-    if (mQty > 0 && assignedStoreKeeper) {
+    if (requestQty > 0 && assignedStoreKeeper) {
       addUserNotification(db, assignedStoreKeeper.id, assignedStoreKeeper.role, 'New production material request',
-        `Order #${order.masterOrderId || order.id} needs material for ${mQty} units following production stock check.`,
+        `Order #${order.masterOrderId || order.id} needs ${requestQty} material units following production stock check.`,
         { type: 'factory', masterOrderId: order.masterOrderId || order.id, customerShopName: order.customerShopName, customerName: order.customerName });
     }
     (order as any).workflowGuardVersion = 1;
@@ -9433,7 +9454,7 @@ identifier, password } = req.body;
     return res.json({
       success: true,
       order,
-      message: `Stock checked! Material Request for ${mQty} units submitted to Store Keeper.`
+      message: `Stock checked! Material Request for ${requestQty} units submitted to Store Keeper.`
     });
   });
 
@@ -9478,7 +9499,7 @@ identifier, password } = req.body;
     // Ready stock is already finished goods and does NOT require raw material issue or stock JV!
     const targetQty = isDirectSkd
       ? (activeItems.reduce((sum: number, it: any) => sum + (Number(it.quantity) || 0), 0) || order.totalOrderedQty || 100)
-      : (order.toManufactureQty !== undefined ? order.toManufactureQty : (order.materialRequestedQty !== undefined ? order.materialRequestedQty : activeItems.reduce((sum: number, it: any) => sum + (it.toManufactureQty !== undefined ? it.toManufactureQty : (Number(it.quantity) || 0)), 0)));
+      : (order.materialRequestedQty !== undefined ? order.materialRequestedQty : (order.toManufactureQty !== undefined ? order.toManufactureQty : activeItems.reduce((sum: number, it: any) => sum + (it.toManufactureQty !== undefined ? it.toManufactureQty : (Number(it.quantity) || 0)), 0)));
 
     // Item-level issued quantities update
     if (Array.isArray(itemIssuedSplits) && itemIssuedSplits.length > 0 && Array.isArray(order.items)) {
@@ -9535,6 +9556,15 @@ identifier, password } = req.body;
       : photoUrl ? [photoUrl] : [];
 
     order.materialIssuedQty = actualIssued;
+    const hasProductionClassifiedItems = activeItems.some((it: any) => it.requiresProduction !== undefined);
+    const actualManufacturingIssuedQty = hasProductionClassifiedItems
+      ? activeItems.reduce((sum: number, it: any) => sum + (it.requiresProduction ? (Number(it.issuedQuantity) || 0) : 0), 0)
+      : actualIssued;
+    const actualReadyMadeIssuedQty = hasProductionClassifiedItems
+      ? activeItems.reduce((sum: number, it: any) => sum + (!it.requiresProduction ? (Number(it.issuedQuantity) || 0) : 0), 0)
+      : 0;
+    order.manufacturingIssuedQty = actualManufacturingIssuedQty;
+    order.readyMadeIssuedQty = actualReadyMadeIssuedQty;
     order.materialStatus = issueType === 'PARTIAL' ? 'PARTIAL_ISSUED' : 'FULL_ISSUED';
     order.materialIssuedPhoto = allMaterialPhotos[0] || order.materialIssuedPhoto;
     order.materialIssuedPhotos = allMaterialPhotos.length > 0 ? allMaterialPhotos : (order.materialIssuedPhoto ? [order.materialIssuedPhoto] : []);
@@ -9580,9 +9610,9 @@ identifier, password } = req.body;
       order.stockJournalStatus = 'PENDING';
       order.stockJournalQuantity = actualIssued; // e.g. 25 pieces, not 30!
 
-      // Billing quantity is Ready Stock + Material Issued (e.g. 10 ready + 25 issued = 35 units)!
+      // Billable output is ready finished stock + manufactured issue + ready-made items actually issued.
       const readyQty = Number(order.readyStockQty) || 0;
-      const combinedBillingQty = readyQty + actualIssued;
+      const combinedBillingQty = readyQty + actualManufacturingIssuedQty + actualReadyMadeIssuedQty;
       order.totalDeliverableQty = combinedBillingQty;
       order.totalQuantity = `${combinedBillingQty} Units`;
 
@@ -9690,14 +9720,20 @@ identifier, password } = req.body;
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
 
     // Actual issued quantity becomes the new "toManufactureQty" of the order and its items!
-    if (order.materialIssuedQty !== undefined) {
+    if (order.manufacturingIssuedQty !== undefined) {
+      order.toManufactureQty = order.manufacturingIssuedQty;
+    } else if (order.materialIssuedQty !== undefined) {
       order.toManufactureQty = order.materialIssuedQty;
     }
 
     if (Array.isArray(order.items)) {
       order.items.forEach((it: any) => {
         if (!it.isRejected && it.status !== 'rejected' && !it.rejected) {
-          if (it.issuedQuantity !== undefined) {
+          if (it.requiresProduction) {
+            it.toManufactureQty = Number(it.issuedQuantity ?? it.actualIssuedQty) || 0;
+          } else if (it.requiresProduction === false) {
+            it.toManufactureQty = 0;
+          } else if (it.issuedQuantity !== undefined) {
             it.toManufactureQty = it.issuedQuantity;
           } else if (it.actualIssuedQty !== undefined) {
             it.toManufactureQty = it.actualIssuedQty;
@@ -9764,7 +9800,7 @@ identifier, password } = req.body;
       : (order.totalOrderedQty || 100);
     
     // Force the produced quantity to match the material issued by the storekeeper!
-    const pQty = order.materialIssuedQty !== undefined ? order.materialIssuedQty : (order.toManufactureQty || maxActive);
+    const pQty = order.manufacturingIssuedQty !== undefined ? order.manufacturingIssuedQty : (order.materialIssuedQty !== undefined ? order.materialIssuedQty : (order.toManufactureQty || maxActive));
     order.producedQty = pQty;
     // Keep the supervisor's submitted figure as separate audit data, without
     // silently changing the established issued-based deliverable calculation.
@@ -9793,7 +9829,7 @@ identifier, password } = req.body;
     order.productionStatus = 'COMPLETED';
     order.factoryStage = 'qc_inspection';
     order.qcStatus = 'PENDING';
-    order.totalDeliverableQty = (order.readyStockQty || 0) + pQty;
+    order.totalDeliverableQty = (order.readyStockQty || 0) + pQty + (Number(order.readyMadeIssuedQty) || 0);
     order.totalQuantity = `${order.totalDeliverableQty} Units`;
 
     // Queue billing as soon as the completed order enters QC.

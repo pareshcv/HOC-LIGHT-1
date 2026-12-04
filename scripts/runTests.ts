@@ -22,7 +22,7 @@ import { createCrmEnquiryDraftMiddleware, getCrmEnquiryDraftDatabase, interceptC
 import { handleCrmActivitySqlRoute } from '../server/crmActivityHandlers';
 import { handleCrmPipelineSqlRoute } from '../server/crmPipelineHandlers';
 import { normalizeOrderSuggestionType, normalizeOrderSuggestionValue, searchSuggestionCandidates } from '../server/orderItemSuggestionUtils';
-import { formatUniversalItemLine, getAlternatingOrderCardClass, getSupplyTypeBadgeKey, isOrderCancelled, resolveOrderItemSuggestionInput } from '../src/utils/universalOrderItemUtils';
+import { formatUniversalItemLine, getAlternatingOrderCardClass, getSupplyTypeBadgeKey, isOrderCancelled, isProductionLineManufacturedItem, parseFinishedStockChangeQuantity, resolveOrderItemSuggestionInput } from '../src/utils/universalOrderItemUtils';
 import { shouldLoadQueueRows } from '../src/hooks/useEnsureQueueRows';
 import { isProductionLineOrder, normalizeOrderStage } from '../src/utils/orderQueuePredicates';
 import { mergeServerOrderAfterVersionConflict } from '../src/utils/orderVersionConflict';
@@ -686,7 +686,7 @@ const tests: Test[] = [
           id: 'order-ready-billing', masterOrderId: 'order-ready-billing',
           orderStatus: 'pending', factoryStage: 'order_confirmed', factoryDivision: 'PRODUCTION_LINE',
           customerShopName: 'Ready stock billing test', totalOrderedQty: 4, orderAuditTrail: [],
-          items: [{ id: 'ready-item', productName: 'Finished lamp', modelNumber: 'LED-READY', quantity: 4 }]
+          items: [{ id: 'ready-item', productName: 'Finished lamp', modelNumber: 'LED-READY', supplyType: 'Finish', quantity: 4 }]
         } as any);
         const readyStockCheck = await post('/orders/order-ready-billing/production-stock-check', {
           readyStockQty: 4, manufacturingQty: 0,
@@ -742,7 +742,7 @@ const tests: Test[] = [
           id: 'order-finished-change', masterOrderId: 'order-finished-change',
           orderStatus: 'pending', factoryStage: 'order_confirmed', factoryDivision: 'PRODUCTION_LINE',
           customerShopName: 'Finished conversion test', totalOrderedQty: 100, orderAuditTrail: [],
-          items: [{ id: 'finish-item', productName: 'Model 102', modelNumber: '102', variant: '18W White 4K', quantity: 100 }]
+          items: [{ id: 'finish-item', productName: 'Model 102', modelNumber: '102', variant: '18W White 4K', supplyType: 'Finish', quantity: 100 }]
         } as any);
         const invalidFinishedRequest = await post('/orders/order-finished-change/production-stock-check', {
           readyStockQty: 50, manufacturingQty: 50, finishedStockChangeQty: 10,
@@ -1996,6 +1996,19 @@ assert.ok(THEME_PRESETS.slice(3).every(theme => /glass/i.test(theme.name)), 'gla
     assert.equal(isValidThemeConfig(invalidTheme), false, 'invalid colors are rejected before persistence');
     const migratedV2 = normalizeThemeConfig({ version: 2, presetId: 'legacy', name: 'Legacy', canvas: { mode: 'solid', color: '#ffffff', gradientTo: '#eeeeee', angle: 145, ambience: 'none' }, surfaces: DEFAULT_THEME_CONFIG.surfaces, colors: DEFAULT_THEME_CONFIG.colors });
     assert.equal(migratedV2.version, 3, 'legacy settings migrate to the current typed schema');
+  }
+});
+
+tests.push({
+  name: 'Production Line manufacturing classification and finished-stock change quantities are explicit',
+  run: () => {
+    assert.equal(isProductionLineManufacturedItem({ supplyType: 'Finish', productName: 'Lamp' }), true);
+    assert.equal(isProductionLineManufacturedItem({ supplyType: 'Driver', productName: 'Finish 13-18W driver' }), true);
+    assert.equal(isProductionLineManufacturedItem({ supplyType: 'Driver', productName: 'Bare 4-7W driver' }), false);
+    assert.equal(isProductionLineManufacturedItem({ supplyType: 'Housing', productName: 'Finish housing' }), false);
+    assert.equal(parseFinishedStockChangeQuantity('Convert 10 ready pieces from 6K white to the ordered 4K white specification.', 50), 10);
+    assert.equal(parseFinishedStockChangeQuantity('Total 50 ready pieces; change 10 pieces from 6K to 4K.', 50), 10);
+    assert.equal(parseFinishedStockChangeQuantity('change 6K finish to 4K', 50), null);
   }
 });
 

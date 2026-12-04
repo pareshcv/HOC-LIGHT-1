@@ -833,6 +833,10 @@ export interface OrderItem {
   actualQuantity?: number;
   readyStockQty?: number;
   toManufactureQty?: number;
+  /** Server-classified Production Line item; true for Finish and Finish Driver lines only. */
+  requiresProduction?: boolean;
+  /** Quantity requested from Store Keeper for this order line. */
+  materialRequestQty?: number;
   acceptedQuantity?: number;
   producedQuantity?: number;
   qcPassedQuantity?: number;
@@ -913,6 +917,10 @@ export interface OrderRecord {
   toManufactureQty?: number;
   materialRequestedQty?: number;
   materialIssuedQty?: number;
+  /** Store-issued quantity belonging to manufactured Production Line items. */
+  manufacturingIssuedQty?: number;
+  /** Store-issued quantity belonging to ready-made Production Line items. */
+  readyMadeIssuedQty?: number;
   producedQty?: number;
   /** Supervisor-observed quantity, informational only; existing billing/stock quantities remain issued-based. */
   productionReportedQty?: number;
