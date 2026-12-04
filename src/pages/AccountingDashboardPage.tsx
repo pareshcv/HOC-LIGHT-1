@@ -206,6 +206,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   });
   const [orderMonth, setOrderMonth] = useState(currentReportMonth);
   const orderMonthRef = React.useRef(orderMonth);
+  const [loadedOrderMonth, setLoadedOrderMonth] = useState<string>();
+  const isOrderMonthLoaded = loadedOrderMonth === orderMonth;
   const { options: orderMonthOptions } = useOrderMonthOptions('accounting');
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('accounting:orders', []);
   const [ordersFeedError, setOrdersFeedError] = useState('');
@@ -518,6 +520,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           const data = Array.isArray(payload) ? payload : payload.orders || [];
           if (!payload.accountingOrderCounts) throw new Error('The order response did not contain queue totals.');
           setLoadedFeeds(current => current.orders ? current : { ...current, orders: true });
+          setLoadedOrderMonth(month);
           setHasOlderOrders(Boolean(payload.hasMore));
           setOlderOrdersCursor(payload.nextCursor || null);
           fetchedOrderTotal = Number(payload.totalMatches ?? data.length);
@@ -1676,11 +1679,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 ],
                 billing_stage: [
                   { id: 'billing', label: 'Billing Pending', compactLabel: 'Pending', count: loadedFeeds.orders ? accountingOrderCounts.billingPending : undefined },
-                  { id: 'billing_history', label: 'Billing History', compactLabel: 'History', count: loadedFeeds.orders ? accountingOrderCounts.billingHistory : undefined }
+                  { id: 'billing_history', label: 'Billing History', compactLabel: 'History', count: isOrderMonthLoaded ? accountingOrderCounts.billingHistory : undefined }
                 ],
                 delivery_stage: [
                   { id: 'delivery_without_bill', label: 'Delivery Without Bill', compactLabel: 'No Bill', count: loadedFeeds.orders ? deliveryWithoutBillTotal : undefined },
-                  { id: 'delivery_with_bill', label: 'Delivery With Bill', compactLabel: 'Billed', count: loadedFeeds.orders ? deliveryWithBillTotal : undefined }
+                  { id: 'delivery_with_bill', label: 'Delivery With Bill', compactLabel: 'Billed', count: isOrderMonthLoaded ? deliveryWithBillTotal : undefined }
                 ]
               };
               const currentStage = accountingStageForTab(activeNavTab);
@@ -2452,7 +2455,10 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
           )}
 
           {/* Tab 7: Billing Detail History (Tax Invoice Registry & In-Place Editing) */}
-          {activeNavTab === 'billing_history' && (
+          {['billing_history', 'delivery_with_bill'].includes(activeNavTab) && !isOrderMonthLoaded && !ordersFeedError && (
+            <p role="status" className="p-4 text-sm">Loading monthly history…</p>
+          )}
+          {activeNavTab === 'billing_history' && isOrderMonthLoaded && (
             <div className="px-0 py-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
@@ -2595,7 +2601,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
           )}
 
           {/* Tab 8: Delivery & Dispatch */}
-          {['delivery_without_bill', 'delivery_with_bill'].includes(activeNavTab) && (
+          {(activeNavTab === 'delivery_without_bill' || (activeNavTab === 'delivery_with_bill' && isOrderMonthLoaded)) && (
             <div className="px-0 py-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex items-center justify-between gap-3 pb-2 border-b border-slate-100">
                 <div>
