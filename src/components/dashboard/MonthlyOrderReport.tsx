@@ -1,38 +1,28 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { MonthlyReportView, monthLongLabel } from './MonthlyReportView';
-import { reportMonthOptions } from '../../utils/reportMonth';
+import React, { useEffect, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { OrderRecord } from '../../types';
 
 type MonthCount = { month: string; count: number; completedCount?: number };
-type MonthlyOrder = {
-  id: string;
-  masterOrderId?: string;
-  orderNumber?: string;
-  customerShopName?: string;
-  shopName?: string;
-  customerName?: string;
-  createdAt?: string;
-  createdDate?: string;
-  date?: string;
-  orderStatus?: string;
-  factoryStage?: string;
-  billingStatus?: string;
+
+const currentMonthKey = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 };
 
-const orderDate = (order: MonthlyOrder) => {
-  const raw = order.createdAt || order.createdDate || order.date;
-  if (!raw) return 'Date not recorded';
-  const date = new Date(raw);
-  return Number.isNaN(date.getTime()) ? String(raw) : date.toLocaleDateString('en-IN');
+const monthLabel = (month: string) => {
+  const [year, value] = month.split('-').map(Number);
+  return new Date(year, value - 1, 1).toLocaleString('en-IN', { month: 'short', year: '2-digit' }).toUpperCase();
 };
 
-export const MonthlyOrderReport: React.FC<{ salesRepId?: string; onOpenOrder?: (orderId: string) => void }> = ({ salesRepId, onOpenOrder }) => {
+export const MonthlyOrderReport: React.FC<{
+  salesRepId?: string;
+  onOpenOrder?: (orderId: string) => void;
+  onMonthOrdersChange?: (orders: OrderRecord[] | null) => void;
+}> = ({ salesRepId, onMonthOrdersChange }) => {
   const [months, setMonths] = useState<MonthCount[]>([]);
-  const [selectedMonth, setSelectedMonth] = useState<MonthCount | null>(null);
   const [selectedMonthKey, setSelectedMonthKey] = useState('');
-  const [records, setRecords] = useState<MonthlyOrder[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loadedCount, setLoadedCount] = useState(0);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -43,80 +33,75 @@ export const MonthlyOrderReport: React.FC<{ salesRepId?: string; onOpenOrder?: (
       .then(response => response.ok ? response.json() : null)
       .then(payload => {
         if (!active || !Array.isArray(payload?.months)) return;
-        const availableMonths = new Set(reportMonthOptions(payload.months));
-        const recentMonths = payload.months
-          .filter((item: MonthCount) => availableMonths.has(item.month))
+        const available = payload.months
+          .filter((item: MonthCount) => Number(item.count) > 0)
           .sort((a: MonthCount, b: MonthCount) => b.month.localeCompare(a.month));
-        setMonths(recentMonths);
-        const firstCompleted = recentMonths.find((item: MonthCount) => Number(item.completedCount || 0) > 0);
-        setSelectedMonthKey(current => recentMonths.some((item: MonthCount) => item.month === current) ? current : firstCompleted?.month || '');
+        setMonths(available);
+        const current = currentMonthKey();
+        setSelectedMonthKey(available.some((item: MonthCount) => item.month === current) ? current : available[0]?.month || '');
       })
       .catch(() => { if (active) setMonths([]); });
     return () => { active = false; };
   }, [salesRepId]);
 
-  const loadMonth = useCallback(async (month: MonthCount, append = false) => {
-    if (loading) return;
-    setLoading(true);
+  const handleMonthChange = async (month: string) => {
+    setSelectedMonthKey(month);
     setError('');
+    if (!month || month === currentMonthKey()) {
+      setLoadedCount(0);
+      onMonthOrdersChange?.(null);
+      return;
+    }
+
+    setLoading(true);
     try {
-      const params = new URLSearchParams({ window: 'monthly-report', month: month.month, limit: '50' });
-      if (salesRepId) params.set('salesRepId', salesRepId);
-      if (append && cursor) params.set('cursor', cursor);
-      const response = await fetch(`/api/orders?${params.toString()}`, { cache: 'no-store' });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Could not load this month’s completed orders.');
-      const page: MonthlyOrder[] = Array.isArray(payload.records) ? payload.records : [];
-      setRecords(current => append ? [...current, ...page.filter(row => !current.some(existing => existing.id === row.id))] : page);
-      setCursor(payload.nextCursor || null);
-      setHasMore(Boolean(payload.hasMore));
-      setSelectedMonth(month);
-      setSelectedMonthKey(month.month);
+      const records: OrderRecord[] = [];
+      let cursor: string | null = null;
+      do {
+        const params = new URLSearchParams({ window: 'monthly-report', month, limit: '50' });
+        if (salesRepId) params.set('salesRepId', salesRepId);
+        if (cursor) params.set('cursor', cursor);
+        const response = await fetch(`/api/orders?${params.toString()}`, { cache: 'no-store' });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || 'Could not load this month’s orders.');
+        if (Array.isArray(payload.records)) records.push(...payload.records);
+        cursor = payload.hasMore ? (payload.nextCursor || null) : null;
+      } while (cursor);
+
+      setLoadedCount(records.length);
+      onMonthOrdersChange?.(records);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load this month’s completed orders.');
+      setError(cause instanceof Error ? cause.message : 'Could not load this month’s orders.');
+      setLoadedCount(0);
+      onMonthOrdersChange?.([]);
     } finally {
       setLoading(false);
     }
-  }, [cursor, loading, salesRepId]);
-
-  const close = () => {
-    setSelectedMonth(null);
-    setRecords([]);
-    setCursor(null);
-    setHasMore(false);
-    setError('');
   };
 
   return (
-    <MonthlyReportView
-      months={months.filter(item => Number(item.completedCount) > 0).map(item => ({ month: item.month, count: Number(item.completedCount) }))}
-      monthKey={selectedMonthKey}
-      onSelect={key => {
-        const month = months.find(item => item.month === key);
-        if (month) void loadMonth(month);
-      }}
-      label="Completed"
-      open={Boolean(selectedMonth)}
-      close={close}
-      title={selectedMonth ? `${monthLongLabel(selectedMonth.month)} Completed Orders` : ''}
-      summary={`${(selectedMonth?.completedCount || 0).toLocaleString('en-IN')} completed · ${records.length.toLocaleString('en-IN')} loaded`}
-      loading={loading}
-      onMore={hasMore && selectedMonth ? () => void loadMonth(selectedMonth, true) : undefined}
-      moreLabel="Load next 50 completed orders"
-    >
-      {error && <p role="alert" className="mb-3 rounded-lg bg-rose-50 p-3 text-xs font-semibold text-rose-700">{error}</p>}
-      {loading && !records.length ? <p className="p-6 text-center text-sm text-slate-500">Loading completed orders…</p> : !records.length ? <p className="p-6 text-center text-sm text-slate-500">No completed orders found for this month.</p> : (
-        <div className="space-y-2">
-          {records.map(order => (
-            <article key={order.id} data-theme-surface-level="3" className="grid gap-1 rounded-xl border border-slate-200 p-3 text-xs sm:grid-cols-[1.2fr_1.4fr_1fr_1fr] sm:items-center">
-              <strong className="break-all"><button type="button" onClick={() => { const orderId = String(order.id); setSelectedMonth(null); if (onOpenOrder) onOpenOrder(orderId); else window.location.hash = `order-detail/${orderId}`; }} data-order-report-id="true" data-theme-foreground="fixed" className="inline-flex max-w-full items-center rounded-full border border-slate-300 bg-slate-100 px-2.5 py-1 text-left font-mono text-[12px] font-black leading-tight text-slate-950 no-underline transition-colors hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2" title="Open order timeline and history">{order.masterOrderId || order.orderNumber || order.id}</button></strong>
-              <span className="font-semibold text-slate-700">{order.customerShopName || order.shopName || order.customerName || 'Customer not recorded'}</span>
-              <span className="text-slate-600">{orderDate(order)}</span>
-              <span className="text-slate-600">{order.factoryStage || order.orderStatus || order.billingStatus || 'Completed'}</span>
-            </article>
+    <div className="inline-flex max-w-full items-center gap-2">
+      <label data-month-select-shell="true" className="relative inline-flex w-[12rem] shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-700 shadow-3xs sm:w-[16rem] md:w-[17rem]" aria-label="Select order month">
+        <span className="hidden sm:inline">Month:</span>
+        <select
+          aria-label="Select order month"
+          value={selectedMonthKey}
+          onChange={event => void handleMonthChange(event.target.value)}
+          disabled={loading || months.length === 0}
+          className="min-w-0 max-w-none flex-1 cursor-pointer appearance-none bg-transparent text-xs font-black text-slate-900 outline-none disabled:opacity-60"
+        >
+          <option value="" disabled>{loading ? 'Loading…' : months.length === 0 ? 'No months' : 'Month'}</option>
+          {months.map(item => (
+            <option key={item.month} value={item.month}>
+              {monthLabel(item.month)} · {item.count.toLocaleString('en-IN')}
+            </option>
           ))}
-        </div>
-      )}
-    </MonthlyReportView>
+        </select>
+        <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 shrink-0 pointer-events-none" />
+      </label>
+      {loading && <span role="status" className="whitespace-nowrap text-[10px] font-semibold text-slate-500">Loading month…</span>}
+      {!loading && selectedMonthKey !== currentMonthKey() && loadedCount > 0 && <span className="whitespace-nowrap text-[10px] font-semibold text-slate-600">{loadedCount.toLocaleString('en-IN')} loaded</span>}
+      {error && <span role="alert" className="whitespace-nowrap text-[10px] font-semibold text-rose-700">{error}</span>}
+    </div>
   );
 };
