@@ -18,6 +18,8 @@ const concealFinancialText = (value: string): string => {
 export interface CustomerOrderSanitizerOptions {
   /** Allow staff with accounting permission to read invoice and billing data. */
   includeAccountingData?: boolean;
+  /** Accounting needs quoted rates to prepare the PI. */
+  includeQuotedPrice?: boolean;
   /** Allow authorized factory/production/store staff to read internal instructions. */
   includeInstructionHistory?: boolean;
 }
@@ -33,7 +35,8 @@ export function sanitizeCustomerOrderNestedFinancials<T>(
   const result: Record<string, unknown> = {};
   for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
     const operationalInstructionLedger = depth === 0 && options.includeInstructionHistory === true && key.toLowerCase() === 'instructionhistory';
-    const protectedFromAccountingAccess = /(quotedprice|costprice|sellingprice|purchaseprice)/i.test(key);
+    const protectedFromAccountingAccess = /(costprice|sellingprice|purchaseprice)/i.test(key) ||
+      (/quotedprice/i.test(key) && !options.includeQuotedPrice);
     if (PRIVATE_KEY.test(key) && !operationalInstructionLedger && (!options.includeAccountingData || protectedFromAccountingAccess)) continue;
     result[key] = sanitizeCustomerOrderNestedFinancials(entry, options, depth + 1);
   }

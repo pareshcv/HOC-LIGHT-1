@@ -10,7 +10,7 @@ import { MonthSelect } from '../components/dashboard/MonthSelect';
 import { currentReportMonth } from '../utils/reportMonth';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import { getApprovedPi, getApprovedPiPaymentBreakdown } from '../utils/accountingProvenance';
-import { compareFinalInvoiceToPi } from '../utils/billingReconciliation';
+import { compareFinalInvoiceToPi, getPiBillingPaymentExpectation } from '../utils/billingReconciliation';
 import { getInquiryPiHistory } from '../utils/inquiryPiHistory';
 import { formatInstructionByline, getInstructionAuthor, getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
 import { stockJvItems } from '../utils/stockJvUtils';
@@ -331,6 +331,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   // Tab 4: Billing Submission State
   const [selectedOrderForBilling, setSelectedOrderForBilling] = useState<OrderRecord | null>(null);
   const [invoiceNumber, setInvoiceNumber] = useState('');
+  const [billingPaymentInput, setBillingPaymentInput] = useState({ cashAmount: '', bankAmount: '' });
+  const [editBillingPaymentInput, setEditBillingPaymentInput] = useState({ cashAmount: '', bankAmount: '' });
   const [invoiceAmount, setInvoiceAmount] = useState('');
   const [orderReferenceAmount, setOrderReferenceAmount] = useState<number>(0);
   const [invoicePdfUrl, setInvoicePdfUrl] = useState('');
@@ -358,7 +360,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     };
     reader.readAsDataURL(file);
   };
-  const [billingMismatchPrompt, setBillingMismatchPrompt] = useState<{ expectedPiAmount: number; finalInvoiceAmount: number; difference: number; splitDelivery?: boolean } | null>(null);
+  const [billingMismatchPrompt, setBillingMismatchPrompt] = useState<{ expectedPiAmount: number; finalInvoiceAmount: number; difference: number; splitDelivery?: boolean; paymentComparison?: { cash: { expected: number; actual: number }; bank: { expected: number; actual: number } } } | null>(null);
   const [forceBillingSave, setForceBillingSave] = useState(false);
   const [showAllBillingInstructions, setShowAllBillingInstructions] = useState(false);
 
@@ -436,7 +438,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [editBillingSubmitting, setEditBillingSubmitting] = useState(false);
   const [editBillingErrorMessage, setEditBillingErrorMessage] = useState('');
   const [editBillingSuccessMessage, setEditBillingSuccessMessage] = useState('');
-  const [editBillingMismatchPrompt, setEditBillingMismatchPrompt] = useState<{ expectedPiAmount: number; finalInvoiceAmount: number; difference: number } | null>(null);
+  const [editBillingMismatchPrompt, setEditBillingMismatchPrompt] = useState<{ expectedPiAmount: number; finalInvoiceAmount: number; difference: number; paymentComparison?: { cash: { expected: number; actual: number }; bank: { expected: number; actual: number } } } | null>(null);
   const [forceEditBillingSave, setForceEditBillingSave] = useState(false);
 
   // General Order Inspect Modal
@@ -1024,6 +1026,16 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     );
   };
 
+  const inquiryPiItems = selectedInquiryForPi?.inquiryItems?.length
+    ? selectedInquiryForPi.inquiryItems
+    : selectedInquiryForPi ? [{
+        productName: selectedInquiryForPi.productName || selectedInquiryForPi.productModel || 'Enquiry item',
+        modelNumber: selectedInquiryForPi.modelNumber || '',
+        variant: selectedInquiryForPi.selectedVariant || '',
+        quantity: Number(selectedInquiryForPi.quantity) || 1,
+        quotedPrice: (selectedInquiryForPi as EnquiryRecord & { quotedPrice?: string }).quotedPrice
+      }] : [];
+
   // Action: Handle Submit Inquiry PI
   const handleSubmitInquiryPi = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1318,6 +1330,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         body: JSON.stringify({
           invoiceNumber: invoiceNumber.trim(),
           invoiceAmount: numAmt,
+          billingPaymentAmounts: getPiBillingPaymentExpectation(approvedBreakdown) ? billingPaymentInput : undefined,
           forceToSave,
           invoicePdfUrl: invoicePdfUrl.trim() || undefined,
           isSplitDelivery,
@@ -1363,6 +1376,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           setSelectedOrderForBilling(null);
           setInvoiceNumber('');
           setInvoiceAmount('');
+          setBillingPaymentInput({ cashAmount: '', bankAmount: '' });
           setInvoicePdfUrl('');
           setInvoiceFileName('');
           setIsSplitDelivery(false);
@@ -1385,6 +1399,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const handleOpenEditBillingModal = (order: OrderRecord) => {
     setEditingBillingOrder(order);
     setEditInvoiceNumber(order.invoiceNumber || '');
+    setEditBillingPaymentInput({ cashAmount: order.billingPaymentAmounts?.cashAmount?.toString() ?? '', bankAmount: order.billingPaymentAmounts?.bankAmount?.toString() ?? '' });
     setEditInvoiceAmount(String(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount || order.totalAmount || ''));
     setEditInvoicePdfUrl(order.invoicePdfUrl || '');
     setEditInvoiceFileName(order.invoicePdfUrl ? (order.invoicePdfUrl.split('/').pop() || 'Tax_Invoice.pdf') : '');
@@ -1441,6 +1456,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         body: JSON.stringify({
           invoiceNumber: editInvoiceNumber.trim(),
           invoiceAmount: numAmt,
+          billingPaymentAmounts: getPiBillingPaymentExpectation(approvedBreakdown) || editingBillingOrder.billingPaymentAmounts ? editBillingPaymentInput : undefined,
           forceToSave,
           invoicePdfUrl: editInvoicePdfUrl.trim() || undefined,
           invoiceDate: editInvoiceDate || undefined,
@@ -2113,6 +2129,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                               setSelectedOrderForBilling(order);
                               setInvoiceNumber('');
                               setInvoiceAmount('');
+                              setBillingPaymentInput({ cashAmount: '', bankAmount: '' });
                               setOrderReferenceAmount(deliverableQty * 450);
                               setInvoicePdfUrl('');
                               setInvoiceFileName('');
@@ -2708,19 +2725,9 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 time={selectedInquiryForPi.time}
                 statusBadge={selectedInquiryForPi.inquiryPiStatus || 'ESTIMATE PI PENDING'}
                 shareMessage={formatPiSplitShareMessage((selectedInquiryForPi as any).inquiryPiPaymentBreakdown)}
-                items={
-                  selectedInquiryForPi.inquiryItems && selectedInquiryForPi.inquiryItems.length > 0
-                    ? selectedInquiryForPi.inquiryItems
-                    : [{
-                        productName: selectedInquiryForPi.productName || selectedInquiryForPi.productModel || 'Standard Fitting',
-                        modelNumber: selectedInquiryForPi.modelNumber || 'HOC-SPEC-01',
-                        variant: selectedInquiryForPi.selectedVariant || 'Standard',
-                        quantity: typeof selectedInquiryForPi.quantity === 'number' ? selectedInquiryForPi.quantity : 50,
-                        isRejected: false
-                      }]
-                }
+                items={inquiryPiItems}
                 showQuotedPrice
-                terms={inquiryPiNotes || selectedInquiryForPi.inquiryPiInstructions}
+                terms={[selectedInquiryForPi.orderInstructions, selectedInquiryForPi.shareInstructions, selectedInquiryForPi.message, selectedInquiryForPi.inquiryPiInstructions].filter(Boolean).filter((value, index, rows) => rows.indexOf(value) === index).join('\n')}
               />
 
               <form onSubmit={handleSubmitInquiryPi} className="space-y-4 pt-2 border-t border-slate-100">
@@ -2738,7 +2745,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   mobile={selectedInquiryForPi.customerMobile || selectedInquiryForPi.customerPhone}
                   customerState={String((selectedInquiryForPi as any).customerState || (selectedInquiryForPi as any).state || (selectedInquiryForPi as any).address || '')}
                   customerCity={String((selectedInquiryForPi as any).city || '')}
-                  items={selectedInquiryForPi.inquiryItems || []}
+                  items={inquiryPiItems}
                   onGenerated={(image, filename, breakdown) => { setInquiryPiFile(image); setInquiryPiFileName(filename); setInquiryPiPaymentBreakdown(breakdown || null); }}
                 />
                 <RichWhatsAppPasteBox
@@ -2825,7 +2832,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 shareMessage={formatPiSplitShareMessage(getApprovedPiPaymentBreakdown(selectedOrderForPi))}
                 items={selectedOrderForPi.items || []}
                 showQuotedPrice
-                terms={accountingMessage}
+                terms={[selectedOrderForPi.piInstructions, ...getOrderInstructionHistory(selectedOrderForPi).map(entry => entry.instruction), accountingMessage].filter(Boolean).filter((value, index, rows) => rows.indexOf(value) === index).join('\n')}
               />
 
               <form onSubmit={handleCreatePiRevision} className="space-y-4 pt-2 border-t border-slate-100">
@@ -3005,6 +3012,9 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-black text-rose-900">PI Amount and Billing Amount do not match.</p>
                         <p className="mt-1 text-xs font-bold">Approved PI billing value: {billingMoney(billingMismatchPrompt.expectedPiAmount)} · Entered bill: {billingMoney(billingMismatchPrompt.finalInvoiceAmount)} · Difference: {billingMoney(Math.abs(billingMismatchPrompt.difference))}</p>
+                        {billingMismatchPrompt.paymentComparison && <p className="mt-1 font-bold">
+                          Cash expected / billed: ₹{billingMismatchPrompt.paymentComparison.cash.expected} / ₹{billingMismatchPrompt.paymentComparison.cash.actual} · Bank expected / billed: ₹{billingMismatchPrompt.paymentComparison.bank.expected} / ₹{billingMismatchPrompt.paymentComparison.bank.actual}
+                        </p>}
                         <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm font-extrabold">
                           <input type="checkbox" checked={forceBillingSave} onChange={event => setForceBillingSave(event.target.checked)} className="h-4 w-4 accent-rose-700" />
                           Force to Save this billing with the mismatch
@@ -3105,6 +3115,16 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                       <label className="mb-1 block text-xs font-bold text-slate-700">Add Invoice Amount (₹) <span className="text-rose-500">* (Mandatory)</span></label>
                       <input type="number" required min="1" value={invoiceAmount} onChange={(e) => { setInvoiceAmount(e.target.value); setBillingMismatchPrompt(null); setForceBillingSave(false); }} placeholder="Enter billed amount (₹)" className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-mono font-bold text-slate-900 outline-none focus:border-blue-500 focus:bg-white" />
                     </div>
+                    {getPiBillingPaymentExpectation(approvedPayment) && (
+                      <div className="grid grid-cols-2 gap-2">
+                        {(['cashAmount', 'bankAmount'] as const).map(field => <label key={field} className="text-xs font-bold">
+                          {field === 'cashAmount' ? 'Billed Cash (₹)' : 'Billed Bank (₹)'}
+                          <input type="number" min="0" step="0.01" required value={billingPaymentInput[field]}
+                            onChange={event => { setBillingPaymentInput(previous => ({ ...previous, [field]: event.target.value })); setBillingMismatchPrompt(null); setForceBillingSave(false); }}
+                            className="mt-1 w-full rounded-xl border px-2 py-1.5" />
+                        </label>)}
+                      </div>
+                    )}
                   </div>
                   <div className="flex min-h-[112px] flex-col">
                     <div className="mb-1 flex items-center justify-between gap-2">
@@ -4061,6 +4081,17 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   )}
                 </div>
 
+                {(getPiBillingPaymentExpectation(getApprovedPiPaymentBreakdown(editingBillingOrder)) || editingBillingOrder.billingPaymentAmounts) && (
+                  <div className="grid grid-cols-2 gap-2">
+                    {(['cashAmount', 'bankAmount'] as const).map(field => <label key={field} className="text-xs font-bold">
+                      {field === 'cashAmount' ? 'Billed Cash (₹)' : 'Billed Bank (₹)'}
+                      <input type="number" min="0" step="0.01" required value={editBillingPaymentInput[field]}
+                        onChange={event => { setEditBillingPaymentInput(previous => ({ ...previous, [field]: event.target.value })); setEditBillingMismatchPrompt(null); setForceEditBillingSave(false); }}
+                        className="mt-1 w-full rounded-xl border px-2 py-1.5" />
+                    </label>)}
+                  </div>
+                )}
+
                 {/* 4. Billing Notes */}
                 <div>
                   <label className="block text-xs font-bold text-slate-800 mb-1">
@@ -4088,6 +4119,9 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                       <div className="min-w-0 flex-1">
                         <strong className="block text-sm">PI Amount and Billing Amount do not match.</strong>
                         <span className="mt-1 block">Approved PI: ₹{editBillingMismatchPrompt.expectedPiAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · Bill: ₹{editBillingMismatchPrompt.finalInvoiceAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · Difference: ₹{Math.abs(editBillingMismatchPrompt.difference).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        {editBillingMismatchPrompt.paymentComparison && <p className="mt-1 font-bold">
+                          Cash expected / billed: ₹{editBillingMismatchPrompt.paymentComparison.cash.expected} / ₹{editBillingMismatchPrompt.paymentComparison.cash.actual} · Bank expected / billed: ₹{editBillingMismatchPrompt.paymentComparison.bank.expected} / ₹{editBillingMismatchPrompt.paymentComparison.bank.actual}
+                        </p>}
                         <label className="mt-2 inline-flex cursor-pointer items-center gap-2 font-bold">
                           <input type="checkbox" checked={forceEditBillingSave} onChange={(e) => setForceEditBillingSave(e.target.checked)} className="h-4 w-4 rounded text-rose-600" />
                           <span>Force to Save</span>

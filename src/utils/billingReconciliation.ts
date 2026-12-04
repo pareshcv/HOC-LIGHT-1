@@ -34,3 +34,36 @@ export function compareFinalInvoiceToPi(expectedPiAmount: number, finalInvoiceAm
   const difference = Math.round((actual - expected + Number.EPSILON) * 100) / 100;
   return { expected, actual, difference, matched: Math.abs(difference) < 0.01 };
 }
+
+export type BillingPaymentAmounts = { cashAmount: number; bankAmount: number };
+
+/** Compare only payment amounts for this order, excluding old balances shown on the PI. */
+export function getPiBillingPaymentExpectation(pi: Record<string, any> | null): BillingPaymentAmounts | null {
+  if (!pi || pi.cashAmount == null || pi.bankAmount == null) return null;
+  let snapshot = pi.generatorSnapshot;
+  if (typeof snapshot === 'string') {
+    try { snapshot = JSON.parse(snapshot); } catch { return null; }
+  }
+  const cashAmount = Math.round((Number(pi.cashAmount) - Number(snapshot?.oldCashAmount || 0)) * 100) / 100;
+  const bankAmount = Math.round((Number(pi.bankAmount) - Number(snapshot?.oldBankAmount || 0)) * 100) / 100;
+  if (![cashAmount, bankAmount].every(value => Number.isFinite(value) && value >= 0)) return null;
+  if (!compareFinalInvoiceToPi(Number(pi.billingComparableTotal), cashAmount + bankAmount).matched) return null;
+  return { cashAmount, bankAmount };
+}
+
+export function getBillingPaymentAmounts(value: any): BillingPaymentAmounts | null {
+  if (!value || value.cashAmount == null || value.bankAmount == null ||
+      value.cashAmount === '' || value.bankAmount === '') return null;
+  const cashAmount = Number(value.cashAmount);
+  const bankAmount = Number(value.bankAmount);
+  return [cashAmount, bankAmount].every(amount => Number.isFinite(amount) && amount >= 0)
+    ? { cashAmount: Math.round(cashAmount * 100) / 100, bankAmount: Math.round(bankAmount * 100) / 100 }
+    : null;
+}
+
+export function compareBillingPaymentAmounts(expected: BillingPaymentAmounts | null, actual: BillingPaymentAmounts | null) {
+  if (!expected || !actual) return undefined;
+  const cash = compareFinalInvoiceToPi(expected.cashAmount, actual.cashAmount);
+  const bank = compareFinalInvoiceToPi(expected.bankAmount, actual.bankAmount);
+  return { cash, bank, matched: cash.matched && bank.matched };
+}

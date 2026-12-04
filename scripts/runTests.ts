@@ -1,3 +1,4 @@
+import { compareBillingPaymentAmounts, getPiBillingPaymentExpectation } from '../src/utils/billingReconciliation';
 import { PDFDocument, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 import { createCrmReportPdf } from '../server/crmReportPdf';
 import { getSelectPopupPlacement } from '../src/utils/selectPopupPlacement';
@@ -15,7 +16,7 @@ import { getLoginFailureMessage, INVALID_LOGIN_MESSAGE, LOGIN_RATE_LIMITED_MESSA
 import { getLoginEnterAction } from '../src/utils/loginKeyboardUtils';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
-import { cloneSnapshotForPersistence, getChangedRecordIds, isCustomerCreationPersistencePath, isDirectFactoryOrderPersistencePath, mergeRelationalRecords, mergeRelationalSettings, selectOrdersSnapshotForPersistence } from '../server/persistenceUtils';
+import { cloneSnapshotForPersistence, getChangedRecordIds, isCustomerCreationPersistencePath, isCustomerDeletionPersistencePath, isDirectFactoryOrderPersistencePath, mergeRelationalRecords, mergeRelationalSettings, selectOrdersSnapshotForPersistence } from '../server/persistenceUtils';
 import { parseOrdersSqlArguments, buildOrdersSqlBackfillPlan, executeOrdersSqlBackfill, executeAccountingAudit } from './reconcileOrdersSql';
 import { loadOrderListAfterBackfill } from '../server/mysqlAdapter';
 import { AUTH_RATE_LIMIT_MAX_ATTEMPTS, recordAuthRequest, type AuthRateLimitEntry } from '../server/authRateLimit';
@@ -605,6 +606,9 @@ const tests: Test[] = [
       assert.equal(cleaned.orderAuditTrail[0].metadata.nested.note.includes('400'), false);
       assert.equal(cleaned.orderAuditTrail[0].description.includes('1,250'), false);
       assert.equal(cleaned.items[0].price, undefined);
+      const accounting = sanitizeCustomerOrderNestedFinancials(order, { includeAccountingData: true, includeQuotedPrice: true });
+      assert.equal(accounting.orderAuditTrail[0].metadata.nested.quotedPrice, 12);
+      assert.equal(accounting.items[0].configurations[0].costPrice, undefined);
       assert.equal(cleaned.items[0].configurations[0].cct, '3K');
       assert.equal(cleaned.customerShopName, 'Test shop');
     }
@@ -718,6 +722,26 @@ const tests: Test[] = [
         assert.equal(dispatchDone.status, 200);
         assert.equal(readyOrder.orderStatus, 'completed');
         assert.equal(readyOrder.billingStatus, 'BILLING_PENDING', 'dispatch without an invoice must not remove the order from Accounting billing pending');
+        db.orders.push({
+          id: 'order-ready-direct', masterOrderId: 'order-ready-direct', factoryStage: 'order_confirmed',
+          factoryDivision: 'PRODUCTION_LINE', orderStatus: 'pending',
+          items: [
+            { id: 'ready-one', quantity: 40, supplyType: 'Finish' },
+            { id: 'ready-two', quantity: 16, supplyType: 'Housing' }
+          ]
+        });
+        const readyDirect = await post('/orders/order-ready-direct/production-stock-check', {
+          readyStockIssue: true, readyStockOnly: true,
+          itemStockSplits: [{ id: 'ready-one', readyStockQty: 20 }, { id: 'ready-two', readyStockQty: 16 }]
+        });
+        assert.equal(readyDirect.status, 200);
+        const direct = db.orders.find((order: any) => order.id === 'order-ready-direct');
+        assert.equal(direct.factoryStage, 'packing');
+        assert.equal(direct.billingStatus, 'BILLING_PENDING');
+        assert.equal(direct.totalDeliverableQty, 36);
+        assert.deepEqual(direct.items.map((item: any) => item.acceptedQuantity), [20, 16]);
+        assert.equal(direct.materialStatus, 'NOT_APPLICABLE');
+        assert.equal(db.materialRequests.some((row: any) => row.masterOrderId === direct.id), false);
         const stockRequest: any = db.materialRequests.find((r: any) => r.masterOrderId === 'order-stock');
         assert.equal(stockRequest.productionRequisitionNotes, stockOrder.productionRequisitionNotes, 'Store Keeper requisition must retain Production instructions');
         assert(db.notifications.some((n: any) => n.recipientId === 'store-work' && n.masterOrderId === 'order-stock'),
@@ -1299,6 +1323,21 @@ const tests: Test[] = [
       const atBottom = getSelectPopupPlacement({ ...mobile, top: 668, bottom: 706 }, 360, 720, 138);
       assert.equal(atBottom.top, undefined);
       assert.equal(atBottom.bottom, 56);
+    }
+  },
+  {
+    name: 'billing compares both payment amounts after excluding old PI balances',
+    run: () => {
+      const expected = getPiBillingPaymentExpectation({
+        cashAmount: 300, bankAmount: 850, billingComparableTotal: 1000,
+        generatorSnapshot: JSON.stringify({ oldCashAmount: 50, oldBankAmount: 100 })
+      });
+      assert.deepEqual(expected, { cashAmount: 250, bankAmount: 750 });
+      assert.equal(compareBillingPaymentAmounts(expected, { cashAmount: 300, bankAmount: 700 })?.matched, false);
+      assert.equal(compareBillingPaymentAmounts(expected, { cashAmount: 250, bankAmount: 750 })?.matched, true);
+      assert.equal(isCustomerDeletionPersistencePath('DELETE', '/api/customers/sample'), true);
+      assert.equal(isCustomerDeletionPersistencePath('DELETE', '/api/orders/sample'), false);
+      assert.equal(isCustomerDeletionPersistencePath('PUT', '/api/customers/sample/status'), false);
     }
   },
   {
