@@ -1706,7 +1706,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         onClose={() => setIsScannerOpen(false)}
         onScanSuccess={handleScanSuccess}
       />
-      {hasOlderOrders && ['new_orders', 'running_orders'].includes(activeNavTab) && <InlineLoadMoreButton hasMore loading={loadingOlderOrders} onClick={() => { void loadOlderOrders(); }} label="Load more orders" loadingLabel="Loading orders…" />}
+      {hasOlderOrders && ['new_orders', 'running_orders', 'completed', 'all_orders'].includes(activeNavTab) && <InlineLoadMoreButton hasMore loading={loadingOlderOrders} onClick={() => { void loadOlderOrders(); }} label="Load more orders" loadingLabel="Loading orders…" />}
     </OperationalDashboardLayout>
   );
 };
