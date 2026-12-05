@@ -588,7 +588,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           if (!isCurrent()) return;
           const data = Array.isArray(payload) ? payload : payload.records || [];
           if (Array.isArray(data)) {
-            pendingInquiryAutoLoadCursorRef.current = undefined;
             setLoadedFeeds(current => current.inquiries ? current : { ...current, inquiries: true });
             const isPendingInquiryPi = (entry: any) => entry.status !== 'converted' && !entry.wonOrderId &&
               ['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').toUpperCase());
@@ -598,7 +597,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               if (preservePendingInquiryPis) {
                 current.filter(isPendingInquiryPi).forEach(entry => pendingInquiryPisById.set(String(entry.id), entry));
               }
-              if (!preservePendingInquiryPis) data.filter(isPendingInquiryPi).forEach((entry: any) => pendingInquiryPisById.set(String(entry.id), entry));
               const selectedMonthHistory = data.filter((entry: any) => !isPendingInquiryPi(entry));
               return [...pendingInquiryPisById.values(), ...selectedMonthHistory];
             });
