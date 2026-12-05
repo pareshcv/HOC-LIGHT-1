@@ -1240,7 +1240,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     setLoadingOlderOrders(true);
     const request = orderRequestSequence.current;
     try {
-      const params = new URLSearchParams({ salesRepId: salesRepUser.id, window: 'older', limit: '50', pendingFirst: '1', orderMonth });
+      const params = new URLSearchParams({ salesRepId: salesRepUser.id, window: 'older', limit: '20', pendingFirst: '1', orderMonth });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetchOrderWrite(`/api/orders?${params.toString()}`);
       if (!res.ok) return res.status >= 500 ? null : false;
