@@ -768,6 +768,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.success) throw new Error(payload.error || 'Could not confirm the PCB mounting stock correction.');
       setPcbMountingJournals(current => current.map(row => row.id === journal.id ? payload.journal : row));
+      setPendingPcbMountingJournals(current => current.filter(row => String(row.id) !== String(journal.id)));
       setPcbMountingJournalMessage(`Deleted voucher ${journal.sourceVoucherNo} stock correction was acknowledged and retained in history.`);
     } catch (error: any) {
       setPcbMountingJournalMessage(error?.message || 'Could not confirm the PCB mounting stock correction.');
@@ -787,6 +788,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.success) throw new Error(payload.error || 'Could not post the PCB mounting stock journal.');
       setPcbMountingJournals(current => current.map(row => row.id === journal.id ? payload.journal : row));
+      setPendingPcbMountingJournals(current => current.filter(row => String(row.id) !== String(journal.id)));
       setPcbMountingJournalMessage(`PCB mounting journal ${journal.sourceVoucherNo} posted to History.`);
     } catch (error: any) {
       setPcbMountingJournalMessage(error?.message || 'Could not post the PCB mounting stock journal.');
@@ -1121,6 +1123,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       const data = await res.json();
       if (res.ok && data.success) {
         setInquiryPiSuccess('Inquiry Estimate PI successfully generated and attached!');
+        setPendingInquiryPiRecords(current => current.filter(record => String(record.id) !== String(selectedInquiryForPi.id)));
+        setInquiryPiPendingTotal(current => Math.max(0, current - 1));
         setTimeout(() => {
           setSelectedInquiryForPi(null);
           setInquiryPiFile('');
