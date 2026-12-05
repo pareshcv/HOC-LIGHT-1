@@ -227,7 +227,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
 
       const [inqRes, ordRes] = await Promise.all([
         fetch(`/api/crm/enquiries?customerId=${encodeURIComponent(currentUser.id)}&limit=50`).catch(() => null),
-        fetch(`/api/orders?customerId=${encodeURIComponent(currentUser.id)}&window=initial&limit=50&pendingFirst=1`).catch(() => null)
+        fetch(`/api/orders?customerId=${encodeURIComponent(currentUser.id)}&window=initial&limit=20&pendingFirst=1`).catch(() => null)
       ]);
       if (inqRes) {
         const d = await safeJson(inqRes);
@@ -270,7 +270,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
     if (!currentUser || !hasMoreOrders || !olderOrderCursor || loadingOlderOrders) return false;
     setLoadingOlderOrders(true);
     try {
-      const params = new URLSearchParams({ customerId: currentUser.id, window: 'older', limit: '50', cursor: olderOrderCursor, pendingFirst: '1' });
+      const params = new URLSearchParams({ customerId: currentUser.id, window: 'older', limit: '20', cursor: olderOrderCursor, pendingFirst: '1' });
       const response = await fetch(`/api/orders?${params.toString()}`);
       if (!response.ok) return null;
       const data = await response.json();
