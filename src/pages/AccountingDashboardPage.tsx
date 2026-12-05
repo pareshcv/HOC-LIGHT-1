@@ -220,7 +220,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   });
   const [hasOlderOrders, setHasOlderOrders] = useState(false);
   const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
-  const pendingQueueAutoLoadCursorRef = useRef<string | null | undefined>(undefined);
   const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
   const [totalOrderCount, setTotalOrderCount] = useState(0);
   const [accountingOrderCounts, setAccountingOrderCounts] = useState({ orderPiPending: 0, stockJvPending: 0, finishedStockChangePending: 0, billingPending: 0, piRevisions: 0, billingHistory: 0, billingTotalAmount: 0, dispatch: 0, dispatchWithoutBill: 0, dispatchWithBill: 0 });
@@ -564,7 +563,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           if (payload.accountingOrderCounts) setAccountingOrderCounts(payload.accountingOrderCounts);
           if (Array.isArray(data)) {
             // Reset the cursor on refresh; pending orders are included before paged history.
-            pendingQueueAutoLoadCursorRef.current = undefined;
             setOrders(data);
             setOrdersFeedError('');
             setOrdersLastSuccessfulRefresh(new Date().toISOString());
@@ -709,28 +707,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       hasInitializedRef.current = true;
     }
     await Promise.all([stockJvResultPromise, finishedStockHistoryResultPromise, mountingResultPromise]);
-  };
-
-  const loadOlderPendingInquiryPis = async () => {
-    if (!inquiryPiHasMore || !inquiryPiCursor || loadingAccountingHistory) return;
-    setLoadingAccountingHistory(true);
-    try {
-      const response = await fetch(`/api/crm/inquiry-pis?status=done&limit=20&historyMonth=${orderMonth}&cursor=${encodeURIComponent(inquiryPiCursor)}&q=${encodeURIComponent(searchQuery.trim())}`);
-      if (!response.ok) return;
-      const payload = await response.json();
-      if (orderMonthRef.current !== orderMonth || searchQueryRef.current !== searchQuery) return;
-      const page: EnquiryRecord[] = Array.isArray(payload) ? payload : payload.records || [];
-      setInquiryPis(current => [...current, ...page.filter(row => !current.some(existing => existing.id === row.id))]);
-      setInquiryPiCursor(payload.nextCursor || null);
-      setInquiryPiHasMore(Boolean(payload.hasMore));
-      setInquiryPiTotal(Number(payload.totalMatches ?? inquiryPiTotal));
-      setInquiryPiPendingTotal(Number(payload.pendingTotal ?? inquiryPiPendingTotal));
-      setInquiryPiDoneTotal(Number(payload.doneTotal ?? inquiryPiDoneTotal));
-    } catch (error) {
-      console.warn('Unable to load older pending inquiry PI records:', error);
-    } finally {
-      setLoadingAccountingHistory(false);
-    }
   };
 
   const loadNextAccountingHistoryPage = async (): Promise<boolean> => {
