@@ -570,7 +570,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               if (preservePendingInquiryPis) {
                 current.filter(isPendingInquiryPi).forEach(entry => pendingInquiryPisById.set(String(entry.id), entry));
               }
-              data.filter(isPendingInquiryPi).forEach((entry: any) => pendingInquiryPisById.set(String(entry.id), entry));
+              if (!preservePendingInquiryPis) data.filter(isPendingInquiryPi).forEach((entry: any) => pendingInquiryPisById.set(String(entry.id), entry));
               const selectedMonthHistory = data.filter((entry: any) => !isPendingInquiryPi(entry));
               return [...pendingInquiryPisById.values(), ...selectedMonthHistory];
             });
@@ -579,7 +579,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             setInquiryPiHasMore(Boolean(payload.hasMore));
             fetchedInquiryTotal = Number(payload.totalMatches ?? data.length);
             setInquiryPiTotal(fetchedInquiryTotal);
-            setInquiryPiPendingTotal(Number(payload.pendingTotal ?? data.length));
+            if (!preservePendingInquiryPis) setInquiryPiPendingTotal(Number(payload.pendingTotal ?? data.length));
             setInquiryPiDoneTotal(Number(payload.doneTotal ?? 0));
           }
         } catch (err) { console.warn('Inquiry PIs response warning in accounting:', err); }
@@ -645,7 +645,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 current.filter((journal: any) => journal.status === 'PENDING' || journal.status === 'REVERSAL_PENDING')
                   .forEach((journal: any) => pendingById.set(String(journal.id), journal));
               }
-              pendingJournals.forEach((journal: any) => pendingById.set(String(journal.id), journal));
+              if (!preservePendingPcbJournals) pendingJournals.forEach((journal: any) => pendingById.set(String(journal.id), journal));
               return [...pendingById.values(), ...monthHistory];
             });
             pcbJournalLoadedQueryRef.current = search;
@@ -980,7 +980,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     activeNavTab === 'delivery_dispatch' ? dispatchOrders.length : 0;
   useEnsureQueueRows({
     queueKey: `accounting:${activeNavTab}`,
-    expectedCount: activeOrderQueueCount,
+    expectedCount: ['billing_history', 'delivery_with_bill', 'pi_revisions'].includes(activeNavTab) ? 0 : activeOrderQueueCount,
     visibleCount: activeOrderQueueVisibleCount,
     hasMore: hasOlderOrders,
     loadingMore: loadingOlderOrders,
@@ -989,7 +989,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   });
   useEnsureQueueRows({
     queueKey: `accounting:stock-history:${activeNavTab}`,
-    expectedCount: activeNavTab === 'jv_history' ? stockJvTotal : activeNavTab === 'finished_stock_history' ? finishedStockJvTotal : 0,
+    expectedCount: 0,
     visibleCount: activeNavTab === 'jv_history' ? jvHistoryList.length : activeNavTab === 'finished_stock_history' ? finishedStockHistoryList.length : 0,
     hasMore: activeNavTab === 'finished_stock_history' ? finishedStockJvHasMore : stockJvHasMore,
     loadingMore: loadingAccountingHistory,
@@ -998,7 +998,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   });
   useEnsureQueueRows({
     queueKey: `accounting:pcb-history:${activeNavTab}`,
-    expectedCount: activeNavTab === 'pcb_mount_history' ? mountPcbHistoryTotal : 0,
+    expectedCount: 0,
     visibleCount: postedPcbMountCount,
     hasMore: mountPcbHistoryHasMore,
     loadingMore: loadingAccountingHistory,
@@ -4373,7 +4373,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
         </div>
       )}
       {['order_pi', 'pi_revisions', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'stock_jv', 'finished_stock_change'].includes(activeNavTab) && <InlineLoadMoreButton hasMore={hasOlderOrders} loading={loadingOlderOrders} onClick={() => { void loadOlderOrders(); }} label="Load more orders" loadingLabel="Loading orders…" />}
-      {['inquiry_pi', 'inquiry_pi_revisions', 'jv_history', 'finished_stock_history', 'pcb_mount_history'].includes(activeNavTab) && <InlineLoadMoreButton hasMore={activeNavTab === 'inquiry_pi' || activeNavTab === 'inquiry_pi_revisions' ? inquiryPiHasMore : activeNavTab === 'finished_stock_history' ? finishedStockJvHasMore : activeNavTab === 'pcb_mount_history' ? mountPcbHistoryHasMore : stockJvHasMore} loading={loadingAccountingHistory} onClick={() => { void loadNextAccountingHistoryPage(); }} label="Load next 50 history records" loadingLabel="Loading history…" />}
+      {['inquiry_pi', 'inquiry_pi_revisions', 'jv_history', 'finished_stock_history', 'pcb_mount_history'].includes(activeNavTab) && <InlineLoadMoreButton hasMore={activeNavTab === 'inquiry_pi' || activeNavTab === 'inquiry_pi_revisions' ? inquiryPiHasMore : activeNavTab === 'finished_stock_history' ? finishedStockJvHasMore : activeNavTab === 'pcb_mount_history' ? mountPcbHistoryHasMore : stockJvHasMore} loading={loadingAccountingHistory} onClick={() => { void loadNextAccountingHistoryPage(); }} label="Load more history records" loadingLabel="Loading history…" />}
     </OperationalDashboardLayout>
   );
 };
