@@ -82,6 +82,15 @@ const AUXILIARY_DOMAIN_TABLES = [
 const RELATIONAL_COLLECTIONS = ['products', 'categories', 'orders', 'enquiries', 'members', 'customers', 'crmCalls', 'crmVisits', 'notifications', 'crmContacts', 'crmProspects', 'crmOpportunities', 'crmFollowUps', 'crmTargets', ...AUXILIARY_DOMAIN_TABLES.map(([collection]) => collection)] as const;
 let lastRelationalSnapshotSignatures: RelationalSnapshotSignatures | null = null;
 
+function isRetryableMySqlConnectionError(error: any): boolean {
+  const code = String(error?.code || '').toUpperCase();
+  const message = String(error?.message || error || '');
+  return [
+    'ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EPIPE',
+    'PROTOCOL_CONNECTION_LOST', 'PROTOCOL_ENQUEUE_AFTER_QUIT', 'POOL_CLOSED'
+  ].includes(code) || /connection (?:is )?in (?:the )?closed state|connection lost|socket hang up|server has gone away|broken pipe/i.test(message);
+}
+
 function relationalRecordFingerprint(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value) || 'null').digest('hex');
 }
@@ -2412,7 +2421,7 @@ async function syncRelationalTables(
     return true;
   } catch (err: any) {
     console.error('[Hostinger MySQL] Error synchronizing relational tables:', err);
-    if (err?.code === 'ORDER_VERSION_CONFLICT') throw err;
+    if (err?.code === 'ORDER_VERSION_CONFLICT' || isRetryableMySqlConnectionError(err)) throw err;
     return false;
   }
 }
@@ -4533,9 +4542,25 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false, ordersSn
       if (!lastRelationalSnapshotSignatures) {
         throw new Error('Orders relational cutover requires initialized row signatures; refusing a broad first-sync/backfill.');
       }
-      const synced = await runRelationalSync(payloadToStore, currentPool, false, 'orders', true, orderIds?.length ? new Set(orderIds) : undefined);
-      if (!synced) throw new Error('Atomic Orders relational transaction failed; no snapshot was written.');
-      return true;
+      const targetOrderIds = orderIds?.length ? new Set(orderIds) : undefined;
+      try {
+        const synced = await runRelationalSync(payloadToStore, currentPool, false, 'orders', true, targetOrderIds);
+        if (!synced) throw new Error('Atomic Orders relational transaction failed; no snapshot was written.');
+        return true;
+      } catch (error) {
+        if (!isRetryableMySqlConnectionError(error)) throw error;
+
+        // A pooled socket can be closed between pool acquisition and the
+        // Orders transaction. The failed transaction is rolled back; reconnect
+        // once and retry the same immutable request snapshot.
+        resetMySQLPool();
+        const retryPool = await initMySQLPool(true);
+        if (!retryPool) throw error;
+        const retried = await runRelationalSync(payloadToStore, retryPool, false, 'orders', true, targetOrderIds);
+        if (!retried) throw new Error('Atomic Orders relational retry failed; no snapshot was written.');
+        console.warn('[Hostinger MySQL] Recovered an Orders write after a transient connection failure.');
+        return true;
+      }
     }
 
     // Safety guard: prevent JSON/KV from overwriting or dropping newer relational records
