@@ -2156,7 +2156,7 @@ tests.push({
     assert.match(accountingSource, /expectedCount: \['billing_history', 'delivery_with_bill', 'pi_revisions'\]\.includes\(activeNavTab\) \? 0 : activeOrderQueueCount/);
     assert.match(accountingSource, /setPendingInquiryPiRecords\(payload\.records\.filter/);
     assert.match(accountingSource, /if \(!preservePendingPcbJournals\) setPendingPcbMountingJournals\(pendingJournals\)/);
-    assert.match(crmServerSource, /const otherAccountingPending = \([\s\S]*?isAccountingDispatchWithoutBill\(order\)/);
+    assert.match(crmServerSource, /const otherAccountingPending = !cancelled && !rejected && \([\s\S]*?isAccountingDispatchWithoutBill\(order\)/);
     assert.match(crmServerSource, /const allVisibleOrders = filtered/);
     assert.match(crmServerSource, /const pendingOrders = allVisibleOrders/);
     assert.match(crmServerSource, /const orderPiPending = pendingOrders\.filter/);
