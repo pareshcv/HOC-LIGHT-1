@@ -2097,7 +2097,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 </section>
               )}
               {!ordersFeedError && activeNavTab === 'finished_stock_change' && accountingOrderCounts.finishedStockChangePending === 0 && <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">No Stock Change JV entries are pending.</div>}
-              {activeNavTab === 'pcb_mount_pending' && !pendingPcbMountingJournals.length > 0 && <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">No PCB Mount JV actions are pending.</div>}
+              {activeNavTab === 'pcb_mount_pending' && pendingPcbMountingJournals.length === 0 && <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">No PCB Mount JV actions are pending.</div>}
             </div>
           )}
 
