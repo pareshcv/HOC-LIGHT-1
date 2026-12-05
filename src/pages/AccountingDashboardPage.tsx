@@ -516,7 +516,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     const preservePendingInquiryPisForQuery = inquiryPiLoadedQueryRef.current === search;
     const pendingInquiryPisResultPromise = preservePendingInquiryPisForQuery
       ? Promise.resolve(null)
-      : settle((async () => {
+      : (async () => {
           let cursor = '';
           let records: EnquiryRecord[] = [];
           let pendingTotal = 0;
@@ -532,11 +532,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             cursor = String(payload.nextCursor);
           }
           return { records, pendingTotal };
-        })()).then(result => {
-          if (!isCurrent() || !result || result.status !== 'fulfilled') return;
-          const payload = result.value;
-          const pendingRows = payload.records;
-          setInquiryPis(current => [...pendingRows, ...current.filter((entry: any) =>
+        })().then(payload => {
+          if (!isCurrent()) return;
+          setInquiryPis(current => [...payload.records, ...current.filter((entry: any) =>
             entry.status === 'converted' || entry.wonOrderId ||
             !['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').toUpperCase())
           )]);
