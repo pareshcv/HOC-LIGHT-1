@@ -396,6 +396,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [jvHistoryList, setJvHistoryList] = useDashboardSnapshotState<StockJvRecord[]>('accounting:stock-jv-history', []);
   const [finishedStockHistoryList, setFinishedStockHistoryList] = useDashboardSnapshotState<StockJvRecord[]>('accounting:finished-stock-jv-history', []);
   const [pcbMountingJournals, setPcbMountingJournals] = useState<any[]>([]);
+  const [pendingPcbMountingJournals, setPendingPcbMountingJournals] = useState<any[]>([]);
+  const [pendingInquiryPiRecords, setPendingInquiryPiRecords] = useState<EnquiryRecord[]>([]);
   const [pcbMountingItems, setPcbMountingItems] = useState<any[]>([]);
   const [pcbMountingSmdItems, setPcbMountingSmdItems] = useState<any[]>([]);
   const [pendingPcbReturnCount, setPendingPcbReturnCount] = useState(0);
@@ -533,10 +535,10 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           return { records, pendingTotal };
         })().then(payload => {
           if (!isCurrent()) return;
-          setInquiryPis(current => [...payload.records, ...current.filter((entry: any) =>
-            entry.status === 'converted' || entry.wonOrderId ||
-            !['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').toUpperCase())
-          )]);
+          setPendingInquiryPiRecords(payload.records.filter((entry: any) =>
+            entry.inquiryPiRequired && entry.status !== 'converted' && !entry.wonOrderId &&
+            ['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').toUpperCase())
+          ));
           setInquiryPiPendingTotal(payload.pendingTotal);
           inquiryPiLoadedQueryRef.current = search;
         }).catch(error => {
@@ -590,15 +592,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             setLoadedFeeds(current => current.inquiries ? current : { ...current, inquiries: true });
             const isPendingInquiryPi = (entry: any) => entry.status !== 'converted' && !entry.wonOrderId &&
               ['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').toUpperCase());
-            const preservePendingInquiryPis = inquiryPiLoadedQueryRef.current === search;
-            const pendingInquiryPisById = new Map<string, EnquiryRecord>();
-            setInquiryPis(current => {
-              if (preservePendingInquiryPis) {
-                current.filter(isPendingInquiryPi).forEach(entry => pendingInquiryPisById.set(String(entry.id), entry));
-              }
-              const selectedMonthHistory = data.filter((entry: any) => !isPendingInquiryPi(entry));
-              return [...pendingInquiryPisById.values(), ...selectedMonthHistory];
-            });
+            setInquiryPis(data.filter((entry: any) => !isPendingInquiryPi(entry)));
 
             setInquiryPiCursor(payload.nextCursor || null);
             setInquiryPiHasMore(Boolean(payload.hasMore));
@@ -664,6 +658,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             const pendingJournals = incomingJournals.filter((journal: any) => journal.status === 'PENDING' || journal.status === 'REVERSAL_PENDING');
             const monthHistory = incomingJournals.filter((journal: any) => journal.status !== 'PENDING' && journal.status !== 'REVERSAL_PENDING');
             const preservePendingPcbJournals = pcbJournalLoadedQueryRef.current === search;
+            if (!preservePendingPcbJournals) setPendingPcbMountingJournals(pendingJournals);
             setPcbMountingJournals(current => {
               const pendingById = new Map<string, any>();
               if (preservePendingPcbJournals) {
@@ -908,7 +903,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const allInquiryPisForQueues = inquiryPis.slice().sort(sortByNewestFirst);
 
   // Dataset calculations (Converted/Won inquiries move to Order PI and are excluded from Inquiry PI Pending)
-  const pendingInquiryPis = allInquiryPisForQueues.filter(i => 
+  const pendingInquiryPis = pendingInquiryPiRecords.filter(i => 
     i.inquiryPiRequired && 
     i.status !== 'converted' &&
     !i.wonOrderId &&
@@ -1024,7 +1019,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
   // Four top-level accounting stages, with detailed work areas in their subtabs.
   const proformaPendingCount = inquiryPiPendingTotal + accountingOrderCounts.orderPiPending;
-  const stockJournalPendingCount = accountingOrderCounts.stockJvPending + accountingOrderCounts.finishedStockChangePending + pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length;
+  const stockJournalPendingCount = accountingOrderCounts.stockJvPending + accountingOrderCounts.finishedStockChangePending + pendingPcbMountingJournals.length;
   const distributionCards: DistributionCardItem[] = [
     { id: 'proforma_invoice', label: 'Proforma Invoice', compactLabel: 'PI', count: proformaPendingCount, colorClass: 'text-amber-600' },
     { id: 'stock_journal', label: 'Stock Journal', compactLabel: 'Stock', count: stockJournalPendingCount, colorClass: 'text-cyan-600' },
@@ -1707,7 +1702,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 stock_journal: [
                   { id: 'stock_jv', label: 'Material Issue JV', compactLabel: 'ISSUE', count: loadedFeeds.orders ? accountingOrderCounts.stockJvPending : undefined },
                   { id: 'finished_stock_change', label: 'Stock Change JV', compactLabel: 'STK', count: loadedFeeds.orders ? accountingOrderCounts.finishedStockChangePending : undefined },
-                  { id: 'pcb_mount_pending', label: 'PCB Mount JV', compactLabel: 'PCB JV', count: loadedFeeds.pcb ? pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length : undefined },
+                  { id: 'pcb_mount_pending', label: 'PCB Mount JV', compactLabel: 'PCB JV', count: loadedFeeds.pcb ? pendingPcbMountingJournals.length : undefined },
                   { id: 'jv_history', label: 'Material Issue History', compactLabel: 'ISS H', count: loadedFeeds.material ? stockJvTotal : undefined },
                   { id: 'finished_stock_history', label: 'Stock Change History', compactLabel: 'STK H', count: loadedFeeds.finished ? finishedStockJvTotal : undefined },
                   { id: 'pcb_mount_history', label: 'PCB Mount History', compactLabel: 'PCB H', count: loadedFeeds.pcb ? mountPcbHistoryTotal : undefined }
@@ -1970,11 +1965,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       ? `${stockJvPendingOrders.length} loaded of ${accountingOrderCounts.stockJvPending || stockJvPendingOrders.length} total`
                       : activeNavTab === 'finished_stock_change'
                       ? `${finishedStockChangePendingOrders.length} loaded of ${accountingOrderCounts.finishedStockChangePending || finishedStockChangePendingOrders.length} total`
-                      : `${pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length} loaded`}
+                      : `${pendingPcbMountingJournals.length} loaded`}
                   </p>
                 </div>
                 <span className="inline-flex items-center justify-center text-center shrink-0 w-auto px-3 py-1 bg-cyan-50 text-cyan-800 border border-cyan-200 rounded-full text-xs font-bold leading-tight">
-                  {activeNavTab === 'stock_jv' ? accountingOrderCounts.stockJvPending : activeNavTab === 'finished_stock_change' ? accountingOrderCounts.finishedStockChangePending : pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length} Pending
+                  {activeNavTab === 'stock_jv' ? accountingOrderCounts.stockJvPending : activeNavTab === 'finished_stock_change' ? accountingOrderCounts.finishedStockChangePending : pendingPcbMountingJournals.length} Pending
                 </span>
               </div>
 
@@ -1983,12 +1978,12 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   Loading older pending orders so the full stock journal queue is visible ({stockJvPendingOrders.length} of {accountingOrderCounts.stockJvPending})…
                 </p>
               )}
-              {activeNavTab === 'pcb_mount_pending' && pcbMountingJournals.some(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING') && (
+              {activeNavTab === 'pcb_mount_pending' && pendingPcbMountingJournals.length > 0 && (
                 <div className="space-y-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 px-0.5"><div><h3 className="font-bold text-sm sm:text-base text-slate-900">PCB Mounting Usage Journals</h3><p className="text-xs text-slate-600">Job-work return usage journals and deleted-voucher stock corrections.</p></div><span className="rounded-full border pcb-journal-theme-badge px-2.5 py-1 text-xs font-bold">{pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length} Pending action(s)</span></div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-0.5"><div><h3 className="font-bold text-sm sm:text-base text-slate-900">PCB Mounting Usage Journals</h3><p className="text-xs text-slate-600">Job-work return usage journals and deleted-voucher stock corrections.</p></div><span className="rounded-full border pcb-journal-theme-badge px-2.5 py-1 text-xs font-bold">{pendingPcbMountingJournals.length} Pending action(s)</span></div>
                   {pcbMountingJournalMessage && <p role="status" data-theme-surface-level="3"
  className="rounded-lg bg-white px-3 py-2 text-xs font-semibold text-slate-900">{pcbMountingJournalMessage}</p>}
-                  {pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').map(journal => (
+                  {pendingPcbMountingJournals.map(journal => (
                     <article id={`order-card-pcb-${journal.id}`} data-order-id={journal.sourceVoucherNo || journal.id} data-theme-order-card="true" key={journal.id} className={journal.status === 'REVERSAL_PENDING' ? 'rounded-2xl border-2 border-rose-400 bg-rose-50 p-4 sm:p-5 space-y-2.5 accounting-card-neutral' : 'rounded-2xl border pcb-journal-theme-outline bg-white p-4 sm:p-5 space-y-2.5 accounting-card-neutral'}>
                       <div className="flex flex-wrap items-center justify-between gap-2"><div><strong className="font-mono text-base sm:text-lg pcb-journal-theme-text">{journal.sourceVoucherNo}</strong><p className="text-xs sm:text-sm text-slate-600">{journal.partyName} · {journal.date}</p></div>{journal.status === 'REVERSAL_PENDING' ? <button type="button" disabled={postingPcbMountingJournalId === journal.id} onClick={() => void acknowledgePcbMountingReversal(journal)} className="rounded-xl bg-rose-700 px-3.5 py-2 text-xs sm:text-sm font-bold text-white disabled:opacity-50">{postingPcbMountingJournalId === journal.id ? 'Saving…' : 'Confirm stock correction'}</button> : <button type="button" disabled={postingPcbMountingJournalId === journal.id} onClick={() => void postPcbMountingJournal(journal)} className="rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold disabled:opacity-50" data-theme-button="primary">{postingPcbMountingJournalId === journal.id ? 'Posting…' : 'Post Journal'}</button>}</div>
                       {journal.status === 'REVERSAL_PENDING' && <p role="alert" className="mt-2 rounded-lg border border-rose-300 bg-white px-3 py-2 text-xs font-bold text-rose-900">{journal.reversalNotice || 'Source voucher deleted. Verify the posted stock entry and confirm its removal or reversal.'}</p>}
@@ -2098,7 +2093,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 </section>
               )}
               {!ordersFeedError && activeNavTab === 'finished_stock_change' && accountingOrderCounts.finishedStockChangePending === 0 && <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">No Stock Change JV entries are pending.</div>}
-              {activeNavTab === 'pcb_mount_pending' && !pcbMountingJournals.some(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING') && <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">No PCB Mount JV actions are pending.</div>}
+              {activeNavTab === 'pcb_mount_pending' && !pendingPcbMountingJournals.length > 0 && <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">No PCB Mount JV actions are pending.</div>}
             </div>
           )}
 
