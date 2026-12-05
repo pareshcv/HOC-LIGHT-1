@@ -6042,7 +6042,7 @@ identifier, password } = req.body;
       ? hasInquiryPiInMonth(entry, historyMonth) : getInquiryPiHistory(entry).length > 0;
     let pis = (db.enquiries || []).filter(e => e.inquiryPiRequired);
     if (status === 'pending') {
-      pis = pis.filter(e => e.status !== 'converted' && !e.wonOrderId && (e.inquiryPiStatus === 'PENDING' || !e.inquiryPiStatus || e.inquiryPiStatus === 'REJECTED'));
+      pis = pis.filter(isPending);
     } else if (status === 'done') {
       pis = pis.filter(e => ['GENERATED', 'VERIFIED', 'ACCEPTED'].includes(String(e.inquiryPiStatus || '').toUpperCase()) || getInquiryPiHistory(e).length > 0);
     }
