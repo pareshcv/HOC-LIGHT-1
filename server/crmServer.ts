@@ -7820,7 +7820,7 @@ identifier, password } = req.body;
           const piPending = !cancelled && !rejected && isAccountingOrderPiPending(order);
           const stockPending = !cancelled && !rejected && isAccountingStockJournalPending(order);
           const otherAccountingPending = !cancelled && !rejected && (
-            isAccountingFinishedStockChangePending(order) || isAccountingBillingPending(order) || isAccountingDispatch(order)
+            isAccountingFinishedStockChangePending(order) || isAccountingBillingPending(order) || isAccountingDispatchWithoutBill(order)
           );
           const actionable = !cancelled && !rejected && (!completed || piPending || stockPending || otherAccountingPending);
           if (actionable) pending.push(order);
