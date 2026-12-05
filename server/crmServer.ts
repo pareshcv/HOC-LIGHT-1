@@ -11494,12 +11494,18 @@ identifier, password } = req.body;
       !journalHistoryMonth || !isJournalHistory(row) ||
       accountingHistoryMonth(row.postedAt, row.reversedAt, row.cancelledAt, row.date, row.createdAt) === journalHistoryMonth);
     const mountingPcbHistoryTotal = mountingPcbStockJournalRows.filter(isJournalHistory).length;
+    const historyOnly = String(req.query.stockJournalHistoryOnly || '') === '1';
     const visibleStockJournals = journalHistoryMonth
       ? [
-          ...(Number(req.query.stockJournalCursor || 0) === 0 ? mountingPcbStockJournalRows.filter(row => !isJournalHistory(row)) : []),
+          ...(!historyOnly && Number(req.query.stockJournalCursor || 0) === 0
+            ? mountingPcbStockJournalRows.filter(row => !isJournalHistory(row))
+            : []),
           ...pageCollection(mountingPcbStockJournalRows.filter(isJournalHistory), 'stockJournalCursor')
         ]
-      : pageCollection(mountingPcbStockJournalRows, 'stockJournalCursor');
+      : pageCollection(
+          historyOnly ? mountingPcbStockJournalRows.filter(isJournalHistory) : mountingPcbStockJournalRows,
+          'stockJournalCursor'
+        );
     const transactionPredicate = (row: any) => {
       const date = String(req.query.date || '');
       const partyId = String(req.query.partyId || '');
