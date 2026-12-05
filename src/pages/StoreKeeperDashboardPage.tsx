@@ -344,7 +344,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     if (loadingOlderOrders) return null;
     setLoadingOlderOrders(true);
     try {
-      const params = new URLSearchParams({ window: 'older', limit: '50', pendingFirst: '1', orderMonth: currentReportMonth() });
+      const params = new URLSearchParams({ window: 'older', limit: '20', pendingFirst: '1', orderMonth: currentReportMonth() });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetchOrderWrite(`/api/orders?${params.toString()}`, {
         headers: getAuthHeaders(),
