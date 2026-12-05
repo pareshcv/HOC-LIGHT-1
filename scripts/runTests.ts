@@ -2150,9 +2150,11 @@ tests.push({
     assert.match(pipelineCardsSource, /pipeline-stage-count-badge/);
     assert.match(accountingSource, /desktopBadgeLayout/);
     assert.match(accountingSource, /lg:text-base/);
-    assert.match(accountingSource, /pendingQueueAutoLoadCursorRef\.current = undefined/);
-    assert.match(accountingSource, /loadOlderPendingInquiryPis/);
-    assert.match(accountingSource, /pendingInquiryAutoLoadCursorRef\.current = undefined/);
+    assert.match(accountingSource, /const pendingInquiryPisResultPromise =/);
+    assert.match(accountingSource, /new URLSearchParams\(\{ status: 'pending', limit: '50', q: search \}\)/);
+    assert.match(accountingSource, /status=done&limit=20&historyMonth=\$\{month\}/);
+    assert.match(accountingSource, /expectedCount: \['billing_history', 'delivery_with_bill', 'pi_revisions'\]\.includes\(activeNavTab\) \? 0 : activeOrderQueueCount/);
+    assert.match(crmServerSource, /isAccountingDispatchWithoutBill\(order\)/);
     assert.match(crmServerSource, /const allVisibleOrders = filtered/);
     assert.match(crmServerSource, /const pendingOrders = allVisibleOrders/);
     assert.match(crmServerSource, /const orderPiPending = pendingOrders\.filter/);
