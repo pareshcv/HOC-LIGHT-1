@@ -1,6 +1,7 @@
 import React from 'react';
 import { Camera, Package, Truck, FileText, CheckCircle2, Eye, Boxes, Sparkles } from 'lucide-react';
 import { useDocumentViewer } from '../../context/DocumentViewerContext';
+import { getOperationalThumbnailUrl, getThumbnailMediaUrl } from '../../utils/privateMedia';
 import { AuthenticatedMediaImage } from '../common/AuthenticatedMediaImage';
 import { FactoryPhoto } from '../../types';
 
@@ -10,6 +11,7 @@ export interface OrderStagePhotosGridProps {
   showTitle?: boolean;
   className?: string;
   emptyMessage?: string;
+  thumbnailPreviewsOnly?: boolean;
 }
 
 export interface CollectedPhotoItem {
@@ -221,7 +223,8 @@ export const OrderStagePhotosGrid: React.FC<OrderStagePhotosGridProps> = ({
   variant = 'full',
   showTitle = true,
   className = '',
-  emptyMessage
+  emptyMessage,
+  thumbnailPreviewsOnly = false
 }) => {
   const { openDocumentViewer } = useDocumentViewer();
   const photos = extractAllOrderPhotos(order);
@@ -267,6 +270,10 @@ export const OrderStagePhotosGrid: React.FC<OrderStagePhotosGridProps> = ({
     }
   };
 
+  const previewUrl = (item: CollectedPhotoItem) => thumbnailPreviewsOnly
+    ? getOperationalThumbnailUrl(item.url) || item.thumbnailUrl || getThumbnailMediaUrl(item.url)
+    : item.thumbnailUrl || item.url;
+
   // 1. Compact View (Used in dense table rows or cards)
   if (variant === 'compact') {
     return (
@@ -279,11 +286,18 @@ export const OrderStagePhotosGrid: React.FC<OrderStagePhotosGridProps> = ({
             className="group relative w-9 h-9 rounded-lg overflow-hidden border border-slate-300 hover:border-amber-500 shadow-2xs cursor-pointer bg-slate-900 flex-shrink-0 transition-transform active:scale-95"
             title={`${item.stageLabel}: Click to view full swipeable gallery (${idx + 1}/${photos.length})`}
           >
-            <AuthenticatedMediaImage
-              url={item.thumbnailUrl || item.url}
-              alt={item.stageLabel}
-              className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-150"
-            />
+            {!previewUrl(item) ? (
+              <Camera aria-hidden="true" className="mx-auto h-4 w-4 text-white" />
+            ) : (
+              <AuthenticatedMediaImage
+                url={previewUrl(item) || ''}
+                alt={item.stageLabel}
+                deferUntilVisible={thumbnailPreviewsOnly}
+                thumbnailOnly={thumbnailPreviewsOnly}
+                thumbnailFallbackUrl={thumbnailPreviewsOnly ? item.thumbnailUrl || getThumbnailMediaUrl(item.url) || undefined : undefined}
+                className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-150"
+              />
+            )}
             <span className={`absolute bottom-0 inset-x-0 text-[8px] font-black uppercase text-center py-0.5 leading-none ${item.badgeBg} ${item.badgeText}`}>
               #{idx + 1}
             </span>
@@ -319,11 +333,14 @@ export const OrderStagePhotosGrid: React.FC<OrderStagePhotosGridProps> = ({
             className="group relative w-[calc((100%_-_1rem)/3)] shrink-0 snap-start rounded-xl sm:w-auto sm:shrink sm:rounded-2xl overflow-hidden border border-slate-200 hover:border-amber-400 bg-slate-950 shadow-2xs cursor-pointer transition-all duration-150 hover:shadow-md h-28 sm:h-36 flex flex-col justify-between"
           >
             {/* Background Image */}
-            <AuthenticatedMediaImage
-              url={item.url}
+            {previewUrl(item) && <AuthenticatedMediaImage
+              url={previewUrl(item) || ''}
               alt={item.stageLabel}
+              deferUntilVisible={thumbnailPreviewsOnly}
+              thumbnailOnly={thumbnailPreviewsOnly}
+                thumbnailFallbackUrl={thumbnailPreviewsOnly ? item.thumbnailUrl || getThumbnailMediaUrl(item.url) || undefined : undefined}
               className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-200 opacity-90 group-hover:opacity-100"
-            />
+            />}
 
             {/* Gradient Overlays for readable text */}
             <div className="absolute inset-0 bg-gradient-to-b from-slate-950/70 via-transparent to-slate-950/85 pointer-events-none" />

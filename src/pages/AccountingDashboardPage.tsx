@@ -1,3 +1,4 @@
+import { hasInquiryPiInMonth, hasOrderPiInMonth } from '../utils/accountingHistoryMonth';
 import { formatPiSplitShareMessage } from '../utils/piShareMessage';
 import { useEnsureQueueRows } from '../hooks/useEnsureQueueRows';
 import { InternalProformaInvoiceGenerator } from '../components/dashboard/InternalProformaInvoiceGenerator';
@@ -206,22 +207,31 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   });
   const [orderMonth, setOrderMonth] = useState(currentReportMonth);
   const orderMonthRef = React.useRef(orderMonth);
+  const [loadedOrderMonth, setLoadedOrderMonth] = useState<string>();
+  const isOrderMonthLoaded = loadedOrderMonth === orderMonth;
   const { options: orderMonthOptions } = useOrderMonthOptions('accounting');
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('accounting:orders', []);
   const [ordersFeedError, setOrdersFeedError] = useState('');
   const [ordersLastSuccessfulRefresh, setOrdersLastSuccessfulRefresh] = useState<string | null>(null);
   const ordersRequestSequenceRef = useRef(0);
+  const accountingRequestRef = useRef<AbortController | null>(null);
+  const [loadedFeeds, setLoadedFeeds] = useState({
+    orders: false, inquiries: false, material: false, finished: false, pcb: false
+  });
   const [hasOlderOrders, setHasOlderOrders] = useState(false);
   const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
-  const pendingQueueAutoLoadCursorRef = useRef<string | null | undefined>(undefined);
   const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
   const [totalOrderCount, setTotalOrderCount] = useState(0);
   const [accountingOrderCounts, setAccountingOrderCounts] = useState({ orderPiPending: 0, stockJvPending: 0, finishedStockChangePending: 0, billingPending: 0, piRevisions: 0, billingHistory: 0, billingTotalAmount: 0, dispatch: 0, dispatchWithoutBill: 0, dispatchWithBill: 0 });
   const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
   const [inquiryPis, setInquiryPis] = useDashboardSnapshotState<EnquiryRecord[]>('accounting:inquiry-pis', []);
+  const inquiryPiLoadedQueryRef = useRef<string | null>(null);
+  const pcbJournalLoadedQueryRef = useRef<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState('');
+  const searchQueryRef = useRef(searchQuery);
+  searchQueryRef.current = searchQuery;
   const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
   const [syncing, setSyncing] = useState(false);
   const [isScannerOpen, setIsScannerOpen] = useState<boolean>(false);
@@ -386,11 +396,12 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [jvHistoryList, setJvHistoryList] = useDashboardSnapshotState<StockJvRecord[]>('accounting:stock-jv-history', []);
   const [finishedStockHistoryList, setFinishedStockHistoryList] = useDashboardSnapshotState<StockJvRecord[]>('accounting:finished-stock-jv-history', []);
   const [pcbMountingJournals, setPcbMountingJournals] = useState<any[]>([]);
+  const [pendingPcbMountingJournals, setPendingPcbMountingJournals] = useState<any[]>([]);
+  const [pendingInquiryPiRecords, setPendingInquiryPiRecords] = useState<EnquiryRecord[]>([]);
   const [pcbMountingItems, setPcbMountingItems] = useState<any[]>([]);
   const [pcbMountingSmdItems, setPcbMountingSmdItems] = useState<any[]>([]);
   const [pendingPcbReturnCount, setPendingPcbReturnCount] = useState(0);
   const [inquiryPiCursor, setInquiryPiCursor] = useState<string | null>(null);
-  const pendingInquiryAutoLoadCursorRef = useRef<string | null | undefined>(undefined);
   const [inquiryPiHasMore, setInquiryPiHasMore] = useState(false);
   const [inquiryPiTotal, setInquiryPiTotal] = useState(0);
   const [inquiryPiPendingTotal, setInquiryPiPendingTotal] = useState(0);
@@ -468,16 +479,17 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     return { response, payload };
   };
 
-  const fetchOrdersWithRetry = async (url: string): Promise<Response> => {
+  const fetchOrdersWithRetry = async (url: string, signal?: AbortSignal): Promise<Response> => {
     let lastError: unknown = null;
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
-        const response = await fetch(url, { cache: 'no-store' });
+        signal?.throwIfAborted();
+        const response = await fetch(url, { cache: 'no-store', signal });
         if (response.status < 500 || attempt === 2) return response;
         lastError = new Error(`Orders request failed (HTTP ${response.status}).`);
       } catch (error) {
         lastError = error;
-        if (attempt === 2) throw error;
+        if (signal?.aborted || attempt === 2) throw error;
       }
       await new Promise(resolve => window.setTimeout(resolve, 300 * (attempt + 1)));
     }
@@ -486,27 +498,62 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
   const loadData = async (isSilent = false) => {
     const requestSequence = ++ordersRequestSequenceRef.current;
+    accountingRequestRef.current?.abort();
+    const controller = new AbortController();
+    accountingRequestRef.current = controller;
+    const { signal } = controller;
+    const month = orderMonthRef.current;
+    const search = searchQueryRef.current.trim();
+    const query = encodeURIComponent(search);
+    const isCurrent = () => !signal.aborted && requestSequence === ordersRequestSequenceRef.current
+      && month === orderMonthRef.current && search === searchQueryRef.current.trim();
     if (!isSilent) setLoading(true);
-    try {
-      // Hydrate each dashboard feed in parallel so the default view becomes useful
-      // as soon as the slowest first-page request completes.
-      const [ordersResult, inquiriesResult, stockJvResult, finishedStockHistoryResult, mountingResult] = await Promise.allSettled([
-        fetchOrdersWithRetry(`/api/orders?window=initial&limit=50&pendingFirst=1&month=${orderMonthRef.current}&orderMonth=${orderMonthRef.current}&q=${encodeURIComponent(searchQuery.trim())}`),
-        fetch(`/api/crm/inquiry-pis?limit=50&q=${encodeURIComponent(searchQuery.trim())}`),
-        fetch(`/api/accounting/stock-jv-history?recordType=MATERIAL_ISSUE&limit=50&q=${encodeURIComponent(searchQuery.trim())}`),
-        fetch(`/api/accounting/stock-jv-history?recordType=FINISHED_STOCK_CHANGE&limit=50&q=${encodeURIComponent(searchQuery.trim())}`),
-        fetch(`/api/accounting/mounting-pcb?limit=50&q=${encodeURIComponent(searchQuery.trim())}`)
-      ]);
-      if (requestSequence !== ordersRequestSequenceRef.current) return;
 
-      let fetchedOrders: OrderRecord[] = [];
-      let fetchedOrderTotal = 0;
-      let fetchedInquiryTotal = 0;
+    const settle = (request: Promise<Response>): Promise<PromiseSettledResult<Response>> =>
+      request.then(value => ({ status: 'fulfilled', value }), reason => ({ status: 'rejected', reason }));
+
+    let fetchedOrderTotal: number | undefined;
+    let fetchedInquiryTotal: number | undefined;
+    const preservePendingInquiryPisForQuery = inquiryPiLoadedQueryRef.current === search;
+    const pendingInquiryPisResultPromise = preservePendingInquiryPisForQuery
+      ? Promise.resolve(null)
+      : (async () => {
+          let cursor = '';
+          let records: EnquiryRecord[] = [];
+          let pendingTotal = 0;
+          for (let pageIndex = 0; pageIndex < 20; pageIndex += 1) {
+            const params = new URLSearchParams({ status: 'pending', limit: '50', q: search });
+            if (cursor) params.set('cursor', cursor);
+            const response = await fetch(`/api/crm/inquiry-pis?${params.toString()}`, { signal });
+            if (!response.ok) throw new Error(`Inquiry PI pending request failed (HTTP ${response.status}).`);
+            const payload = await response.json();
+            records = records.concat(Array.isArray(payload) ? payload : payload.records || []);
+            pendingTotal = Number(payload.pendingTotal ?? records.length);
+            if (!payload.hasMore || !payload.nextCursor) break;
+            cursor = String(payload.nextCursor);
+          }
+          return { records, pendingTotal };
+        })().then(payload => {
+          if (!isCurrent()) return;
+          setPendingInquiryPiRecords(payload.records.filter((entry: any) =>
+            entry.inquiryPiRequired && entry.status !== 'converted' && !entry.wonOrderId &&
+            ['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').toUpperCase())
+          ));
+          setInquiryPiPendingTotal(payload.pendingTotal);
+          inquiryPiLoadedQueryRef.current = search;
+        }).catch(error => {
+          if (isCurrent()) console.warn('Inquiry PI pending fetch warning in accounting:', error);
+        });
+    const ordersResultPromise = settle(fetchOrdersWithRetry(`/api/orders?window=initial&limit=20&pendingFirst=1&piHistoryMonth=${month}&month=${month}&orderMonth=${month}&q=${query}`, signal)).then(async ordersResult => {
+      if (!isCurrent()) return;
       if (ordersResult.status === 'fulfilled' && ordersResult.value.ok) {
         try {
           const payload = await ordersResult.value.json();
+          if (!isCurrent()) return;
           const data = Array.isArray(payload) ? payload : payload.orders || [];
           if (!payload.accountingOrderCounts) throw new Error('The order response did not contain queue totals.');
+          setLoadedFeeds(current => current.orders ? current : { ...current, orders: true });
+          setLoadedOrderMonth(month);
           setHasOlderOrders(Boolean(payload.hasMore));
           setOlderOrdersCursor(payload.nextCursor || null);
           fetchedOrderTotal = Number(payload.totalMatches ?? data.length);
@@ -515,13 +562,12 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           if (payload.accountingOrderCounts) setAccountingOrderCounts(payload.accountingOrderCounts);
           if (Array.isArray(data)) {
             // Reset the cursor on refresh; pending orders are included before paged history.
-            pendingQueueAutoLoadCursorRef.current = undefined;
-            fetchedOrders = data;
             setOrders(data);
             setOrdersFeedError('');
             setOrdersLastSuccessfulRefresh(new Date().toISOString());
           }
         } catch (err) {
+          if (!isCurrent()) return;
           console.warn('Orders response warning in accounting:', err);
           setOrdersFeedError('Accounting orders could not be read. Retry the request.');
         }
@@ -531,41 +577,45 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         setOrdersFeedError(`Accounting orders could not be read${status ? ` (HTTP ${status})` : ' because the network request failed'}. Retry the request.`);
       }
 
-      let fetchedInq: EnquiryRecord[] = [];
+    }).finally(() => {
+      if (requestSequence === ordersRequestSequenceRef.current) setLoading(false);
+    });
+
+    const inquiriesResultPromise = settle(fetch(`/api/crm/inquiry-pis?status=done&limit=20&historyMonth=${month}&q=${query}`, { signal })).then(async inquiriesResult => {
+      if (!isCurrent()) return;
       if (inquiriesResult.status === 'fulfilled' && inquiriesResult.value.ok) {
         try {
           const payload = await inquiriesResult.value.json();
+          if (!isCurrent()) return;
           const data = Array.isArray(payload) ? payload : payload.records || [];
           if (Array.isArray(data)) {
-            fetchedInq = data;
-            pendingInquiryAutoLoadCursorRef.current = undefined;
-            setInquiryPis(data);
+            setLoadedFeeds(current => current.inquiries ? current : { ...current, inquiries: true });
+            const isPendingInquiryPi = (entry: any) => entry.status !== 'converted' && !entry.wonOrderId &&
+              ['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').toUpperCase());
+            setInquiryPis(data.filter((entry: any) => !isPendingInquiryPi(entry)));
+
             setInquiryPiCursor(payload.nextCursor || null);
             setInquiryPiHasMore(Boolean(payload.hasMore));
             fetchedInquiryTotal = Number(payload.totalMatches ?? data.length);
             setInquiryPiTotal(fetchedInquiryTotal);
-            setInquiryPiPendingTotal(Number(payload.pendingTotal ?? data.length));
+
             setInquiryPiDoneTotal(Number(payload.doneTotal ?? 0));
           }
         } catch (err) { console.warn('Inquiry PIs response warning in accounting:', err); }
       } else if (inquiriesResult.status === 'rejected') {
         console.warn('Inquiry PIs fetch warning in accounting:', inquiriesResult.reason);
       }
+    });
 
-      const totalIncomingCount = fetchedOrderTotal + fetchedInquiryTotal;
-      if (hasInitializedRef.current && prevIncomingCountRef.current !== null && totalIncomingCount > prevIncomingCountRef.current) {
-        playIncomingChime();
-        setIncomingBanner('💰 New Billing / PI Request Received!');
-        setTimeout(() => setIncomingBanner(null), 6000);
-      }
-      prevIncomingCountRef.current = totalIncomingCount;
-      hasInitializedRef.current = true;
-
+    const stockJvResultPromise = settle(fetch(`/api/accounting/stock-jv-history?recordType=MATERIAL_ISSUE&limit=20&historyMonth=${month}&q=${query}`, { signal })).then(async stockJvResult => {
+      if (!isCurrent()) return;
       if (stockJvResult.status === 'fulfilled' && stockJvResult.value.ok) {
         try {
           const payload = await stockJvResult.value.json();
+          if (!isCurrent()) return;
           const data = Array.isArray(payload) ? payload : payload.records || [];
           if (Array.isArray(data)) {
+            setLoadedFeeds(current => current.material ? current : { ...current, material: true });
             setJvHistoryList(data);
             setStockJvCursor(payload.nextCursor || null);
             setStockJvHasMore(Boolean(payload.hasMore));
@@ -575,12 +625,17 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       } else if (stockJvResult.status === 'rejected') {
         console.warn('Stock JV history fetch warning in accounting:', stockJvResult.reason);
       }
+    });
 
+    const finishedStockHistoryResultPromise = settle(fetch(`/api/accounting/stock-jv-history?recordType=FINISHED_STOCK_CHANGE&limit=20&historyMonth=${month}&q=${query}`, { signal })).then(async finishedStockHistoryResult => {
+      if (!isCurrent()) return;
       if (finishedStockHistoryResult.status === 'fulfilled' && finishedStockHistoryResult.value.ok) {
         try {
           const payload = await finishedStockHistoryResult.value.json();
+          if (!isCurrent()) return;
           const data = Array.isArray(payload) ? payload : payload.records || [];
           if (Array.isArray(data)) {
+            setLoadedFeeds(current => current.finished ? current : { ...current, finished: true });
             setFinishedStockHistoryList(data);
             setFinishedStockJvCursor(payload.nextCursor || null);
             setFinishedStockJvHasMore(Boolean(payload.hasMore));
@@ -590,15 +645,36 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       } else if (finishedStockHistoryResult.status === 'rejected') {
         console.warn('Finished stock JV history fetch warning in accounting:', finishedStockHistoryResult.reason);
       }
+    });
 
+    const mountingResultPromise = settle(fetch(`/api/accounting/mounting-pcb?limit=20&stockJournalHistoryMonth=${month}&stockJournalHistoryOnly=${pcbJournalLoadedQueryRef.current === search ? '1' : '0'}&q=${query}`, { signal })).then(async mountingResult => {
+      if (!isCurrent()) return;
       if (mountingResult.status === 'fulfilled' && mountingResult.value.ok) {
         try {
           const data = await mountingResult.value.json();
-          if (Array.isArray(data.mountingPcbStockJournals)) setPcbMountingJournals(data.mountingPcbStockJournals);
+          if (!isCurrent()) return;
+          if (Array.isArray(data.mountingPcbStockJournals)) {
+            const incomingJournals = data.mountingPcbStockJournals;
+            const pendingJournals = incomingJournals.filter((journal: any) => journal.status === 'PENDING' || journal.status === 'REVERSAL_PENDING');
+            const monthHistory = incomingJournals.filter((journal: any) => journal.status !== 'PENDING' && journal.status !== 'REVERSAL_PENDING');
+            const preservePendingPcbJournals = pcbJournalLoadedQueryRef.current === search;
+            if (!preservePendingPcbJournals) setPendingPcbMountingJournals(pendingJournals);
+            setPcbMountingJournals(current => {
+              const pendingById = new Map<string, any>();
+              if (preservePendingPcbJournals) {
+                current.filter((journal: any) => journal.status === 'PENDING' || journal.status === 'REVERSAL_PENDING')
+                  .forEach((journal: any) => pendingById.set(String(journal.id), journal));
+              }
+              if (!preservePendingPcbJournals) pendingJournals.forEach((journal: any) => pendingById.set(String(journal.id), journal));
+              return [...pendingById.values(), ...monthHistory];
+            });
+            pcbJournalLoadedQueryRef.current = search;
+          }
           if (Array.isArray(data.items)) setPcbMountingItems(data.items);
           if (Array.isArray(data.smdItems)) setPcbMountingSmdItems(data.smdItems);
           if (typeof data.pendingReturnSubmissionCount === 'number') setPendingPcbReturnCount(data.pendingReturnSubmissionCount);
           else if (Array.isArray(data.returnSubmissions)) setPendingPcbReturnCount(data.returnSubmissions.filter((row: any) => row.status === 'SUBMITTED').length);
+          setLoadedFeeds(current => current.pcb ? current : { ...current, pcb: true });
           const stockPage = data.pagination?.stockJournal;
           setMountPcbHistoryCursor(stockPage?.nextCursor || null);
           setMountPcbHistoryHasMore(Boolean(stockPage?.hasMore));
@@ -607,33 +683,20 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       } else if (mountingResult.status === 'rejected') {
         console.warn('PCB mounting fetch warning in accounting:', mountingResult.reason);
       }
-    } catch (err) {
-      console.warn('Accounting data loading notice:', err);
-      setOrdersFeedError('Accounting orders could not be read because of a network error. Retry the request.');
-    } finally {
-      if (requestSequence === ordersRequestSequenceRef.current && !isSilent) setLoading(false);
-    }
-  };
+    });
 
-  const loadOlderPendingInquiryPis = async () => {
-    if (!inquiryPiHasMore || !inquiryPiCursor || loadingAccountingHistory) return;
-    setLoadingAccountingHistory(true);
-    try {
-      const response = await fetch(`/api/crm/inquiry-pis?limit=50&cursor=${encodeURIComponent(inquiryPiCursor)}&q=${encodeURIComponent(searchQuery.trim())}`);
-      if (!response.ok) return;
-      const payload = await response.json();
-      const page: EnquiryRecord[] = Array.isArray(payload) ? payload : payload.records || [];
-      setInquiryPis(current => [...current, ...page.filter(row => !current.some(existing => existing.id === row.id))]);
-      setInquiryPiCursor(payload.nextCursor || null);
-      setInquiryPiHasMore(Boolean(payload.hasMore));
-      setInquiryPiTotal(Number(payload.totalMatches ?? inquiryPiTotal));
-      setInquiryPiPendingTotal(Number(payload.pendingTotal ?? inquiryPiPendingTotal));
-      setInquiryPiDoneTotal(Number(payload.doneTotal ?? inquiryPiDoneTotal));
-    } catch (error) {
-      console.warn('Unable to load older pending inquiry PI records:', error);
-    } finally {
-      setLoadingAccountingHistory(false);
+    await Promise.all([ordersResultPromise, inquiriesResultPromise, pendingInquiryPisResultPromise]);
+    if (isCurrent() && fetchedOrderTotal !== undefined && fetchedInquiryTotal !== undefined) {
+      const totalIncomingCount = fetchedOrderTotal + fetchedInquiryTotal;
+      if (hasInitializedRef.current && prevIncomingCountRef.current !== null && totalIncomingCount > prevIncomingCountRef.current) {
+        playIncomingChime();
+        setIncomingBanner('💰 New Billing / PI Request Received!');
+        setTimeout(() => setIncomingBanner(null), 6000);
+      }
+      prevIncomingCountRef.current = totalIncomingCount;
+      hasInitializedRef.current = true;
     }
+    await Promise.all([stockJvResultPromise, finishedStockHistoryResultPromise, mountingResultPromise]);
   };
 
   const loadNextAccountingHistoryPage = async (): Promise<boolean> => {
@@ -641,10 +704,10 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     setLoadingAccountingHistory(true);
     try {
       const requests: Array<{ kind: 'inquiry' | 'stock-jv' | 'finished-stock-jv' | 'pcb'; promise: Promise<Response> }> = [];
-      if (['inquiry_pi', 'inquiry_pi_revisions'].includes(activeNavTab) && inquiryPiHasMore && inquiryPiCursor) requests.push({ kind: 'inquiry', promise: fetch(`/api/crm/inquiry-pis?limit=50&cursor=${encodeURIComponent(inquiryPiCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
-      if (activeNavTab === 'jv_history' && stockJvHasMore && stockJvCursor) requests.push({ kind: 'stock-jv', promise: fetch(`/api/accounting/stock-jv-history?recordType=MATERIAL_ISSUE&limit=50&cursor=${encodeURIComponent(stockJvCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
-      if (activeNavTab === 'finished_stock_history' && finishedStockJvHasMore && finishedStockJvCursor) requests.push({ kind: 'finished-stock-jv', promise: fetch(`/api/accounting/stock-jv-history?recordType=FINISHED_STOCK_CHANGE&limit=50&cursor=${encodeURIComponent(finishedStockJvCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
-      if (activeNavTab === 'pcb_mount_history' && mountPcbHistoryHasMore && mountPcbHistoryCursor) requests.push({ kind: 'pcb', promise: fetch(`/api/accounting/mounting-pcb?limit=50&stockJournalCursor=${encodeURIComponent(mountPcbHistoryCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
+      if (activeNavTab === 'inquiry_pi_revisions' && inquiryPiHasMore && inquiryPiCursor) requests.push({ kind: 'inquiry', promise: fetch(`/api/crm/inquiry-pis?status=done&limit=20&historyMonth=${orderMonth}&cursor=${encodeURIComponent(inquiryPiCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
+      if (activeNavTab === 'jv_history' && stockJvHasMore && stockJvCursor) requests.push({ kind: 'stock-jv', promise: fetch(`/api/accounting/stock-jv-history?recordType=MATERIAL_ISSUE&limit=20&historyMonth=${orderMonth}&cursor=${encodeURIComponent(stockJvCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
+      if (activeNavTab === 'finished_stock_history' && finishedStockJvHasMore && finishedStockJvCursor) requests.push({ kind: 'finished-stock-jv', promise: fetch(`/api/accounting/stock-jv-history?recordType=FINISHED_STOCK_CHANGE&limit=20&historyMonth=${orderMonth}&cursor=${encodeURIComponent(finishedStockJvCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
+      if (activeNavTab === 'pcb_mount_history' && mountPcbHistoryHasMore && mountPcbHistoryCursor) requests.push({ kind: 'pcb', promise: fetch(`/api/accounting/mounting-pcb?limit=20&stockJournalHistoryMonth=${orderMonth}&stockJournalCursor=${encodeURIComponent(mountPcbHistoryCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
       const results = await Promise.allSettled(requests.map(request => request.promise));
       let loadedAnyPage = false;
       for (let index = 0; index < results.length; index += 1) {
@@ -652,6 +715,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         if (result.status !== 'fulfilled' || !result.value.ok) continue;
         loadedAnyPage = true;
         const payload = await result.value.json();
+        if (orderMonthRef.current !== orderMonth || searchQueryRef.current !== searchQuery) return false;
         const kind = requests[index].kind;
         if (kind === 'inquiry') {
           const page = Array.isArray(payload) ? payload : payload.records || [];
@@ -704,6 +768,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.success) throw new Error(payload.error || 'Could not confirm the PCB mounting stock correction.');
       setPcbMountingJournals(current => current.map(row => row.id === journal.id ? payload.journal : row));
+      setPendingPcbMountingJournals(current => current.filter(row => String(row.id) !== String(journal.id)));
       setPcbMountingJournalMessage(`Deleted voucher ${journal.sourceVoucherNo} stock correction was acknowledged and retained in history.`);
     } catch (error: any) {
       setPcbMountingJournalMessage(error?.message || 'Could not confirm the PCB mounting stock correction.');
@@ -723,6 +788,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.success) throw new Error(payload.error || 'Could not post the PCB mounting stock journal.');
       setPcbMountingJournals(current => current.map(row => row.id === journal.id ? payload.journal : row));
+      setPendingPcbMountingJournals(current => current.filter(row => String(row.id) !== String(journal.id)));
       setPcbMountingJournalMessage(`PCB mounting journal ${journal.sourceVoucherNo} posted to History.`);
     } catch (error: any) {
       setPcbMountingJournalMessage(error?.message || 'Could not post the PCB mounting stock journal.');
@@ -737,7 +803,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     const requestSequence = ordersRequestSequenceRef.current;
     setLoadingOlderOrders(true);
     try {
-      const params = new URLSearchParams({ window: 'older', limit: '50', pendingFirst: '1', month: orderMonth, orderMonth, q: searchQuery.trim() });
+      const params = new URLSearchParams({ window: 'older', limit: '20', pendingFirst: '1', piHistoryMonth: orderMonth, month: orderMonth, orderMonth, q: searchQuery.trim() });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetchOrdersWithRetry(`/api/orders?${params.toString()}`);
       if (!res.ok) {
@@ -776,6 +842,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     return () => {
       stopRefreshListener();
       stopBackgroundRefresh();
+      accountingRequestRef.current?.abort();
     };
   }, []);
 
@@ -838,14 +905,14 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const allInquiryPisForQueues = inquiryPis.slice().sort(sortByNewestFirst);
 
   // Dataset calculations (Converted/Won inquiries move to Order PI and are excluded from Inquiry PI Pending)
-  const pendingInquiryPis = allInquiryPisForQueues.filter(i => 
+  const pendingInquiryPis = pendingInquiryPiRecords.filter(i => 
     i.inquiryPiRequired && 
     i.status !== 'converted' &&
     !i.wonOrderId &&
     (i.inquiryPiStatus === 'PENDING' || !i.inquiryPiStatus || i.inquiryPiStatus === 'NONE' || i.inquiryPiStatus === 'REJECTED')
   );
   const doneInquiryPis = allInquiryPisForQueues.filter(i =>
-    i.inquiryPiRequired && getInquiryPiHistory(i).length > 0
+    i.inquiryPiRequired && hasInquiryPiInMonth(i, orderMonth)
   );
   
   const getPiRevisionCount = (order: OrderRecord) =>
@@ -863,17 +930,12 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
   const completedBillingOrders = allOrdersForQueues.filter(order => isAccountingBillingHistory(order) && getYearMonth(order) === orderMonth);
 
-  const ordersWithRevisions = allOrdersForQueues.filter(isAccountingOrderPiRevision);
+  const ordersWithRevisions = allOrdersForQueues.filter(order => isAccountingOrderPiRevision(order) &&
+    (hasOrderPiInMonth(order, orderMonth) || (order as any).accountingPiHistoryMonth === orderMonth));
 
   // Summary badges count all months, while the order list starts with a recent
   // page. Load older pages on demand until this pending queue is fully visible.
-  useEffect(() => {
-    if (activeNavTab !== 'inquiry_pi' || searchQuery.trim() || loadingAccountingHistory || !inquiryPiHasMore) return;
-    const cursorKey = inquiryPiCursor || '__initial__';
-    if (pendingInquiryAutoLoadCursorRef.current === cursorKey) return;
-    pendingInquiryAutoLoadCursorRef.current = cursorKey;
-    void loadOlderPendingInquiryPis();
-  }, [activeNavTab, searchQuery, loadingAccountingHistory, inquiryPiHasMore, inquiryPiCursor, loadOlderPendingInquiryPis]);
+
 
   const deliveryWithoutBillOrders = allOrdersForQueues.filter(isAccountingDispatchWithoutBill);
   const deliveryWithBillOrders = allOrdersForQueues.filter(order => isAccountingDispatchWithBillInMonth(order, orderMonth));
@@ -912,7 +974,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     activeNavTab === 'delivery_dispatch' ? dispatchOrders.length : 0;
   useEnsureQueueRows({
     queueKey: `accounting:${activeNavTab}`,
-    expectedCount: activeOrderQueueCount,
+    expectedCount: ['billing_history', 'delivery_with_bill', 'pi_revisions'].includes(activeNavTab) ? 0 : activeOrderQueueCount,
     visibleCount: activeOrderQueueVisibleCount,
     hasMore: hasOlderOrders,
     loadingMore: loadingOlderOrders,
@@ -921,7 +983,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   });
   useEnsureQueueRows({
     queueKey: `accounting:stock-history:${activeNavTab}`,
-    expectedCount: activeNavTab === 'jv_history' ? stockJvTotal : activeNavTab === 'finished_stock_history' ? finishedStockJvTotal : 0,
+    expectedCount: 0,
     visibleCount: activeNavTab === 'jv_history' ? jvHistoryList.length : activeNavTab === 'finished_stock_history' ? finishedStockHistoryList.length : 0,
     hasMore: activeNavTab === 'finished_stock_history' ? finishedStockJvHasMore : stockJvHasMore,
     loadingMore: loadingAccountingHistory,
@@ -930,7 +992,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   });
   useEnsureQueueRows({
     queueKey: `accounting:pcb-history:${activeNavTab}`,
-    expectedCount: activeNavTab === 'pcb_mount_history' ? mountPcbHistoryTotal : 0,
+    expectedCount: 0,
     visibleCount: postedPcbMountCount,
     hasMore: mountPcbHistoryHasMore,
     loadingMore: loadingAccountingHistory,
@@ -959,7 +1021,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
   // Four top-level accounting stages, with detailed work areas in their subtabs.
   const proformaPendingCount = inquiryPiPendingTotal + accountingOrderCounts.orderPiPending;
-  const stockJournalPendingCount = accountingOrderCounts.stockJvPending + accountingOrderCounts.finishedStockChangePending + pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length;
+  const stockJournalPendingCount = accountingOrderCounts.stockJvPending + accountingOrderCounts.finishedStockChangePending + pendingPcbMountingJournals.length;
   const distributionCards: DistributionCardItem[] = [
     { id: 'proforma_invoice', label: 'Proforma Invoice', compactLabel: 'PI', count: proformaPendingCount, colorClass: 'text-amber-600' },
     { id: 'stock_journal', label: 'Stock Journal', compactLabel: 'Stock', count: stockJournalPendingCount, colorClass: 'text-cyan-600' },
@@ -1061,6 +1123,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       const data = await res.json();
       if (res.ok && data.success) {
         setInquiryPiSuccess('Inquiry Estimate PI successfully generated and attached!');
+        setPendingInquiryPiRecords(current => current.filter(record => String(record.id) !== String(selectedInquiryForPi.id)));
+        setInquiryPiPendingTotal(current => Math.max(0, current - 1));
         setTimeout(() => {
           setSelectedInquiryForPi(null);
           setInquiryPiFile('');
@@ -1595,6 +1659,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               <MonthSelect value={orderMonth} options={orderMonthOptions} label="Select billing and delivery history month" busy={loading} onChange={month => {
                 orderMonthRef.current = month;
                 setOrderMonth(month);
+                setLoadedFeeds(current => ({ ...current, inquiries: false, material: false, finished: false, pcb: false }));
+                setInquiryPiHasMore(false);
+                setStockJvHasMore(false);
+                setFinishedStockJvHasMore(false);
+                setMountPcbHistoryHasMore(false);
                 setOlderOrdersCursor(null);
                 setHasOlderOrders(false);
                 setAccountingOrderCounts(counts => ({ ...counts, billingHistory: 0, billingTotalAmount: 0, dispatch: counts.dispatchWithoutBill, dispatchWithBill: 0 }));
@@ -1629,26 +1698,26 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             {(() => {
               const tabsByStage: Record<string, Array<{ id: string; label: string; compactLabel?: string; count?: number }>> = {
                 proforma_invoice: [
-                  { id: 'inquiry_pi', label: 'Inquiry PI Pending', compactLabel: 'INQ PI', count: inquiryPiPendingTotal },
-                  { id: 'order_pi', label: 'Order PI Pending', compactLabel: 'ORD PI', count: accountingOrderCounts.orderPiPending },
-                  { id: 'inquiry_pi_revisions', label: 'Inquiry PI Revision', compactLabel: 'INQ REV', count: inquiryPiDoneTotal },
-                  { id: 'pi_revisions', label: 'Order PI Revision', compactLabel: 'ORD REV', count: accountingOrderCounts.piRevisions }
+                  { id: 'inquiry_pi', label: 'Inquiry PI Pending', compactLabel: 'INQ PI', count: loadedFeeds.inquiries ? inquiryPiPendingTotal : undefined },
+                  { id: 'order_pi', label: 'Order PI Pending', compactLabel: 'ORD PI', count: loadedFeeds.orders ? accountingOrderCounts.orderPiPending : undefined },
+                  { id: 'inquiry_pi_revisions', label: 'Inquiry PI Revision', compactLabel: 'INQ REV', count: loadedFeeds.inquiries ? inquiryPiDoneTotal : undefined },
+                  { id: 'pi_revisions', label: 'Order PI Revision', compactLabel: 'ORD REV', count: isOrderMonthLoaded ? accountingOrderCounts.piRevisions : undefined }
                 ],
                 stock_journal: [
-                  { id: 'stock_jv', label: 'Material Issue JV', compactLabel: 'ISSUE', count: accountingOrderCounts.stockJvPending },
-                  { id: 'finished_stock_change', label: 'Stock Change JV', compactLabel: 'STK', count: accountingOrderCounts.finishedStockChangePending },
-                  { id: 'pcb_mount_pending', label: 'PCB Mount JV', compactLabel: 'PCB JV', count: pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length },
-                  { id: 'jv_history', label: 'Material Issue History', compactLabel: 'ISS H', count: stockJvTotal },
-                  { id: 'finished_stock_history', label: 'Stock Change History', compactLabel: 'STK H', count: finishedStockJvTotal },
-                  { id: 'pcb_mount_history', label: 'PCB Mount History', compactLabel: 'PCB H', count: postedPcbMountCount }
+                  { id: 'stock_jv', label: 'Material Issue JV', compactLabel: 'ISSUE', count: loadedFeeds.orders ? accountingOrderCounts.stockJvPending : undefined },
+                  { id: 'finished_stock_change', label: 'Stock Change JV', compactLabel: 'STK', count: loadedFeeds.orders ? accountingOrderCounts.finishedStockChangePending : undefined },
+                  { id: 'pcb_mount_pending', label: 'PCB Mount JV', compactLabel: 'PCB JV', count: loadedFeeds.pcb ? pendingPcbMountingJournals.length : undefined },
+                  { id: 'jv_history', label: 'Material Issue History', compactLabel: 'ISS H', count: loadedFeeds.material ? stockJvTotal : undefined },
+                  { id: 'finished_stock_history', label: 'Stock Change History', compactLabel: 'STK H', count: loadedFeeds.finished ? finishedStockJvTotal : undefined },
+                  { id: 'pcb_mount_history', label: 'PCB Mount History', compactLabel: 'PCB H', count: loadedFeeds.pcb ? mountPcbHistoryTotal : undefined }
                 ],
                 billing_stage: [
-                  { id: 'billing', label: 'Billing Pending', compactLabel: 'Pending', count: accountingOrderCounts.billingPending },
-                  { id: 'billing_history', label: 'Billing History', compactLabel: 'History', count: accountingOrderCounts.billingHistory }
+                  { id: 'billing', label: 'Billing Pending', compactLabel: 'Pending', count: loadedFeeds.orders ? accountingOrderCounts.billingPending : undefined },
+                  { id: 'billing_history', label: 'Billing History', compactLabel: 'History', count: isOrderMonthLoaded ? accountingOrderCounts.billingHistory : undefined }
                 ],
                 delivery_stage: [
-                  { id: 'delivery_without_bill', label: 'Delivery Without Bill', compactLabel: 'No Bill', count: deliveryWithoutBillTotal },
-                  { id: 'delivery_with_bill', label: 'Delivery With Bill', compactLabel: 'Billed', count: deliveryWithBillTotal }
+                  { id: 'delivery_without_bill', label: 'Delivery Without Bill', compactLabel: 'No Bill', count: loadedFeeds.orders ? deliveryWithoutBillTotal : undefined },
+                  { id: 'delivery_with_bill', label: 'Delivery With Bill', compactLabel: 'Billed', count: isOrderMonthLoaded ? deliveryWithBillTotal : undefined }
                 ]
               };
               const currentStage = accountingStageForTab(activeNavTab);
@@ -1659,7 +1728,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                     {subtabs.map(tab => (
                       <button key={tab.id} type="button" role="tab" aria-selected={activeNavTab === tab.id} data-theme-accounting-tab data-theme-stage-tab="true" onClick={() => preserveAccountingSubtabScroll(() => setActiveNavTab(tab.id))}
                         className="inline-flex min-w-0 min-h-12 flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-[11px] font-bold transition-colors sm:flex-1 sm:flex-row sm:gap-2 sm:px-3 sm:py-3 sm:text-sm lg:text-base cursor-pointer">
-                        <span className="min-w-0 truncate" title={tab.label}>{tab.compactLabel ? <><span className="hidden sm:inline">{tab.label}</span><span className="sm:hidden">{tab.compactLabel}</span></> : tab.label}</span><span data-theme-accounting-count className="pipeline-stage-tab-count shrink-0 rounded-full px-2 py-0.5 text-xs font-black tabular-nums sm:px-3 sm:py-1 sm:text-sm lg:text-base">{tab.count ?? 0}</span>
+                        <span className="min-w-0 truncate" title={tab.label}>{tab.compactLabel ? <><span className="hidden sm:inline">{tab.label}</span><span className="sm:hidden">{tab.compactLabel}</span></> : tab.label}</span><span data-theme-accounting-count className="pipeline-stage-tab-count shrink-0 rounded-full px-2 py-0.5 text-xs font-black tabular-nums sm:px-3 sm:py-1 sm:text-sm lg:text-base">{tab.count ?? '—'}</span>
                       </button>
                     ))}
                   </div>
@@ -1900,11 +1969,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       ? `${stockJvPendingOrders.length} loaded of ${accountingOrderCounts.stockJvPending || stockJvPendingOrders.length} total`
                       : activeNavTab === 'finished_stock_change'
                       ? `${finishedStockChangePendingOrders.length} loaded of ${accountingOrderCounts.finishedStockChangePending || finishedStockChangePendingOrders.length} total`
-                      : `${pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length} loaded`}
+                      : `${pendingPcbMountingJournals.length} loaded`}
                   </p>
                 </div>
                 <span className="inline-flex items-center justify-center text-center shrink-0 w-auto px-3 py-1 bg-cyan-50 text-cyan-800 border border-cyan-200 rounded-full text-xs font-bold leading-tight">
-                  {activeNavTab === 'stock_jv' ? accountingOrderCounts.stockJvPending : activeNavTab === 'finished_stock_change' ? accountingOrderCounts.finishedStockChangePending : pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length} Pending
+                  {activeNavTab === 'stock_jv' ? accountingOrderCounts.stockJvPending : activeNavTab === 'finished_stock_change' ? accountingOrderCounts.finishedStockChangePending : pendingPcbMountingJournals.length} Pending
                 </span>
               </div>
 
@@ -1913,12 +1982,12 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   Loading older pending orders so the full stock journal queue is visible ({stockJvPendingOrders.length} of {accountingOrderCounts.stockJvPending})…
                 </p>
               )}
-              {activeNavTab === 'pcb_mount_pending' && pcbMountingJournals.some(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING') && (
+              {activeNavTab === 'pcb_mount_pending' && pendingPcbMountingJournals.length > 0 && (
                 <div className="space-y-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 px-0.5"><div><h3 className="font-bold text-sm sm:text-base text-slate-900">PCB Mounting Usage Journals</h3><p className="text-xs text-slate-600">Job-work return usage journals and deleted-voucher stock corrections.</p></div><span className="rounded-full border pcb-journal-theme-badge px-2.5 py-1 text-xs font-bold">{pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length} Pending action(s)</span></div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-0.5"><div><h3 className="font-bold text-sm sm:text-base text-slate-900">PCB Mounting Usage Journals</h3><p className="text-xs text-slate-600">Job-work return usage journals and deleted-voucher stock corrections.</p></div><span className="rounded-full border pcb-journal-theme-badge px-2.5 py-1 text-xs font-bold">{pendingPcbMountingJournals.length} Pending action(s)</span></div>
                   {pcbMountingJournalMessage && <p role="status" data-theme-surface-level="3"
  className="rounded-lg bg-white px-3 py-2 text-xs font-semibold text-slate-900">{pcbMountingJournalMessage}</p>}
-                  {pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').map(journal => (
+                  {pendingPcbMountingJournals.map(journal => (
                     <article id={`order-card-pcb-${journal.id}`} data-order-id={journal.sourceVoucherNo || journal.id} data-theme-order-card="true" key={journal.id} className={journal.status === 'REVERSAL_PENDING' ? 'rounded-2xl border-2 border-rose-400 bg-rose-50 p-4 sm:p-5 space-y-2.5 accounting-card-neutral' : 'rounded-2xl border pcb-journal-theme-outline bg-white p-4 sm:p-5 space-y-2.5 accounting-card-neutral'}>
                       <div className="flex flex-wrap items-center justify-between gap-2"><div><strong className="font-mono text-base sm:text-lg pcb-journal-theme-text">{journal.sourceVoucherNo}</strong><p className="text-xs sm:text-sm text-slate-600">{journal.partyName} · {journal.date}</p></div>{journal.status === 'REVERSAL_PENDING' ? <button type="button" disabled={postingPcbMountingJournalId === journal.id} onClick={() => void acknowledgePcbMountingReversal(journal)} className="rounded-xl bg-rose-700 px-3.5 py-2 text-xs sm:text-sm font-bold text-white disabled:opacity-50">{postingPcbMountingJournalId === journal.id ? 'Saving…' : 'Confirm stock correction'}</button> : <button type="button" disabled={postingPcbMountingJournalId === journal.id} onClick={() => void postPcbMountingJournal(journal)} className="rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold disabled:opacity-50" data-theme-button="primary">{postingPcbMountingJournalId === journal.id ? 'Posting…' : 'Post Journal'}</button>}</div>
                       {journal.status === 'REVERSAL_PENDING' && <p role="alert" className="mt-2 rounded-lg border border-rose-300 bg-white px-3 py-2 text-xs font-bold text-rose-900">{journal.reversalNotice || 'Source voucher deleted. Verify the posted stock entry and confirm its removal or reversal.'}</p>}
@@ -2028,7 +2097,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 </section>
               )}
               {!ordersFeedError && activeNavTab === 'finished_stock_change' && accountingOrderCounts.finishedStockChangePending === 0 && <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">No Stock Change JV entries are pending.</div>}
-              {activeNavTab === 'pcb_mount_pending' && !pcbMountingJournals.some(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING') && <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">No PCB Mount JV actions are pending.</div>}
+              {activeNavTab === 'pcb_mount_pending' && pendingPcbMountingJournals.length === 0 && <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">No PCB Mount JV actions are pending.</div>}
             </div>
           )}
 
@@ -2154,7 +2223,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           )}
 
           {/* Tab 5: PI Revision History */}
-          {(activeNavTab === 'pi_revisions' || activeNavTab === 'inquiry_pi_revisions') && (
+          {((activeNavTab === 'pi_revisions' && !isOrderMonthLoaded && !ordersFeedError)
+            || (activeNavTab === 'inquiry_pi_revisions' && !loadedFeeds.inquiries)) && <p role="status" className="p-4 text-sm">Loading monthly PI history…</p>}
+          {((activeNavTab === 'pi_revisions' && isOrderMonthLoaded) || (activeNavTab === 'inquiry_pi_revisions' && loadedFeeds.inquiries)) && (
             <div className="p-1 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
@@ -2338,7 +2409,12 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
           )}
 
           {/* Tab 6: Stock Journal History (The Permanent Ledger) */}
-          {['jv_history', 'finished_stock_history', 'pcb_mount_history'].includes(activeNavTab) && (
+          {((activeNavTab === 'jv_history' && !loadedFeeds.material)
+            || (activeNavTab === 'finished_stock_history' && !loadedFeeds.finished)
+            || (activeNavTab === 'pcb_mount_history' && !loadedFeeds.pcb)) && <p role="status" className="p-4 text-sm">Loading monthly stock history…</p>}
+          {((activeNavTab === 'jv_history' && loadedFeeds.material)
+            || (activeNavTab === 'finished_stock_history' && loadedFeeds.finished)
+            || (activeNavTab === 'pcb_mount_history' && loadedFeeds.pcb)) && (
             <div className="px-0 py-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
@@ -2420,7 +2496,10 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
           )}
 
           {/* Tab 7: Billing Detail History (Tax Invoice Registry & In-Place Editing) */}
-          {activeNavTab === 'billing_history' && (
+          {['billing_history', 'delivery_with_bill'].includes(activeNavTab) && !isOrderMonthLoaded && !ordersFeedError && (
+            <p role="status" className="p-4 text-sm">Loading monthly history…</p>
+          )}
+          {activeNavTab === 'billing_history' && isOrderMonthLoaded && (
             <div className="px-0 py-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
@@ -2563,7 +2642,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
           )}
 
           {/* Tab 8: Delivery & Dispatch */}
-          {['delivery_without_bill', 'delivery_with_bill'].includes(activeNavTab) && (
+          {(activeNavTab === 'delivery_without_bill' || (activeNavTab === 'delivery_with_bill' && isOrderMonthLoaded)) && (
             <div className="px-0 py-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex items-center justify-between gap-3 pb-2 border-b border-slate-100">
                 <div>
@@ -4290,7 +4369,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
         </div>
       )}
       {['order_pi', 'pi_revisions', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'stock_jv', 'finished_stock_change'].includes(activeNavTab) && <InlineLoadMoreButton hasMore={hasOlderOrders} loading={loadingOlderOrders} onClick={() => { void loadOlderOrders(); }} label="Load more orders" loadingLabel="Loading orders…" />}
-      {['inquiry_pi', 'inquiry_pi_revisions', 'jv_history', 'finished_stock_history', 'pcb_mount_history'].includes(activeNavTab) && <InlineLoadMoreButton hasMore={activeNavTab === 'inquiry_pi' || activeNavTab === 'inquiry_pi_revisions' ? inquiryPiHasMore : activeNavTab === 'finished_stock_history' ? finishedStockJvHasMore : activeNavTab === 'pcb_mount_history' ? mountPcbHistoryHasMore : stockJvHasMore} loading={loadingAccountingHistory} onClick={() => { void loadNextAccountingHistoryPage(); }} label="Load next 50 history records" loadingLabel="Loading history…" />}
+      {['inquiry_pi_revisions', 'jv_history', 'finished_stock_history', 'pcb_mount_history'].includes(activeNavTab) && <InlineLoadMoreButton hasMore={activeNavTab === 'inquiry_pi' || activeNavTab === 'inquiry_pi_revisions' ? inquiryPiHasMore : activeNavTab === 'finished_stock_history' ? finishedStockJvHasMore : activeNavTab === 'pcb_mount_history' ? mountPcbHistoryHasMore : stockJvHasMore} loading={loadingAccountingHistory} onClick={() => { void loadNextAccountingHistoryPage(); }} label="Load more history records" loadingLabel="Loading history…" />}
     </OperationalDashboardLayout>
   );
 };

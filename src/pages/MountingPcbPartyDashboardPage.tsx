@@ -56,15 +56,15 @@ function PartyVoucherMonthReport({ data }: { data: PartyDashboardData }) {
   const months = reportMonthOptions([...byMonth.keys()]).map(month => ({ month, count: byMonth.get(month)?.length ?? 0 }));
   const [month, setMonth] = useState(currentReportMonth);
   const [open, setOpen] = useState(false);
-  const [limit, setLimit] = useState(50);
+  const [limit, setLimit] = useState(20);
   const records = byMonth.get(month) || [];
   return (
     <MonthlyReportView months={months} monthKey={month} label="Vouchers"
-      onSelect={key => { setMonth(key); setLimit(50); setOpen(true); }}
+      onSelect={key => { setMonth(key); setLimit(20); setOpen(true); }}
       open={open} close={() => setOpen(false)} title={month ? `${monthLongLabel(month)} PCB Vouchers` : ''}
       summary={`${records.length.toLocaleString('en-IN')} vouchers · ${Math.min(limit, records.length).toLocaleString('en-IN')} loaded`}
-      onMore={records.length > limit ? () => setLimit(current => current + 50) : undefined}
-      moreLabel="Load next 50 vouchers">
+      onMore={records.length > limit ? () => setLimit(current => current + 20) : undefined}
+      moreLabel="Load more vouchers">
       <div className="space-y-2">
         {records.slice(0, limit).map(voucher => (
           <article key={voucher.voucherId} data-theme-surface-level="3" className="grid gap-1 rounded-xl border border-slate-200 p-3 text-xs sm:grid-cols-3 sm:items-center">

@@ -2761,6 +2761,60 @@ export async function readOrderListWithoutBackfillGate(
   return loadOrdersFromPool(currentPool);
 }
 
+// Keep summary inputs in their original JSON types. SQL list columns can still
+// be missing for legacy rows and are not the authority for these predicates.
+const monthlySummaryFields = [
+  'createdAt', 'date', 'orderDate', 'archivedAt', 'responsibleMemberId',
+  'materialStoreKeeperId', 'factoryDivision', 'orderSource', 'factoryStage',
+  'materialStatus', 'toManufactureQty', 'readyStockQty', 'materialAcceptedByFactory',
+  'storeCompleted', 'billingReviewRequired', 'accountingQueue', 'billingStatus',
+  'invoiceNumber', 'invoiceAmount', 'finalInvoiceAmount', 'billedAmount',
+  'deliveryParts', 'orderStatus', 'cancellationStatus', 'approvalPendingStatus',
+  'isCancelled', 'cancelled', 'canceled'
+] as const;
+
+export async function loadMonthlyOrderSummaryRows(): Promise<{
+  orders: any[];
+  timing: { pool: number; acquire: number; sql: number; decode: number };
+} | null> {
+  const started = performance.now();
+  const pool = await initMySQLPool();
+  if (!pool) return null;
+  const poolReady = performance.now();
+  try {
+    const connection = await pool.getConnection();
+    const acquired = performance.now();
+    const fields = monthlySummaryFields.map(field =>
+      `CAST(JSON_EXTRACT(data_json, '$.${field}') AS CHAR) AS \`${field}\``
+    ).join(', ');
+    let rows: mysql.RowDataPacket[];
+    try {
+      [rows] = await connection.query<mysql.RowDataPacket[]>(
+        `SELECT id, ${fields} FROM orders
+         WHERE JSON_TYPE(IF(JSON_VALID(data_json), data_json, NULL)) = 'OBJECT'
+         ORDER BY created_at DESC, id DESC`
+      );
+    } finally {
+      connection.release();
+    }
+    const fetched = performance.now();
+    const orders = rows.map(row => {
+      const order: Record<string, unknown> = { id: String(row.id).trim() };
+      for (const field of monthlySummaryFields) {
+        if (row[field] !== null) order[field] = JSON.parse(row[field]);
+      }
+      return order;
+    });
+    return { orders, timing: {
+      pool: poolReady - started, acquire: acquired - poolReady,
+      sql: fetched - acquired, decode: performance.now() - fetched
+    } };
+  } catch (error) {
+    console.error('[Hostinger MySQL] Monthly order summary read failed:', error);
+    return null;
+  }
+}
+
 /** Read the staff order dashboard from relational order headers and entries after cutover. */
 export async function loadOrdersFromRelational(): Promise<any[] | null> {
   if (!isOrdersSqlCutoverEnabled()) return null;

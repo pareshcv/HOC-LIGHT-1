@@ -1,6 +1,11 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { AlertTriangle, RefreshCw, Trash2 } from 'lucide-react';
 
+function isChunkLoadError(error: Error | null): boolean {
+  return /ChunkLoadError|Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS/i
+    .test(String(error?.message || ''));
+}
+
 interface Props {
   children: ReactNode;
 }
@@ -24,6 +29,18 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('Uncaught error caught by ErrorBoundary:', error, errorInfo);
+    if (isChunkLoadError(error) && navigator.onLine && navigator.userActivation?.hasBeenActive === false) {
+      try {
+        const guard = 'hoc_chunk_reloaded';
+        if (!sessionStorage.getItem(guard)) {
+          sessionStorage.setItem(guard, 'true');
+          window.location.reload();
+          return;
+        }
+      } catch {
+        // Fall through to a user-controlled reload when browser storage is unavailable.
+      }
+    }
     const msg = String(error?.message || '');
     if (msg.includes('removeChild') || msg.includes('insertBefore') || msg.includes('not a child') || msg.includes('हटाया जाने वाला नोड')) {
       const hasAutoReloaded = sessionStorage.getItem('hoc_dom_error_reloaded');
@@ -84,7 +101,9 @@ export class ErrorBoundary extends Component<Props, State> {
                 Application Recovered
               </h1>
               <p className="text-xs text-slate-400 leading-relaxed font-sans">
-                A temporary component error occurred. Click below to reload or reset session state.
+                {isChunkLoadError(this.state.error)
+                  ? 'This page could not finish loading. Reload when you are ready. Unsaved changes can be lost.'
+                  : 'A temporary component error occurred. Click below to reload or reset session state.'}
               </p>
             </div>
 

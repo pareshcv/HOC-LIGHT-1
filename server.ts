@@ -1,3 +1,4 @@
+import { getOperationalThumbnail, thumbnailFromDataUrl } from './server/operationalThumbnail';
 import { STAGE_PHOTO_ERROR } from './src/utils/stagePhotoDimensions';
 import { getStagePhotoDimensions, isValidStagePhotoUpload } from './server/stagePhotoUpload';
 import { createOrdersSqlMutationPreflight } from './server/orderMutationPreflight';
@@ -80,7 +81,7 @@ import {
   isR2Configured,
   deleteFromR2ByKey,
   isR2Url,
-  getR2Config
+  getR2Config, readR2PhotoForThumbnail
 } from './server/r2Storage';
 import {
   isPreviousDeploymentMarker,
@@ -2365,6 +2366,54 @@ app.get('/api/products/:slugOrId/pdf-spec', async (req: Request, res: Response) 
   }
 });
 
+const isSettingsMediaName = (name: string) => /^(?:startup|hoc_sim|setting|hoc_logo|lacto_logo|brand|pwa|icon|favicon|brochure|prod|cat|category)[_-]/i.test(name);
+const operationalPhotoKey = (url: URL) => /^https?:/.test(url.protocol) ? url.origin + url.pathname : '';
+const localOperationalPhotoOrigin = 'https://local-operational-media.invalid';
+const getPhotoKey = (source: string) => operationalPhotoKey(new URL(source, localOperationalPhotoOrigin));
+
+async function cacheUploadedOperationalPhoto(source: string, fileData: string): Promise<Buffer | null> {
+  const bytes = thumbnailFromDataUrl(fileData);
+  if (!bytes) return null;
+  try {
+    return await getOperationalThumbnail(getPhotoKey(source), async () => bytes);
+  } catch (error) {
+    console.warn('[Operational thumbnail] Upload preview deferred:', (error as Error).name);
+    return null;
+  }
+}
+
+// Historic photos acquire a small, persistent MySQL preview on their first visible request.
+app.get('/api/operational-photo-thumbnail', async (req: Request, res: Response) => {
+  const role = String((req as any).user?.role || '').toUpperCase();
+  if (!['MAIN_ADMIN', 'ADMIN', 'FACTORY_MANAGER', 'FACTORY_HEAD', 'ACCOUNTING',
+    'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(role)) {
+    return res.sendStatus(403);
+  }
+  const source = typeof req.query.source === 'string' ? req.query.source : '';
+  if (!source || source.length > 4096) return res.sendStatus(400);
+  try {
+    const url = new URL(source, localOperationalPhotoOrigin);
+    const filename = path.posix.basename(url.pathname);
+    if (!/^[\w.-]+\.(?:jpe?g|png|webp|gif|bmp|avif)$/i.test(filename) || isSettingsMediaName(filename)) return res.sendStatus(404);
+    const local = source.startsWith('/') && !source.startsWith('//') &&
+      ['/uploads/' + filename, '/data/uploads/' + filename].includes(url.pathname);
+    const thumbnail = await getOperationalThumbnail(local ? getPhotoKey(url.pathname.replace(/^\/data\//, '/')) : getPhotoKey(source), async () => {
+      if (!local) return readR2PhotoForThumbnail(source);
+      for (const dir of getAllCandidateUploadDirs()) {
+        const filePath = path.join(dir, filename);
+        const stat = await fs.promises.stat(filePath).catch(() => null);
+        if (stat?.isFile() && stat.size <= 15 * 1024 * 1024) return fs.promises.readFile(filePath);
+      }
+      return null;
+    });
+    if (!thumbnail) return res.sendStatus(404);
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.type('image/webp').send(thumbnail);
+  } catch {
+    return res.sendStatus(404);
+  }
+});
+
 // Scoped image upload for authenticated PCB job-work parties. The return submission
 // stores the persistent photo URL alongside its voucher details in the application database.
 app.post('/api/mounting-pcb/party-return-photo', async (req: Request, res: Response) => {
@@ -2373,14 +2422,15 @@ app.post('/api/mounting-pcb/party-return-photo', async (req: Request, res: Respo
     return res.status(403).json({ error: 'PCB job-work party access is required to upload this voucher photo.' });
   }
   try {
-    const { dataUrl, thumbnailDataUrl, name } = req.body || {};
+    const { dataUrl, name } = req.body || {};
     if (typeof dataUrl !== 'string' || !/^data:image\/(jpeg|png|webp|gif);base64,/i.test(dataUrl)) {
       return res.status(400).json({ error: 'Choose a valid JPEG, PNG, WebP, or GIF voucher image.' });
     }
     const cleanPrefix = String(name || 'pcb_return_voucher').replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 60);
     const savedUrl = await saveBase64Image(dataUrl, cleanPrefix);
-    const thumbnailUrl = typeof thumbnailDataUrl === 'string' && thumbnailDataUrl.startsWith('data:image/')
-      ? await saveBase64Image(thumbnailDataUrl, cleanPrefix + '_thumb')
+    const thumbnail = await cacheUploadedOperationalPhoto(savedUrl, dataUrl);
+    const thumbnailUrl = thumbnail
+      ? await saveBase64Image('data:image/webp;base64,' + thumbnail.toString('base64'), cleanPrefix + '_thumb')
       : undefined;
     const browserUrl = thumbnailUrl ? savedUrl + '?thumbnail=' + encodeURIComponent(thumbnailUrl) : savedUrl;
     const { status: storageStatus } = getWritableUploadsDir();
@@ -2433,6 +2483,10 @@ app.post(['/api/upload', '/api/upload/image', '/api/upload/stage-photo'], requir
       }
     }
     const savedUrl = await saveBase64Image(fileData, cleanPrefix);
+    if (req.path === '/api/upload/stage-photo' || (!isSettingsMediaName(cleanPrefix) &&
+        /(?:visit|packing|parcel|bilty|dispatch|material|quality|pcb|qc|delivery|order)/i.test(cleanPrefix))) {
+      await cacheUploadedOperationalPhoto(savedUrl, fileData);
+    }
     const thumbnailUrl = typeof thumbnailDataUrl === 'string' && thumbnailDataUrl.startsWith('data:image/')
       ? await saveBase64Image(thumbnailDataUrl, cleanPrefix + '_thumb')
       : undefined;
@@ -3611,6 +3665,7 @@ app.get('/apple-touch-icon.png', (req: Request, res: Response, next: NextFunctio
 app.use(express.static(path.join(process.cwd(), 'public'), {
   maxAge: '1d',
   setHeaders: (res, filePath) => {
+    if (path.basename(filePath) === 'sw.js') res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     if (filePath.endsWith('manifest.json')) {
       res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
@@ -3627,7 +3682,19 @@ async function start() {
 
   if ((hasDist && !isDevLifecycle) || process.env.NODE_ENV === 'production') {
     console.log('[Server] Serving production static bundle from dist/');
-    app.use(express.static(distPath, { setHeaders: (res, filePath) => { if (filePath.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate'); } }));
+    app.use(express.static(distPath, {
+      setHeaders: (res, filePath) => {
+        const basename = path.basename(filePath);
+        if (basename === 'index.html' || basename === 'sw.js') {
+          res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        } else if (path.dirname(filePath) === path.join(distPath, 'assets')
+          && /-[A-Za-z0-9_-]{8}\.(?:js|css|mjs)$/.test(basename)) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        }
+      }
+    }));
+    // A missing old-deployment chunk must not return the HTML application shell.
+    app.use('/assets', (_req, res) => res.status(404).end());
     app.get('*', (req: Request, res: Response, next: NextFunction) => {
       if (req.originalUrl.startsWith('/api/')) {
         return next();

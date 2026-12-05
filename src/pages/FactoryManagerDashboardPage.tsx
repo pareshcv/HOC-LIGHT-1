@@ -402,7 +402,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     if (loadingOlderOrders) return null;
     setLoadingOlderOrders(true);
     try {
-      const params = new URLSearchParams({ window: 'older', limit: '50', pendingFirst: '1', orderMonth: currentReportMonth() });
+      const params = new URLSearchParams({ window: 'older', limit: '20', pendingFirst: '1', orderMonth: currentReportMonth() });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetchOrderWrite(`/api/orders?${params.toString()}`, {
         headers: getAuthHeaders(),
@@ -1530,7 +1530,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                   })()}
 
                   {/* Operations, Packing, Parcel & Bilty Photos Gallery */}
-                  <OrderStagePhotosGrid 
+                  <OrderStagePhotosGrid thumbnailPreviewsOnly 
                     order={inspectingOrder} 
                     showTitle={true}
                     className="p-3 bg-slate-50 border border-slate-200 rounded-2xl"
@@ -1706,7 +1706,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         onClose={() => setIsScannerOpen(false)}
         onScanSuccess={handleScanSuccess}
       />
-      {hasOlderOrders && ['new_orders', 'running_orders'].includes(activeNavTab) && <InlineLoadMoreButton hasMore loading={loadingOlderOrders} onClick={() => { void loadOlderOrders(); }} label="Load more orders" loadingLabel="Loading orders…" />}
+      {hasOlderOrders && ['new_orders', 'running_orders', 'completed', 'all_orders'].includes(activeNavTab) && <InlineLoadMoreButton hasMore loading={loadingOlderOrders} onClick={() => { void loadOlderOrders(); }} label="Load more orders" loadingLabel="Loading orders…" />}
     </OperationalDashboardLayout>
   );
 };

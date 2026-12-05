@@ -105,6 +105,12 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   });
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('factory-operations:orders', []);
   const [monthlyOrders, setMonthlyOrders] = useState<OrderRecord[] | null>(null);
+  const [visibleOrderCount, setVisibleOrderCount] = useState(20);
+  const orderListStart = useRef<HTMLDivElement>(null);
+  const handleMonthlyOrdersChange = React.useCallback((orders: OrderRecord[]) => {
+    setVisibleOrderCount(20);
+    setMonthlyOrders(orders);
+  }, []);
   const [hasOlderOrders, setHasOlderOrders] = useState(false);
   const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
   const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
@@ -338,7 +344,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     if (loadingOlderOrders) return null;
     setLoadingOlderOrders(true);
     try {
-      const params = new URLSearchParams({ window: 'older', limit: '50', pendingFirst: '1', orderMonth: currentReportMonth() });
+      const params = new URLSearchParams({ window: 'older', limit: '20', pendingFirst: '1', orderMonth: currentReportMonth() });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetchOrderWrite(`/api/orders?${params.toString()}`, {
         headers: getAuthHeaders(),
@@ -773,6 +779,13 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     );
   }
 
+  const isAllOrdersView = currentStage === 'all' || currentStage === 'all_orders';
+  const ordersPerPage = 20;
+  const visibleOrders = isAllOrdersView
+    ? displayedOrders.slice(0, visibleOrderCount)
+    : displayedOrders;
+  useEffect(() => { setVisibleOrderCount(20); }, [currentStage, searchQuery, orderSortOption, dueDaysFilter]);
+
   const activeQueueCount = currentStage === 'all'
     ? (stageCount('store_total', allStoreOrders.length))
     : (storeStages.find(stage => stage.id === currentStage)?.count ?? 0);
@@ -837,7 +850,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
             setActiveNavTab(s);
           }}
           onSyncData={handleSyncData}
-          headerExtra={!['order_search', 'profile_settings'].includes(activeNavTab) ? <MonthlyOrderReport scope="store" onMonthOrdersChange={setMonthlyOrders} refreshKey={orders} /> : undefined}
+          headerExtra={!['order_search', 'profile_settings'].includes(activeNavTab) ? <MonthlyOrderReport scope="store" onMonthOrdersChange={handleMonthlyOrdersChange} refreshKey={orders} /> : undefined}
           syncing={syncing}
         />
 
@@ -896,8 +909,9 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
             </p>
           </div>
         ) : (
-          <div className="space-y-3 pt-1">
-            {displayedOrders.map((order, orderIndex) => {
+          <div ref={orderListStart} className="space-y-3 pt-1 scroll-mt-20">
+            {visibleOrders.map((order, index) => {
+              const orderIndex = index;
               const isDirectSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
               const canIssue = !isOrderCancelled(order) && (order.materialStatus === 'PENDING' || order.materialStatus === 'REQUESTED' || !order.materialStatus) && order.factoryStage !== 'packing' && order.factoryStage !== 'dispatch' && order.factoryStage !== 'completed';
               const canPack = !isOrderCancelled(order) && isDirectSkd && order.factoryStage === 'packing';
@@ -1047,7 +1061,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   )}
 
                   {/* Attached Packaging, Parcel & Bilty Photos Thumbnails */}
-                  <OrderStagePhotosGrid 
+                  <OrderStagePhotosGrid thumbnailPreviewsOnly 
                     order={order} 
                     variant="compact" 
                     showTitle={false} 
@@ -1144,6 +1158,13 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                 </div>
               );
             })}
+            {isAllOrdersView && visibleOrders.length < displayedOrders.length && (
+              <div className="flex flex-col items-center gap-2 py-3 text-xs font-bold">
+                <span role="status">Showing {visibleOrders.length} of {displayedOrders.length} orders</span>
+                <button type="button" onClick={() => setVisibleOrderCount(count => count + ordersPerPage)}
+                  className="min-h-10 rounded-lg border border-slate-300 px-4">Load more orders</button>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -1656,7 +1677,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   })()}
 
                   {/* Attached Stage Photos & Documents Grid */}
-                  <OrderStagePhotosGrid 
+                  <OrderStagePhotosGrid thumbnailPreviewsOnly 
                     order={inspectingOrder} 
                     showTitle={true}
                     className="p-3 bg-slate-50 border border-slate-200 rounded-2xl"

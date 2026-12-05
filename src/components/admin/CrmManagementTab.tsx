@@ -191,6 +191,9 @@ export const CrmManagementTab: React.FC = () => {
   const [ordersFeedError, setOrdersFeedError] = useState('');
   const [ordersLastSuccessfulRefresh, setOrdersLastSuccessfulRefresh] = useState<string | null>(null);
   const crmOrderRequestSequenceRef = React.useRef(0);
+  const crmOrdersRequestRef = React.useRef<AbortController | null>(null);
+  const customerSearchRequestRef = React.useRef(0);
+  const inquirySearchRequestRef = React.useRef(0);
   const [hasOlderOrders, setHasOlderOrders] = useState(Boolean(initialCrmData.hasOlderOrders));
   const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(initialCrmData.olderOrdersCursor || null);
   const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
@@ -764,7 +767,8 @@ export const CrmManagementTab: React.FC = () => {
     try { sessionStorage.setItem('hoc_crm_factory_order_tab', factoryOrderTab); } catch {}
   }, [factoryOrderTab]);
   const [orderMonth, setOrderMonth] = useState(currentReportMonth);
-  const { options: orderMonthOptions, currentCount } = useOrderMonthOptions('all');
+  const { options: orderMonthOptions, currentCount, orderCount } = useOrderMonthOptions('all');
+  const [loadedOrdersView, setLoadedOrdersView] = useState<{ month: string; tab: string; query: string } | null>(null);
   const [orderSearchQuery, setOrderSearchQuery] = useState('');
   const [orderRepFilter, setOrderRepFilter] = useState('ALL');
   const [orderCustomerFilter, setOrderCustomerFilter] = useState('ALL');
@@ -837,7 +841,10 @@ export const CrmManagementTab: React.FC = () => {
   const orderStatusDistributionData = React.useMemo(() => getOrderStatusDistribution(runningOrders), [runningOrders]);
 
   // Compute Filtered and Sorted Orders List
+  const isOrdersViewLoaded = loadedOrdersView?.month === orderMonth
+    && loadedOrdersView.tab === factoryOrderTab && loadedOrdersView.query === orderSearchQuery;
   const filteredOrders = React.useMemo(() => {
+    if (!isOrdersViewLoaded) return [];
     return sortOrdersUniversally(orders.filter(ord => {
       // 0. Filter by Customer Orders 3 Tabs (Running / Completed / Cancelled)
       if (classifyFactoryOrderTab(ord) !== factoryOrderTab) return false;
@@ -893,7 +900,7 @@ export const CrmManagementTab: React.FC = () => {
 
       return true;
     }), orderSortBy);
-  }, [orders, factoryOrderTab, orderSearchQuery, orderRepFilter, orderCustomerFilter, orderStatusFilter, orderSortBy]);
+  }, [orders, isOrdersViewLoaded, factoryOrderTab, orderSearchQuery, orderRepFilter, orderCustomerFilter, orderStatusFilter, orderSortBy]);
 
   const hasActiveOrderFilters = orderSearchQuery.trim() !== '' || orderRepFilter !== 'ALL' || orderCustomerFilter !== 'ALL' || orderStatusFilter !== 'ALL' || orderSortBy !== 'NEWEST_FIRST';
 
@@ -1019,7 +1026,7 @@ export const CrmManagementTab: React.FC = () => {
   crmLatestViewRef.current = { factoryOrderTab, orderMonth, orderSearchQuery, customerSearch, inquirySearch, subTab };
 
   useEffect(() => {
-    void loadAllCrmData();
+    void loadAllCrmData(false, false);
     return onAppDataRefresh(() => {
       void loadAllCrmData(false);
       if (crmLatestViewRef.current.subTab === 'sessions') void fetchActiveSessions();
@@ -1037,10 +1044,14 @@ export const CrmManagementTab: React.FC = () => {
     }
   }, [subTab]);
 
-  const loadAllCrmData = async (showSyncIndicator = false) => {
-    const orderRequestSequence = ++crmOrderRequestSequenceRef.current;
+  const loadAllCrmData = async (showSyncIndicator = false, refreshOrders = true) => {
     if (showSyncIndicator) setLoading(true);
     const currentView = crmLatestViewRef.current;
+    const orderRequest = refreshOrders && currentView.subTab === 'orders'
+      ? loadCrmOrders(currentView.factoryOrderTab, false)
+      : Promise.resolve(null);
+    const customerRequest = ++customerSearchRequestRef.current;
+    const inquiryRequest = ++inquirySearchRequestRef.current;
     try {
       const safeJson = async (res: Response) => {
         if (!res.ok) return null;
@@ -1059,12 +1070,11 @@ export const CrmManagementTab: React.FC = () => {
       const monthlyAnalyticsRequest = currentView.subTab === 'reps'
         ? fetch(`/api/crm/analytics?month=${encodeURIComponent(currentReportMonth())}&repId=all`).catch(() => null)
         : Promise.resolve(null);
-      const [statsRes, repsRes, custRes, inqRes, ordRes, auditRes, membersRes, monthlyAnalyticsRes] = await Promise.all([
+      const [statsRes, repsRes, custRes, inqRes, auditRes, membersRes, monthlyAnalyticsRes] = await Promise.all([
         fetch('/api/crm/stats').catch(() => null),
         fetch('/api/sales-reps?all=true&forAdmin=true').catch(() => null),
         fetch(`/api/customers?limit=50${currentView.customerSearch.trim() ? `&q=${encodeURIComponent(currentView.customerSearch.trim())}` : ''}`).catch(() => null),
         fetch(`/api/crm/enquiries?limit=50${currentView.inquirySearch.trim() ? `&q=${encodeURIComponent(currentView.inquirySearch.trim())}` : ''}`).catch(() => null),
-        fetch(`/api/orders?window=initial&factoryBucket=${currentView.factoryOrderTab}&orderMonth=${currentView.orderMonth}&q=${encodeURIComponent(currentView.orderSearchQuery.trim())}`).catch(() => null),
         fetch('/api/crm/audit-logs?limit=50').catch(() => null),
         fetch('/api/members').catch(() => null),
         monthlyAnalyticsRequest
@@ -1086,7 +1096,7 @@ export const CrmManagementTab: React.FC = () => {
       }
       if (custRes) {
         const data = await safeJson(custRes);
-        if (data) {
+        if (data && customerRequest === customerSearchRequestRef.current && currentView.customerSearch === crmLatestViewRef.current.customerSearch) {
           const page = Array.isArray(data) ? data : data.records || [];
           setCustomers(page);
           setCustomerCursor(data.nextCursor || null);
@@ -1096,29 +1106,13 @@ export const CrmManagementTab: React.FC = () => {
       }
       if (inqRes) {
         const data = await safeJson(inqRes);
-        if (data) {
+        if (data && inquiryRequest === inquirySearchRequestRef.current && currentView.inquirySearch === crmLatestViewRef.current.inquirySearch) {
           const page = Array.isArray(data) ? data : data.records || [];
           setInquiries(page);
           setInquiryCursor(data.nextCursor || null);
           setHasMoreInquiries(Boolean(data.hasMore));
           setInquiryTotal(Number(data.totalMatches) || page.length);
         }
-      }
-      if (ordRes?.ok) {
-        const payload = await safeJson(ordRes);
-        const data = Array.isArray(payload) ? payload : Array.isArray(payload?.orders) ? payload.orders : null;
-        if (orderRequestSequence === crmOrderRequestSequenceRef.current && data && currentView.factoryOrderTab === crmLatestViewRef.current.factoryOrderTab && currentView.orderMonth === crmLatestViewRef.current.orderMonth && currentView.orderSearchQuery === crmLatestViewRef.current.orderSearchQuery) {
-          setOrders(data);
-          setHasOlderOrders(Boolean(payload?.hasMore));
-          setOlderOrdersCursor(payload?.nextCursor || null);
-          setTotalOrderCount(Number(payload?.factoryOrderCounts?.total ?? payload?.totalMatches ?? data.length));
-          if (payload?.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
-          setOrdersFeedError('');
-          setOrdersLastSuccessfulRefresh(new Date().toISOString());
-        }
-        if (!data && orderRequestSequence === crmOrderRequestSequenceRef.current) setOrdersFeedError('CRM orders returned an invalid response. Retry the request.');
-      } else if (orderRequestSequence === crmOrderRequestSequenceRef.current) {
-        setOrdersFeedError(`CRM orders could not be read${ordRes ? ` (HTTP ${ordRes.status})` : ' because the network request failed'}. Retry the request.`);
       }
       if (membersRes) { const data = await safeJson(membersRes); if (Array.isArray(data)) setSalesHeads(data.filter(m => m.role === 'SALES_HEAD' && m.status !== 'inactive')); }
       if (auditRes) {
@@ -1128,6 +1122,7 @@ export const CrmManagementTab: React.FC = () => {
     } catch (e) {
       console.error('Failed to load CRM data:', e);
     } finally {
+      await orderRequest;
       if (showSyncIndicator) setLoading(false);
     }
   };
@@ -1182,9 +1177,29 @@ export const CrmManagementTab: React.FC = () => {
     } catch { return null; } finally { setLoadingMoreCustomers(false); }
   };
 
+  const previousCustomerSearch = React.useRef(customerSearch);
   useEffect(() => {
-    const timer = window.setTimeout(() => { void loadAllCrmData(false); }, customerSearch.trim() ? 300 : 0);
-    return () => window.clearTimeout(timer);
+    if (customerSearch === previousCustomerSearch.current) return;
+    previousCustomerSearch.current = customerSearch;
+    const controller = new AbortController();
+    const requestId = ++customerSearchRequestRef.current;
+    const timer = window.setTimeout(async () => {
+      const query = encodeURIComponent(customerSearch.trim());
+      try {
+        const response = await fetch(`/api/customers?limit=50&q=${query}`, { signal: controller.signal });
+        if (!response.ok) return;
+        const payload = await response.json();
+        if (controller.signal.aborted || requestId !== customerSearchRequestRef.current || customerSearch !== crmLatestViewRef.current.customerSearch) return;
+        const page = Array.isArray(payload) ? payload : payload.records || [];
+        setCustomers(page);
+        setCustomerCursor(payload.nextCursor || null);
+        setHasMoreCustomerRecords(Boolean(payload.hasMore));
+        setCustomerTotalRecords(Number(payload.totalMatches) || page.length);
+      } catch (error) {
+        if (!controller.signal.aborted) console.warn('CRM search failed:', error);
+      }
+    }, customerSearch.trim() ? 300 : 0);
+    return () => { window.clearTimeout(timer); controller.abort(); };
   }, [customerSearch]);
 
   const loadOlderInquiries = async (): Promise<boolean | null> => {
@@ -1206,14 +1221,37 @@ export const CrmManagementTab: React.FC = () => {
     } catch { return null; } finally { setLoadingMoreInquiries(false); }
   };
 
+  const previousInquirySearch = React.useRef(inquirySearch);
   useEffect(() => {
-    const timer = window.setTimeout(() => { void loadAllCrmData(false); }, inquirySearch.trim() ? 300 : 0);
-    return () => window.clearTimeout(timer);
+    if (inquirySearch === previousInquirySearch.current) return;
+    previousInquirySearch.current = inquirySearch;
+    const controller = new AbortController();
+    const requestId = ++inquirySearchRequestRef.current;
+    const timer = window.setTimeout(async () => {
+      const query = encodeURIComponent(inquirySearch.trim());
+      try {
+        const response = await fetch(`/api/crm/enquiries?limit=50&q=${query}`, { signal: controller.signal });
+        if (!response.ok) return;
+        const payload = await response.json();
+        if (controller.signal.aborted || requestId !== inquirySearchRequestRef.current || inquirySearch !== crmLatestViewRef.current.inquirySearch) return;
+        const page = Array.isArray(payload) ? payload : payload.records || [];
+        setInquiries(page);
+        setInquiryCursor(payload.nextCursor || null);
+        setHasMoreInquiries(Boolean(payload.hasMore));
+        setInquiryTotal(Number(payload.totalMatches) || page.length);
+      } catch (error) {
+        if (!controller.signal.aborted) console.warn('CRM search failed:', error);
+      }
+    }, inquirySearch.trim() ? 300 : 0);
+    return () => { window.clearTimeout(timer); controller.abort(); };
   }, [inquirySearch]);
 
   const loadCrmOrders = async (tab = factoryOrderTab, append = false): Promise<boolean | null> => {
     if (append && loadingOlderOrders) return null;
     const orderRequestSequence = ++crmOrderRequestSequenceRef.current;
+    crmOrdersRequestRef.current?.abort();
+    const controller = new AbortController();
+    crmOrdersRequestRef.current = controller;
     setLoadingOlderOrders(true);
     try {
       const params = new URLSearchParams({
@@ -1224,7 +1262,7 @@ export const CrmManagementTab: React.FC = () => {
         q: orderSearchQuery.trim()
       });
       if (append && olderOrdersCursor) params.set('cursor', olderOrdersCursor);
-      const res = await fetch(`/api/orders?${params.toString()}`);
+      const res = await fetch(`/api/orders?${params.toString()}`, { signal: controller.signal });
       if (!res.ok) {
         if (orderRequestSequence === crmOrderRequestSequenceRef.current) setOrdersFeedError(`CRM orders could not be read (HTTP ${res.status}). Retry the request.`);
         return res.status >= 500 ? null : false;
@@ -1241,15 +1279,17 @@ export const CrmManagementTab: React.FC = () => {
       setOlderOrdersCursor(payload.nextCursor || null);
       setTotalOrderCount(Number(payload.factoryOrderCounts?.total ?? payload.totalMatches ?? 0));
       if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
+      setLoadedOrdersView({ month: orderMonth, tab, query: orderSearchQuery });
       setOrdersFeedError('');
       setOrdersLastSuccessfulRefresh(new Date().toISOString());
       return Boolean(payload.hasMore);
     } catch (error) {
+      if (controller.signal.aborted) return null;
       console.warn('Unable to load CRM order history:', error);
       if (orderRequestSequence === crmOrderRequestSequenceRef.current) setOrdersFeedError('CRM orders could not be read because the network request failed. Retry the request.');
       return null;
     } finally {
-      setLoadingOlderOrders(false);
+      if (orderRequestSequence === crmOrderRequestSequenceRef.current) setLoadingOlderOrders(false);
     }
   };
   const loadOlderOrders = () => loadCrmOrders(factoryOrderTab, true);
@@ -1259,7 +1299,7 @@ export const CrmManagementTab: React.FC = () => {
     setHasOlderOrders(false);
     setOlderOrdersCursor(null);
     const timer = window.setTimeout(() => { void loadCrmOrders(factoryOrderTab, false); }, orderSearchQuery.trim() ? 300 : 0);
-    return () => window.clearTimeout(timer);
+    return () => { window.clearTimeout(timer); crmOrdersRequestRef.current?.abort(); };
   }, [subTab, factoryOrderTab, orderMonth, orderSearchQuery]);
 
   const handleOpenAddRep = () => {
@@ -1649,7 +1689,7 @@ export const CrmManagementTab: React.FC = () => {
             <span data-theme-crm-stat-count className={`col-start-2 row-start-1 justify-self-end px-1.5 max-sm:min-w-[calc(4ch+0.75rem)] max-sm:text-center max-sm:tabular-nums py-0.5 rounded-full text-xs sm:text-sm font-black ${
               subTab === 'orders' ? 'bg-slate-950 text-amber-400' : 'bg-[var(--theme-surface-3)] text-[var(--theme-surface-heading-3)] border border-[var(--theme-surface-border-3)]'
             }`}>
-              {totalOrderCount}
+              {orderCount ?? (ordersLastSuccessfulRefresh || initialCrmData.factoryOrderCounts ? totalOrderCount : '…')}
             </span>
           </div>
           <span className="mt-1 inline-flex items-baseline gap-x-0.5 whitespace-nowrap text-[9px] font-semibold leading-tight sm:hidden">
@@ -2261,7 +2301,7 @@ export const CrmManagementTab: React.FC = () => {
       {/* 4. ORDERS MODULE */}
       {subTab === 'orders' && (
         <div className="space-y-3">
-          <MonthSelect value={orderMonth} options={orderMonthOptions} label="Select customer order month" busy={loadingOlderOrders} onChange={month => { setOrders([]); setFactoryOrderCounts(counts => ({ ...counts, completed: 0, cancelled: 0, rejected: 0 })); setOrderMonth(month); }} />
+          <MonthSelect value={orderMonth} options={orderMonthOptions} label="Select customer order month" busy={loadingOlderOrders} onChange={month => { setOrderMonth(month); }} />
           {ordersFeedError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
             <div><p className="font-bold">{ordersFeedError}</p><p className="mt-1 text-xs">{ordersLastSuccessfulRefresh ? `Last successful refresh: ${new Date(ordersLastSuccessfulRefresh).toLocaleString('en-IN')}` : 'No successful refresh is available yet.'}</p></div>
             <button type="button" onClick={() => { void loadCrmOrders(factoryOrderTab, false); }} className="rounded-lg border border-red-400 bg-white px-3 py-2 text-xs font-bold text-red-800">Retry</button>
@@ -2287,7 +2327,7 @@ export const CrmManagementTab: React.FC = () => {
               <span data-theme-tab-count className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
                 factoryOrderTab === 'running' ? 'bg-amber-400/20 text-amber-300' : 'bg-slate-100 text-slate-700'
               }`}>
-                {factoryOrderCounts.running}
+                {loadedOrdersView && true ? factoryOrderCounts.running : '…'}
               </span>
             </button>
 
@@ -2305,7 +2345,7 @@ export const CrmManagementTab: React.FC = () => {
               <span data-theme-tab-count className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
                 factoryOrderTab === 'completed' ? 'bg-emerald-400/20 text-emerald-300' : 'bg-slate-100 text-slate-700'
               }`}>
-                {factoryOrderCounts.completed}
+                {loadedOrdersView && loadedOrdersView.month === orderMonth ? factoryOrderCounts.completed : '…'}
               </span>
             </button>
 
@@ -2323,7 +2363,7 @@ export const CrmManagementTab: React.FC = () => {
               <span data-theme-tab-count className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
                 factoryOrderTab === 'cancelled_rejected' ? 'bg-rose-400/20 text-rose-300' : 'bg-slate-100 text-slate-700'
               }`}>
-                {factoryOrderCounts.cancelled + factoryOrderCounts.rejected}
+                {loadedOrdersView && loadedOrdersView.month === orderMonth ? factoryOrderCounts.cancelled + factoryOrderCounts.rejected : '…'}
               </span>
             </button>
           </div>
@@ -2576,7 +2616,7 @@ export const CrmManagementTab: React.FC = () => {
             <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1.5 border-t border-slate-100 flex-wrap gap-2">
               <div className="flex items-center gap-2 flex-wrap font-semibold">
                 <span className="font-bold text-slate-900">
-                  Showing {filteredOrders.length} loaded of {factoryOrderTab === 'running' ? factoryOrderCounts.running : factoryOrderTab === 'completed' ? factoryOrderCounts.completed : factoryOrderCounts.cancelled + factoryOrderCounts.rejected} {factoryOrderTab === 'running' ? 'Running' : factoryOrderTab === 'completed' ? 'Completed' : 'Cancelled'} Orders
+                  {!isOrdersViewLoaded ? (ordersFeedError ? 'Orders unavailable' : 'Loading orders…') : <>Showing {filteredOrders.length} loaded of {factoryOrderTab === 'running' ? factoryOrderCounts.running : factoryOrderTab === 'completed' ? factoryOrderCounts.completed : factoryOrderCounts.cancelled + factoryOrderCounts.rejected} {factoryOrderTab === 'running' ? 'Running' : factoryOrderTab === 'completed' ? 'Completed' : 'Cancelled'} Orders</>}
                 </span>
                 {orderRepFilter !== 'ALL' && (
                   <span className="bg-amber-100 text-amber-900 px-2 py-0.5 rounded font-bold text-[10px]">
@@ -2607,7 +2647,7 @@ export const CrmManagementTab: React.FC = () => {
           <div data-theme-crm-order-list="mobile" className="space-y-3 lg:hidden">
             {filteredOrders.length === 0 && !ordersFeedError ? (
               <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-400 shadow-sm">
-                {hasActiveOrderFilters
+                {!isOrdersViewLoaded ? 'Loading orders…' : hasActiveOrderFilters
                   ? 'No commercial orders match your search and filter criteria.'
                   : 'No commercial orders submitted yet.'}
               </div>
@@ -2747,7 +2787,7 @@ order-detail/${ord.id}`;
                 {filteredOrders.length === 0 && !ordersFeedError ? (
                   <tr>
                     <td colSpan={8} className="p-8 text-center text-slate-400 font-semibold">
-                      {hasActiveOrderFilters
+                      {!isOrdersViewLoaded ? 'Loading orders…' : hasActiveOrderFilters
                         ? 'No commercial orders match your search and filter criteria.'
                         : 'No commercial orders submitted yet.'}
                     </td>

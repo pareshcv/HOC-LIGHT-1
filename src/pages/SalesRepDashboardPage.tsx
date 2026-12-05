@@ -1165,7 +1165,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       const [custRes, inqRes, ordRes] = await Promise.all([
         fetch(`/api/customers?salesRepId=${encodeURIComponent(salesRepUser.id)}&limit=50${searchQuery.trim() ? `&q=${encodeURIComponent(searchQuery.trim())}` : ''}`).catch(() => null),
         fetch(`/api/crm/enquiries?salesRepId=${encodeURIComponent(salesRepUser.id)}&limit=50${searchQuery.trim() ? `&q=${encodeURIComponent(searchQuery.trim())}` : ''}`).catch(() => null),
-        fetchOrderWrite(`/api/orders?salesRepId=${encodeURIComponent(salesRepUser.id)}&window=initial&limit=50&pendingFirst=1&orderMonth=${month}`).catch(() => null)
+        fetchOrderWrite(`/api/orders?salesRepId=${encodeURIComponent(salesRepUser.id)}&window=initial&limit=20&pendingFirst=1&orderMonth=${month}`).catch(() => null)
       ]);
 
       if (custRes) {
@@ -1240,7 +1240,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     setLoadingOlderOrders(true);
     const request = orderRequestSequence.current;
     try {
-      const params = new URLSearchParams({ salesRepId: salesRepUser.id, window: 'older', limit: '50', pendingFirst: '1', orderMonth });
+      const params = new URLSearchParams({ salesRepId: salesRepUser.id, window: 'older', limit: '20', pendingFirst: '1', orderMonth });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetchOrderWrite(`/api/orders?${params.toString()}`);
       if (!res.ok) return res.status >= 500 ? null : false;
@@ -4018,7 +4018,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                         <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                           <div className="flex items-center gap-2 flex-wrap">
                             {/* Stage Photos Grid (Packing, Parcel, Bilty, Material) */}
-                            <OrderStagePhotosGrid 
+                            <OrderStagePhotosGrid thumbnailPreviewsOnly 
                               order={ord} 
                               variant="compact" 
                               showTitle={false} 

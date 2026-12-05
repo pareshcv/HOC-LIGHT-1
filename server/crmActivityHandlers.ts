@@ -1,3 +1,4 @@
+import { encodeVisitThumbnail } from './operationalThumbnail';
 import { randomUUID } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { STAGE_PHOTO_ERROR } from '../src/utils/stagePhotoDimensions';
@@ -295,7 +296,7 @@ export async function handleCrmActivitySqlRoute(
           nearbyLocation: String(nearbyLocation || '').trim().slice(0, 120), purpose: purpose || 'Shop Visit',
           response: visitResponse || 'Positive', interestStatus: interestStatus || '', orderStatus: orderStatus || '',
           nextVisitRequired: nextVisitRequired || '', conversationQuality: conversationQuality || '', notes: notes || '',
-          photoUrl, productInterest: productInterest || '', followUpDate: followUpDate || '', gpsLocation,
+          photoUrl, photoThumbnailDataUrl: await encodeVisitThumbnail(photoUrl), productInterest: productInterest || '', followUpDate: followUpDate || '', gpsLocation,
           userId: String(user.userId || user.id || ''), userName: user.name || user.identifier || 'Sales Rep',
           userRole: user.role || 'SALES_REPRESENTATIVE', timestamp: now
         };
@@ -402,7 +403,7 @@ export async function handleCrmActivitySqlRoute(
           purpose: purpose || 'Shop Visit', response: visitResponse || 'Positive', interestStatus: interestStatus || '',
           orderStatus: orderStatus || '', nextVisitRequired: nextVisitRequired || '',
           conversationQuality: conversationQuality || '', notes: notes || '',
-          ...(photoUrl !== undefined ? { photoUrl } : {}),
+          ...(photoUrl !== undefined ? { photoUrl, photoThumbnailDataUrl: photoUrl === current.photoUrl ? current.photoThumbnailDataUrl : await encodeVisitThumbnail(photoUrl) } : {}),
           productInterest: productInterest || '', followUpDate: followUpDate || '',
           ...(gpsLocation !== undefined ? { gpsLocation } : {})
         });

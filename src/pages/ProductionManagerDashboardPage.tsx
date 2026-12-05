@@ -369,7 +369,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     if (loadingOlderOrders) return null;
     setLoadingOlderOrders(true);
     try {
-      const params = new URLSearchParams({ window: 'older', limit: '50', pendingFirst: '1', orderMonth: currentReportMonth() });
+      const params = new URLSearchParams({ window: 'older', limit: '20', pendingFirst: '1', orderMonth: currentReportMonth() });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetchOrderWrite(`/api/orders?${params.toString()}`, {
         headers: getAuthHeaders(),
@@ -1188,7 +1188,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                         </div>
 
                         {/* Attached Operations, Packing & Parcel Photos */}
-                        <OrderStagePhotosGrid 
+                        <OrderStagePhotosGrid thumbnailPreviewsOnly 
                           order={order} 
                           variant="compact" 
                           showTitle={false} 
@@ -1605,7 +1605,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
               </div>
 
               {/* Attached Storekeeper Material Photos */}
-              <OrderStagePhotosGrid 
+              <OrderStagePhotosGrid thumbnailPreviewsOnly 
                 order={acceptingMaterialOrder} 
                 showTitle={true}
                 className="p-3 bg-slate-50 border border-slate-200 rounded-2xl"
@@ -2082,7 +2082,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
               })()}
 
               {/* All Packing, Parcel, Bilty & Production Photos Grid */}
-              <OrderStagePhotosGrid 
+              <OrderStagePhotosGrid thumbnailPreviewsOnly 
                 order={inspectingOrder} 
                 showTitle={true}
                 className="p-3 bg-slate-50 border border-slate-200 rounded-2xl"
