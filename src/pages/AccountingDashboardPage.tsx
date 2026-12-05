@@ -609,7 +609,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             setInquiryPiHasMore(Boolean(payload.hasMore));
             fetchedInquiryTotal = Number(payload.totalMatches ?? data.length);
             setInquiryPiTotal(fetchedInquiryTotal);
-            if (!preservePendingInquiryPis) setInquiryPiPendingTotal(Number(payload.pendingTotal ?? data.length));
+
             setInquiryPiDoneTotal(Number(payload.doneTotal ?? 0));
           }
         } catch (err) { console.warn('Inquiry PIs response warning in accounting:', err); }
