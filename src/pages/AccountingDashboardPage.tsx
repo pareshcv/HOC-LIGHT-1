@@ -226,6 +226,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [accountingOrderCounts, setAccountingOrderCounts] = useState({ orderPiPending: 0, stockJvPending: 0, finishedStockChangePending: 0, billingPending: 0, piRevisions: 0, billingHistory: 0, billingTotalAmount: 0, dispatch: 0, dispatchWithoutBill: 0, dispatchWithBill: 0 });
   const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
   const [inquiryPis, setInquiryPis] = useDashboardSnapshotState<EnquiryRecord[]>('accounting:inquiry-pis', []);
+  const inquiryPiLoadedQueryRef = useRef<string | null>(null);
+  const pcbJournalLoadedQueryRef = useRef<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -562,9 +564,17 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             setLoadedFeeds(current => current.inquiries ? current : { ...current, inquiries: true });
             const isPendingInquiryPi = (entry: any) => entry.status !== 'converted' && !entry.wonOrderId &&
               ['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').toUpperCase());
-            const pendingInquiryPis = data.filter(isPendingInquiryPi);
-            const selectedMonthHistory = data.filter((entry: any) => !isPendingInquiryPi(entry));
-            setInquiryPis([...pendingInquiryPis, ...selectedMonthHistory]);
+            const preservePendingInquiryPis = inquiryPiLoadedQueryRef.current === search;
+            const pendingInquiryPisById = new Map<string, EnquiryRecord>();
+            setInquiryPis(current => {
+              if (preservePendingInquiryPis) {
+                current.filter(isPendingInquiryPi).forEach(entry => pendingInquiryPisById.set(String(entry.id), entry));
+              }
+              data.filter(isPendingInquiryPi).forEach((entry: any) => pendingInquiryPisById.set(String(entry.id), entry));
+              const selectedMonthHistory = data.filter((entry: any) => !isPendingInquiryPi(entry));
+              return [...pendingInquiryPisById.values(), ...selectedMonthHistory];
+            });
+            inquiryPiLoadedQueryRef.current = search;
             setInquiryPiCursor(payload.nextCursor || null);
             setInquiryPiHasMore(Boolean(payload.hasMore));
             fetchedInquiryTotal = Number(payload.totalMatches ?? data.length);
@@ -628,7 +638,17 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             const incomingJournals = data.mountingPcbStockJournals;
             const pendingJournals = incomingJournals.filter((journal: any) => journal.status === 'PENDING' || journal.status === 'REVERSAL_PENDING');
             const monthHistory = incomingJournals.filter((journal: any) => journal.status !== 'PENDING' && journal.status !== 'REVERSAL_PENDING');
-            setPcbMountingJournals([...pendingJournals, ...monthHistory]);
+            const preservePendingPcbJournals = pcbJournalLoadedQueryRef.current === search;
+            setPcbMountingJournals(current => {
+              const pendingById = new Map<string, any>();
+              if (preservePendingPcbJournals) {
+                current.filter((journal: any) => journal.status === 'PENDING' || journal.status === 'REVERSAL_PENDING')
+                  .forEach((journal: any) => pendingById.set(String(journal.id), journal));
+              }
+              pendingJournals.forEach((journal: any) => pendingById.set(String(journal.id), journal));
+              return [...pendingById.values(), ...monthHistory];
+            });
+            pcbJournalLoadedQueryRef.current = search;
           }
           if (Array.isArray(data.items)) setPcbMountingItems(data.items);
           if (Array.isArray(data.smdItems)) setPcbMountingSmdItems(data.smdItems);
