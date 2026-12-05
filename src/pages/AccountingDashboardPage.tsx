@@ -400,7 +400,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [pcbMountingSmdItems, setPcbMountingSmdItems] = useState<any[]>([]);
   const [pendingPcbReturnCount, setPendingPcbReturnCount] = useState(0);
   const [inquiryPiCursor, setInquiryPiCursor] = useState<string | null>(null);
-  const pendingInquiryAutoLoadCursorRef = useRef<string | null | undefined>(undefined);
   const [inquiryPiHasMore, setInquiryPiHasMore] = useState(false);
   const [inquiryPiTotal, setInquiryPiTotal] = useState(0);
   const [inquiryPiPendingTotal, setInquiryPiPendingTotal] = useState(0);
