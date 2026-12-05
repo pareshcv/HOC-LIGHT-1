@@ -514,6 +514,38 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
     let fetchedOrderTotal: number | undefined;
     let fetchedInquiryTotal: number | undefined;
+    const preservePendingInquiryPisForQuery = inquiryPiLoadedQueryRef.current === search;
+    const pendingInquiryPisResultPromise = preservePendingInquiryPisForQuery
+      ? Promise.resolve(null)
+      : settle((async () => {
+          let cursor = '';
+          let records: EnquiryRecord[] = [];
+          let pendingTotal = 0;
+          for (let pageIndex = 0; pageIndex < 20; pageIndex += 1) {
+            const params = new URLSearchParams({ status: 'pending', limit: '50', q: search });
+            if (cursor) params.set('cursor', cursor);
+            const response = await fetch(`/api/crm/inquiry-pis?${params.toString()}`, { signal });
+            if (!response.ok) throw new Error(`Inquiry PI pending request failed (HTTP ${response.status}).`);
+            const payload = await response.json();
+            records = records.concat(Array.isArray(payload) ? payload : payload.records || []);
+            pendingTotal = Number(payload.pendingTotal ?? records.length);
+            if (!payload.hasMore || !payload.nextCursor) break;
+            cursor = String(payload.nextCursor);
+          }
+          return { records, pendingTotal };
+        })()).then(result => {
+          if (!isCurrent() || !result || result.status !== 'fulfilled') return;
+          const payload = result.value;
+          const pendingRows = payload.records;
+          setInquiryPis(current => [...pendingRows, ...current.filter((entry: any) =>
+            entry.status === 'converted' || entry.wonOrderId ||
+            !['PENDING', 'NONE', 'REJECTED', ''].includes(String(entry.inquiryPiStatus || '').toUpperCase())
+          )]);
+          setInquiryPiPendingTotal(payload.pendingTotal);
+          inquiryPiLoadedQueryRef.current = search;
+        }).catch(error => {
+          if (isCurrent()) console.warn('Inquiry PI pending fetch warning in accounting:', error);
+        });
     const ordersResultPromise = settle(fetchOrdersWithRetry(`/api/orders?window=initial&limit=20&pendingFirst=1&piHistoryMonth=${month}&month=${month}&orderMonth=${month}&q=${query}`, signal)).then(async ordersResult => {
       if (!isCurrent()) return;
       if (ordersResult.status === 'fulfilled' && ordersResult.value.ok) {
@@ -552,7 +584,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       if (requestSequence === ordersRequestSequenceRef.current) setLoading(false);
     });
 
-    const inquiriesResultPromise = settle(fetch(`/api/crm/inquiry-pis?limit=20&historyMonth=${month}&q=${query}`, { signal })).then(async inquiriesResult => {
+    const inquiriesResultPromise = settle(fetch(`/api/crm/inquiry-pis?status=done&limit=20&historyMonth=${month}&q=${query}`, { signal })).then(async inquiriesResult => {
       if (!isCurrent()) return;
       if (inquiriesResult.status === 'fulfilled' && inquiriesResult.value.ok) {
         try {
@@ -574,7 +606,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               const selectedMonthHistory = data.filter((entry: any) => !isPendingInquiryPi(entry));
               return [...pendingInquiryPisById.values(), ...selectedMonthHistory];
             });
-            inquiryPiLoadedQueryRef.current = search;
+
             setInquiryPiCursor(payload.nextCursor || null);
             setInquiryPiHasMore(Boolean(payload.hasMore));
             fetchedInquiryTotal = Number(payload.totalMatches ?? data.length);
@@ -628,7 +660,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       }
     });
 
-    const mountingResultPromise = settle(fetch(`/api/accounting/mounting-pcb?limit=20&stockJournalHistoryMonth=${month}&q=${query}`, { signal })).then(async mountingResult => {
+    const mountingResultPromise = settle(fetch(`/api/accounting/mounting-pcb?limit=20&stockJournalHistoryMonth=${month}&stockJournalHistoryOnly=${pcbJournalLoadedQueryRef.current === search ? '1' : '0'}&q=${query}`, { signal })).then(async mountingResult => {
       if (!isCurrent()) return;
       if (mountingResult.status === 'fulfilled' && mountingResult.value.ok) {
         try {
@@ -665,7 +697,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       }
     });
 
-    await Promise.all([ordersResultPromise, inquiriesResultPromise]);
+    await Promise.all([ordersResultPromise, inquiriesResultPromise, pendingInquiryPisResultPromise]);
     if (isCurrent() && fetchedOrderTotal !== undefined && fetchedInquiryTotal !== undefined) {
       const totalIncomingCount = fetchedOrderTotal + fetchedInquiryTotal;
       if (hasInitializedRef.current && prevIncomingCountRef.current !== null && totalIncomingCount > prevIncomingCountRef.current) {
@@ -683,7 +715,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     if (!inquiryPiHasMore || !inquiryPiCursor || loadingAccountingHistory) return;
     setLoadingAccountingHistory(true);
     try {
-      const response = await fetch(`/api/crm/inquiry-pis?limit=20&historyMonth=${orderMonth}&cursor=${encodeURIComponent(inquiryPiCursor)}&q=${encodeURIComponent(searchQuery.trim())}`);
+      const response = await fetch(`/api/crm/inquiry-pis?status=done&limit=20&historyMonth=${orderMonth}&cursor=${encodeURIComponent(inquiryPiCursor)}&q=${encodeURIComponent(searchQuery.trim())}`);
       if (!response.ok) return;
       const payload = await response.json();
       if (orderMonthRef.current !== orderMonth || searchQueryRef.current !== searchQuery) return;
@@ -706,7 +738,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     setLoadingAccountingHistory(true);
     try {
       const requests: Array<{ kind: 'inquiry' | 'stock-jv' | 'finished-stock-jv' | 'pcb'; promise: Promise<Response> }> = [];
-      if (['inquiry_pi', 'inquiry_pi_revisions'].includes(activeNavTab) && inquiryPiHasMore && inquiryPiCursor) requests.push({ kind: 'inquiry', promise: fetch(`/api/crm/inquiry-pis?limit=20&historyMonth=${orderMonth}&cursor=${encodeURIComponent(inquiryPiCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
+      if (activeNavTab === 'inquiry_pi_revisions' && inquiryPiHasMore && inquiryPiCursor) requests.push({ kind: 'inquiry', promise: fetch(`/api/crm/inquiry-pis?status=done&limit=20&historyMonth=${orderMonth}&cursor=${encodeURIComponent(inquiryPiCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
       if (activeNavTab === 'jv_history' && stockJvHasMore && stockJvCursor) requests.push({ kind: 'stock-jv', promise: fetch(`/api/accounting/stock-jv-history?recordType=MATERIAL_ISSUE&limit=20&historyMonth=${orderMonth}&cursor=${encodeURIComponent(stockJvCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
       if (activeNavTab === 'finished_stock_history' && finishedStockJvHasMore && finishedStockJvCursor) requests.push({ kind: 'finished-stock-jv', promise: fetch(`/api/accounting/stock-jv-history?recordType=FINISHED_STOCK_CHANGE&limit=20&historyMonth=${orderMonth}&cursor=${encodeURIComponent(finishedStockJvCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
       if (activeNavTab === 'pcb_mount_history' && mountPcbHistoryHasMore && mountPcbHistoryCursor) requests.push({ kind: 'pcb', promise: fetch(`/api/accounting/mounting-pcb?limit=20&stockJournalHistoryMonth=${orderMonth}&stockJournalCursor=${encodeURIComponent(mountPcbHistoryCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
@@ -935,13 +967,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
   // Summary badges count all months, while the order list starts with a recent
   // page. Load older pages on demand until this pending queue is fully visible.
-  useEffect(() => {
-    if (activeNavTab !== 'inquiry_pi' || searchQuery.trim() || loadingAccountingHistory || !inquiryPiHasMore) return;
-    const cursorKey = inquiryPiCursor || '__initial__';
-    if (pendingInquiryAutoLoadCursorRef.current === cursorKey) return;
-    pendingInquiryAutoLoadCursorRef.current = cursorKey;
-    void loadOlderPendingInquiryPis();
-  }, [activeNavTab, searchQuery, loadingAccountingHistory, inquiryPiHasMore, inquiryPiCursor, loadOlderPendingInquiryPis]);
+
 
   const deliveryWithoutBillOrders = allOrdersForQueues.filter(isAccountingDispatchWithoutBill);
   const deliveryWithBillOrders = allOrdersForQueues.filter(order => isAccountingDispatchWithBillInMonth(order, orderMonth));
@@ -4373,7 +4399,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
         </div>
       )}
       {['order_pi', 'pi_revisions', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'stock_jv', 'finished_stock_change'].includes(activeNavTab) && <InlineLoadMoreButton hasMore={hasOlderOrders} loading={loadingOlderOrders} onClick={() => { void loadOlderOrders(); }} label="Load more orders" loadingLabel="Loading orders…" />}
-      {['inquiry_pi', 'inquiry_pi_revisions', 'jv_history', 'finished_stock_history', 'pcb_mount_history'].includes(activeNavTab) && <InlineLoadMoreButton hasMore={activeNavTab === 'inquiry_pi' || activeNavTab === 'inquiry_pi_revisions' ? inquiryPiHasMore : activeNavTab === 'finished_stock_history' ? finishedStockJvHasMore : activeNavTab === 'pcb_mount_history' ? mountPcbHistoryHasMore : stockJvHasMore} loading={loadingAccountingHistory} onClick={() => { void loadNextAccountingHistoryPage(); }} label="Load more history records" loadingLabel="Loading history…" />}
+      {['inquiry_pi_revisions', 'jv_history', 'finished_stock_history', 'pcb_mount_history'].includes(activeNavTab) && <InlineLoadMoreButton hasMore={activeNavTab === 'inquiry_pi' || activeNavTab === 'inquiry_pi_revisions' ? inquiryPiHasMore : activeNavTab === 'finished_stock_history' ? finishedStockJvHasMore : activeNavTab === 'pcb_mount_history' ? mountPcbHistoryHasMore : stockJvHasMore} loading={loadingAccountingHistory} onClick={() => { void loadNextAccountingHistoryPage(); }} label="Load more history records" loadingLabel="Loading history…" />}
     </OperationalDashboardLayout>
   );
 };
