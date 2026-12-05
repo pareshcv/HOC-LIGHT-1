@@ -8938,6 +8938,7 @@ identifier, password } = req.body;
 
   // 0. Sales Rep / Admin: Pre-Factory Order Editing (Allowed only before Factory routes or accepts order)
   const markPiRevisionPendingFromEdit = (db: any, order: any, actorName: string, actorRole: string) => {
+    order.piRequired = true;
     order.piStatus = 'PI_REVISION_REQUIRED';
     const requestedAt = new Date().toISOString();
     if (!Array.isArray(order.piRevisions)) order.piRevisions = [];
