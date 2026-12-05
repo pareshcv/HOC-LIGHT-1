@@ -1165,7 +1165,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       const [custRes, inqRes, ordRes] = await Promise.all([
         fetch(`/api/customers?salesRepId=${encodeURIComponent(salesRepUser.id)}&limit=50${searchQuery.trim() ? `&q=${encodeURIComponent(searchQuery.trim())}` : ''}`).catch(() => null),
         fetch(`/api/crm/enquiries?salesRepId=${encodeURIComponent(salesRepUser.id)}&limit=50${searchQuery.trim() ? `&q=${encodeURIComponent(searchQuery.trim())}` : ''}`).catch(() => null),
-        fetchOrderWrite(`/api/orders?salesRepId=${encodeURIComponent(salesRepUser.id)}&window=initial&limit=50&pendingFirst=1&orderMonth=${month}`).catch(() => null)
+        fetchOrderWrite(`/api/orders?salesRepId=${encodeURIComponent(salesRepUser.id)}&window=initial&limit=20&pendingFirst=1&orderMonth=${month}`).catch(() => null)
       ]);
 
       if (custRes) {
