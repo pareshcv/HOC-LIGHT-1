@@ -67,7 +67,7 @@ function normalizeCctOption(value: string): string {
   if (standard) return standard[1] + 'K';
   const shorthand = text.match(/^(\d(?:\.\d)?)\s*K$/i);
   if (shorthand) return String(Math.round(Number(shorthand[1]) * 1000)) + 'K';
-  return text;
+  return '';
 }
 
 /** Explicitly maps only catalogue-safe product fields; no source object spread reaches the renderer. */
@@ -120,7 +120,7 @@ export function mapProductToCatalogue(product: Product, override: CatalogueOverr
     applications: (override.applications ?? (Array.isArray(product.applications) ? product.applications.filter(Boolean).map(String) : [])).filter(value => !COMMERCIAL_LABEL.test(String(value))),
     variantColumns: (override.variantColumns ?? variantColumns).filter(column => column && !COMMERCIAL_LABEL.test(String(column.key)) && !COMMERCIAL_LABEL.test(String(column.label))),
     variants: safeVariants,
-    cctOptions: override.cctOptions ?? supportedCcts,
+    cctOptions: (override.cctOptions ?? supportedCcts).map(normalizeCctOption).filter(Boolean),
     logoSelection: override.logoSelection ?? design.productLogoSelection,
     logoOpacity: Math.min(1, Math.max(0, Number(override.logoOpacity ?? design.productLogoOpacity))),
     watermarkSelection: override.watermarkSelection ?? design.watermarkSelection,
