@@ -67,6 +67,10 @@ export function mapProductToCatalogue(product: Product, override: CatalogueOverr
       .filter(column => column?.key && column?.label && !COMMERCIAL_LABEL.test(String(column.key)) && !COMMERCIAL_LABEL.test(String(column.label)))
       .map(column => ({ key: String(column.key), label: String(column.label) }))
     : [];
+  const variantKeys = new Set(['watt', 'cct', 'outer', 'cutout', 'height', 'length', 'voltage', 'vdc', 'pf', 'cc', 'surge', 'amp', 'smd', 'ledCount', 'size', 'color']);
+  const safeVariants = (override.variants ?? (Array.isArray(product.variants) ? product.variants : [])).map(variant =>
+    Object.fromEntries(Object.entries(variant as Record<string, unknown>).filter(([key, value]) => variantKeys.has(key) && value !== undefined && value !== null))
+  ) as ProductVariant[];
   const features = Array.isArray(product.features)
     ? product.features.filter(value => Boolean(value) && !COMMERCIAL_LABEL.test(String(value))).map(String)
     : [];
@@ -82,7 +86,7 @@ export function mapProductToCatalogue(product: Product, override: CatalogueOverr
     features: (override.features ?? features).filter(value => !COMMERCIAL_LABEL.test(String(value))),
     applications: (override.applications ?? (Array.isArray(product.applications) ? product.applications.filter(Boolean).map(String) : [])).filter(value => !COMMERCIAL_LABEL.test(String(value))),
     variantColumns: (override.variantColumns ?? variantColumns).filter(column => column && !COMMERCIAL_LABEL.test(String(column.key)) && !COMMERCIAL_LABEL.test(String(column.label))),
-    variants: override.variants ?? (Array.isArray(product.variants) ? product.variants : []),
+    variants: safeVariants,
     cctOptions: override.cctOptions ?? supportedCcts,
     visibleSections: {
       specifications: override.visibleSections?.specifications ?? true,
