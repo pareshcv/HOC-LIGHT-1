@@ -1,0 +1,178 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Download, Plus, RotateCcw, Save, Search, Trash2 } from 'lucide-react';
+import { useCatalogue } from '../../context/CatalogueContext';
+import { mapProductToCatalogue, type CatalogueOverride, type CatalogueProductData } from '../../utils/catalogueStudio';
+
+type SavedOverrides = Record<string, CatalogueOverride>;
+
+const SectionRibbon: React.FC<{ children: React.ReactNode }> = ({ children }) => <div className="cs-ribbon">{children}</div>;
+
+function CataloguePage({ data, pageNumber = 1 }: { data: CatalogueProductData; pageNumber?: number }) {
+  const visibleSpecs = data.visibleSections.specifications ? data.specifications.filter(row => row.name && row.value) : [];
+  const columns = data.variantColumns;
+  return <article className="cs-page">
+    <div className="cs-top-wave" />
+    <header className="cs-header">
+      <div className="cs-brand"><strong className="cs-logo">HOC<span>light</span></strong><i /><div><b>LED LIGHTING</b><small>PRODUCT CATALOGUE</small></div></div>
+      <div className="cs-category">◉　{data.categoryName || 'LED LIGHTING SERIES'}</div>
+    </header>
+    <h1 className="cs-title">{data.title || 'Product Name'}</h1>
+    <div className="cs-model">Model : {data.modelNumber}</div>
+    <main className="cs-grid">
+      <section className="cs-main-photo">
+        {data.mainImage ? <img src={data.mainImage} alt={data.title} /> : <div className="cs-empty">Main product photo not available</div>}
+      </section>
+      <section className="cs-specs">
+        {visibleSpecs.length > 0 && <>
+          <SectionRibbon>{data.sectionLabels.specifications}</SectionRibbon>
+          <div className="cs-spec-list">{visibleSpecs.map((row, index) => <div className="cs-spec" key={index}><b>{row.name}</b><span>:</span><span>{row.value}</span></div>)}</div>
+        </>}
+      </section>
+      <section className="cs-photo-pair">{[0, 1].map(index => <div className="cs-extra-photo" key={index}>{data.additionalImages[index] ? <img src={data.additionalImages[index]} alt={data.title + ' detail ' + (index + 1)} /> : <div className="cs-empty">Additional photo {index + 1} not available</div>}</div>)}</section>
+      <section className="cs-features">
+        {data.visibleSections.features && data.features.length > 0 && <>
+          <SectionRibbon>{data.sectionLabels.features}</SectionRibbon>
+          <ul>{data.features.map((feature, index) => <li key={index}><span className="cs-feature-icon">◇</span>{feature}</li>)}</ul>
+        </>}
+        {data.applications.length > 0 && <p className="cs-applications"><b>Applications:</b> {data.applications.join(', ')}</p>}
+      </section>
+      <section className="cs-variants">
+        {data.visibleSections.variants && data.variants.length > 0 && columns.length > 0 && <>
+          <SectionRibbon>{data.sectionLabels.variants}</SectionRibbon>
+          <div className="cs-table-wrap"><table><thead><tr>{columns.map(column => <th key={column.key}>{column.label}</th>)}</tr></thead><tbody>
+            {data.variants.map((variant, row) => <tr key={row}>{columns.map(column => <td key={column.key}>{String((variant as Record<string, unknown>)[column.key] ?? '')}</td>)}</tr>)}
+          </tbody></table></div>
+        </>}
+      </section>
+      <section className="cs-cct">
+        {data.visibleSections.cct && data.cctOptions.length > 0 && <>
+          <SectionRibbon>{data.sectionLabels.cct}</SectionRibbon>
+          <div className="cs-cct-row">{data.cctOptions.map((cct, index) => <div className={'cs-cct-card cs-cct-' + index} key={cct}><div className="cs-glow"><span /></div><b>{cct}</b><small>{/3000/.test(cct) ? 'Warm White' : /4000/.test(cct) ? 'Neutral White' : /5000/.test(cct) ? 'Daylight White' : /6500/.test(cct) ? 'Cool White' : 'Light Colour'}</small></div>)}</div>
+        </>}
+      </section>
+    </main>
+    <footer className="cs-footer"><span>◎　www.hoclight.com</span><span>Page {String(pageNumber).padStart(2, '0')}</span></footer>
+  </article>;
+}
+
+const printStyles = `
+@page { size: A4 portrait; margin: 0; }
+@media print {
+  html, body, #root { width: 210mm !important; margin: 0 !important; padding: 0 !important; background: #fff !important; overflow: visible !important; }
+  body * { visibility: hidden !important; }
+  .cs-print-root, .cs-print-root * { visibility: visible !important; }
+  .cs-print-root { position: absolute !important; inset: 0 auto auto 0 !important; width: 210mm !important; }
+  .cs-page { width: 210mm !important; height: 297mm !important; margin: 0 !important; box-shadow: none !important; page-break-after: always; break-after: page; }
+  .cs-page:last-child { page-break-after: auto; break-after: auto; }
+}
+.cs-studio { min-height: 100%; padding: 20px; color: #18314e; background: #f2f7fc; }
+.cs-head { display:flex; justify-content:space-between; align-items:center; gap:16px; margin:0 auto 16px; max-width:1500px; }
+.cs-head h1 { font-size:25px; font-weight:800; color:#123b67; margin:0; }.cs-head p { color:#66788b; margin:4px 0 0; }
+.cs-controls { display:flex; gap:8px; flex-wrap:wrap; }.cs-btn { display:inline-flex; align-items:center; gap:7px; border:1px solid #c8d9e9; border-radius:9px; background:white; padding:9px 12px; font-weight:700; cursor:pointer; }.cs-btn-primary { color:white; background:#0876c9; border-color:#0876c9; }
+.cs-workspace { display:grid; grid-template-columns:minmax(280px,370px) minmax(0,1fr); gap:16px; max-width:1500px; margin:auto; }.cs-editor { padding:16px; background:white; border:1px solid #dce8f2; border-radius:14px; height:calc(100dvh - 150px); overflow:auto; }.cs-editor label { display:block; font-size:12px; font-weight:700; color:#425a72; margin:12px 0 5px; }.cs-editor input,.cs-editor textarea,.cs-editor select { box-sizing:border-box; width:100%; border:1px solid #cfdae5; border-radius:8px; padding:9px; color:#152f49; background:#fff; }.cs-editor textarea { min-height:90px; resize:vertical; }.cs-picker { position:relative; margin-bottom:9px; }.cs-picker input { padding-left:34px; }.cs-picker svg { position:absolute; left:10px; top:11px; color:#7790a7; }.cs-product-list { max-height:200px; overflow:auto; border:1px solid #dae5ee; border-radius:8px; }.cs-product-list button { display:block; width:100%; text-align:left; padding:8px 10px; border:0; border-bottom:1px solid #eef3f7; background:white; cursor:pointer; }.cs-product-list button.active { background:#eaf5ff; color:#075ca2; font-weight:700; }.cs-check { display:flex !important; gap:8px; align-items:center; }.cs-check input { width:auto !important; }.cs-warning { padding:10px; border-radius:8px; background:#fff4d8; color:#79530b; font-size:13px; }.cs-preview { min-width:0; overflow:auto; padding:16px; background:#dce7f0; border-radius:14px; }.cs-preview-bar { max-width:210mm; margin:0 auto 12px; color:#435c72; font-size:12px; }.cs-page { position:relative; width:210mm; height:297mm; box-sizing:border-box; padding:9mm 9mm 12mm; margin:0 auto 16px; overflow:hidden; color:#172332; background:radial-gradient(ellipse at 102% 48%,#eaf5fc 0,transparent 45%),radial-gradient(ellipse at 0% 70%,#eff7fc 0,transparent 40%),#fff; box-shadow:0 4px 22px #6b829633; font-family:Arial,sans-serif; }
+.cs-page:before { content:'HOC'; position:absolute; left:39mm; top:73mm; font-size:112mm; line-height:1; font-weight:900; color:#126eb0; opacity:.035; transform:rotate(-9deg); pointer-events:none; }.cs-page:after { content:''; position:absolute; left:-20mm; bottom:12mm; width:250mm; height:34mm; border-top:1px solid #e2f0fa; border-radius:50%; box-shadow:0 -7px 0 -6px #e2f0fa,0 -14px 0 -13px #eaf4fb; pointer-events:none; }
+.cs-top-wave { position:absolute; top:0; right:0; width:70mm; height:19mm; background:linear-gradient(130deg,transparent 24%,#1979be 25%,#0765ad 100%); border-radius:0 0 0 65%; }.cs-header { display:flex; justify-content:space-between; align-items:center; height:29mm; position:relative; z-index:1; }.cs-brand { display:flex; align-items:center; gap:6mm; }.cs-logo { color:#126cbb; font-size:23pt; letter-spacing:-3px; text-shadow:1px 1px #dcecff; }.cs-logo span { color:#222; display:block; margin-top:-10px; font-family:Georgia,serif; font-size:12pt; letter-spacing:-1px; text-align:center; }.cs-brand i { height:15mm; width:1px; background:#1b4c7e; }.cs-brand div { display:grid; gap:2mm; color:#174f82; }.cs-brand div b { font-size:16pt; }.cs-brand small { letter-spacing:3px; font-size:8pt; }.cs-category { color:white; background:linear-gradient(100deg,#1596d8,#07569a); padding:3mm 8mm 3mm 6mm; font-weight:700; font-size:11pt; clip-path:polygon(9% 0,100% 0,100% 100%,0 100%); max-width:70mm; overflow:hidden; white-space:nowrap; }
+.cs-title { position:relative; z-index:1; color:#124d83; font:700 25pt Georgia,serif; margin:8mm 0 2mm; }.cs-model { width:max-content; max-width:70%; padding:2mm 9mm 2mm 5mm; color:#fff; background:linear-gradient(100deg,#07589a,#1e9bda 85%,transparent 85%); font-weight:700; font-size:11pt; clip-path:polygon(5% 0,100% 0,88% 100%,0 100%); }
+.cs-grid { position:relative; z-index:1; display:grid; grid-template-columns:62% 38%; grid-template-rows:78mm 50mm 36mm 40mm; gap:3mm 2mm; margin-top:5mm; }.cs-main-photo { grid-column:1; grid-row:1; display:flex; align-items:center; justify-content:center; overflow:hidden; }.cs-main-photo img { max-width:100%; max-height:100%; object-fit:contain; }.cs-empty { display:grid; place-items:center; width:100%; height:100%; color:#7e91a3; border:1px dashed #aac5da; border-radius:10px; text-align:center; font-size:10pt; }
+.cs-ribbon { background:linear-gradient(100deg,#075a9c,#168ed0); color:white; font-weight:700; font-size:11pt; padding:2mm 5mm; margin:0 0 2mm; clip-path:polygon(5% 0,100% 0,95% 100%,0 100%); }.cs-specs { grid-column:2; grid-row:1; min-width:0; }.cs-spec-list { background:#f7fbfe; border:1px solid #d5e5f1; border-radius:4mm; padding:2mm 3mm; }.cs-spec { display:grid; grid-template-columns:34% 4% 1fr; gap:1.2mm; align-items:start; padding:2mm 0; border-bottom:1px solid #d9e4ec; font-size:8.4pt; line-height:1.2; }.cs-spec:last-child { border-bottom:0; }.cs-spec b { font-weight:700; }.cs-photo-pair { grid-column:1; grid-row:2; display:grid; grid-template-columns:1fr 1fr; gap:3mm; }.cs-extra-photo { border:1px solid #a7cde8; border-radius:4mm; overflow:hidden; display:flex; align-items:center; justify-content:center; }.cs-extra-photo img { width:100%; height:100%; object-fit:contain; }
+.cs-features { grid-column:2; grid-row:2 / span 2; min-width:0; }.cs-features ul { list-style:none; padding:0; margin:0; }.cs-features li { display:flex; align-items:flex-start; gap:2mm; padding:2mm 0; font-size:9pt; line-height:1.2; }.cs-feature-icon { color:#1475b8; font-size:15pt; line-height:1; }.cs-applications { font-size:8pt; line-height:1.3; }.cs-variants { grid-column:1; grid-row:3 / span 2; min-width:0; }.cs-table-wrap { border:1px solid #bad0e2; border-radius:3mm; overflow:hidden; }.cs-table-wrap table { width:100%; border-collapse:collapse; font-size:7.2pt; }.cs-table-wrap th { color:white; background:#176eaa; padding:2mm 1mm; }.cs-table-wrap td { text-align:center; border:1px solid #d8e1e9; padding:2mm 1mm; overflow-wrap:anywhere; }.cs-table-wrap tr:nth-child(even) td { background:#f2f7fb; }
+.cs-cct { grid-column:1 / -1; grid-row:5; margin-top:1mm; }.cs-cct-row { display:grid; grid-template-columns:repeat(4,1fr); gap:1mm; background:#eaf4fb; padding:3mm; border-radius:4mm; }.cs-cct-card { text-align:center; background:#fff; overflow:hidden; }.cs-glow { height:18mm; display:grid; place-items:start center; padding-top:2mm; background:radial-gradient(ellipse at 50% 100%,#fff 0,#fff8df 23%,#f3d5a3 52%,#b69a78 100%); }.cs-cct-1 .cs-glow { background:radial-gradient(ellipse at 50% 100%,#fff 0,#fff 25%,#ece4d6 52%,#938f89 100%); }.cs-cct-2 .cs-glow { background:radial-gradient(ellipse at 50% 100%,#fff 0,#fff 26%,#dadada 54%,#777 100%); }.cs-cct-3 .cs-glow { background:radial-gradient(ellipse at 50% 100%,#fff 0,#f5faff 28%,#d2deeb 58%,#688299 100%); }.cs-glow span { width:14mm; height:5mm; border-radius:50%; background:radial-gradient(ellipse,#fff 20%,#fff4d9 70%,#9e9a8c); box-shadow:0 2mm 8mm 3mm #fff; }.cs-cct-card b,.cs-cct-card small { display:block; padding:1mm; }.cs-cct-card b { font-size:10pt; }.cs-cct-card small { font-size:8pt; }.cs-footer { position:absolute; z-index:2; bottom:0; left:0; right:0; height:12mm; display:flex; justify-content:space-between; align-items:center; padding:0 10mm; color:white; font-size:9pt; background:linear-gradient(7deg,#0862a5,#0a77bf); clip-path:polygon(0 15%,100% 0,100% 100%,0 100%); }
+@media (max-width:900px) { .cs-head { align-items:flex-start; flex-direction:column; }.cs-workspace { grid-template-columns:1fr; }.cs-editor { height:auto; max-height:70dvh; }.cs-preview { overflow-x:auto; }.cs-page { transform-origin:top left; } }
+`;
+
+export const CatalogueStudio: React.FC = () => {
+  const { products, categories } = useCatalogue();
+  const [query, setQuery] = useState('');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [currentId, setCurrentId] = useState('');
+  const [overrides, setOverrides] = useState<SavedOverrides>({});
+  const [draft, setDraft] = useState<CatalogueOverride>({});
+  const [status, setStatus] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [category, setCategory] = useState('all');
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/catalogue-studio/overrides').then(async response => {
+      if (!response.ok) throw new Error(response.status === 404 ? 'Catalogue override table is not installed yet. Apply the reviewed migration after approval.' : 'Could not load saved catalogue overrides.');
+      return response.json();
+    }).then(data => { if (active) setOverrides(data.overrides || {}); })
+      .catch(error => { if (active) setStatus(error.message); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  const filtered = useMemo(() => products.filter(product =>
+    (category === 'all' || product.categoryId === category) &&
+    (String(product.name + ' ' + product.modelNumber + ' ' + product.categoryName).toLowerCase().includes(query.toLowerCase()))
+  ), [products, category, query]);
+  const product = products.find(item => item.id === currentId) || filtered[0] || products[0];
+  const data = product ? mapProductToCatalogue(product, draft) : null;
+  const selected = products.filter(item => selectedIds.includes(item.id));
+  const printData = selected.length ? selected.map(item => mapProductToCatalogue(item, item.id === product?.id ? draft : overrides[item.id])) : data ? [data] : [];
+
+  useEffect(() => { if (product && product.id !== currentId) { setCurrentId(product.id); setDraft(overrides[product.id] || {}); } }, [product?.id, currentId, overrides]);
+
+  const update = (patch: Partial<CatalogueOverride>) => setDraft(value => ({ ...value, ...patch }));
+  const save = async () => {
+    if (!product) return;
+    setStatus('Saving catalogue overrides…');
+    try {
+      const response = await fetch('/api/catalogue-studio/overrides/' + encodeURIComponent(product.id), {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft)
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || 'Could not save catalogue overrides.');
+      setOverrides(value => ({ ...value, [product.id]: draft }));
+      setStatus('Draft saved.');
+    } catch (error) { setStatus(error instanceof Error ? error.message : 'Could not save catalogue overrides.'); }
+  };
+  const reset = async () => {
+    if (!product) return;
+    setDraft({});
+    setStatus('Resetting product overrides…');
+    try {
+      const response = await fetch('/api/catalogue-studio/overrides/' + encodeURIComponent(product.id), { method: 'DELETE' });
+      if (!response.ok) throw new Error('Could not reset this product.');
+      setOverrides(value => { const next = { ...value }; delete next[product.id]; return next; });
+      setStatus('Product restored to inherited Product Settings values.');
+    } catch (error) { setStatus(error instanceof Error ? error.message : 'Could not reset this product.'); }
+  };
+  const print = () => { setStatus('Choose Save as PDF in the print dialog to export the selected pages.'); window.print(); };
+  const specsText = (data?.specifications || []).map(row => row.name + ' | ' + row.value).join('\n');
+  const featuresText = (data?.features || []).join('\n');
+
+  if (!products.length) return <div className="cs-studio"><div className="cs-warning">Product data is not available yet. Catalogue Studio reads the existing authenticated product catalogue.</div></div>;
+  return <div className="cs-studio">
+    <style>{printStyles}</style>
+    <div className="cs-head"><div><h1>Catalogue Studio</h1><p>Build reference-based, price-free A4 product catalogue pages.</p></div>
+      <div className="cs-controls"><button className="cs-btn" onClick={() => setSelectedIds(selectedIds.length ? [] : filtered.map(item => item.id))}>{selectedIds.length ? 'Clear selection' : 'Select visible products'}</button><button className="cs-btn" onClick={reset}><RotateCcw size={16}/>Reset Product</button><button className="cs-btn cs-btn-primary" onClick={save}><Save size={16}/>Save Draft</button><button className="cs-btn cs-btn-primary" onClick={print}><Download size={16}/>Export PDF</button></div>
+    </div>
+    <div className="cs-workspace">
+      <aside className="cs-editor">
+        <div className="cs-picker"><Search size={16}/><input aria-label="Search products" placeholder="Search products or models" value={query} onChange={event => setQuery(event.target.value)}/></div>
+        <label>Category</label><select value={category} onChange={event => setCategory(event.target.value)}><option value="all">All categories</option>{categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
+        <div className="cs-product-list">{filtered.map(item => <button key={item.id} className={item.id === product?.id ? 'active' : ''} onClick={() => { setCurrentId(item.id); setDraft(overrides[item.id] || {}); }}><span>{item.name}</span><small style={{display:'block',opacity:.7}}>{item.modelNumber} · {item.categoryName}</small></button>)}</div>
+        <label className="cs-check"><input type="checkbox" checked={product ? selectedIds.includes(product.id) : false} onChange={() => product && setSelectedIds(ids => ids.includes(product.id) ? ids.filter(id => id !== product.id) : [...ids, product.id])}/>Include in selected PDF</label>
+        {loading && <p>Loading saved overrides…</p>}{status && <p className="cs-warning" role="status">{status}</p>}
+        <label>Product title</label><input value={draft.title ?? data?.title ?? ''} onChange={event => update({title:event.target.value})}/>
+        <label>Subtitle</label><input value={draft.subtitle ?? data?.subtitle ?? ''} onChange={event => update({subtitle:event.target.value})}/>
+        <label>Model / series</label><input value={draft.modelNumber ?? data?.modelNumber ?? ''} onChange={event => update({modelNumber:event.target.value})}/>
+        <label>Category ribbon</label><input value={draft.categoryName ?? data?.categoryName ?? ''} onChange={event => update({categoryName:event.target.value})}/>
+        <label>Specifications (one label | value per line)</label><textarea value={specsText} onChange={event => update({specifications:event.target.value.split('\n').map(line => { const [name,...rest] = line.split('|'); return {name:name.trim(),value:rest.join('|').trim()}; }).filter(row => row.name && row.value)})}/>
+        <label>Features (one feature per line)</label><textarea value={featuresText} onChange={event => update({features:event.target.value.split('\n').map(value=>value.trim()).filter(Boolean)})}/>
+        <label>Additional image URLs (up to two, one per line)</label><textarea value={(data?.additionalImages || []).join('\n')} onChange={event => update({additionalImages:event.target.value.split('\n').map(value=>value.trim()).filter(Boolean).slice(0,2)})}/>
+        <label>Section labels</label>
+        {(['specifications','features','variants','cct'] as const).map(key => <input key={key} style={{marginBottom:6}} aria-label={key+' section title'} value={draft.sectionLabels?.[key] ?? data?.sectionLabels[key] ?? ''} onChange={event=>update({sectionLabels:{...draft.sectionLabels,[key]:event.target.value}})}/>)}
+        <label>Section visibility</label>
+        {(['specifications','features','variants','cct'] as const).map(key => <label key={key} className="cs-check"><input type="checkbox" checked={draft.visibleSections?.[key] ?? data?.visibleSections[key] ?? false} onChange={event=>update({visibleSections:{...draft.visibleSections,[key]:event.target.checked}})}/>{key}</label>)}
+        {(!data?.mainImage || data.additionalImages.length < 2) && <p className="cs-warning">This product has fewer than three distinct photos. Empty frames are shown; no images are fabricated or duplicated.</p>}
+        <p style={{fontSize:11,color:'#718398'}}>Inherited values update from Product Settings until overridden. Catalogue Studio never writes to Product Settings.</p>
+      </aside>
+      <section className="cs-preview">
+        <div className="cs-preview-bar">Live A4 preview · {selected.length || 1} page(s) · Commercial fields are excluded from the renderer.</div>
+        <div className="cs-print-root">{printData.map((item,index)=><CataloguePage key={item.id} data={item} pageNumber={index+3}/>)}</div>
+      </section>
+    </div>
+  </div>;
+};
