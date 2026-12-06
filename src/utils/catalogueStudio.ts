@@ -61,6 +61,15 @@ export interface CatalogueProductData {
 
 const COMMERCIAL_LABEL = /\b(price|mrp|sale.?rate|discount|margin|purchase.?cost|commercial.?quotation)\b/i;
 
+function normalizeCctOption(value: string): string {
+  const text = value.trim();
+  const standard = text.match(/^(\\d{3,4})\\s*K$/i);
+  if (standard) return standard[1] + 'K';
+  const shorthand = text.match(/^(\\d(?:\\.\\d)?)\\s*K$/i);
+  if (shorthand) return String(Math.round(Number(shorthand[1]) * 1000)) + 'K';
+  return text;
+}
+
 /** Explicitly maps only catalogue-safe product fields; no source object spread reaches the renderer. */
 export function mapProductToCatalogue(product: Product, override: CatalogueOverride = {}, design: CatalogueDesignSettings = DEFAULT_CATALOGUE_DESIGN): CatalogueProductData {
   const rawImages = [product.mainImage, ...(Array.isArray(product.images) ? product.images : [])]
@@ -82,9 +91,9 @@ export function mapProductToCatalogue(product: Product, override: CatalogueOverr
     }
   }
   const supportedCcts = (Array.isArray(product.availableCcts) ? product.availableCcts : [])
-    .map(String).map(value => value.trim()).filter(Boolean);
+    .map(String).map(normalizeCctOption).filter(Boolean);
   if (!supportedCcts.length && product.cct) {
-    supportedCcts.push(...String(product.cct).split(/[,/|]/).map(value => value.trim()).filter(value => /\d{3,4}\s*K/i.test(value)));
+    supportedCcts.push(...String(product.cct).split(/[,/|]/).map(normalizeCctOption).filter(value => /\\d{4}K/i.test(value)));
   }
   const variantColumns = Array.isArray(product.variantColumns)
     ? product.variantColumns
