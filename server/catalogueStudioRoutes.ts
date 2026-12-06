@@ -120,7 +120,8 @@ function cleanOverride(value: unknown): Record<string, unknown> {
     for (const key of ALLOWED_SECTIONS) if (typeof source.sectionLabels[key] === 'string') labels[key] = cleanText(source.sectionLabels[key], 80);
     result.sectionLabels = labels;
   }
-  if (source.designSettings && typeof source.designSettings === 'object') result.designSettings = cleanDesignSettings(source.designSettings);\n  return result;
+  if (source.designSettings && typeof source.designSettings === 'object') result.designSettings = cleanDesignSettings(source.designSettings);
+  return result;
 }
 
 function sendStorageError(res: Response, error: unknown): void {
