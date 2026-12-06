@@ -1,5 +1,10 @@
 import type { Express, Request, Response } from 'express';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { initMySQLPool } from './mysqlAdapter';
+import { inspectCatalogueImageDataUrl } from './catalogueImageValidation';
+import { resolveHostingerPersistentUploadsDir } from './uploadStorageUtils';
 
 const TABLE = 'catalogue_product_overrides';
 const ALLOWED_SECTIONS = new Set(['specifications', 'features', 'variants', 'cct']);
@@ -56,6 +61,7 @@ function cleanDesignSettings(value: unknown): Record<string, unknown> {
     productLogoSelection: selection('productLogoSelection'),
     productLogoPosition: position('productLogoPosition'),
     productLogoOpacity: opacity('productLogoOpacity', 1, 1),
+    photoShadowOpacity: opacity('photoShadowOpacity', 0.28, 0.5),
     watermarkSelection: selection('watermarkSelection'),
     watermarkOpacity: opacity('watermarkOpacity', 0.1, 0.3),
     watermarkPosition: position('watermarkPosition'),
@@ -110,6 +116,8 @@ function cleanOverride(value: unknown): Record<string, unknown> {
   }
   if (typeof source.mainImage === 'string') result.mainImage = cleanImage(source.mainImage);
   if (Array.isArray(source.additionalImages)) result.additionalImages = source.additionalImages.slice(0, 2).map(cleanImage).filter(Boolean);
+  if (typeof source.mainImageHasTransparency === 'boolean') result.mainImageHasTransparency = source.mainImageHasTransparency;
+  if (Array.isArray(source.additionalImageTransparency)) result.additionalImageTransparency = source.additionalImageTransparency.slice(0, 2).map((value: unknown) => value === true);
   if (source.visibleSections && typeof source.visibleSections === 'object') {
     const visible: Record<string, boolean> = {};
     for (const key of ALLOWED_SECTIONS) if (typeof source.visibleSections[key] === 'boolean') visible[key] = source.visibleSections[key];
@@ -134,6 +142,32 @@ function sendStorageError(res: Response, error: unknown): void {
 }
 
 export function registerCatalogueStudioRoutes(app: Express): void {
+  app.post('/api/catalogue-studio/assets', async (req, res) => {
+    if (!isAdmin(req)) return res.status(403).json({ error: 'FORBIDDEN' });
+    try {
+      const image = await inspectCatalogueImageDataUrl(req.body?.dataUrl);
+      const configured = String(process.env.UPLOAD_STORAGE_PATH || process.env.HOC_DATA_DIR || process.env.DATA_DIR || '').trim();
+      const uploadsRoot = configured
+        ? path.resolve(configured)
+        : resolveHostingerPersistentUploadsDir(process.cwd()) || path.join(process.cwd(), 'data', 'uploads');
+      await fs.mkdir(uploadsRoot, { recursive: true });
+      const filename = 'catalogue-' + randomUUID() + '.' + image.format;
+      await fs.writeFile(path.join(uploadsRoot, filename), image.buffer, { flag: 'wx', mode: 0o640 });
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.status(201).json({
+        url: '/uploads/' + filename,
+        hasTransparency: image.hasTransparency,
+        width: image.width,
+        height: image.height
+      });
+    } catch (error) {
+      const code = String((error as any)?.message || '');
+      if (code.startsWith('CATALOGUE_IMAGE_')) {
+        return res.status(code === 'CATALOGUE_IMAGE_TOO_LARGE_OR_INVALID' ? 413 : 400).json({ error: code });
+      }
+      res.status(500).json({ error: 'CATALOGUE_ASSET_STORAGE_ERROR', message: 'Could not store this catalogue image.' });
+    }
+  });
   app.get('/api/catalogue-studio/overrides', async (req, res) => {
     if (!isAdmin(req)) return res.status(403).json({ error: 'FORBIDDEN' });
     try {
