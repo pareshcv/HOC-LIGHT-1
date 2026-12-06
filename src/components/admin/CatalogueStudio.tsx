@@ -110,7 +110,8 @@ export const CatalogueStudio: React.FC = () => {
   const product = products.find(item => item.id === currentId) || filtered[0] || products[0];
   const data = product ? mapProductToCatalogue(product, draft) : null;
   const selected = selectedIds.map(id => products.find(item => item.id === id)).filter((item): item is typeof products[number] => Boolean(item));
-  const printData = selected.length ? selected.map(item => mapProductToCatalogue(item, item.id === product?.id ? draft : overrides[item.id])) : data ? [data] : [];\n  const contentsPageCount = Math.max(1, Math.ceil(printData.length / 18));
+  const printData = selected.length ? selected.map(item => mapProductToCatalogue(item, item.id === product?.id ? draft : overrides[item.id])) : data ? [data] : [];
+  const contentsPageCount = Math.max(1, Math.ceil(printData.length / 18));
 
   useEffect(() => { if (product && product.id !== currentId) { setCurrentId(product.id); setDraft(overrides[product.id] || {}); } }, [product?.id, currentId, overrides]);
 
