@@ -93,7 +93,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     { id: 'categories', label: 'Categories', icon: Layers },
     { id: 'enquiries', label: 'WhatsApp Enquiries', icon: MessageSquare, badge: pendingEnquiries > 0 ? pendingEnquiries : undefined },
     { id: 'lighting_simulator', label: 'HOC Lighting Simulator', icon: Lightbulb },
-    ...(isMainAdmin ? [{ id: 'catalogue_studio', label: 'Catalogue Studio', icon: FileText }] : []),
+    { id: 'catalogue_studio', label: 'Catalogue Studio', icon: FileText },
     { id: 'settings', label: 'Website Settings', icon: Settings },
     { id: 'item_suggestions', label: 'Item Suggestion & Tax Settings', icon: FileText },
     ...(isMainAdmin ? [{ id: 'design_studio', label: 'Show All Pages & Dashboards', icon: Paintbrush }] : [])
