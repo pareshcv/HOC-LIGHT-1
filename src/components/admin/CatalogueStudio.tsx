@@ -120,6 +120,13 @@ export const CatalogueStudio: React.FC = () => {
   const printData = selected.length ? selected.map(item => mapProductToCatalogue(item, item.id === product?.id ? draft : overrides[item.id], designDraft)) : data ? [data] : [];
   const includeCovers = fullCatalogueMode || selected.length > 1;
   const contentsPageCount = Math.max(1, Math.ceil(printData.length / 18));
+  const cataloguePages: React.ReactNode[] = [];
+  if (includeCovers) {
+    cataloguePages.push(<CatalogueCover key='cover' productCount={printData.length} design={designDraft}/>);
+    for (let pageIndex=0; pageIndex<contentsPageCount; pageIndex++) cataloguePages.push(<CatalogueContents key={'contents-'+pageIndex} products={printData.slice(pageIndex*18,(pageIndex+1)*18)} startIndex={pageIndex*18} pageNumber={pageIndex+2} productStartPage={contentsPageCount+2} design={designDraft}/>);
+  }
+  printData.forEach((item,index) => cataloguePages.push(<CataloguePage key={'product-'+item.id} data={item} design={designDraft} pageNumber={includeCovers ? index+contentsPageCount+2 : 1}/>));
+  if (includeCovers) cataloguePages.push(<CatalogueBackCover key='back-cover' pageNumber={printData.length+contentsPageCount+2} design={designDraft}/>);
 
   useEffect(() => { if (product && product.id !== currentId) { setCurrentId(product.id); setDraft(overrides[product.id] || {}); } }, [product?.id, currentId, overrides]);
 
@@ -158,6 +165,7 @@ export const CatalogueStudio: React.FC = () => {
   if (!products.length) return <div className="cs-studio"><div className="cs-warning">Product data is not available yet. Catalogue Studio reads the existing authenticated product catalogue.</div></div>;
   return <div className="cs-studio">
     <style>{printStyles}</style>
+    {createPortal(<div className="cs-print-root">{cataloguePages}</div>, document.body)}
     <div className="cs-head"><div><h1>Catalogue Studio</h1><p>Build reference-based, price-free A4 product catalogue pages.</p></div>
       <div className="cs-controls"><button className="cs-btn" onClick={() => setSelectedIds(selectedIds.length ? [] : filtered.map(item => item.id))}>{selectedIds.length ? 'Clear selection' : 'Select visible products'}</button><button className="cs-btn" onClick={reset}><RotateCcw size={16}/>Reset Product</button><button className="cs-btn cs-btn-primary" onClick={save}><Save size={16}/>Save Draft</button><button className="cs-btn cs-btn-primary" onClick={print}><Download size={16}/>{selected.length ? "Export Selected PDF" : "Export Individual PDF"}</button><button className="cs-btn" onClick={printFullCatalogue}><Download size={16}/>Full Catalogue PDF</button></div>
     </div>
@@ -225,8 +233,7 @@ export const CatalogueStudio: React.FC = () => {
         <p style={{fontSize:11,color:'#718398'}}>Inherited values update from Product Settings until overridden. Catalogue Studio never writes to Product Settings.</p>
       </aside>
       <section className="cs-preview">
-        <div className="cs-preview-bar">Live A4 preview · {selected.length || 1} page(s) · Commercial fields are excluded from the renderer.</div>
-        <div className="cs-print-root">{includeCovers && <><CatalogueCover productCount={printData.length} design={designDraft}/>{Array.from({length:contentsPageCount},(_,pageIndex)=><CatalogueContents key={pageIndex} products={printData.slice(pageIndex*18,(pageIndex+1)*18)} startIndex={pageIndex*18} pageNumber={pageIndex+2} productStartPage={contentsPageCount+2} design={designDraft}/>)}</>}{printData.map((item,index)=><CataloguePage key={item.id} data={item} design={designDraft} pageNumber={includeCovers ? index+contentsPageCount+2 : 1}/>)}{includeCovers && <CatalogueBackCover pageNumber={printData.length+contentsPageCount+2} design={designDraft}/>}</div>
+        <CataloguePreview pages={cataloguePages} pageSetKey={currentId+'|'+selectedIds.join(',')+'|'+includeCovers}/>
       </section>
     </div>
   </div>;
