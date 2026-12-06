@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Download, RotateCcw, Save, Search } from 'lucide-react';
 import { useCatalogue } from '../../context/CatalogueContext';
-import { mapProductToCatalogue, type CatalogueOverride, type CatalogueProductData } from '../../utils/catalogueStudio';\nimport { CatalogueContents, CatalogueCover } from './CatalogueStudioPages';
+import { mapProductToCatalogue, type CatalogueOverride, type CatalogueProductData } from '../../utils/catalogueStudio';
+import { CatalogueContents, CatalogueCover } from './CatalogueStudioPages';
 
 type SavedOverrides = Record<string, CatalogueOverride>;
 
@@ -162,7 +163,12 @@ export const CatalogueStudio: React.FC = () => {
         <label>Category ribbon</label><input value={draft.categoryName ?? data?.categoryName ?? ''} onChange={event => update({categoryName:event.target.value})}/>
         <label>Specifications (one label | value per line)</label><textarea value={specsText} onChange={event => update({specifications:event.target.value.split('\n').map(line => { const [name,...rest] = line.split('|'); return {name:name.trim(),value:rest.join('|').trim()}; }).filter(row => row.name && row.value)})}/>
         <label>Features (one feature per line)</label><textarea value={featuresText} onChange={event => update({features:event.target.value.split('\n').map(value=>value.trim()).filter(Boolean)})}/>
+        <label>Main image URL override</label><input value={data?.mainImage || ''} onChange={event => update({mainImage:event.target.value})}/>
         <label>Additional image URLs (up to two, one per line)</label><textarea value={(data?.additionalImages || []).join('\n')} onChange={event => update({additionalImages:event.target.value.split('\n').map(value=>value.trim()).filter(Boolean).slice(0,2)})}/>
+        <label>Applications (one per line)</label><textarea value={(data?.applications || []).join('\n')} onChange={event=>update({applications:event.target.value.split('\n').map(value=>value.trim()).filter(Boolean)})}/>
+        <label>CCT options (one supported value per line)</label><textarea value={(data?.cctOptions || []).join('\n')} onChange={event=>update({cctOptions:event.target.value.split('\n').map(value=>value.trim()).filter(Boolean), visibleSections:{...draft.visibleSections,cct:event.target.value.split('\n').some(Boolean)}})}/>
+        <label>Variant columns (JSON)</label><textarea value={JSON.stringify(data?.variantColumns || [], null, 2)} onChange={event=>{try{update({variantColumns:JSON.parse(event.target.value)});}catch{setStatus('Variant columns must be valid JSON.');}}}/>
+        <label>Variant rows (JSON)</label><textarea value={JSON.stringify(data?.variants || [], null, 2)} onChange={event=>{try{update({variants:JSON.parse(event.target.value)});}catch{setStatus('Variant rows must be valid JSON.');}}}/>
         <label>Section labels</label>
         {(['specifications','features','variants','cct'] as const).map(key => <input key={key} style={{marginBottom:6}} aria-label={key+' section title'} value={draft.sectionLabels?.[key] ?? data?.sectionLabels[key] ?? ''} onChange={event=>update({sectionLabels:{...draft.sectionLabels,[key]:event.target.value}})}/>)}
         <label>Section visibility</label>
