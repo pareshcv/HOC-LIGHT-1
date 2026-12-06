@@ -15,7 +15,27 @@ export interface CatalogueOverride {
   additionalImages?: string[];
   visibleSections?: { specifications?: boolean; features?: boolean; variants?: boolean; cct?: boolean };
   cctOptions?: string[];
+  logoSelection?: 'hoc' | 'secondary' | 'both' | 'none';
+  logoOpacity?: number;
+  watermarkSelection?: 'hoc' | 'secondary' | 'both' | 'none';
+  watermarkOpacity?: number;
 }
+
+export interface CatalogueDesignSettings {
+  hocLogoUrl: string; secondaryLogoUrl: string; secondaryLogoLabel: string;
+  headerSubtitle: string; productLogoSelection: 'hoc'|'secondary'|'both'|'none'; productLogoPosition: 'left'|'center'|'right'; productLogoOpacity: number;
+  watermarkSelection: 'hoc'|'secondary'|'both'|'none'; watermarkOpacity: number; watermarkPosition: 'center'|'left'|'right'; backgroundWaveOpacity: number;
+  coverTitle: string; coverSubtitle: string; coverIntroduction: string; coverLogoSelection: 'hoc'|'secondary'|'both'|'none'; coverLogoPosition: 'left'|'center'|'right'; coverLogoOpacity: number;
+  backTitle: string; backDescription: string; companyName: string; companyAddress: string; companyPhone: string; companyEmail: string; companyWebsite: string; backLogoSelection: 'hoc'|'secondary'|'both'|'none'; backLogoPosition: 'left'|'center'|'right'; backLogoOpacity: number;
+}
+
+export const DEFAULT_CATALOGUE_DESIGN: CatalogueDesignSettings = {
+  hocLogoUrl: '/logos/hoc-light.jpg', secondaryLogoUrl: '', secondaryLogoLabel: 'Electro Enterprise',
+  headerSubtitle: 'PRODUCT CATALOGUE', productLogoSelection: 'hoc', productLogoPosition: 'left', productLogoOpacity: 1,
+  watermarkSelection: 'hoc', watermarkOpacity: 0.1, watermarkPosition: 'center', backgroundWaveOpacity: 0.08,
+  coverTitle: 'PRODUCT CATALOGUE', coverSubtitle: '', coverIntroduction: '', coverLogoSelection: 'hoc', coverLogoPosition: 'center', coverLogoOpacity: 1,
+  backTitle: 'CONTACT & COMPANY DETAILS', backDescription: '', companyName: 'HOC Light', companyAddress: '', companyPhone: '', companyEmail: '', companyWebsite: 'https://hoclight.in', backLogoSelection: 'hoc', backLogoPosition: 'center', backLogoOpacity: 1
+};
 
 export interface CatalogueProductData {
   id: string;
@@ -33,6 +53,10 @@ export interface CatalogueProductData {
   cctOptions: string[];
   visibleSections: Required<NonNullable<CatalogueOverride['visibleSections']>>;
   sectionLabels: Required<NonNullable<CatalogueOverride['sectionLabels']>>;
+  logoSelection: NonNullable<CatalogueOverride['logoSelection']>;
+  logoOpacity: number;
+  watermarkSelection: NonNullable<CatalogueOverride['watermarkSelection']>;
+  watermarkOpacity: number;
 }
 
 const COMMERCIAL_LABEL = /\b(price|mrp|sale.?rate|discount|margin|purchase.?cost|commercial.?quotation)\b/i;
@@ -88,6 +112,10 @@ export function mapProductToCatalogue(product: Product, override: CatalogueOverr
     variantColumns: (override.variantColumns ?? variantColumns).filter(column => column && !COMMERCIAL_LABEL.test(String(column.key)) && !COMMERCIAL_LABEL.test(String(column.label))),
     variants: safeVariants,
     cctOptions: override.cctOptions ?? supportedCcts,
+    logoSelection: override.logoSelection ?? 'hoc',
+    logoOpacity: Math.min(1, Math.max(0, Number(override.logoOpacity ?? 1))),
+    watermarkSelection: override.watermarkSelection ?? 'hoc',
+    watermarkOpacity: Math.min(0.3, Math.max(0, Number(override.watermarkOpacity ?? 0.1))),
     visibleSections: {
       specifications: override.visibleSections?.specifications ?? true,
       features: override.visibleSections?.features ?? true,
