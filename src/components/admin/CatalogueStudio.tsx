@@ -98,8 +98,9 @@ export const CatalogueStudio: React.FC = () => {
   useEffect(() => {
     let active = true;
     fetch('/api/catalogue-studio/overrides').then(async response => {
-      if (!response.ok) throw new Error(response.status === 404 ? 'Catalogue override table is not installed yet. Apply the reviewed migration after approval.' : 'Could not load saved catalogue overrides.');
-      return response.json();
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.message || 'Could not load saved catalogue overrides.');
+      return payload;
     }).then(data => { if (active) { const saved = data.overrides || {}; setOverrides(Object.fromEntries(Object.entries(saved).filter(([id]) => id !== '_master')) as SavedOverrides); setDesignDraft({...DEFAULT_CATALOGUE_DESIGN, ...(saved._master?.designSettings || {})}); } })
       .catch(error => { if (active) setStatus(error.message); })
       .finally(() => { if (active) setLoading(false); });
