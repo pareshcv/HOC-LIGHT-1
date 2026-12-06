@@ -63,9 +63,9 @@ const COMMERCIAL_LABEL = /\b(price|mrp|sale.?rate|discount|margin|purchase.?cost
 
 function normalizeCctOption(value: string): string {
   const text = value.trim();
-  const standard = text.match(/^(\\d{3,4})\\s*K$/i);
+  const standard = text.match(/^(\d{3,4})\s*K$/i);
   if (standard) return standard[1] + 'K';
-  const shorthand = text.match(/^(\\d(?:\\.\\d)?)\\s*K$/i);
+  const shorthand = text.match(/^(\d(?:\.\d)?)\s*K$/i);
   if (shorthand) return String(Math.round(Number(shorthand[1]) * 1000)) + 'K';
   return text;
 }
