@@ -49,7 +49,7 @@ export function mapProductToCatalogue(product: Product, override: CatalogueOverr
     ['Reflector Colour', product.reflectorColor], ['Applications', Array.isArray(product.applications) ? product.applications.join(', ') : '']
   ] as const;
   for (const [name, value] of knownSpecs) {
-    if (value && !baseSpecs.some(row => row.name.toLowerCase() === name.toLowerCase())) baseSpecs.push({ name, value: String(value) });
+    if (value && !baseSpecs.some(row => row.name.toLowerCase() === name.toLowerCase())) if (!isCommercial(name)) baseSpecs.push({ name, value: String(value) });
   }
   const supportedCcts = (Array.isArray(product.availableCcts) ? product.availableCcts : [])
     .map(String).map(value => value.trim()).filter(Boolean);
@@ -57,7 +57,7 @@ export function mapProductToCatalogue(product: Product, override: CatalogueOverr
     supportedCcts.push(...String(product.cct).split(/[,/|]/).map(value => value.trim()).filter(value => /\\d{3,4}\\s*K/i.test(value)));
   }
   const variantColumns = Array.isArray(product.variantColumns)
-    ? product.variantColumns.filter(column => column?.key && column?.label).map(column => ({ key: String(column.key), label: String(column.label) }))
+    ? product.variantColumns.filter(column => column?.key && column?.label && !isCommercial(String(column.key)) && !isCommercial(String(column.label))).map(column => ({ key: String(column.key), label: String(column.label) }))
     : [];
   return {
     id: String(product.id),
@@ -68,7 +68,7 @@ export function mapProductToCatalogue(product: Product, override: CatalogueOverr
     mainImage: override.mainImage ?? String(product.mainImage || ''),
     additionalImages: override.additionalImages ?? uniqueImages.filter(image => image !== (override.mainImage ?? product.mainImage)).slice(0, 2),
     specifications: override.specifications ?? baseSpecs,
-    features: override.features ?? (Array.isArray(product.features) ? product.features.filter(Boolean).map(String) : []),
+    features: override.features ?? (Array.isArray(product.features) ? product.features.filter(value => Boolean(value) && !isCommercial(String(value))).map(String) : []),
     applications: override.applications ?? (Array.isArray(product.applications) ? product.applications.filter(Boolean).map(String) : []),
     variantColumns: override.variantColumns ?? variantColumns,
     variants: override.variants ?? (Array.isArray(product.variants) ? product.variants : []),
