@@ -11,6 +11,7 @@ type SavedOverrides = Record<string, CatalogueOverride>;
 const SectionRibbon: React.FC<{ children: React.ReactNode }> = ({ children }) => <div className="cs-ribbon">{children}</div>;
 
 function cctTone(value: string): string { const temperature = Number(value.match(/\d{3,4}/)?.[0] || 0); return temperature < 3500 ? 'warm' : temperature < 4500 ? 'neutral' : temperature < 5800 ? 'daylight' : 'cool'; }
+function cctLabel(value: string): string { const temperature = Number(value.match(/\\d{3,4}/)?.[0] || 0); return temperature < 3500 ? 'Warm White' : temperature < 4500 ? 'Neutral White' : temperature < 5800 ? 'Daylight White' : 'Cool White'; }
 
 function CataloguePage({ data, pageNumber = 1, design }: { data: CatalogueProductData; pageNumber?: number; design: CatalogueDesignSettings }) {
   const visibleSpecs = data.visibleSections.specifications ? data.specifications.filter(row => row.name && row.value) : [];
@@ -49,7 +50,7 @@ function CataloguePage({ data, pageNumber = 1, design }: { data: CatalogueProduc
       <section className="cs-cct">
         {data.visibleSections.cct && data.cctOptions.length > 0 && <>
           <SectionRibbon>{data.sectionLabels.cct}</SectionRibbon>
-          <div className="cs-cct-row">{data.cctOptions.map((cct, index) => <div className={'cs-cct-card cs-cct-' + cctTone(cct)} key={cct}><div className="cs-glow"><span /></div><b>{cct}</b><small>{/3000/.test(cct) ? 'Warm White' : /4000/.test(cct) ? 'Neutral White' : /5000/.test(cct) ? 'Daylight White' : /6500/.test(cct) ? 'Cool White' : 'Light Colour'}</small></div>)}</div>
+          <div className="cs-cct-row">{data.cctOptions.map((cct, index) => <div className={'cs-cct-card cs-cct-' + cctTone(cct)} key={cct}><div className="cs-glow"><span /></div><b>{cct}</b><small>{cctLabel(cct)}</small></div>)}</div>
         </>}
       </section>
     </main>
