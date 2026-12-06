@@ -35,13 +35,17 @@ export interface CatalogueProductData {
   sectionLabels: Required<NonNullable<CatalogueOverride['sectionLabels']>>;
 }
 
-/** Explicitly maps only catalogue-safe product fields. Commercial fields never enter the renderer. */
+const COMMERCIAL_LABEL = /\b(price|mrp|sale.?rate|discount|margin|purchase.?cost|commercial.?quotation)\b/i;
+
+/** Explicitly maps only catalogue-safe product fields; no source object spread reaches the renderer. */
 export function mapProductToCatalogue(product: Product, override: CatalogueOverride = {}): CatalogueProductData {
   const rawImages = [product.mainImage, ...(Array.isArray(product.images) ? product.images : [])]
     .filter((image): image is string => typeof image === 'string' && Boolean(image.trim()));
   const uniqueImages = [...new Set(rawImages)];
   const baseSpecs: ProductSpec[] = Array.isArray(product.specifications)
-    ? product.specifications.filter(row => row && String(row.name || '').trim() && String(row.value || '').trim()).map(row => ({ name: String(row.name), value: String(row.value), order: row.order }))
+    ? product.specifications
+      .filter(row => row && String(row.name || '').trim() && String(row.value || '').trim() && !COMMERCIAL_LABEL.test(String(row.name)))
+      .map(row => ({ name: String(row.name), value: String(row.value), order: row.order }))
     : [];
   const knownSpecs = [
     ['Wattage', product.wattage], ['CCT (Light Colour)', product.cct], ['Beam Angle', product.beamAngle],
@@ -49,15 +53,22 @@ export function mapProductToCatalogue(product: Product, override: CatalogueOverr
     ['Reflector Colour', product.reflectorColor], ['Applications', Array.isArray(product.applications) ? product.applications.join(', ') : '']
   ] as const;
   for (const [name, value] of knownSpecs) {
-    if (value && !baseSpecs.some(row => row.name.toLowerCase() === name.toLowerCase())) if (!isCommercial(name)) baseSpecs.push({ name, value: String(value) });
+    if (value && !baseSpecs.some(row => row.name.toLowerCase() === name.toLowerCase()) && !COMMERCIAL_LABEL.test(name)) {
+      baseSpecs.push({ name, value: String(value) });
+    }
   }
   const supportedCcts = (Array.isArray(product.availableCcts) ? product.availableCcts : [])
     .map(String).map(value => value.trim()).filter(Boolean);
   if (!supportedCcts.length && product.cct) {
-    supportedCcts.push(...String(product.cct).split(/[,/|]/).map(value => value.trim()).filter(value => /\\d{3,4}\\s*K/i.test(value)));
+    supportedCcts.push(...String(product.cct).split(/[,/|]/).map(value => value.trim()).filter(value => /\d{3,4}\s*K/i.test(value)));
   }
   const variantColumns = Array.isArray(product.variantColumns)
-    ? product.variantColumns.filter(column => column?.key && column?.label && !isCommercial(String(column.key)) && !isCommercial(String(column.label))).map(column => ({ key: String(column.key), label: String(column.label) }))
+    ? product.variantColumns
+      .filter(column => column?.key && column?.label && !COMMERCIAL_LABEL.test(String(column.key)) && !COMMERCIAL_LABEL.test(String(column.label)))
+      .map(column => ({ key: String(column.key), label: String(column.label) }))
+    : [];
+  const features = Array.isArray(product.features)
+    ? product.features.filter(value => Boolean(value) && !COMMERCIAL_LABEL.test(String(value))).map(String)
     : [];
   return {
     id: String(product.id),
@@ -67,10 +78,10 @@ export function mapProductToCatalogue(product: Product, override: CatalogueOverr
     categoryName: override.categoryName ?? String(product.categoryName || ''),
     mainImage: override.mainImage ?? String(product.mainImage || ''),
     additionalImages: override.additionalImages ?? uniqueImages.filter(image => image !== (override.mainImage ?? product.mainImage)).slice(0, 2),
-    specifications: override.specifications ?? baseSpecs,
-    features: override.features ?? (Array.isArray(product.features) ? product.features.filter(value => Boolean(value) && !isCommercial(String(value))).map(String) : []),
-    applications: override.applications ?? (Array.isArray(product.applications) ? product.applications.filter(Boolean).map(String) : []),
-    variantColumns: override.variantColumns ?? variantColumns,
+    specifications: (override.specifications ?? baseSpecs).filter(row => row && !COMMERCIAL_LABEL.test(String(row.name))),
+    features: (override.features ?? features).filter(value => !COMMERCIAL_LABEL.test(String(value))),
+    applications: (override.applications ?? (Array.isArray(product.applications) ? product.applications.filter(Boolean).map(String) : [])).filter(value => !COMMERCIAL_LABEL.test(String(value))),
+    variantColumns: (override.variantColumns ?? variantColumns).filter(column => column && !COMMERCIAL_LABEL.test(String(column.key)) && !COMMERCIAL_LABEL.test(String(column.label))),
     variants: override.variants ?? (Array.isArray(product.variants) ? product.variants : []),
     cctOptions: override.cctOptions ?? supportedCcts,
     visibleSections: {
