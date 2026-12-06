@@ -51,7 +51,7 @@ function CataloguePage({ data, pageNumber = 1, design }: { data: CatalogueProduc
       <section className="cs-cct">
         {data.visibleSections.cct && data.cctOptions.length > 0 && <>
           <SectionRibbon>{data.sectionLabels.cct}</SectionRibbon>
-          <div className="cs-cct-row">{data.cctOptions.map((cct, index) => <div className={'cs-cct-card cs-cct-' + cctTone(cct)} key={cct}><div className="cs-glow"><span /></div><b>{cct}</b><small>{cctLabel(cct)}</small></div>)}</div>
+          <div className="cs-cct-row" style={{"--cs-cct-count":data.cctOptions.length} as React.CSSProperties}>{data.cctOptions.map((cct, index) => <div className={'cs-cct-card cs-cct-' + cctTone(cct)} key={cct}><div className="cs-glow"><span /></div><b>{cct}</b><small>{cctLabel(cct)}</small></div>)}</div>
         </>}
       </section>
     </main>
