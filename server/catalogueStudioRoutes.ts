@@ -1,0 +1,137 @@
+import type { Express, Request, Response } from 'express';
+import { initMySQLPool } from './mysqlAdapter';
+
+const TABLE = 'catalogue_product_overrides';
+const ALLOWED_SECTIONS = new Set(['specifications', 'features', 'variants', 'cct']);
+const COMMERCIAL_LABEL = /\\b(price|mrp|sale.?rate|discount|margin|purchase.?cost|commercial.?quotation)\\b/i;
+
+function isAdmin(req: Request): boolean {
+  const role = String((req as any).user?.role || '').toUpperCase();
+  return role === 'ADMIN' || role === 'MAIN_ADMIN' || role === 'SUPER_ADMIN';
+}
+
+function cleanText(value: unknown, max = 300): string {
+  return typeof value === 'string' ? value.trim().slice(0, max) : '';
+}
+
+function cleanStringList(value: unknown, maxItems = 100): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, maxItems).map(item => cleanText(item, 500)).filter(Boolean);
+}
+
+function cleanSpecifications(value: unknown): Array<{ name: string; value: string; order?: number }> {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 100).flatMap((item: any) => {
+    const name = cleanText(item?.name, 80);
+    const content = cleanText(item?.value, 500);
+    if (!name || !content || COMMERCIAL_LABEL.test(name)) return [];
+    return [{ name, value: content, ...(Number.isFinite(item?.order) ? { order: Number(item.order) } : {}) }];
+  });
+}
+
+function cleanImage(value: unknown): string {
+  const image = cleanText(value, 2000);
+  if (!image || /^data:/i.test(image) || /^javascript:/i.test(image)) return '';
+  return /^(https:\/\/|\/)/i.test(image) ? image : '';
+}
+
+function cleanOverride(value: unknown): Record<string, unknown> {
+  const source = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, any> : {};
+  const result: Record<string, unknown> = {};
+  for (const key of ['title', 'subtitle', 'modelNumber', 'categoryName'] as const) {
+    if (typeof source[key] === 'string') result[key] = cleanText(source[key], 240);
+  }
+  if (Array.isArray(source.specifications)) result.specifications = cleanSpecifications(source.specifications);
+  if (Array.isArray(source.features)) result.features = cleanStringList(source.features).filter(text => !COMMERCIAL_LABEL.test(text));
+  if (Array.isArray(source.applications)) result.applications = cleanStringList(source.applications).filter(text => !COMMERCIAL_LABEL.test(text));
+  if (Array.isArray(source.cctOptions)) result.cctOptions = cleanStringList(source.cctOptions, 12);
+  if (Array.isArray(source.variants)) {
+    result.variants = source.variants.slice(0, 100).map((row: any) => {
+      const clean: Record<string, string> = {};
+      for (const [key, cell] of Object.entries(row || {}).slice(0, 30)) {
+        if (/price|mrp|rate|discount|cost|margin/i.test(key)) continue;
+        const text = cleanText(cell, 120);
+        if (text && !COMMERCIAL_LABEL.test(text)) clean[key] = text;
+      }
+      return clean;
+    });
+  }
+  if (Array.isArray(source.variantColumns)) {
+    result.variantColumns = source.variantColumns.slice(0, 20).flatMap((column: any) => {
+      const key = cleanText(column?.key, 60);
+      const label = cleanText(column?.label, 80);
+      if (!key || !label || /price|mrp|rate|discount|cost|margin/i.test(key + ' ' + label)) return [];
+      return [{ key, label }];
+    });
+  }
+  if (typeof source.mainImage === 'string') result.mainImage = cleanImage(source.mainImage);
+  if (Array.isArray(source.additionalImages)) result.additionalImages = source.additionalImages.slice(0, 2).map(cleanImage).filter(Boolean);
+  if (source.visibleSections && typeof source.visibleSections === 'object') {
+    const visible: Record<string, boolean> = {};
+    for (const key of ALLOWED_SECTIONS) if (typeof source.visibleSections[key] === 'boolean') visible[key] = source.visibleSections[key];
+    result.visibleSections = visible;
+  }
+  if (source.sectionLabels && typeof source.sectionLabels === 'object') {
+    const labels: Record<string, string> = {};
+    for (const key of ALLOWED_SECTIONS) if (typeof source.sectionLabels[key] === 'string') labels[key] = cleanText(source.sectionLabels[key], 80);
+    result.sectionLabels = labels;
+  }
+  return result;
+}
+
+function sendStorageError(res: Response, error: unknown): void {
+  const message = String((error as any)?.message || error || '');
+  const missingTable = /doesn't exist|no such table|ER_NO_SUCH_TABLE|unknown table/i.test(message);
+  res.status(missingTable ? 503 : 500).json({
+    error: missingTable ? 'CATALOGUE_SCHEMA_NOT_INSTALLED' : 'CATALOGUE_STORAGE_ERROR',
+    message: missingTable ? 'Catalogue Studio storage is not installed. Apply the reviewed migration after owner approval.' : 'Catalogue Studio storage is temporarily unavailable.'
+  });
+}
+
+export function registerCatalogueStudioRoutes(app: Express): void {
+  app.get('/api/catalogue-studio/overrides', async (req, res) => {
+    if (!isAdmin(req)) return res.status(403).json({ error: 'FORBIDDEN' });
+    try {
+      const pool = await initMySQLPool();
+      if (!pool) return res.status(503).json({ error: 'DATABASE_UNAVAILABLE', message: 'Catalogue storage is unavailable.' });
+      const [rows] = await pool.execute<any[]>(`SELECT product_id, override_json FROM ${TABLE} ORDER BY updated_at DESC LIMIT 2000`);
+      const overrides: Record<string, unknown> = {};
+      for (const row of rows) {
+        try { overrides[String(row.product_id)] = cleanOverride(JSON.parse(String(row.override_json))); } catch { /* Ignore one malformed override; other products remain available. */ }
+      }
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.json({ overrides });
+    } catch (error) { sendStorageError(res, error); }
+  });
+
+  app.put('/api/catalogue-studio/overrides/:productId', async (req, res) => {
+    if (!isAdmin(req)) return res.status(403).json({ error: 'FORBIDDEN' });
+    const productId = cleanText(req.params.productId, 191);
+    if (!productId) return res.status(400).json({ error: 'INVALID_PRODUCT_ID' });
+    const override = cleanOverride(req.body);
+    const encoded = JSON.stringify(override);
+    if (encoded.length > 1_000_000) return res.status(413).json({ error: 'OVERRIDE_TOO_LARGE' });
+    try {
+      const pool = await initMySQLPool();
+      if (!pool) return res.status(503).json({ error: 'DATABASE_UNAVAILABLE', message: 'Catalogue storage is unavailable.' });
+      const actor = cleanText((req as any).user?.userId || (req as any).user?.identifier, 191) || null;
+      await pool.execute(
+        `INSERT INTO ${TABLE} (product_id, override_json, updated_by) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE override_json = VALUES(override_json), updated_by = VALUES(updated_by), updated_at = CURRENT_TIMESTAMP`,
+        [productId, encoded, actor]
+      );
+      res.json({ success: true, override });
+    } catch (error) { sendStorageError(res, error); }
+  });
+
+  app.delete('/api/catalogue-studio/overrides/:productId', async (req, res) => {
+    if (!isAdmin(req)) return res.status(403).json({ error: 'FORBIDDEN' });
+    const productId = cleanText(req.params.productId, 191);
+    if (!productId) return res.status(400).json({ error: 'INVALID_PRODUCT_ID' });
+    try {
+      const pool = await initMySQLPool();
+      if (!pool) return res.status(503).json({ error: 'DATABASE_UNAVAILABLE', message: 'Catalogue storage is unavailable.' });
+      await pool.execute(`DELETE FROM ${TABLE} WHERE product_id = ?`, [productId]);
+      res.json({ success: true });
+    } catch (error) { sendStorageError(res, error); }
+  });
+}
