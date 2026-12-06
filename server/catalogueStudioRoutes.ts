@@ -3,7 +3,7 @@ import { initMySQLPool } from './mysqlAdapter';
 
 const TABLE = 'catalogue_product_overrides';
 const ALLOWED_SECTIONS = new Set(['specifications', 'features', 'variants', 'cct']);
-const COMMERCIAL_LABEL = /\\b(price|mrp|sale.?rate|discount|margin|purchase.?cost|commercial.?quotation)\\b/i;
+const COMMERCIAL_LABEL = /\b(price|mrp|sale.?rate|discount|margin|purchase.?cost|commercial.?quotation)\b/i;
 
 function isAdmin(req: Request): boolean {
   const role = String((req as any).user?.role || '').toUpperCase();
