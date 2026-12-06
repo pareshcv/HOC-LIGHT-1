@@ -25,6 +25,8 @@ const result = mapProductToCatalogue(source);
 const serialized = JSON.stringify(result);
 const shorthandCct = mapProductToCatalogue({ ...source, cct: '3K, 4K, 6K, 3in1', availableCcts: [] } as unknown as Product);
 assert.deepEqual(shorthandCct.cctOptions, ['3000K', '4000K', '6000K']);
+const mixedCct = mapProductToCatalogue({ ...source, availableCcts: ['3000K', 'D&T Eco', '6500K'] } as unknown as Product);
+assert.deepEqual(mixedCct.cctOptions, ['3000K', '6500K']);
 assert.deepEqual(result.specifications.map(row => row.name), ['CRI', 'Wattage', 'CCT (Light Colour)']);
 assert.deepEqual(result.variantColumns.map(column => column.key), ['watt']);
 assert.deepEqual(result.variants, [{ watt: '12W' }]);
