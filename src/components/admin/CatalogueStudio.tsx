@@ -11,7 +11,7 @@ type SavedOverrides = Record<string, CatalogueOverride>;
 const SectionRibbon: React.FC<{ children: React.ReactNode }> = ({ children }) => <div className="cs-ribbon">{children}</div>;
 
 function cctTone(value: string): string { const temperature = Number(value.match(/\d{3,4}/)?.[0] || 0); return temperature < 3500 ? 'warm' : temperature < 4500 ? 'neutral' : temperature < 5800 ? 'daylight' : 'cool'; }
-function cctLabel(value: string): string { const temperature = Number(value.match(/\\d{3,4}/)?.[0] || 0); return temperature < 3500 ? 'Warm White' : temperature < 4500 ? 'Neutral White' : temperature < 5800 ? 'Daylight White' : 'Cool White'; }
+function cctLabel(value: string): string { const temperature = Number(value.match(/\d{3,4}/)?.[0] || 0); return temperature < 3500 ? 'Warm White' : temperature < 4500 ? 'Neutral White' : temperature < 5800 ? 'Daylight White' : 'Cool White'; }
 
 function CataloguePage({ data, pageNumber = 1, design }: { data: CatalogueProductData; pageNumber?: number; design: CatalogueDesignSettings }) {
   const visibleSpecs = data.visibleSections.specifications ? data.specifications.filter(row => row.name && row.value) : [];
