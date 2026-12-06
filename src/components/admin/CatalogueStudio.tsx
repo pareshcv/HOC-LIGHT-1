@@ -109,7 +109,7 @@ export const CatalogueStudio: React.FC = () => {
 
   const update = (patch: Partial<CatalogueOverride>) => setDraft(value => ({ ...value, ...patch }));
   const uploadCatalogueImage = async (file: File, slot: 'main' | 'additional', index = 0) => {
-    if (!file.type.match(/^image\\/(png|webp|jpeg)$/i)) {
+    if (!['image/png', 'image/webp', 'image/jpeg'].includes(file.type)) {
       setStatus('Choose a PNG, WebP, or JPEG catalogue image.');
       return;
     }
