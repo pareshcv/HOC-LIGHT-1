@@ -1,30 +1,59 @@
 import React from 'react';
-import type { CatalogueProductData } from '../../utils/catalogueStudio';
+import type { CatalogueDesignSettings, CatalogueProductData } from '../../utils/catalogueStudio';
 
-function BrandHeader({ label }: { label: string }) {
+export function CatalogueLogoGroup({ selection, opacity, design }: {
+  selection: 'hoc'|'secondary'|'both'|'none'; opacity: number; design: CatalogueDesignSettings;
+}) {
+  const logos = selection === 'none' ? [] : [
+    ...(selection === 'hoc' || selection === 'both' ? [{ src: design.hocLogoUrl, alt: 'HOC Light' }] : []),
+    ...(selection === 'secondary' || selection === 'both' ? [{ src: design.secondaryLogoUrl, alt: design.secondaryLogoLabel || 'Secondary brand' }] : [])
+  ].filter(logo => Boolean(logo.src));
+  return <div className="cs-logo-group" style={{ opacity, justifyContent: 'center' }}>
+    {logos.map(logo => <img key={logo.src} src={logo.src} alt={logo.alt} />)}
+  </div>;
+}
+
+export function CatalogueBrandHeader({ label, selection, opacity, position, design }: {
+  label: string; selection: 'hoc'|'secondary'|'both'|'none'; opacity: number; position: 'left'|'center'|'right'; design: CatalogueDesignSettings;
+}) {
   return <header className="cs-header">
-    <div className="cs-brand"><img className="cs-logo-img" src="/logos/hoc-light.jpg" alt="HOC Light"/><i/><div><b>LED LIGHTING</b><small>PRODUCT CATALOGUE</small></div></div>
+    <div className="cs-brand">
+      <CatalogueLogoGroup selection={selection} opacity={opacity} design={design}/>
+      <i/><div><b>LED LIGHTING</b><small>{design.headerSubtitle || 'PRODUCT CATALOGUE'}</small></div>
+    </div>
     <div className="cs-category">{label}</div>
   </header>;
 }
 
-function PageFooter({ pageNumber }: { pageNumber: number }) {
-  return <footer className="cs-footer"><span>◎　www.hoclight.com</span><span>Page {String(pageNumber).padStart(2, '0')}</span></footer>;
+export function CatalogueWatermark({ selection, opacity, position, design }: {
+  selection: 'hoc'|'secondary'|'both'|'none'; opacity: number; position: 'left'|'center'|'right'; design: CatalogueDesignSettings;
+}) {
+  const style: React.CSSProperties = {
+    opacity,
+    ...(position === 'left' ? { left: '15mm', right: 'auto', transform: 'none' } :
+      position === 'right' ? { left: 'auto', right: '15mm', transform: 'none' } :
+      { left: '50%', right: 'auto', transform: 'translateX(-50%)' })
+  };
+  return <div className="cs-watermark" style={style}><CatalogueLogoGroup selection={selection} opacity={1} design={design}/></div>;
 }
 
-export const CatalogueCover: React.FC<{ productCount: number }> = ({ productCount }) => (
+function PageFooter({ pageNumber, website }: { pageNumber: number; website: string }) {
+  return <footer className="cs-footer"><span>◎　{website}</span><span>Page {String(pageNumber).padStart(2, '0')}</span></footer>;
+}
+
+export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: number; design: CatalogueDesignSettings }> = ({ productCount, pageNumber = 1, design }) => (
   <article className="cs-page cs-cover">
-    <img className="cs-watermark" src="/logos/hoc-light.jpg" alt=""/>
+    <CatalogueWatermark selection={design.watermarkSelection} opacity={design.watermarkOpacity} position={design.watermarkPosition} design={design}/>
     <div className="cs-top-wave"/>
-    <BrandHeader label="PRODUCT RANGE"/>
+    <CatalogueBrandHeader label="PRODUCT RANGE" selection={design.coverLogoSelection} opacity={design.coverLogoOpacity} position={design.coverLogoPosition} design={design}/>
     <div className="cs-cover-content">
-      <p>HOC LIGHT</p>
-      <h1>PRODUCT CATALOGUE</h1>
+      <h1>{design.coverTitle || 'PRODUCT CATALOGUE'}</h1>
+      {design.coverSubtitle && <h2>{design.coverSubtitle}</h2>}
       <div className="cs-cover-rule"/>
-      <h2>Premium Lighting Solutions</h2>
+      {design.coverIntroduction && <p className="cs-cover-intro">{design.coverIntroduction}</p>}
       <p>{productCount} product models</p>
     </div>
-    <PageFooter pageNumber={1}/>
+    <PageFooter pageNumber={pageNumber} website={design.companyWebsite || 'https://hoclight.in'}/>
   </article>
 );
 
@@ -33,11 +62,12 @@ export const CatalogueContents: React.FC<{
   startIndex: number;
   pageNumber: number;
   productStartPage: number;
-}> = ({ products, startIndex, pageNumber, productStartPage }) => (
+  design: CatalogueDesignSettings;
+}> = ({ products, startIndex, pageNumber, productStartPage, design }) => (
   <article className="cs-page cs-contents">
-    <img className="cs-watermark" src="/logos/hoc-light.jpg" alt=""/>
+    <CatalogueWatermark selection={design.watermarkSelection} opacity={design.watermarkOpacity} position={design.watermarkPosition} design={design}/>
     <div className="cs-top-wave"/>
-    <BrandHeader label="CONTENTS"/>
+    <CatalogueBrandHeader label="CONTENTS" selection={design.productLogoSelection} opacity={design.productLogoOpacity} position={design.productLogoPosition} design={design}/>
     <h1 className="cs-title">Table of Contents</h1>
     <div className="cs-toc-list">{products.map((product, index) => (
       <div className="cs-toc-row" key={product.id}>
@@ -45,6 +75,26 @@ export const CatalogueContents: React.FC<{
         <b>{String(productStartPage + startIndex + index).padStart(2, '0')}</b>
       </div>
     ))}</div>
-    <PageFooter pageNumber={pageNumber}/>
+    <PageFooter pageNumber={pageNumber} website={design.companyWebsite || 'https://hoclight.in'}/>
+  </article>
+);
+
+export const CatalogueBackCover: React.FC<{ pageNumber: number; design: CatalogueDesignSettings }> = ({ pageNumber, design }) => (
+  <article className="cs-page cs-back-cover">
+    <CatalogueWatermark selection={design.watermarkSelection} opacity={design.watermarkOpacity} position={design.watermarkPosition} design={design}/>
+    <div className="cs-top-wave"/>
+    <CatalogueBrandHeader label="CONTACT" selection={design.backLogoSelection} opacity={design.backLogoOpacity} position={design.backLogoPosition} design={design}/>
+    <main className="cs-back-content">
+      <h1>{design.backTitle || 'CONTACT & COMPANY DETAILS'}</h1>
+      {design.companyName && <h2>{design.companyName}</h2>}
+      {design.backDescription && <p className="cs-back-description">{design.backDescription}</p>}
+      <div className="cs-contact-card">
+        {design.companyAddress && <section><b>Address</b><span>{design.companyAddress}</span></section>}
+        {design.companyPhone && <section><b>Phone / WhatsApp</b><span>{design.companyPhone}</span></section>}
+        {design.companyEmail && <section><b>Email</b><span>{design.companyEmail}</span></section>}
+        {design.companyWebsite && <section><b>Website</b><span>{design.companyWebsite}</span></section>}
+      </div>
+    </main>
+    <PageFooter pageNumber={pageNumber} website={design.companyWebsite || 'https://hoclight.in'}/>
   </article>
 );
