@@ -13,6 +13,8 @@ export interface CatalogueOverride {
   variants?: ProductVariant[];
   mainImage?: string;
   additionalImages?: string[];
+  mainImageHasTransparency?: boolean;
+  additionalImageTransparency?: boolean[];
   visibleSections?: { specifications?: boolean; features?: boolean; variants?: boolean; cct?: boolean };
   cctOptions?: string[];
   logoSelection?: 'hoc' | 'secondary' | 'both' | 'none';
@@ -23,7 +25,7 @@ export interface CatalogueOverride {
 
 export interface CatalogueDesignSettings {
   hocLogoUrl: string; secondaryLogoUrl: string; secondaryLogoLabel: string;
-  headerSubtitle: string; productLogoSelection: 'hoc'|'secondary'|'both'|'none'; productLogoPosition: 'left'|'center'|'right'; productLogoOpacity: number;
+  headerSubtitle: string; photoShadowOpacity: number; productLogoSelection: 'hoc'|'secondary'|'both'|'none'; productLogoPosition: 'left'|'center'|'right'; productLogoOpacity: number;
   watermarkSelection: 'hoc'|'secondary'|'both'|'none'; watermarkOpacity: number; watermarkPosition: 'center'|'left'|'right'; backgroundWaveOpacity: number;
   coverTitle: string; coverSubtitle: string; coverIntroduction: string; coverLogoSelection: 'hoc'|'secondary'|'both'|'none'; coverLogoPosition: 'left'|'center'|'right'; coverLogoOpacity: number;
   backTitle: string; backDescription: string; companyName: string; companyAddress: string; companyPhone: string; companyEmail: string; companyWebsite: string; backLogoSelection: 'hoc'|'secondary'|'both'|'none'; backLogoPosition: 'left'|'center'|'right'; backLogoOpacity: number;
@@ -31,7 +33,7 @@ export interface CatalogueDesignSettings {
 
 export const DEFAULT_CATALOGUE_DESIGN: CatalogueDesignSettings = {
   hocLogoUrl: '/logos/hoc-light.jpg', secondaryLogoUrl: '', secondaryLogoLabel: 'Electro Enterprise',
-  headerSubtitle: 'PRODUCT CATALOGUE', productLogoSelection: 'hoc', productLogoPosition: 'left', productLogoOpacity: 1,
+  headerSubtitle: 'PRODUCT CATALOGUE', photoShadowOpacity: 0.28, productLogoSelection: 'hoc', productLogoPosition: 'left', productLogoOpacity: 1,
   watermarkSelection: 'hoc', watermarkOpacity: 0.1, watermarkPosition: 'center', backgroundWaveOpacity: 0.08,
   coverTitle: 'PRODUCT CATALOGUE', coverSubtitle: '', coverIntroduction: '', coverLogoSelection: 'hoc', coverLogoPosition: 'center', coverLogoOpacity: 1,
   backTitle: 'CONTACT & COMPANY DETAILS', backDescription: '', companyName: 'HOC Light', companyAddress: '', companyPhone: '', companyEmail: '', companyWebsite: 'https://hoclight.in', backLogoSelection: 'hoc', backLogoPosition: 'center', backLogoOpacity: 1
@@ -45,6 +47,8 @@ export interface CatalogueProductData {
   categoryName: string;
   mainImage: string;
   additionalImages: string[];
+  mainImageHasTransparency: boolean;
+  additionalImageTransparency: boolean[];
   specifications: ProductSpec[];
   features: string[];
   applications: string[];
@@ -115,6 +119,8 @@ export function mapProductToCatalogue(product: Product, override: CatalogueOverr
     categoryName: override.categoryName ?? String(product.categoryName || ''),
     mainImage: override.mainImage ?? String(product.mainImage || ''),
     additionalImages: override.additionalImages ?? uniqueImages.filter(image => image !== (override.mainImage ?? product.mainImage)).slice(0, 2),
+    mainImageHasTransparency: override.mainImageHasTransparency ?? false,
+    additionalImageTransparency: [0, 1].map(index => Boolean(override.additionalImageTransparency?.[index])),
     specifications: (override.specifications ?? baseSpecs).filter(row => row && !COMMERCIAL_LABEL.test(String(row.name))),
     features: (override.features ?? features).filter(value => !COMMERCIAL_LABEL.test(String(value))),
     applications: (override.applications ?? (Array.isArray(product.applications) ? product.applications.filter(Boolean).map(String) : [])).filter(value => !COMMERCIAL_LABEL.test(String(value))),
