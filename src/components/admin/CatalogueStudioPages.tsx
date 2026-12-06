@@ -17,7 +17,7 @@ export function CatalogueBrandHeader({ label, selection, opacity, position, desi
   label: string; selection: 'hoc'|'secondary'|'both'|'none'; opacity: number; position: 'left'|'center'|'right'; design: CatalogueDesignSettings;
 }) {
   return <header className="cs-header">
-    <div className="cs-brand">
+    <div className="cs-brand" style={{justifyContent: position === "left" ? "flex-start" : position === "right" ? "flex-end" : "center"}}>
       <CatalogueLogoGroup selection={selection} opacity={opacity} design={design}/>
       <i/><div><b>LED LIGHTING</b><small>{design.headerSubtitle || 'PRODUCT CATALOGUE'}</small></div>
     </div>
