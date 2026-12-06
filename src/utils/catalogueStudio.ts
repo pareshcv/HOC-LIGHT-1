@@ -93,7 +93,7 @@ export function mapProductToCatalogue(product: Product, override: CatalogueOverr
   const supportedCcts = (Array.isArray(product.availableCcts) ? product.availableCcts : [])
     .map(String).map(normalizeCctOption).filter(Boolean);
   if (!supportedCcts.length && product.cct) {
-    supportedCcts.push(...String(product.cct).split(/[,/|]/).map(normalizeCctOption).filter(value => /\\d{4}K/i.test(value)));
+    supportedCcts.push(...String(product.cct).split(/[,/|]/).map(normalizeCctOption).filter(value => /\d{4}K/i.test(value)));
   }
   const variantColumns = Array.isArray(product.variantColumns)
     ? product.variantColumns
