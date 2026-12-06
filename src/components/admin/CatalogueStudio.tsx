@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Download, RotateCcw, Save, Search } from 'lucide-react';
 import { useCatalogue } from '../../context/CatalogueContext';
-import { mapProductToCatalogue, type CatalogueOverride, type CatalogueProductData } from '../../utils/catalogueStudio';
-import { CatalogueContents, CatalogueCover } from './CatalogueStudioPages';
+import { DEFAULT_CATALOGUE_DESIGN, mapProductToCatalogue, type CatalogueDesignSettings, type CatalogueOverride, type CatalogueProductData } from '../../utils/catalogueStudio';
+import { CatalogueBackCover, CatalogueBrandHeader, CatalogueContents, CatalogueCover, CatalogueWatermark } from './CatalogueStudioPages';
 
 type SavedOverrides = Record<string, CatalogueOverride>;
 
@@ -10,7 +10,7 @@ const SectionRibbon: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
 function cctTone(value: string): string { const temperature = Number(value.match(/\d{3,4}/)?.[0] || 0); return temperature < 3500 ? 'warm' : temperature < 4500 ? 'neutral' : temperature < 5800 ? 'daylight' : 'cool'; }
 
-function CataloguePage({ data, pageNumber = 1 }: { data: CatalogueProductData; pageNumber?: number }) {
+function CataloguePage({ data, pageNumber = 1, design }: { data: CatalogueProductData; pageNumber?: number; design: CatalogueDesignSettings }) {
   const visibleSpecs = data.visibleSections.specifications ? data.specifications.filter(row => row.name && row.value) : [];
   const columns = data.variantColumns;
   return <article className="cs-page"><img className="cs-watermark" src="/logos/hoc-light.jpg" alt="" />
@@ -89,6 +89,8 @@ export const CatalogueStudio: React.FC = () => {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [currentId, setCurrentId] = useState('');
   const [overrides, setOverrides] = useState<SavedOverrides>({});
+  const [designDraft, setDesignDraft] = useState<CatalogueDesignSettings>(DEFAULT_CATALOGUE_DESIGN);
+  const [fullCatalogueMode, setFullCatalogueMode] = useState(false);
   const [draft, setDraft] = useState<CatalogueOverride>({});
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(true);
@@ -99,7 +101,7 @@ export const CatalogueStudio: React.FC = () => {
     fetch('/api/catalogue-studio/overrides').then(async response => {
       if (!response.ok) throw new Error(response.status === 404 ? 'Catalogue override table is not installed yet. Apply the reviewed migration after approval.' : 'Could not load saved catalogue overrides.');
       return response.json();
-    }).then(data => { if (active) setOverrides(data.overrides || {}); })
+    }).then(data => { if (active) { const saved = data.overrides || {}; setOverrides(Object.fromEntries(Object.entries(saved).filter(([id]) => id !== '_master')) as SavedOverrides); setDesignDraft({...DEFAULT_CATALOGUE_DESIGN, ...(saved._master?.designSettings || {})}); } })
       .catch(error => { if (active) setStatus(error.message); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -110,14 +112,16 @@ export const CatalogueStudio: React.FC = () => {
     (String(product.name + ' ' + product.modelNumber + ' ' + product.categoryName).toLowerCase().includes(query.toLowerCase()))
   ), [products, category, query]);
   const product = products.find(item => item.id === currentId) || filtered[0] || products[0];
-  const data = product ? mapProductToCatalogue(product, draft) : null;
+  const data = product ? mapProductToCatalogue(product, draft, designDraft) : null;
   const selected = selectedIds.flatMap(id => { const match = products.find(item => item.id === id); return match ? [match] : []; });
-  const printData = selected.length ? selected.map(item => mapProductToCatalogue(item, item.id === product?.id ? draft : overrides[item.id])) : data ? [data] : [];
+  const printData = selected.length ? selected.map(item => mapProductToCatalogue(item, item.id === product?.id ? draft : overrides[item.id], designDraft)) : data ? [data] : [];
+  const includeCovers = fullCatalogueMode || selected.length > 1;
   const contentsPageCount = Math.max(1, Math.ceil(printData.length / 18));
 
   useEffect(() => { if (product && product.id !== currentId) { setCurrentId(product.id); setDraft(overrides[product.id] || {}); } }, [product?.id, currentId, overrides]);
 
   const update = (patch: Partial<CatalogueOverride>) => setDraft(value => ({ ...value, ...patch }));
+  const updateDesign = (patch: Partial<CatalogueDesignSettings>) => setDesignDraft(value => ({...value, ...patch}));
   const save = async () => {
     if (!product) return;
     setStatus('Saving catalogue overrides…');
@@ -142,8 +146,9 @@ export const CatalogueStudio: React.FC = () => {
       setStatus('Product restored to inherited Product Settings values.');
     } catch (error) { setStatus(error instanceof Error ? error.message : 'Could not reset this product.'); }
   };
-  const print = () => { setStatus('Choose Save as PDF in the print dialog.'); window.print(); };
-  const printFullCatalogue = () => { setSelectedIds(products.map(item => item.id)); setStatus('Preparing the full catalogue for PDF export…'); window.setTimeout(() => window.print(), 120); };
+  const saveDesign = async () => { setStatus('Saving master design settings…'); try { const response = await fetch('/api/catalogue-studio/overrides/_master',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({designSettings:designDraft})}); const result=await response.json(); if(!response.ok) throw new Error(result.message || 'Could not save master design settings.'); setStatus('Master design settings saved.'); } catch(error) { setStatus(error instanceof Error ? error.message : 'Could not save master design settings.'); } };
+  const print = () => { setFullCatalogueMode(false); setStatus('Choose Save as PDF in the print dialog.'); window.print(); };
+  const printFullCatalogue = () => { setFullCatalogueMode(true); setSelectedIds(products.map(item => item.id)); setStatus('Preparing the full catalogue with front and back covers…'); window.setTimeout(() => window.print(), 160); };
   const specsText = (data?.specifications || []).map(row => row.name + ' | ' + row.value).join('\n');
   const featuresText = (data?.features || []).join('\n');
 
