@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import sharp from 'sharp';
+import { inspectCatalogueImageDataUrl } from '../server/catalogueImageValidation';
 import type { Product } from '../src/types';
 import { mapProductToCatalogue } from '../src/utils/catalogueStudio';
 
@@ -35,4 +38,26 @@ assert.equal(serialized.includes('₹999'), false);
 assert.equal(serialized.includes('₹400'), false);
 assert.equal(serialized.toLowerCase().includes('"price"'), false);
 assert.equal(serialized.toLowerCase().includes('"mrp"'), false);
-console.log('Catalogue Studio mapping tests passed.');
+
+const transparentFixture = await sharp({
+  create: { width: 8, height: 8, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } }
+}).png().toBuffer();
+const inspected = await inspectCatalogueImageDataUrl('data:image/png;base64,' + transparentFixture.toString('base64'));
+assert.equal(inspected.hasTransparency, true);
+assert.equal(inspected.width, 8);
+assert.equal(inspected.format, 'png');
+await assert.rejects(
+  () => inspectCatalogueImageDataUrl('data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs='),
+  /CATALOGUE_IMAGE_FORMAT_UNSUPPORTED/
+);
+
+const printCss = await readFile(new URL('../src/components/admin/CatalogueStudio.css', import.meta.url), 'utf8');
+const studioSource = await readFile(new URL('../src/components/admin/CatalogueStudio.tsx', import.meta.url), 'utf8');
+assert.match(printCss, /@page\s*\{\s*size:\s*A4 portrait/);
+assert.match(printCss, /body > \.cs-print-root/);
+assert.match(printCss, /\.cs-page:before/);
+assert.match(printCss, /\.cs-cutout/);
+assert.match(studioSource, /import ['"]\.\/CatalogueStudio\.css['"]/);
+assert.doesNotMatch(studioSource, /<style>\{printStyles\}<\/style>/);
+
+console.log('Catalogue Studio mapping and image tests passed.');
