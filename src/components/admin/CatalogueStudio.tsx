@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { CataloguePreview } from './CataloguePreview';
 import { DEFAULT_CATALOGUE_DESIGN, mapProductToCatalogue, type CatalogueDesignSettings, type CatalogueOverride, type CatalogueProductData } from '../../utils/catalogueStudio';
 import { CatalogueBackCover, CatalogueBrandHeader, CatalogueContents, CatalogueCover, CatalogueWatermark } from './CatalogueStudioPages';
+import './CatalogueStudio.css';
 
 type SavedOverrides = Record<string, CatalogueOverride>;
 
@@ -16,14 +17,14 @@ function cctLabel(value: string): string { const temperature = Number(value.matc
 function CataloguePage({ data, pageNumber = 1, design }: { data: CatalogueProductData; pageNumber?: number; design: CatalogueDesignSettings }) {
   const visibleSpecs = data.visibleSections.specifications ? data.specifications.filter(row => row.name && row.value) : [];
   const columns = data.variantColumns;
-  return <article className="cs-page"><CatalogueWatermark selection={data.watermarkSelection} opacity={data.watermarkOpacity} position={design.watermarkPosition} design={design}/>
+  return <article className="cs-page" style={{'--cs-photo-shadow-opacity': design.photoShadowOpacity} as React.CSSProperties}><CatalogueWatermark selection={data.watermarkSelection} opacity={data.watermarkOpacity} position={design.watermarkPosition} design={design}/>
     <div className="cs-top-wave" style={{opacity:design.backgroundWaveOpacity}} />
     <CatalogueBrandHeader label={data.categoryName || 'LED LIGHTING SERIES'} selection={data.logoSelection} opacity={data.logoOpacity} position={design.productLogoPosition} design={design}/> 
     <h1 className="cs-title">{data.title || 'Product Name'}</h1>
     <div className="cs-model">Model : {data.modelNumber}</div>
     <main className="cs-grid">
       <section className="cs-main-photo">
-        {data.mainImage ? <img src={data.mainImage} alt={data.title} /> : <div className="cs-empty">Main product photo not available</div>}
+        {data.mainImage ? <img className={data.mainImageHasTransparency ? 'cs-cutout' : undefined} src={data.mainImage} alt={data.title} /> : <div className="cs-empty">Main product photo not available</div>}
       </section>
       <section className="cs-specs">
         {visibleSpecs.length > 0 && <>
@@ -31,7 +32,7 @@ function CataloguePage({ data, pageNumber = 1, design }: { data: CatalogueProduc
           <div className="cs-spec-list">{visibleSpecs.map((row, index) => <div className="cs-spec" key={index}><b>{row.name}</b><span>:</span><span>{row.value}</span></div>)}</div>
         </>}
       </section>
-      <section className="cs-photo-pair">{[0, 1].map(index => <div className="cs-extra-photo" key={index}>{data.additionalImages[index] ? <img src={data.additionalImages[index]} alt={data.title + ' detail ' + (index + 1)} /> : <div className="cs-empty">Additional photo {index + 1} not available</div>}</div>)}</section>
+      <section className="cs-photo-pair">{[0, 1].map(index => <div className="cs-extra-photo" key={index}>{data.additionalImages[index] ? <img className={data.additionalImageTransparency[index] ? 'cs-cutout' : undefined} src={data.additionalImages[index]} alt={data.title + ' detail ' + (index + 1)} /> : <div className="cs-empty">Additional photo {index + 1} not available</div>}</div>)}</section>
       <section className="cs-features">
         {data.visibleSections.features && data.features.length > 0 && <>
           <SectionRibbon>{data.sectionLabels.features}</SectionRibbon>
@@ -58,33 +59,7 @@ function CataloguePage({ data, pageNumber = 1, design }: { data: CatalogueProduc
   </article>;
 }
 
-const printStyles = `
-@page { size: A4 portrait; margin: 0; }
-.cs-print-root { display:none; }
-@media print {
-  html, body { width:210mm !important; min-width:210mm !important; margin:0 !important; padding:0 !important; background:#fff !important; overflow:visible !important; }
-  #root { display:none !important; }
-  body > .cs-print-root { display:block !important; position:static !important; width:210mm !important; margin:0 !important; padding:0 !important; }
-  .cs-print-root .cs-page { display:block !important; box-sizing:border-box !important; width:210mm !important; height:297mm !important; min-height:297mm !important; max-height:297mm !important; margin:0 !important; box-shadow:none !important; overflow:hidden !important; page-break-inside:avoid; break-inside:avoid; page-break-after:always; break-after:page; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-  .cs-print-root .cs-page:last-child { page-break-after:auto; break-after:auto; }
-}
 
-.cs-logo-group { display:flex; align-items:center; gap:3mm; width:48mm; min-width:0; }.cs-logo-group img { width:42mm; height:21mm; object-fit:contain; }.cs-header .cs-brand { flex:1; }.cs-watermark { display:flex; align-items:center; justify-content:center; width:105mm; height:65mm; }.cs-watermark .cs-logo-group { width:100%; height:100%; }.cs-watermark .cs-logo-group img { width:100%; height:100%; object-fit:contain; }.cs-cover-content { position:relative; z-index:1; margin:43mm auto 0; width:150mm; text-align:center; color:#174f82; }.cs-cover-content h1 { font:700 30pt Georgia,serif; margin:10mm 0; }.cs-cover-content h2 { font:700 20pt Georgia,serif; }.cs-cover-content p { font-size:14pt; white-space:pre-line; }.cs-cover-rule { width:70mm; height:2mm; margin:0 auto; background:linear-gradient(90deg,#075a9c,#39a9df); }.cs-contents .cs-toc-list { position:relative; z-index:1; margin-top:10mm; }.cs-toc-row { display:flex; align-items:center; justify-content:space-between; gap:8mm; border-bottom:1px solid #d5e5f1; padding:4mm 2mm; font-size:10pt; }.cs-toc-row small { display:block; color:#61768c; margin-top:1mm; }.cs-back-content { position:relative; z-index:1; max-width:155mm; margin:30mm auto 0; color:#174f82; }.cs-back-content h1 { font:700 24pt Georgia,serif; text-align:center; margin-bottom:12mm; }.cs-back-content h2 { font:700 17pt Georgia,serif; text-align:center; }.cs-back-description { white-space:pre-line; text-align:center; font-size:12pt; line-height:1.6; }.cs-contact-card { margin:14mm auto; padding:8mm; border:1px solid #bad5e9; border-radius:4mm; background:#f7fbfe; }.cs-contact-card section { display:grid; grid-template-columns:35mm 1fr; gap:4mm; padding:4mm 0; border-bottom:1px solid #d9e6ef; font-size:11pt; white-space:pre-line; }.cs-contact-card section:last-child { border-bottom:0; }
-.cs-studio { min-height: 100%; padding: 20px; color: #18314e; background: #f2f7fc; }
-.cs-head { display:flex; justify-content:space-between; align-items:center; gap:16px; margin:0 auto 16px; max-width:1500px; }
-.cs-head h1 { font-size:25px; font-weight:800; color:#123b67; margin:0; }.cs-head p { color:#66788b; margin:4px 0 0; }
-.cs-controls { display:flex; gap:8px; flex-wrap:wrap; }.cs-btn { display:inline-flex; align-items:center; gap:7px; border:1px solid #c8d9e9; border-radius:9px; background:white; padding:9px 12px; font-weight:700; cursor:pointer; }.cs-btn-primary { color:white; background:#0876c9; border-color:#0876c9; }
-.cs-workspace { display:grid; grid-template-columns:minmax(280px,370px) minmax(0,1fr); gap:16px; max-width:1500px; margin:auto; }.cs-editor { padding:16px; background:white; border:1px solid #dce8f2; border-radius:14px; height:calc(100dvh - 150px); overflow:auto; } .cs-editor label { display:block; font-size:13px; font-weight:700; color:#344e67 !important; opacity:1 !important; margin:12px 0 5px; }}.cs-editor input,.cs-editor textarea,.cs-editor select { box-sizing:border-box; width:100%; border:1px solid #cfdae5; border-radius:8px; padding:9px; color:#152f49; background:#fff; }.cs-editor textarea { min-height:90px; resize:vertical; }.cs-picker { position:relative; margin-bottom:9px; }.cs-picker input { padding-left:34px; }.cs-picker svg { position:absolute; left:10px; top:11px; color:#7790a7; }.cs-product-list { max-height:200px; overflow:auto; border:1px solid #dae5ee; border-radius:8px; } .cs-product-list button { display:block; width:100%; text-align:left; padding:10px 12px; border:0; border-bottom:1px solid #dce6ee; background:#fff !important; color:#243c53 !important; -webkit-text-fill-color:#243c53 !important; opacity:1 !important; filter:none !important; font-size:14px; font-weight:600; line-height:1.35; cursor:pointer; }.cs-product-list button *, .cs-product-list button small { color:#516a80 !important; -webkit-text-fill-color:#516a80 !important; opacity:1 !important; }.cs-product-list button.active { background:#eaf5ff !important; color:#075ca2 !important; -webkit-text-fill-color:#075ca2 !important; font-weight:700; }.cs-product-list button.active * { color:#075ca2 !important; -webkit-text-fill-color:#075ca2 !important; }}.cs-check { display:flex !important; gap:8px; align-items:center; }.cs-check input { width:auto !important; }.cs-settings { margin:12px 0; border:1px solid #c9d9e7; border-radius:9px; padding:10px; background:#f7fbff; }.cs-settings summary { font-weight:800; color:#145487; cursor:pointer; }.cs-settings-note { font-size:11px; color:#687d91; }.cs-settings input[type=range] { padding:0; }
-.cs-warning { padding:10px; border-radius:8px; background:#fff4d8; color:#79530b; font-size:13px; } .cs-preview { min-width:0; height:calc(100dvh - 180px); min-height:500px; overflow:hidden; padding:10px; background:#dce7f0; border-radius:14px; display:flex; flex-direction:column; }.cs-preview-view { display:flex; flex:1; min-height:0; flex-direction:column; }.cs-preview-bar { margin:0 0 6px; color:#435c72; font-size:12px; flex:none; }.cs-preview-pager { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; flex:none; }.cs-preview-pager .cs-btn { padding:5px 9px; font-size:12px; }.cs-preview-pager button:disabled { opacity:.45; cursor:default; }.cs-preview-stage { display:flex; flex:1; min-height:0; align-items:center; justify-content:center; overflow:hidden; }.cs-preview-frame { position:relative; flex:none; overflow:hidden; }.cs-preview-scaled-page { position:absolute; left:0; top:0; width:210mm; height:297mm; transform-origin:top left; }.cs-preview-scaled-page .cs-page { margin:0; }.cs-page { position:relative; width:210mm; height:297mm; box-sizing:border-box; padding:9mm 9mm 12mm; margin:0 auto 16px; overflow:hidden; color:#172332; background:radial-gradient(ellipse at 102% 48%,#eaf5fc 0,transparent 45%),radial-gradient(ellipse at 0% 70%,#eff7fc 0,transparent 40%),#fff; box-shadow:0 4px 22px #6b829633; font-family:Arial,sans-serif; }
-.cs-page:after { content:''; position:absolute; left:-20mm; bottom:12mm; width:250mm; height:34mm; border-top:1px solid #e2f0fa; border-radius:50%; box-shadow:0 -7px 0 -6px #e2f0fa,0 -14px 0 -13px #eaf4fb; pointer-events:none; }
-.cs-cover-content { position:relative; z-index:1; margin:43mm auto 0; width:150mm; text-align:center; color:#174f82; }.cs-cover-content p { font-size:14pt; letter-spacing:3px; }.cs-cover-content h1 { font:700 30pt Georgia,serif; margin:10mm 0; }.cs-cover-content h2 { font:700 20pt Georgia,serif; }.cs-cover-rule { width:70mm; height:2mm; margin:0 auto; background:linear-gradient(90deg,#075a9c,#39a9df); }.cs-toc-list { position:relative; z-index:1; margin-top:10mm; }.cs-toc-row { display:flex; align-items:center; justify-content:space-between; gap:8mm; border-bottom:1px solid #d5e5f1; padding:4mm 2mm; font-size:10pt; }.cs-toc-row small { display:block; color:#61768c; margin-top:1mm; }.cs-top-wave { position:absolute; top:0; right:0; width:70mm; height:19mm; background:linear-gradient(130deg,transparent 24%,#1979be 25%,#0765ad 100%); border-radius:0 0 0 65%; }.cs-header { display:flex; justify-content:space-between; align-items:center; height:29mm; position:relative; z-index:1; }.cs-brand { display:flex; align-items:center; gap:6mm; }.cs-logo-img { width:44mm; height:22mm; object-fit:contain; }.cs-watermark { position:absolute; z-index:0; width:105mm; height:65mm; object-fit:contain; left:34mm; top:83mm; opacity:.10; pointer-events:none; }.cs-brand i { height:15mm; width:1px; background:#1b4c7e; }.cs-brand div { display:grid; gap:2mm; color:#174f82; }.cs-brand div b { font-size:16pt; }.cs-brand small { letter-spacing:3px; font-size:8pt; }.cs-category { color:white; background:linear-gradient(100deg,#1596d8,#07569a); padding:3mm 8mm 3mm 6mm; font-weight:700; font-size:11pt; clip-path:polygon(9% 0,100% 0,100% 100%,0 100%); max-width:70mm; overflow:hidden; white-space:nowrap; }
-.cs-title { position:relative; z-index:1; color:#124d83; font:700 25pt Georgia,serif; margin:8mm 0 2mm; }.cs-model { width:max-content; max-width:70%; padding:2mm 9mm 2mm 5mm; color:#fff; background:linear-gradient(100deg,#07589a,#1e9bda 85%,transparent 85%); font-weight:700; font-size:11pt; clip-path:polygon(5% 0,100% 0,88% 100%,0 100%); }
-.cs-grid { position:relative; z-index:1; display:grid; grid-template-columns:62% 38%; grid-template-rows:71mm 38mm 26mm 24mm 27mm; gap:3mm 2mm; margin-top:5mm; }.cs-main-photo { grid-column:1; grid-row:1; display:flex; align-items:center; justify-content:center; overflow:hidden; }.cs-main-photo img { max-width:100%; max-height:100%; object-fit:contain; }.cs-empty { display:grid; place-items:center; width:100%; height:100%; color:#7e91a3; border:1px dashed #aac5da; border-radius:10px; text-align:center; font-size:10pt; }
-.cs-ribbon { background:linear-gradient(100deg,#075a9c,#168ed0); color:white; font-weight:700; font-size:11pt; padding:2mm 5mm; margin:0 0 2mm; clip-path:polygon(5% 0,100% 0,95% 100%,0 100%); }.cs-specs { grid-column:2; grid-row:1; min-width:0; }.cs-spec-list { background:#f7fbfe; border:1px solid #d5e5f1; border-radius:4mm; padding:2mm 3mm; }.cs-spec { display:grid; grid-template-columns:34% 4% 1fr; gap:1.2mm; align-items:start; padding:2mm 0; border-bottom:1px solid #d9e4ec; font-size:8.4pt; line-height:1.2; }.cs-spec:last-child { border-bottom:0; }.cs-spec b { font-weight:700; }.cs-photo-pair { grid-column:1; grid-row:2; display:grid; grid-template-columns:1fr 1fr; gap:3mm; }.cs-extra-photo { border:1px solid #a7cde8; border-radius:4mm; overflow:hidden; display:flex; align-items:center; justify-content:center; }.cs-extra-photo img { width:100%; height:100%; object-fit:contain; }
-.cs-features { grid-column:2; grid-row:2 / span 2; min-width:0; }.cs-features ul { list-style:none; padding:0; margin:0; }.cs-features li { display:flex; align-items:flex-start; gap:2mm; padding:2mm 0; font-size:9pt; line-height:1.2; }.cs-feature-icon { color:#1475b8; font-size:15pt; line-height:1; }.cs-applications { font-size:8pt; line-height:1.3; }.cs-variants { grid-column:1; grid-row:3 / span 2; min-width:0; }.cs-table-wrap { border:1px solid #bad0e2; border-radius:3mm; overflow:hidden; }.cs-table-wrap table { width:100%; border-collapse:collapse; font-size:7.2pt; }.cs-table-wrap th { color:white; background:#176eaa; padding:2mm 1mm; }.cs-table-wrap td { text-align:center; border:1px solid #d8e1e9; padding:2mm 1mm; overflow-wrap:anywhere; }.cs-table-wrap tr:nth-child(even) td { background:#f2f7fb; }
-.cs-cct { grid-column:1 / -1; grid-row:5; margin-top:1mm; }.cs-cct-row { display:grid; grid-template-columns:repeat(4,1fr); gap:1mm; background:#eaf4fb; padding:3mm; border-radius:4mm; }.cs-cct-card { text-align:center; background:#fff; overflow:hidden; }.cs-glow { height:18mm; display:grid; place-items:start center; padding-top:2mm; background:radial-gradient(ellipse at 50% 100%,#fff 0,#fff8df 23%,#f3d5a3 52%,#b69a78 100%); }.cs-cct-neutral .cs-glow { background:radial-gradient(ellipse at 50% 100%,#fff 0,#fff 25%,#ece4d6 52%,#938f89 100%); }.cs-cct-daylight .cs-glow { background:radial-gradient(ellipse at 50% 100%,#fff 0,#fff 26%,#dadada 54%,#777 100%); }.cs-cct-cool .cs-glow { background:radial-gradient(ellipse at 50% 100%,#fff 0,#f5faff 28%,#d2deeb 58%,#688299 100%); }.cs-glow span { width:14mm; height:5mm; border-radius:50%; background:radial-gradient(ellipse,#fff 20%,#fff4d9 70%,#9e9a8c); box-shadow:0 2mm 8mm 3mm #fff; }.cs-cct-card b,.cs-cct-card small { display:block; padding:1mm; }.cs-cct-card b { font-size:10pt; }.cs-cct-card small { font-size:8pt; }.cs-footer { position:absolute; z-index:2; bottom:0; left:0; right:0; height:12mm; display:flex; justify-content:space-between; align-items:center; padding:0 10mm; color:white; font-size:9pt; background:linear-gradient(7deg,#0862a5,#0a77bf); clip-path:polygon(0 15%,100% 0,100% 100%,0 100%); }
-@media (max-width:900px) { .cs-studio { padding:10px; }.cs-head { align-items:flex-start; flex-direction:column; gap:8px; }.cs-workspace { display:flex; flex-direction:column; gap:10px; }.cs-preview { order:-1; height:72dvh; min-height:450px; padding:8px; }.cs-editor { order:1; height:auto; max-height:55dvh; }.cs-controls { width:100%; }.cs-btn { min-height:40px; }.cs-preview-stage { min-height:0; } }
-`;
 
 export const CatalogueStudio: React.FC = () => {
   const { products, categories } = useCatalogue();
@@ -98,6 +73,7 @@ export const CatalogueStudio: React.FC = () => {
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState('all');
+  const [imageUploadBusy, setImageUploadBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -132,6 +108,43 @@ export const CatalogueStudio: React.FC = () => {
   useEffect(() => { if (product && product.id !== currentId) { setCurrentId(product.id); setDraft(overrides[product.id] || {}); } }, [product?.id, currentId, overrides]);
 
   const update = (patch: Partial<CatalogueOverride>) => setDraft(value => ({ ...value, ...patch }));
+  const uploadCatalogueImage = async (file: File, slot: 'main' | 'additional', index = 0) => {
+    if (!file.type.match(/^image\\/(png|webp|jpeg)$/i)) {
+      setStatus('Choose a PNG, WebP, or JPEG catalogue image.');
+      return;
+    }
+    setImageUploadBusy(true);
+    setStatus('Uploading catalogue-only image…');
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Could not read this image.'));
+        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read this image.'));
+        reader.readAsDataURL(file);
+      });
+      const response = await fetch('/api/catalogue-studio/assets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dataUrl })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || result.error || 'Could not upload catalogue image.');
+      if (slot === 'main') {
+        update({ mainImage: result.url, mainImageHasTransparency: Boolean(result.hasTransparency) });
+      } else {
+        const images = [...(data?.additionalImages || [])];
+        const transparency = [...(data?.additionalImageTransparency || [])];
+        images[index] = result.url;
+        transparency[index] = Boolean(result.hasTransparency);
+        update({ additionalImages: images.slice(0, 2), additionalImageTransparency: transparency.slice(0, 2) });
+      }
+      setStatus(result.hasTransparency ? 'Transparent catalogue image uploaded. A soft product shadow is enabled.' : 'Catalogue image uploaded.');
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not upload catalogue image.');
+    } finally {
+      setImageUploadBusy(false);
+    }
+  };
   const updateDesign = (patch: Partial<CatalogueDesignSettings>) => setDesignDraft(value => ({...value, ...patch}));
   const save = async () => {
     if (!product) return;
@@ -158,14 +171,25 @@ export const CatalogueStudio: React.FC = () => {
     } catch (error) { setStatus(error instanceof Error ? error.message : 'Could not reset this product.'); }
   };
   const saveDesign = async () => { setStatus('Saving master design settings…'); try { const response = await fetch('/api/catalogue-studio/overrides/_master',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({designSettings:designDraft})}); const result=await response.json(); if(!response.ok) throw new Error(result.message || 'Could not save master design settings.'); setStatus('Master design settings saved.'); } catch(error) { setStatus(error instanceof Error ? error.message : 'Could not save master design settings.'); } };
-  const print = () => { setFullCatalogueMode(false); setStatus('Choose Save as PDF in the print dialog.'); window.setTimeout(() => window.print(), 160); };
-  const printFullCatalogue = () => { setFullCatalogueMode(true); setSelectedIds(products.map(item => item.id)); setStatus('Preparing the full catalogue with front and back covers…'); window.setTimeout(() => window.print(), 160); };
+  const printWhenReady = async () => {
+    await new Promise<void>(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
+    try { await document.fonts.ready; } catch { /* Continue when the browser does not expose font readiness. */ }
+    const root = document.querySelector('.cs-print-root');
+    const pages = root?.querySelectorAll('.cs-page');
+    if (!root || !pages?.length) {
+      setStatus('The catalogue pages are not ready. Please try PDF export again.');
+      return;
+    }
+    await Promise.all(Array.from(root.querySelectorAll('img')).map(image => image.decode().catch(() => undefined)));
+    window.print();
+  };
+  const print = () => { setFullCatalogueMode(false); setStatus('Preparing A4 pages. Choose Save as PDF in the print dialog.'); window.setTimeout(() => void printWhenReady(), 100); };
+  const printFullCatalogue = () => { setFullCatalogueMode(true); setSelectedIds(products.map(item => item.id)); setStatus('Preparing the full catalogue with front and back covers…'); window.setTimeout(() => void printWhenReady(), 150); };
   const specsText = (data?.specifications || []).map(row => row.name + ' | ' + row.value).join('\n');
   const featuresText = (data?.features || []).join('\n');
 
   if (!products.length) return <div className="cs-studio"><div className="cs-warning">Product data is not available yet. Catalogue Studio reads the existing authenticated product catalogue.</div></div>;
   return <div className="cs-studio">
-    <style>{printStyles}</style>
     {createPortal(<div className="cs-print-root">{cataloguePages}</div>, document.body)}
     <div className="cs-head"><div><h1>Catalogue Studio</h1><p>Build reference-based, price-free A4 product catalogue pages.</p></div>
       <div className="cs-controls"><button className="cs-btn" onClick={() => setSelectedIds(selectedIds.length ? [] : filtered.map(item => item.id))}>{selectedIds.length ? 'Clear selection' : 'Select visible products'}</button><button className="cs-btn" onClick={reset}><RotateCcw size={16}/>Reset Product</button><button className="cs-btn cs-btn-primary" onClick={save}><Save size={16}/>Save Draft</button><button className="cs-btn cs-btn-primary" onClick={print}><Download size={16}/>{selected.length ? "Export Selected PDF" : "Export Individual PDF"}</button><button className="cs-btn" onClick={printFullCatalogue}><Download size={16}/>Full Catalogue PDF</button></div>
@@ -187,6 +211,7 @@ export const CatalogueStudio: React.FC = () => {
           <label>Product page logos</label><select value={designDraft.productLogoSelection} onChange={event=>updateDesign({productLogoSelection:event.target.value as CatalogueDesignSettings['productLogoSelection']})}><option value="hoc">HOC Light</option><option value="secondary">Secondary / Electro</option><option value="both">Both</option><option value="none">No logo</option></select>
           <label>Product logo position</label><select value={designDraft.productLogoPosition} onChange={event=>updateDesign({productLogoPosition:event.target.value as CatalogueDesignSettings['productLogoPosition']})}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select>
           <label>Product logo opacity · {Math.round(designDraft.productLogoOpacity*100)}%</label><input type="range" min="0" max="1" step="0.05" value={designDraft.productLogoOpacity} onChange={event=>updateDesign({productLogoOpacity:Number(event.target.value)})}/>
+          <label>Cutout photo shadow · {Math.round(designDraft.photoShadowOpacity*100)}%</label><input type="range" min="0" max="0.5" step="0.01" value={designDraft.photoShadowOpacity} onChange={event=>updateDesign({photoShadowOpacity:Number(event.target.value)})}/>
           <label>Watermark logo</label><select value={designDraft.watermarkSelection} onChange={event=>updateDesign({watermarkSelection:event.target.value as CatalogueDesignSettings['watermarkSelection']})}><option value="hoc">HOC Light</option><option value="secondary">Secondary / Electro</option><option value="both">Both</option><option value="none">No watermark</option></select>
           <label>Watermark position</label><select value={designDraft.watermarkPosition} onChange={event=>updateDesign({watermarkPosition:event.target.value as CatalogueDesignSettings['watermarkPosition']})}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select>
           <label>Watermark opacity · {Math.round(designDraft.watermarkOpacity*100)}%</label><input type="range" min="0" max="0.3" step="0.01" value={designDraft.watermarkOpacity} onChange={event=>updateDesign({watermarkOpacity:Number(event.target.value)})}/>
@@ -216,8 +241,11 @@ export const CatalogueStudio: React.FC = () => {
         <label>Category ribbon</label><input value={draft.categoryName ?? data?.categoryName ?? ''} onChange={event => update({categoryName:event.target.value})}/>
         <label>Specifications (one label | value per line)</label><textarea value={specsText} onChange={event => update({specifications:event.target.value.split('\n').map(line => { const [name,...rest] = line.split('|'); return {name:name.trim(),value:rest.join('|').trim()}; }).filter(row => row.name && row.value)})}/>
         <label>Features (one feature per line)</label><textarea value={featuresText} onChange={event => update({features:event.target.value.split('\n').map(value=>value.trim()).filter(Boolean)})}/>
-        <label>Main image URL override</label><input value={data?.mainImage || ''} onChange={event => update({mainImage:event.target.value})}/>
-        <label>Additional image URLs (up to two, one per line)</label><textarea value={(data?.additionalImages || []).join('\n')} onChange={event => update({additionalImages:event.target.value.split('\n').map(value=>value.trim()).filter(Boolean).slice(0,2)})}/>
+        <label>Main image URL override</label><input value={data?.mainImage || ''} onChange={event => update({mainImage:event.target.value, mainImageHasTransparency:false})}/>
+        <label>Main product photo · catalogue-only upload</label><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event => { const file=event.target.files?.[0]; if(file) void uploadCatalogueImage(file,'main'); event.currentTarget.value=''; }}/>
+        <p className="cs-settings-note">Upload a transparent PNG/WebP for a backgroundless product cutout. The original Product Settings image stays unchanged.</p>
+        <label>Additional image URLs (up to two, one per line)</label><textarea value={(data?.additionalImages || []).join('\n')} onChange={event => update({additionalImages:event.target.value.split('\n').map(value=>value.trim()).filter(Boolean).slice(0,2), additionalImageTransparency:[]})}/>
+        {[0,1].map(index => <React.Fragment key={index}><label>Additional photo {index+1} · catalogue-only upload</label><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event => { const file=event.target.files?.[0]; if(file) void uploadCatalogueImage(file,'additional',index); event.currentTarget.value=''; }}/></React.Fragment>)}
         <label>Applications (one per line)</label><textarea value={(data?.applications || []).join('\n')} onChange={event=>update({applications:event.target.value.split('\n').map(value=>value.trim()).filter(Boolean)})}/>
         <label>CCT options (one supported value per line)</label><textarea value={(data?.cctOptions || []).join('\n')} onChange={event=>update({cctOptions:event.target.value.split('\n').map(value=>value.trim()).filter(Boolean), visibleSections:{...draft.visibleSections,cct:event.target.value.split('\n').some(Boolean)}})}/>
         <label>Variant columns (JSON)</label><textarea value={JSON.stringify(data?.variantColumns || [], null, 2)} onChange={event=>{try{update({variantColumns:JSON.parse(event.target.value)});}catch{setStatus('Variant columns must be valid JSON.');}}}/>
