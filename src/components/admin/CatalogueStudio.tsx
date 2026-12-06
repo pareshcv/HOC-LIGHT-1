@@ -13,12 +13,9 @@ function cctTone(value: string): string { const temperature = Number(value.match
 function CataloguePage({ data, pageNumber = 1, design }: { data: CatalogueProductData; pageNumber?: number; design: CatalogueDesignSettings }) {
   const visibleSpecs = data.visibleSections.specifications ? data.specifications.filter(row => row.name && row.value) : [];
   const columns = data.variantColumns;
-  return <article className="cs-page"><img className="cs-watermark" src="/logos/hoc-light.jpg" alt="" />
-    <div className="cs-top-wave" />
-    <header className="cs-header">
-      <div className="cs-brand"><img className="cs-logo-img" src="/logos/hoc-light.jpg" alt="HOC Light" /><i /><div><b>LED LIGHTING</b><small>PRODUCT CATALOGUE</small></div></div>
-      <div className="cs-category">◉　{data.categoryName || 'LED LIGHTING SERIES'}</div>
-    </header>
+  return <article className="cs-page"><CatalogueWatermark selection={data.watermarkSelection} opacity={data.watermarkOpacity} position={design.watermarkPosition} design={design}/>
+    <div className="cs-top-wave" style={{opacity:design.backgroundWaveOpacity}} />
+    <CatalogueBrandHeader label={data.categoryName || 'LED LIGHTING SERIES'} selection={data.logoSelection} opacity={data.logoOpacity} position={design.productLogoPosition} design={design}/> 
     <h1 className="cs-title">{data.title || 'Product Name'}</h1>
     <div className="cs-model">Model : {data.modelNumber}</div>
     <main className="cs-grid">
@@ -186,7 +183,7 @@ export const CatalogueStudio: React.FC = () => {
       </aside>
       <section className="cs-preview">
         <div className="cs-preview-bar">Live A4 preview · {selected.length || 1} page(s) · Commercial fields are excluded from the renderer.</div>
-        <div className="cs-print-root">{selected.length > 0 && <><CatalogueCover productCount={printData.length}/>{Array.from({length:contentsPageCount},(_,pageIndex)=><CatalogueContents key={pageIndex} products={printData.slice(pageIndex*18,(pageIndex+1)*18)} startIndex={pageIndex*18} pageNumber={pageIndex+2} productStartPage={contentsPageCount+2}/>)}</>}{printData.map((item,index)=><CataloguePage key={item.id} data={item} pageNumber={selected.length ? index+contentsPageCount+2 : 1}/>)}</div>
+        <div className="cs-print-root">{includeCovers && <><CatalogueCover productCount={printData.length} design={designDraft}/>{Array.from({length:contentsPageCount},(_,pageIndex)=><CatalogueContents key={pageIndex} products={printData.slice(pageIndex*18,(pageIndex+1)*18)} startIndex={pageIndex*18} pageNumber={pageIndex+2} productStartPage={contentsPageCount+2} design={designDraft}/>)}</>}{printData.map((item,index)=><CataloguePage key={item.id} data={item} design={designDraft} pageNumber={includeCovers ? index+contentsPageCount+2 : 1}/>)}{includeCovers && <CatalogueBackCover pageNumber={printData.length+contentsPageCount+2} design={designDraft}/>}</div>
       </section>
     </div>
   </div>;
