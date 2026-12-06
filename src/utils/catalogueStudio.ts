@@ -62,7 +62,7 @@ export interface CatalogueProductData {
 const COMMERCIAL_LABEL = /\b(price|mrp|sale.?rate|discount|margin|purchase.?cost|commercial.?quotation)\b/i;
 
 /** Explicitly maps only catalogue-safe product fields; no source object spread reaches the renderer. */
-export function mapProductToCatalogue(product: Product, override: CatalogueOverride = {}): CatalogueProductData {
+export function mapProductToCatalogue(product: Product, override: CatalogueOverride = {}, design: CatalogueDesignSettings = DEFAULT_CATALOGUE_DESIGN): CatalogueProductData {
   const rawImages = [product.mainImage, ...(Array.isArray(product.images) ? product.images : [])]
     .filter((image): image is string => typeof image === 'string' && Boolean(image.trim()));
   const uniqueImages = [...new Set(rawImages)];
@@ -112,10 +112,10 @@ export function mapProductToCatalogue(product: Product, override: CatalogueOverr
     variantColumns: (override.variantColumns ?? variantColumns).filter(column => column && !COMMERCIAL_LABEL.test(String(column.key)) && !COMMERCIAL_LABEL.test(String(column.label))),
     variants: safeVariants,
     cctOptions: override.cctOptions ?? supportedCcts,
-    logoSelection: override.logoSelection ?? 'hoc',
-    logoOpacity: Math.min(1, Math.max(0, Number(override.logoOpacity ?? 1))),
-    watermarkSelection: override.watermarkSelection ?? 'hoc',
-    watermarkOpacity: Math.min(0.3, Math.max(0, Number(override.watermarkOpacity ?? 0.1))),
+    logoSelection: override.logoSelection ?? design.productLogoSelection,
+    logoOpacity: Math.min(1, Math.max(0, Number(override.logoOpacity ?? design.productLogoOpacity))),
+    watermarkSelection: override.watermarkSelection ?? design.watermarkSelection,
+    watermarkOpacity: Math.min(0.3, Math.max(0, Number(override.watermarkOpacity ?? design.watermarkOpacity))),
     visibleSections: {
       specifications: override.visibleSections?.specifications ?? true,
       features: override.visibleSections?.features ?? true,
