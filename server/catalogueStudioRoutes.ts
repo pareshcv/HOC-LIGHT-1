@@ -35,6 +35,50 @@ function cleanImage(value: unknown): string {
   return /^(https:\/\/|\/)/i.test(image) ? image : '';
 }
 
+function cleanChoice(value: unknown, choices: string[], fallback: string): string {
+  const choice = cleanText(value, 30);
+  return choices.includes(choice) ? choice : fallback;
+}
+
+function cleanDesignSettings(value: unknown): Record<string, unknown> {
+  const source = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, any> : {};
+  const selection = (key: string) => cleanChoice(source[key], ['hoc', 'secondary', 'both', 'none'], 'hoc');
+  const position = (key: string) => cleanChoice(source[key], ['left', 'center', 'right'], 'center');
+  const opacity = (key: string, fallback: number, max: number) => {
+    const number = Number(source[key]);
+    return Number.isFinite(number) ? Math.min(max, Math.max(0, number)) : fallback;
+  };
+  return {
+    hocLogoUrl: cleanImage(source.hocLogoUrl),
+    secondaryLogoUrl: cleanImage(source.secondaryLogoUrl),
+    secondaryLogoLabel: cleanText(source.secondaryLogoLabel, 80),
+    headerSubtitle: cleanText(source.headerSubtitle, 100),
+    productLogoSelection: selection('productLogoSelection'),
+    productLogoPosition: position('productLogoPosition'),
+    productLogoOpacity: opacity('productLogoOpacity', 1, 1),
+    watermarkSelection: selection('watermarkSelection'),
+    watermarkOpacity: opacity('watermarkOpacity', 0.1, 0.3),
+    watermarkPosition: position('watermarkPosition'),
+    backgroundWaveOpacity: opacity('backgroundWaveOpacity', 0.08, 0.1),
+    coverTitle: cleanText(source.coverTitle, 120),
+    coverSubtitle: cleanText(source.coverSubtitle, 160),
+    coverIntroduction: cleanText(source.coverIntroduction, 3000),
+    coverLogoSelection: cleanChoice(source.coverLogoSelection, ['hoc', 'secondary', 'both', 'none'], 'hoc'),
+    coverLogoPosition: position('coverLogoPosition'),
+    coverLogoOpacity: opacity('coverLogoOpacity', 1, 1),
+    backTitle: cleanText(source.backTitle, 120),
+    backDescription: cleanText(source.backDescription, 3000),
+    companyName: cleanText(source.companyName, 160),
+    companyAddress: cleanText(source.companyAddress, 500),
+    companyPhone: cleanText(source.companyPhone, 300),
+    companyEmail: cleanText(source.companyEmail, 200),
+    companyWebsite: cleanText(source.companyWebsite, 200),
+    backLogoSelection: cleanChoice(source.backLogoSelection, ['hoc', 'secondary', 'both', 'none'], 'hoc'),
+    backLogoPosition: position('backLogoPosition'),
+    backLogoOpacity: opacity('backLogoOpacity', 1, 1)
+  };
+}
+
 function cleanOverride(value: unknown): Record<string, unknown> {
   const source = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, any> : {};
   const result: Record<string, unknown> = {};
@@ -76,7 +120,7 @@ function cleanOverride(value: unknown): Record<string, unknown> {
     for (const key of ALLOWED_SECTIONS) if (typeof source.sectionLabels[key] === 'string') labels[key] = cleanText(source.sectionLabels[key], 80);
     result.sectionLabels = labels;
   }
-  return result;
+  if (source.designSettings && typeof source.designSettings === 'object') result.designSettings = cleanDesignSettings(source.designSettings);\n  return result;
 }
 
 function sendStorageError(res: Response, error: unknown): void {
