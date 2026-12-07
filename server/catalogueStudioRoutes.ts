@@ -79,6 +79,11 @@ function cleanDesignSettings(value: unknown): Record<string, unknown> {
     companyPhone: cleanText(source.companyPhone, 300),
     companyEmail: cleanText(source.companyEmail, 200),
     companyWebsite: cleanText(source.companyWebsite, 200),
+    companySocialLinks: Array.isArray(source.companySocialLinks) ? source.companySocialLinks.slice(0, 8).flatMap((item: any) => {
+      const label = cleanText(item?.label, 40);
+      const url = cleanText(item?.url, 300);
+      return label && /^https:\/\/[A-Za-z0-9.-]+(?:\/[A-Za-z0-9._~:/?#[\]@!    companyWebsite: cleanText(source.companyWebsite, 200),'()*+,;=%-]*)?$/i.test(url) ? [{ label, url }] : [];
+    }) : [],
     backLogoSelection: cleanChoice(source.backLogoSelection, ['hoc', 'secondary', 'both', 'none'], 'hoc'),
     backLogoPosition: position('backLogoPosition'),
     backLogoOpacity: opacity('backLogoOpacity', 1, 1)
