@@ -120,7 +120,7 @@ try {
   assert.match(piCaption || '', /Cash Amount: ₹400\.00/);
   assert.match(piCaption || '', /Bank Amount: ₹600\.00/);
   assert.match(piCaption || '', /Total Amount: ₹1,000\.00/);
-  assert.ok(piCaption?.startsWith('Test Party\n\nPlease find attached Proforma Invoice for your review and approval.'));
+  assert.ok(piCaption?.startsWith('Test Party\n\nCash Amount: ₹400.00\nBank Amount: ₹600.00\nTotal Amount: ₹1,000.00\n\nPlease, find attached PI for your review and approval.'));
   assert.ok(piCaption?.endsWith('\n\nRegards,\nDishant'));
 
   console.log('Image compression and PI share checks passed: WebP cap, resolution fallback, PDF pass-through, and one-message payment details.');
