@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { toCanvas } from 'html-to-image';
+import { PDFDocument } from 'pdf-lib';
 import { Activity, CircleHelp, CircleOff, Download, Grid2X2, Layers, Palette, RotateCcw, Save, Search, ShieldCheck, Star, Thermometer, Triangle, Waves, Wrench, Zap } from 'lucide-react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { createPortal } from 'react-dom';
 import { CataloguePreview } from './CataloguePreview';
-import { DEFAULT_CATALOGUE_DESIGN, mapProductToCatalogue, patchCatalogueDraft, resolveCatalogueDraft, type CatalogueDesignSettings, type CatalogueOverride, type CatalogueProductData } from '../../utils/catalogueStudio';
+import { CATALOGUE_PAGE_PIXEL_HEIGHT, CATALOGUE_PAGE_PIXEL_WIDTH, CATALOGUE_PDF_PAGE_HEIGHT_PT, CATALOGUE_PDF_PAGE_WIDTH_PT, DEFAULT_CATALOGUE_DESIGN, getCatalogueExportFormat, mapProductToCatalogue, patchCatalogueDraft, resolveCatalogueDraft, type CatalogueDesignSettings, type CatalogueOverride, type CatalogueProductData } from '../../utils/catalogueStudio';
 import { CatalogueBackCover, CatalogueBrandHeader, CatalogueContents, CatalogueCover, CatalogueWatermark } from './CatalogueStudioPages';
 import './CatalogueStudio.css';
 
@@ -94,6 +96,7 @@ export const CatalogueStudio: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState('all');
   const [imageUploadBusy, setImageUploadBusy] = useState(false);
+  const [previewMode, setPreviewMode] = useState<'product'|'cover'|'back'>('product');
 
   useEffect(() => {
     let active = true;
@@ -194,28 +197,74 @@ export const CatalogueStudio: React.FC = () => {
     } catch (error) { setStatus(error instanceof Error ? error.message : 'Could not reset this product.'); }
   };
   const saveDesign = async () => { setStatus('Saving master design settings…'); try { const response = await fetch('/api/catalogue-studio/overrides/_master',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({designSettings:designDraft})}); const result=await response.json(); if(!response.ok) throw new Error(result.message || 'Could not save master design settings.'); setStatus('Master design settings saved.'); } catch(error) { setStatus(error instanceof Error ? error.message : 'Could not save master design settings.'); } };
-  const printWhenReady = async () => {
-    await new Promise<void>(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
-    try { await document.fonts.ready; } catch { /* Continue when the browser does not expose font readiness. */ }
-    const root = document.querySelector('.cs-print-root');
-    const pages = root?.querySelectorAll('.cs-page');
-    if (!root || !pages?.length) {
-      setStatus('The catalogue pages are not ready. Please try PDF export again.');
-      return;
-    }
-    await Promise.all(Array.from(root.querySelectorAll('img')).map(image => image.decode().catch(() => undefined)));
-    window.print();
+  const saveBlob = (blob: Blob, filename: string) => {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 30000);
   };
-  const print = () => { setFullCatalogueMode(false); setStatus('Preparing A4 pages. Choose Save as PDF in the print dialog.'); window.setTimeout(() => void printWhenReady(), 100); };
-  const printFullCatalogue = () => { setFullCatalogueMode(true); setSelectedIds(products.map(item => item.id)); setStatus('Preparing the full catalogue with front and back covers…'); window.setTimeout(() => void printWhenReady(), 150); };
+  const exportRenderedPages = async (includeAllProducts: boolean) => {
+    const root = document.querySelector('.cs-print-root') as HTMLElement | null;
+    if (!root) { setStatus('The catalogue pages are not ready. Please try again.'); return; }
+    root.classList.add('cs-rasterizing');
+    try {
+      await new Promise<void>(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
+      try { await document.fonts.ready; } catch { /* Continue when the browser does not expose font readiness. */ }
+      await Promise.all(Array.from(root.querySelectorAll('img')).map(image => image.decode().catch(() => undefined)));
+      const pageNodes = Array.from(root.querySelectorAll<HTMLElement>('.cs-page'));
+      if (!pageNodes.length) throw new Error('No catalogue pages are available to export.');
+      const format = getCatalogueExportFormat(pageNodes.length);
+      const filename = (includeAllProducts ? 'HOC-Light-Full-Catalogue' : (printData[0]?.modelNumber || printData[0]?.title || 'HOC-Light-Catalogue').replace(/[^a-z0-9-]+/gi,'-'));
+      const pdf = format === 'pdf' ? await PDFDocument.create() : null;
+      let singleJpeg: Blob | null = null;
+      for (let index = 0; index < pageNodes.length; index++) {
+        setStatus(`Rendering page ${index + 1} of ${pageNodes.length} at 3000 × 4000…`);
+        const canvas = await toCanvas(pageNodes[index], {
+          canvasWidth: CATALOGUE_PAGE_PIXEL_WIDTH,
+          canvasHeight: CATALOGUE_PAGE_PIXEL_HEIGHT,
+          pixelRatio: 1,
+          cacheBust: true,
+          backgroundColor: '#ffffff'
+        });
+        if (canvas.width !== CATALOGUE_PAGE_PIXEL_WIDTH || canvas.height !== CATALOGUE_PAGE_PIXEL_HEIGHT) {
+          throw new Error('The renderer did not produce the required 3000 × 4000 page.');
+        }
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.96);
+        if (format === 'jpeg') {
+          const response = await fetch(dataUrl);
+          singleJpeg = await response.blob();
+        } else if (pdf) {
+          const imageBytes = Uint8Array.from(atob(dataUrl.split(',')[1]), character => character.charCodeAt(0));
+          const embedded = await pdf.embedJpg(imageBytes);
+          const page = pdf.addPage([CATALOGUE_PDF_PAGE_WIDTH_PT, CATALOGUE_PDF_PAGE_HEIGHT_PT]);
+          page.drawImage(embedded, {x:0,y:0,width:CATALOGUE_PDF_PAGE_WIDTH_PT,height:CATALOGUE_PDF_PAGE_HEIGHT_PT});
+        }
+        canvas.width = 1;
+        canvas.height = 1;
+      }
+      if (format === 'jpeg' && singleJpeg) saveBlob(singleJpeg, filename + '.jpg');
+      else if (pdf) saveBlob(new Blob([await pdf.save()], {type:'application/pdf'}), filename + '.pdf');
+      setStatus(format === 'jpeg' ? 'Single product JPEG downloaded at 3000 × 4000.' : `PDF downloaded with ${pageNodes.length} 3:4 pages at 3000 × 4000 each.`);
+    } catch (error) {
+      setStatus(error instanceof Error ? 'Export failed: ' + error.message : 'Catalogue export failed.');
+    } finally {
+      root.classList.remove('cs-rasterizing');
+    }
+  };
+  const exportCurrent = () => { setFullCatalogueMode(false); setStatus('Preparing catalogue export…'); window.setTimeout(() => void exportRenderedPages(false), 120); };
+  const exportFullCatalogue = () => { setFullCatalogueMode(true); setSelectedIds(products.map(item => item.id)); setStatus('Preparing the full catalogue with front and back covers…'); window.setTimeout(() => void exportRenderedPages(true), 180); };
   const specsText = (data?.specifications || []).map(row => row.name + ' | ' + row.value).join('\n');
   const featuresText = (data?.features || []).join('\n');
 
   if (!products.length) return <div className="cs-studio"><div className="cs-warning">Product data is not available yet. Catalogue Studio reads the existing authenticated product catalogue.</div></div>;
   return <div className="cs-studio">
     {createPortal(<div className="cs-print-root">{cataloguePages}</div>, document.body)}
-    <div className="cs-head"><div><h1>Catalogue Studio</h1><p>Build reference-based, price-free A4 product catalogue pages.</p></div>
-      <div className="cs-controls"><button className="cs-btn" onClick={() => setSelectedIds(selectedIds.length ? [] : filtered.map(item => item.id))}>{selectedIds.length ? 'Clear selection' : 'Select visible products'}</button><button className="cs-btn" onClick={reset}><RotateCcw size={16}/>Reset Product</button><button className="cs-btn cs-btn-primary" onClick={save}><Save size={16}/>Save Draft</button><button className="cs-btn cs-btn-primary" onClick={print}><Download size={16}/>{selected.length ? "Export Selected PDF" : "Export Individual PDF"}</button><button className="cs-btn" onClick={printFullCatalogue}><Download size={16}/>Full Catalogue PDF</button></div>
+    <div className="cs-head"><div><h1>Catalogue Studio</h1><p>Build reference-based, price-free 3:4 product catalogue pages.</p></div>
+      <div className="cs-controls"><button className="cs-btn" onClick={() => setSelectedIds(selectedIds.length ? [] : filtered.map(item => item.id))}>{selectedIds.length ? 'Clear selection' : 'Select visible products'}</button><button className="cs-btn" onClick={reset}><RotateCcw size={16}/>Reset Product</button><button className="cs-btn cs-btn-primary" onClick={save}><Save size={16}/>Save Draft</button><button className="cs-btn cs-btn-primary" onClick={exportCurrent}><Download size={16}/>{selected.length > 1 ? "Export Selected PDF" : "Download Single JPEG"}</button><button className="cs-btn" onClick={exportFullCatalogue}><Download size={16}/>Full Catalogue PDF</button></div>
     </div>
     <div className="cs-workspace">
       <aside className="cs-editor">
@@ -237,6 +286,11 @@ export const CatalogueStudio: React.FC = () => {
           <label>Cutout photo shadow · {Math.round(designDraft.photoShadowOpacity*100)}%</label><input type="range" min="0" max="0.5" step="0.01" value={designDraft.photoShadowOpacity} onChange={event=>updateDesign({photoShadowOpacity:Number(event.target.value)})}/>
           <label>Watermark logo</label><select value={designDraft.watermarkSelection} onChange={event=>updateDesign({watermarkSelection:event.target.value as CatalogueDesignSettings['watermarkSelection']})}><option value="hoc">HOC Light</option><option value="secondary">Secondary / Electro</option><option value="both">Both</option><option value="none">No watermark</option></select>
           <label>Watermark position</label><select value={designDraft.watermarkPosition} onChange={event=>updateDesign({watermarkPosition:event.target.value as CatalogueDesignSettings['watermarkPosition']})}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select>
+          <label>Watermark size · {Math.round(designDraft.watermarkScale*100)}%</label><input type="range" min="0.45" max="1.8" step="0.05" value={designDraft.watermarkScale} onChange={event=>updateDesign({watermarkScale:Number(event.target.value)})}/>
+          <label>Watermark rotation · {designDraft.watermarkRotation}°</label><input type="range" min="-45" max="45" step="1" value={designDraft.watermarkRotation} onChange={event=>updateDesign({watermarkRotation:Number(event.target.value)})}/>
+          <label>Watermark horizontal offset · {designDraft.watermarkX} mm</label><input type="range" min="-60" max="60" step="1" value={designDraft.watermarkX} onChange={event=>updateDesign({watermarkX:Number(event.target.value)})}/>
+          <label>Watermark vertical offset · {designDraft.watermarkY} mm</label><input type="range" min="-60" max="60" step="1" value={designDraft.watermarkY} onChange={event=>updateDesign({watermarkY:Number(event.target.value)})}/>
+          <label>Master blue colour</label><input type="color" value={designDraft.themeColor} onChange={event=>updateDesign({themeColor:event.target.value})}/>
           <label>Watermark opacity · {Math.round(designDraft.watermarkOpacity*100)}%</label><input type="range" min="0" max="0.3" step="0.01" value={designDraft.watermarkOpacity} onChange={event=>updateDesign({watermarkOpacity:Number(event.target.value)})}/>
           <label>Background wave visibility · {Math.round(designDraft.backgroundWaveOpacity*100)}%</label><input type="range" min="0" max="0.1" step="0.01" value={designDraft.backgroundWaveOpacity} onChange={event=>updateDesign({backgroundWaveOpacity:Number(event.target.value)})}/>
           <label>Front cover title</label><input value={designDraft.coverTitle} onChange={event=>updateDesign({coverTitle:event.target.value})}/>
@@ -286,7 +340,12 @@ export const CatalogueStudio: React.FC = () => {
         <p style={{fontSize:11,color:'#718398'}}>Inherited values update from Product Settings until overridden. Catalogue Studio never writes to Product Settings.</p>
       </aside>
       <section className="cs-preview">
-        <CataloguePreview pages={cataloguePages} pageSetKey={currentId+'|'+selectedIds.join(',')+'|'+includeCovers}/>
+        <div className="cs-preview-modes" role="group" aria-label="Catalogue page preview">
+          <button type="button" className={previewMode==='product'?'active':''} onClick={()=>setPreviewMode('product')}>Product page</button>
+          <button type="button" className={previewMode==='cover'?'active':''} onClick={()=>setPreviewMode('cover')}>Front cover</button>
+          <button type="button" className={previewMode==='back'?'active':''} onClick={()=>setPreviewMode('back')}>Back cover</button>
+        </div>
+        <CataloguePreview pages={previewMode==='cover'?[<CatalogueCover key="preview-cover" productCount={products.length} design={designDraft}/>]:previewMode==='back'?[<CatalogueBackCover key="preview-back" pageNumber={products.length+2} design={designDraft}/>]:data?[<CataloguePage key={'preview-product-'+data.id} data={data} design={designDraft} pageNumber={1}/>]:cataloguePages} pageSetKey={currentId+'|'+previewMode}/>
       </section>
     </div>
   </div>;
