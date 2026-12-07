@@ -3,7 +3,7 @@ import { Download, RotateCcw, Save, Search } from 'lucide-react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { createPortal } from 'react-dom';
 import { CataloguePreview } from './CataloguePreview';
-import { DEFAULT_CATALOGUE_DESIGN, mapProductToCatalogue, type CatalogueDesignSettings, type CatalogueOverride, type CatalogueProductData } from '../../utils/catalogueStudio';
+import { DEFAULT_CATALOGUE_DESIGN, mapProductToCatalogue, patchCatalogueDraft, resolveCatalogueDraft, type CatalogueDesignSettings, type CatalogueOverride, type CatalogueProductData } from '../../utils/catalogueStudio';
 import { CatalogueBackCover, CatalogueBrandHeader, CatalogueContents, CatalogueCover, CatalogueWatermark } from './CatalogueStudioPages';
 import './CatalogueStudio.css';
 
@@ -92,7 +92,7 @@ export const CatalogueStudio: React.FC = () => {
     (String(product.name + ' ' + product.modelNumber + ' ' + product.categoryName).toLowerCase().includes(query.toLowerCase()))
   ), [products, category, query]);
   const product = products.find(item => item.id === currentId) || filtered[0] || products[0];
-  const activeDraft = product ? productDrafts[product.id] ?? overrides[product.id] ?? {} : {};
+  const activeDraft = product ? resolveCatalogueDraft(product.id, productDrafts, overrides) : {};
   const data = product ? mapProductToCatalogue(product, activeDraft, designDraft) : null;
   const selected = selectedIds.flatMap(id => { const match = products.find(item => item.id === id); return match ? [match] : []; });
   const printData = selected.length ? selected.map(item => mapProductToCatalogue(item, productDrafts[item.id] ?? overrides[item.id], designDraft)) : data ? [data] : [];
@@ -108,7 +108,7 @@ export const CatalogueStudio: React.FC = () => {
 
   const update = (patch: Partial<CatalogueOverride>) => {
     if (!product) return;
-    setProductDrafts(value => ({ ...value, [product.id]: { ...(value[product.id] ?? overrides[product.id] ?? {}), ...patch } }));
+    setProductDrafts(value => patchCatalogueDraft(product.id, patch, value, overrides));
   };
   const uploadCatalogueImage = async (file: File, slot: 'main' | 'additional', index = 0) => {
     if (!['image/png', 'image/webp', 'image/jpeg'].includes(file.type)) {
