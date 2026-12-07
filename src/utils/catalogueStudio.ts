@@ -65,6 +65,18 @@ export interface CatalogueProductData {
 
 const COMMERCIAL_LABEL = /\b(price|mrp|sale.?rate|discount|margin|purchase.?cost|commercial.?quotation)\b/i;
 
+export type CatalogueDraftMap = Record<string, CatalogueOverride>;
+
+/** Resolves the active product's in-session draft before its last persisted override. */
+export function resolveCatalogueDraft(productId: string, drafts: CatalogueDraftMap, saved: CatalogueDraftMap): CatalogueOverride {
+  return drafts[productId] ?? saved[productId] ?? {};
+}
+
+/** Updates one product's draft without replacing another product's pending edits. */
+export function patchCatalogueDraft(productId: string, patch: Partial<CatalogueOverride>, drafts: CatalogueDraftMap, saved: CatalogueDraftMap): CatalogueDraftMap {
+  return { ...drafts, [productId]: { ...resolveCatalogueDraft(productId, drafts, saved), ...patch } };
+}
+
 function normalizeCctOption(value: string): string {
   const text = value.trim();
   const standard = text.match(/^(\d{3,4})\s*K$/i);
