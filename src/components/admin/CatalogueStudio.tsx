@@ -346,7 +346,7 @@ export const CatalogueStudio: React.FC = () => {
           <button type="button" className={previewMode==='cover'?'active':''} onClick={()=>setPreviewMode('cover')}>Front cover</button>
           <button type="button" className={previewMode==='back'?'active':''} onClick={()=>setPreviewMode('back')}>Back cover</button>
         </div>
-        <CataloguePreview pages={previewMode==='cover'?[<CatalogueCover key="preview-cover" productCount={products.length} design={designDraft}/>]:previewMode==='back'?[<CatalogueBackCover key="preview-back" pageNumber={products.length+2} design={designDraft}/>]:data?[<CataloguePage key={'preview-product-'+data.id} data={data} design={designDraft} pageNumber={1}/>]:cataloguePages} pageSetKey={currentId+'|'+previewMode}/>
+        <CataloguePreview pages={previewMode==='cover'?[<CatalogueCover key="preview-cover" productCount={printData.length} design={designDraft}/>]:previewMode==='back'?[<CatalogueBackCover key="preview-back" pageNumber={printData.length+contentsPageCount+2} design={designDraft}/>:data?[<CataloguePage key={'preview-product-'+data.id} data={data} design={designDraft} pageNumber={1}/>]:cataloguePages} pageSetKey={currentId+'|'+previewMode}/>
       </section>
     </div>
   </div>;
