@@ -3,7 +3,14 @@ import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import { inspectCatalogueImageDataUrl } from '../server/catalogueImageValidation';
 import type { Product } from '../src/types';
-import { mapProductToCatalogue, patchCatalogueDraft, resolveCatalogueDraft } from '../src/utils/catalogueStudio';
+import { CATALOGUE_PAGE_PIXEL_HEIGHT, CATALOGUE_PAGE_PIXEL_WIDTH, CATALOGUE_PDF_PAGE_HEIGHT_PT, CATALOGUE_PDF_PAGE_WIDTH_PT, getCatalogueExportFormat, mapProductToCatalogue, patchCatalogueDraft, resolveCatalogueDraft } from '../src/utils/catalogueStudio';
+
+assert.equal(CATALOGUE_PAGE_PIXEL_WIDTH, 3000);
+assert.equal(CATALOGUE_PAGE_PIXEL_HEIGHT, 4000);
+assert.equal(CATALOGUE_PAGE_PIXEL_WIDTH / CATALOGUE_PAGE_PIXEL_HEIGHT, 0.75);
+assert.equal(CATALOGUE_PDF_PAGE_WIDTH_PT / CATALOGUE_PDF_PAGE_HEIGHT_PT, 0.75);
+assert.equal(getCatalogueExportFormat(1), 'jpeg');
+assert.equal(getCatalogueExportFormat(2), 'pdf');
 
 const source = {
   id: 'catalogue-test',
@@ -63,7 +70,7 @@ await assert.rejects(
 
 const printCss = await readFile(new URL('../src/components/admin/CatalogueStudio.css', import.meta.url), 'utf8');
 const studioSource = await readFile(new URL('../src/components/admin/CatalogueStudio.tsx', import.meta.url), 'utf8');
-assert.match(printCss, /@page\s*\{\s*size:\s*A4 portrait/);
+assert.match(printCss, /@page\s*\{\s*size:\s*210mm 280mm/);
 assert.match(printCss, /body > \.cs-print-root/);
 assert.match(printCss, /\.cs-page:before/);
 assert.match(printCss, /\.cs-cutout/);
