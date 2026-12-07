@@ -72,7 +72,7 @@ assert.equal(
     paymentMode: 'split', bankAmount: 5509, cashAmount: 2990, totalAmount: 8499, billingComparableTotal: 5459,
     generatorSnapshot: JSON.stringify({ oldBankAmount: 2500, oldCashAmount: 540 }),
   }),
-  'Payment Mode: Cash / Bank Split\nBank Amount: ₹3,009.00\nCash Amount: ₹2,450.00\nOld Bank Amount: ₹2,500.00\nOld Cash Amount: ₹540.00\nTotal Old Amount: ₹3,040.00\nCurrent PI Amount: ₹5,459.00\nCash Share: 44.87%\nBank Share: 55.13%\nTotal Amount: ₹8,499.00',
+  'Payment Mode: Cash / Bank Split\nBank Amount: ₹3,009.00\nCash Amount: ₹2,450.00\nOld Bank Amount: ₹2,500.00\nOld Cash Amount: ₹540.00\nTotal Old Amount: ₹3,040.00\nCurrent PI Amount: ₹5,459.00\nCash Share: 44.88%\nBank Share: 55.12%\nTotal Amount: ₹8,499.00',
 );
 assert.equal(
   formatPiSplitShareMessage({ paymentMode: 'bank', bankAmount: 1232, cashAmount: 0, totalAmount: 1232, billingComparableTotal: 1232 }),
