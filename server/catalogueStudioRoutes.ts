@@ -53,11 +53,17 @@ function cleanDesignSettings(value: unknown): Record<string, unknown> {
     const number = Number(source[key]);
     return Number.isFinite(number) ? Math.min(max, Math.max(0, number)) : fallback;
   };
+  const range = (key: string, fallback: number, min: number, max: number) => {
+    const number = Number(source[key]);
+    return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback;
+  };
+  const themeColor = /^#[0-9a-f]{6}$/i.test(String(source.themeColor || '')) ? String(source.themeColor) : '#0876bd';
   return {
     hocLogoUrl: cleanImage(source.hocLogoUrl),
     secondaryLogoUrl: cleanImage(source.secondaryLogoUrl),
     secondaryLogoLabel: cleanText(source.secondaryLogoLabel, 80),
     headerSubtitle: cleanText(source.headerSubtitle, 100),
+    headerLogoScale: range('headerLogoScale', 1, 0.6, 1.5),
     productLogoSelection: selection('productLogoSelection'),
     productLogoPosition: position('productLogoPosition'),
     productLogoOpacity: opacity('productLogoOpacity', 1, 1),
@@ -65,7 +71,12 @@ function cleanDesignSettings(value: unknown): Record<string, unknown> {
     watermarkSelection: selection('watermarkSelection'),
     watermarkOpacity: opacity('watermarkOpacity', 0.1, 0.3),
     watermarkPosition: position('watermarkPosition'),
+    watermarkScale: range('watermarkScale', 1, 0.45, 1.8),
+    watermarkRotation: range('watermarkRotation', 0, -45, 45),
+    watermarkX: range('watermarkX', 0, -60, 60),
+    watermarkY: range('watermarkY', 0, -60, 60),
     backgroundWaveOpacity: opacity('backgroundWaveOpacity', 0.08, 0.1),
+    themeColor,
     coverTitle: cleanText(source.coverTitle, 120),
     coverSubtitle: cleanText(source.coverSubtitle, 160),
     coverIntroduction: cleanText(source.coverIntroduction, 3000),
