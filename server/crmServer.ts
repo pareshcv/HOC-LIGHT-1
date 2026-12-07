@@ -942,9 +942,9 @@ function presentStaffOrder(db: any, user: any, order: any, authRole: string, all
     const piForApproval = (revision: any) => {
       if (!revision) return undefined;
       const { id, revisionNumber, piFileUrl, piFileName, verified, isCurrentApproved, accountingMessage, paymentBreakdown } = revision;
-      const { paymentMode, bankAmount, cashAmount, totalAmount, bankPercent } = paymentBreakdown || {};
+      const { paymentMode, bankAmount, cashAmount, totalAmount, bankPercent, billingComparableTotal, oldBankAmount, oldCashAmount, generatorSnapshot } = paymentBreakdown || {};
       return { id, revisionNumber, piFileUrl, piFileName, verified, isCurrentApproved, accountingMessage,
-        paymentBreakdown: paymentBreakdown ? { paymentMode, bankAmount, cashAmount, totalAmount, bankPercent } : undefined };
+        paymentBreakdown: paymentBreakdown ? { paymentMode, bankAmount, cashAmount, totalAmount, bankPercent, billingComparableTotal, oldBankAmount, oldCashAmount, generatorSnapshot } : undefined };
     };
     const revisions = Array.isArray(order.piRevisions) ? order.piRevisions : [];
     const approved = piForApproval(order.currentApprovedPi);
@@ -6092,7 +6092,7 @@ identifier, password } = req.body;
     let snapshot: Record<string, any> | undefined;
     let cleanBreakdown: Record<string, any> | undefined;
     if (paymentBreakdown && typeof paymentBreakdown === 'object') {
-      cleanBreakdown = Object.fromEntries(['paymentMode', 'bankPercent', 'bankAmount', 'cashAmount', 'totalAmount', 'billingComparableTotal', 'transportationAmount', 'bankRoundOff', 'cashRoundOff']
+      cleanBreakdown = Object.fromEntries(['paymentMode', 'bankPercent', 'bankAmount', 'cashAmount', 'totalAmount', 'billingComparableTotal', 'oldBankAmount', 'oldCashAmount', 'transportationAmount', 'bankRoundOff', 'cashRoundOff']
         .filter(key => paymentBreakdown[key] !== undefined && Number.isFinite(Number(paymentBreakdown[key])))
         .map(key => [key, Number(paymentBreakdown[key])]));
       if (typeof paymentBreakdown.paymentMode === 'string') cleanBreakdown.paymentMode = paymentBreakdown.paymentMode;
@@ -8536,7 +8536,7 @@ identifier, password } = req.body;
 
     const cleanBreakdown: Record<string, any> | undefined = paymentBreakdown && typeof paymentBreakdown === 'object' ? {
       paymentMode: String(paymentBreakdown.paymentMode || ''),
-      ...Object.fromEntries(['bankPercent', 'bankAmount', 'cashAmount', 'totalAmount', 'billingComparableTotal', 'transportationAmount', 'bankRoundOff', 'cashRoundOff']
+      ...Object.fromEntries(['bankPercent', 'bankAmount', 'cashAmount', 'totalAmount', 'billingComparableTotal', 'oldBankAmount', 'oldCashAmount', 'transportationAmount', 'bankRoundOff', 'cashRoundOff']
         .filter(key => Number.isFinite(Number(paymentBreakdown[key])))
         .map(key => [key, Number(paymentBreakdown[key])]))
     } : undefined;
