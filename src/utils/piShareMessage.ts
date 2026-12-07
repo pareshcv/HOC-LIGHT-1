@@ -1,3 +1,8 @@
+export type PiShareMessageContext = {
+  partyName?: unknown;
+  salesRepName?: unknown;
+};
+
 export type PiSharePaymentBreakdown = {
   paymentMode?: unknown;
   bankAmount?: unknown;
@@ -26,7 +31,7 @@ function readGeneratorSnapshot(value: unknown): Record<string, any> {
 }
 
 /** Format only applicable current and old PI payment amounts for the image-share caption. */
-export function formatPiSplitShareMessage(value: PiSharePaymentBreakdown | null | undefined): string | undefined {
+export function formatPiSplitShareMessage(value: PiSharePaymentBreakdown | null | undefined, context: PiShareMessageContext = {}): string | undefined {
   if (!value) return undefined;
 
   const snapshot = readGeneratorSnapshot(value.generatorSnapshot);
@@ -65,6 +70,13 @@ export function formatPiSplitShareMessage(value: PiSharePaymentBreakdown | null 
   if (oldBankAmount > 0) lines.push(`Old Bank Amount: ${money(oldBankAmount)}`);
   if (isSplit || oldTotal > 0) lines.push(`Total Amount: ${money(totalAmount)}`);
 
-  const approvalNote = 'Sir, PI for your reference and approval, Please Check and Confirm Your Order.';
-  return lines.length ? `${lines.join('\n')}\n\n${approvalNote}` : approvalNote;
+  const partyName = typeof context.partyName === 'string' ? context.partyName.trim() : '';
+  const salesRepName = typeof context.salesRepName === 'string' ? context.salesRepName.trim() : '';
+  const message = 'Please find attached Proforma Invoice for your review and approval.';
+  const blocks: string[] = [];
+  if (partyName) blocks.push(partyName);
+  blocks.push(message);
+  if (lines.length) blocks.push(lines.join('\n'));
+  if (salesRepName) blocks.push(`Regards,\n${salesRepName}`);
+  return blocks.join('\n\n');
 }
