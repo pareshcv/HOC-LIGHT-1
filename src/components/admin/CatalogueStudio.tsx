@@ -277,9 +277,10 @@ export const CatalogueStudio: React.FC = () => {
           <summary>Master Design Settings · front & back covers</summary>
           <p className="cs-settings-note">These controls apply to catalogue pages and cover pages. The approved page layout remains shared across products.</p>
           <label>HOC Light logo URL</label><input value={designDraft.hocLogoUrl} onChange={event=>updateDesign({hocLogoUrl:event.target.value})}/>
-          <label>Secondary / Electro logo URL</label><input value={designDraft.secondaryLogoUrl} onChange={event=>updateDesign({secondaryLogoUrl:event.target.value})}/>
+          <label>Secondary brand logo URL</label><input value={designDraft.secondaryLogoUrl} onChange={event=>updateDesign({secondaryLogoUrl:event.target.value})}/>
           <label>Secondary logo name</label><input value={designDraft.secondaryLogoLabel} onChange={event=>updateDesign({secondaryLogoLabel:event.target.value})}/>
           <label>Header subtitle</label><input value={designDraft.headerSubtitle} onChange={event=>updateDesign({headerSubtitle:event.target.value})}/>
+          <label>Header logo size · {Math.round(designDraft.headerLogoScale*100)}%</label><input type="range" min="0.6" max="1.5" step="0.05" value={designDraft.headerLogoScale} onChange={event=>updateDesign({headerLogoScale:Number(event.target.value)})}/>
           <label>Product page logos</label><select value={designDraft.productLogoSelection} onChange={event=>updateDesign({productLogoSelection:event.target.value as CatalogueDesignSettings['productLogoSelection']})}><option value="hoc">HOC Light</option><option value="secondary">Secondary / Electro</option><option value="both">Both</option><option value="none">No logo</option></select>
           <label>Product logo position</label><select value={designDraft.productLogoPosition} onChange={event=>updateDesign({productLogoPosition:event.target.value as CatalogueDesignSettings['productLogoPosition']})}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select>
           <label>Product logo opacity · {Math.round(designDraft.productLogoOpacity*100)}%</label><input type="range" min="0" max="1" step="0.05" value={designDraft.productLogoOpacity} onChange={event=>updateDesign({productLogoOpacity:Number(event.target.value)})}/>
