@@ -247,7 +247,7 @@ export const CatalogueStudio: React.FC = () => {
         canvas.height = 1;
       }
       if (format === 'jpeg' && singleJpeg) saveBlob(singleJpeg, filename + '.jpg');
-      else if (pdf) saveBlob(new Blob([await pdf.save()], {type:'application/pdf'}), filename + '.pdf');
+      else if (pdf) { const pdfBytes = await pdf.save(); const pdfBuffer = pdfBytes.buffer.slice(pdfBytes.byteOffset, pdfBytes.byteOffset + pdfBytes.byteLength) as ArrayBuffer; saveBlob(new Blob([pdfBuffer], {type:'application/pdf'}), filename + '.pdf'); }
       setStatus(format === 'jpeg' ? 'Single product JPEG downloaded at 3000 × 4000.' : `PDF downloaded with ${pageNodes.length} 3:4 pages at 3000 × 4000 each.`);
     } catch (error) {
       setStatus(error instanceof Error ? 'Export failed: ' + error.message : 'Catalogue export failed.');
