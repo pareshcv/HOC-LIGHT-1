@@ -72,6 +72,7 @@ import {
 import { getChangedRecordIds, isCustomerCreationPersistencePath, isCustomerDeletionPersistencePath, isDirectFactoryOrderPersistencePath, selectOrdersSnapshotForPersistence } from './server/persistenceUtils';
 import { handleApiEnquirySqlRoute } from './server/crmEnquiryHandlers';
 import { registerPageDesignRoutes } from './server/pageDesignRoutes';
+import { registerCatalogueStudioRoutes } from './server/catalogueStudioRoutes';
 import {
   loadPersistentMySQLConfig,
   savePersistentMySQLConfig
@@ -522,6 +523,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 
 // Every API guard receives the same verified durable session before routing.
 app.use('/api', authenticateToken);
+registerCatalogueStudioRoutes(app);
 app.use('/api', createOrdersSqlMutationPreflight({
   getDatabase: () => getDatabase() as any,
   isCutoverRequested: isOrdersSqlCutoverRequested,

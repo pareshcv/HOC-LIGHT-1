@@ -62,6 +62,7 @@ const AdminEnquiriesPage = lazy(() => import('./pages/admin/AdminEnquiriesPage')
 const AdminSettingsPage = lazy(() => import('./pages/admin/AdminSettingsPage').then(module => ({ default: module.AdminSettingsPage })));
 const AdminItemSuggestionTaxSettingsPage = lazy(() => import('./pages/admin/AdminItemSuggestionTaxSettingsPage').then(module => ({ default: module.AdminItemSuggestionTaxSettingsPage })));
 const AdminLightingSimulatorTab = lazy(() => import('./pages/admin/AdminLightingSimulatorTab').then(module => ({ default: module.AdminLightingSimulatorTab })));
+const CatalogueStudio = lazy(() => import('./components/admin/CatalogueStudio').then(module => ({ default: module.CatalogueStudio })));
 
 // Resolve hash routes before the first React paint. Otherwise a refresh starts
 // with the public homepage and only switches to the dashboard after useEffect,
@@ -184,7 +185,7 @@ function CatalogueAppContent() {
   const [activeProductSlug, setActiveProductSlug] = useState<string>('');
   const [activeOrderId, setActiveOrderId] = useState<string>('');
   const [adminDashboardPreview, setAdminDashboardPreview] = useState<{ view: string; identity: any; identityKind: 'member' | 'customer' | null } | null>(null);
-  const [adminActiveTab, setAdminActiveTab] = useState<string>(() => getAppNavigationSnapshotValue('hocAdminTab', 'dashboard', ['dashboard', 'members', 'order_requests', 'accounting_hub', 'factory_production_pipeline', 'production_manager_pipeline', 'store_keeper_pipeline', 'crm', 'order_search', 'history_cleaner', 'products', 'categories', 'enquiries', 'settings', 'item_suggestions', 'lighting_simulator', 'profile_settings', 'design_studio'] as const));
+  const [adminActiveTab, setAdminActiveTab] = useState<string>(() => getAppNavigationSnapshotValue('hocAdminTab', 'dashboard', ['dashboard', 'members', 'order_requests', 'accounting_hub', 'factory_production_pipeline', 'production_manager_pipeline', 'store_keeper_pipeline', 'crm', 'order_search', 'history_cleaner', 'products', 'categories', 'enquiries', 'settings', 'item_suggestions', 'lighting_simulator', 'catalogue_studio', 'profile_settings', 'design_studio'] as const));
   const isMainAdmin = Boolean(isAdminAuthenticated && ['SUPER_ADMIN', 'MAIN_ADMIN', 'ADMIN'].includes(String(adminUser?.role || '').toUpperCase()));
   useEffect(() => {
     const rawKey = currentView === 'admin-panel' ? `admin-${adminActiveTab}` : currentView;
@@ -739,6 +740,7 @@ function CatalogueAppContent() {
         {adminActiveTab === 'settings' && <AdminSettingsPage />}
         {adminActiveTab === 'item_suggestions' && <AdminItemSuggestionTaxSettingsPage />}
         {adminActiveTab === 'lighting_simulator' && <AdminLightingSimulatorTab />}
+        {adminActiveTab === 'catalogue_studio' && <CatalogueStudio />}
         {adminActiveTab === 'profile_settings' && <StaffProfileSettingsSection roleName="System Administrator" />}
       </AdminLayout>
     );
