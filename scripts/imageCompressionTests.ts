@@ -113,11 +113,15 @@ try {
   const untouchedPdf = await compressImageForUpload(pdf, { preset: 'document' });
   assert.equal(untouchedPdf.file, pdf, 'PDF attachments pass through untouched');
 
-  const piCaption = formatPiSplitShareMessage({ paymentMode: 'split', cashAmount: 400, bankAmount: 600, cashPercent: 40, bankPercent: 60, totalAmount: 1000 });
+  const piCaption = formatPiSplitShareMessage(
+    { paymentMode: 'split', cashAmount: 400, bankAmount: 600, totalAmount: 1000 },
+    { partyName: 'Test Party', salesRepName: 'Dishant' },
+  );
   assert.match(piCaption || '', /Cash Amount: ₹400\.00/);
   assert.match(piCaption || '', /Bank Amount: ₹600\.00/);
   assert.match(piCaption || '', /Total Amount: ₹1,000\.00/);
-  assert.ok(piCaption?.endsWith('\n\nSir, PI for your reference and approval, Please Check and Confirm Your Order.'));
+  assert.ok(piCaption?.startsWith('Test Party\n\nPlease find attached Proforma Invoice for your review and approval.'));
+  assert.ok(piCaption?.endsWith('\n\nRegards,\nDishant'));
 
   console.log('Image compression and PI share checks passed: WebP cap, resolution fallback, PDF pass-through, and one-message payment details.');
 } finally {
