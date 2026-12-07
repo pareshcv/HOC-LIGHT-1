@@ -28,7 +28,7 @@ export interface CatalogueDesignSettings {
   headerSubtitle: string; photoShadowOpacity: number; productLogoSelection: 'hoc'|'secondary'|'both'|'none'; productLogoPosition: 'left'|'center'|'right'; productLogoOpacity: number;
   watermarkSelection: 'hoc'|'secondary'|'both'|'none'; watermarkOpacity: number; watermarkPosition: 'center'|'left'|'right'; backgroundWaveOpacity: number;
   coverTitle: string; coverSubtitle: string; coverIntroduction: string; coverLogoSelection: 'hoc'|'secondary'|'both'|'none'; coverLogoPosition: 'left'|'center'|'right'; coverLogoOpacity: number;
-  backTitle: string; backDescription: string; companyName: string; companyAddress: string; companyPhone: string; companyEmail: string; companyWebsite: string; backLogoSelection: 'hoc'|'secondary'|'both'|'none'; backLogoPosition: 'left'|'center'|'right'; backLogoOpacity: number;
+  backTitle: string; backDescription: string; companyName: string; companyAddress: string; companyPhone: string; companyEmail: string; companyWebsite: string; companySocialLinks: {label:string;url:string}[]; backLogoSelection: 'hoc'|'secondary'|'both'|'none'; backLogoPosition: 'left'|'center'|'right'; backLogoOpacity: number;
 }
 
 export const DEFAULT_CATALOGUE_DESIGN: CatalogueDesignSettings = {
@@ -36,7 +36,7 @@ export const DEFAULT_CATALOGUE_DESIGN: CatalogueDesignSettings = {
   headerSubtitle: 'PRODUCT CATALOGUE', photoShadowOpacity: 0.28, productLogoSelection: 'hoc', productLogoPosition: 'left', productLogoOpacity: 1,
   watermarkSelection: 'hoc', watermarkOpacity: 0.1, watermarkPosition: 'center', backgroundWaveOpacity: 0.08,
   coverTitle: 'PRODUCT CATALOGUE', coverSubtitle: '', coverIntroduction: '', coverLogoSelection: 'hoc', coverLogoPosition: 'center', coverLogoOpacity: 1,
-  backTitle: 'CONTACT & COMPANY DETAILS', backDescription: '', companyName: 'HOC Light', companyAddress: '', companyPhone: '', companyEmail: '', companyWebsite: 'https://hoclight.in', backLogoSelection: 'hoc', backLogoPosition: 'center', backLogoOpacity: 1
+  backTitle: 'CONTACT & COMPANY DETAILS', backDescription: '', companyName: 'HOC Light', companyAddress: '', companyPhone: '', companyEmail: '', companyWebsite: 'https://hoclight.in', companySocialLinks: [], backLogoSelection: 'hoc', backLogoPosition: 'center', backLogoOpacity: 1
 };
 
 export interface CatalogueProductData {
