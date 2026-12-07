@@ -31,6 +31,15 @@ export interface CatalogueDesignSettings {
   backTitle: string; backDescription: string; companyName: string; companyAddress: string; companyPhone: string; companyEmail: string; companyWebsite: string; companySocialLinks: {label:string;url:string}[]; backLogoSelection: 'hoc'|'secondary'|'both'|'none'; backLogoPosition: 'left'|'center'|'right'; backLogoOpacity: number;
 }
 
+export const CATALOGUE_PAGE_PIXEL_WIDTH = 3000;
+export const CATALOGUE_PAGE_PIXEL_HEIGHT = 4000;
+export const CATALOGUE_PDF_PAGE_WIDTH_PT = 750;
+export const CATALOGUE_PDF_PAGE_HEIGHT_PT = 1000;
+export type CatalogueExportFormat = 'jpeg' | 'pdf';
+export function getCatalogueExportFormat(pageCount: number): CatalogueExportFormat {
+  return pageCount === 1 ? 'jpeg' : 'pdf';
+}
+
 export const DEFAULT_CATALOGUE_DESIGN: CatalogueDesignSettings = {
   hocLogoUrl: '/logos/hoc-light.jpg', secondaryLogoUrl: '', secondaryLogoLabel: 'Electro Enterprise',
   headerSubtitle: 'PRODUCT CATALOGUE', photoShadowOpacity: 0.28, productLogoSelection: 'hoc', productLogoPosition: 'left', productLogoOpacity: 1,
