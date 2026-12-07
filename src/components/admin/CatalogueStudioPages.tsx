@@ -28,11 +28,15 @@ export function CatalogueBrandHeader({ label, selection, opacity, position, desi
 export function CatalogueWatermark({ selection, opacity, position, design }: {
   selection: 'hoc'|'secondary'|'both'|'none'; opacity: number; position: 'left'|'center'|'right'; design: CatalogueDesignSettings;
 }) {
+  const translate = position === 'left' || position === 'right'
+    ? `translateY(${design.watermarkY}mm)`
+    : `translate(calc(-50% + ${design.watermarkX}mm), ${design.watermarkY}mm)`;
   const style: React.CSSProperties = {
     opacity,
-    ...(position === 'left' ? { left: '15mm', right: 'auto', transform: 'none' } :
-      position === 'right' ? { left: 'auto', right: '15mm', transform: 'none' } :
-      { left: '50%', right: 'auto', transform: 'translateX(-50%)' })
+    ...(position === 'left' ? { left: '15mm', right: 'auto' } :
+      position === 'right' ? { left: 'auto', right: '15mm' } :
+      { left: '50%', right: 'auto' }),
+    transform: `${translate} rotate(${design.watermarkRotation}deg) scale(${design.watermarkScale})`
   };
   return <div className="cs-watermark" style={style}><CatalogueLogoGroup selection={selection} opacity={1} design={design}/></div>;
 }
@@ -51,7 +55,7 @@ function PageFooter({ pageNumber, website, links = [] }: { pageNumber: number; w
 }
 
 export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: number; design: CatalogueDesignSettings }> = ({ productCount, pageNumber = 1, design }) => (
-  <article className="cs-page cs-cover">
+  <article className="cs-page cs-cover" style={{"--cs-blue":design.themeColor} as React.CSSProperties}>
     <CatalogueWatermark selection={design.watermarkSelection} opacity={design.watermarkOpacity} position={design.watermarkPosition} design={design}/>
     <div className="cs-top-wave"/>
     <CatalogueBrandHeader label="PRODUCT RANGE" selection={design.coverLogoSelection} opacity={design.coverLogoOpacity} position={design.coverLogoPosition} design={design}/>
@@ -74,7 +78,7 @@ export const CatalogueContents: React.FC<{
   productStartPage: number;
   design: CatalogueDesignSettings;
 }> = ({ products, startIndex, pageNumber, productStartPage, design }) => (
-  <article className="cs-page cs-contents">
+  <article className="cs-page cs-contents" style={{"--cs-blue":design.themeColor} as React.CSSProperties}>
     <CatalogueWatermark selection={design.watermarkSelection} opacity={design.watermarkOpacity} position={design.watermarkPosition} design={design}/>
     <div className="cs-top-wave"/>
     <CatalogueBrandHeader label="CONTENTS" selection={design.productLogoSelection} opacity={design.productLogoOpacity} position={design.productLogoPosition} design={design}/>
@@ -90,7 +94,7 @@ export const CatalogueContents: React.FC<{
 );
 
 export const CatalogueBackCover: React.FC<{ pageNumber: number; design: CatalogueDesignSettings }> = ({ pageNumber, design }) => (
-  <article className="cs-page cs-back-cover">
+  <article className="cs-page cs-back-cover" style={{"--cs-blue":design.themeColor} as React.CSSProperties}>
     <CatalogueWatermark selection={design.watermarkSelection} opacity={design.watermarkOpacity} position={design.watermarkPosition} design={design}/>
     <div className="cs-top-wave"/>
     <CatalogueBrandHeader label="CONTACT" selection={design.backLogoSelection} opacity={design.backLogoOpacity} position={design.backLogoPosition} design={design}/>
