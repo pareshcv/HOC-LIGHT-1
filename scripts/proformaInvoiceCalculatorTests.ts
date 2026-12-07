@@ -58,43 +58,43 @@ assert.equal(parseSignedMoneyDraft('-0.06'), -0.06);
 
 assert.equal(
   formatPiSplitShareMessage({ paymentMode: 'cash', bankAmount: 0, cashAmount: 417, totalAmount: 417, billingComparableTotal: 417 }),
-  'Cash Amount: ₹417.00\\n\\nSir, PI for your reference and approval, Please Check and Confirm Your Order.',
+  'Cash Amount: ₹417.00\n\nSir, PI for your reference and approval, Please Check and Confirm Your Order.',
 );
 assert.equal(
   formatPiSplitShareMessage({ paymentMode: 'bank', bankAmount: 1232, cashAmount: 0, totalAmount: 1232, billingComparableTotal: 1232 }),
-  'Bank Amount: ₹1,232.00\\n\\nSir, PI for your reference and approval, Please Check and Confirm Your Order.',
+  'Bank Amount: ₹1,232.00\n\nSir, PI for your reference and approval, Please Check and Confirm Your Order.',
 );
 assert.equal(
   formatPiSplitShareMessage({ paymentMode: 'split', bankAmount: 740, cashAmount: 417, totalAmount: 1157, billingComparableTotal: 1157 }),
-  'Cash Amount: ₹417.00\\nBank Amount: ₹740.00\\nTotal Amount: ₹1,157.00\\n\\nSir, PI for your reference and approval, Please Check and Confirm Your Order.',
+  'Cash Amount: ₹417.00\nBank Amount: ₹740.00\nTotal Amount: ₹1,157.00\n\nSir, PI for your reference and approval, Please Check and Confirm Your Order.',
 );
 assert.equal(
   formatPiSplitShareMessage({
     paymentMode: 'cash', bankAmount: 2500, cashAmount: 5540, oldBankAmount: 2500, oldCashAmount: 540,
     billingComparableTotal: 5000, totalAmount: 8040,
   }),
-  'Cash Amount: ₹5,000.00\\nOld Cash Amount: ₹540.00\\nOld Bank Amount: ₹2,500.00\\nTotal Amount: ₹8,040.00\\n\\nSir, PI for your reference and approval, Please Check and Confirm Your Order.',
+  'Cash Amount: ₹5,000.00\nOld Cash Amount: ₹540.00\nOld Bank Amount: ₹2,500.00\nTotal Amount: ₹8,040.00\n\nSir, PI for your reference and approval, Please Check and Confirm Your Order.',
 );
 assert.equal(
   formatPiSplitShareMessage({
     paymentMode: 'bank', bankAmount: 7500, cashAmount: 540, oldBankAmount: 2500, oldCashAmount: 540,
     billingComparableTotal: 5000, totalAmount: 8040,
   }),
-  'Bank Amount: ₹5,000.00\\nOld Cash Amount: ₹540.00\\nOld Bank Amount: ₹2,500.00\\nTotal Amount: ₹8,040.00\\n\\nSir, PI for your reference and approval, Please Check and Confirm Your Order.',
+  'Bank Amount: ₹5,000.00\nOld Cash Amount: ₹540.00\nOld Bank Amount: ₹2,500.00\nTotal Amount: ₹8,040.00\n\nSir, PI for your reference and approval, Please Check and Confirm Your Order.',
 );
 assert.equal(
   formatPiSplitShareMessage({
     paymentMode: 'split', bankAmount: 5509, cashAmount: 2990, oldBankAmount: 2500, oldCashAmount: 540,
     billingComparableTotal: 5459, totalAmount: 8499,
   }),
-  'Cash Amount: ₹2,450.00\\nBank Amount: ₹3,009.00\\nOld Cash Amount: ₹540.00\\nOld Bank Amount: ₹2,500.00\\nTotal Amount: ₹8,499.00\\n\\nSir, PI for your reference and approval, Please Check and Confirm Your Order.',
+  'Cash Amount: ₹2,450.00\nBank Amount: ₹3,009.00\nOld Cash Amount: ₹540.00\nOld Bank Amount: ₹2,500.00\nTotal Amount: ₹8,499.00\n\nSir, PI for your reference and approval, Please Check and Confirm Your Order.',
 );
 assert.equal(
   formatPiSplitShareMessage({
     paymentMode: 'split', bankAmount: 5509, cashAmount: 2990, billingComparableTotal: 5459, totalAmount: 8499,
     generatorSnapshot: JSON.stringify({ oldBankAmount: 2500, oldCashAmount: 540 }),
   }),
-  'Cash Amount: ₹2,450.00\\nBank Amount: ₹3,009.00\\nOld Cash Amount: ₹540.00\\nOld Bank Amount: ₹2,500.00\\nTotal Amount: ₹8,499.00\\n\\nSir, PI for your reference and approval, Please Check and Confirm Your Order.',
+  'Cash Amount: ₹2,450.00\nBank Amount: ₹3,009.00\nOld Cash Amount: ₹540.00\nOld Bank Amount: ₹2,500.00\nTotal Amount: ₹8,499.00\n\nSir, PI for your reference and approval, Please Check and Confirm Your Order.',
 );
 assert.equal(formatPiSplitShareMessage(undefined), undefined);
 
