@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 const PAGE_WIDTH_PX = 210 * 96 / 25.4;
-const PAGE_HEIGHT_PX = 297 * 96 / 25.4;
+const PAGE_HEIGHT_PX = 280 * 96 / 25.4;
 
 export const CataloguePreview: React.FC<{ pages: React.ReactNode[]; pageSetKey: string }> = ({ pages, pageSetKey }) => {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -27,7 +27,7 @@ export const CataloguePreview: React.FC<{ pages: React.ReactNode[]; pageSetKey: 
 
   const currentPage = pages[pageIndex] || null;
   return <div className="cs-preview-view">
-    <div className="cs-preview-bar">Live A4 preview · {pages.length} page{pages.length === 1 ? '' : 's'} · Commercial fields are excluded</div>
+    <div className="cs-preview-bar">Live 3:4 preview · {pages.length} page{pages.length === 1 ? '' : 's'} · Commercial fields are excluded</div>
     <div className="cs-preview-pager">
       <button type="button" className="cs-btn" disabled={pageIndex <= 0} onClick={() => setPageIndex(value => Math.max(0, value - 1))}>Previous</button>
       <span>Page {pages.length ? pageIndex + 1 : 0} of {pages.length}</span>
