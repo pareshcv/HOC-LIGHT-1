@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { calculatePi, calculatePiForDocument, hasTaxableGeneratedPi, type PiLineInput } from '../src/utils/proformaInvoiceCalculator';
 import { searchSuggestionCandidates } from '../server/orderItemSuggestionUtils';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage } from '../src/utils/orderItemTax';
-import { calculateSplitBillingProgress, compareFinalInvoiceToPi } from '../src/utils/billingReconciliation';
+import { calculateSplitBillingProgress, compareFinalInvoiceToPi, getPiBillingPaymentExpectation } from '../src/utils/billingReconciliation';
 import { parseSignedMoneyDraft, sanitizeSignedMoneyDraft } from '../src/utils/signedMoneyInput';
 import { formatPiSplitShareMessage } from '../src/utils/piShareMessage';
 
@@ -25,6 +25,20 @@ for (const query of ['213 12w bk bk 4k', 'Bk 12w bk 4k 213', '213 12w bk g.bk 4k
   assert.deepEqual(searchSuggestionCandidates(finishSuggestions, query), ['213 12W BK G.BK 4K']);
 }
 
+assert.deepEqual(
+  getPiBillingPaymentExpectation({
+    cashAmount: 2990, bankAmount: 5509, oldCashAmount: 540, oldBankAmount: 2500, billingComparableTotal: 5459,
+  }),
+  { cashAmount: 2450, bankAmount: 3009 },
+);
+assert.deepEqual(
+  getPiBillingPaymentExpectation({
+    cashAmount: 2990, bankAmount: 5509, generatorSnapshot: JSON.stringify({ oldCashAmount: 540, oldBankAmount: 2500 }),
+    billingComparableTotal: 5459,
+  }),
+  { cashAmount: 2450, bankAmount: 3009 },
+);
+
 assert.equal(getDefaultItemTaxPercentage('12W COB BOX'), 5);
 assert.equal(getDefaultItemTaxPercentage('DOB EMPTY PACKAGING BOX'), 5);
 assert.equal(getDefaultItemTaxPercentage('PANEL CARTON'), 5);
@@ -43,12 +57,31 @@ assert.equal(parseSignedMoneyDraft('-0.05'), -0.05);
 assert.equal(parseSignedMoneyDraft('-0.06'), -0.06);
 
 assert.equal(
-  formatPiSplitShareMessage({ paymentMode: 'split', bankAmount: 740, cashAmount: 417, totalAmount: 1157 }),
-  'Bank Amount: ₹740.00\nCash Amount: ₹417.00\nTotal Amount: ₹1,157.00',
+  formatPiSplitShareMessage({ paymentMode: 'split', bankAmount: 740, cashAmount: 417, totalAmount: 1157, billingComparableTotal: 1157 }),
+  'Payment Mode: Cash / Bank Split\nBank Amount: ₹740.00\nCash Amount: ₹417.00\nCurrent PI Amount: ₹1,157.00\nCash Share: 36.04%\nBank Share: 63.96%\nTotal Amount: ₹1,157.00',
 );
-assert.equal(formatPiSplitShareMessage({ paymentMode: 'split', bankAmount: 1232, cashAmount: 0, totalAmount: 1232 }), 'Bank Amount: ₹1,232.00');
-assert.equal(formatPiSplitShareMessage({ paymentMode: 'bank', bankAmount: 1232, cashAmount: 0, totalAmount: 1232 }), 'Bank Amount: ₹1,232.00');
-assert.equal(formatPiSplitShareMessage({ paymentMode: 'cash', bankAmount: 0, cashAmount: 417, totalAmount: 417 }), 'Cash Amount: ₹417.00');
+assert.equal(
+  formatPiSplitShareMessage({
+    paymentMode: 'split', bankAmount: 5509, cashAmount: 2990, oldBankAmount: 2500, oldCashAmount: 540,
+    billingComparableTotal: 5459, totalAmount: 8499, bankPercent: 55, cashPercent: 45,
+  }),
+  'Payment Mode: Cash / Bank Split\nBank Amount: ₹3,009.00\nCash Amount: ₹2,450.00\nOld Bank Amount: ₹2,500.00\nOld Cash Amount: ₹540.00\nTotal Old Amount: ₹3,040.00\nCurrent PI Amount: ₹5,459.00\nCash Share: 45%\nBank Share: 55%\nTotal Amount: ₹8,499.00',
+);
+assert.equal(
+  formatPiSplitShareMessage({
+    paymentMode: 'split', bankAmount: 5509, cashAmount: 2990, totalAmount: 8499, billingComparableTotal: 5459,
+    generatorSnapshot: JSON.stringify({ oldBankAmount: 2500, oldCashAmount: 540 }),
+  }),
+  'Payment Mode: Cash / Bank Split\nBank Amount: ₹3,009.00\nCash Amount: ₹2,450.00\nOld Bank Amount: ₹2,500.00\nOld Cash Amount: ₹540.00\nTotal Old Amount: ₹3,040.00\nCurrent PI Amount: ₹5,459.00\nCash Share: 44.87%\nBank Share: 55.13%\nTotal Amount: ₹8,499.00',
+);
+assert.equal(
+  formatPiSplitShareMessage({ paymentMode: 'bank', bankAmount: 1232, cashAmount: 0, totalAmount: 1232, billingComparableTotal: 1232 }),
+  'Payment Mode: Bank\nBank Amount: ₹1,232.00\nCurrent PI Amount: ₹1,232.00\nTotal Amount: ₹1,232.00',
+);
+assert.equal(
+  formatPiSplitShareMessage({ paymentMode: 'cash', bankAmount: 0, cashAmount: 417, totalAmount: 417, billingComparableTotal: 417 }),
+  'Payment Mode: Cash\nCash Amount: ₹417.00\nCurrent PI Amount: ₹417.00\nTotal Amount: ₹417.00',
+);
 
 
 const forceExample = [{ id: 'force', description: 'Test item', quantity: 10, unitRate: 50, gstRate: 18 as const, taxMode: 'exclusive' as const }];
