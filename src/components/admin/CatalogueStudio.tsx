@@ -55,7 +55,7 @@ function CataloguePage({ data, pageNumber = 1, design }: { data: CatalogueProduc
         </>}
       </section>
     </main>
-    <footer className="cs-footer"><span>◎　www.hoclight.com</span><span>Page {String(pageNumber).padStart(2, '0')}</span></footer>
+    <footer className="cs-footer"><span>◎　{(design.companyWebsite || 'https://hoclight.in').replace(/^https?:\\/\\//i, '').replace(/\\/$/, '')}</span><span>Page {String(pageNumber).padStart(2, '0')}</span></footer>
   </article>;
 }
 
@@ -164,12 +164,12 @@ export const CatalogueStudio: React.FC = () => {
   };
   const reset = async () => {
     if (!product) return;
-    setProductDrafts(value => { const next = { ...value }; delete next[product.id]; return next; });
     setStatus('Resetting product overrides…');
     try {
       const response = await fetch('/api/catalogue-studio/overrides/' + encodeURIComponent(product.id), { method: 'DELETE' });
       if (!response.ok) throw new Error('Could not reset this product.');
       setOverrides(value => { const next = { ...value }; delete next[product.id]; return next; });
+      setProductDrafts(value => { const next = { ...value }; delete next[product.id]; return next; });
       setStatus('Product restored to inherited Product Settings values.');
     } catch (error) { setStatus(error instanceof Error ? error.message : 'Could not reset this product.'); }
   };
@@ -230,7 +230,8 @@ export const CatalogueStudio: React.FC = () => {
           <label>Company address</label><textarea value={designDraft.companyAddress} onChange={event=>updateDesign({companyAddress:event.target.value})}/>
           <label>Phone / WhatsApp contacts</label><textarea value={designDraft.companyPhone} onChange={event=>updateDesign({companyPhone:event.target.value})}/>
           <label>Company email</label><input value={designDraft.companyEmail} onChange={event=>updateDesign({companyEmail:event.target.value})}/>
-          <label>Company website</label><input value={designDraft.companyWebsite} onChange={event=>updateDesign({companyWebsite:event.target.value})}/>
+          <label>Company website / product-page footer link</label><input value={designDraft.companyWebsite} onChange={event=>updateDesign({companyWebsite:event.target.value})}/>
+          <label>Social links (one label | HTTPS URL per line)</label><textarea value={designDraft.companySocialLinks.map(link=>link.label+' | '+link.url).join('\\n')} onChange={event=>updateDesign({companySocialLinks:event.target.value.split('\\n').map(line=>{const [label,...parts]=line.split('|');return {label:label.trim(),url:parts.join('|').trim()};}).filter(link=>link.label&&link.url)})}/>
           <label>Back cover description</label><textarea value={designDraft.backDescription} onChange={event=>updateDesign({backDescription:event.target.value})}/>
           <label>Back cover logos</label><select value={designDraft.backLogoSelection} onChange={event=>updateDesign({backLogoSelection:event.target.value as CatalogueDesignSettings['backLogoSelection']})}><option value="hoc">HOC Light</option><option value="secondary">Secondary / Electro</option><option value="both">Both</option><option value="none">No logo</option></select>
           <label>Back cover logo position</label><select value={designDraft.backLogoPosition} onChange={event=>updateDesign({backLogoPosition:event.target.value as CatalogueDesignSettings['backLogoPosition']})}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select>
@@ -258,7 +259,7 @@ export const CatalogueStudio: React.FC = () => {
         <label>Product watermark logo</label><select value={activeDraft.watermarkSelection ?? data?.watermarkSelection ?? 'hoc'} onChange={event=>update({watermarkSelection:event.target.value as CatalogueOverride['watermarkSelection']})}><option value="hoc">HOC Light</option><option value="secondary">Secondary / Electro</option><option value="both">Both</option><option value="none">No watermark</option></select>
         <label>Product watermark opacity</label><input type="range" min="0" max="0.3" step="0.01" value={activeDraft.watermarkOpacity ?? data?.watermarkOpacity ?? 0.1} onChange={event=>update({watermarkOpacity:Number(event.target.value)})}/>
         <label>Section labels</label>
-        {(['specifications','features','variants','cct'] as const).map(key => <input key={key} style={{marginBottom:6}} aria-label={key+' section title'} value={activeDraft.sectionLabels?.[key] ?? data?.sectionLabels[key] ?? ''} onChange={event=>update({sectionLabels:{...draft.sectionLabels,[key]:event.target.value}})}/>)}
+        {(['specifications','features','variants','cct'] as const).map(key => <input key={key} style={{marginBottom:6}} aria-label={key+' section title'} value={activeDraft.sectionLabels?.[key] ?? data?.sectionLabels[key] ?? ''} onChange={event=>update({sectionLabels:{...activeDraft.sectionLabels,[key]:event.target.value}})}/>)}
         <label>Section visibility</label>
         {(['specifications','features','variants','cct'] as const).map(key => <label key={key} className="cs-check"><input type="checkbox" checked={activeDraft.visibleSections?.[key] ?? data?.visibleSections[key] ?? false} onChange={event=>update({visibleSections:{...activeDraft.visibleSections,[key]:event.target.checked}})}/>{key}</label>)}
         {(!data?.mainImage || data.additionalImages.length < 2) && <p className="cs-warning">This product has fewer than three distinct photos. Empty frames are shown; no images are fabricated or duplicated.</p>}
