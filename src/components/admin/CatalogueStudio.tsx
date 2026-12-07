@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Download, RotateCcw, Save, Search } from 'lucide-react';
+import { Activity, CircleHelp, CircleOff, Download, Grid2X2, Layers, Palette, RotateCcw, Save, Search, ShieldCheck, Star, Thermometer, Triangle, Waves, Wrench, Zap } from 'lucide-react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { createPortal } from 'react-dom';
 import { CataloguePreview } from './CataloguePreview';
@@ -15,6 +15,22 @@ function displayCatalogueWebsite(value: string): string {
   const normalized = value.trim().replace('https://', '').replace('http://', '');
   return normalized.endsWith('/') ? normalized.slice(0, -1) : normalized;
 }
+function SpecificationIcon({ label }: { label: string }) {
+  const key = label.toLowerCase();
+  const Icon = /watt|power/.test(key) ? Zap
+    : /cct|colour|color/.test(key) ? Thermometer
+      : /beam/.test(key) ? Triangle
+        : /material/.test(key) ? Layers
+          : /body|reflector/.test(key) ? Palette
+            : /cutout|diameter|size/.test(key) ? CircleOff
+              : /application/.test(key) ? Grid2X2
+                : /cri|brightness|efficien/.test(key) ? Activity
+                  : CircleHelp;
+  return <Icon size={14} strokeWidth={1.8}/>;
+}
+
+const FeatureIcons = [Star, Thermometer, Triangle, Waves, Wrench, ShieldCheck];
+
 function cctTone(value: string): string { const temperature = Number(value.match(/\d{3,4}/)?.[0] || 0); return temperature < 3500 ? 'warm' : temperature < 4500 ? 'neutral' : temperature < 5800 ? 'daylight' : 'cool'; }
 function cctLabel(value: string): string { const temperature = Number(value.match(/\d{3,4}/)?.[0] || 0); return temperature < 3500 ? 'Warm White' : temperature < 4500 ? 'Neutral White' : temperature < 5800 ? 'Daylight White' : 'Cool White'; }
 
@@ -33,14 +49,14 @@ function CataloguePage({ data, pageNumber = 1, design }: { data: CatalogueProduc
       <section className="cs-specs">
         {visibleSpecs.length > 0 && <>
           <SectionRibbon>{data.sectionLabels.specifications}</SectionRibbon>
-          <div className="cs-spec-list">{visibleSpecs.map((row, index) => <div className="cs-spec" key={index}><b>{row.name}</b><span>:</span><span>{row.value}</span></div>)}</div>
+          <div className="cs-spec-list">{visibleSpecs.map((row, index) => <div className="cs-spec" key={index}><span className="cs-spec-icon"><SpecificationIcon label={row.name}/></span><b>{row.name}</b><span>:</span><span>{row.value}</span></div>)}</div>
         </>}
       </section>
       <section className="cs-photo-pair">{[0, 1].map(index => <div className="cs-extra-photo" key={index}>{data.additionalImages[index] ? <img className={data.additionalImageTransparency[index] ? 'cs-cutout' : undefined} src={data.additionalImages[index]} alt={data.title + ' detail ' + (index + 1)} /> : <div className="cs-empty">Additional photo {index + 1} not available</div>}</div>)}</section>
       <section className="cs-features">
         {data.visibleSections.features && data.features.length > 0 && <>
           <SectionRibbon>{data.sectionLabels.features}</SectionRibbon>
-          <ul>{data.features.map((feature, index) => <li key={index}><span className="cs-feature-icon">◇</span>{feature}</li>)}</ul>
+          <ul>{data.features.map((feature, index) => { const Icon=FeatureIcons[index % FeatureIcons.length]; return <li key={index}><span className="cs-feature-icon"><Icon size={17} strokeWidth={1.7}/></span>{feature}</li>; })}</ul>
         </>}
         {data.applications.length > 0 && <p className="cs-applications"><b>Applications:</b> {data.applications.join(', ')}</p>}
       </section>
