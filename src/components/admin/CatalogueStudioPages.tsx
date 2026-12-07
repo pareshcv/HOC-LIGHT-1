@@ -16,7 +16,7 @@ export function CatalogueLogoGroup({ selection, opacity, design }: {
 export function CatalogueBrandHeader({ label, selection, opacity, position, design }: {
   label: string; selection: 'hoc'|'secondary'|'both'|'none'; opacity: number; position: 'left'|'center'|'right'; design: CatalogueDesignSettings;
 }) {
-  return <header className="cs-header">
+  return <header className="cs-header" style={{"--cs-header-logo-scale":design.headerLogoScale} as React.CSSProperties}>
     <div className="cs-brand" style={{justifyContent: position === "left" ? "flex-start" : position === "right" ? "flex-end" : "center"}}>
       <CatalogueLogoGroup selection={selection} opacity={opacity} design={design}/>
       <i/><div><b>LED LIGHTING</b><small>{design.headerSubtitle || 'PRODUCT CATALOGUE'}</small></div>
@@ -57,7 +57,7 @@ function PageFooter({ pageNumber, website, links = [] }: { pageNumber: number; w
 export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: number; design: CatalogueDesignSettings }> = ({ productCount, pageNumber = 1, design }) => (
   <article className="cs-page cs-cover" style={{"--cs-blue":design.themeColor} as React.CSSProperties}>
     <CatalogueWatermark selection={design.watermarkSelection} opacity={design.watermarkOpacity} position={design.watermarkPosition} design={design}/>
-    <div className="cs-top-wave"/>
+    <div className="cs-top-wave" style={{opacity:design.backgroundWaveOpacity}}/>
     <CatalogueBrandHeader label="PRODUCT RANGE" selection={design.coverLogoSelection} opacity={design.coverLogoOpacity} position={design.coverLogoPosition} design={design}/>
     <div className="cs-cover-content">
       <h1>{design.coverTitle || 'PRODUCT CATALOGUE'}</h1>
