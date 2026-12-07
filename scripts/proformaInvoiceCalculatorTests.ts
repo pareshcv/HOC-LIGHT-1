@@ -57,31 +57,46 @@ assert.equal(parseSignedMoneyDraft('-0.05'), -0.05);
 assert.equal(parseSignedMoneyDraft('-0.06'), -0.06);
 
 assert.equal(
+  formatPiSplitShareMessage({ paymentMode: 'cash', bankAmount: 0, cashAmount: 417, totalAmount: 417, billingComparableTotal: 417 }),
+  'Cash Amount: ₹417.00\n\nSir, PI for your reference and approval, Please Check and Confirm Your Order.',
+);
+assert.equal(
+  formatPiSplitShareMessage({ paymentMode: 'bank', bankAmount: 1232, cashAmount: 0, totalAmount: 1232, billingComparableTotal: 1232 }),
+  'Bank Amount: ₹1,232.00\n\nSir, PI for your reference and approval, Please Check and Confirm Your Order.',
+);
+assert.equal(
   formatPiSplitShareMessage({ paymentMode: 'split', bankAmount: 740, cashAmount: 417, totalAmount: 1157, billingComparableTotal: 1157 }),
-  'Payment Mode: Cash / Bank Split\nBank Amount: ₹740.00\nCash Amount: ₹417.00\nCurrent PI Amount: ₹1,157.00\nCash Share: 36.04%\nBank Share: 63.96%\nTotal Amount: ₹1,157.00',
+  'Cash Amount: ₹417.00\nBank Amount: ₹740.00\nTotal Amount: ₹1,157.00\n\nSir, PI for your reference and approval, Please Check and Confirm Your Order.',
+);
+assert.equal(
+  formatPiSplitShareMessage({
+    paymentMode: 'cash', bankAmount: 2500, cashAmount: 5540, oldBankAmount: 2500, oldCashAmount: 540,
+    billingComparableTotal: 5000, totalAmount: 8040,
+  }),
+  'Cash Amount: ₹5,000.00\nOld Cash Amount: ₹540.00\nOld Bank Amount: ₹2,500.00\nTotal Amount: ₹8,040.00\n\nSir, PI for your reference and approval, Please Check and Confirm Your Order.',
+);
+assert.equal(
+  formatPiSplitShareMessage({
+    paymentMode: 'bank', bankAmount: 7500, cashAmount: 540, oldBankAmount: 2500, oldCashAmount: 540,
+    billingComparableTotal: 5000, totalAmount: 8040,
+  }),
+  'Bank Amount: ₹5,000.00\nOld Cash Amount: ₹540.00\nOld Bank Amount: ₹2,500.00\nTotal Amount: ₹8,040.00\n\nSir, PI for your reference and approval, Please Check and Confirm Your Order.',
 );
 assert.equal(
   formatPiSplitShareMessage({
     paymentMode: 'split', bankAmount: 5509, cashAmount: 2990, oldBankAmount: 2500, oldCashAmount: 540,
-    billingComparableTotal: 5459, totalAmount: 8499, bankPercent: 55, cashPercent: 45,
+    billingComparableTotal: 5459, totalAmount: 8499,
   }),
-  'Payment Mode: Cash / Bank Split\nBank Amount: ₹3,009.00\nCash Amount: ₹2,450.00\nOld Bank Amount: ₹2,500.00\nOld Cash Amount: ₹540.00\nTotal Old Amount: ₹3,040.00\nCurrent PI Amount: ₹5,459.00\nCash Share: 45%\nBank Share: 55%\nTotal Amount: ₹8,499.00',
+  'Cash Amount: ₹2,450.00\nBank Amount: ₹3,009.00\nOld Cash Amount: ₹540.00\nOld Bank Amount: ₹2,500.00\nTotal Amount: ₹8,499.00\n\nSir, PI for your reference and approval, Please Check and Confirm Your Order.',
 );
 assert.equal(
   formatPiSplitShareMessage({
-    paymentMode: 'split', bankAmount: 5509, cashAmount: 2990, totalAmount: 8499, billingComparableTotal: 5459,
+    paymentMode: 'split', bankAmount: 5509, cashAmount: 2990, billingComparableTotal: 5459, totalAmount: 8499,
     generatorSnapshot: JSON.stringify({ oldBankAmount: 2500, oldCashAmount: 540 }),
   }),
-  'Payment Mode: Cash / Bank Split\nBank Amount: ₹3,009.00\nCash Amount: ₹2,450.00\nOld Bank Amount: ₹2,500.00\nOld Cash Amount: ₹540.00\nTotal Old Amount: ₹3,040.00\nCurrent PI Amount: ₹5,459.00\nCash Share: 44.88%\nBank Share: 55.12%\nTotal Amount: ₹8,499.00',
+  'Cash Amount: ₹2,450.00\nBank Amount: ₹3,009.00\nOld Cash Amount: ₹540.00\nOld Bank Amount: ₹2,500.00\nTotal Amount: ₹8,499.00\n\nSir, PI for your reference and approval, Please Check and Confirm Your Order.',
 );
-assert.equal(
-  formatPiSplitShareMessage({ paymentMode: 'bank', bankAmount: 1232, cashAmount: 0, totalAmount: 1232, billingComparableTotal: 1232 }),
-  'Payment Mode: Bank\nBank Amount: ₹1,232.00\nCurrent PI Amount: ₹1,232.00\nTotal Amount: ₹1,232.00',
-);
-assert.equal(
-  formatPiSplitShareMessage({ paymentMode: 'cash', bankAmount: 0, cashAmount: 417, totalAmount: 417, billingComparableTotal: 417 }),
-  'Payment Mode: Cash\nCash Amount: ₹417.00\nCurrent PI Amount: ₹417.00\nTotal Amount: ₹417.00',
-);
+assert.equal(formatPiSplitShareMessage(undefined), undefined);
 
 
 const forceExample = [{ id: 'force', description: 'Test item', quantity: 10, unitRate: 50, gstRate: 18 as const, taxMode: 'exclusive' as const }];

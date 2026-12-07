@@ -116,9 +116,8 @@ try {
   const piCaption = formatPiSplitShareMessage({ paymentMode: 'split', cashAmount: 400, bankAmount: 600, cashPercent: 40, bankPercent: 60, totalAmount: 1000 });
   assert.match(piCaption || '', /Cash Amount: ₹400\.00/);
   assert.match(piCaption || '', /Bank Amount: ₹600\.00/);
-  assert.match(piCaption || '', /Cash Share: 40%/);
-  assert.match(piCaption || '', /Bank Share: 60%/);
   assert.match(piCaption || '', /Total Amount: ₹1,000\.00/);
+  assert.ok(piCaption?.endsWith('\n\nSir, PI for your reference and approval, Please Check and Confirm Your Order.'));
 
   console.log('Image compression and PI share checks passed: WebP cap, resolution fallback, PDF pass-through, and one-message payment details.');
 } finally {
