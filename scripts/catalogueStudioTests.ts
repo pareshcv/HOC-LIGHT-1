@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import { inspectCatalogueImageDataUrl } from '../server/catalogueImageValidation';
 import type { Product } from '../src/types';
-import { mapProductToCatalogue } from '../src/utils/catalogueStudio';
+import { mapProductToCatalogue, patchCatalogueDraft, resolveCatalogueDraft } from '../src/utils/catalogueStudio';
 
 const source = {
   id: 'catalogue-test',
@@ -23,6 +23,16 @@ const source = {
   mrp: 1200,
   cost: 400
 } as unknown as Product;
+
+const persistedOverrides = { '101': { features: ['Persisted feature'], subtitle: 'Persisted description' } };
+const openDrafts = patchCatalogueDraft('101', { features: ['Edited feature one', 'Edited feature two'] }, {}, persistedOverrides);
+const afterSwitch = patchCatalogueDraft('102', { subtitle: 'Model 102 catalogue description' }, openDrafts, persistedOverrides);
+assert.deepEqual(resolveCatalogueDraft('101', afterSwitch, persistedOverrides), {
+  features: ['Edited feature one', 'Edited feature two'],
+  subtitle: 'Persisted description'
+});
+assert.deepEqual(resolveCatalogueDraft('102', afterSwitch, persistedOverrides), { subtitle: 'Model 102 catalogue description' });
+assert.deepEqual(resolveCatalogueDraft('101', {}, persistedOverrides), persistedOverrides['101']);
 
 const result = mapProductToCatalogue(source);
 const serialized = JSON.stringify(result);
