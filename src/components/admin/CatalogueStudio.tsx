@@ -11,6 +11,10 @@ type SavedOverrides = Record<string, CatalogueOverride>;
 
 const SectionRibbon: React.FC<{ children: React.ReactNode }> = ({ children }) => <div className="cs-ribbon">{children}</div>;
 
+function displayCatalogueWebsite(value: string): string {
+  const normalized = value.trim().replace('https://', '').replace('http://', '');
+  return normalized.endsWith('/') ? normalized.slice(0, -1) : normalized;
+}
 function cctTone(value: string): string { const temperature = Number(value.match(/\d{3,4}/)?.[0] || 0); return temperature < 3500 ? 'warm' : temperature < 4500 ? 'neutral' : temperature < 5800 ? 'daylight' : 'cool'; }
 function cctLabel(value: string): string { const temperature = Number(value.match(/\d{3,4}/)?.[0] || 0); return temperature < 3500 ? 'Warm White' : temperature < 4500 ? 'Neutral White' : temperature < 5800 ? 'Daylight White' : 'Cool White'; }
 
@@ -55,7 +59,7 @@ function CataloguePage({ data, pageNumber = 1, design }: { data: CatalogueProduc
         </>}
       </section>
     </main>
-    <footer className="cs-footer"><span>◎　{(design.companyWebsite || 'https://hoclight.in').replace(/^https?:\\/\\//i, '').replace(/\\/$/, '')}</span><span>Page {String(pageNumber).padStart(2, '0')}</span></footer>
+    <footer className="cs-footer"><span>◎　{displayCatalogueWebsite(design.companyWebsite || 'https://hoclight.in')}</span><span>Page {String(pageNumber).padStart(2, '0')}</span></footer>
   </article>;
 }
 
@@ -231,7 +235,7 @@ export const CatalogueStudio: React.FC = () => {
           <label>Phone / WhatsApp contacts</label><textarea value={designDraft.companyPhone} onChange={event=>updateDesign({companyPhone:event.target.value})}/>
           <label>Company email</label><input value={designDraft.companyEmail} onChange={event=>updateDesign({companyEmail:event.target.value})}/>
           <label>Company website / product-page footer link</label><input value={designDraft.companyWebsite} onChange={event=>updateDesign({companyWebsite:event.target.value})}/>
-          <label>Social links (one label | HTTPS URL per line)</label><textarea value={designDraft.companySocialLinks.map(link=>link.label+' | '+link.url).join('\\n')} onChange={event=>updateDesign({companySocialLinks:event.target.value.split('\\n').map(line=>{const [label,...parts]=line.split('|');return {label:label.trim(),url:parts.join('|').trim()};}).filter(link=>link.label&&link.url)})}/>
+          <label>Social links (one label | HTTPS URL per line)</label><textarea value={designDraft.companySocialLinks.map(link=>link.label+' | '+link.url).join('\n')} onChange={event=>updateDesign({companySocialLinks:event.target.value.split('\n').map(line=>{const [label,...parts]=line.split('|');return {label:label.trim(),url:parts.join('|').trim()};}).filter(link=>link.label&&link.url)})}/>
           <label>Back cover description</label><textarea value={designDraft.backDescription} onChange={event=>updateDesign({backDescription:event.target.value})}/>
           <label>Back cover logos</label><select value={designDraft.backLogoSelection} onChange={event=>updateDesign({backLogoSelection:event.target.value as CatalogueDesignSettings['backLogoSelection']})}><option value="hoc">HOC Light</option><option value="secondary">Secondary / Electro</option><option value="both">Both</option><option value="none">No logo</option></select>
           <label>Back cover logo position</label><select value={designDraft.backLogoPosition} onChange={event=>updateDesign({backLogoPosition:event.target.value as CatalogueDesignSettings['backLogoPosition']})}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select>
