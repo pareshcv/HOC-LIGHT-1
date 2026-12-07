@@ -42,10 +42,13 @@ export function getPiBillingPaymentExpectation(pi: Record<string, any> | null): 
   if (!pi || pi.cashAmount == null || pi.bankAmount == null) return null;
   let snapshot = pi.generatorSnapshot;
   if (typeof snapshot === 'string') {
-    try { snapshot = JSON.parse(snapshot); } catch { return null; }
+    try { snapshot = JSON.parse(snapshot); } catch { snapshot = {}; }
   }
-  const cashAmount = Math.round((Number(pi.cashAmount) - Number(snapshot?.oldCashAmount || 0)) * 100) / 100;
-  const bankAmount = Math.round((Number(pi.bankAmount) - Number(snapshot?.oldBankAmount || 0)) * 100) / 100;
+  const oldCashAmount = Number(pi.oldCashAmount ?? snapshot?.oldCashAmount ?? 0);
+  const oldBankAmount = Number(pi.oldBankAmount ?? snapshot?.oldBankAmount ?? 0);
+  if (![oldCashAmount, oldBankAmount].every(value => Number.isFinite(value) && value >= 0)) return null;
+  const cashAmount = Math.round((Number(pi.cashAmount) - oldCashAmount) * 100) / 100;
+  const bankAmount = Math.round((Number(pi.bankAmount) - oldBankAmount) * 100) / 100;
   if (![cashAmount, bankAmount].every(value => Number.isFinite(value) && value >= 0)) return null;
   if (!compareFinalInvoiceToPi(Number(pi.billingComparableTotal), cashAmount + bankAmount).matched) return null;
   return { cashAmount, bankAmount };
