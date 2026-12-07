@@ -72,11 +72,11 @@ export function formatPiSplitShareMessage(value: PiSharePaymentBreakdown | null 
 
   const partyName = typeof context.partyName === 'string' ? context.partyName.trim() : '';
   const salesRepName = typeof context.salesRepName === 'string' ? context.salesRepName.trim() : '';
-  const message = 'Please find attached Proforma Invoice for your review and approval.';
+  const message = 'Please, find attached PI for your review and approval.';
   const blocks: string[] = [];
   if (partyName) blocks.push(partyName);
-  blocks.push(message);
   if (lines.length) blocks.push(lines.join('\n'));
+  blocks.push(message);
   if (salesRepName) blocks.push(`Regards,\n${salesRepName}`);
   return blocks.join('\n\n');
 }
