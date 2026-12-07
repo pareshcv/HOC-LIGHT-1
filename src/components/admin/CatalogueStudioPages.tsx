@@ -37,8 +37,17 @@ export function CatalogueWatermark({ selection, opacity, position, design }: {
   return <div className="cs-watermark" style={style}><CatalogueLogoGroup selection={selection} opacity={1} design={design}/></div>;
 }
 
-function PageFooter({ pageNumber, website }: { pageNumber: number; website: string }) {
-  return <footer className="cs-footer"><span>◎　{website}</span><span>Page {String(pageNumber).padStart(2, '0')}</span></footer>;
+function displayWebsite(value: string): string {
+  return value.replace(/^https?:\/\//i, '').replace(/\/$/, '') || 'www.hoclight.in';
+}
+
+function SocialLinks({ links }: { links: CatalogueDesignSettings['companySocialLinks'] }) {
+  if (!links.length) return null;
+  return <nav className="cs-social-links" aria-label="Company social links">{links.map(link => <a key={link.label + link.url} href={link.url}>{link.label}</a>)}</nav>;
+}
+
+function PageFooter({ pageNumber, website, links = [] }: { pageNumber: number; website: string; links?: CatalogueDesignSettings['companySocialLinks'] }) {
+  return <footer className="cs-footer"><span>◎　{displayWebsite(website)}</span><SocialLinks links={links}/><span>Page {String(pageNumber).padStart(2, '0')}</span></footer>;
 }
 
 export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: number; design: CatalogueDesignSettings }> = ({ productCount, pageNumber = 1, design }) => (
@@ -52,8 +61,9 @@ export const CatalogueCover: React.FC<{ productCount: number; pageNumber?: numbe
       <div className="cs-cover-rule"/>
       {design.coverIntroduction && <p className="cs-cover-intro">{design.coverIntroduction}</p>}
       <p>{productCount} product models</p>
+      <SocialLinks links={design.companySocialLinks}/>
     </div>
-    <PageFooter pageNumber={pageNumber} website={design.companyWebsite || 'https://hoclight.in'}/>
+    <PageFooter pageNumber={pageNumber} website={design.companyWebsite || 'https://hoclight.in'} links={design.companySocialLinks}/>
   </article>
 );
 
@@ -93,6 +103,7 @@ export const CatalogueBackCover: React.FC<{ pageNumber: number; design: Catalogu
         {design.companyPhone && <section><b>Phone / WhatsApp</b><span>{design.companyPhone}</span></section>}
         {design.companyEmail && <section><b>Email</b><span>{design.companyEmail}</span></section>}
         {design.companyWebsite && <section><b>Website</b><span>{design.companyWebsite}</span></section>}
+        {design.companySocialLinks.length > 0 && <section><b>Social</b><SocialLinks links={design.companySocialLinks}/></section>}
       </div>
     </main>
     <PageFooter pageNumber={pageNumber} website={design.companyWebsite || 'https://hoclight.in'}/>
