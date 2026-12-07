@@ -144,6 +144,11 @@ export interface AccountingDashboardPageProps {
   initialNavTab?: string;
 }
 
+const getPiShareMessageContext = (record: any) => ({
+  partyName: record?.customerShopName || record?.companyName || record?.shopName || record?.customerName,
+  salesRepName: record?.salesRepName,
+});
+
 const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = ({ 
   setCurrentView,
   embeddedInAdmin = false,
@@ -2803,7 +2808,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 date={selectedInquiryForPi.date}
                 time={selectedInquiryForPi.time}
                 statusBadge={selectedInquiryForPi.inquiryPiStatus || 'ESTIMATE PI PENDING'}
-                shareMessage={formatPiSplitShareMessage((selectedInquiryForPi as any).inquiryPiPaymentBreakdown)}
+                shareMessage={formatPiSplitShareMessage((selectedInquiryForPi as any).inquiryPiPaymentBreakdown, getPiShareMessageContext(selectedInquiryForPi))}
                 items={inquiryPiItems}
                 showQuotedPrice
                 terms={[selectedInquiryForPi.orderInstructions, selectedInquiryForPi.shareInstructions, selectedInquiryForPi.message, selectedInquiryForPi.inquiryPiInstructions].filter(Boolean).filter((value, index, rows) => rows.indexOf(value) === index).join('\n')}
@@ -2910,7 +2915,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                 date={selectedOrderForPi.date}
                 time={selectedOrderForPi.time}
                 statusBadge={selectedOrderForPi.piStatus || 'PI IN PROGRESS'}
-                shareMessage={formatPiSplitShareMessage(getApprovedPiPaymentBreakdown(selectedOrderForPi))}
+                shareMessage={formatPiSplitShareMessage(getApprovedPiPaymentBreakdown(selectedOrderForPi), getPiShareMessageContext(selectedOrderForPi))}
                 items={selectedOrderForPi.items || []}
                 showQuotedPrice
                 terms={[selectedOrderForPi.piInstructions, ...getOrderInstructionHistory(selectedOrderForPi).map(entry => entry.instruction), accountingMessage].filter(Boolean).filter((value, index, rows) => rows.indexOf(value) === index).join('\n')}
@@ -3276,7 +3281,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                                 title: `Approved Inquiry Estimate PI - Order #${ordAny.orderNumber || ordAny.id}`,
                                 subtitle: ordAny.inquiryPiFileName || 'Enquiry_Estimate_PI',
                                 customerName: ordAny.customerShopName || ordAny.customerName,
-                                shareMessage: formatPiSplitShareMessage(ordAny.inquiryPiPaymentBreakdown),
+                                shareMessage: formatPiSplitShareMessage(ordAny.inquiryPiPaymentBreakdown, getPiShareMessageContext(ordAny)),
                                 documentType: 'PI'
                               })}
                               className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-[11px] flex items-center gap-1 shrink-0 shadow-2xs transition-colors cursor-pointer"
@@ -3303,7 +3308,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                                 title: `Approved Order Proforma Invoice - Order #${ordAny.orderNumber || ordAny.id}`,
                                 subtitle: approvedOrderPi!.fileName,
                                 customerName: ordAny.customerShopName || ordAny.customerName,
-                                shareMessage: formatPiSplitShareMessage(approvedPayment),
+                                shareMessage: formatPiSplitShareMessage(approvedPayment, getPiShareMessageContext(ordAny)),
                                 documentType: 'PI'
                               })}
                               className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white font-bold rounded-lg text-[11px] flex items-center gap-1 shrink-0 shadow-2xs transition-colors cursor-pointer"
@@ -3656,7 +3661,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                           title: `Proforma Invoice Revision #${rev.revisionNumber}`,
                           subtitle: [rev.changeReason, `Order #${viewingRevisionOrder.masterOrderId || viewingRevisionOrder.id}`, `Issued by ${rev.createdBy}`].filter(Boolean).join(' · '),
                           customerName: viewingRevisionOrder.customerShopName || viewingRevisionOrder.customerName,
-                          shareMessage: formatPiSplitShareMessage(rev.paymentBreakdown),
+                          shareMessage: formatPiSplitShareMessage(rev.paymentBreakdown, getPiShareMessageContext(viewingRevisionOrder)),
                           documentType: 'PI'
                         })}
                         className="text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1 cursor-pointer transition-colors text-xs"
@@ -3947,7 +3952,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                                 url: insAny.piFileUrl,
                                 title: `Order PI - Order #${insAny.masterOrderId || insAny.id}`,
                                 customerName: insAny.customerShopName || insAny.customerName,
-                                shareMessage: formatPiSplitShareMessage(getApprovedPiPaymentBreakdown(insAny)),
+                                shareMessage: formatPiSplitShareMessage(getApprovedPiPaymentBreakdown(insAny), getPiShareMessageContext(insAny)),
                                 documentType: 'PI'
                               })}
                               className="px-2.5 py-1.5 bg-orange-100 hover:bg-orange-200 text-orange-900 border border-orange-300 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
@@ -4352,7 +4357,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                           subtitle: `Inquiry #${viewingInquiryRevision.id} · Issued: ${revision.issuedAt}`,
                           customerName: viewingInquiryRevision.customerShopName || viewingInquiryRevision.customerName,
                           fileName: revision.fileName,
-                          shareMessage: formatPiSplitShareMessage(revision.paymentBreakdown),
+                          shareMessage: formatPiSplitShareMessage(revision.paymentBreakdown, getPiShareMessageContext(viewingInquiryRevision)),
                           documentType: 'PI'
                         })}
                         className="text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1 cursor-pointer transition-colors text-xs"
