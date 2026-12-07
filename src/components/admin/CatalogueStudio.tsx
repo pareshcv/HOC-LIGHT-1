@@ -69,7 +69,7 @@ export const CatalogueStudio: React.FC = () => {
   const [overrides, setOverrides] = useState<SavedOverrides>({});
   const [designDraft, setDesignDraft] = useState<CatalogueDesignSettings>(DEFAULT_CATALOGUE_DESIGN);
   const [fullCatalogueMode, setFullCatalogueMode] = useState(false);
-  const [draft, setDraft] = useState<CatalogueOverride>({});
+  const [productDrafts, setProductDrafts] = useState<SavedOverrides>({});
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState('all');
@@ -81,7 +81,7 @@ export const CatalogueStudio: React.FC = () => {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.message || 'Could not load saved catalogue overrides.');
       return payload;
-    }).then(data => { if (active) { const saved = data.overrides || {}; setOverrides(Object.fromEntries(Object.entries(saved).filter(([id]) => id !== '_master')) as SavedOverrides); setDesignDraft({...DEFAULT_CATALOGUE_DESIGN, ...(saved._master?.designSettings || {})}); } })
+    }).then(data => { if (active) { const saved = data.overrides || {}; const productOverrides = Object.fromEntries(Object.entries(saved).filter(([id]) => id !== '_master')) as SavedOverrides; setOverrides(productOverrides); setProductDrafts(productOverrides); setDesignDraft({...DEFAULT_CATALOGUE_DESIGN, ...(saved._master?.designSettings || {})}); } })
       .catch(error => { if (active) setStatus(error.message); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -92,9 +92,10 @@ export const CatalogueStudio: React.FC = () => {
     (String(product.name + ' ' + product.modelNumber + ' ' + product.categoryName).toLowerCase().includes(query.toLowerCase()))
   ), [products, category, query]);
   const product = products.find(item => item.id === currentId) || filtered[0] || products[0];
-  const data = product ? mapProductToCatalogue(product, draft, designDraft) : null;
+  const activeDraft = product ? productDrafts[product.id] ?? overrides[product.id] ?? {} : {};
+  const data = product ? mapProductToCatalogue(product, activeDraft, designDraft) : null;
   const selected = selectedIds.flatMap(id => { const match = products.find(item => item.id === id); return match ? [match] : []; });
-  const printData = selected.length ? selected.map(item => mapProductToCatalogue(item, item.id === product?.id ? draft : overrides[item.id], designDraft)) : data ? [data] : [];
+  const printData = selected.length ? selected.map(item => mapProductToCatalogue(item, productDrafts[item.id] ?? overrides[item.id], designDraft)) : data ? [data] : [];
   const includeCovers = fullCatalogueMode || selected.length > 1;
   const contentsPageCount = Math.max(1, Math.ceil(printData.length / 18));
   const cataloguePages: React.ReactNode[] = [];
@@ -105,9 +106,10 @@ export const CatalogueStudio: React.FC = () => {
   printData.forEach((item,index) => cataloguePages.push(<CataloguePage key={'product-'+item.id} data={item} design={designDraft} pageNumber={includeCovers ? index+contentsPageCount+2 : 1}/>));
   if (includeCovers) cataloguePages.push(<CatalogueBackCover key='back-cover' pageNumber={printData.length+contentsPageCount+2} design={designDraft}/>);
 
-  useEffect(() => { if (product && product.id !== currentId) { setCurrentId(product.id); setDraft(overrides[product.id] || {}); } }, [product?.id, currentId, overrides]);
-
-  const update = (patch: Partial<CatalogueOverride>) => setDraft(value => ({ ...value, ...patch }));
+  const update = (patch: Partial<CatalogueOverride>) => {
+    if (!product) return;
+    setProductDrafts(value => ({ ...value, [product.id]: { ...(value[product.id] ?? overrides[product.id] ?? {}), ...patch } }));
+  };
   const uploadCatalogueImage = async (file: File, slot: 'main' | 'additional', index = 0) => {
     if (!['image/png', 'image/webp', 'image/jpeg'].includes(file.type)) {
       setStatus('Choose a PNG, WebP, or JPEG catalogue image.');
@@ -151,17 +153,18 @@ export const CatalogueStudio: React.FC = () => {
     setStatus('Saving catalogue overrides…');
     try {
       const response = await fetch('/api/catalogue-studio/overrides/' + encodeURIComponent(product.id), {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft)
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(activeDraft)
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || 'Could not save catalogue overrides.');
-      setOverrides(value => ({ ...value, [product.id]: draft }));
+      setOverrides(value => ({ ...value, [product.id]: activeDraft }));
+      setProductDrafts(value => ({ ...value, [product.id]: activeDraft }));
       setStatus('Draft saved.');
     } catch (error) { setStatus(error instanceof Error ? error.message : 'Could not save catalogue overrides.'); }
   };
   const reset = async () => {
     if (!product) return;
-    setDraft({});
+    setProductDrafts(value => { const next = { ...value }; delete next[product.id]; return next; });
     setStatus('Resetting product overrides…');
     try {
       const response = await fetch('/api/catalogue-studio/overrides/' + encodeURIComponent(product.id), { method: 'DELETE' });
@@ -198,7 +201,7 @@ export const CatalogueStudio: React.FC = () => {
       <aside className="cs-editor">
         <div className="cs-picker"><Search size={16}/><input aria-label="Search products" placeholder="Search products or models" value={query} onChange={event => setQuery(event.target.value)}/></div>
         <label>Category</label><select value={category} onChange={event => setCategory(event.target.value)}><option value="all">All categories</option>{categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
-        <div className="cs-product-list">{filtered.map(item => <button key={item.id} className={item.id === product?.id ? 'active' : ''} onClick={() => { setCurrentId(item.id); setDraft(overrides[item.id] || {}); }}><span>{item.name}</span><small style={{display:'block',opacity:.7}}>{item.modelNumber} · {item.categoryName}</small></button>)}</div>
+        <div className="cs-product-list">{filtered.map(item => <button key={item.id} className={item.id === product?.id ? 'active' : ''} onClick={() => { setCurrentId(item.id);  }}><span>{item.name}</span><small style={{display:'block',opacity:.7}}>{item.modelNumber} · {item.categoryName}</small></button>)}</div>
         <label className="cs-check"><input type="checkbox" checked={product ? selectedIds.includes(product.id) : false} onChange={() => { setFullCatalogueMode(false); if (product) setSelectedIds(ids => ids.includes(product.id) ? ids.filter(id => id !== product.id) : [...ids, product.id]); }}/>Include in selected PDF</label>
         {loading && <p>Loading saved overrides…</p>}{status && <p className="cs-warning" role="status">{status}</p>}
         <details className="cs-settings">
@@ -235,10 +238,10 @@ export const CatalogueStudio: React.FC = () => {
           <button className="cs-btn cs-btn-primary" style={{marginTop:10}} onClick={saveDesign}><Save size={16}/>Save Master Design</button>
         </details>
 
-        <label>Product title</label><input value={draft.title ?? data?.title ?? ''} onChange={event => update({title:event.target.value})}/>
-        <label>Subtitle</label><input value={draft.subtitle ?? data?.subtitle ?? ''} onChange={event => update({subtitle:event.target.value})}/>
-        <label>Model / series</label><input value={draft.modelNumber ?? data?.modelNumber ?? ''} onChange={event => update({modelNumber:event.target.value})}/>
-        <label>Category ribbon</label><input value={draft.categoryName ?? data?.categoryName ?? ''} onChange={event => update({categoryName:event.target.value})}/>
+        <label>Product title</label><input value={activeDraft.title ?? data?.title ?? ''} onChange={event => update({title:event.target.value})}/>
+        <label>Subtitle</label><input value={activeDraft.subtitle ?? data?.subtitle ?? ''} onChange={event => update({subtitle:event.target.value})}/>
+        <label>Model / series</label><input value={activeDraft.modelNumber ?? data?.modelNumber ?? ''} onChange={event => update({modelNumber:event.target.value})}/>
+        <label>Category ribbon</label><input value={activeDraft.categoryName ?? data?.categoryName ?? ''} onChange={event => update({categoryName:event.target.value})}/>
         <label>Specifications (one label | value per line)</label><textarea value={specsText} onChange={event => update({specifications:event.target.value.split('\n').map(line => { const [name,...rest] = line.split('|'); return {name:name.trim(),value:rest.join('|').trim()}; }).filter(row => row.name && row.value)})}/>
         <label>Features (one feature per line)</label><textarea value={featuresText} onChange={event => update({features:event.target.value.split('\n').map(value=>value.trim()).filter(Boolean)})}/>
         <label>Main image URL override</label><input value={data?.mainImage || ''} onChange={event => update({mainImage:event.target.value, mainImageHasTransparency:false})}/>
@@ -247,17 +250,17 @@ export const CatalogueStudio: React.FC = () => {
         <label>Additional image URLs (up to two, one per line)</label><textarea value={(data?.additionalImages || []).join('\n')} onChange={event => update({additionalImages:event.target.value.split('\n').map(value=>value.trim()).filter(Boolean).slice(0,2), additionalImageTransparency:[]})}/>
         {[0,1].map(index => <React.Fragment key={index}><label>Additional photo {index+1} · catalogue-only upload</label><input type="file" accept="image/png,image/webp,image/jpeg" disabled={imageUploadBusy} onChange={event => { const file=event.target.files?.[0]; if(file) void uploadCatalogueImage(file,'additional',index); event.currentTarget.value=''; }}/></React.Fragment>)}
         <label>Applications (one per line)</label><textarea value={(data?.applications || []).join('\n')} onChange={event=>update({applications:event.target.value.split('\n').map(value=>value.trim()).filter(Boolean)})}/>
-        <label>CCT options (one supported value per line)</label><textarea value={(data?.cctOptions || []).join('\n')} onChange={event=>update({cctOptions:event.target.value.split('\n').map(value=>value.trim()).filter(Boolean), visibleSections:{...draft.visibleSections,cct:event.target.value.split('\n').some(Boolean)}})}/>
+        <label>CCT options (one supported value per line)</label><textarea value={(data?.cctOptions || []).join('\n')} onChange={event=>update({cctOptions:event.target.value.split('\n').map(value=>value.trim()).filter(Boolean), visibleSections:{...activeDraft.visibleSections,cct:event.target.value.split('\n').some(Boolean)}})}/>
         <label>Variant columns (JSON)</label><textarea value={JSON.stringify(data?.variantColumns || [], null, 2)} onChange={event=>{try{update({variantColumns:JSON.parse(event.target.value)});}catch{setStatus('Variant columns must be valid JSON.');}}}/>
         <label>Variant rows (JSON)</label><textarea value={JSON.stringify(data?.variants || [], null, 2)} onChange={event=>{try{update({variants:JSON.parse(event.target.value)});}catch{setStatus('Variant rows must be valid JSON.');}}}/>
-        <label>Product page logo override</label><select value={draft.logoSelection ?? data?.logoSelection ?? 'hoc'} onChange={event=>update({logoSelection:event.target.value as CatalogueOverride['logoSelection']})}><option value="hoc">HOC Light</option><option value="secondary">Secondary / Electro</option><option value="both">Both</option><option value="none">No logo</option></select>
-        <label>Product logo opacity</label><input type="range" min="0" max="1" step="0.05" value={draft.logoOpacity ?? data?.logoOpacity ?? 1} onChange={event=>update({logoOpacity:Number(event.target.value)})}/>
-        <label>Product watermark logo</label><select value={draft.watermarkSelection ?? data?.watermarkSelection ?? 'hoc'} onChange={event=>update({watermarkSelection:event.target.value as CatalogueOverride['watermarkSelection']})}><option value="hoc">HOC Light</option><option value="secondary">Secondary / Electro</option><option value="both">Both</option><option value="none">No watermark</option></select>
-        <label>Product watermark opacity</label><input type="range" min="0" max="0.3" step="0.01" value={draft.watermarkOpacity ?? data?.watermarkOpacity ?? 0.1} onChange={event=>update({watermarkOpacity:Number(event.target.value)})}/>
+        <label>Product page logo override</label><select value={activeDraft.logoSelection ?? data?.logoSelection ?? 'hoc'} onChange={event=>update({logoSelection:event.target.value as CatalogueOverride['logoSelection']})}><option value="hoc">HOC Light</option><option value="secondary">Secondary / Electro</option><option value="both">Both</option><option value="none">No logo</option></select>
+        <label>Product logo opacity</label><input type="range" min="0" max="1" step="0.05" value={activeDraft.logoOpacity ?? data?.logoOpacity ?? 1} onChange={event=>update({logoOpacity:Number(event.target.value)})}/>
+        <label>Product watermark logo</label><select value={activeDraft.watermarkSelection ?? data?.watermarkSelection ?? 'hoc'} onChange={event=>update({watermarkSelection:event.target.value as CatalogueOverride['watermarkSelection']})}><option value="hoc">HOC Light</option><option value="secondary">Secondary / Electro</option><option value="both">Both</option><option value="none">No watermark</option></select>
+        <label>Product watermark opacity</label><input type="range" min="0" max="0.3" step="0.01" value={activeDraft.watermarkOpacity ?? data?.watermarkOpacity ?? 0.1} onChange={event=>update({watermarkOpacity:Number(event.target.value)})}/>
         <label>Section labels</label>
-        {(['specifications','features','variants','cct'] as const).map(key => <input key={key} style={{marginBottom:6}} aria-label={key+' section title'} value={draft.sectionLabels?.[key] ?? data?.sectionLabels[key] ?? ''} onChange={event=>update({sectionLabels:{...draft.sectionLabels,[key]:event.target.value}})}/>)}
+        {(['specifications','features','variants','cct'] as const).map(key => <input key={key} style={{marginBottom:6}} aria-label={key+' section title'} value={activeDraft.sectionLabels?.[key] ?? data?.sectionLabels[key] ?? ''} onChange={event=>update({sectionLabels:{...draft.sectionLabels,[key]:event.target.value}})}/>)}
         <label>Section visibility</label>
-        {(['specifications','features','variants','cct'] as const).map(key => <label key={key} className="cs-check"><input type="checkbox" checked={draft.visibleSections?.[key] ?? data?.visibleSections[key] ?? false} onChange={event=>update({visibleSections:{...draft.visibleSections,[key]:event.target.checked}})}/>{key}</label>)}
+        {(['specifications','features','variants','cct'] as const).map(key => <label key={key} className="cs-check"><input type="checkbox" checked={activeDraft.visibleSections?.[key] ?? data?.visibleSections[key] ?? false} onChange={event=>update({visibleSections:{...activeDraft.visibleSections,[key]:event.target.checked}})}/>{key}</label>)}
         {(!data?.mainImage || data.additionalImages.length < 2) && <p className="cs-warning">This product has fewer than three distinct photos. Empty frames are shown; no images are fabricated or duplicated.</p>}
         <p style={{fontSize:11,color:'#718398'}}>Inherited values update from Product Settings until overridden. Catalogue Studio never writes to Product Settings.</p>
       </aside>
