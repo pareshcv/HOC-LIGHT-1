@@ -16027,6 +16027,27 @@ identifier, password } = req.body;
     const selectedRep = salesRepId !== undefined ? (db.salesReps || []).find((rep: any) => String(rep.id) === String(salesRepId)) : undefined;
     if (salesRepId && !selectedRep) return res.status(400).json({ error: 'Selected sales representative was not found.' });
     const beforeOrderSnapshot = JSON.parse(JSON.stringify(order));
+    const beforeNotifications = Array.isArray(db.notifications) ? [...db.notifications] : undefined;
+    const beforeAuditLogs = Array.isArray(db.auditLogs) ? [...db.auditLogs] : undefined;
+    const beforeDashboardAlerts = Array.isArray(db.settings?.dashboardAlerts) ? [...db.settings.dashboardAlerts] : undefined;
+    const orderNumberForRollback = order.masterOrderId || order.id;
+    const relatedJournalSnapshots = (db.stockJvRecords || [])
+      .filter((record: any) => String(record.orderId || '') === String(order.id) || String(record.masterOrderId || '') === String(orderNumberForRollback))
+      .map((record: any) => ({ record, snapshot: JSON.parse(JSON.stringify(record)) }));
+    const rollbackEdit = () => {
+      for (const key of Object.keys(order)) delete (order as any)[key];
+      Object.assign(order, beforeOrderSnapshot);
+      if (beforeNotifications) db.notifications = beforeNotifications; else delete (db as any).notifications;
+      if (beforeAuditLogs) db.auditLogs = beforeAuditLogs; else delete (db as any).auditLogs;
+      if (!db.settings) db.settings = {};
+      if (beforeDashboardAlerts) db.settings.dashboardAlerts = beforeDashboardAlerts;
+      else delete db.settings.dashboardAlerts;
+      for (const { record, snapshot } of relatedJournalSnapshots) {
+        for (const key of Object.keys(record)) delete record[key];
+        Object.assign(record, snapshot);
+      }
+    };
+
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const selectedShopName = selectedCustomer ? String(selectedCustomer.shopName || selectedCustomer.fullName || '').trim() : customerShopName;
     const previousItemSnapshot = JSON.stringify(order.items || []);
@@ -16181,10 +16202,17 @@ identifier, password } = req.body;
     let persisted: boolean | void;
     try {
       persisted = await saveDatabase(db);
+      if (persisted === false) {
+        rollbackEdit();
+        return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'Order edit was not confirmed in storage. Refresh before retrying.' });
+      }
+    } catch (saveError) {
+      rollbackEdit();
+      console.error('[Order Edit] Order edit could not be committed:', saveError);
+      return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'Order edit was not confirmed in storage. Refresh before retrying.' });
     } finally {
       if (reviewRecipients.length > 0) pendingOrderEditReviewEventIds.delete(eventId);
     }
-    if (persisted === false) return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'Order edit was not confirmed in storage. Refresh before retrying.' });
 
     return res.json({ success: true, order, targetDepartmentName, reviewEventId: eventId, reviewRecipientIds: reviewRecipients.map(recipient => recipient.id) });
   });
