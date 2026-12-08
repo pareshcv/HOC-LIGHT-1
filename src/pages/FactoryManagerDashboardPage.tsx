@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 23009)
+Total output lines: 1614
+
 import { classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
 import { currentReportMonth } from '../utils/reportMonth';
 import { getYearMonth } from '../utils/pipelineDateUtils';
@@ -221,6 +224,12 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     finally { setAssigningResponsible(false); }
   };
 
+  const getAuthHeaders = () => {
+    if (typeof window === 'undefined') return {};
+    const token = localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_rep_token') || sessionStorage.getItem('hoc_member_token') || '';
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  };
+
   useEffect(() => {
     const token = localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_admin_token');
     if (!token) return;
@@ -274,68 +283,6 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
   // Selected Order Detail Inspection Modal
   const [inspectingOrder, setInspectingOrder] = useState<OrderRecord | null>(null);
-
-  // Fullscreen Alert Overlay state
-  const [activeAlerts, setActiveAlerts] = useDashboardSnapshotState<any[]>('factory-manager:alerts', []);
-
-  useEffect(() => {
-    if (activeAlerts.length > 0) {
-      playSirenAlarm();
-    }
-  }, [activeAlerts.length]);
-
-  const getAuthHeaders = () => {
-    if (typeof window === 'undefined') return {};
-    const token = localStorage.getItem('hoc_member_token') ||
-                  localStorage.getItem('hoc_admin_token') ||
-                  localStorage.getItem('hoc_rep_token') ||
-                  sessionStorage.getItem('hoc_member_token') || '';
-    return token ? { 'Authorization': `Bearer ${token}` } : {};
-  };
-
-  const fetchActiveAlerts = async () => {
-    try {
-      const res = await fetch('/api/admin/alerts?role=FACTORY_MANAGER', {
-        headers: getAuthHeaders(),
-        credentials: 'same-origin'
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data)) {
-          setActiveAlerts(data);
-        }
-      }
-    } catch (e) {
-      console.warn('Error fetching alerts:', e);
-    }
-  };
-
-  const handleAcknowledgeAlert = async (alertId: string, orderId: string, alert?: any) => {
-    try {
-      const res = await fetch(`/api/admin/alerts/${alertId}/acknowledge`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
-        credentials: 'same-origin',
-        body: JSON.stringify({ role: 'FACTORY_MANAGER' })
-      });
-      if (res.ok) {
-        const division = String(alert?.targetDivision || alert?.division || '').toUpperCase();
-        setActiveNavTab(division === 'RAW_MATERIAL' ? 'skd_line' : 'production_line');
-        setActiveAlerts([]);
-        fetchActiveAlerts();
-        setTimeout(() => {
-          const el = document.getElementById(`order-card-${orderId}`) || document.querySelector(`[data-order-id="${orderId}"]`);
-          if (el) {
-            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            el.classList.add('ring-4', 'ring-sky-400', 'transition-all', 'duration-500');
-            setTimeout(() => el.classList.remove('ring-4', 'ring-sky-400'), 4000);
-          }
-        }, 300);
-      }
-    } catch {
-      alert('Error acknowledging alert.');
-    }
-  };
 
   useEffect(() => {
     const handleOrderNavigation = (event: Event) => {
@@ -431,13 +378,10 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
   useEffect(() => {
     fetchOrders();
-    fetchActiveAlerts();
-    const stopAlertRefresh = registerBackgroundRefresh(() => fetchActiveAlerts(), 15000);
     const stopRefreshListener = onAppDataRefresh(() => { void fetchOrders(true); });
     const stopOrderRefresh = registerBackgroundRefresh(() => fetchOrders(true), 30000);
     return () => {
       stopRefreshListener();
-      stopAlertRefresh();
       stopOrderRefresh();
     };
   }, []);
@@ -802,209 +746,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
             <div
               ref={skdStageTabsRef}
               onScroll={rememberSkdStageScroll}
-              role="tablist"
-              aria-label="Raw Material and SKD stages"
-              className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none"
-            >
-              {skdStages.map(s => {
-                const isActive = activeSkdStage === s.id;
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    role="tab"
-                    data-theme-stage-tab="true"
-                    aria-selected={isActive}
-                    aria-pressed={isActive}
-                    onClick={() => preserveSkdStageScroll(() => setActiveSkdStage(s.id))}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs whitespace-nowrap cursor-pointer transition-all border ${
-                      isActive ? 'font-bold shadow-xs' : 'font-semibold'
-                    }`}
-                  >
-                    <span>{s.label}</span>
-                    <span className={`pipeline-stage-tab-count pipeline-stage-substage-count ${isActive ? 'pipeline-stage-substage-count-active' : ''} px-1.5 py-0.2 rounded-full text-[10px] font-bold`}>
-                      {s.count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {activeNavTab === 'new_orders' && (
-          <div className="flex items-center justify-between border-b border-slate-200/80 pb-2">
-            <div>
-              <h3 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
-                New Incoming Orders (Pending Route)
-              </h3>
-            </div>
-            <span className="text-xs font-semibold text-slate-500">
-              Total: <strong className="text-slate-900 font-mono">{newOrders.length}</strong> New
-            </span>
-          </div>
-        )}
-
-        {activeNavTab === 'completed' && (
-          <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
-            <h3 className="text-lg font-bold text-slate-900 tracking-tight">
-              Completed / Cancelled Orders & Archive
-            </h3>
-            <span className="text-xs font-semibold text-slate-500">
-              Total: <strong className="text-slate-900 font-mono">{completedOrders.length}</strong> Finished
-            </span>
-          </div>
-        )}
-
-        {activeNavTab === 'all_orders' && (
-          <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
-            <h3 className="text-lg font-bold text-slate-900 tracking-tight">
-              All Factory Operations Orders
-            </h3>
-            <span className="text-xs font-semibold text-slate-500">
-              Total: <strong className="text-slate-900 font-mono">{allOrdersForQueues.length}</strong> Master Orders
-            </span>
-          </div>
-        )}
-
-        {/* Search & Filter Toolbar */}
-        <div className="crm-scroll-row flex flex-row items-center gap-2 overflow-x-auto flex-nowrap pt-1 py-0.5">
-          <div className="relative flex-1 min-w-[165px]">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Search by Master Order #, Client, City, or Product Model..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:bg-white focus:border-amber-400 focus:outline-hidden transition-all"
-            />
-          </div>
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              className="px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded-xl cursor-pointer shrink-0"
-            >
-              Clear
-            </button>
-          )}
-
-          {/* Due Days & Order Sorting */}
-          <div data-operational-order-filter-row className="flex items-center gap-2 shrink-0">
-            <div data-theme-due-days-filter="true" className="flex items-center gap-1.5 min-w-0 w-[145px] sm:w-auto bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs shrink-0">
-              <span className="text-xs font-bold text-slate-500 whitespace-nowrap hidden md:inline">Due Days:</span>
-              <select
-                value={dueDaysFilter}
-                onChange={(e) => handleDueDaysChange(e.target.value)}
-                className="w-full sm:w-auto bg-transparent text-slate-800 text-xs font-semibold outline-none cursor-pointer focus:text-amber-600 truncate"
-              >
-                {DUE_DAYS_OPTIONS.map(opt => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
-            </div>{/* Universal Sort Selector */}
-            <div className="flex items-center gap-1.5 min-w-0 w-[135px] sm:w-auto bg-amber-500/10 border border-amber-500/30 rounded-xl px-2.5 py-1.5 shadow-3xs shrink-0">
-              <ArrowUpDown className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-              <span className="text-[11px] font-black text-amber-900 whitespace-nowrap hidden sm:inline">Sort:</span>
-              <select
-                value={orderSortOption}
-                onChange={(e) => setOrderSortOption(e.target.value as UniversalOrderSortOption)}
-                className="w-full sm:w-auto bg-transparent text-slate-900 text-xs font-bold outline-none cursor-pointer focus:text-amber-700 truncate"
-                title="Universal order sorting — Newest First by default"
-              >
-                {UNIVERSAL_SORT_OPTIONS.map(opt => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Top Bar: Print Packing Slip Button */}
-          <button
-            type="button"
-            onClick={() => setIsPrintSelectorOpen(true)}
-            data-theme-button="primary" className="px-4 py-2 text-xs font-black rounded-xl border flex items-center justify-center gap-2 shadow-xs cursor-pointer active:scale-98 transition-all shrink-0"
-            title="Open running jobs to print packing slip"
-          >
-            <Printer className="w-4 h-4" />
-            <span>Print Packing Slip</span>
-          </button>
-        </div>
-
-        {/* Orders List / Empty State */}
-        {ordersFeedError ? (
-          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
-            <div><p className="font-bold">{ordersFeedError}</p><p className="mt-1 text-xs">{ordersLastSuccessfulRefresh ? `Last successful refresh: ${new Date(ordersLastSuccessfulRefresh).toLocaleString('en-IN')}` : 'No successful refresh is available yet.'}</p></div>
-            <button type="button" onClick={() => { void fetchOrders(false); }} className="rounded-lg border border-red-400 bg-white px-3 py-2 text-xs font-bold text-red-800">Retry</button>
-          </div>
-        ) : displayedOrders.length === 0 ? (
-          <div data-theme-surface-level="2" className="border-2 border-dashed border-slate-200 rounded-2xl p-10 text-center space-y-2 bg-slate-50/50">
-            <div className="w-12 h-12 mx-auto rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400">
-              <Package className="w-6 h-6" />
-            </div>
-            <p className="text-sm font-bold text-slate-700">No orders found in this view</p>
-            <p className="text-xs text-slate-400">
-              {activeNavTab === 'new_orders'
-                ? 'All incoming sales orders have been routed to their respective factory lines.'
-                : 'Orders will appear here as they advance through factory operations.'}
-            </p>
-            {ordersFetchStatus && (
-              <p role="status" className="text-xs font-medium text-slate-500">
-                {ordersFetchStatus} Loaded {orders.length}; visible in this tab {displayedOrders.length}.
-              </p>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-3 pt-1">
-            {displayedOrders.map((order, orderIndex) => {
-              const masterId = order.id;
-              const isNew = !order.factoryDivision || activeNavTab === 'new_orders';
-              const uInfo = getOrderUrgencyInfo(order);
-              const perfInfo = getCompletedOrderPerformanceInfo(order);
-              const isOrderCompleted = perfInfo.isCompleted;
-
-              return (
-                <div
-                  key={order.id}
-                  id={`order-card-${order.id}`}
-                  data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-order-edit-actor={order.isModifiedBySalesRep ? 'sales' : order.isModifiedByAdmin ? 'admin' : undefined}
-                  className={`${isOrderCancelled(order) ? getAlternatingOrderCardClass(orderIndex, true) : order.isModifiedBySalesRep ? 'bg-sky-100' : order.isModifiedByAdmin ? 'bg-emerald-100' : getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-3 hover:border-amber-400 hover:shadow-xs transition-all space-y-2 relative overflow-hidden`}
-                >
-                  {(order as any).responsibleMemberName && <div className="absolute right-3 top-2 z-10 rounded-full border border-cyan-300 bg-cyan-50 px-2 py-1 text-[10px] font-bold text-cyan-900">Assigned: {(order as any).responsibleMemberName}</div>}
-                  {/* Urgent Overlapping Stamp for active running orders */}
-                  {!isOrderCompleted && (
-                    <UrgentStamp isEmergency={uInfo.isEmergency} isTodayUrgent={uInfo.isTodayUrgent} remainingDays={uInfo.remainingDays} />
-                  )}
-
-                  {/* Big CANCELED stamp watermark if order is cancelled */}
-                  {isOrderCancelled(order) && (
-                    <div data-cancelled-stamp="true" className="absolute top-6 right-6 z-20 pointer-events-none select-none rotate-[-12deg] border-4 border-rose-600/95 bg-rose-50/95 text-rose-700 px-5 py-2 rounded-xl shadow-xl font-black font-mono tracking-widest text-lg sm:text-2xl uppercase">
-                      ❌ CANCELLED ORDER
-                    </div>
-                  )}
-
-                  {/* Pending Cancellation Warning Banner */}
-                  {order.approvalPendingStatus === 'PENDING_CANCELLATION' && (
-                    <div className="bg-amber-50 border border-amber-300 p-2 sm:p-2.5 rounded-xl text-xs flex items-center gap-2 text-amber-900 font-bold mb-1.5">
-                      <Clock className="w-4 h-4 text-amber-600 shrink-0 animate-spin" />
-                      <span>⏳ Cancellation Request Pending Admin Approval: "{order.cancellationReason || (order.pendingApproval as any)?.reason}"</span>
-                    </div>
-                  )}
-
-                  {/* Single Unified Header: Shop Title + Metadata / Status */}
-                  <div className="pb-1.5 border-b border-slate-100 space-y-1">
-                    {/* Primary Card Title: Shop Logo + Big Shop Name */}
-                    <div className="">
-                      <ShopCardTitle
-                        shopName={order.customerShopName || order.shopName}
-                        shopLogoUrl={order.shopLogoUrl || (order as any).customerPhotoUrl}
-                        city={order.city || order.customerCity}
-                      />
-                    </div>
-
-                    {/* Order ID & Status Bar (Mobile + Desktop Responsive) */}
-                    {/* Mobile View */}
-                    <div className={`sm:hidden flex items-center gap-x-2 gap-y-1 w-full pt-0.5 ${!isOrderCompleted && (uInfo.isEmergency || uInfo.isTodayUrgent || (uInfo.remainingDays ?? 4) <= 1) ? 'flex-wrap justify-start' : 'justify-between'}`}>
-                      <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+        …3009 tokens truncated…"flex items-center gap-1.5 min-w-0 flex-wrap">
                         <button
                           type="button"
                           onClick={(e) => {
@@ -1565,46 +1307,6 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
       )}
 
       {/* FULLSCREEN BLOCKING ALERT OVERLAY (Admin Order Modification Alert) */}
-      {activeAlerts.length > 0 && (
-        <div className={`fixed inset-0 z-[100] flex flex-col items-center justify-center p-4 ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-700/95' : 'bg-slate-950/95'} text-white backdrop-blur-md`}>
-          <div className={`w-full max-w-xl border-4 rounded-3xl p-6 sm:p-8 space-y-6 text-center shadow-2xl ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-50 border-rose-700 shadow-rose-900/20' : activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-50 border-emerald-600 shadow-emerald-900/20' : 'bg-sky-50 border-sky-600 shadow-sky-900/20'}`}>
-            <div className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto border-2 animate-pulse ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-100 text-rose-800 border-rose-700' : activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-100 text-emerald-700 border-emerald-600' : 'bg-sky-100 text-sky-700 border-sky-600'}`}>
-              <AlertTriangle className="w-10 h-10 animate-bounce" />
-            </div>
-
-            <div className="space-y-2">
-              <h2 className={`text-2xl sm:text-3xl font-black tracking-tight ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'text-rose-900' : activeAlerts[0]?.colorVariant === 'admin-edit' ? 'text-emerald-900' : 'text-sky-900'}`}>
-                {activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'ORDER CANCELLED' : 'ORDER SPECIFICATION CHANGES!'}
-              </h2>
-              <p className="text-slate-800 font-extrabold text-sm sm:text-base">
-                {activeAlerts[0]?.updatedBy || (activeAlerts[0]?.colorVariant === 'admin-edit' ? 'Admin' : 'Sales Representative')} {activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'cancelled this order.' : 'modified this order.'}
-              </p>
-            </div>
-
-            <div className="p-4 rounded-2xl border border-slate-200 bg-white">
-              <span className="text-slate-600 text-xs block font-bold uppercase">Impacted Order ID</span>
-              <span className={`font-mono font-black text-xl sm:text-2xl tracking-wider block mt-1 ${activeAlerts[0]?.colorVariant === 'admin-edit' ? 'text-emerald-900' : 'text-sky-900'}`}>
-                #{activeAlerts[0].masterOrderId || activeAlerts[0].orderId}
-              </span>
-            </div>
-
-            <div className="max-h-48 overflow-y-auto rounded-xl border border-rose-200 bg-white p-3 text-left text-xs text-slate-700">
-              <p className="font-semibold">{activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'Acknowledge this cancellation before continuing.' : 'Acknowledge this change before continuing.'}</p>
-              {Array.isArray(activeAlerts[0]?.details) && activeAlerts[0].details.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5">{activeAlerts[0].details.map((detail: string, index: number) => <li key={index}>{detail}</li>)}</ul>}
-              {activeAlerts[0]?.customerShopName && <p className="mt-2 font-bold">Customer: {activeAlerts[0].customerShopName}</p>}
-            </div>
-
-            <button
-              onClick={() => handleAcknowledgeAlert(activeAlerts[0].id, activeAlerts[0].orderId, activeAlerts[0])}
-              className={`w-full py-4 active:scale-[0.98] text-slate-950 font-black text-sm rounded-2xl shadow-lg cursor-pointer transition-all uppercase tracking-wider flex items-center justify-center gap-2 ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-rose-700/20' : activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-300 hover:bg-emerald-400 shadow-emerald-700/20' : 'bg-sky-300 hover:bg-sky-400 shadow-sky-700/20'}`}
-            >
-              <Check className="w-5 h-5 stroke-[2.5]" />
-              <span>OK, Accept & View Changes</span>
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* MODAL 3: Factory Head Cancellation / Rejection Request Modal */}
       {cancellingOrder && (
         <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">

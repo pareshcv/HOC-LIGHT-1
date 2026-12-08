@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 24043)
+Total output lines: 1754
+
 import { classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
 import { currentReportMonth } from '../utils/reportMonth';
 import { getYearMonth } from '../utils/pipelineDateUtils';
@@ -229,67 +232,10 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     onConfirmPhotos: () => {}
   });
 
-  // Fullscreen Alert Overlay state
-  const [activeAlerts, setActiveAlerts] = useDashboardSnapshotState<any[]>('store-keeper:alerts', []);
-
-  useEffect(() => {
-    if (activeAlerts.length > 0) {
-      playSirenAlarm();
-    }
-  }, [activeAlerts.length]);
-
   const getAuthHeaders = () => {
     if (typeof window === 'undefined') return {};
-    const token = localStorage.getItem('hoc_member_token') ||
-                  localStorage.getItem('hoc_admin_token') ||
-                  localStorage.getItem('hoc_rep_token') ||
-                  sessionStorage.getItem('hoc_member_token') || '';
-    return token ? { 'Authorization': `Bearer ${token}` } : {};
-  };
-
-  const fetchActiveAlerts = async () => {
-    try {
-      const res = await fetch('/api/admin/alerts?role=STORE_KEEPER_WAREHOUSE', {
-        headers: getAuthHeaders(),
-        credentials: 'same-origin'
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data)) {
-          setActiveAlerts(data);
-        }
-      }
-    } catch (e) {
-      console.warn('Error fetching store keeper alerts:', e);
-    }
-  };
-
-  const handleAcknowledgeAlert = async (alertId: string, orderId: string, alert?: any) => {
-    try {
-      const res = await fetch(`/api/admin/alerts/${alertId}/acknowledge`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
-        credentials: 'same-origin',
-        body: JSON.stringify({ role: 'STORE_KEEPER_WAREHOUSE' })
-      });
-      if (res.ok) {
-        const requestedStage = String(alert?.targetStage || '').toLowerCase();
-        const stageMap: Record<string, string> = { new_order: 'new', material_skd: 'new', store_issue: 'new', material_requested: 'new', material_issued: 'issued', in_production: 'issued', packing: 'packing', dispatch: 'dispatch', completed: 'completed' };
-        setActiveStage(stageMap[requestedStage] || 'new');
-        setActiveAlerts([]);
-        fetchActiveAlerts();
-        setTimeout(() => {
-          const el = document.getElementById(`order-card-${orderId}`) || document.querySelector(`[data-order-id="${orderId}"]`);
-          if (el) {
-            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            el.classList.add('ring-4', 'ring-sky-400', 'transition-all', 'duration-500');
-            setTimeout(() => el.classList.remove('ring-4', 'ring-sky-400'), 4000);
-          }
-        }, 300);
-      }
-    } catch {
-      alert('Error acknowledging alert.');
-    }
+    const token = localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_rep_token') || sessionStorage.getItem('hoc_member_token') || '';
+    return token ? { Authorization: `Bearer ${token}` } : {};
   };
 
   useEffect(() => {
@@ -373,13 +319,10 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
   useEffect(() => {
     fetchOrders(false);
-    fetchActiveAlerts();
-    const stopAlertRefresh = registerBackgroundRefresh(() => fetchActiveAlerts(), 15000);
     const stopRefreshListener = onAppDataRefresh(() => { void fetchOrders(true); });
     const stopOrderRefresh = registerBackgroundRefresh(() => fetchOrders(true), 30000);
     return () => {
       stopRefreshListener();
-      stopAlertRefresh();
       stopOrderRefresh();
     };
   }, []);
@@ -903,252 +846,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
             <div className="w-12 h-12 mx-auto rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400">
               <Boxes className="w-6 h-6" />
             </div>
-            <p className="text-sm font-bold text-slate-700">No warehouse requests found in this view</p>
-            <p className="text-xs text-slate-400">
-              Store requests arrive from Factory Manager (Direct SKD) or Production Manager (Manufacturing materials).
-            </p>
-          </div>
-        ) : (
-          <div ref={orderListStart} className="space-y-3 pt-1 scroll-mt-20">
-            {visibleOrders.map((order, index) => {
-              const orderIndex = index;
-              const isDirectSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
-              const canIssue = !isOrderCancelled(order) && (order.materialStatus === 'PENDING' || order.materialStatus === 'REQUESTED' || !order.materialStatus) && order.factoryStage !== 'packing' && order.factoryStage !== 'dispatch' && order.factoryStage !== 'completed';
-              const canPack = !isOrderCancelled(order) && isDirectSkd && order.factoryStage === 'packing';
-              const canDispatch = !isOrderCancelled(order) && isDirectSkd && order.factoryStage === 'dispatch';
-              const uInfo = getOrderUrgencyInfo(order);
-              const perfInfo = getCompletedOrderPerformanceInfo(order);
-              const isOrderCompleted = isOrderCancelled(order) || perfInfo.isCompleted;
-
-              return (
-                <div
-                  key={order.id}
-                  id={`order-card-${order.id}`}
-                  data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-order-edit-actor={order.isModifiedBySalesRep ? 'sales' : order.isModifiedByAdmin ? 'admin' : undefined}
-                  className={`${isOrderCancelled(order) ? getAlternatingOrderCardClass(orderIndex, true) : order.isModifiedBySalesRep ? 'bg-sky-100' : order.isModifiedByAdmin ? 'bg-emerald-100' : getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-4 hover:border-amber-400 hover:shadow-xs transition-all space-y-2.5 sm:space-y-3 relative overflow-hidden`}
-                >
-                  {/* Urgency Overlapping Stamp (Only for active running orders) */}
-                  {!isOrderCompleted && (
-                    <UrgentStamp isEmergency={uInfo.isEmergency} isTodayUrgent={uInfo.isTodayUrgent} remainingDays={uInfo.remainingDays} />
-                  )}
-                  {/* Big CANCELED stamp watermark if order is cancelled */}
-                  {isOrderCancelled(order) && (
-                    <div data-cancelled-stamp="true" className="absolute top-6 right-6 z-20 pointer-events-none select-none rotate-[-12deg] border-4 border-rose-600/95 bg-rose-50/95 text-rose-700 px-5 py-2 rounded-xl shadow-xl font-black font-mono tracking-widest text-lg sm:text-2xl uppercase">
-                      ❌ CANCELLED ORDER
-                    </div>
-                  )}
-
-                  {/* Pending Cancellation Warning Banner */}
-                  {order.approvalPendingStatus === 'PENDING_CANCELLATION' && (
-                    <div className="bg-amber-50 border border-amber-300 p-2 sm:p-2.5 rounded-xl text-xs flex items-center gap-2 text-amber-900 font-bold mb-2">
-                      <Clock className="w-4 h-4 text-amber-600 shrink-0 animate-spin" />
-                      <span>⏳ Cancellation Request Pending Admin Approval: "{order.cancellationReason || (order.pendingApproval as any)?.reason}"</span>
-                    </div>
-                  )}
-
-                  {/* Primary Card Title: Shop Logo + Big Shop Name */}
-                  <div className="pb-2 border-b border-slate-100">
-                    <ShopCardTitle
-                      shopName={order.customerShopName || order.shopName}
-                      shopLogoUrl={order.shopLogoUrl || (order as any).customerPhotoUrl}
-                      city={order.city || order.customerCity}
-                    />
-                  </div>
-
-                  {/* Top Bar: Desktop (1 Row) vs Mobile (Single Row) */}
-                  <div className="pb-2 border-b border-slate-100">
-                    {/* MOBILE VIEW (Single Row: Order ID -> SKD/Finish Tag -> Circular Days Badge -> Date/Time) */}
-                    <div className={`sm:hidden flex items-center gap-x-2 gap-y-1 w-full ${!isOrderCompleted && (uInfo.isEmergency || uInfo.isTodayUrgent || (uInfo.remainingDays ?? 4) <= 1) ? 'flex-wrap justify-start' : 'justify-between'}`}>
-                      <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            const oid = String(order.id);
-                            navigator.clipboard.writeText(oid);
-                            setCopyToast(`Order ID #${oid} copied!`);
-                            setTimeout(() => setCopyToast(''), 2000);
-                          }}
-                          title="Tap to copy Order ID"
-                          className={`font-mono font-black text-xs text-amber-800 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-2 py-0.5 rounded-md border border-amber-300 shrink-0 cursor-pointer transition-colors ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}
-                        >
-                          #{order.id}
-                        </button>
-                        <OrderRouteBadge order={order} />
-                        {(() => {
-                          const mobileBadge = getMobileCircleDaysBadge(order);
-                          return (
-                            <span
-                              data-order-timeline-badge
-                              data-theme-foreground="fixed"
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-black tracking-tight shrink-0 shadow-2xs ${mobileBadge.badgeColorClass}`}
-                            >
-                              {mobileBadge.label}
-                            </span>
-                          );
-                        })()}
-                      </div>
-                      <div className={`font-mono text-[10px] text-slate-500 shrink-0 leading-tight ${!isOrderCompleted && (uInfo.isEmergency || uInfo.isTodayUrgent || (uInfo.remainingDays ?? 4) <= 1) ? 'flex items-center gap-1.5 text-left' : 'text-right'}`}>
-                        <span className="font-bold text-slate-700 block">{order.date}</span>
-                        <span className="text-[9px] text-slate-400 block">{order.time}</span>
-                      </div>
-                    </div>
-
-                    {/* DESKTOP VIEW (1 Single Row: Order ID -> SKD/Finish Logo -> Date/Time -> Delivery Timeline / Performance Tag) */}
-                    <div className="hidden sm:flex sm:items-center gap-3 flex-wrap">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          const oid = String(order.id);
-                          navigator.clipboard.writeText(oid);
-                          setCopyToast(`Order ID #${oid} copied!`);
-                          setTimeout(() => setCopyToast(''), 2000);
-                        }}
-                        title="Tap to copy Order ID"
-                        className={`font-mono font-black text-sm text-amber-800 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-2.5 py-0.5 rounded-lg border border-amber-300 shrink-0 cursor-pointer transition-colors ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}
-                      >
-                        #{order.id}
-                      </button>
-                      <OrderRouteBadge order={order} />
-                      <div className="font-mono text-xs text-slate-500 shrink-0 leading-tight flex items-center gap-1.5">
-                        <span className="font-bold text-slate-700">{order.date}</span>
-                        <span className="text-[10px] text-slate-400">{order.time}</span>
-                      </div>
-                      {isOrderCompleted ? (
-                        <span className={`text-xs font-black font-sans px-2.5 py-0.5 rounded-md uppercase tracking-wide shrink-0 ${perfInfo.badgeColorClass}`}>
-                          {perfInfo.label}
-                        </span>
-                      ) : (
-                        <span className="text-xs font-black font-mono text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md shrink-0">
-                          Timeline: {order.deliveryTimeline !== undefined ? order.deliveryTimeline : 4} Days ({uInfo.label})
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-
-
-                  {/* Multi-Item Specifications Breakdown Matrix */}
-                  <div className="mt-2">
-                    <OrderItemMatrixTable
-                      items={order.items || []}
-                      isSkdOrder={isDirectSkd}
-                      quantityResolver={(item) => calculatePipelineItemQuantities(item, isDirectSkd, hasRecordedMaterialIssue(order))}
-                      hideMatrixTitle={true}
-                      headerAction={
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setInspectingOrder(order);
-                          }}
-                          className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-lg flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs active:scale-95 shrink-0"
-                          title="View complete specifications and order details"
-                        >
-                          <Info className="w-3.5 h-3.5 shrink-0" />
-                          <span>View Order</span>
-                        </button>
-                      }
-                    />
-                  </div>
-
-                  {!isDirectSkd && order.productionRequisitionNotes && (
-                    <div className="mt-2 rounded-xl border-2 border-amber-400 bg-amber-50 px-3 py-2.5 text-xs text-amber-950 shadow-2xs">
-                      <strong className="inline text-[10px] uppercase tracking-wide">{order.productionRequisitionNoteBy || getInstructionAuthor(order, order.productionRequisitionNotes, 'PRODUCTION_STOCK_CHECK') || 'Legacy record'} (Stock): </strong>
-                      <span className="whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</span>
-                    </div>
-                  )}
-
-                  {/* Attached Packaging, Parcel & Bilty Photos Thumbnails */}
-                  <OrderStagePhotosGrid thumbnailPreviewsOnly 
-                    order={order} 
-                    variant="compact" 
-                    showTitle={false} 
-                    className="pt-1"
-                  />
-
-                  {/* Interactive Store Keeper Actions Bottom Row */}
-                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 flex-wrap">
-
-                    <div className="flex items-center gap-2">
-                      {/* Action 1: Material Issue Button */}
-                      {canIssue && (
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => handleOpenMaterialIssue(order)}
-                            className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5 active:scale-95 transition-all"
-                          >
-                            <Boxes className="w-3.5 h-3.5" />
-                            <span>Issue Material (Full / Partial)</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setCancellingOrder(order);
-                              setCancellationReason('');
-                            }}
-                            data-theme-button="danger"
-                            className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white border border-rose-700 font-bold text-xs rounded-xl cursor-pointer flex items-center gap-1.5 active:scale-95 transition-all"
-                            title="Reject/Cancel order with Admin approval"
-                          >
-                            <XCircle className="w-3.5 h-3.5 text-white shrink-0" />
-                            <span>Cancel / Reject Order</span>
-                          </button>
-                        </div>
-                      )}
-
-                      {/* Completed Badge for Production Orders */}
-                      {isOrderCancelled(order) ? (
-                        <span className="text-rose-700 bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs">
-                          <XCircle className="w-3.5 h-3.5 text-rose-600" />
-                          <span>Order Cancelled — Material Issue Blocked</span>
-                        </span>
-                      ) : !isDirectSkd && isStoreCompleted(order) && (
-                        <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>✓ Material Accepted by Factory (Store Completed)</span>
-                        </span>
-                      )}
-
-                      {/* Production Material Forwarded / Awaiting Factory Acceptance */}
-                      {!isDirectSkd && !isStoreCompleted(order) && (order.materialStatus === 'FULL_ISSUED' || order.materialStatus === 'PARTIAL_ISSUED' || order.factoryStage === 'material_issued') && (
-                        <span className="text-blue-700 bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs">
-                          <Clock className="w-3.5 h-3.5 text-blue-600" />
-                          <span>Material Issued • Awaiting Factory Acceptance</span>
-                        </span>
-                      )}
-
-                      {/* Action 2: Packing Photo Button (Direct SKD only) */}
-                      {isDirectSkd && canPack && order.factoryStage !== 'completed' && (
-                        <button
-                          onClick={() => setPackingOrder(order)}
-                          className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-black text-xs rounded-xl shadow-xs cursor-pointer flex items-center gap-1 active:scale-95 transition-all"
-                        >
-                          <Camera className="w-3.5 h-3.5" />
-                          <span>Upload Packing Photo</span>
-                        </button>
-                      )}
-
-                      {/* Action 3: Dispatch & Bilty Photo (Direct SKD only) */}
-                      {isDirectSkd && canDispatch && order.factoryStage !== 'completed' && (
-                        <button
-                          onClick={() => {
-                            setDispatchOrder(order);
-                            setParcelPhotos([]);
-                            setBiltyPhoto('');
-                            setIsLocalDelivery(false);
-                          }}
-                          className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-xl shadow-xs cursor-pointer flex items-center gap-1 active:scale-95 transition-all"
-                        >
-                          <Truck className="w-3.5 h-3.5" />
-                          <span>Dispatch & Bilty Photos</span>
-                        </button>
-                      )}
-
-                      {isDirectSkd && (order.factoryStage === 'completed' || order.orderStatus === 'completed' || order.orderStatus === 'dispatched') && (
-                        <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl text-xs font-bold flex items-center gap-1 shadow-2xs">
+            <p className="text-sm font-bold text-slate-700">No warehouse requests found in this …4043 tokens truncated…d flex items-center gap-1 shadow-2xs">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                           <span>✓ Dispatched & Completed</span>
                         </span>
@@ -1724,45 +1422,6 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       />
 
       {/* FULLSCREEN BLOCKING ALERT OVERLAY (Admin Order Modification Alert) */}
-      {activeAlerts.length > 0 && (
-        <div className={`fixed inset-0 z-[100] flex flex-col items-center justify-center p-4 ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-700/95' : 'bg-slate-950/95'} text-white backdrop-blur-md`}>
-          <div className={`w-full max-w-xl border-4 rounded-3xl p-6 sm:p-8 space-y-6 text-center shadow-2xl ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-50 border-rose-700 shadow-rose-900/20' : activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-50 border-emerald-600 shadow-emerald-900/20' : 'bg-sky-50 border-sky-600 shadow-sky-900/20'}`}>
-            <div className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto border-2 animate-pulse ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-100 text-rose-800 border-rose-700' : activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-100 text-emerald-700 border-emerald-600' : 'bg-sky-100 text-sky-700 border-sky-600'}`}>
-              <AlertTriangle className="w-10 h-10 animate-bounce" />
-            </div>
-
-            <div className="space-y-2">
-              <h2 className={`text-2xl sm:text-3xl font-black tracking-tight ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'text-rose-900' : activeAlerts[0]?.colorVariant === 'admin-edit' ? 'text-emerald-900' : 'text-sky-900'}`}>
-                {activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'ORDER CANCELLED' : 'ORDER SPECIFICATION CHANGES!'}
-              </h2>
-              <p className="text-slate-800 font-extrabold text-sm sm:text-base">
-                {activeAlerts[0]?.updatedBy || (activeAlerts[0]?.colorVariant === 'admin-edit' ? 'Admin' : 'Sales Representative')} {activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'cancelled this order.' : 'modified this order.'}
-              </p>
-            </div>
-
-            <div className="p-4 rounded-2xl border border-slate-200 bg-white">
-              <span className="text-slate-600 text-xs block font-bold uppercase">Impacted Order ID</span>
-              <span className={`font-mono font-black text-xl sm:text-2xl tracking-wider block mt-1 ${activeAlerts[0]?.colorVariant === 'admin-edit' ? 'text-emerald-900' : 'text-sky-900'}`}>
-                #{activeAlerts[0].masterOrderId || activeAlerts[0].orderId}
-              </span>
-            </div>
-
-            <div className="max-h-48 overflow-y-auto rounded-xl border border-rose-200 bg-white p-3 text-left text-xs text-slate-700">
-              <p className="font-semibold">{activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'Acknowledge this cancellation before continuing.' : 'Acknowledge this change before continuing.'}</p>
-              {Array.isArray(activeAlerts[0]?.details) && activeAlerts[0].details.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5">{activeAlerts[0].details.map((detail: string, index: number) => <li key={index}>{detail}</li>)}</ul>}
-              {activeAlerts[0]?.customerShopName && <p className="mt-2 font-bold">Customer: {activeAlerts[0].customerShopName}</p>}
-            </div>
-
-            <button
-              onClick={() => handleAcknowledgeAlert(activeAlerts[0].id, activeAlerts[0].orderId, activeAlerts[0])}
-              className={`w-full py-4 active:scale-[0.98] text-slate-950 font-black text-sm rounded-2xl shadow-lg cursor-pointer transition-all uppercase tracking-wider flex items-center justify-center gap-2 ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-rose-700/20' : activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-300 hover:bg-emerald-400 shadow-emerald-700/20' : 'bg-sky-300 hover:bg-sky-400 shadow-sky-700/20'}`}
-            >
-              <Check className="w-5 h-5 stroke-[2.5]" />
-              <span>OK, Accept & View Changes</span>
-            </button>
-          </div>
-        </div>
-      )}
       {/* MODAL 4: Store Keeper Cancellation / Rejection Request Modal */}
       {cancellingOrder && (
         <div data-theme-overlay="true" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">

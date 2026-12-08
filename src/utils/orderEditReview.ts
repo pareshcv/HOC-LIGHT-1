@@ -129,7 +129,7 @@ export function getOrderEditReviewRecipients(members: any[], before: any, after:
   if (isAccountingRelated(before) || isAccountingRelated(after)) relatedRoles.add('ACCOUNTING');
 
   return (Array.isArray(members) ? members : [])
-    .filter(member => member && member.status !== 'inactive' && relatedRoles.has(normalizedRole(member)))
+    .filter(member => member && String(member.status || '').trim().toLowerCase() !== 'inactive' && relatedRoles.has(normalizedRole(member)))
     .filter(member => {
       const role = normalizedRole(member);
       if (role === 'FACTORY_MANAGER' || role === 'ACCOUNTING') return true;
