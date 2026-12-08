@@ -30,11 +30,9 @@
     </script>
     <style>
       html, body { min-height: 100%; }
-      #hoc-startup-boot { position: fixed; inset: 0; z-index: 200000; display: grid; place-items: center; overflow: hidden; background: #f8fafc; color: #111827; }
-      #hoc-startup-boot::before, #hoc-startup-boot::after, #hoc-startup-refresh-boot::before, #hoc-startup-refresh-boot::after, #hoc-startup-boot-mark { display: none; content: none; }
-      #hoc-startup-boot-content { position: relative; z-index: 1; display: grid; place-items: center; width: min(72vw, 320px); text-align: center; font-size: 0; letter-spacing: 0; }
-      #hoc-startup-boot-mark { width: min(52vw, 240px); aspect-ratio: 1; margin: 0 auto 18px; }
-      #hoc-startup-refresh-boot { position: fixed; inset: 0; z-index: 200001; display: none; grid-template-columns: 1fr; place-items: center; overflow: hidden; background: #f8fafc; color: #111827; }
+      #hoc-startup-boot { position: fixed; inset: 0; z-index: 200000; display: grid; place-items: center; overflow: hidden; }
+      #hoc-startup-boot-content { position: relative; z-index: 1; }
+      #hoc-startup-refresh-boot { position: fixed; inset: 0; z-index: 200001; display: none; place-items: center; overflow: hidden; }
       #hoc-startup-refresh-boot-content { position: relative; z-index: 1; width: min(90vw, 540px); text-align: center; }
       #hoc-startup-refresh-logos { display: grid; grid-template-columns: 1fr 1fr; align-items: center; justify-items: center; gap: clamp(16px, 5vw, 36px); }
       .hoc-startup-refresh-logo { display: block; width: min(35vw, 190px); height: clamp(80px, 20vw, 130px); object-fit: contain; filter: drop-shadow(0 8px 24px rgba(0,0,0,.28)); }
@@ -42,8 +40,6 @@
       #hoc-startup-refresh-caption { margin-top: 22px; color: #111827; font: 700 clamp(12px, 3vw, 16px)/1.4 "Plus Jakarta Sans", sans-serif; letter-spacing: .1em; }
       html[data-hoc-pull-refresh="true"] #hoc-startup-boot { display: none; }
       html[data-hoc-pull-refresh="true"] #hoc-startup-refresh-boot { display: grid; }
-      .hoc-startup-fallback-logo { display: block; width: min(64vw, 280px); height: min(28vh, 160px); object-fit: contain; filter: none; }
-      #hoc-startup-boot-network { display: none; }
       @media (max-width: 420px) { #hoc-startup-refresh-boot-content { width: 92vw; } #hoc-startup-refresh-logos { gap: 12px; } .hoc-startup-refresh-logo, .hoc-startup-refresh-fallback { width: 40vw; height: clamp(72px, 18vw, 106px); } #hoc-startup-refresh-caption { margin-top: 18px; font-size: 11px; } }
     </style>
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
@@ -52,7 +48,7 @@
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
     <link rel="shortcut icon" href="/favicon.ico" />
       <style>
-      /* Startup fallback is only the HOC mark; the configured product preview takes over when ready. */
+      /* Keep one canonical fallback appearance while startup markup is present. */
       #hoc-startup-boot, #hoc-startup-refresh-boot {
         background: #f8fafc !important;
         color: #111827 !important;
