@@ -1753,6 +1753,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     return sortOrdersUniversally(list, orderSortOption);
   }, [dueFilteredOrders, orderMonth, orderStatusFilter, factoryOrderSubTab, orderSearchQuery, orderSortOption]);
 
+  const filteredBilledValue = useMemo(() => filteredOrders.reduce((sum, order: any) => {
+    const invoiceValue = Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount) || 0;
+    const splitInvoiceValue = Array.isArray(order.deliveryParts)
+      ? order.deliveryParts.reduce((partSum: number, part: any) => partSum + (Number(part.invoiceAmount) || 0), 0)
+      : 0;
+    return sum + (invoiceValue || splitInvoiceValue);
+  }, 0), [filteredOrders]);
+
   const activeSalesQueueCount = activeTab !== 'orders' ? 0 :
     factoryOrderSubTab === 'running' ? factoryOrderCounts.running :
     factoryOrderSubTab === 'completed' ? factoryOrderCounts.completed :
@@ -3565,6 +3573,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 compact
               />
 
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700">
+                <span>Filtered orders: {filteredOrders.length}</span>
+                <span>Filtered billed value: ₹{filteredBilledValue.toLocaleString('en-IN')}</span>
+              </div>
+
               {/* Recharts Pie Chart - Order Status Distribution */}
               {orderStatusDistributionData.length > 0 && (
                 <div data-theme-surface-level="2" className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-sm">
@@ -3697,7 +3710,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     const isPiApproved = ord.piRequired && ord.piStatus === 'PI_APPROVED';
 
                     return (
-                      <div key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.masterOrderId || ord.id} data-theme-order-card="true" data-order-edit-actor={ord.isModifiedBySalesRep ? 'sales' : ord.isModifiedByAdmin ? 'admin' : undefined} className={`space-y-1.5 rounded-xl border border-slate-200 p-2.5 shadow-sm relative overflow-hidden xl:rounded-2xl xl:p-4 xl:space-y-3 ${isOrderCancelled(ord) ? getAlternatingOrderCardClass(orderIndex, true) : ord.isModifiedBySalesRep ? 'bg-sky-100' : ord.isModifiedByAdmin ? 'bg-emerald-100' : getAlternatingOrderCardClass(orderIndex)}`}>
+                      <div key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.masterOrderId || ord.id} data-theme-order-card="true" data-order-edit-actor={!isOrderCancelled(ord) && ord.isModifiedBySalesRep ? 'sales' : !isOrderCancelled(ord) && ord.isModifiedByAdmin ? 'admin' : undefined} className={`space-y-1.5 rounded-xl border border-slate-200 p-2.5 shadow-sm relative overflow-hidden xl:rounded-2xl xl:p-4 xl:space-y-3 ${isOrderCancelled(ord) ? '!bg-rose-100 !border-rose-400' : ord.isModifiedBySalesRep ? '!bg-sky-100' : ord.isModifiedByAdmin ? '!bg-emerald-100' : getAlternatingOrderCardClass(orderIndex)}`}>
                         <div className="flex flex-col gap-1.5 border-b border-slate-100 pb-1.5">
                           <div className="flex min-w-0 items-start justify-between gap-2">
                             <div className="min-w-0 flex-1">
