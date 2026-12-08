@@ -324,6 +324,10 @@ export function installDashboardApiCache(): void {
       && (url.pathname === '/api' || url.pathname.startsWith('/api/'));
     const cacheable = isSameOriginApi && info.method === 'GET' && !info.explicitNoStore
       && !url.pathname.startsWith('/api/events/')
+      // These reads drive recipient-specific blocking/review decisions. A stale
+      // Notification Center snapshot must never hide an order-change blocker.
+      && !/^\/api\/admin\/alerts(?:\/|$)/.test(url.pathname)
+      && !/^\/api\/notifications(?:\/|$)/.test(url.pathname)
       && !url.pathname.startsWith('/api/auth/');
     if (!cacheable) {
       const response = await nativeFetch(input, init);

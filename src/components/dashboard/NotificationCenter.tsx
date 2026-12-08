@@ -4,7 +4,7 @@ import { Bell, Check, Clock3, X, Volume2, Monitor, ChevronDown, ChevronRight, Al
 import { useCustomerAuth } from '../../context/CustomerAuthContext';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { buildNotificationUrl, getNotificationCategory, openNotificationTarget } from '../../utils/notificationNavigation';
-import { registerBackgroundRefresh } from '../../utils/appDataRefresh';
+import { onAppDataRefresh, registerBackgroundRefresh } from '../../utils/appDataRefresh';
 
 interface DashboardNotification {
   id: string;
@@ -18,19 +18,48 @@ interface DashboardNotification {
   read?: boolean;
   createdAt: string;
   masterOrderId?: string;
+  orderId?: string;
   customerShopName?: string;
   customerName?: string;
   details?: string[];
   targetDepartment?: string;
   targetStage?: string;
   targetDivision?: string;
+  eventType?: 'ORDER_MODIFIED' | 'ORDER_CANCELLATION_REQUESTED' | 'ORDER_CANCELLED';
+  eventId?: string;
+  alertId?: string;
+  updatedBy?: string;
+  updatedByRole?: string;
 }
 
 interface BlockingAlert extends DashboardNotification {
-  eventType?: string;
   eventId?: string;
-  orderId?: string;
   updatedBy?: string;
+}
+
+function toBlockingAlertFromNotification(notification: DashboardNotification): BlockingAlert | null {
+  const keyMatch = String(notification.eventKey || '').match(/^order-(?:edit|alert):([^:]+):/);
+  const eventId = String(notification.eventId || keyMatch?.[1] || '');
+  const inferredType = notification.eventType || (notification.type === 'modification'
+    ? 'ORDER_MODIFIED'
+    : notification.type === 'cancellation' && notification.requiresAcknowledgement
+      ? (notification.title.toLowerCase().includes('request') ? 'ORDER_CANCELLATION_REQUESTED' : 'ORDER_CANCELLED')
+      : undefined);
+  if (!eventId || !inferredType || notification.acknowledged || notification.requiresAcknowledgement === false) return null;
+  if (!['ORDER_MODIFIED', 'ORDER_CANCELLATION_REQUESTED', 'ORDER_CANCELLED'].includes(inferredType)) return null;
+  const alertId = String(notification.alertId || eventId);
+  return { ...notification, id: alertId, alertId, eventId, eventType: inferredType, orderId: notification.orderId || notification.masterOrderId, requiresAcknowledgement: true };
+}
+
+function mergeBlockingAlerts(...groups: BlockingAlert[][]): BlockingAlert[] {
+  const unique = new Map<string, BlockingAlert>();
+  for (const group of groups) for (const alert of group) {
+    const key = String(alert.eventId || alert.id || '');
+    if (key && !unique.has(key)) unique.set(key, alert);
+  }
+  return Array.from(unique.values()).sort((left, right) =>
+    Date.parse(String(right.createdAt || 0)) - Date.parse(String(left.createdAt || 0))
+  );
 }
 
 export const NotificationCenter: React.FC = () => {
@@ -40,6 +69,10 @@ export const NotificationCenter: React.FC = () => {
   const [notifications, setNotifications] = useState<DashboardNotification[]>([]);
   const [blockingAlerts, setBlockingAlerts] = useState<BlockingAlert[]>([]);
   const [alertStateReady, setAlertStateReady] = useState(false);
+  const [alertLoadError, setAlertLoadError] = useState('');
+  const [retryingAlerts, setRetryingAlerts] = useState(false);
+  const alertDialogRef = useRef<HTMLDivElement>(null);
+  const alertActionRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [busyId, setBusyId] = useState('');
   const [hasMore, setHasMore] = useState(false);
@@ -228,19 +261,23 @@ export const NotificationCenter: React.FC = () => {
 
   const load = useCallback(async () => {
     if (!identity) return;
-    try {
-      const requestOptions: RequestInit = { headers: authHeaders, credentials: 'same-origin' };
-      const [response, alertResponse] = await Promise.all([
-        fetch('/api/notifications?limit=100', requestOptions),
-        fetch(`/api/admin/alerts?role=${encodeURIComponent(String(identity.role))}`, requestOptions)
-      ]);
+    const requestOptions: RequestInit = { headers: authHeaders, credentials: 'same-origin', cache: 'no-store' };
+    const [notificationResult, alertResult] = await Promise.allSettled([
+      fetch('/api/notifications?limit=100', requestOptions),
+      fetch(`/api/admin/alerts?role=${encodeURIComponent(String(identity.role))}`, requestOptions)
+    ]);
+
+    let notificationRows: DashboardNotification[] | null = null;
+    if (notificationResult.status === 'fulfilled') {
+      const response = notificationResult.value;
       if (response.ok) {
-        const data = await response.json();
+        const data = await response.json().catch(() => null);
         const unreadHeader = Number(response.headers.get('X-Notification-Unread-Count'));
         const hasMoreHeader = response.headers.get('X-Notification-Has-More');
         const cursorHeader = response.headers.get('X-Notification-Next-Cursor') || '';
         if (Number.isFinite(unreadHeader)) setUnreadCount(unreadHeader);
         if (Array.isArray(data)) {
+          notificationRows = data;
           const retentionCutoff = Date.now() - (72 * 60 * 60 * 1000);
           const recent = (item: DashboardNotification) => {
             const timestamp = Date.parse(String(item.createdAt || ''));
@@ -266,13 +303,25 @@ export const NotificationCenter: React.FC = () => {
           }
         }
       }
-      if (alertResponse.ok) {
-        const data = await alertResponse.json();
-        if (Array.isArray(data)) setBlockingAlerts(data.filter((item: BlockingAlert) => ['ORDER_CANCELLED', 'ORDER_CANCELLATION_REQUESTED', 'ORDER_MODIFIED'].includes(String(item.eventType || ''))));
+    }
+
+    if (alertResult.status === 'fulfilled' && alertResult.value.ok) {
+      const data = await alertResult.value.json().catch(() => null);
+      if (Array.isArray(data)) {
+        const serverAlerts = data.filter((item: BlockingAlert) => ['ORDER_CANCELLED', 'ORDER_CANCELLATION_REQUESTED', 'ORDER_MODIFIED'].includes(String(item.eventType || '')));
+        const fallbackAlerts = (notificationRows || []).map(toBlockingAlertFromNotification).filter((item): item is BlockingAlert => Boolean(item));
+        setBlockingAlerts(mergeBlockingAlerts(serverAlerts, fallbackAlerts));
         setAlertStateReady(true);
+        setAlertLoadError('');
+      } else {
+        setAlertStateReady(false);
+        setAlertLoadError('The server returned an unreadable order-alert response. Retry to verify pending reviews.');
       }
-    } catch {
-      // Keep the latest server-confirmed notification state visible during transient network loss.
+    } else {
+      const fallbackAlerts = (notificationRows || []).map(toBlockingAlertFromNotification).filter((item): item is BlockingAlert => Boolean(item));
+      if (fallbackAlerts.length) setBlockingAlerts(previous => mergeBlockingAlerts(previous, fallbackAlerts));
+      setAlertStateReady(false);
+      setAlertLoadError('Order review status could not be verified. Retry before continuing work.');
     }
   }, [identity, authHeaders]);
 
@@ -325,8 +374,16 @@ export const NotificationCenter: React.FC = () => {
       setAlertStateReady(false);
       return;
     }
+    setAlertStateReady(false);
+    setAlertLoadError('');
+    setBlockingAlerts([]);
     void load();
-    return registerBackgroundRefresh(() => load(), 15000);
+    const stopBackgroundRefresh = registerBackgroundRefresh(() => load(), 15000);
+    const stopRevisionRefresh = onAppDataRefresh(() => { void load(); }, ['orders', 'notifications']);
+    return () => {
+      stopBackgroundRefresh();
+      stopRevisionRefresh();
+    };
   }, [identity, load]);
 
   useEffect(() => {
@@ -608,9 +665,57 @@ export const NotificationCenter: React.FC = () => {
     };
   }, [pendingAlert?.id]);
   const pending = pendingAlert || notifications.find(n => n.requiresAcknowledgement && !n.acknowledged);
-  const blockingPending = alertStateReady ? pending : null;
+  const verificationBlocker: BlockingAlert = {
+    id: 'order-alert-status-unverified', title: 'Checking required order reviews',
+    message: alertLoadError || 'Checking for pending order changes and cancellation reviews…',
+    type: 'system', createdAt: new Date().toISOString()
+  };
+  const blockingPending = pendingAlert || (alertStateReady ? null : verificationBlocker);
+  const isVerificationBlocker = !pendingAlert && !alertStateReady;
   const pendingColor = pendingAlert?.eventType === 'ORDER_MODIFIED' ? (pendingAlert.colorVariant || 'admin-edit') : pendingAlert?.eventType === 'ORDER_CANCELLATION_REQUESTED' ? 'cancel-request' : pendingAlert?.eventType === 'ORDER_CANCELLED' ? 'cancellation' : (pending?.colorVariant || 'cancellation');
   const unread = unreadCount;
+
+  useEffect(() => {
+    if (!blockingPending || typeof document === 'undefined') return;
+    const appRoot = document.getElementById('root') as (HTMLElement & { inert?: boolean }) | null;
+    const previousInert = appRoot?.inert;
+    const previousAriaHidden = appRoot?.getAttribute('aria-hidden');
+    const previousBodyOverflow = document.body.style.overflow;
+    if (appRoot) {
+      appRoot.inert = true;
+      appRoot.setAttribute('aria-hidden', 'true');
+    }
+    document.body.style.overflow = 'hidden';
+    const focusTimer = window.setTimeout(() => alertActionRef.current?.focus(), 0);
+    return () => {
+      window.clearTimeout(focusTimer);
+      if (appRoot) {
+        appRoot.inert = Boolean(previousInert);
+        if (previousAriaHidden === null) appRoot.removeAttribute('aria-hidden');
+        else appRoot.setAttribute('aria-hidden', previousAriaHidden);
+      }
+      document.body.style.overflow = previousBodyOverflow;
+    };
+  }, [blockingPending?.id]);
+
+  const handleBlockingDialogKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const controls = Array.from(alertDialogRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])') || []);
+    if (!controls.length) { event.preventDefault(); return; }
+    if (event.shiftKey && document.activeElement === controls[0]) { event.preventDefault(); controls.at(-1)?.focus(); }
+    else if (!event.shiftKey && document.activeElement === controls.at(-1)) { event.preventDefault(); controls[0].focus(); }
+  };
+
+  const retryAlertLoad = async () => {
+    setRetryingAlerts(true);
+    await load();
+    setRetryingAlerts(false);
+  };
 
   const acknowledge = async (notification: DashboardNotification) => {
     setBusyId(notification.id);
@@ -623,6 +728,8 @@ export const NotificationCenter: React.FC = () => {
       if ('eventType' in notification) {
         const data = await response.json();
         const alert = data?.alert;
+        const acknowledgedEventId = String(alert?.eventId || notification.eventId || notification.id);
+        setBlockingAlerts(previous => previous.filter(item => String(item.eventId || item.id) !== acknowledgedEventId));
         if (alert?.orderId) openNotificationTarget({ ...alert, role: identity?.role });
       }
       await load();
@@ -884,10 +991,10 @@ export const NotificationCenter: React.FC = () => {
       )}
 
       {/* Fullscreen Blocking Alert for Critical Orders (Requirement 2) */}
-      {blockingPending && (
-        <div className={`fixed inset-0 z-[10000] flex items-center justify-center p-4 sm:p-8 ${pendingColor === 'admin-edit' ? 'bg-emerald-100' : pendingColor === 'rep-edit' ? 'bg-sky-100' : pendingColor === 'cancel-request' ? 'bg-rose-100' : 'bg-rose-700'}`} role="alertdialog" aria-modal="true" aria-labelledby="required-order-alert-title" aria-describedby="required-order-alert-message">
-          <div className={`w-full max-w-3xl rounded-2xl border-4 p-5 shadow-2xl sm:p-8 ${pendingColor === 'admin-edit' ? 'border-emerald-700 bg-emerald-50 text-emerald-950' : pendingColor === 'rep-edit' ? 'border-sky-700 bg-sky-50 text-sky-950' : pendingColor === 'cancel-request' ? 'border-rose-600 bg-rose-50 text-rose-950' : 'border-white bg-rose-600 text-white'}`}>
-            <div className={`mb-4 inline-flex rounded-full border-2 px-4 py-1.5 text-sm font-black uppercase tracking-widest ${pendingColor === 'admin-edit' ? 'border-emerald-800 bg-emerald-200 text-emerald-950' : pendingColor === 'rep-edit' ? 'border-sky-800 bg-sky-200 text-sky-950' : pendingColor === 'cancel-request' ? 'border-rose-700 bg-rose-200 text-rose-950' : 'border-white bg-white text-rose-800'}`}>{pendingAlert?.eventType === 'ORDER_MODIFIED' ? 'Order Edit · Review Required' : pendingAlert?.eventType === 'ORDER_CANCELLATION_REQUESTED' ? 'Order Cancellation Request · Review Required' : pendingColor === 'cancellation' ? 'Action Required · Order Cancelled' : pendingColor === 'admin-edit' ? 'Order Updated by Admin' : pendingColor === 'rep-edit' ? 'Order Updated by Sales Representative' : 'Action Required'}</div>
+      {blockingPending && typeof document !== 'undefined' && ReactDOM.createPortal(
+        <div ref={alertDialogRef} onKeyDown={handleBlockingDialogKeyDown} className={`fixed inset-0 z-[2147483647] flex items-center justify-center overscroll-contain p-4 sm:p-8 ${isVerificationBlocker ? 'bg-rose-700' : pendingColor === 'admin-edit' ? 'bg-emerald-100' : pendingColor === 'rep-edit' ? 'bg-sky-100' : pendingColor === 'cancel-request' ? 'bg-rose-100' : 'bg-rose-700'}`} role="alertdialog" aria-modal="true" aria-labelledby="required-order-alert-title" aria-describedby="required-order-alert-message">
+          <div className={`w-full max-w-3xl rounded-2xl border-4 p-5 shadow-2xl sm:p-8 ${isVerificationBlocker ? 'border-white bg-rose-600 text-white' : pendingColor === 'admin-edit' ? 'border-emerald-700 bg-emerald-50 text-emerald-950' : pendingColor === 'rep-edit' ? 'border-sky-700 bg-sky-50 text-sky-950' : pendingColor === 'cancel-request' ? 'border-rose-600 bg-rose-50 text-rose-950' : 'border-white bg-rose-600 text-white'}`}>
+            <div className={`mb-4 inline-flex rounded-full border-2 px-4 py-1.5 text-sm font-black uppercase tracking-widest ${isVerificationBlocker ? 'border-white bg-white text-rose-800' : pendingColor === 'admin-edit' ? 'border-emerald-800 bg-emerald-200 text-emerald-950' : pendingColor === 'rep-edit' ? 'border-sky-800 bg-sky-200 text-sky-950' : pendingColor === 'cancel-request' ? 'border-rose-700 bg-rose-200 text-rose-950' : 'border-white bg-white text-rose-800'}`}>{isVerificationBlocker ? 'Order review status unavailable' : pendingAlert?.eventType === 'ORDER_MODIFIED' ? 'Order Edit · Review Required' : pendingAlert?.eventType === 'ORDER_CANCELLATION_REQUESTED' ? 'Order Cancellation Request · Review Required' : pendingColor === 'cancellation' ? 'Action Required · Order Cancelled' : pendingColor === 'admin-edit' ? 'Order Updated by Admin' : pendingColor === 'rep-edit' ? 'Order Updated by Sales Representative' : 'Action Required'}</div>
             <h1 id="required-order-alert-title" className="text-2xl font-black sm:text-4xl" style={pendingColor === 'cancellation' ? { WebkitTextStroke: '0.55px #111827', paintOrder: 'stroke fill' } : undefined}>{blockingPending.title}</h1>
             <div id="required-order-alert-message" className={`mt-4 max-h-[48dvh] overflow-y-auto whitespace-pre-wrap rounded-xl border-2 p-4 text-sm font-semibold leading-relaxed sm:p-6 sm:text-base ${pendingColor === 'admin-edit' ? 'border-emerald-300 bg-white text-slate-950' : pendingColor === 'rep-edit' ? 'border-sky-300 bg-white text-slate-950' : pendingColor === 'cancel-request' ? 'border-rose-300 bg-white text-slate-950' : 'border-white bg-white text-slate-950'}`}>
               {blockingPending.message}
@@ -897,12 +1004,12 @@ export const NotificationCenter: React.FC = () => {
               {blockingPending.createdAt && <p><strong>Time:</strong> {new Date(blockingPending.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} (Asia/Kolkata)</p>}
               {(blockingPending.details || []).map((line, index) => <p key={index}>{line}</p>)}
             </div>
-            <p className={`mt-4 text-sm font-bold ${pendingColor === 'admin-edit' ? 'text-emerald-950' : pendingColor === 'rep-edit' ? 'text-sky-950' : pendingColor === 'cancel-request' ? 'text-rose-950' : 'text-white'}`}>{pendingAlert?.eventType === 'ORDER_MODIFIED' ? 'Review the exact old → new changes, then acknowledge before continuing work.' : pendingAlert?.eventType === 'ORDER_CANCELLATION_REQUESTED' ? 'Review the request; it remains pending until Admin decides. Acknowledge to continue.' : pendingColor === 'cancellation' ? 'Review the cancellation details, then acknowledge to continue.' : 'Review the order update, then acknowledge to continue.'}</p>
-            {pending && <button type="button" disabled={busyId === pending.id} onClick={() => void acknowledge(pending)} className={`mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 px-5 py-3 font-black disabled:cursor-wait disabled:opacity-60 ${pendingColor === 'admin-edit' ? 'border-emerald-800 bg-emerald-700 text-white hover:bg-emerald-800' : pendingColor === 'rep-edit' ? 'border-sky-800 bg-sky-700 text-white hover:bg-sky-800' : pendingColor === 'cancel-request' ? 'border-rose-800 bg-rose-700 text-white hover:bg-rose-800' : 'border-white bg-white text-rose-800 hover:bg-rose-50'}`}>
-              <Check className="h-5 w-5" />{busyId === pending.id ? 'Saving acknowledgement…' : 'Review / Acknowledge'}
+            <p className={`mt-4 text-sm font-bold ${isVerificationBlocker ? 'text-white' : pendingColor === 'admin-edit' ? 'text-emerald-950' : pendingColor === 'rep-edit' ? 'text-sky-950' : pendingColor === 'cancel-request' ? 'text-rose-950' : 'text-white'}`}>{isVerificationBlocker ? 'The dashboard stays locked until the server confirms the pending order-review state.' : pendingAlert?.eventType === 'ORDER_MODIFIED' ? 'Review the exact old → new changes, then acknowledge before continuing work.' : pendingAlert?.eventType === 'ORDER_CANCELLATION_REQUESTED' ? 'Review the request; it remains pending until Admin decides. Acknowledge to continue.' : pendingColor === 'cancellation' ? 'Review the cancellation details, then acknowledge to continue.' : 'Review the order update, then acknowledge to continue.'}</p>
+            {isVerificationBlocker ? <button ref={alertActionRef} type="button" disabled={retryingAlerts} onClick={() => void retryAlertLoad()} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-white bg-white px-5 py-3 font-black text-rose-800 hover:bg-rose-50 disabled:cursor-wait disabled:opacity-60"><Check className="h-5 w-5" />{retryingAlerts ? 'Checking…' : 'Retry order review check'}</button> : pendingAlert && <button ref={alertActionRef} type="button" disabled={busyId === pendingAlert.id} onClick={() => void acknowledge(pendingAlert)} className={`mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 px-5 py-3 font-black disabled:cursor-wait disabled:opacity-60 ${pendingColor === 'admin-edit' ? 'border-emerald-800 bg-emerald-700 text-white hover:bg-emerald-800' : pendingColor === 'rep-edit' ? 'border-sky-800 bg-sky-700 text-white hover:bg-sky-800' : pendingColor === 'cancel-request' ? 'border-rose-800 bg-rose-700 text-white hover:bg-rose-800' : 'border-white bg-white text-rose-800 hover:bg-rose-50'}`}>
+              <Check className="h-5 w-5" />{busyId === pendingAlert.id ? 'Saving acknowledgement…' : 'Review / Acknowledge'}
             </button>}
           </div>
-        </div>
+        </div>, document.body
       )}
     </>
   );

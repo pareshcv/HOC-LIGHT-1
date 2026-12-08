@@ -59,11 +59,26 @@ export const developmentTests = [
   { name: 'order edit blocking alert uses a responsive full-screen accessible Notification Center with one modal owner', run: () => {
     const notificationCenter = readFileSync('src/components/dashboard/NotificationCenter.tsx', 'utf8');
     const app = readFileSync('src/App.tsx', 'utf8');
+    const dashboardApiCache = readFileSync('src/utils/dashboardApiCache.ts', 'utf8');
+    const dashboardAlertOwners = [
+      readFileSync('src/pages/FactoryManagerDashboardPage.tsx', 'utf8'),
+      readFileSync('src/pages/ProductionManagerDashboardPage.tsx', 'utf8'),
+      readFileSync('src/pages/StoreKeeperDashboardPage.tsx', 'utf8')
+    ];
     assert.match(notificationCenter, /role="alertdialog"/);
     assert.match(notificationCenter, /fixed inset-0/);
     assert.match(notificationCenter, /max-h-\[48dvh\] overflow-y-auto/);
     assert.match(notificationCenter, /sm:p-8/);
     assert.match(notificationCenter, /bg-rose-700/);
+    assert.match(notificationCenter, /ReactDOM\.createPortal/);
+    assert.match(notificationCenter, /document\.body/);
+    const normalizedCacheSource = dashboardApiCache.replaceAll('\\/', '/');
+    assert(normalizedCacheSource.includes('!/^/api/admin/alerts') && normalizedCacheSource.includes('!/^/api/notifications'),
+      'recipient alert and notification reads must bypass stale-while-revalidate cache');
+    for (const dashboard of dashboardAlertOwners) {
+      assert.doesNotMatch(dashboard, /activeAlerts|fetchActiveAlerts|handleAcknowledgeAlert/,
+        'only NotificationCenter may own and acknowledge the full-screen alert');
+    }
     assert.doesNotMatch(app, /DashboardAlerts|ORDER_MODIFIED/);
   }},
   { name: 'filtered billing totals and cancellation review alerts remain event-specific and durable', run: () => {
@@ -739,6 +754,10 @@ export const developmentTests = [
       assert(cancellationRequestAlert.recipientIds.includes('dev-factory'), 'Factory Head receives cancellation request review');
       assert(cancellationRequestAlert.recipientIds.includes('dev-prod-assigned'), 'assigned production receives cancellation request review');
       assert(!cancellationRequestAlert.recipientIds.includes('dev-store'), 'unrelated store staff do not receive this production-order request');
+      const cancellationRequestFactoryNotification = db.notifications.find((notification: any) => notification.eventKey === `order-alert:${cancellationRequestAlert.eventId}:dev-factory`);
+      const cancellationRequestSalesHeadNotification = db.notifications.find((notification: any) => notification.eventKey === `order-alert:${cancellationRequestAlert.eventId}:dev-head`);
+      assert.equal(cancellationRequestFactoryNotification?.requiresAcknowledgement, true, 'the cancellation request also has a durable per-user blocker fallback');
+      assert.equal(cancellationRequestFactoryNotification?.eventType, 'ORDER_CANCELLATION_REQUESTED');
       const requestAlertsForSales: any[] = await (await request('head', '/admin/alerts')).json();
       assert(requestAlertsForSales.some(alert => alert.id === cancellationRequestAlert.id));
       const requestAlertsForFactory: any[] = await (await request('factory', '/admin/alerts')).json();
@@ -746,6 +765,7 @@ export const developmentTests = [
       const blockedFactoryTransition = await request('factory', '/orders/dev-order-b/route-division', 'POST', { division: 'PRODUCTION_LINE' });
       assert.equal(blockedFactoryTransition.status, 409, 'running order stage transitions pause while cancellation is pending');
       assert.equal((await request('head', `/admin/alerts/${cancellationRequestAlert.id}/acknowledge`, 'POST', {})).status, 200);
+      assert(cancellationRequestSalesHeadNotification.acknowledgedBy.includes('dev-head'), 'request acknowledgement is persisted only on the acknowledging recipient notification');
       const requestAlertStillForFactory: any[] = await (await request('factory', '/admin/alerts')).json();
       assert(requestAlertStillForFactory.some(alert => alert.id === cancellationRequestAlert.id), 'acknowledgement is per recipient user');
       const approvedCancellation = await request('admin', '/orders/dev-order-b/admin-approval-decision', 'POST', { decision: 'APPROVE', adminName: 'Main Admin' });
@@ -757,9 +777,13 @@ export const developmentTests = [
       assert.notEqual(finalCancellationAlert.eventId, cancellationRequestAlert.eventId, 'request and approval use distinct event IDs and acknowledgements');
       assert(finalCancellationAlert.details.some((detail: string) => detail.includes('Cancellation requested by:')));
       assert(finalCancellationAlert.details.some((detail: string) => detail.includes('Admin approved by:')));
+      const finalCancellationNotification = db.notifications.find((notification: any) => notification.eventKey === `order-alert:${finalCancellationAlert.eventId}:dev-factory`);
+      assert.equal(finalCancellationNotification?.eventType, 'ORDER_CANCELLED');
+      assert.equal(finalCancellationNotification?.requiresAcknowledgement, true);
       const finalAlertsForFactory: any[] = await (await request('factory', '/admin/alerts')).json();
       assert(finalAlertsForFactory.some(alert => alert.id === finalCancellationAlert.id), 'final approval remains blocking after reload/replay');
       assert.equal((await request('factory', `/admin/alerts/${finalCancellationAlert.id}/acknowledge`, 'POST', {})).status, 200);
+      assert(finalCancellationNotification.acknowledgedBy.includes('dev-factory'));
       const finalAlertsAfterAck: any[] = await (await request('factory', '/admin/alerts')).json();
       assert(!finalAlertsAfterAck.some(alert => alert.id === finalCancellationAlert.id));
       const names: any = await (await request('admin', '/admin/active-sessions')).json(); assert(JSON.stringify(names).includes('Dealer A'));

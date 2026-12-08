@@ -156,6 +156,12 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const [activeStage, setActiveStage] = useState<string>(() => getAppNavigationSnapshotValue('hocProductionStage', 'stock_check', ['stock_check', 'material_requested', 'material_issued', 'in_production', 'qc_inspection', 'packing', 'dispatch', 'completed', 'all'] as const));
   useEffect(() => { replaceAppNavigationSnapshot({ hocProductionStage: activeStage }); }, [activeStage]);
 
+  const getAuthHeaders = () => {
+    if (typeof window === 'undefined') return {};
+    const token = localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_rep_token') || sessionStorage.getItem('hoc_member_token') || '';
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  };
+
   useEffect(() => {
     let isActive = true;
     const loadStoreKeepers = async () => {
@@ -243,70 +249,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   packingOrderRef.current = packingOrder;
   const dispatchOrderRef = useRef<OrderRecord | null>(null);
   dispatchOrderRef.current = dispatchOrder;
-
-  // Fullscreen Alert Overlay state
-  const [activeAlerts, setActiveAlerts] = useDashboardSnapshotState<any[]>('production-manager:alerts', []);
-
-  useEffect(() => {
-    if (activeAlerts.length > 0) {
-      playSirenAlarm();
-    }
-  }, [activeAlerts.length]);
-
-  const getAuthHeaders = () => {
-    if (typeof window === 'undefined') return {};
-    const token = localStorage.getItem('hoc_member_token') ||
-                  localStorage.getItem('hoc_admin_token') ||
-                  localStorage.getItem('hoc_rep_token') ||
-                  sessionStorage.getItem('hoc_member_token') || '';
-    return token ? { 'Authorization': `Bearer ${token}` } : {};
-  };
-
-  const fetchActiveAlerts = async () => {
-    try {
-      const res = await fetch('/api/admin/alerts?role=PRODUCTION_TEAM', {
-        headers: getAuthHeaders(),
-        credentials: 'same-origin'
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data)) {
-          setActiveAlerts(data);
-        }
-      }
-    } catch (e) {
-      console.warn('Error fetching alerts:', e);
-    }
-  };
-
-  const handleAcknowledgeAlert = async (alertId: string, orderId: string, alert?: any) => {
-    try {
-      const res = await fetch(`/api/admin/alerts/${alertId}/acknowledge`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
-        credentials: 'same-origin',
-        body: JSON.stringify({ role: 'PRODUCTION_TEAM' })
-      });
-      if (res.ok) {
-        const knownStages = ['stock_check', 'material_requested', 'material_issued', 'in_production', 'qc_inspection', 'packing', 'dispatch', 'completed', 'all'];
-        const requestedStage = String(alert?.targetStage || '').toLowerCase();
-        setActiveStage(knownStages.includes(requestedStage) ? requestedStage : 'stock_check');
-        setActiveNavTab('production_line');
-        setActiveAlerts([]);
-        fetchActiveAlerts();
-        setTimeout(() => {
-          const el = document.getElementById(`order-card-${orderId}`) || document.querySelector(`[data-order-id="${orderId}"]`);
-          if (el) {
-            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            el.classList.add('ring-4', 'ring-sky-400', 'transition-all', 'duration-500');
-            setTimeout(() => el.classList.remove('ring-4', 'ring-sky-400'), 4000);
-          }
-        }, 300);
-      }
-    } catch {
-      alert('Error acknowledging alert.');
-    }
-  };
 
   useEffect(() => {
     const handleOrderNavigation = (event: Event) => {
@@ -398,11 +340,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
   useEffect(() => {
     fetchOrders(false);
-    fetchActiveAlerts();
-    const stopAlertRefresh = registerBackgroundRefresh(() => {
-      if (inspectingOrderRef.current || packingOrderRef.current || dispatchOrderRef.current) return;
-      return fetchActiveAlerts();
-    }, 15000);
     const stopRefreshListener = onAppDataRefresh(() => {
       if (inspectingOrderRef.current || packingOrderRef.current || dispatchOrderRef.current) return;
       void fetchOrders(true);
@@ -413,7 +350,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     }, 30000);
     return () => {
       stopRefreshListener();
-      stopAlertRefresh();
       stopOrderRefresh();
     };
   }, []);
@@ -2115,45 +2051,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       )}
 
       {/* FULLSCREEN BLOCKING ALERT OVERLAY (Admin Order Modification Alert) */}
-      {activeAlerts.length > 0 && (
-        <div className={`fixed inset-0 z-[100] flex flex-col items-center justify-center p-4 ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-700/95' : 'bg-slate-950/95'} text-white backdrop-blur-md`}>
-          <div className={`w-full max-w-xl border-4 rounded-3xl p-6 sm:p-8 space-y-6 text-center shadow-2xl ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-50 border-rose-700 shadow-rose-900/20' : activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-50 border-emerald-600 shadow-emerald-900/20' : 'bg-sky-50 border-sky-600 shadow-sky-900/20'}`}>
-            <div className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto border-2 animate-pulse ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-100 text-rose-800 border-rose-700' : activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-100 text-emerald-700 border-emerald-600' : 'bg-sky-100 text-sky-700 border-sky-600'}`}>
-              <AlertTriangle className="w-10 h-10 animate-bounce" />
-            </div>
-
-            <div className="space-y-2">
-              <h2 className={`text-2xl sm:text-3xl font-black tracking-tight ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'text-rose-900' : activeAlerts[0]?.colorVariant === 'admin-edit' ? 'text-emerald-900' : 'text-sky-900'}`}>
-                {activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'ORDER CANCELLED' : 'ORDER SPECIFICATION CHANGES!'}
-              </h2>
-              <p className="text-slate-800 font-extrabold text-sm sm:text-base">
-                {activeAlerts[0]?.updatedBy || (activeAlerts[0]?.colorVariant === 'admin-edit' ? 'Admin' : 'Sales Representative')} {activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'cancelled this order.' : 'modified this order.'}
-              </p>
-            </div>
-
-            <div className="p-4 rounded-2xl border border-slate-200 bg-white">
-              <span className="text-slate-600 text-xs block font-bold uppercase">Impacted Order ID</span>
-              <span className={`font-mono font-black text-xl sm:text-2xl tracking-wider block mt-1 ${activeAlerts[0]?.colorVariant === 'admin-edit' ? 'text-emerald-900' : 'text-sky-900'}`}>
-                #{activeAlerts[0].masterOrderId || activeAlerts[0].orderId}
-              </span>
-            </div>
-
-            <div className="max-h-48 overflow-y-auto rounded-xl border border-rose-200 bg-white p-3 text-left text-xs text-slate-700">
-              <p className="font-semibold">{activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'Acknowledge this cancellation before continuing.' : 'Acknowledge this change before continuing.'}</p>
-              {Array.isArray(activeAlerts[0]?.details) && activeAlerts[0].details.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5">{activeAlerts[0].details.map((detail: string, index: number) => <li key={index}>{detail}</li>)}</ul>}
-              {activeAlerts[0]?.customerShopName && <p className="mt-2 font-bold">Customer: {activeAlerts[0].customerShopName}</p>}
-            </div>
-
-            <button
-              onClick={() => handleAcknowledgeAlert(activeAlerts[0].id, activeAlerts[0].orderId, activeAlerts[0])}
-              className={`w-full py-4 active:scale-[0.98] text-slate-950 font-black text-sm rounded-2xl shadow-lg cursor-pointer transition-all uppercase tracking-wider flex items-center justify-center gap-2 ${activeAlerts[0]?.colorVariant === 'cancellation' || activeAlerts[0]?.eventType === 'ORDER_CANCELLED' ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-rose-700/20' : activeAlerts[0]?.colorVariant === 'admin-edit' ? 'bg-emerald-300 hover:bg-emerald-400 shadow-emerald-700/20' : 'bg-sky-300 hover:bg-sky-400 shadow-sky-700/20'}`}
-            >
-              <Check className="w-5 h-5 stroke-[2.5]" />
-              <span>OK, Accept & View Changes</span>
-            </button>
-          </div>
-        </div>
-      )}
       {/* Tap-to-Copy Feedback Toast */}
       {copyToast && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] bg-slate-900/95 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 border border-slate-700">

@@ -159,12 +159,16 @@ export {
 export interface AppNotificationRecord {
   id: string;
   eventKey?: string;
+  eventType?: 'ORDER_MODIFIED' | 'ORDER_CANCELLATION_REQUESTED' | 'ORDER_CANCELLED';
+  eventId?: string;
+  alertId?: string;
   recipientId?: string;
   recipientRole?: MemberRole | 'CUSTOMER' | 'ALL';
   title: string;
   message: string;
   type: 'order' | 'pi' | 'factory' | 'billing' | 'modification' | 'cancellation' | 'system';
   masterOrderId?: string;
+  orderId?: string;
   requestId?: string;
   enquiryId?: string;
   whatsappUrl?: string;
@@ -172,6 +176,8 @@ export interface AppNotificationRecord {
   readBy?: string[];
   acknowledgedBy?: string[];
   requiresAcknowledgement?: boolean;
+  updatedBy?: string;
+  updatedByRole?: string;
   colorVariant?: 'cancellation' | 'admin-edit' | 'rep-edit' | 'standard';
   details?: string[];
   customerShopName?: string;
@@ -2054,7 +2060,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     db.notifications.unshift(notification);
     db.notifications = db.notifications.slice(0, 5000);
 
-    if (db.pushSubscriptions && Array.isArray(db.pushSubscriptions)) {
+    if (!notification.requiresAcknowledgement && db.pushSubscriptions && Array.isArray(db.pushSubscriptions)) {
       const targetRole = String(recipientRole || '').toUpperCase();
       const targetUserId = String(recipientId || '');
       const matchingSubs = db.pushSubscriptions.filter((sub: any) => {
@@ -2102,6 +2108,37 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
           }
         }
       });
+    }
+  };
+  const addBlockingAlertNotifications = (db: ExtendedDatabase, alert: any, recipients: Array<{ id: string; role: string }>) => {
+    const eventId = String(alert.eventId || alert.id || '');
+    if (!eventId) return;
+    for (const recipient of recipients) {
+      addUserNotification(db, String(recipient.id), recipient.role,
+        String(alert.title || `Order review required · #${alert.orderId || alert.masterOrderId || ''}`),
+        String(alert.message || ''), {
+          eventKey: `order-alert:${eventId}:${recipient.id}`,
+          eventType: alert.eventType,
+          eventId,
+          alertId: String(alert.id || eventId),
+          orderId: String(alert.orderId || alert.masterOrderId || ''),
+          type: alert.eventType === 'ORDER_MODIFIED' ? 'modification' : 'cancellation',
+          masterOrderId: String(alert.masterOrderId || alert.orderId || ''),
+          customerShopName: alert.customerShopName,
+          customerName: alert.customerName,
+          details: Array.isArray(alert.details) ? alert.details : [],
+          colorVariant: alert.colorVariant,
+          requiresAcknowledgement: true,
+          updatedBy: alert.updatedBy,
+          updatedByRole: alert.updatedByRole,
+          targetDepartment: alert.targetDepartment,
+          targetStage: alert.targetStage,
+          targetDivision: alert.targetDivision,
+          read: false,
+          readBy: [],
+          acknowledgedBy: [],
+          createdAt: String(alert.createdAt || new Date().toISOString())
+        });
     }
   };
   const queueOrderForAccountingBilling = (db: ExtendedDatabase, order: any, reason: string) => {
@@ -8197,7 +8234,7 @@ identifier, password } = req.body;
   });
 
   // Admin Full Edit Order
-  router.put('/orders/:id', (req: Request, res: Response) => {
+  router.put('/orders/:id', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { customerName, customerShopName, customerMobile, customerCity, items, orderStatus, factoryStage, piInstructions, factoryInstructions, notes } = req.body;
@@ -8209,6 +8246,9 @@ identifier, password } = req.body;
 
     const authUser = (req as any).user;
     const authRole = String(authUser?.role || '').toUpperCase();
+    const orderBefore = structuredClone(order);
+    const originalAlerts = [...(db.settings?.dashboardAlerts || [])];
+    const originalNotifications = [...(db.notifications || [])];
     const versionCheck = assertAndBumpOrderVersion(order, req.body?.version ?? req.body?.expectedVersion);
     if (versionCheck.invalid) return res.status(400).json({ error: 'A valid order version is required.' });
     if (!versionCheck.matched) return res.status(409).json({
@@ -8255,42 +8295,46 @@ identifier, password } = req.body;
     if (!db.settings) db.settings = {};
     if (!Array.isArray(db.settings.dashboardAlerts)) db.settings.dashboardAlerts = [];
     const division = String(order.factoryDivision || 'PRODUCTION_LINE').toUpperCase();
-    const targetRole = division === 'RAW_MATERIAL' ? 'STORE_KEEPER_WAREHOUSE' : 'PRODUCTION_TEAM';
-    const activeMembers = (db.members || []).filter((member: any) => member.status !== 'inactive');
-    const alertRecipients = activeMembers.filter((member: any) => {
-      const role = String(member.role || '').toUpperCase();
-      if (role === 'FACTORY_MANAGER') return true;
-      if (role !== targetRole) return false;
-      return !order.responsibleMemberId || String(member.id) === String(order.responsibleMemberId);
-    }).map((member: any) => String(member.id));
-    const oldItems = JSON.parse(previousItemSnapshot || '[]');
-    const describeItems = (list: any[]) => list.filter(item => !item?.isRejected && item?.status !== 'rejected')
-      .slice(0, 12).map(item => `${item.modelNumber || item.productName || 'Item'} · ${Number(item.quantity) || 0} pcs`);
-    db.settings.dashboardAlerts.unshift({
-      id: `alert-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+    const editorName = String(authUser?.name || authUser?.identifier || 'Main Admin');
+    const eventId = crypto.randomUUID();
+    const reviewRecipients = getOrderEditReviewRecipients(db.members || [], orderBefore, order);
+    const alert = {
+      id: eventId,
+      eventId,
       eventType: 'ORDER_MODIFIED',
       orderId: order.id,
       masterOrderId: order.masterOrderId || order.id,
       customerShopName: order.customerShopName || order.shopName || '',
       customerName: order.customerName || '',
-      message: `Order #${order.masterOrderId || order.id} was modified by Main Admin.`,
+      title: `Order #${order.masterOrderId || order.id} changed · Review required`,
+      message: `Order #${order.masterOrderId || order.id} was edited by ${editorName}. Review every listed change before continuing.`,
       division,
-      targetDepartment: targetRole === 'STORE_KEEPER_WAREHOUSE' ? 'Storehouse / Storekeeper' : 'Production Line',
-      targetStage: String(order.factoryStage || 'new_order'),
+      targetDepartment: division === 'RAW_MATERIAL' ? 'Storehouse / Storekeeper' : 'Production Line',
+      targetStage: String(order.factoryStage || 'running'),
       targetDivision: division,
-      details: [
-        `Previous items: ${describeItems(oldItems).join('; ') || 'No item details recorded'}`,
-        `Updated items: ${describeItems(order.items || []).join('; ') || 'No active item details recorded'}`
-      ],
-      colorVariant: 'admin-edit',
-      updatedBy: 'Main Admin',
-      updatedByRole: 'MAIN_ADMIN',
-      recipientIds: alertRecipients,
+      details: [`Editor: ${editorName} (${authRole || 'MAIN_ADMIN'})`, `Edited at: ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} (Asia/Kolkata)`, ...describeOrderEditDiff(orderBefore, order)],
+      colorVariant: ['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(authRole) ? 'admin-edit' : 'rep-edit',
+      updatedBy: editorName,
+      updatedByRole: authRole || 'MAIN_ADMIN',
+      recipientIds: reviewRecipients.map(member => member.id),
+      recipientDetails: reviewRecipients,
       createdAt: new Date().toISOString(),
-      acknowledgedBy: []
-    });
+      acknowledgedBy: [],
+      requiresAcknowledgement: true
+    };
+    db.settings.dashboardAlerts.unshift(alert);
+    addBlockingAlertNotifications(db as ExtendedDatabase, alert, reviewRecipients);
     logAudit(db, 'Main Admin', 'super_admin', 'ADMIN_ACTION', `Edited Order #${id} specs & details`, getClientIp(req));
-    saveDatabase(db);
+    try {
+      const persisted = await saveDatabase(db);
+      if (persisted === false) throw new Error('saveDatabase returned false');
+    } catch (error) {
+      Object.assign(order, orderBefore);
+      db.settings.dashboardAlerts = originalAlerts;
+      db.notifications = originalNotifications;
+      console.error('[Order Edit] Legacy order edit could not be committed:', error);
+      return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'Order edit was not confirmed in storage. Refresh before retrying.' });
+    }
     return res.json({ success: true, order });
   });
 
@@ -12936,8 +12980,9 @@ identifier, password } = req.body;
       `Current stage: ${order.factoryStage || 'unknown'} · ${order.factoryDivision || 'operations'}`,
       'Order processing is paused until Admin decides this request.'
     ];
-    db.settings.dashboardAlerts.unshift({
+    const alert = {
       id: eventId, eventId, eventType: 'ORDER_CANCELLATION_REQUESTED',
+      title: `Order #${orderNumber} cancellation requested · Review required`,
       orderId: orderNumber, masterOrderId: orderNumber,
       customerShopName: order.customerShopName || order.customerName || 'Customer',
       customerName: order.customerName || '', updatedBy: requestor, updatedByRole: requestorRole,
@@ -12949,7 +12994,9 @@ identifier, password } = req.body;
       colorVariant: 'cancel-request', recipientIds: recipients.map(member => member.id),
       recipientDetails: recipients, acknowledgedBy: [], requiresAcknowledgement: true,
       requestId: request.id
-    });
+    };
+    db.settings.dashboardAlerts.unshift(alert);
+    addBlockingAlertNotifications(db as ExtendedDatabase, alert, recipients);
     db.settings.dashboardAlerts = db.settings.dashboardAlerts.slice(0, 5000);
     return eventId;
   };
@@ -12981,8 +13028,9 @@ identifier, password } = req.body;
       `Active stage before cancellation: ${previousStage || 'unknown'} · ${previousDivision || 'operations'}`,
       'This order is cancelled. Do not produce, issue material, bill, dispatch, edit, or forward it.'
     ];
-    db.settings.dashboardAlerts.unshift({
+    const alert = {
       id: eventId, eventId, eventType: 'ORDER_CANCELLED',
+      title: `Order #${orderNumber} cancelled · Review required`,
       orderId: orderNumber, masterOrderId: orderNumber,
       customerShopName: order.customerShopName || order.customerName || 'Customer',
       customerName: order.customerName || '', updatedBy: actorName, updatedByRole: actorRole,
@@ -12993,7 +13041,9 @@ identifier, password } = req.body;
       targetStage: previousStage || 'running', createdAt: new Date().toISOString(),
       colorVariant: 'cancellation', recipientIds: Array.from(related.keys()),
       recipientDetails: Array.from(related.values()), acknowledgedBy: [], requiresAcknowledgement: true
-    });
+    };
+    db.settings.dashboardAlerts.unshift(alert);
+    addBlockingAlertNotifications(db as ExtendedDatabase, alert, Array.from(related.values()));
     db.settings.dashboardAlerts = db.settings.dashboardAlerts.slice(0, 5000);
     return eventId;
   };
@@ -13081,6 +13131,13 @@ identifier, password } = req.body;
       }
     }
 
+    const requestCommitSnapshot = {
+      order: structuredClone(order),
+      orderRequests: structuredClone(db.orderRequests || []),
+      notifications: structuredClone(db.notifications || []),
+      dashboardAlerts: structuredClone(db.settings?.dashboardAlerts || []),
+      auditLogs: structuredClone(db.auditLogs || [])
+    };
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     if (!order.modificationRequests) order.modificationRequests = [];
     if (!db.orderRequests) db.orderRequests = [];
@@ -13160,8 +13217,17 @@ identifier, password } = req.body;
     });
 
     logAudit(db, newRequest.requesterName, 'customer', 'REQUEST_CREATED', `Submitted ${requestType} request for Order #${order.id}`, getClientIp(req));
-    const requestPersisted = await saveDatabase(db);
-    if (requestPersisted === false) return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'The request was not confirmed in storage. Refresh before retrying.' });
+    let requestPersisted: boolean | void;
+    try { requestPersisted = await saveDatabase(db); } catch { requestPersisted = false; }
+    if (requestPersisted === false) {
+      Object.assign(order, requestCommitSnapshot.order);
+      db.orderRequests = requestCommitSnapshot.orderRequests;
+      db.notifications = requestCommitSnapshot.notifications;
+      if (!db.settings) db.settings = {};
+      db.settings.dashboardAlerts = requestCommitSnapshot.dashboardAlerts;
+      db.auditLogs = requestCommitSnapshot.auditLogs;
+      return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'The request was not confirmed in storage. Refresh before retrying.' });
+    }
 
     return res.status(201).json({
       success: true,
@@ -13191,6 +13257,12 @@ identifier, password } = req.body;
     if (!order) {
       return res.status(404).json({ error: 'Associated Master Order not found.' });
     }
+    const requestDecisionSnapshot = {
+      order: structuredClone(order), request: structuredClone(request),
+      orderRequests: structuredClone(db.orderRequests || []), approvalRequests: structuredClone(db.approvalRequests || []),
+      notifications: structuredClone(db.notifications || []), dashboardAlerts: structuredClone(db.settings?.dashboardAlerts || []),
+      materialRequests: structuredClone(db.materialRequests || []), auditLogs: structuredClone(db.auditLogs || [])
+    };
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     // Capture the department position before cancellation makes it terminal.
     const previousStage = String(order.factoryStage || '');
@@ -13257,8 +13329,20 @@ identifier, password } = req.body;
       logAudit(db, request.adminDecisionBy || 'Super Admin', 'super_admin', 'REQUEST_REJECTED', `Admin rejected ${request.requestType} request #${reqId} for Order #${order.id}`, getClientIp(req));
     }
 
-    const decisionPersisted = await saveDatabase(db);
-    if (decisionPersisted === false) return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'The Admin decision was not confirmed in storage. Refresh before retrying.' });
+    let decisionPersisted: boolean | void;
+    try { decisionPersisted = await saveDatabase(db); } catch { decisionPersisted = false; }
+    if (decisionPersisted === false) {
+      Object.assign(order, requestDecisionSnapshot.order);
+      Object.assign(request, requestDecisionSnapshot.request);
+      db.orderRequests = requestDecisionSnapshot.orderRequests;
+      db.approvalRequests = requestDecisionSnapshot.approvalRequests;
+      db.notifications = requestDecisionSnapshot.notifications;
+      db.materialRequests = requestDecisionSnapshot.materialRequests;
+      if (!db.settings) db.settings = {};
+      db.settings.dashboardAlerts = requestDecisionSnapshot.dashboardAlerts;
+      db.auditLogs = requestDecisionSnapshot.auditLogs;
+      return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'The Admin decision was not confirmed in storage. Refresh before retrying.' });
+    }
 
     return res.json({
       success: true,
@@ -15466,6 +15550,11 @@ identifier, password } = req.body;
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
+    const approvalRequestSnapshot = {
+      order: structuredClone(order), approvalRequests: structuredClone(db.approvalRequests || []),
+      orderRequests: structuredClone(db.orderRequests || []), notifications: structuredClone(db.notifications || []),
+      dashboardAlerts: structuredClone(db.settings?.dashboardAlerts || []), auditLogs: structuredClone(db.auditLogs || [])
+    };
     const reqType = type as 'PARTIAL_ACCEPT' | 'REJECT' | 'CANCEL';
     const cancellationCleanup = reqType === 'CANCEL' ? deduplicatePendingCancellationRequests(db, order) : false;
     const approvalRequestCleanup = deduplicatePendingApprovalRequests(db, order, reqType);
@@ -15558,8 +15647,18 @@ identifier, password } = req.body;
     });
 
     logAudit(db, approvalReq.requestedBy, 'admin', 'REQUEST_CREATED', `Created ${reqType} approval request for Order #${order.masterOrderId || order.id}`, getClientIp(req));
-    const approvalRequestPersisted = await saveDatabase(db);
-    if (approvalRequestPersisted === false) return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'The approval request was not confirmed in storage. Refresh before retrying.' });
+    let approvalRequestPersisted: boolean | void;
+    try { approvalRequestPersisted = await saveDatabase(db); } catch { approvalRequestPersisted = false; }
+    if (approvalRequestPersisted === false) {
+      Object.assign(order, approvalRequestSnapshot.order);
+      db.approvalRequests = approvalRequestSnapshot.approvalRequests;
+      db.orderRequests = approvalRequestSnapshot.orderRequests;
+      db.notifications = approvalRequestSnapshot.notifications;
+      if (!db.settings) db.settings = {};
+      db.settings.dashboardAlerts = approvalRequestSnapshot.dashboardAlerts;
+      db.auditLogs = approvalRequestSnapshot.auditLogs;
+      return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'The approval request was not confirmed in storage. Refresh before retrying.' });
+    }
 
     return res.json({
       success: true,
@@ -15590,6 +15689,14 @@ identifier, password } = req.body;
     if (!currentReq || currentReq.status !== 'PENDING') {
       return res.status(409).json({ error: 'No pending approval request remains for this order.' });
     }
+    const approvalCommitSnapshot = {
+      order: structuredClone(order),
+      approvalRequests: structuredClone(db.approvalRequests || []),
+      materialRequests: structuredClone(db.materialRequests || []),
+      notifications: structuredClone(db.notifications || []),
+      dashboardAlerts: structuredClone(db.settings?.dashboardAlerts || []),
+      auditLogs: structuredClone(db.auditLogs || [])
+    };
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     // Keep the active workflow position before cancellation makes the order terminal.
     const activeStageBeforeDecision = String(order.factoryStage || '').toLowerCase();
@@ -15734,11 +15841,12 @@ identifier, password } = req.body;
         ];
         if (!db.settings) db.settings = {};
         if (!Array.isArray(db.settings.dashboardAlerts)) db.settings.dashboardAlerts = [];
-        const cancelAlertId = `alert-cancel-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
-        db.settings.dashboardAlerts.unshift({
+        const cancelAlertId = crypto.randomUUID();
+        const cancellationAlert = {
           id: cancelAlertId,
           eventId: cancelAlertId,
           eventType: 'ORDER_CANCELLED',
+          title: `Order #${orderNumber} cancelled · Review required`,
           orderId: orderNumber,
           masterOrderId: orderNumber,
           customerShopName: customerLabel,
@@ -15754,21 +15862,13 @@ identifier, password } = req.body;
           recipientIds: Array.from(targetUsers.keys()),
           colorVariant: 'cancellation',
           createdAt: now,
-          acknowledgedBy: []
-        });
-        for (const [recipientId, recipientRole] of targetUsers) {
-          addUserNotification(db as ExtendedDatabase, recipientId, recipientRole, `Order cancelled · #${orderNumber}`, cancellationDetails.join('\n'), {
-            type: 'cancellation',
-            masterOrderId: orderNumber,
-            customerShopName: customerLabel,
-            customerName: order.customerName || '',
-            details: cancellationDetails,
-            requiresAcknowledgement: false,
-            colorVariant: 'cancellation',
-            targetStage: currentStage,
-            targetDivision: currentDivision
-          });
-        }
+          updatedByRole: 'MAIN_ADMIN',
+          acknowledgedBy: [],
+          requiresAcknowledgement: true
+        };
+        db.settings.dashboardAlerts.unshift(cancellationAlert);
+        addBlockingAlertNotifications(db as ExtendedDatabase, cancellationAlert,
+          Array.from(targetUsers, ([recipientId, recipientRole]) => ({ id: recipientId, role: recipientRole })));
       }
     } else {
       order.cancellationStatus = 'REJECTED';
@@ -15789,8 +15889,18 @@ identifier, password } = req.body;
       `Main Admin ${decision} request ${currentReq.id} for Order #${order.masterOrderId || order.id}`, 
       getClientIp(req)
     );
-    const decisionPersisted = await saveDatabase(db);
-    if (decisionPersisted === false) return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'The Admin decision was not confirmed in storage. Refresh before retrying.' });
+    let decisionPersisted: boolean | void;
+    try { decisionPersisted = await saveDatabase(db); } catch { decisionPersisted = false; }
+    if (decisionPersisted === false) {
+      Object.assign(order, approvalCommitSnapshot.order);
+      db.approvalRequests = approvalCommitSnapshot.approvalRequests;
+      db.materialRequests = approvalCommitSnapshot.materialRequests;
+      db.notifications = approvalCommitSnapshot.notifications;
+      if (!db.settings) db.settings = {};
+      db.settings.dashboardAlerts = approvalCommitSnapshot.dashboardAlerts;
+      db.auditLogs = approvalCommitSnapshot.auditLogs;
+      return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'The Admin decision was not confirmed in storage. Refresh before retrying.' });
+    }
 
     return res.json({
       success: true,
@@ -16028,6 +16138,11 @@ identifier, password } = req.body;
 
     const reason = String(req.body?.reason || '').trim();
     if (!reason) return res.status(400).json({ error: 'A cancellation reason is required.' });
+    const cancellationCommitSnapshot = {
+      order: structuredClone(order), materialRequests: structuredClone(db.materialRequests || []),
+      notifications: structuredClone(db.notifications || []), dashboardAlerts: structuredClone(db.settings?.dashboardAlerts || []),
+      auditLogs: structuredClone(db.auditLogs || [])
+    };
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const previousStage = String(order.factoryStage || '');
     const previousDivision = String(order.factoryDivision || '');
@@ -16059,7 +16174,7 @@ identifier, password } = req.body;
       cancellationTargetRoles.push('ACCOUNTING');
     }
     const cancellationEventId = crypto.randomUUID();
-    const cancellationAlertId = `alert-cancel-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+    const cancellationAlertId = crypto.randomUUID();
     const cancellationTargetDepartment = cancellationDivision === 'RAW_MATERIAL'
       ? 'Store / Raw Material'
       : 'Production Line';
@@ -16071,10 +16186,11 @@ identifier, password } = req.body;
       `Cancellation reason: ${reason}`,
       'This order is terminal. Do not produce, issue material, bill, dispatch, edit, or forward it.'
     ];
-    db.settings.dashboardAlerts.unshift({
+    const cancellationAlert = {
       id: cancellationAlertId,
       eventId: cancellationEventId,
       eventType: 'ORDER_CANCELLED',
+      title: `Order #${order.masterOrderId || order.id} cancelled · Review required`,
       orderId: order.masterOrderId || order.id,
       masterOrderId: order.masterOrderId || order.id,
       customerShopName: order.customerShopName || order.customerName || 'Customer',
@@ -16098,10 +16214,27 @@ identifier, password } = req.body;
         ) ? [String(order.salesRepId)] : [])
       ])),
       createdAt: new Date().toISOString(),
-      acknowledgedBy: []
-    });
-    const cancellationPersisted = await saveDatabase(db);
-    if (cancellationPersisted === false) return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'The cancellation was not confirmed in storage. Refresh before retrying.' });
+      acknowledgedBy: [],
+      requiresAcknowledgement: true
+    };
+    db.settings.dashboardAlerts.unshift(cancellationAlert);
+    const cancellationRecipients = Array.from(new Set(cancellationAlert.recipientIds)).map((recipientId: any) => {
+      const member = (db.members || []).find((item: any) => String(item.id) === String(recipientId));
+      const salesRep = (db.salesReps || []).find((item: any) => String(item.id) === String(recipientId));
+      return { id: String(recipientId), role: String(member?.role || (salesRep ? 'SALES_REPRESENTATIVE' : '')) };
+    }).filter(recipient => recipient.role);
+    addBlockingAlertNotifications(db as ExtendedDatabase, cancellationAlert, cancellationRecipients);
+    let cancellationPersisted: boolean | void;
+    try { cancellationPersisted = await saveDatabase(db); } catch { cancellationPersisted = false; }
+    if (cancellationPersisted === false) {
+      Object.assign(order, cancellationCommitSnapshot.order);
+      db.materialRequests = cancellationCommitSnapshot.materialRequests;
+      db.notifications = cancellationCommitSnapshot.notifications;
+      if (!db.settings) db.settings = {};
+      db.settings.dashboardAlerts = cancellationCommitSnapshot.dashboardAlerts;
+      db.auditLogs = cancellationCommitSnapshot.auditLogs;
+      return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'The cancellation was not confirmed in storage. Refresh before retrying.' });
+    }
     return res.json({ success: true, order, message: 'Order cancelled. Its history remains available.' });
   });
 
@@ -16311,6 +16444,10 @@ identifier, password } = req.body;
           id: `notif-order-edit-${eventId}-${recipient.id}`,
           recipientId: recipient.id,
           recipientRole: recipient.role as AppNotificationRecord['recipientRole'],
+          eventType: 'ORDER_MODIFIED',
+          eventId,
+          alertId: eventId,
+          orderId: order.masterOrderId || order.id,
           title: `Order #${order.masterOrderId || order.id} changed · Review required`,
           message: `Edited by ${editorName} (${actorRole}). ${changeDetails.join('; ') || 'No business fields changed.'}`,
             type: 'modification', masterOrderId: order.masterOrderId || order.id,
@@ -16319,6 +16456,9 @@ identifier, password } = req.body;
             eventKey: `order-edit:${eventId}:${recipient.id}`,
             details: changeDetails,
             colorVariant: isRepEdit ? 'rep-edit' : 'admin-edit',
+            requiresAcknowledgement: true,
+            updatedBy: editorName,
+            updatedByRole: actorRole,
             read: false, readBy: [], acknowledgedBy: [], createdAt: editedAt
         });
       }
@@ -16360,8 +16500,7 @@ identifier, password } = req.body;
         if (!alert || !['ORDER_CANCELLED', 'ORDER_CANCELLATION_REQUESTED', 'ORDER_MODIFIED'].includes(String(alert.eventType || ''))) return false;
         if (alert.eventType === 'ORDER_MODIFIED' && pendingOrderEditReviewEventIds.has(String(alert.eventId || alert.id))) return false;
         if (alert.eventType === 'ORDER_CANCELLED' && ['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'CUSTOMER'].includes(role)) return false;
-        const alreadyAcked = Array.isArray(alert.acknowledgedBy) &&
-          (alert.acknowledgedBy.includes(userId) || (alert.eventType !== 'ORDER_MODIFIED' && alert.acknowledgedBy.includes(role)));
+        const alreadyAcked = Array.isArray(alert.acknowledgedBy) && alert.acknowledgedBy.includes(userId);
         if (alreadyAcked) return false;
 
         if (Array.isArray(alert.recipientIds)) return alert.recipientIds.includes(userId);
@@ -16409,15 +16548,17 @@ identifier, password } = req.body;
         if (!alert.acknowledgedBy.includes(userId)) {
           alert.acknowledgedBy.push(userId);
         }
-        const notification = alert.eventType === 'ORDER_MODIFIED'
-          ? (db.notifications || []).find((item: any) => item.eventKey === `order-edit:${alert.eventId || alert.id}:${userId}`)
-          : undefined;
+        const eventId = String(alert.eventId || alert.id);
+        const notification = (db.notifications || []).find((item: any) =>
+          String(item.recipientId || '') === userId &&
+          (item.eventKey === `order-edit:${eventId}:${userId}` || item.eventKey === `order-alert:${eventId}:${userId}` ||
+            (String(item.alertId || '') === String(alert.id) && String(item.eventId || '') === eventId)));
         const originalNotificationState = notification ? {
           read: notification.read,
           readBy: Array.isArray(notification.readBy) ? [...notification.readBy] : null,
           acknowledgedBy: Array.isArray(notification.acknowledgedBy) ? [...notification.acknowledgedBy] : null
         } : null;
-        if (alert.eventType === 'ORDER_MODIFIED' && notification) {
+        if (notification) {
             if (!Array.isArray(notification.readBy)) notification.readBy = [];
             if (!notification.readBy.includes(userId)) notification.readBy.push(userId);
             if (!Array.isArray(notification.acknowledgedBy)) notification.acknowledgedBy = [];
