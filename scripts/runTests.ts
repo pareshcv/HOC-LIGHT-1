@@ -1684,7 +1684,7 @@ const tests: Test[] = [
         assert.equal(ownEditReview.updatedByRole, 'SALES_REPRESENTATIVE');
         assert(ownEditReview.details.some((detail: string) => detail.includes('Party name: Shop One → Shop One Corrected')));
         assert.deepEqual(ownEditReview.recipientIds, ['member-factory-1'], 'pre-factory edit must notify the Factory Head without unrelated staff');
-        assert(db.notifications.some((notification: any) => notification.eventKey === `order-edit:${ownEditReview.eventId}:member-factory-1'));
+        assert(db.notifications.some((notification: any) => notification.eventKey === `order-edit:${ownEditReview.eventId}:member-factory-1`));
 
         const headEdit = await fetch(base + '/orders/order-2/edit-pre-factory', {
           method: 'POST',
