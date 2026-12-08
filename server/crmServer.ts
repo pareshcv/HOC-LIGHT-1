@@ -9065,7 +9065,7 @@ identifier, password } = req.body;
         customerShopName: order.customerShopName || order.shopName || order.customerName || '',
         customerName: order.customerName || '',
         message: `Order #${orderNumber} was edited by ${editorName}. Review every listed change before continuing.`,
-        division: String(order.factoryDivision || order.division || 'PRODUCTION_LINE').toUpperCase(),
+        division: String(order.factoryDivision || (order as any).division || 'PRODUCTION_LINE').toUpperCase(),
         targetDepartment: String(order.factoryDivision || '').toUpperCase() === 'RAW_MATERIAL' ? 'Storehouse / Storekeeper' : 'Production Line',
         targetStage: String(order.factoryStage || 'new_order'),
         targetDivision: String(order.factoryDivision || order.division || 'PRODUCTION_LINE').toUpperCase(),
