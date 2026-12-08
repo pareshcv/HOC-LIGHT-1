@@ -35,10 +35,20 @@ const fieldLabel = (key: string): string => key.replace(/([a-z0-9])([A-Z])/g, '$
   .replace(/^./, letter => letter.toUpperCase());
 
 /** Human-readable, field-level old → new diff for a committed order edit. */
+const ORDER_FIELD_LABELS = new Map(ORDER_FIELDS);
+const ORDER_INTERNAL_FIELDS = new Set([
+  'id', 'masterOrderId', 'version', 'createdAt', 'updatedAt', 'modifiedAt',
+  'isModifiedByAdmin', 'isModifiedBySalesRep', 'modifiedBy', 'updatedBy',
+  'orderAuditTrail', 'auditTrail', 'orderHistory', 'history', 'approvalHistory'
+]);
+
 export function describeOrderEditDiff(before: any, after: any): string[] {
   const changes: string[] = [];
-  for (const [key, label] of ORDER_FIELDS) {
+  const orderFieldKeys = new Set([...Object.keys(before || {}), ...Object.keys(after || {})]);
+  for (const key of orderFieldKeys) {
+    if (key === 'items' || ORDER_INTERNAL_FIELDS.has(key)) continue;
     if (JSON.stringify(before?.[key]) !== JSON.stringify(after?.[key])) {
+      const label = ORDER_FIELD_LABELS.get(key) || fieldLabel(key);
       changes.push(`${label}: ${display(before?.[key])} → ${display(after?.[key])}`);
     }
   }
