@@ -2362,6 +2362,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     if (!Array.isArray(db.settings.dashboardAlerts)) db.settings.dashboardAlerts = [];
     db.settings.dashboardAlerts.unshift({
       id: `alert-cancel-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+      eventId: `cancel-${crypto.randomUUID()}`,
       eventType: 'ORDER_CANCELLED',
       orderId: id, masterOrderId: id,
       customerShopName: customer, customerName: order.customerName || '',
@@ -15667,6 +15668,9 @@ identifier, password } = req.body;
         );
         const targetUsers = new Map<string, string>();
         for (const member of affectedMembers) targetUsers.set(String(member.id), String(member.role));
+        for (const member of (db.members || []).filter((entry: any) =>
+          entry.status !== 'inactive' && String(entry.role || '').toUpperCase() === 'SALES_HEAD'
+        )) targetUsers.set(String(member.id), String(member.role));
         if (order.salesRepId) targetUsers.set(String(order.salesRepId), 'SALES_REPRESENTATIVE');
         const orderNumber = order.masterOrderId || order.id;
         const customerLabel = order.customerShopName || order.customerName || 'Customer';
@@ -16001,8 +16005,8 @@ identifier, password } = req.body;
     if (!Array.isArray(db.settings.dashboardAlerts)) db.settings.dashboardAlerts = [];
     const cancellationDivision = previousDivision || 'PRODUCTION_LINE';
     const cancellationTargetRoles = cancellationDivision === 'RAW_MATERIAL'
-      ? ['STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER', 'FACTORY_HEAD']
-      : ['PRODUCTION_TEAM', 'FACTORY_MANAGER', 'FACTORY_HEAD'];
+      ? ['STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER', 'FACTORY_HEAD', 'SALES_HEAD']
+      : ['PRODUCTION_TEAM', 'FACTORY_MANAGER', 'FACTORY_HEAD', 'SALES_HEAD'];
     const cancellationTargetDepartment = cancellationDivision === 'RAW_MATERIAL'
       ? 'Store / Raw Material'
       : 'Production Line';
