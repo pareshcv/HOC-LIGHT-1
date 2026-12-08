@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 20405)
-Total output lines: 961
-
 import { stockPlanningFamilies } from '../src/utils/stockPlanningFamilies';
 import { orderAuditContext, resolveOrderAuditIdentity } from '../server/orderAuditContext';
 import { isAccountingStockJvPendingOrder } from '../src/utils/accountingStockJvQueue';
@@ -499,7 +496,21 @@ export const developmentTests = [
       const token = `development-${key}-test-session-token`; tokens.push(token);
       activeSessions.set(token, { token, userId, role, name: key, createdAt: Date.now() });
     }
-    const request = (role: string, url: string, method = 'GET', body?: any) => fetch(`http://127.0.0.1:${address.port}/api${url}`, { method, headers: { 'Content-Type': 'application/json', ...(role ? { Authorization: `Bearer development-${role}-test-session-token` } : {}) }, ...(body ? { body: JSON…405 tokens truncated…r billing history.');
+    const request = (role: string, url: string, method = 'GET', body?: any) => fetch(`http://127.0.0.1:${address.port}/api${url}`, { method, headers: { 'Content-Type': 'application/json', ...(role ? { Authorization: `Bearer development-${role}-test-session-token` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    try {
+      for (const role of ['', 'customer']) assert([401, 403].includes((await request(role, '/orders/universal-search')).status));
+      const found: any = await (await request('a', '/orders/universal-search')).json();
+      assert.deepEqual(found.orders.map((o: any) => o.id), ['dev-order-a', 'dev-order-b', 'dev-ready-production', 'dev-ready-legacy']);
+      assert(!JSON.stringify(found).includes('quotedPrice')); assert(!JSON.stringify(found).includes('invoiceAmount'));
+      const repFiltered: any = await (await request('a', '/orders/universal-search?rep=dev-b')).json();
+      assert.equal(repFiltered.totalMatches, 1); assert.equal(repFiltered.orders[0].id, 'dev-order-b');
+      assert(!JSON.stringify(repFiltered).includes('invoiceAmount'));
+      const headSearch: any = await (await request('head', '/orders/universal-search')).json();
+      assert.equal(headSearch.totalMatches, 4); assert(!JSON.stringify(headSearch).includes('invoiceAmount'));
+      const adminSearch: any = await (await request('admin', '/orders/universal-search')).json();
+      assert.equal(adminSearch.totalMatches, 4); assert(JSON.stringify(adminSearch).includes('quotedPrice')); assert(JSON.stringify(adminSearch).includes('invoiceAmount'));
+      const accountingSearch: any = await (await request('accounting', '/orders/universal-search')).json();
+      assert(!JSON.stringify(accountingSearch).includes('quotedPrice'), 'Accounting should not receive sales-only quoted prices.'); assert(JSON.stringify(accountingSearch).includes('invoiceAmount'), 'Accounting must receive invoice amounts for billing history.');
       const operational = await request('factory', '/orders/universal-search'); assert.equal(operational.status, 200);
       const redacted = JSON.stringify(await operational.json()); assert(!redacted.includes('quotedPrice')); assert(!redacted.includes('invoiceAmount'));
 
