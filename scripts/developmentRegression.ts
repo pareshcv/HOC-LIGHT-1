@@ -25,7 +25,7 @@ import { createCrmReportPdf } from '../server/crmReportPdf';
 import { getStableOrderItemId } from '../server/persistenceUtils';
 import { getMySQLPoolRetryCooldownMs, retryTransientOrderSqlRead } from '../server/mysqlAdapter';
 import { buildFactoryOrderWhatsAppUrl } from '../src/utils/factoryOrderWhatsApp';
-import { buildOrderEditReviewRows, describeOrderEditDiff, getOrderEditReviewRecipients, isOrderEditPriceOnly } from '../src/utils/orderEditReview';
+import { buildOrderEditReviewRows, describeOrderEditDiff, getOrderEditEditor, getOrderEditFallbackChanges, getOrderEditReviewRecipients, isOrderEditPriceOnly } from '../src/utils/orderEditReview';
 import { readFileSync } from 'node:fs';
 
 export const developmentTests = [
@@ -81,6 +81,21 @@ export const developmentTests = [
     assert.equal(isOrderEditPriceOnly(before, quantityEdit), false);
     assert.deepEqual(getOrderEditReviewRecipients(members, before, quantityEdit).map(user => user.id).sort(), ['accounting', 'factory', 'production']);
   }},
+  { name: 'legacy order review alerts recover editor attribution and suppress repeated derived totals', run: () => {
+    assert.deepEqual(getOrderEditEditor({ details: ['Editor: Dishant V (SALES_HEAD)', 'Edited at: 8/12/2026'] }), {
+      name: 'Dishant V', role: 'SALES_HEAD'
+    });
+    assert.deepEqual(getOrderEditEditor({ updatedBy: 'Paresh', details: ['Editor: Other User (ADMIN)'] }), {
+      name: 'Paresh', role: 'ADMIN'
+    });
+    assert.deepEqual(getOrderEditFallbackChanges([
+      'Editor: Dishant V (SALES_HEAD)', 'Edited at: 8/12/2026',
+      'Total quantity: 200 Units → 250 Units', 'Total ordered quantity: 200 → 250',
+      'Row 1 · Quantity: 200 → 250', 'Row 1 · Quoted price: 95 → 99'
+    ], false), ['Row 1 · Quantity: 200 → 250']);
+    assert.deepEqual(getOrderEditFallbackChanges(['Row 1 · Price: 95 → 99'], true), ['Row 1 · Price: 95 → 99']);
+    assert.deepEqual(getOrderEditFallbackChanges(['Row 1 · Price: 95 → 99'], false), []);
+  }},
   { name: 'order edit blocking alert uses a responsive full-screen accessible Notification Center with one modal owner', run: () => {
     const notificationCenter = readFileSync('src/components/dashboard/NotificationCenter.tsx', 'utf8');
     const app = readFileSync('src/App.tsx', 'utf8');
@@ -120,9 +135,11 @@ export const developmentTests = [
     assert.match(navigation, /duration: 2200, iterations: 1/);
     assert.match(themeFixes, /data-order-cancelled="true"/);
     assert.match(server, /changeRows: buildOrderEditReviewRows/);
-    assert.match(server, /if \(role === 'ACCOUNTING'\) return alert/);
+    assert.match(server, /if \(role === 'ACCOUNTING'\) return enriched/);
     assert.match(notificationCenter, /gain\.gain\.setValueAtTime\(0\.32/);
     assert.match(notificationCenter, /navigator\.vibrate\?\.\(\[650, 120, 650, 120, 650\]\)/);
+    assert.match(notificationCenter, /Could not acknowledge notification \(\$\{response\.status\}\)/);
+    assert.match(server, /This review alert is no longer available/);
   }},
   { name: 'filtered billing totals and cancellation review alerts remain event-specific and durable', run: () => {
     const accounting = readFileSync('src/pages/AccountingDashboardPage.tsx', 'utf8');
@@ -829,6 +846,19 @@ export const developmentTests = [
       assert(finalCancellationNotification.acknowledgedBy.includes('dev-factory'));
       const finalAlertsAfterAck: any[] = await (await request('factory', '/admin/alerts')).json();
       assert(!finalAlertsAfterAck.some(alert => alert.id === finalCancellationAlert.id));
+      const legacyFallbackNotification = {
+        id: 'legacy-notif-review-event-dev-factory', recipientId: 'dev-factory', recipientRole: 'FACTORY_MANAGER',
+        eventType: 'ORDER_MODIFIED', eventId: 'legacy-review-event', alertId: 'legacy-review-event',
+        orderId: 'dev-order-a', requiresAcknowledgement: true, read: false, readBy: [], acknowledgedBy: []
+      };
+      db.notifications.push(legacyFallbackNotification);
+      const legacyFallbackAck = await request('factory', '/admin/alerts/legacy-review-event/acknowledge', 'POST', {});
+      assert.equal(legacyFallbackAck.status, 200, 'notification-only durable fallback alerts must acknowledge successfully');
+      assert(legacyFallbackNotification.acknowledgedBy.includes('dev-factory'));
+      assert(legacyFallbackNotification.readBy.includes('dev-factory'));
+      assert.equal(legacyFallbackNotification.acknowledged, true);
+      assert.equal((await request('factory', '/admin/alerts/legacy-review-event/acknowledge', 'POST', {})).status, 200, 'notification-only acknowledgement replays are idempotent');
+      assert.equal((await request('production', '/admin/alerts/legacy-review-event/acknowledge', 'POST', {})).status, 404, 'a different user cannot acknowledge another recipient fallback');
       const names: any = await (await request('admin', '/admin/active-sessions')).json(); assert(JSON.stringify(names).includes('Dealer A'));
       assert.equal((await request('standardAdmin', '/admin/active-sessions')).status, 403, 'the active sessions route must remain strictly MAIN_ADMIN only');
       const orderCountBeforeIdempotencyCheck = db.orders.length;

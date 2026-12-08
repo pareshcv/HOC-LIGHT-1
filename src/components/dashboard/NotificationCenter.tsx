@@ -5,7 +5,7 @@ import { useCustomerAuth } from '../../context/CustomerAuthContext';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { buildNotificationUrl, getNotificationCategory, openNotificationTarget } from '../../utils/notificationNavigation';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../../utils/appDataRefresh';
-import type { OrderEditReviewRow } from '../../utils/orderEditReview';
+import { getOrderEditEditor, getOrderEditFallbackChanges, type OrderEditReviewRow } from '../../utils/orderEditReview';
 
 interface DashboardNotification {
   id: string;
@@ -50,7 +50,17 @@ function toBlockingAlertFromNotification(notification: DashboardNotification): B
   if (!eventId || !inferredType || notification.acknowledged || notification.requiresAcknowledgement === false) return null;
   if (!['ORDER_MODIFIED', 'ORDER_CANCELLATION_REQUESTED', 'ORDER_CANCELLED'].includes(inferredType)) return null;
   const alertId = String(notification.alertId || eventId);
-  return { ...notification, id: alertId, alertId, eventId, eventType: inferredType, orderId: notification.orderId || notification.masterOrderId, requiresAcknowledgement: true };
+  const editor = inferredType === 'ORDER_MODIFIED' ? getOrderEditEditor(notification) : null;
+  return {
+    ...notification,
+    id: alertId,
+    alertId,
+    eventId,
+    eventType: inferredType,
+    orderId: notification.orderId || notification.masterOrderId,
+    ...(editor ? { updatedBy: editor.name, updatedByRole: editor.role || notification.updatedByRole } : {}),
+    requiresAcknowledgement: true
+  };
 }
 
 function mergeBlockingAlerts(...groups: BlockingAlert[][]): BlockingAlert[] {
@@ -714,7 +724,10 @@ export const NotificationCenter: React.FC = () => {
         ? `/api/admin/alerts/${encodeURIComponent(notification.id)}/acknowledge`
         : `/api/notifications/${encodeURIComponent(notification.id)}/acknowledge`;
       const response = await fetch(endpoint, { method: 'POST', headers: authHeaders, credentials: 'same-origin' });
-      if (!response.ok) throw new Error('Could not acknowledge notification');
+      if (!response.ok) {
+        const failure = await response.json().catch(() => null);
+        throw new Error(String(failure?.message || failure?.error || `Could not acknowledge notification (${response.status})`));
+      }
       if ('eventType' in notification) {
         const data = await response.json();
         const alert = data?.alert;
@@ -993,14 +1006,18 @@ export const NotificationCenter: React.FC = () => {
             <p className="mt-2 text-sm font-bold">Review required</p>
             <div id="required-order-alert-message" className={`mt-4 max-h-[45dvh] overflow-y-auto rounded-xl border-2 p-3 text-sm font-semibold leading-relaxed sm:p-5 sm:text-base ${pendingColor === 'admin-edit' ? 'border-emerald-300 bg-white text-slate-950' : pendingColor === 'rep-edit' ? 'border-sky-300 bg-white text-slate-950' : pendingColor === 'cancel-request' ? 'border-rose-300 bg-white text-slate-950' : 'border-white bg-white text-slate-950'}`}>
               {blockingPending.eventType === 'ORDER_MODIFIED' ? <>
-                <p><strong>Edited by:</strong> {blockingPending.updatedBy || 'Unknown'}{blockingPending.updatedByRole ? ` (${blockingPending.updatedByRole})` : ''}</p>
+                {(() => {
+                  const editor = getOrderEditEditor(blockingPending);
+                  return <p><strong>Edited by:</strong> {editor.name}{editor.role ? ` (${editor.role})` : ''}</p>;
+                })()}
                 {blockingPending.createdAt && <p><strong>Time:</strong> {new Date(blockingPending.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} (Asia/Kolkata)</p>}
                 <div className="mt-3 space-y-3">
                   {(blockingPending.changeRows || []).map(row => <div key={row.rowNumber} className="grid gap-2 sm:grid-cols-2">
-                    {row.oldLine && <div className="rounded-lg border border-rose-300 bg-rose-100 p-3"><strong>Old · Row {row.rowNumber}</strong><p>Supply type: {row.oldLine.supplyType}</p><p>Specification: {row.oldLine.specification}</p><p>Quantity: {row.oldLine.quantity} {row.oldLine.unit}</p>{identity?.role?.toUpperCase() === 'ACCOUNTING' && (row.changedFields.includes('Price') || row.changedFields.includes('Removed')) && row.oldLine.price && <p>Price: {row.oldLine.price}</p>}</div>}
-                    {row.newLine && <div className="rounded-lg border border-emerald-300 bg-emerald-100 p-3"><strong>New · Row {row.rowNumber}</strong><p>Supply type: {row.newLine.supplyType}</p><p>Specification: {row.newLine.specification}</p><p>Quantity: {row.newLine.quantity} {row.newLine.unit}</p>{identity?.role?.toUpperCase() === 'ACCOUNTING' && (row.changedFields.includes('Price') || row.changedFields.includes('Added')) && row.newLine.price && <p>Price: {row.newLine.price}</p>}</div>}
+                    {row.oldLine && <div className="rounded-lg border border-rose-300 bg-rose-100 p-3"><strong>Old · Row {row.rowNumber}</strong><p>Supply type: {row.oldLine.supplyType}</p><p>Specification: {row.oldLine.specification}</p><p>Quantity: {row.oldLine.quantity} {row.oldLine.unit}</p>{identity?.role?.toUpperCase() === 'ACCOUNTING' && row.oldLine.price && row.oldLine.price !== '—' && <p>Price: {row.oldLine.price}</p>}</div>}
+                    {row.newLine && <div className="rounded-lg border border-emerald-300 bg-emerald-100 p-3"><strong>New · Row {row.rowNumber}</strong><p>Supply type: {row.newLine.supplyType}</p><p>Specification: {row.newLine.specification}</p><p>Quantity: {row.newLine.quantity} {row.newLine.unit}</p>{identity?.role?.toUpperCase() === 'ACCOUNTING' && row.newLine.price && row.newLine.price !== '—' && <p>Price: {row.newLine.price}</p>}</div>}
                   </div>)}
-                  {(!blockingPending.changeRows || blockingPending.changeRows.length === 0) && (blockingPending.details || []).filter(line => !/quoted price|unit price|selling price|price:/i.test(line)).map((line, index) => <p key={index}>{line}</p>)}
+                  {(!blockingPending.changeRows || blockingPending.changeRows.length === 0) && getOrderEditFallbackChanges(blockingPending.details, identity?.role?.toUpperCase() === 'ACCOUNTING').map((line, index) => <p key={index}>{line}</p>)}
+                  {(!blockingPending.changeRows || blockingPending.changeRows.length === 0) && getOrderEditFallbackChanges(blockingPending.details, identity?.role?.toUpperCase() === 'ACCOUNTING').length === 0 && <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950">This older review event does not contain an order-line snapshot. The order record remains unchanged by this review screen.</p>}
                 </div>
               </> : <>
                 <p><strong>Order ID:</strong> {String(blockingPending.masterOrderId || blockingPending.orderId || '')}</p>

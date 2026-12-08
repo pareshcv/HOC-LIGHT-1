@@ -30,6 +30,41 @@ export interface OrderEditReviewRow {
   changedFields: string[];
 }
 
+/** Reads editor attribution from both current alerts and older durable payloads. */
+export function getOrderEditEditor(alert: any): { name: string; role: string } {
+  let name = String(alert?.updatedBy || '').trim();
+  let role = String(alert?.updatedByRole || '').trim();
+  if (/^(?:unknown|n\/?a)$/i.test(name)) name = '';
+  if (/^(?:unknown|n\/?a)$/i.test(role)) role = '';
+  if (!name || !role) {
+    const details: unknown[] = Array.isArray(alert?.details) ? alert.details : [];
+    const attribution = details.map(value => String(value || '').trim()).find(value => /^(?:editor|edited by)\s*:/i.test(value));
+    const match = attribution?.match(/^(?:editor|edited by)\s*:\s*(.*?)(?:\s*\(([^()]*)\))?\s*$/i);
+    if (match) {
+      if (!name) name = match[1].trim();
+      if (!role) role = String(match[2] || '').trim();
+    }
+  }
+  if (!name) {
+    const messageMatch = String(alert?.message || '').match(/edited by\s+(.+?)(?:\s*\(([^()]*)\))?(?:[.!]|$)/i);
+    if (messageMatch) {
+      name = messageMatch[1].trim();
+      if (!role) role = String(messageMatch[2] || '').trim();
+    }
+  }
+  return { name: name || 'Unknown', role };
+}
+
+/** Drops redundant derived totals from legacy review payloads. */
+export function getOrderEditFallbackChanges(details: unknown, includePrice: boolean): string[] {
+  if (!Array.isArray(details)) return [];
+  const derivedTotal = /^(?:total quantity|total ordered quantity|total deliverable quantity|accepted quantity|to manufacture quantity|custom\s*[·:]\s*quantity)\s*:/i;
+  const attribution = /^(?:editor|edited by|edited at|time)\s*:/i;
+  const price = /quoted price|unit price|selling price|price\s*:/i;
+  return details.map(value => String(value || '').trim()).filter(Boolean)
+    .filter(line => !derivedTotal.test(line) && !attribution.test(line) && (includePrice || !price.test(line)));
+}
+
 const lineValue = (item: any, keys: string[], fallback = '—'): string => {
   for (const key of keys) {
     const value = item?.[key];
