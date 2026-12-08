@@ -2678,7 +2678,7 @@ export const CrmManagementTab: React.FC = () => {
                     id={`order-card-mobile-${ord.id}`}
                     data-theme-order-card="true"
                     data-order-id={ord.masterOrderId || ord.id}
-                    data-order-edit-actor={(ord as any).isModifiedBySalesRep ? 'sales' : (ord as any).isModifiedByAdmin ? 'admin' : undefined}
+                    data-order-edit-actor={!isOrderCancelled(ord) && (ord as any).isModifiedBySalesRep ? 'sales' : !isOrderCancelled(ord) && (ord as any).isModifiedByAdmin ? 'admin' : undefined}
                     className={`rounded-xl border border-slate-200 p-2.5 shadow-sm ${isOrderCancelled(ord) ? '!bg-rose-100 !border-rose-400' : (ord as any).isModifiedBySalesRep ? '!bg-sky-100' : (ord as any).isModifiedByAdmin ? '!bg-emerald-100' : getAlternatingOrderCardClass(orderIndex)}`}
                   >
                     <div className="flex min-w-0 items-start justify-between gap-2">
