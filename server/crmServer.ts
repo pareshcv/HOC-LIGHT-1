@@ -15568,10 +15568,11 @@ identifier, password } = req.body;
   });
 
   // Main Admin Decision on Pending Approval Request
-  router.post('/orders/:id/admin-approval-decision', async (req: Request, res: Response) => {
+  router.post('/orders/:id/admin-approval-decision', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { decision, adminName, adminNotes } = req.body;
+    const { decision, adminNotes } = req.body;
+    const adminActor = (req as any).user || {};
 
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
@@ -15592,7 +15593,7 @@ identifier, password } = req.body;
     const activeStageBeforeDecision = String(order.factoryStage || '').toLowerCase();
     const activeDivisionBeforeDecision = String(order.factoryDivision || '').toUpperCase();
     const isApprove = decision === 'APPROVE';
-    const reviewer = adminName || 'Main Admin';
+    const reviewer = String(adminActor.name || adminActor.identifier || 'Main Admin');
     const notes = adminNotes || (isApprove ? 'Approved by Main Admin' : 'Declined by Main Admin');
 
     currentReq.status = isApprove ? 'APPROVED' : 'DECLINED';
