@@ -26,7 +26,7 @@ import { isProductionLineOrder, normalizeOrderStage } from '../src/utils/orderQu
 import { verifiedStockJvItems } from '../src/utils/stockJvUtils';
 import { summarizeMountingPcbAutomaticUsage, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../src/utils/mountingPcbUtils';
 import { appendInstructionHistory } from '../src/utils/instructionHistoryUtils';
-import { describeOrderEditDiff, getOrderEditReviewRecipients } from '../src/utils/orderEditReview';
+import { buildOrderEditReviewRows, describeOrderEditDiff, getOrderEditReviewRecipients, type OrderEditReviewRow } from '../src/utils/orderEditReview';
 import { getInquiryPiHistory } from '../src/utils/inquiryPiHistory';
 import { formatUniversalItemLine, editedOrderItemLine } from '../src/utils/universalOrderItemUtils';
 import { createCrmReportPdf, sumCrmReportRevenue, type CrmReportSections } from './crmReportPdf';
@@ -186,6 +186,7 @@ export interface AppNotificationRecord {
   targetDepartment?: string;
   targetStage?: string;
   targetDivision?: string;
+  changeRows?: OrderEditReviewRow[];
 }
 
 export interface ExtendedDatabase {
@@ -2114,9 +2115,18 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     const eventId = String(alert.eventId || alert.id || '');
     if (!eventId) return;
     for (const recipient of recipients) {
+      const isAccounting = String(recipient.role || '').toUpperCase() === 'ACCOUNTING';
+      const details = Array.isArray(alert.details) ? alert.details.filter((line: unknown) => isAccounting || !/quoted price|unit price|selling price|price\s*:/i.test(String(line))) : [];
+      const changeRows = Array.isArray(alert.changeRows) ? alert.changeRows.map((row: any) => ({
+        ...row,
+        oldLine: row.oldLine && !isAccounting ? Object.fromEntries(Object.entries(row.oldLine).filter(([key]) => key !== 'price')) : row.oldLine,
+        newLine: row.newLine && !isAccounting ? Object.fromEntries(Object.entries(row.newLine).filter(([key]) => key !== 'price')) : row.newLine
+      })) : [];
       addUserNotification(db, String(recipient.id), recipient.role,
         String(alert.title || `Order review required · #${alert.orderId || alert.masterOrderId || ''}`),
-        String(alert.message || ''), {
+        alert.eventType === 'ORDER_MODIFIED'
+          ? `Edited by ${alert.updatedBy || 'Unknown'} (${alert.updatedByRole || recipient.role}). Review the changed order rows.`
+          : String(alert.message || ''), {
           eventKey: `order-alert:${eventId}:${recipient.id}`,
           eventType: alert.eventType,
           eventId,
@@ -2126,7 +2136,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
           masterOrderId: String(alert.masterOrderId || alert.orderId || ''),
           customerShopName: alert.customerShopName,
           customerName: alert.customerName,
-          details: Array.isArray(alert.details) ? alert.details : [],
+          details,
+          changeRows,
           colorVariant: alert.colorVariant,
           requiresAcknowledgement: true,
           updatedBy: alert.updatedBy,
@@ -8313,6 +8324,7 @@ identifier, password } = req.body;
       targetStage: String(order.factoryStage || 'running'),
       targetDivision: division,
       details: [`Editor: ${editorName} (${authRole || 'MAIN_ADMIN'})`, `Edited at: ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} (Asia/Kolkata)`, ...describeOrderEditDiff(orderBefore, order)],
+      changeRows: buildOrderEditReviewRows(orderBefore, order, true),
       colorVariant: ['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(authRole) ? 'admin-edit' : 'rep-edit',
       updatedBy: editorName,
       updatedByRole: authRole || 'MAIN_ADMIN',
@@ -9128,6 +9140,7 @@ identifier, password } = req.body;
           `Edited at: ${new Date(editedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} (Asia/Kolkata)`,
           ...(changes.length ? changes : ['No business fields changed.'])
         ],
+        changeRows: buildOrderEditReviewRows(beforeOrderSnapshot, order, true),
         colorVariant: actorRole === 'MAIN_ADMIN' || actorRole === 'ADMIN' ? 'admin-edit' : 'rep-edit',
         recipientIds: reviewRecipients.map(recipient => recipient.id),
         recipientDetails: reviewRecipients,
@@ -9140,13 +9153,14 @@ identifier, password } = req.body;
           recipientId: recipient.id,
           recipientRole: recipient.role as AppNotificationRecord['recipientRole'],
           title: `Order #${orderNumber} changed · Review required`,
-          message: `Edited by ${editorName} (${actorRole}). ${changes.join('; ') || 'No business fields changed.'}`,
+          message: `Edited by ${editorName} (${actorRole}). Review the changed order rows.`,
           type: 'modification',
           masterOrderId: orderNumber,
           customerShopName: order.customerShopName || order.customerName || '',
           customerName: order.customerName || '',
           eventKey: `order-edit:${eventId}:${recipient.id}`,
-          details: changes,
+          details: changes.filter((line: string) => String(recipient.role).toUpperCase() === 'ACCOUNTING' || !/quoted price|unit price|selling price|price\s*:/i.test(line)),
+          changeRows: buildOrderEditReviewRows(beforeOrderSnapshot, order, String(recipient.role).toUpperCase() === 'ACCOUNTING'),
           colorVariant: actorRole === 'MAIN_ADMIN' || actorRole === 'ADMIN' ? 'admin-edit' : 'rep-edit',
           read: false,
           readBy: [],
@@ -16428,6 +16442,7 @@ identifier, password } = req.body;
           `Edited at: ${new Date(editedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} (Asia/Kolkata)`,
           ...(changeDetails.length ? changeDetails : ['No business fields changed.'])
         ],
+        changeRows: buildOrderEditReviewRows(beforeOrderSnapshot, order, true),
         colorVariant: isRepEdit ? 'rep-edit' : 'admin-edit',
         recipientIds: reviewRecipients.map(recipient => recipient.id),
         recipientDetails: reviewRecipients,
@@ -16449,12 +16464,13 @@ identifier, password } = req.body;
           alertId: eventId,
           orderId: order.masterOrderId || order.id,
           title: `Order #${order.masterOrderId || order.id} changed · Review required`,
-          message: `Edited by ${editorName} (${actorRole}). ${changeDetails.join('; ') || 'No business fields changed.'}`,
+          message: `Edited by ${editorName} (${actorRole}). Review the changed order rows.`,
             type: 'modification', masterOrderId: order.masterOrderId || order.id,
             customerShopName: order.customerShopName || order.customerName || 'Customer',
             customerName: order.customerName || '',
             eventKey: `order-edit:${eventId}:${recipient.id}`,
-            details: changeDetails,
+            details: changeDetails.filter((line: string) => String(recipient.role).toUpperCase() === 'ACCOUNTING' || !/quoted price|unit price|selling price|price\s*:/i.test(line)),
+            changeRows: buildOrderEditReviewRows(beforeOrderSnapshot, order, String(recipient.role).toUpperCase() === 'ACCOUNTING'),
             colorVariant: isRepEdit ? 'rep-edit' : 'admin-edit',
             requiresAcknowledgement: true,
             updatedBy: editorName,
@@ -16513,7 +16529,19 @@ identifier, password } = req.body;
         return false;
       });
 
-      return res.json(activeAlerts);
+      const recipientAlerts = activeAlerts.map((alert: any) => {
+        if (role === 'ACCOUNTING') return alert;
+        const changeRows = Array.isArray(alert.changeRows) ? alert.changeRows.map((row: any) => ({
+          ...row,
+          oldLine: row.oldLine ? Object.fromEntries(Object.entries(row.oldLine).filter(([key]) => key !== 'price')) : null,
+          newLine: row.newLine ? Object.fromEntries(Object.entries(row.newLine).filter(([key]) => key !== 'price')) : null
+        })) : alert.changeRows;
+        const details = Array.isArray(alert.details)
+          ? alert.details.filter((line: unknown) => !/quoted price|unit price|selling price|price\s*:/i.test(String(line)))
+          : alert.details;
+        return { ...alert, changeRows, details };
+      });
+      return res.json(recipientAlerts);
     } catch (error: any) {
  
      console.error('[API Error] /admin/alerts failed:', error);
