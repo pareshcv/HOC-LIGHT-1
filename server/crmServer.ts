@@ -8907,7 +8907,7 @@ identifier, password } = req.body;
     );
   };
 
-  const handleEditPreFactoryOrder = (req: Request, res: Response) => {
+  const handleEditPreFactoryOrder = async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { items, customerId, customerShopName, factoryInstructions, piInstructions, notes, deliveryTimeline, emergencyProduction, updatedBy, needChangeInPi, generatePiHere } = req.body;
@@ -8960,7 +8960,7 @@ identifier, password } = req.body;
     const selectedShopName = selectedCustomer ? String(selectedCustomer.shopName || selectedCustomer.fullName || '').trim() : customerShopName;
     const previousItemSnapshot = JSON.stringify(order.items || []);
     const previousOrderRevisionSnapshot = createAccountingOrderRevisionSnapshot(order);
-    applyOrderEditsAndAudit(order, { customerShopName: selectedShopName, items }, editorName, 'SALES_REPRESENTATIVE');
+    applyOrderEditsAndAudit(order, { customerShopName: selectedShopName, items }, editorName, actorRole);
     order.isModifiedBySalesRep = true;
     order.isModifiedByAdmin = false;
     order.modifiedAt = new Date().toISOString();
@@ -9022,18 +9022,18 @@ identifier, password } = req.body;
       'Order Edited Before Factory Acceptance',
       `Order specifications/quantities updated by ${editorName} prior to factory floor acceptance.`,
       editorName,
-      'SALES_REPRESENTATIVE',
+      actorRole,
       { itemsCount: order.items.length, totalQuantity: order.totalQuantity }
     );
 
     recommendPiReviewAfterChange(db, order, String(editorName), previousItemSnapshot);
     if (needChangeInPi && !generatePiHere) {
-      markPiRevisionPendingFromEdit(db, order, String(editorName), 'SALES_REPRESENTATIVE');
+      markPiRevisionPendingFromEdit(db, order, editorName, actorRole);
     }
     reopenAccountingReviewAfterOrderEdit(db, order, String(editorName), previousOrderRevisionSnapshot);
-    logAudit(db, editorName, 'sales_rep', 'ADMIN_ACTION', `Edited pre-factory order ${id}`, getClientIp(req));
-    appendWorkflowInstruction(order, factoryInstructions, 'FACTORY_ROUTING', 'Factory / delivery instructions', editorName, 'SALES_REPRESENTATIVE');
-    appendWorkflowInstruction(order, piInstructions, 'ORDER_PI', 'Order PI instructions', editorName, 'SALES_REPRESENTATIVE');
+    logAudit(db, editorName, actorRole.toLowerCase(), 'ADMIN_ACTION', `Edited pre-factory order ${id}`, getClientIp(req));
+    appendWorkflowInstruction(order, factoryInstructions, 'FACTORY_ROUTING', 'Factory / delivery instructions', editorName, actorRole);
+    appendWorkflowInstruction(order, piInstructions, 'ORDER_PI', 'Order PI instructions', editorName, actorRole);
     appendWorkflowInstruction(order, notes, 'ORDER_EDIT', 'Order edit instructions', editorName, actorRole);
 
     // Persist one recipient-scoped blocking review event with the order edit.
@@ -9053,6 +9053,7 @@ identifier, password } = req.body;
     if (!Array.isArray(db.settings.dashboardAlerts)) db.settings.dashboardAlerts = [];
     const editedAt = new Date().toISOString();
     if (reviewRecipients.length > 0) {
+      if (!Array.isArray(db.notifications)) db.notifications = [];
       pendingOrderEditReviewEventIds.add(eventId);
       db.settings.dashboardAlerts.unshift({
         id: eventId,
