@@ -23,6 +23,7 @@ import { appendInstructionHistory, formatInstructionByline, getInstructionAuthor
 import { canGoBackFromAppState, createAppNavigationState } from '../src/utils/appNavigationHistory';
 import { createCrmReportPdf } from '../server/crmReportPdf';
 import { getStableOrderItemId } from '../server/persistenceUtils';
+import { retryTransientOrderSqlRead } from '../server/mysqlAdapter';
 import { buildFactoryOrderWhatsAppUrl } from '../src/utils/factoryOrderWhatsApp';
 import { describeOrderEditDiff, getOrderEditReviewRecipients } from '../src/utils/orderEditReview';
 import { readFileSync } from 'node:fs';
@@ -91,6 +92,39 @@ export const developmentTests = [
     assert.match(salesRep, /Filtered billed value:/);
     assert.match(salesRep, /!bg-sky-100/);
     assert.match(navigation, /iterations: 5/);
+  }},
+  { name: 'Finish Driver text survives suggestion formatting, stage display, and order JSON round trips', run: () => {
+    const exact = 'Finish Driver 12W 300MA HPF';
+    const selected: any = {
+      id: 'finish-driver-line', supplyType: 'Driver', itemType: 'Driver',
+      modelNumber: 'Driver', productName: exact, customName: exact, variant: exact,
+      orderLine: exact, quantity: 20, unit: 'Pcs'
+    };
+    assert.equal(formatUniversalItemLine(selected, { includeSupplyType: false, includeQuantity: false }), exact);
+    assert.equal(formatOrderItemLine(selected, { includeSupplyType: false }), exact);
+    const persisted = JSON.parse(JSON.stringify(selected));
+    for (const stage of ['new_order', 'order_confirmed', 'material_requested', 'in_production', 'qc_inspection', 'packing', 'dispatch', 'completed']) {
+      const stagedOrder = JSON.parse(JSON.stringify({ id: stage, factoryStage: stage, items: [persisted] }));
+      const html = renderToStaticMarkup(React.createElement(OrderItemMatrixTable, { items: stagedOrder.items }));
+      assert(html.includes(exact), `Finish Driver wording must remain visible at ${stage}`);
+    }
+  }},
+  { name: 'transient SQL order reads retry once while permanent errors fail without retry', run: async () => {
+    let attempts = 0;
+    const value = await retryTransientOrderSqlRead(async () => {
+      attempts += 1;
+      if (attempts === 1) throw Object.assign(new Error('temporary socket reset'), { code: 'ECONNRESET' });
+      return 'read successfully';
+    }, 'regression fixture');
+    assert.equal(value, 'read successfully');
+    assert.equal(attempts, 2, 'one transient failure should permit exactly one retry');
+
+    let permanentAttempts = 0;
+    await assert.rejects(() => retryTransientOrderSqlRead(async () => {
+      permanentAttempts += 1;
+      throw Object.assign(new Error('bad SQL'), { code: 'ER_BAD_FIELD_ERROR' });
+    }, 'permanent regression fixture'));
+    assert.equal(permanentAttempts, 1, 'SQL/schema errors must fail immediately without retry');
   }},
   { name: 'Stock planning names and order counts follow physical stock families', run: () => {
     const line = (productName: string, supplyType: string) => ({
