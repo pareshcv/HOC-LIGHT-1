@@ -1673,7 +1673,15 @@ const tests: Test[] = [
           body: JSON.stringify({ customerShopName: 'Shop One Corrected' })
         });
         assert.equal(ownEdit.status, 200, 'Owner pre-factory edit succeeds');
+        const ownEditBody = await ownEdit.json() as any;
         assert.equal(db.orders[0].customerShopName, 'Shop One Corrected');
+        const ownEditReview = db.settings.dashboardAlerts.find((alert: any) => alert.eventId === ownEditBody.reviewEventId);
+        assert(ownEditReview && ownEditReview.requiresAcknowledgement, 'authorized Sales Representative edits must create a blocking review event');
+        assert.equal(ownEditReview.updatedBy, 'Rep One', 'review editor identity must come from the authenticated session');
+        assert.equal(ownEditReview.updatedByRole, 'SALES_REPRESENTATIVE');
+        assert(ownEditReview.details.some((detail: string) => detail.includes('Party name: Shop One → Shop One Corrected')));
+        assert.deepEqual(ownEditReview.recipientIds, ['member-factory-1'], 'pre-factory edit must notify the Factory Head without unrelated staff');
+        assert(db.notifications.some((notification: any) => notification.eventKey === `order-edit:${ownEditReview.eventId}:member-factory-1'));
 
         // 7. Dispatch-done without authorization (Customer or Rep) returns 403
         const repDispatch = await fetch(base + '/orders/order-1/dispatch-done', {
