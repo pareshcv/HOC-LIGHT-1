@@ -16053,19 +16053,25 @@ identifier, password } = req.body;
     const cancellationTargetRoles = cancellationDivision === 'RAW_MATERIAL'
       ? ['STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER', 'FACTORY_HEAD', 'SALES_HEAD']
       : ['PRODUCTION_TEAM', 'FACTORY_MANAGER', 'FACTORY_HEAD', 'SALES_HEAD'];
+    if (getOrderEditReviewRecipients(db.members || [], order, order).some(recipient => String(recipient.role || '').toUpperCase() === 'ACCOUNTING')) {
+      cancellationTargetRoles.push('ACCOUNTING');
+    }
+    const cancellationEventId = crypto.randomUUID();
+    const cancellationAlertId = `alert-cancel-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
     const cancellationTargetDepartment = cancellationDivision === 'RAW_MATERIAL'
       ? 'Store / Raw Material'
       : 'Production Line';
     const cancellationDetails = [
       `Customer: ${order.customerShopName || order.customerName || 'Customer'}`,
       `Order items: ${(order.items || []).map((item: any) => `${item.productName || item.modelNumber || item.itemName || 'Item'} · ${item.quantity || 0} ${item.unit || 'pcs'}`).join('; ') || 'No item details recorded'}`,
-      `Changed by: ${actorName} (Admin)`,
+      `Cancellation approved by: ${actorName} (Admin)`,
       `Active stage before cancellation: ${previousStage || 'unknown'} · ${cancellationTargetDepartment}`,
       `Cancellation reason: ${reason}`,
       'This order is terminal. Do not produce, issue material, bill, dispatch, edit, or forward it.'
     ];
     db.settings.dashboardAlerts.unshift({
-      id: `alert-cancel-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+      id: cancellationAlertId,
+      eventId: cancellationEventId,
       eventType: 'ORDER_CANCELLED',
       orderId: order.masterOrderId || order.id,
       masterOrderId: order.masterOrderId || order.id,
@@ -16079,9 +16085,15 @@ identifier, password } = req.body;
       targetStage: previousStage || 'running',
       updatedBy: actorName,
       colorVariant: 'cancellation',
-      recipientIds: (db.members || [])
-        .filter((member: any) => member.status !== 'inactive' && cancellationTargetRoles.includes(String(member.role || '').toUpperCase()))
-        .map((member: any) => String(member.id)),
+      updatedBy: actorName,
+      updatedByRole: 'MAIN_ADMIN',
+      recipientIds: Array.from(new Set([
+        ...(db.members || [])
+          .filter((member: any) => member.status !== 'inactive' && cancellationTargetRoles.includes(String(member.role || '').toUpperCase()))
+          .map((member: any) => String(member.id)),
+        ...(order.salesRepId && (db.members || []).some((member: any) => String(member.id) === String(order.salesRepId) && member.status !== 'inactive')
+          ? [String(order.salesRepId)] : [])
+      ])),
       createdAt: new Date().toISOString(),
       acknowledgedBy: []
     });
