@@ -65,6 +65,26 @@ export const developmentTests = [
     assert.match(notificationCenter, /bg-rose-700/);
     assert.doesNotMatch(app, /DashboardAlerts|ORDER_MODIFIED/);
   }},
+  { name: 'filtered billing totals and cancellation review alerts remain event-specific and durable', run: () => {
+    const accounting = readFileSync('src/pages/AccountingDashboardPage.tsx', 'utf8');
+    const notificationCenter = readFileSync('src/components/dashboard/NotificationCenter.tsx', 'utf8');
+    const navigation = readFileSync('src/utils/notificationNavigation.ts', 'utf8');
+    const crm = readFileSync('src/components/admin/CrmManagementTab.tsx', 'utf8');
+    const server = readFileSync('server/crmServer.ts', 'utf8');
+    assert.match(accounting, /filteredBillingHistoryOrders/);
+    assert.match(accounting, /filteredBillingHistoryTotal/);
+    assert.match(accounting, /Search results:/);
+    assert.match(accounting, /Filtered total:/);
+    assert.match(notificationCenter, /ORDER_CANCELLATION_REQUESTED/);
+    assert.match(notificationCenter, /cancel-request/);
+    assert.match(notificationCenter, /ORDER_MODIFIED/);
+    assert.match(server, /createCancellationReviewAlert/);
+    assert.match(server, /ORDER_CANCELLATION_REQUESTED/);
+    assert.match(server, /ORDER_CANCELLATION_REVIEW_PENDING/);
+    assert.match(server, /eventType: 'ORDER_CANCELLED'/);
+    assert.match(crm, /attempt < 3/);
+    assert.match(navigation, /iterations: 5/);
+  }},
   { name: 'Stock planning names and order counts follow physical stock families', run: () => {
     const line = (productName: string, supplyType: string) => ({
       productName, supplyType, variant: supplyType + ' · ' + productName, quantity: 2
