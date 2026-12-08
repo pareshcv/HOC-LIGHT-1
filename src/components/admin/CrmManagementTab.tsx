@@ -1262,7 +1262,21 @@ export const CrmManagementTab: React.FC = () => {
         q: orderSearchQuery.trim()
       });
       if (append && olderOrdersCursor) params.set('cursor', olderOrdersCursor);
-      const res = await fetch(`/api/orders?${params.toString()}`, { signal: controller.signal });
+      let res: Response | undefined;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          const response = await fetch(`/api/orders?${params.toString()}`, { signal: controller.signal });
+          if (response.status < 500 || attempt === 2) {
+            res = response;
+            break;
+          }
+        } catch (error) {
+          if (controller.signal.aborted || attempt === 2) throw error;
+        }
+        await new Promise(resolve => window.setTimeout(resolve, 250 * (attempt + 1)));
+        if (controller.signal.aborted) return null;
+      }
+      if (!res) throw new Error('Orders request did not return a response.');
       if (!res.ok) {
         if (orderRequestSequence === crmOrderRequestSequenceRef.current) setOrdersFeedError(`CRM orders could not be read (HTTP ${res.status}). Retry the request.`);
         return res.status >= 500 ? null : false;
@@ -2665,7 +2679,7 @@ export const CrmManagementTab: React.FC = () => {
                     data-theme-order-card="true"
                     data-order-id={ord.masterOrderId || ord.id}
                     data-order-edit-actor={(ord as any).isModifiedBySalesRep ? 'sales' : (ord as any).isModifiedByAdmin ? 'admin' : undefined}
-                    className={`rounded-xl border border-slate-200 p-2.5 shadow-sm ${isOrderCancelled(ord) ? getAlternatingOrderCardClass(orderIndex, true) : (ord as any).isModifiedBySalesRep ? 'bg-sky-100' : (ord as any).isModifiedByAdmin ? 'bg-emerald-100' : getAlternatingOrderCardClass(orderIndex)}`}
+                    className={`rounded-xl border border-slate-200 p-2.5 shadow-sm ${isOrderCancelled(ord) ? '!bg-rose-100 !border-rose-400' : (ord as any).isModifiedBySalesRep ? '!bg-sky-100' : (ord as any).isModifiedByAdmin ? '!bg-emerald-100' : getAlternatingOrderCardClass(orderIndex)}`}
                   >
                     <div className="flex min-w-0 items-start justify-between gap-2">
                       <a
