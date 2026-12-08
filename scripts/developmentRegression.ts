@@ -565,6 +565,20 @@ export const developmentTests = [
         assert(event.date); assert(event.time); assert.equal(event.timeZone, 'Asia/Kolkata');
         assert.equal(event.formattedDate, formatAuditTimestamp(event.timestamp));
       }
+      const persistedOrderBeforeFailedEdit = JSON.stringify(db.orders.find((order: any) => order.id === 'dev-order-a'));
+      const alertsBeforeFailedEdit = (db.settings.dashboardAlerts || []).length;
+      failNextSave = true;
+      const failedOrderEdit = await request('admin', '/admin/orders/dev-order-a/modify-items', 'PUT', {
+        items: [{ id: 'dev-item', variant: 'This edit must roll back', quantity: 2 }]
+      });
+      assert.equal(failedOrderEdit.status, 503, 'an order edit must fail closed when persistence declines the commit');
+      assert.equal(JSON.stringify(db.orders.find((order: any) => order.id === 'dev-order-a')), persistedOrderBeforeFailedEdit,
+        'a failed order save must restore the complete order and version');
+      assert.equal((db.settings.dashboardAlerts || []).length, alertsBeforeFailedEdit,
+        'a failed order save must not publish a blocking review event');
+      const alertsAfterFailedEdit: any[] = await (await request('factory', '/admin/alerts')).json();
+      assert(!alertsAfterFailedEdit.some(alert => alert.details?.some((detail: string) => detail.includes('This edit must roll back'))));
+
       const ledgerBeforeEdit = JSON.stringify(db.stockJvRecords);
       const approvalBeforeEdit = JSON.stringify(db.orders[0].piRevisions);
       assert.equal((await request('factory', '/admin/orders/dev-order-a/modify-items', 'PUT', { items: [{ id: 'dev-item', variant: 'Forged operational edit' }] })).status, 403);
