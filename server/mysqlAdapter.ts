@@ -56,6 +56,16 @@ let lastFailedAttempt = 0;
 let lastErrorMsg: string | null = null;
 let lastAccessDeniedIp: string | null = null;
 const RETRY_COOLDOWN_MS = 15000;
+const USER_CONNECTION_QUOTA_COOLDOWN_MS = 60 * 60 * 1000;
+let lastFailedRetryCooldownMs = RETRY_COOLDOWN_MS;
+
+export function getMySQLPoolRetryCooldownMs(error: any): number {
+  const code = String(error?.code || '').toUpperCase();
+  const message = String(error?.message || error || '');
+  return code === 'ER_USER_LIMIT_REACHED' || /max_connections_per_hour/i.test(message)
+    ? USER_CONNECTION_QUOTA_COOLDOWN_MS
+    : RETRY_COOLDOWN_MS;
+}
 
 type RelationalSnapshotSignatures = Map<string, Map<string, string>>;
 const AUXILIARY_DOMAIN_TABLES = [
@@ -168,6 +178,7 @@ export function resetMySQLPool() {
   }
   pool = null;
   lastFailedAttempt = 0;
+  lastFailedRetryCooldownMs = RETRY_COOLDOWN_MS;
   lastErrorMsg = null;
   lastAccessDeniedIp = null;
 }
@@ -533,7 +544,7 @@ async function createMySQLPool(force = false): Promise<mysql.Pool | null> {
     }
   }
 
-  if (!force && Date.now() - lastFailedAttempt < RETRY_COOLDOWN_MS) {
+  if (!force && Date.now() - lastFailedAttempt < lastFailedRetryCooldownMs) {
     return null;
   }
 
@@ -557,7 +568,8 @@ async function createMySQLPool(force = false): Promise<mysql.Pool | null> {
         database: config.database,
         port: config.port,
         waitForConnections: true,
-        connectionLimit: 10,
+        connectionLimit: 5,
+        maxIdle: 5,
         queueLimit: 0,
         connectTimeout: 4000,
         enableKeepAlive: true,
@@ -1072,6 +1084,7 @@ async function createMySQLPool(force = false): Promise<mysql.Pool | null> {
       const code = error?.code || '';
       const msg = error?.message || String(error);
       lastErrorMsg = msg;
+      lastFailedRetryCooldownMs = getMySQLPoolRetryCooldownMs(error);
       
       lastAccessDeniedIp = null;
 
