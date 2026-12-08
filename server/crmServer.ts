@@ -12954,6 +12954,48 @@ identifier, password } = req.body;
     return eventId;
   };
 
+  const createFinalCancellationAlert = (db: any, order: any, actorName: string, actorRole: string, request: any, previousStage: string, previousDivision: string, notes = '') => {
+    if (!db.settings) db.settings = {};
+    if (!Array.isArray(db.settings.dashboardAlerts)) db.settings.dashboardAlerts = [];
+    const orderNumber = order.masterOrderId || order.id;
+    const operational = getOrderEditReviewRecipients(db.members || [], order, order);
+    const salesHeads = (db.members || [])
+      .filter((member: any) => member && member.status !== 'inactive' && String(member.role || '').toUpperCase() === 'SALES_HEAD')
+      .map((member: any) => ({ id: String(member.id), role: String(member.role), name: String(member.name || member.memberId || member.id) }));
+    const related = new Map<string, { id: string; role: string; name: string }>();
+    for (const member of [...operational, ...salesHeads]) related.set(member.id, member);
+    if (order.salesRepId) {
+      const owner = (db.members || []).find((member: any) => member.status !== 'inactive' && String(member.id) === String(order.salesRepId));
+      if (owner) related.set(String(owner.id), { id: String(owner.id), role: String(owner.role), name: String(owner.name || owner.memberId || owner.id) });
+    }
+    const eventId = crypto.randomUUID();
+    const details = [
+      `Customer: ${order.customerShopName || order.customerName || 'Customer'}`,
+      `Order items: ${(order.items || []).map((item: any) => `${item.productName || item.modelNumber || item.itemName || 'Item'} · ${item.quantity || 0} ${item.unit || 'pcs'}`).join('; ') || 'No item details recorded'}`,
+      `Cancellation requested by: ${request?.requestedBy || request?.requesterName || request?.requesterRole || 'Staff'}`,
+      `Cancellation reason: ${request?.reason || order.cancellationReason || 'No reason recorded'}`,
+      `Admin approved by: ${actorName} (${actorRole})`,
+      `Admin note: ${notes || '—'}`,
+      `Active stage before cancellation: ${previousStage || 'unknown'} · ${previousDivision || 'operations'}`,
+      'This order is cancelled. Do not produce, issue material, bill, dispatch, edit, or forward it.'
+    ];
+    db.settings.dashboardAlerts.unshift({
+      id: eventId, eventId, eventType: 'ORDER_CANCELLED',
+      orderId: orderNumber, masterOrderId: orderNumber,
+      customerShopName: order.customerShopName || order.customerName || 'Customer',
+      customerName: order.customerName || '', updatedBy: actorName, updatedByRole: actorRole,
+      message: `Order #${orderNumber} was cancelled by ${actorName} after Admin approval.`,
+      details, division: previousDivision || order.factoryDivision || 'PRODUCTION_LINE',
+      targetDivision: previousDivision || order.factoryDivision || 'PRODUCTION_LINE',
+      targetDepartment: 'Sales Head and assigned operational teams',
+      targetStage: previousStage || 'running', createdAt: new Date().toISOString(),
+      colorVariant: 'cancellation', recipientIds: Array.from(related.keys()),
+      recipientDetails: Array.from(related.values()), acknowledgedBy: [], requiresAcknowledgement: true
+    });
+    db.settings.dashboardAlerts = db.settings.dashboardAlerts.slice(0, 5000);
+    return eventId;
+  };
+
   // A cancellation has one pending request per order across both legacy request stores.
   // This prevents different dashboards/endpoints from creating parallel cancellation cards.
   const deduplicatePendingCancellationRequests = (db: any, order: any) => {
@@ -13127,10 +13169,12 @@ identifier, password } = req.body;
   });
 
   // Main Admin Decision: Approve or Reject Request
-  router.post('/orders/requests/:reqId/decision', (req: Request, res: Response) => {
+  router.post('/orders/requests/:reqId/decision', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { reqId } = req.params;
-    const { decision, adminNotes, adminName } = req.body;
+    const { decision, adminNotes } = req.body;
+    const adminActor = (req as any).user || {};
+    const decisionBy = String(adminActor.name || adminActor.identifier || 'Main Admin');
 
     if (!decision || (decision !== 'APPROVE' && decision !== 'REJECT')) {
       return res.status(400).json({ error: 'Valid decision (APPROVE or REJECT) is required.' });
@@ -13151,7 +13195,7 @@ identifier, password } = req.body;
     const previousDivision = String(order.factoryDivision || '');
 
     request.status = decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
-    request.adminDecisionBy = adminName || 'Super Admin';
+    request.adminDecisionBy = decisionBy;
     request.adminDecisionAt = new Date().toISOString();
     request.adminNotes = adminNotes;
 
@@ -13173,6 +13217,7 @@ identifier, password } = req.body;
         order.cancellationStatus = 'APPROVED';
         (db.materialRequests || []).filter((r: any) => r.masterOrderId === (order.masterOrderId || order.id) && r.status !== 'ISSUED' && r.status !== 'COMPLETED').forEach((r: any) => { r.status = 'CANCELLED'; });
         notifyCustomerRequestCancellation(db, order, previousStage, previousDivision, request.reason, adminNotes || '');
+        createFinalCancellationAlert(db, order, decisionBy, String(adminActor.role || 'MAIN_ADMIN'), request, previousStage, previousDivision, adminNotes || '');
       } else if (request.requestType === 'MODIFICATION') {
         // Apply changes
         if (request.requestedData?.totalQuantity) {
@@ -13210,7 +13255,8 @@ identifier, password } = req.body;
       logAudit(db, request.adminDecisionBy || 'Super Admin', 'super_admin', 'REQUEST_REJECTED', `Admin rejected ${request.requestType} request #${reqId} for Order #${order.id}`, getClientIp(req));
     }
 
-    saveDatabase(db);
+    const decisionPersisted = await saveDatabase(db);
+    if (decisionPersisted === false) return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'The Admin decision was not confirmed in storage. Refresh before retrying.' });
 
     return res.json({
       success: true,
