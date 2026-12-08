@@ -12966,7 +12966,9 @@ identifier, password } = req.body;
     for (const member of [...operational, ...salesHeads]) related.set(member.id, member);
     if (order.salesRepId) {
       const owner = (db.members || []).find((member: any) => member.status !== 'inactive' && String(member.id) === String(order.salesRepId));
+      const salesRep = (db.salesReps || []).find((rep: any) => rep.status !== 'inactive' && String(rep.id) === String(order.salesRepId));
       if (owner) related.set(String(owner.id), { id: String(owner.id), role: String(owner.role), name: String(owner.name || owner.memberId || owner.id) });
+      else if (salesRep) related.set(String(order.salesRepId), { id: String(order.salesRepId), role: 'SALES_REPRESENTATIVE', name: String(salesRep.name || order.salesRepId) });
     }
     const eventId = crypto.randomUUID();
     const details = [
@@ -16090,8 +16092,10 @@ identifier, password } = req.body;
         ...(db.members || [])
           .filter((member: any) => member.status !== 'inactive' && cancellationTargetRoles.includes(String(member.role || '').toUpperCase()))
           .map((member: any) => String(member.id)),
-        ...(order.salesRepId && (db.members || []).some((member: any) => String(member.id) === String(order.salesRepId) && member.status !== 'inactive')
-          ? [String(order.salesRepId)] : [])
+        ...(order.salesRepId && (
+          (db.members || []).some((member: any) => String(member.id) === String(order.salesRepId) && member.status !== 'inactive') ||
+          (db.salesReps || []).some((rep: any) => String(rep.id) === String(order.salesRepId) && rep.status !== 'inactive')
+        ) ? [String(order.salesRepId)] : [])
       ])),
       createdAt: new Date().toISOString(),
       acknowledgedBy: []
