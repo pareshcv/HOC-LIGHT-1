@@ -1626,6 +1626,9 @@ const tests: Test[] = [
       activeSessions.set('token-factory', {
         token: 'token-factory', userId: 'member-factory-1', role: 'FACTORY_MANAGER', name: 'Factory Head', identifier: 'factory-1', createdAt: Date.now()
       });
+      activeSessions.set('token-sales-head', {
+        token: 'token-sales-head', userId: 'head-1', role: 'SALES_HEAD', name: 'Sales Head', identifier: 'head-1', createdAt: Date.now()
+      });
 
       try {
         // 1. GET /orders without token returns 401
@@ -1683,6 +1686,19 @@ const tests: Test[] = [
         assert.deepEqual(ownEditReview.recipientIds, ['member-factory-1'], 'pre-factory edit must notify the Factory Head without unrelated staff');
         assert(db.notifications.some((notification: any) => notification.eventKey === `order-edit:${ownEditReview.eventId}:member-factory-1'));
 
+        const headEdit = await fetch(base + '/orders/order-2/edit-pre-factory', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-sales-head' },
+          body: JSON.stringify({ customerShopName: 'Head Reviewed Shop' })
+        });
+        assert.equal(headEdit.status, 200, 'authorized Sales Head pre-factory edit succeeds');
+        const headEditBody = await headEdit.json() as any;
+        assert.notEqual(headEditBody.reviewEventId, ownEditReview.eventId, 'each edit must have a unique review event ID');
+        const headReview = db.settings.dashboardAlerts.find((alert: any) => alert.eventId === headEditBody.reviewEventId);
+        assert.equal(headReview.updatedBy, 'Sales Head');
+        assert.equal(headReview.updatedByRole, 'SALES_HEAD');
+        assert(headReview.details.some((detail: string) => detail.includes('Party name: Shop Two → Head Reviewed Shop')));
+
         // 7. Dispatch-done without authorization (Customer or Rep) returns 403
         const repDispatch = await fetch(base + '/orders/order-1/dispatch-done', {
           method: 'POST',
@@ -1717,6 +1733,7 @@ const tests: Test[] = [
         activeSessions.delete('token-rep-2');
         activeSessions.delete('token-cust-1');
         activeSessions.delete('token-factory');
+        activeSessions.delete('token-sales-head');
         await new Promise<void>((resolve, reject) => server.close(err => err ? reject(err) : resolve()));
       }
     }
