@@ -119,7 +119,7 @@ try {
   );
   assert.equal(
     piCaption,
-    ['Cash Amount: ₹400.00', 'Bank Amount: ₹600.00', 'Total Amount: ₹1,000.00', 'Please find attached PI for your review and approval.'].join('\n\n'),
+    ['Cash Amount: ₹400.00\nBank Amount: ₹600.00\nTotal Amount: ₹1,000.00', 'Please find attached PI for your review and approval.'].join('\n\n'),
   );
 
   console.log('Image compression and PI share checks passed: WebP cap, resolution fallback, PDF pass-through, and one-message payment details.');
