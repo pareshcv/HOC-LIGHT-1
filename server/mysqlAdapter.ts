@@ -2727,7 +2727,7 @@ export async function loadOrdersForCustomer(customerId: string): Promise<any[] |
         return [];
       }
     });
-    await hydrateOrderItems(currentPool, orders);
+    await retryTransientOrderSqlRead(() => hydrateOrderItems(currentPool, orders), 'staff order item details');
     return orders;
   } catch (error) {
     console.error('[Hostinger MySQL] Customer-scoped order read failed; using the in-memory fallback:', error);
@@ -2925,7 +2925,7 @@ export async function loadOrderByIdFromRelational(id: string): Promise<{ order: 
     const order = JSON.parse(String(rows[0].data_json || 'null'));
     if (!order || typeof order !== 'object') return { order: null, available: false };
     const canonicalOrder = applySqlOrderVersion(order, rows[0]);
-    await hydrateOrderItems(currentPool, [canonicalOrder]);
+    await retryTransientOrderSqlRead(() => hydrateOrderItems(currentPool, [canonicalOrder]), 'single order item details');
     return { order: canonicalOrder, available: true };
   } catch (error) {
     console.error('[Hostinger MySQL] Order detail read failed.', error);
