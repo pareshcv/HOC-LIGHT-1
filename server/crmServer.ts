@@ -16160,7 +16160,7 @@ identifier, password } = req.body;
   });
 
   // Acknowledge an alert
-  router.post('/admin/alerts/:id/acknowledge', (req: Request, res: Response) => {
+  router.post('/admin/alerts/:id/acknowledge', async (req: Request, res: Response) => {
     try {
       const db = ensureCrmDataInitialized(getDatabase());
       const { id } = req.params;
@@ -16197,7 +16197,10 @@ identifier, password } = req.body;
             notification.read = true;
           }
         }
-        saveDatabase(db);
+        const persisted = await saveDatabase(db);
+        if (persisted === false) {
+          return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'Could not save the alert acknowledgement. Please retry.' });
+        }
         return res.json({ success: true, alert: {
           id: alert.id,
           eventType: alert.eventType,
