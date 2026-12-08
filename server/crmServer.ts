@@ -13095,10 +13095,7 @@ identifier, password } = req.body;
       const actor = (req as any).user || {};
       newRequest.requesterId = String(actor.userId || newRequest.requesterId || '');
       newRequest.requesterName = String(actor.name || actor.identifier || newRequest.requesterName || 'Order requester');
-      newRequest.requesterRole = String(actor.role || newRequest.requesterRole || 'CUSTOMER');
-      newRequest.requestedBy = newRequest.requesterName;
-      newRequest.requestedByRole = newRequest.requesterRole;
-      newRequest.requestedAt = newRequest.createdAt;
+      newRequest.requesterRole = String(actor.role || newRequest.requesterRole || 'CUSTOMER') as OrderRequestRecord['requesterRole'];
       createCancellationReviewAlert(db, order, newRequest);
     }
 
