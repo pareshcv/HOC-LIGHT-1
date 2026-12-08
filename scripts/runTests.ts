@@ -1592,7 +1592,8 @@ const tests: Test[] = [
         members: [
           { id: 'member-rep-1', memberId: '9000000001', name: 'Rep One', role: 'SALES_REPRESENTATIVE', mobile: '9000000001', status: 'active' },
           { id: 'member-rep-2', memberId: '9000000002', name: 'Rep Two', role: 'SALES_REPRESENTATIVE', mobile: '9000000002', status: 'active' },
-          { id: 'member-factory-1', memberId: 'factory-1', name: 'Factory Head', role: 'FACTORY_MANAGER', mobile: '9000000003', status: 'active' }
+          { id: 'member-factory-1', memberId: 'factory-1', name: 'Factory Head', role: 'FACTORY_MANAGER', mobile: '9000000003', status: 'active' },
+          { id: 'head-1', memberId: 'head-1', name: 'Sales Head', role: 'SALES_HEAD', mobile: '9000000004', status: 'active' }
         ],
         orders: [
           { id: 'order-1', masterOrderId: 'ORD-1', customerId: 'c1', salesRepId: 'rep-1', customerName: 'Customer One', customerShopName: 'Shop One', factoryStage: 'new_order', items: [{ id: 'i1', productName: 'Fixture', modelNumber: 'M1', quantity: 10 }] },
