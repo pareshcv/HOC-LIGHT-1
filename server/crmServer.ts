@@ -13148,9 +13148,9 @@ identifier, password } = req.body;
     db.notifications.unshift({
       id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       recipientRole: 'MAIN_ADMIN',
-      title: `New Order ${requestType === 'CANCELLATION' ? 'Cancellation' : 'Modification'} Request`,
+      title: `New Order ${isCancellationRequest ? 'Cancellation' : 'Modification'} Request`,
       message: `${newRequest.requesterName} requested ${requestType.toLowerCase()} for Order #${order.masterOrderId || order.id}. Reason: ${newRequest.reason}`,
-      type: requestType === 'CANCELLATION' ? 'cancellation' : 'modification',
+      type: isCancellationRequest ? 'cancellation' : 'modification',
       masterOrderId: order.masterOrderId || order.id,
       requestId: newRequest.id,
       read: false,
@@ -13211,7 +13211,7 @@ identifier, password } = req.body;
     }
 
     if (decision === 'APPROVE') {
-      if (request.requestType === 'CANCELLATION') {
+      if (request.isCancellationRequest) {
         order.orderStatus = 'cancelled';
         order.factoryStage = 'cancelled';
         order.cancellationStatus = 'APPROVED';
@@ -13249,7 +13249,7 @@ identifier, password } = req.body;
 
       logAudit(db, request.adminDecisionBy || 'Super Admin', 'super_admin', 'REQUEST_APPROVED', `Admin approved ${request.requestType} request #${reqId} for Order #${order.id}`, getClientIp(req));
     } else {
-      if (request.requestType === 'CANCELLATION') {
+      if (request.isCancellationRequest) {
         order.cancellationStatus = 'REJECTED';
       }
       logAudit(db, request.adminDecisionBy || 'Super Admin', 'super_admin', 'REQUEST_REJECTED', `Admin rejected ${request.requestType} request #${reqId} for Order #${order.id}`, getClientIp(req));
