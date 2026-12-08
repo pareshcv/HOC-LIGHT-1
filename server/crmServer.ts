@@ -8946,8 +8946,8 @@ identifier, password } = req.body;
     const rollbackEdit = () => {
       for (const key of Object.keys(order)) delete (order as any)[key];
       Object.assign(order, beforeOrderSnapshot);
-      if (beforeNotifications) db.notifications = beforeNotifications; else delete db.notifications;
-      if (beforeAuditLogs) db.auditLogs = beforeAuditLogs; else delete db.auditLogs;
+      if (beforeNotifications) db.notifications = beforeNotifications; else delete (db as any).notifications;
+      if (beforeAuditLogs) db.auditLogs = beforeAuditLogs; else delete (db as any).auditLogs;
       if (!db.settings) db.settings = {};
       if (beforeDashboardAlerts) db.settings.dashboardAlerts = beforeDashboardAlerts;
       else delete db.settings.dashboardAlerts;
