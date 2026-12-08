@@ -28,6 +28,14 @@ import { describeOrderEditDiff, getOrderEditReviewRecipients } from '../src/util
 import { readFileSync } from 'node:fs';
 
 export const developmentTests = [
+  { name: 'startup fallback appearance has one canonical override block', run: () => {
+    const index = readFileSync('index.html', 'utf8');
+    assert.equal((index.match(/background:\\s*#f8fafc\\s*!important/g) || []).length, 1);
+    assert.equal((index.match(/color:\\s*#111827\\s*!important/g) || []).length, 1);
+    assert.equal((index.match(/#hoc-startup-boot-network\\s*\\{\\s*display:\\s*none\\s*!important;/g) || []).length, 1);
+    assert.equal((index.match(/#hoc-startup-boot-mark\\s*\\{/g) || []).length, 0,
+      'the obsolete mark box rule should stay removed because the image is the visible fallback');
+  }},
   { name: 'order edit review diffs preserve exact old/new fields, item changes, and stage-specific recipients', run: () => {
     const before = { factoryDivision: 'RAW_MATERIAL', factoryStage: 'material_requested', materialStoreKeeperId: 'store-a', stockJournalStatus: 'POSTED', invoiceNumber: 'INV-1', items: [{ id: 'line-a', modelNumber: 'OLD', quantity: 2, supplierCode: 'A' }] };
     const after = { ...before, factoryStage: 'material_requested', billingStatus: 'BILLING_PENDING', items: [{ id: 'line-a', modelNumber: 'NEW', quantity: 3, supplierCode: 'B' }, { id: 'line-b', modelNumber: 'ADDED', quantity: 1 }] };
