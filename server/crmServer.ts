@@ -13211,7 +13211,7 @@ identifier, password } = req.body;
     }
 
     if (decision === 'APPROVE') {
-      if (request.isCancellationRequest) {
+      if (isCancellationType(request.requestType)) {
         order.orderStatus = 'cancelled';
         order.factoryStage = 'cancelled';
         order.cancellationStatus = 'APPROVED';
@@ -13249,7 +13249,7 @@ identifier, password } = req.body;
 
       logAudit(db, request.adminDecisionBy || 'Super Admin', 'super_admin', 'REQUEST_APPROVED', `Admin approved ${request.requestType} request #${reqId} for Order #${order.id}`, getClientIp(req));
     } else {
-      if (request.isCancellationRequest) {
+      if (isCancellationType(request.requestType)) {
         order.cancellationStatus = 'REJECTED';
       }
       logAudit(db, request.adminDecisionBy || 'Super Admin', 'super_admin', 'REQUEST_REJECTED', `Admin rejected ${request.requestType} request #${reqId} for Order #${order.id}`, getClientIp(req));
