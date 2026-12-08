@@ -1,12 +1,17 @@
 const ORDER_FIELDS: Array<[string, string]> = [
-  ['customerName', 'Customer name'], ['customerShopName', 'Party name'],
+  ['customerId', 'Customer ID'], ['customerName', 'Customer name'], ['customerShopName', 'Party name'],
   ['customerMobile', 'Customer mobile'], ['customerCity', 'Customer city'],
-  ['customerAddress', 'Customer address'], ['salesRepName', 'Sales representative'],
+  ['customerAddress', 'Customer address'], ['shopName', 'Shop name'], ['city', 'City'],
+  ['salesRepId', 'Sales representative ID'], ['salesRepName', 'Sales representative'],
+  ['salesRepMobile', 'Sales representative mobile'],
   ['deliveryTimeline', 'Delivery timeline'], ['emergencyProduction', 'Emergency production'],
   ['piRequired', 'PI required'], ['shareInstructions', 'Share instructions'],
   ['factoryInstructions', 'Factory instructions'], ['piInstructions', 'PI instructions'],
   ['notes', 'Order notes'], ['orderStatus', 'Order status'], ['factoryStage', 'Factory stage'],
-  ['billingStatus', 'Billing status'], ['stockJournalStatus', 'Stock journal status']
+  ['billingStatus', 'Billing status'], ['stockJournalStatus', 'Stock journal status'],
+  ['totalQuantity', 'Total quantity'], ['totalOrderedQty', 'Total ordered quantity'],
+  ['totalDeliverableQty', 'Total deliverable quantity'], ['acceptedQuantity', 'Accepted quantity'],
+  ['toManufactureQty', 'To manufacture quantity']
 ];
 
 const ITEM_FIELDS: Array<[string, string]> = [
@@ -25,6 +30,9 @@ const display = (value: unknown): string => {
 
 const itemIdentity = (item: any, index: number): string =>
   String(item?.modelNumber || item?.productName || item?.itemName || item?.id || `Item ${index + 1}`);
+
+const fieldLabel = (key: string): string => key.replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+  .replace(/^./, letter => letter.toUpperCase());
 
 /** Human-readable, field-level old → new diff for a committed order edit. */
 export function describeOrderEditDiff(before: any, after: any): string[] {
@@ -50,6 +58,18 @@ export function describeOrderEditDiff(before: any, after: any): string[] {
     for (const [key, label] of ITEM_FIELDS) {
       if (JSON.stringify(old?.[key]) !== JSON.stringify(item?.[key])) {
         changes.push(`${identity} · ${label}: ${display(old?.[key])} → ${display(item?.[key])}`);
+      }
+    }
+    const knownFields = new Set(ITEM_FIELDS.map(([key]) => key));
+    const retainedOperationalFields = new Set([
+      'id', 'readyStockQty', 'issuedQuantity', 'actualIssuedQty', 'producedQuantity',
+      'qcPassedQuantity', 'actualQuantity', 'materialRequestedQty', 'toManufactureQty'
+    ]);
+    const extraFields = new Set([...Object.keys(old || {}), ...Object.keys(item || {})]);
+    for (const key of extraFields) {
+      if (knownFields.has(key) || retainedOperationalFields.has(key)) continue;
+      if (JSON.stringify(old?.[key]) !== JSON.stringify(item?.[key])) {
+        changes.push(`${identity} · ${fieldLabel(key)}: ${display(old?.[key])} → ${display(item?.[key])}`);
       }
     }
   });
