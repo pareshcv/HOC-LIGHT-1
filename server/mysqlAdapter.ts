@@ -2735,11 +2735,38 @@ export async function loadOrdersForCustomer(customerId: string): Promise<any[] |
   }
 }
 
+const TRANSIENT_ORDER_SQL_READ_CODES = new Set([
+  'ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EPIPE', 'EHOSTUNREACH', 'ENETUNREACH',
+  'PROTOCOL_CONNECTION_LOST', 'PROTOCOL_ENQUEUE_AFTER_FATAL_ERROR', 'ER_CON_COUNT_ERROR', 'ER_SERVER_SHUTDOWN'
+]);
+
+/** Retry only transient connection failures around idempotent SQL reads; never retry writes. */
+export async function retryTransientOrderSqlRead<T>(
+  read: () => Promise<T>,
+  operation: string,
+  maxAttempts = 2
+): Promise<T> {
+  let lastError: any;
+  for (let attempt = 1; attempt <= Math.max(1, maxAttempts); attempt += 1) {
+    try {
+      return await read();
+    } catch (error: any) {
+      lastError = error;
+      const code = String(error?.code || '').toUpperCase();
+      if (!TRANSIENT_ORDER_SQL_READ_CODES.has(code) || attempt >= maxAttempts) throw error;
+      console.warn('[Hostinger MySQL] Retrying transient order read', JSON.stringify({ operation, code, attempt }));
+      await new Promise(resolve => setTimeout(resolve, 100 * attempt));
+    }
+  }
+  throw lastError;
+}
+
 /** Read one SQL order set without making list-column backfill readiness a read prerequisite. */
 export async function loadOrdersFromPool(currentPool: mysql.Pool): Promise<any[] | null> {
   try {
-    const [rows]: any = await currentPool.execute(
-      'SELECT id, data_json, version FROM orders ORDER BY created_at DESC, id DESC'
+    const [rows]: any = await retryTransientOrderSqlRead(
+      () => currentPool.execute('SELECT id, data_json, version FROM orders ORDER BY created_at DESC, id DESC'),
+      'staff order list'
     );
     const orders = (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
       try {
@@ -2886,10 +2913,13 @@ export async function loadOrderByIdFromRelational(id: string): Promise<{ order: 
       OR (JSON_VALID(data_json) AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.masterOrderId')) IN (${marks}))
       OR (JSON_VALID(data_json) AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.orderNumber')) IN (${marks}))
       OR (JSON_VALID(data_json) AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.orderNo')) IN (${marks}))`;
-    const [rows]: any = await currentPool.execute(
-      `SELECT id, data_json, version FROM orders WHERE ${lookup}
-       ORDER BY (id IN (${marks})) DESC, created_at DESC, id DESC LIMIT 1`,
-      [...references, ...references, ...references, ...references, ...references]
+    const [rows]: any = await retryTransientOrderSqlRead(
+      () => currentPool.execute(
+        `SELECT id, data_json, version FROM orders WHERE ${lookup}
+         ORDER BY (id IN (${marks})) DESC, created_at DESC, id DESC LIMIT 1`,
+        [...references, ...references, ...references, ...references, ...references]
+      ),
+      'single order detail'
     );
     if (!Array.isArray(rows) || !rows.length) return { order: null, available: true };
     const order = JSON.parse(String(rows[0].data_json || 'null'));
@@ -2915,8 +2945,9 @@ export async function loadOrderSideEffectRecordsFromMySQL(
   const currentPool = await initMySQLPool();
   if (!currentPool) return null;
   try {
-    const [rows]: any = await currentPool.execute(
-      `SELECT id, data_json FROM ${tables[collection]} ORDER BY created_at DESC, id DESC`
+    const [rows]: any = await retryTransientOrderSqlRead(
+      () => currentPool.execute(`SELECT id, data_json FROM ${tables[collection]} ORDER BY created_at DESC, id DESC`),
+      `${collection} side effects`
     );
     return (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
       try {
