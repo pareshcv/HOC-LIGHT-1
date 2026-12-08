@@ -386,7 +386,13 @@ export const developmentTests = [
       ], orderRequests: [], approvalRequests: []
     };
     let saves = 0;
-    const app = express(); app.use(express.json()); app.use('/api', createCrmRouter(() => db, () => { saves++; }));
+    let failNextSave = false;
+    const app = express(); app.use(express.json()); app.use('/api', createCrmRouter(() => db, async () => {
+      saves++;
+      const shouldFail = failNextSave;
+      failNextSave = false;
+      return !shouldFail;
+    }));
     const server = app.listen(0, '127.0.0.1');
     await new Promise<void>(resolve => server.once('listening', resolve));
     const address: any = server.address();
@@ -578,6 +584,12 @@ export const developmentTests = [
       assert(!storeAlerts.some(alert => alert.id === firstReviewEvent.id));
       const accountingAlerts: any[] = await (await request('accounting', '/admin/alerts')).json();
       assert(accountingAlerts.some(alert => alert.id === firstReviewEvent.id));
+      failNextSave = true;
+      const failedAcknowledgement = await request('factory', `/admin/alerts/${firstReviewEvent.id}/acknowledge`, 'POST', {});
+      assert.equal(failedAcknowledgement.status, 503, 'acknowledgement must not report success when persistence fails');
+      assert.deepEqual(firstReviewEvent.acknowledgedBy, [], 'failed persistence must restore the pending per-user acknowledgement');
+      const stillPendingAlerts: any[] = await (await request('factory', '/admin/alerts')).json();
+      assert(stillPendingAlerts.some(alert => alert.eventId === firstReviewEvent.eventId), 'failed acknowledgement must remain pending for retry');
       assert.equal((await request('factory', `/admin/alerts/${firstReviewEvent.id}/acknowledge`, 'POST', {})).status, 200);
       assert.deepEqual(firstReviewEvent.acknowledgedBy, ['dev-factory']);
       const factoryNotification = db.notifications.find((notification: any) => notification.eventKey === `order-edit:${firstReviewEvent.eventId}:dev-factory`);
