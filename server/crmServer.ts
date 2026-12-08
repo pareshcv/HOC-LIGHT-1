@@ -1717,7 +1717,9 @@ export function createCrmRouter(
       res.status(403).json({ error: 'You are not allowed to perform this workflow step.' });
       return false;
     }
-    if (['PENDING', 'PENDING_CANCELLATION'].includes(String(order?.cancellationStatus || order?.approvalPendingStatus || '').trim().toUpperCase())) {
+    if ([order?.cancellationStatus, order?.approvalPendingStatus].some(status =>
+      ['PENDING', 'PENDING_CANCELLATION'].includes(String(status || '').trim().toUpperCase())
+    )) {
       res.status(409).json({ error: 'Order is paused while its cancellation request awaits Admin review.', code: 'ORDER_CANCELLATION_REVIEW_PENDING' });
       return false;
     }
