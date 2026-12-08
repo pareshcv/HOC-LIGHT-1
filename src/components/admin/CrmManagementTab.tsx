@@ -902,6 +902,14 @@ export const CrmManagementTab: React.FC = () => {
     }), orderSortBy);
   }, [orders, isOrdersViewLoaded, factoryOrderTab, orderSearchQuery, orderRepFilter, orderCustomerFilter, orderStatusFilter, orderSortBy]);
 
+  const filteredBilledValue = filteredOrders.reduce((sum, order: any) => {
+    const invoiceValue = Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount) || 0;
+    const splitInvoiceValue = Array.isArray(order.deliveryParts)
+      ? order.deliveryParts.reduce((partSum: number, part: any) => partSum + (Number(part.invoiceAmount) || 0), 0)
+      : 0;
+    return sum + (invoiceValue || splitInvoiceValue);
+  }, 0);
+
   const hasActiveOrderFilters = orderSearchQuery.trim() !== '' || orderRepFilter !== 'ALL' || orderCustomerFilter !== 'ALL' || orderStatusFilter !== 'ALL' || orderSortBy !== 'NEWEST_FIRST';
 
   const resetOrderFilters = () => {
@@ -2649,11 +2657,14 @@ export const CrmManagementTab: React.FC = () => {
                 )}
               </div>
 
+              <div className="flex flex-wrap items-center justify-end gap-3">
               <div className="font-mono text-[11px] font-bold text-slate-700">
                 Filtered Total Quantity:{' '}
                 <span className="text-amber-600 font-black">
                   {filteredOrders.reduce((sum, o) => sum + (o.totalOrderedQty || parseInt(String(o.totalQuantity), 10) || 0), 0)} Units
                 </span>
+              </div>
+                <div className="font-mono text-[11px] font-bold text-slate-700">Filtered billed value: <span className="text-emerald-700 font-black">₹{filteredBilledValue.toLocaleString('en-IN')}</span></div>
               </div>
             </div>
           </div>
