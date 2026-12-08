@@ -71,6 +71,7 @@ export const developmentTests = [
     const navigation = readFileSync('src/utils/notificationNavigation.ts', 'utf8');
     const crm = readFileSync('src/components/admin/CrmManagementTab.tsx', 'utf8');
     const salesRep = readFileSync('src/pages/SalesRepDashboardPage.tsx', 'utf8');
+    const orderWrites = readFileSync('src/utils/orderWriteIdempotency.ts', 'utf8');
     const server = readFileSync('server/crmServer.ts', 'utf8');
     assert.match(accounting, /filteredBillingHistoryOrders/);
     assert.match(accounting, /filteredBillingHistoryTotal/);
@@ -84,6 +85,8 @@ export const developmentTests = [
     assert.match(server, /ORDER_CANCELLATION_REVIEW_PENDING/);
     assert.match(server, /eventType: 'ORDER_CANCELLED'/);
     assert.match(crm, /attempt < 3/);
+    assert.match(orderWrites, /method !== 'GET'/);
+    assert.match(orderWrites, /response.status < 500/);
     assert.match(crm, /Filtered billed value:/);
     assert.match(salesRep, /Filtered billed value:/);
     assert.match(salesRep, /!bg-sky-100/);
