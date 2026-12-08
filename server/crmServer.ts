@@ -175,6 +175,7 @@ export interface AppNotificationRecord {
   read: boolean;
   readBy?: string[];
   acknowledgedBy?: string[];
+  acknowledged?: boolean;
   requiresAcknowledgement?: boolean;
   updatedBy?: string;
   updatedByRole?: string;
@@ -16530,16 +16531,39 @@ identifier, password } = req.body;
       });
 
       const recipientAlerts = activeAlerts.map((alert: any) => {
-        if (role === 'ACCOUNTING') return alert;
-        const changeRows = Array.isArray(alert.changeRows) ? alert.changeRows.map((row: any) => ({
+        const order = (db.orders || []).find((candidate: any) =>
+          String(candidate?.id || '') === String(alert.orderId || alert.masterOrderId || '') ||
+          String(candidate?.masterOrderId || '') === String(alert.orderId || alert.masterOrderId || '')
+        );
+        const history: any[] = Array.isArray(order?.orderAuditTrail) ? order.orderAuditTrail : [];
+        const matchingHistory = history.find((entry: any) =>
+          String(entry?.metadata?.eventId || entry?.eventId || '') === String(alert.eventId || alert.id)
+        );
+        const known = (value: unknown) => {
+          const normalized = String(value || '').trim();
+          return normalized && !/^(?:unknown|n\/?a)$/i.test(normalized) ? normalized : '';
+        };
+        const enriched = {
+          ...alert,
+          customerShopName: alert.customerShopName || order?.customerShopName || order?.shopName || '',
+          updatedBy: known(alert.updatedBy) || matchingHistory?.actorName || matchingHistory?.userName || matchingHistory?.user,
+          updatedByRole: known(alert.updatedByRole) || matchingHistory?.actorRole || matchingHistory?.actorDepartment || matchingHistory?.role,
+          changeRows: Array.isArray(alert.changeRows) ? alert.changeRows : matchingHistory?.metadata?.changeRows
+        };
+        const editorDetails = Array.isArray(alert.details) ? alert.details.find((line: unknown) => /^(?:editor|edited by)\s*:/i.test(String(line || '').trim())) : undefined;
+        const editorMatch = String(editorDetails || '').match(/^(?:editor|edited by)\s*:\s*(.*?)(?:\s*\(([^()]*)\))?\s*$/i);
+        if (!enriched.updatedBy && editorMatch?.[1]) enriched.updatedBy = editorMatch[1].trim();
+        if (!enriched.updatedByRole && editorMatch?.[2]) enriched.updatedByRole = editorMatch[2].trim();
+        if (role === 'ACCOUNTING') return enriched;
+        const changeRows = Array.isArray(enriched.changeRows) ? enriched.changeRows.map((row: any) => ({
           ...row,
           oldLine: row.oldLine ? Object.fromEntries(Object.entries(row.oldLine).filter(([key]) => key !== 'price')) : null,
           newLine: row.newLine ? Object.fromEntries(Object.entries(row.newLine).filter(([key]) => key !== 'price')) : null
         })) : alert.changeRows;
-        const details = Array.isArray(alert.details)
-          ? alert.details.filter((line: unknown) => !/quoted price|unit price|selling price|price\s*:/i.test(String(line)))
-          : alert.details;
-        return { ...alert, changeRows, details };
+        const details = Array.isArray(enriched.details)
+          ? enriched.details.filter((line: unknown) => !/quoted price|unit price|selling price|price\s*:/i.test(String(line)))
+          : enriched.details;
+        return { ...enriched, changeRows, details };
       });
       return res.json(recipientAlerts);
     } catch (error: any) {
@@ -16562,73 +16586,103 @@ identifier, password } = req.body;
         db.settings.dashboardAlerts = [];
       }
 
-      const alert = db.settings.dashboardAlerts.find((a: any) => a && a.id === id);
-        if (alert) {
-        if (Array.isArray(alert.recipientIds) && !alert.recipientIds.includes(userId)) {
-          return res.status(403).json({ error: 'This alert is not assigned to your account.' });
-        }
-          const role = String((req as any).user?.role || '').toUpperCase();
-          if (['ORDER_CANCELLED', 'ORDER_CANCELLATION_REQUESTED'].includes(String(alert.eventType || '')) && ['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'CUSTOMER'].includes(role) && !Array.isArray(alert.recipientIds)) {
-            return res.status(403).json({ error: 'This cancellation notice is not assigned to your dashboard.' });
-          }
-        const originalAcknowledgedBy = Array.isArray(alert.acknowledgedBy) ? [...alert.acknowledgedBy] : null;
-        if (!alert.acknowledgedBy) alert.acknowledgedBy = [];
-        if (!alert.acknowledgedBy.includes(userId)) {
-          alert.acknowledgedBy.push(userId);
-        }
-        const eventId = String(alert.eventId || alert.id);
-        const notification = (db.notifications || []).find((item: any) =>
-          String(item.recipientId || '') === userId &&
-          (item.eventKey === `order-edit:${eventId}:${userId}` || item.eventKey === `order-alert:${eventId}:${userId}` ||
-            (String(item.alertId || '') === String(alert.id) && String(item.eventId || '') === eventId)));
-        const originalNotificationState = notification ? {
+      const role = String((req as any).user?.role || '').toUpperCase();
+      const alert = db.settings.dashboardAlerts.find((candidate: any) => candidate &&
+        [candidate.id, candidate.eventId, candidate.alertId].some(value => String(value || '') === String(id)));
+      const eventId = String(alert?.eventId || alert?.id || id);
+      const notification = (db.notifications || []).find((item: any) =>
+        String(item.recipientId || '') === userId &&
+        [item.id, item.alertId, item.eventId].some(value => String(value || '') === String(id) || String(value || '') === eventId) &&
+        ['ORDER_MODIFIED', 'ORDER_CANCELLED', 'ORDER_CANCELLATION_REQUESTED'].includes(String(item.eventType || ''))
+      ) || (db.notifications || []).find((item: any) =>
+        String(item.recipientId || '') === userId &&
+        (item.eventKey === `order-edit:${eventId}:${userId}` || item.eventKey === `order-alert:${eventId}:${userId}`)
+      );
+      if (!alert && !notification) return res.status(404).json({ error: 'Alert not found for this account.', message: 'This review alert is no longer available. Refresh the dashboard and try again.' });
+      if (alert && Array.isArray(alert.recipientIds) && !alert.recipientIds.map(String).includes(userId)) {
+        return res.status(403).json({ error: 'This alert is not assigned to your account.' });
+      }
+      if (alert && ['ORDER_CANCELLED', 'ORDER_CANCELLATION_REQUESTED'].includes(String(alert.eventType || '')) && ['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'CUSTOMER'].includes(role) && !Array.isArray(alert.recipientIds)) {
+        return res.status(403).json({ error: 'This cancellation notice is not assigned to your dashboard.' });
+      }
+      if (notification && notification.requiresAcknowledgement === false) {
+        return res.status(409).json({ error: 'ACKNOWLEDGEMENT_NOT_REQUIRED', message: 'This notification does not require a blocking review.' });
+      }
+      const alreadyAcknowledged = Boolean(
+        (alert && Array.isArray(alert.acknowledgedBy) && alert.acknowledgedBy.map(String).includes(userId)) ||
+        (notification && (notification.acknowledged === true ||
+          (Array.isArray(notification.acknowledgedBy) && notification.acknowledgedBy.map(String).includes(userId))))
+      );
+      if (alreadyAcknowledged) {
+        return res.json({ success: true, alreadyAcknowledged: true, alert: {
+          id: alert?.id || notification?.alertId || eventId,
+          eventType: alert?.eventType || notification?.eventType,
+          eventId,
+          orderId: alert?.orderId || alert?.masterOrderId || notification?.orderId || notification?.masterOrderId,
+          updatedBy: alert?.updatedBy || notification?.updatedBy,
+          updatedByRole: alert?.updatedByRole || notification?.updatedByRole,
+          createdAt: alert?.createdAt || notification?.createdAt,
+          targetDepartment: alert?.targetDepartment || notification?.targetDepartment,
+          targetStage: alert?.targetStage || notification?.targetStage,
+          targetDivision: alert?.targetDivision || notification?.targetDivision
+        } });
+      }
+      const originalAcknowledgedBy = alert && Array.isArray(alert.acknowledgedBy) ? [...alert.acknowledgedBy] : null;
+      if (alert) {
+        if (!Array.isArray(alert.acknowledgedBy)) alert.acknowledgedBy = [];
+        if (!alert.acknowledgedBy.map(String).includes(userId)) alert.acknowledgedBy.push(userId);
+      }
+      const originalNotificationState = notification ? {
           read: notification.read,
+          acknowledged: notification.acknowledged,
           readBy: Array.isArray(notification.readBy) ? [...notification.readBy] : null,
           acknowledgedBy: Array.isArray(notification.acknowledgedBy) ? [...notification.acknowledgedBy] : null
         } : null;
-        if (notification) {
-            if (!Array.isArray(notification.readBy)) notification.readBy = [];
-            if (!notification.readBy.includes(userId)) notification.readBy.push(userId);
-            if (!Array.isArray(notification.acknowledgedBy)) notification.acknowledgedBy = [];
-            if (!notification.acknowledgedBy.includes(userId)) notification.acknowledgedBy.push(userId);
-          notification.read = true;
-        }
-        const restoreAcknowledgement = () => {
+      if (notification) {
+        if (!Array.isArray(notification.readBy)) notification.readBy = [];
+        if (!notification.readBy.map(String).includes(userId)) notification.readBy.push(userId);
+        if (!Array.isArray(notification.acknowledgedBy)) notification.acknowledgedBy = [];
+        if (!notification.acknowledgedBy.map(String).includes(userId)) notification.acknowledgedBy.push(userId);
+        notification.acknowledged = true;
+        notification.read = true;
+      }
+      const restoreAcknowledgement = () => {
+        if (alert) {
           if (originalAcknowledgedBy) alert.acknowledgedBy = originalAcknowledgedBy;
           else delete alert.acknowledgedBy;
-          if (notification && originalNotificationState) {
-            notification.read = originalNotificationState.read;
-            if (originalNotificationState.readBy) notification.readBy = originalNotificationState.readBy;
-            else delete notification.readBy;
-            if (originalNotificationState.acknowledgedBy) notification.acknowledgedBy = originalNotificationState.acknowledgedBy;
-            else delete notification.acknowledgedBy;
-          }
-        };
-        let persisted: boolean | void;
-        try {
-          persisted = await saveDatabase(db);
-        } catch (error) {
-          restoreAcknowledgement();
-          throw error;
         }
-        if (persisted === false) {
-          restoreAcknowledgement();
-          return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'Could not save the alert acknowledgement. Please retry.' });
+        if (notification && originalNotificationState) {
+          notification.read = originalNotificationState.read;
+          notification.acknowledged = originalNotificationState.acknowledged;
+          if (originalNotificationState.readBy) notification.readBy = originalNotificationState.readBy;
+          else delete notification.readBy;
+          if (originalNotificationState.acknowledgedBy) notification.acknowledgedBy = originalNotificationState.acknowledgedBy;
+          else delete notification.acknowledgedBy;
         }
-        return res.json({ success: true, alert: {
-          id: alert.id,
-          eventType: alert.eventType,
-          eventId: alert.eventId || alert.id,
-          orderId: alert.orderId || alert.masterOrderId,
-          updatedBy: alert.updatedBy,
-          createdAt: alert.createdAt,
-          targetDepartment: alert.targetDepartment,
-          targetStage: alert.targetStage,
-          targetDivision: alert.targetDivision
-        } });
+      };
+      let persisted: boolean | void;
+      try {
+        persisted = await saveDatabase(db);
+      } catch (error) {
+        restoreAcknowledgement();
+        throw error;
       }
-
-      return res.status(404).json({ error: 'Alert not found.' });
+      if (persisted === false) {
+        restoreAcknowledgement();
+        return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'Could not save the alert acknowledgement. Please retry.' });
+      }
+      return res.json({ success: true, alert: {
+        id: alert?.id || notification?.alertId || eventId,
+        eventType: alert?.eventType || notification?.eventType,
+        eventId,
+        orderId: alert?.orderId || alert?.masterOrderId || notification?.orderId || notification?.masterOrderId,
+        updatedBy: alert?.updatedBy || notification?.updatedBy,
+        updatedByRole: alert?.updatedByRole || notification?.updatedByRole,
+        createdAt: alert?.createdAt || notification?.createdAt,
+        targetDepartment: alert?.targetDepartment || notification?.targetDepartment,
+        targetStage: alert?.targetStage || notification?.targetStage,
+        targetDivision: alert?.targetDivision || notification?.targetDivision
+      } });
     } catch (error: any) {
       console.error('[API Error] /admin/alerts acknowledge failed:', error);
       return res.status(500).json({ error: 'Failed to acknowledge alert', details: error.message });
