@@ -819,7 +819,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                     }`}
                     title={`Photo ${idx + 1}`}
                   >
-                    <img src={img.trim()} alt={`thumb-${idx}`} className="w-full h-full object-contain rounded-lg" />
+                    <img src={img.trim()} alt={`thumb-${idx}`} loading="lazy" decoding="async" className="w-full h-full object-contain rounded-lg" />
                   </button>
                 ))}
               </div>
@@ -1687,7 +1687,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                     activeImageIndex === idx ? 'border-amber-500 ring-2 ring-amber-500/30' : 'border-slate-200 opacity-60'
                   }`}
                 >
-                  <img src={img.trim()} alt="" className="w-full h-full object-contain rounded-md" />
+                  <img src={img.trim()} alt="" loading="lazy" decoding="async" className="w-full h-full object-contain rounded-md" />
                 </button>
               ))}
             </div>
@@ -2227,6 +2227,7 @@ er-slate-200 rounded-xl font-semibold text-slate-900 text-xs"
                     src={rel.mainImage.trim()}
                     alt={rel.name}
                     className="w-full h-24 sm:h-28 object-contain rounded-xl bg-slate-50 p-1.5"
+                    loading="lazy" decoding="async"
                   />
                 ) : (
                   <div className="w-full h-24 sm:h-28 flex items-center justify-center bg-slate-50 rounded-xl text-slate-300">

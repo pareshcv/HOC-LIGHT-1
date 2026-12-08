@@ -30,27 +30,21 @@
     </script>
     <style>
       html, body { min-height: 100%; }
-      #hoc-startup-boot { position: fixed; inset: 0; z-index: 200000; display: grid; place-items: center; overflow: hidden; background: #111318; color: #f8f5eb; }
-      #hoc-startup-boot::before { content: ""; position: absolute; width: 52vmax; height: 52vmax; border-radius: 50%; background: radial-gradient(circle, rgba(214,176,91,.22), transparent 68%); animation: hoc-boot-glow 3s ease-in-out infinite alternate; }
-      #hoc-startup-boot::after { content: ""; position: absolute; top: -20%; bottom: -20%; left: -60%; width: 38%; transform: skewX(-18deg); background: linear-gradient(90deg, transparent, rgba(214,176,91,.2), transparent); animation: hoc-boot-beam 4s ease-in-out infinite; }
-      #hoc-startup-boot-content { position: relative; z-index: 1; text-align: center; font: 700 16px/1.3 "Plus Jakarta Sans", sans-serif; letter-spacing: .12em; }
-      #hoc-startup-boot-mark { display: grid; place-items: center; width: min(52vw, 240px); aspect-ratio: 1; margin: 0 auto 18px; border: 1px solid rgba(214,176,91,.45); border-radius: 50%; box-shadow: 0 0 50px rgba(214,176,91,.12), inset 0 0 40px rgba(214,176,91,.08); animation: hoc-boot-pulse 2.5s ease-in-out infinite alternate; }
-      #hoc-startup-boot-mark::before { content: ""; width: 22%; height: 42%; border: 3px solid #d6b05b; border-bottom: 0; border-radius: 50% 50% 15% 15%; box-shadow: 0 0 24px rgba(214,176,91,.5); }
-      #hoc-startup-refresh-boot { position: fixed; inset: 0; z-index: 200001; display: none; place-items: center; overflow: hidden; background: #111318; color: #f8f5eb; }
-      #hoc-startup-refresh-boot::before { content: ""; position: absolute; width: 56vmax; height: 56vmax; border-radius: 50%; background: radial-gradient(circle, rgba(214,176,91,.2), transparent 70%); animation: hoc-boot-glow 3s ease-in-out infinite alternate; }
+      #hoc-startup-boot { position: fixed; inset: 0; z-index: 200000; display: grid; place-items: center; overflow: hidden; background: #f8fafc; color: #111827; }
+      #hoc-startup-boot::before, #hoc-startup-boot::after, #hoc-startup-refresh-boot::before, #hoc-startup-refresh-boot::after, #hoc-startup-boot-mark { display: none; content: none; }
+      #hoc-startup-boot-content { position: relative; z-index: 1; display: grid; place-items: center; width: min(72vw, 320px); text-align: center; font-size: 0; letter-spacing: 0; }
+      #hoc-startup-boot-mark { width: min(52vw, 240px); aspect-ratio: 1; margin: 0 auto 18px; }
+      #hoc-startup-refresh-boot { position: fixed; inset: 0; z-index: 200001; display: none; grid-template-columns: 1fr; place-items: center; overflow: hidden; background: #f8fafc; color: #111827; }
       #hoc-startup-refresh-boot-content { position: relative; z-index: 1; width: min(90vw, 540px); text-align: center; }
       #hoc-startup-refresh-logos { display: grid; grid-template-columns: 1fr 1fr; align-items: center; justify-items: center; gap: clamp(16px, 5vw, 36px); }
       .hoc-startup-refresh-logo { display: block; width: min(35vw, 190px); height: clamp(80px, 20vw, 130px); object-fit: contain; filter: drop-shadow(0 8px 24px rgba(0,0,0,.28)); }
-      .hoc-startup-refresh-fallback { display: none; width: min(35vw, 190px); height: clamp(80px, 20vw, 130px); place-items: center; color: #f8f5eb; font: 700 clamp(17px, 4vw, 25px)/1.2 "Plus Jakarta Sans", sans-serif; letter-spacing: .06em; }
-      #hoc-startup-refresh-caption { margin-top: 22px; color: #f8f5eb; font: 700 clamp(12px, 3vw, 16px)/1.4 "Plus Jakarta Sans", sans-serif; letter-spacing: .1em; }
+      .hoc-startup-refresh-fallback { display: none; width: min(35vw, 190px); height: clamp(80px, 20vw, 130px); place-items: center; color: #111827; font: 700 clamp(17px, 4vw, 25px)/1.2 "Plus Jakarta Sans", sans-serif; letter-spacing: .06em; }
+      #hoc-startup-refresh-caption { margin-top: 22px; color: #111827; font: 700 clamp(12px, 3vw, 16px)/1.4 "Plus Jakarta Sans", sans-serif; letter-spacing: .1em; }
       html[data-hoc-pull-refresh="true"] #hoc-startup-boot { display: none; }
       html[data-hoc-pull-refresh="true"] #hoc-startup-refresh-boot { display: grid; }
+      .hoc-startup-fallback-logo { display: block; width: min(64vw, 280px); height: min(28vh, 160px); object-fit: contain; filter: none; }
+      #hoc-startup-boot-network { display: none; }
       @media (max-width: 420px) { #hoc-startup-refresh-boot-content { width: 92vw; } #hoc-startup-refresh-logos { gap: 12px; } .hoc-startup-refresh-logo, .hoc-startup-refresh-fallback { width: 40vw; height: clamp(72px, 18vw, 106px); } #hoc-startup-refresh-caption { margin-top: 18px; font-size: 11px; } }
-      #hoc-startup-boot-network { position: fixed; z-index: 2; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); width: min(92vw, 420px); transform: translateX(-50%); padding: 13px 16px; border: 1px solid rgba(214,176,91,.55); border-radius: 14px; background: #22201a; color: #f8f5eb; font: 12px/1.45 "Plus Jakarta Sans", sans-serif; text-align: center; }
-      @keyframes hoc-boot-glow { from { opacity: .45; transform: scale(.94); } to { opacity: 1; transform: scale(1.04); } }
-      @keyframes hoc-boot-beam { 0% { transform: translateX(0) skewX(-18deg); opacity: 0; } 35% { opacity: .85; } 70%,100% { transform: translateX(390%) skewX(-18deg); opacity: 0; } }
-      @keyframes hoc-boot-pulse { from { box-shadow: 0 0 32px rgba(214,176,91,.08), inset 0 0 26px rgba(214,176,91,.04); } to { box-shadow: 0 0 62px rgba(214,176,91,.18), inset 0 0 50px rgba(214,176,91,.12); } }
-      @media (prefers-reduced-motion: reduce) { #hoc-startup-boot::before, #hoc-startup-boot::after, #hoc-startup-boot-mark { animation-duration: .01ms; animation-iteration-count: 1; } }
     </style>
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
