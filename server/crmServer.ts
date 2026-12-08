@@ -8932,11 +8932,35 @@ identifier, password } = req.body;
       ? (db.customers || []).find(customer => String(customer.id) === String(customerId))
       : undefined;
     if (customerId && !selectedCustomer) return res.status(400).json({ error: 'Selected customer was not found.' });
+    const beforeOrderSnapshot = JSON.parse(JSON.stringify(order));
+    const beforeNotifications = Array.isArray(db.notifications) ? [...db.notifications] : undefined;
+    const beforeAuditLogs = Array.isArray(db.auditLogs) ? [...db.auditLogs] : undefined;
+    const beforeDashboardAlerts = Array.isArray(db.settings?.dashboardAlerts) ? [...db.settings.dashboardAlerts] : undefined;
+    const orderNumber = order.masterOrderId || order.id;
+    const relatedJournalSnapshots = (db.stockJvRecords || [])
+      .filter((record: any) => String(record.orderId || '') === String(order.id) || String(record.masterOrderId || '') === String(orderNumber))
+      .map((record: any) => ({ record, snapshot: JSON.parse(JSON.stringify(record)) }));
+    const editor = (req as any).user || {};
+    const actorRole = String(editor.role || 'SALES_REPRESENTATIVE').toUpperCase();
+    const editorName = String(editor.name || editor.identifier || editor.userId || 'Sales Representative');
+    const rollbackEdit = () => {
+      for (const key of Object.keys(order)) delete (order as any)[key];
+      Object.assign(order, beforeOrderSnapshot);
+      if (beforeNotifications) db.notifications = beforeNotifications; else delete db.notifications;
+      if (beforeAuditLogs) db.auditLogs = beforeAuditLogs; else delete db.auditLogs;
+      if (!db.settings) db.settings = {};
+      if (beforeDashboardAlerts) db.settings.dashboardAlerts = beforeDashboardAlerts;
+      else delete db.settings.dashboardAlerts;
+      for (const { record, snapshot } of relatedJournalSnapshots) {
+        for (const key of Object.keys(record)) delete record[key];
+        Object.assign(record, snapshot);
+      }
+    };
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const selectedShopName = selectedCustomer ? String(selectedCustomer.shopName || selectedCustomer.fullName || '').trim() : customerShopName;
     const previousItemSnapshot = JSON.stringify(order.items || []);
     const previousOrderRevisionSnapshot = createAccountingOrderRevisionSnapshot(order);
-    applyOrderEditsAndAudit(order, { customerShopName: selectedShopName, items }, updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
+    applyOrderEditsAndAudit(order, { customerShopName: selectedShopName, items }, editorName, 'SALES_REPRESENTATIVE');
     order.isModifiedBySalesRep = true;
     order.isModifiedByAdmin = false;
     order.modifiedAt = new Date().toISOString();
@@ -8996,67 +9020,109 @@ identifier, password } = req.body;
       order,
       'ORDER_UPDATED',
       'Order Edited Before Factory Acceptance',
-      `Order specifications/quantities updated by ${updatedBy || 'Sales Rep'} prior to factory floor acceptance.`,
-      updatedBy || 'Sales Rep',
+      `Order specifications/quantities updated by ${editorName} prior to factory floor acceptance.`,
+      editorName,
       'SALES_REPRESENTATIVE',
       { itemsCount: order.items.length, totalQuantity: order.totalQuantity }
     );
 
-    recommendPiReviewAfterChange(db, order, String(updatedBy || 'Sales Rep'), previousItemSnapshot);
+    recommendPiReviewAfterChange(db, order, String(editorName), previousItemSnapshot);
     if (needChangeInPi && !generatePiHere) {
-      markPiRevisionPendingFromEdit(db, order, String(updatedBy || 'Sales Rep'), 'SALES_REPRESENTATIVE');
+      markPiRevisionPendingFromEdit(db, order, String(editorName), 'SALES_REPRESENTATIVE');
     }
-    reopenAccountingReviewAfterOrderEdit(db, order, String(updatedBy || 'Sales Rep'), previousOrderRevisionSnapshot);
-    logAudit(db, updatedBy || 'Sales Rep', 'sales_rep', 'ADMIN_ACTION', `Edited pre-factory order ${id}`, getClientIp(req));
-    appendWorkflowInstruction(order, factoryInstructions, 'FACTORY_ROUTING', 'Factory / delivery instructions', updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
-    appendWorkflowInstruction(order, piInstructions, 'ORDER_PI', 'Order PI instructions', updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
-    appendWorkflowInstruction(order, notes, 'ORDER_EDIT', 'Order edit instructions', updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
+    reopenAccountingReviewAfterOrderEdit(db, order, String(editorName), previousOrderRevisionSnapshot);
+    logAudit(db, editorName, 'sales_rep', 'ADMIN_ACTION', `Edited pre-factory order ${id}`, getClientIp(req));
+    appendWorkflowInstruction(order, factoryInstructions, 'FACTORY_ROUTING', 'Factory / delivery instructions', editorName, 'SALES_REPRESENTATIVE');
+    appendWorkflowInstruction(order, piInstructions, 'ORDER_PI', 'Order PI instructions', editorName, 'SALES_REPRESENTATIVE');
+    appendWorkflowInstruction(order, notes, 'ORDER_EDIT', 'Order edit instructions', editorName, actorRole);
 
-    // A line rejection is still an order modification and must reach the
-    // operating dashboard even while the order is waiting for factory routing.
-    const division = order.factoryDivision || 'PRODUCTION_LINE';
-    const targetRole = division === 'RAW_MATERIAL' ? 'STORE_KEEPER_WAREHOUSE' : 'PRODUCTION_TEAM';
-    const targetDepartmentName = division === 'RAW_MATERIAL' ? 'Storehouse / Storekeeper' : 'Production Line';
+    // Persist one recipient-scoped blocking review event with the order edit.
+    const eventId = crypto.randomUUID();
+    const changes = describeOrderEditDiff(beforeOrderSnapshot, order);
+    const reviewRecipients = getOrderEditReviewRecipients(db.members || [], beforeOrderSnapshot, order);
+    appendOrderAudit(
+      order,
+      'ORDER_MODIFIED',
+      'Order Modified Before Factory Acceptance',
+      `Order #${orderNumber} was edited by ${editorName}; assigned operational staff must review the exact changes.`,
+      editorName,
+      actorRole,
+      { eventId, changes, itemsCount: order.items.length, totalQuantity: order.totalQuantity }
+    );
     if (!db.settings) db.settings = {};
-    if (!db.settings.dashboardAlerts) db.settings.dashboardAlerts = [];
-    const orderNumber = order.masterOrderId || order.id;
-    const oldItems = JSON.parse(previousItemSnapshot || '[]');
-    const describeItems = (list: any[]) => list.filter(item => !item?.isRejected && item?.status !== 'rejected')
-      .slice(0, 12).map(item => `${item.modelNumber || item.productName || 'Item'} · ${Number(item.quantity) || 0} pcs`);
-    const editDetails = [
-      `Previous items: ${describeItems(oldItems).join('; ') || 'No item details recorded'}`,
-      `Updated items: ${describeItems(order.items || []).join('; ') || 'No active item details recorded'}`
-    ];
-    db.settings.dashboardAlerts.unshift({
-      id: `alert-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
-      eventType: 'ORDER_MODIFIED',
-      orderId: order.id,
-      masterOrderId: orderNumber,
-      customerShopName: order.customerShopName || order.shopName || '',
-      customerName: order.customerName || '',
-      message: `Changes to Order #${orderNumber}`,
-      division,
-      targetDepartment: targetDepartmentName,
-      targetStage: String(order.factoryStage || 'new_order'),
-      targetDivision: division,
-      details: editDetails,
-      colorVariant: 'rep-edit',
-      updatedBy: updatedBy || 'Sales Rep',
-      updatedByRole: 'SALES_REPRESENTATIVE',
-      recipientIds: (db.members || []).filter((member: any) => member.status !== 'inactive' && [targetRole, 'FACTORY_MANAGER', 'SALES_HEAD'].includes(String(member.role || '').toUpperCase())).map((member: any) => String(member.id)),
-      createdAt: new Date().toISOString(),
-      acknowledgedBy: []
-    });
-    const notificationMessage = `Order #${orderNumber} was modified by ${updatedBy || 'Sales Rep'}. Review the previous and updated line items before proceeding.`;
-    for (const member of (db.members || []).filter((candidate: any) => candidate.status !== 'inactive' && [targetRole, 'FACTORY_MANAGER', 'SALES_HEAD'].includes(String(candidate.role || '').toUpperCase()))) {
-      addUserNotification(db, String(member.id), member.role, 'Order items modified', notificationMessage, {
-        type: 'order', masterOrderId: orderNumber, targetStage: String(order.factoryStage || 'running'),
-        targetDivision: division, customerShopName: order.customerShopName, customerName: order.customerName
+    if (!Array.isArray(db.settings.dashboardAlerts)) db.settings.dashboardAlerts = [];
+    const editedAt = new Date().toISOString();
+    if (reviewRecipients.length > 0) {
+      pendingOrderEditReviewEventIds.add(eventId);
+      db.settings.dashboardAlerts.unshift({
+        id: eventId,
+        eventId,
+        eventType: 'ORDER_MODIFIED',
+        title: `Order #${orderNumber} changed · Review required`,
+        orderId: orderNumber,
+        masterOrderId: orderNumber,
+        customerShopName: order.customerShopName || order.shopName || order.customerName || '',
+        customerName: order.customerName || '',
+        message: `Order #${orderNumber} was edited by ${editorName}. Review every listed change before continuing.`,
+        division: String(order.factoryDivision || order.division || 'PRODUCTION_LINE').toUpperCase(),
+        targetDepartment: String(order.factoryDivision || '').toUpperCase() === 'RAW_MATERIAL' ? 'Storehouse / Storekeeper' : 'Production Line',
+        targetStage: String(order.factoryStage || 'new_order'),
+        targetDivision: String(order.factoryDivision || order.division || 'PRODUCTION_LINE').toUpperCase(),
+        updatedBy: editorName,
+        updatedByRole: actorRole,
+        createdAt: editedAt,
+        details: [
+          `Editor: ${editorName} (${actorRole})`,
+          `Edited at: ${new Date(editedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} (Asia/Kolkata)`,
+          ...(changes.length ? changes : ['No business fields changed.'])
+        ],
+        colorVariant: actorRole === 'MAIN_ADMIN' || actorRole === 'ADMIN' ? 'admin-edit' : 'rep-edit',
+        recipientIds: reviewRecipients.map(recipient => recipient.id),
+        recipientDetails: reviewRecipients,
+        acknowledgedBy: [],
+        requiresAcknowledgement: true
       });
+      for (const recipient of reviewRecipients) {
+        db.notifications.unshift({
+          id: `notif-order-edit-${eventId}-${recipient.id}`,
+          recipientId: recipient.id,
+          recipientRole: recipient.role as AppNotificationRecord['recipientRole'],
+          title: `Order #${orderNumber} changed · Review required`,
+          message: `Edited by ${editorName} (${actorRole}). ${changes.join('; ') || 'No business fields changed.'}`,
+          type: 'modification',
+          masterOrderId: orderNumber,
+          customerShopName: order.customerShopName || order.customerName || '',
+          customerName: order.customerName || '',
+          eventKey: `order-edit:${eventId}:${recipient.id}`,
+          details: changes,
+          colorVariant: actorRole === 'MAIN_ADMIN' || actorRole === 'ADMIN' ? 'admin-edit' : 'rep-edit',
+          read: false,
+          readBy: [],
+          acknowledgedBy: [],
+          createdAt: editedAt
+        });
+      }
+      db.notifications = (db.notifications || []).slice(0, 5000);
+      db.settings.dashboardAlerts = db.settings.dashboardAlerts.slice(0, 5000);
     }
-    saveDatabase(db);
+    logAudit(db, editorName, actorRole.toLowerCase(), 'ADMIN_ACTION',
+      `Edited pre-factory order ${id}; review event ${eventId} targets ${reviewRecipients.length} operational user(s).`, getClientIp(req));
 
-    return res.json({ success: true, order });
+    try {
+      const persisted = await saveDatabase(db);
+      if (persisted === false) {
+        rollbackEdit();
+        return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'Order edit was not confirmed in storage. Refresh before retrying.' });
+      }
+      return res.json({ success: true, order, reviewEventId: eventId, reviewRecipientIds: reviewRecipients.map(recipient => recipient.id) });
+    } catch (saveError) {
+      rollbackEdit();
+      console.error('[Order Edit] Pre-factory order edit could not be committed:', saveError);
+      return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'Order edit was not confirmed in storage. Refresh before retrying.' });
+    } finally {
+      if (reviewRecipients.length > 0) pendingOrderEditReviewEventIds.delete(eventId);
+    }
+
   };
 
   router.put('/orders/:id/edit-pre-factory', handleEditPreFactoryOrder);
