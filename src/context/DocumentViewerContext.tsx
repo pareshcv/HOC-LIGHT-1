@@ -695,7 +695,10 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
       const orderInfo = currentDocument.orderNumber || currentDocument.orderId
         ? `Order #${currentDocument.orderNumber || currentDocument.orderId}`
         : '';
-      const text = [
+      const piShareMessage = currentDocument.documentType === 'PI'
+        ? currentDocument.shareMessage?.trim() || 'Please find attached PI for your review and approval.'
+        : '';
+      const text = piShareMessage || [
         `Photocopy: ${currentDocument.title || 'Official Document'}`,
         currentDocument.customerName ? `Party: ${currentDocument.customerName}` : '',
         orderInfo,

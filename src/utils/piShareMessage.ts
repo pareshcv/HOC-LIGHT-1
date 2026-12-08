@@ -31,8 +31,9 @@ function readGeneratorSnapshot(value: unknown): Record<string, any> {
 }
 
 /** Format only applicable current and old PI payment amounts for the image-share caption. */
-export function formatPiSplitShareMessage(value: PiSharePaymentBreakdown | null | undefined, context: PiShareMessageContext = {}): string | undefined {
-  if (!value) return undefined;
+export function formatPiSplitShareMessage(value: PiSharePaymentBreakdown | null | undefined, _context?: PiShareMessageContext): string {
+  const message = 'Please find attached PI for your review and approval.';
+  if (!value) return message;
 
   const snapshot = readGeneratorSnapshot(value.generatorSnapshot);
   const bankWithOld = asNonNegativeAmount(value.bankAmount);
@@ -70,13 +71,8 @@ export function formatPiSplitShareMessage(value: PiSharePaymentBreakdown | null 
   if (oldBankAmount > 0) lines.push(`Old Bank Amount: ${money(oldBankAmount)}`);
   if (isSplit || oldTotal > 0) lines.push(`Total Amount: ${money(totalAmount)}`);
 
-  const partyName = typeof context.partyName === 'string' ? context.partyName.trim() : '';
-  const salesRepName = typeof context.salesRepName === 'string' ? context.salesRepName.trim() : '';
-  const message = 'Please, find attached PI for your review and approval.';
   const blocks: string[] = [];
-  if (partyName) blocks.push(partyName);
   if (lines.length) blocks.push(lines.join('\n'));
   blocks.push(message);
-  if (salesRepName) blocks.push(`Regards,\n${salesRepName}`);
   return blocks.join('\n\n');
 }

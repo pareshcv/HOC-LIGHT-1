@@ -1590,7 +1590,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       const data = await res.json();
       if (res.ok && data.success) {
         const paymentMessage = formatPiSplitShareMessage(data.paymentBreakdown);
-        const shareMessage = [data.accountingMessage, paymentMessage].filter(Boolean).join('\n\n');
+        const shareMessage = paymentMessage;
         openDocumentViewer({
           url: data.piFileUrl,
           title: `Approved PI for order #${order.id}`,
