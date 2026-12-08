@@ -23,7 +23,7 @@ import { appendInstructionHistory, formatInstructionByline, getInstructionAuthor
 import { canGoBackFromAppState, createAppNavigationState } from '../src/utils/appNavigationHistory';
 import { createCrmReportPdf } from '../server/crmReportPdf';
 import { getStableOrderItemId } from '../server/persistenceUtils';
-import { retryTransientOrderSqlRead } from '../server/mysqlAdapter';
+import { getMySQLPoolRetryCooldownMs, retryTransientOrderSqlRead } from '../server/mysqlAdapter';
 import { buildFactoryOrderWhatsAppUrl } from '../src/utils/factoryOrderWhatsApp';
 import { describeOrderEditDiff, getOrderEditReviewRecipients } from '../src/utils/orderEditReview';
 import { readFileSync } from 'node:fs';
@@ -125,6 +125,15 @@ export const developmentTests = [
       throw Object.assign(new Error('bad SQL'), { code: 'ER_BAD_FIELD_ERROR' });
     }, 'permanent regression fixture'));
     assert.equal(permanentAttempts, 1, 'SQL/schema errors must fail immediately without retry');
+
+    let quotaAttempts = 0;
+    await assert.rejects(() => retryTransientOrderSqlRead(async () => {
+      quotaAttempts += 1;
+      throw Object.assign(new Error("User has exceeded the 'max_connections_per_hour' resource"), { code: 'ER_USER_LIMIT_REACHED' });
+    }, 'connection quota regression fixture'));
+    assert.equal(quotaAttempts, 1, 'Hostinger connection quota errors must not trigger another query attempt');
+    assert.equal(getMySQLPoolRetryCooldownMs({ code: 'ER_USER_LIMIT_REACHED' }), 60 * 60 * 1000);
+    assert.equal(getMySQLPoolRetryCooldownMs(new Error('socket reset')), 15000);
   }},
   { name: 'Stock planning names and order counts follow physical stock families', run: () => {
     const line = (productName: string, supplyType: string) => ({
