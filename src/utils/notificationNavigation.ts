@@ -19,6 +19,8 @@ export interface NotificationTarget {
   targetStage?: string;
   targetDivision?: string;
   category?: NotificationCategory;
+  eventType?: 'ORDER_MODIFIED' | 'ORDER_CANCELLATION_REQUESTED' | 'ORDER_CANCELLED';
+  colorVariant?: 'admin-edit' | 'rep-edit' | 'cancel-request' | 'cancellation' | 'standard';
 }
 
 const dashboardByRole: Record<string, string> = {
@@ -140,16 +142,22 @@ export function highlightNotificationTarget(target: NotificationTarget): void {
     if (element) {
       scrollNotificationTargetIntoView(element);
       const backgroundColor = window.getComputedStyle(element).backgroundColor;
+      const alertKind = target.eventType || (target.type === 'cancellation' ? 'ORDER_CANCELLED' : undefined);
+      const flashColor = alertKind === 'ORDER_CANCELLED' || alertKind === 'ORDER_CANCELLATION_REQUESTED'
+        ? '#fecaca'
+        : target.colorVariant === 'admin-edit' ? '#bbf7d0'
+          : target.colorVariant === 'rep-edit' ? '#bae6fd' : '#fde047';
+      const deepFlashColor = alertKind === 'ORDER_CANCELLED' || alertKind === 'ORDER_CANCELLATION_REQUESTED'
+        ? '#f87171'
+        : target.colorVariant === 'admin-edit' ? '#4ade80'
+          : target.colorVariant === 'rep-edit' ? '#38bdf8' : '#facc15';
       try {
-        // Flash the whole card/row so the target is obvious across every dashboard.
-        element.animate(
-          [
-            { backgroundColor: '#fde047' },
-            { backgroundColor: '#fde047', offset: 0.8 },
-            { backgroundColor }
-          ],
-          { duration: 700, iterations: 5, easing: 'ease-in-out' }
-        );
+        // Five alternating flashes make the exact row visible on any theme.
+        const keyframes = Array.from({ length: 11 }, (_, index) => ({
+          backgroundColor: index === 10 ? backgroundColor : index % 2 === 0 ? flashColor : deepFlashColor,
+          offset: index / 10
+        }));
+        element.animate(keyframes, { duration: 2200, iterations: 1, easing: 'ease-in-out' });
       } catch {
         element.classList.add('bg-amber-200');
         window.setTimeout(() => element.classList.remove('bg-amber-200'), 3000);

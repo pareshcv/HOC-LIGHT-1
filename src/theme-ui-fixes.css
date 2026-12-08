@@ -2044,3 +2044,24 @@ html[data-theme-preset] body #root#root select[data-edit-order-customer-select="
   -webkit-text-fill-color: #172033 !important;
   border: 1px solid #cbd5e1 !important;
 }
+
+
+/* Order change states intentionally use fixed semantic fills across dashboard themes. */
+html[data-theme-preset] body #root#root [data-theme-order-card="true"][data-order-edit-actor="sales"] {
+  background: #e0f2fe !important;
+  background-color: #e0f2fe !important;
+  background-image: none !important;
+  border-color: #7dd3fc !important;
+}
+html[data-theme-preset] body #root#root [data-theme-order-card="true"][data-order-edit-actor="admin"] {
+  background: #ecfccb !important;
+  background-color: #ecfccb !important;
+  background-image: none !important;
+  border-color: #a3e635 !important;
+}
+html[data-theme-preset] body #root#root [data-theme-order-card="true"][data-order-cancelled="true"] {
+  background: #fee2e2 !important;
+  background-color: #fee2e2 !important;
+  background-image: none !important;
+  border-color: #fca5a5 !important;
+}
