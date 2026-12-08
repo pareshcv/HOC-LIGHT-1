@@ -13013,7 +13013,7 @@ identifier, password } = req.body;
   };
 
   // Submit Request (Customer or Factory Manager)
-  router.post('/orders/:id/requests', (req: Request, res: Response) => {
+  router.post('/orders/:id/requests', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { requestType, requestedData, reason, priority, requesterId, requesterName, requesterRole } = req.body;
@@ -13057,7 +13057,7 @@ identifier, password } = req.body;
           String(request.requestType || '').toUpperCase() === String(requestType).toUpperCase())
     );
     if (existingPendingRequest) {
-      if (pendingRequestCleanup || cancellationCleanup) saveDatabase(db);
+      if (pendingRequestCleanup || cancellationCleanup) await saveDatabase(db);
       return res.status(409).json({
         success: false,
         error: 'Request already submitted. Please wait for Admin approval.',
@@ -13116,7 +13116,8 @@ identifier, password } = req.body;
     });
 
     logAudit(db, newRequest.requesterName, 'customer', 'REQUEST_CREATED', `Submitted ${requestType} request for Order #${order.id}`, getClientIp(req));
-    saveDatabase(db);
+    const requestPersisted = await saveDatabase(db);
+    if (requestPersisted === false) return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'The request was not confirmed in storage. Refresh before retrying.' });
 
     return res.status(201).json({
       success: true,
@@ -15403,7 +15404,7 @@ identifier, password } = req.body;
   });
 
   // Request Admin Approval (Partial Acceptance, Rejection, or Cancellation)
-  router.post('/orders/:id/request-approval', (req: Request, res: Response) => {
+  router.post('/orders/:id/request-approval', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { type, requestedQuantity, totalQuantity, division, reason, requestedBy, requestedByRole } = req.body;
@@ -15509,7 +15510,8 @@ identifier, password } = req.body;
     });
 
     logAudit(db, approvalReq.requestedBy, 'admin', 'REQUEST_CREATED', `Created ${reqType} approval request for Order #${order.masterOrderId || order.id}`, getClientIp(req));
-    saveDatabase(db);
+    const approvalRequestPersisted = await saveDatabase(db);
+    if (approvalRequestPersisted === false) return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'The approval request was not confirmed in storage. Refresh before retrying.' });
 
     return res.json({
       success: true,
@@ -15520,7 +15522,7 @@ identifier, password } = req.body;
   });
 
   // Main Admin Decision on Pending Approval Request
-  router.post('/orders/:id/admin-approval-decision', (req: Request, res: Response) => {
+  router.post('/orders/:id/admin-approval-decision', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { decision, adminName, adminNotes } = req.body;
@@ -15735,7 +15737,8 @@ identifier, password } = req.body;
       `Main Admin ${decision} request ${currentReq.id} for Order #${order.masterOrderId || order.id}`, 
       getClientIp(req)
     );
-    saveDatabase(db);
+    const decisionPersisted = await saveDatabase(db);
+    if (decisionPersisted === false) return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'The Admin decision was not confirmed in storage. Refresh before retrying.' });
 
     return res.json({
       success: true,
@@ -15965,7 +15968,7 @@ identifier, password } = req.body;
   });
 
   // Admin-only cancellation keeps the placed order and its financial/workflow history.
-  router.post('/admin/orders/:id/cancel', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.post('/admin/orders/:id/cancel', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const order = (db.orders || []).find(item => item.id === req.params.id || item.masterOrderId === req.params.id);
     if (!order) return res.status(404).json({ error: 'Order not found.' });
@@ -16032,7 +16035,8 @@ identifier, password } = req.body;
       createdAt: new Date().toISOString(),
       acknowledgedBy: []
     });
-    saveDatabase(db);
+    const cancellationPersisted = await saveDatabase(db);
+    if (cancellationPersisted === false) return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'The cancellation was not confirmed in storage. Refresh before retrying.' });
     return res.json({ success: true, order, message: 'Order cancelled. Its history remains available.' });
   });
 
