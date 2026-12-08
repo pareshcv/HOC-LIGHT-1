@@ -2782,9 +2782,10 @@ const monthlySummaryFields = [
   'isCancelled', 'cancelled', 'canceled'
 ] as const;
 
-export async function loadMonthlyOrderSummaryRows(): Promise<{
+export async function loadMonthlyOrderSummaryRows(scope = 'all'): Promise<{
   orders: any[];
   timing: { pool: number; acquire: number; sql: number; decode: number };
+  metrics: { rows: number; projectedBytes: number };
 } | null> {
   const started = performance.now();
   const pool = await initMySQLPool();
@@ -2798,9 +2799,31 @@ export async function loadMonthlyOrderSummaryRows(): Promise<{
     ).join(', ');
     let rows: mysql.RowDataPacket[];
     try {
+      const normalizedScope = String(scope || 'all').toLowerCase();
+      // Push a conservative candidate filter into MySQL to avoid transferring
+      // and decoding every order for the two supported monthly summary queues.
+      // The route still applies the canonical TypeScript predicate to each row.
+      const scopePredicate = normalizedScope === 'accounting'
+        ? `AND (
+            UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.accountingQueue.billingStatus')))) = 'BILLING_COMPLETED'
+            OR UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.billingStatus')))) = 'BILLING_COMPLETED'
+            OR JSON_EXTRACT(data_json, '$.accountingQueue.hasInvoiceNumber') IS NOT NULL
+            OR NULLIF(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.invoiceNumber'))), '') IS NOT NULL
+          )`
+        : normalizedScope === 'store'
+          ? `AND (
+              UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.factoryDivision')))) = 'RAW_MATERIAL'
+              OR UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.orderSource')))) = 'DIRECT_SKD'
+              OR LOWER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.factoryStage')))) IN ('material_requested', 'material_issued')
+              OR UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.materialStatus')))) IN ('REQUESTED', 'PARTIAL_ISSUED', 'PARTIALLY_ISSUED', 'FULL_ISSUED', 'ISSUED')
+              OR JSON_EXTRACT(data_json, '$.materialAcceptedByFactory') IS NOT NULL
+              OR JSON_EXTRACT(data_json, '$.storeCompleted') IS NOT NULL
+            )`
+          : '';
       [rows] = await connection.query<mysql.RowDataPacket[]>(
         `SELECT id, ${fields} FROM orders
          WHERE JSON_TYPE(IF(JSON_VALID(data_json), data_json, NULL)) = 'OBJECT'
+         ${scopePredicate}
          ORDER BY created_at DESC, id DESC`
       );
     } finally {
@@ -2814,10 +2837,18 @@ export async function loadMonthlyOrderSummaryRows(): Promise<{
       }
       return order;
     });
-    return { orders, timing: {
+    const timing = {
       pool: poolReady - started, acquire: acquired - poolReady,
       sql: fetched - acquired, decode: performance.now() - fetched
-    } };
+    };
+    const projectedBytes = Buffer.byteLength(JSON.stringify(orders));
+    if (timing.sql >= 100 || timing.decode >= 100) {
+      console.info('[Orders Perf] Monthly summary projection', JSON.stringify({
+        scope: String(scope || 'all').toLowerCase(), rows: rows.length, projectedBytes,
+        sqlMs: Math.round(timing.sql), decodeMs: Math.round(timing.decode)
+      }));
+    }
+    return { orders, timing, metrics: { rows: rows.length, projectedBytes } };
   } catch (error) {
     console.error('[Hostinger MySQL] Monthly order summary read failed:', error);
     return null;
