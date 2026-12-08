@@ -1865,6 +1865,7 @@ const tests: Test[] = [
       const db: any = {
         products: [], categories: [], settings: {}, customers: [], members: [
           { id: 'admin-1', name: 'Main Admin', role: 'MAIN_ADMIN', status: 'active' },
+          { id: 'admin-2', name: 'Standard Admin', role: 'ADMIN', status: 'active' },
           { id: 'staff-1', name: 'Staff', role: 'PRODUCTION_TEAM', status: 'active' }
         ],
         salesReps: [], orders: [], notifications: [
@@ -1889,6 +1890,9 @@ const tests: Test[] = [
       activeSessions.set('tok-staff', {
         token: 'tok-staff', userId: 'staff-1', role: 'PRODUCTION_TEAM', name: 'Staff', createdAt: Date.now()
       });
+      activeSessions.set('tok-standard-admin', {
+        token: 'tok-standard-admin', userId: 'admin-2', role: 'ADMIN', name: 'Standard Admin', createdAt: Date.now()
+      });
 
       try {
         // 1. VAPID Public Key
@@ -1911,6 +1915,8 @@ const tests: Test[] = [
           headers: { Authorization: 'Bearer tok-staff' }
         });
         assert.equal(staffSessionsRes.status, 403, 'Non-MAIN_ADMIN must be forbidden from active sessions monitor');
+        const standardAdminSessionsRes = await fetch(base + '/admin/active-sessions', { headers: { Authorization: 'Bearer tok-standard-admin' } });
+        assert.equal(standardAdminSessionsRes.status, 403, 'ADMIN bypasses in requireRoles must not expose the strict MAIN_ADMIN-only sessions route');
 
         const adminSessionsRes = await fetch(base + '/admin/active-sessions', {
           headers: { Authorization: 'Bearer tok-main-admin' }
@@ -1923,6 +1929,7 @@ const tests: Test[] = [
       } finally {
         activeSessions.delete('tok-main-admin');
         activeSessions.delete('tok-staff');
+        activeSessions.delete('tok-standard-admin');
         await new Promise<void>((resolve, reject) => server.close(err => err ? reject(err) : resolve()));
       }
     }

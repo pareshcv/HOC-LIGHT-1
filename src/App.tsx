@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { canGoBackInApp, ensureAppNavigationRoot, getAppNavigationDepth, getAppNavigationSnapshotValue, isAppNavigationState, markCurrentAppNavigation, pushAppNavigation, pushAppNavigationSnapshot, goBackInApp, replaceAppNavigationRoute } from './utils/appNavigationHistory';
-import { AlertOctagon, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { CatalogueProvider, useCatalogue } from './context/CatalogueContext';
 import { ThemeProvider } from './theme/ThemeProvider';
 import { CustomerAuthProvider, useCustomerAuth } from './context/CustomerAuthContext';
@@ -22,9 +22,7 @@ import { useGlobalModalScrollLock } from './hooks/useGlobalModalScrollLock';
 import { useGlobalModalHistoryBack } from './hooks/useGlobalModalHistoryBack';
 import { PullToRefresh } from './components/PullToRefresh';
 import { StartupExperience } from './components/StartupExperience';
-import { registerBackgroundRefresh } from './utils/appDataRefresh';
 import { SelectPopupHandler } from './components/common/SelectPopupHandler';
-import { openNotificationTarget } from './utils/notificationNavigation';
 
 // Public & Catalogue Pages
 import { HomePage } from './pages/HomePage';
@@ -1141,10 +1139,6 @@ function CatalogueAppContent() {
 }
 
 function AlertsOverlayWrapper({ children }: { children: React.ReactNode }) {
-  const { memberRole } = useCustomerAuth();
-  const { isAdminAuthenticated } = useCatalogue();
-  const [activeAlerts, setActiveAlerts] = useState<any[]>([]);
-  const [isAcknowledging, setIsAcknowledging] = useState<boolean>(false);
   const [loginSuccessToast, setLoginSuccessToast] = useState(false);
 
   useEffect(() => {
@@ -1161,97 +1155,6 @@ function AlertsOverlayWrapper({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  useEffect(() => {
-    // Determine current user's role for fetching alerts
-    const roleForAlerts = memberRole || (isAdminAuthenticated ? 'MAIN_ADMIN' : '');
-    if (!roleForAlerts) {
-      setActiveAlerts([]);
-      return;
-    }
-
-    const fetchAlerts = async () => {
-      try {
-        const res = await fetch(`/api/admin/alerts?role=${roleForAlerts}`);
-        if (res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data)) {
-            setActiveAlerts(data);
-          }
-        }
-      } catch (err) {
-        // Suppress transient network polling warnings gracefully
-        console.log('[DashboardAlerts] Standby / background poll status.');
-      }
-    };
-
-    // Initial fetch
-    fetchAlerts();
-
-    const stopAlertRefresh = registerBackgroundRefresh(() => fetchAlerts(), 15000);
-    return stopAlertRefresh;
-  }, [memberRole, isAdminAuthenticated]);
-
-  const handleAcknowledgeAlert = async (alert: any) => {
-    const roleForAlerts = memberRole || (isAdminAuthenticated ? 'MAIN_ADMIN' : '');
-    setIsAcknowledging(true);
-    try {
-      const res = await fetch(`/api/admin/alerts/${alert.id}/acknowledge`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role: roleForAlerts })
-      });
-      if (res.ok) {
-        const payload = await res.json().catch(() => ({}));
-        const acknowledged = payload?.alert || alert;
-        setActiveAlerts(prev => prev.filter(a => a.id !== alert.id));
-        openNotificationTarget({
-          role: roleForAlerts,
-          title: acknowledged.eventType === 'ORDER_CANCELLED' ? 'Order cancelled' : 'Order modified',
-          type: acknowledged.eventType === 'ORDER_CANCELLED' ? 'cancellation' : 'order',
-          orderId: acknowledged.orderId || alert.orderId,
-          masterOrderId: acknowledged.orderId || alert.masterOrderId || alert.orderId,
-          targetStage: acknowledged.targetStage || alert.targetStage,
-          targetDivision: acknowledged.targetDivision || alert.targetDivision,
-          targetDepartment: acknowledged.targetDepartment || alert.targetDepartment
-        });
-      }
-    } catch (err) {
-      console.error('Failed to acknowledge alert:', err);
-    } finally {
-      setIsAcknowledging(false);
-    }
-  };
-
-  const currentAlert = activeAlerts[0];
-
-  useEffect(() => {
-    if (!currentAlert?.id || typeof window === 'undefined') return;
-    const AudioContextConstructor = window.AudioContext || (window as any).webkitAudioContext;
-    if (!AudioContextConstructor) return;
-    const context = new AudioContextConstructor();
-    let toneIndex = 0;
-    const playSirenTone = () => {
-      if (context.state === 'suspended') void context.resume().catch(() => {});
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = 'sawtooth';
-      oscillator.frequency.setValueAtTime(toneIndex++ % 2 === 0 ? 740 : 980, context.currentTime);
-      gain.gain.setValueAtTime(0.045, context.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.22);
-      oscillator.connect(gain);
-      gain.connect(context.destination);
-      oscillator.start();
-      oscillator.stop(context.currentTime + 0.23);
-    };
-    playSirenTone();
-    const timer = window.setInterval(playSirenTone, 500);
-    return () => {
-      window.clearInterval(timer);
-      void context.close().catch(() => {});
-    };
-  }, [currentAlert?.id]);
-
-
   return (
     <>
       {children}
@@ -1259,49 +1162,6 @@ function AlertsOverlayWrapper({ children }: { children: React.ReactNode }) {
         <div role="status" aria-live="polite" className="fixed right-4 top-4 z-[100001] flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-900 shadow-xl">
           <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
           <span>{LOGIN_SUCCESS_MESSAGE}</span>
-        </div>
-      )}
-      {currentAlert && (
-        <div className="fixed inset-0 z-[99999] bg-red-950/95 backdrop-blur-md flex flex-col items-center justify-center overflow-y-auto p-4 text-center">
-          <div className="max-w-md w-full bg-slate-900 border border-red-500/50 rounded-3xl p-8 shadow-2xl flex flex-col items-center space-y-6 animate-in fade-in zoom-in-95 duration-200">
-            {/* Big warning pulsing circle */}
-            <div className="w-20 h-20 rounded-full bg-red-950/80 flex items-center justify-center text-red-500 animate-pulse border-2 border-red-500/80">
-              <AlertOctagon className="w-10 h-10" />
-            </div>
-
-            <div className="space-y-2">
-              <h2 className="text-2xl sm:text-3xl font-black text-red-500 tracking-wider uppercase">
-                {currentAlert.eventType === 'ORDER_CANCELLED' ? 'Order Cancelled Notice!' : 'Order Changed Notice!'}
-              </h2>
-            </div>
-
-            <div className="max-w-md w-full space-y-2 rounded-xl border border-red-900 bg-slate-950 p-4 text-left text-sm text-slate-200">
-              <p className="font-mono">Order ID: <strong className="text-white">#{currentAlert.masterOrderId || currentAlert.orderId}</strong></p>
-              {(currentAlert.customerShopName || currentAlert.customerName) && <p>Customer: <strong className="text-white">{currentAlert.customerShopName || currentAlert.customerName}</strong></p>}
-              {currentAlert.updatedBy && <p>Changed by: <strong className="text-white">{currentAlert.updatedBy}</strong></p>}
-              {currentAlert.targetDepartment && <p>Active stage: <strong className="text-white">{currentAlert.targetDepartment}</strong></p>}
-              {Array.isArray(currentAlert.details) && <ul className="max-h-48 space-y-1 overflow-y-auto border-t border-red-900 pt-2 text-xs">{currentAlert.details.map((detail: string, index: number) => <li key={`${index}-${detail}`}>{detail}</li>)}</ul>}
-              {!Array.isArray(currentAlert.details) && <p className="border-t border-red-900 pt-2 text-xs">{currentAlert.message || 'Please inspect the order before continuing work.'}</p>}
-            </div>
-
-            <div className="text-xs font-semibold leading-relaxed text-red-100">Review the order changes, then press OK to continue to its active dashboard stage.</div>
-
-            <button
-              type="button"
-              onClick={() => handleAcknowledgeAlert(currentAlert)}
-              disabled={isAcknowledging}
-              className="w-full py-4 bg-red-600 hover:bg-red-700 disabled:bg-red-800 text-white font-black text-sm tracking-widest rounded-2xl shadow-lg transition-all transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
-            >
-              {isAcknowledging ? (
-                <span>ACKNOWLEDGING...</span>
-              ) : (
-                <>
-                  <span>OK, ACCEPT & REVIEW</span>
-                  <ArrowRight className="w-4 h-4 animate-bounce-horizontal" />
-                </>
-              )}
-            </button>
-          </div>
         </div>
       )}
       <SelectPopupHandler />

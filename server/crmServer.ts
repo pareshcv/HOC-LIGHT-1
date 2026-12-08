@@ -26,6 +26,7 @@ import { isProductionLineOrder, normalizeOrderStage } from '../src/utils/orderQu
 import { verifiedStockJvItems } from '../src/utils/stockJvUtils';
 import { summarizeMountingPcbAutomaticUsage, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../src/utils/mountingPcbUtils';
 import { appendInstructionHistory } from '../src/utils/instructionHistoryUtils';
+import { describeOrderEditDiff, getOrderEditReviewRecipients } from '../src/utils/orderEditReview';
 import { getInquiryPiHistory } from '../src/utils/inquiryPiHistory';
 import { formatUniversalItemLine, editedOrderItemLine } from '../src/utils/universalOrderItemUtils';
 import { createCrmReportPdf, sumCrmReportRevenue, type CrmReportSections } from './crmReportPdf';
@@ -1685,6 +1686,7 @@ export function createCrmRouter(
     loadMonthlySummary?: typeof loadMonthlyOrderSummaryRows;
   }
 ): Router {
+  const pendingOrderEditReviewEventIds = new Set<string>();
   const sourceGetDatabase = getDatabase;
   const sourceSaveDatabase = saveDatabase;
   getDatabase = () => getCrmEnquiryDraftDatabase() || sourceGetDatabase();
@@ -2215,7 +2217,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
   // Return completed accounting work to its review queues after a material order change.
   // Original invoices and vouchers remain audit records, but are marked as needing review.
   const reopenAccountingReviewAfterOrderEdit = (
-    db: ExtendedDatabase, order: OrderRecord, editor: string, previousOrderSnapshot: string
+    db: ExtendedDatabase, order: OrderRecord, editor: string, previousOrderSnapshot: string,
+    notifyAccounting = true
   ): boolean => {
     if (previousOrderSnapshot === createAccountingOrderRevisionSnapshot(order)) return false;
     const now = new Date().toISOString();
@@ -2294,12 +2297,14 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     (order as any).accountingReviewRequiredBy = editor;
     appendOrderAudit(order, 'ACCOUNTING_REVIEW_REOPENED', 'Accounting Review Reopened After Order Edit',
       notice, editor, 'ACCOUNTING', { changedAt: now, reasons: noticeParts });
-    for (const member of (db.members || []).filter((candidate: any) =>
-      candidate.status !== 'inactive' && String(candidate.role || '').toUpperCase() === 'ACCOUNTING')) {
-      addUserNotification(db, String(member.id), member.role, 'Order returned to Accounting review', notice, {
-        type: 'billing', masterOrderId: orderId,
-        customerShopName: order.customerShopName, customerName: order.customerName
-      });
+    if (notifyAccounting) {
+      for (const member of (db.members || []).filter((candidate: any) =>
+        candidate.status !== 'inactive' && String(candidate.role || '').toUpperCase() === 'ACCOUNTING')) {
+        addUserNotification(db, String(member.id), member.role, 'Order returned to Accounting review', notice, {
+          type: 'billing', masterOrderId: orderId,
+          customerShopName: order.customerShopName, customerName: order.customerName
+        });
+      }
     }
     return true;
   };
@@ -2753,98 +2758,6 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       message: result.message,
       version: result.version,
       updatedAt: result.updatedAt
-    });
-  });
-
-  // Admin Read-Only Active Sessions Monitor
-  router.get('/admin/active-sessions', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
-    const db = ensureCrmDataInitialized(getDatabase());
-    const sessionsList: any[] = [];
-    const allSessions = await listSessions();
-    const explicitDevicesBySignature = new Map<string, Set<string>>();
-    const deviceSignature = (session: any) => `${String(session.userAgent || '').trim().toLowerCase().replace(/\s+/g, ' ')}|${String(session.ipAddress || '').trim()}`;
-
-    for (const session of allSessions) {
-      const deviceId = String((session as any).deviceId || '').trim();
-      if (!deviceId) continue;
-      const signature = deviceSignature(session);
-      const deviceIds = explicitDevicesBySignature.get(signature) || new Set<string>();
-      deviceIds.add(deviceId);
-      explicitDevicesBySignature.set(signature, deviceIds);
-    }
-
-    const accountMap = new Map<string, {
-      userId: string;
-      role: string;
-      name: string;
-      identifier: string;
-      deviceIds: Set<string>;
-      earliestCreated: number;
-      latestCreated: number;
-      ipAddresses: Set<string>;
-      userAgents: Set<string>;
-    }>();
-
-    for (const session of allSessions) {
-      const key = `${session.role}:${session.userId}`;
-      const signature = deviceSignature(session);
-      const explicitId = String((session as any).deviceId || '').trim();
-      const knownDeviceIds = explicitDevicesBySignature.get(signature);
-      const deviceKey = explicitId
-        ? `device:${explicitId}`
-        : knownDeviceIds?.size === 1
-          ? `device:${Array.from(knownDeviceIds)[0]}`
-          : `legacy:${signature || 'unknown'}`;
-      const existing = accountMap.get(key);
-      if (existing) {
-        existing.deviceIds.add(deviceKey);
-        existing.earliestCreated = Math.min(existing.earliestCreated, session.createdAt);
-        existing.latestCreated = Math.max(existing.latestCreated, session.createdAt);
-        if (session.ipAddress) existing.ipAddresses.add(session.ipAddress);
-        if (session.userAgent) existing.userAgents.add(session.userAgent);
-      } else {
-        accountMap.set(key, {
-          userId: session.userId,
-          role: session.role,
-          name: sessionDisplayName(db, session),
-          identifier: session.identifier,
-          deviceIds: new Set([deviceKey]),
-          earliestCreated: session.createdAt,
-          latestCreated: session.createdAt,
-          ipAddresses: new Set(session.ipAddress ? [session.ipAddress] : []),
-          userAgents: new Set(session.userAgent ? [session.userAgent] : [])
-        });
-      }
-
-      sessionsList.push({
-        userId: session.userId,
-        role: session.role,
-        name: sessionDisplayName(db, session),
-        identifier: session.identifier,
-        createdAt: session.createdAt,
-        ipAddress: session.ipAddress || '127.0.0.1',
-        userAgent: session.userAgent || 'Web Browser'
-      });
-    }
-
-    const accounts = Array.from(accountMap.values()).map(acc => ({
-      userId: acc.userId,
-      role: acc.role,
-      name: acc.name,
-      identifier: acc.identifier,
-      sessionCount: acc.deviceIds.size,
-      createdAt: new Date(acc.earliestCreated).toISOString(),
-      ipAddresses: Array.from(acc.ipAddresses),
-      userAgents: Array.from(acc
-.userAgents)
-    }));
-
-    return res.json({
-      success: true,
-      totalActiveSessions: Array.from(accountMap.values()).reduce((total, account) => total + account.deviceIds.size, 0),
-      totalAccounts: accounts.length,
-      accounts,
-      sessions: sessionsList
     });
   });
 
@@ -7306,7 +7219,7 @@ identifier, password } = req.body;
     const summary = summaryLoader && orderWindowMode === 'monthly-summary' && !orderQuery && !salesRepId && !customerId
       && (((isAdmin || authRole === 'ACCOUNTING') && monthlyScope === 'accounting')
         || ((isAdmin || authRole === 'STORE_KEEPER_WAREHOUSE') && monthlyScope === 'store'))
-      ? await summaryLoader() : null;
+      ? await summaryLoader(monthlyScope) : null;
     // Duplicate legacy cancellation requests can change this flag during the
     // full read's approval reconciliation. Use that path for ambiguous rows.
     const projected = summary && !summary.orders.some(order =>
@@ -13841,80 +13754,99 @@ identifier, password } = req.body;
     return res.json({ success: true, markedCount, category });
   });
 
-  // Admin Panel: Read-Only Active Sessions Monitor (Strictly MAIN_ADMIN only)
+  // Admin Read-Only Active Sessions Monitor
   router.get('/admin/active-sessions', async (req: Request, res: Response) => {
     const authUser = (req as any).user;
-    if (!authUser || String(authUser.role || '').toUpperCase() !== 'MAIN_ADMIN') {
+    if (!authUser || String(authUser.role || '').trim().toUpperCase() !== 'MAIN_ADMIN') {
       return res.status(403).json({ error: 'Access denied. Main Administrator privilege required.' });
     }
     const db = ensureCrmDataInitialized(getDatabase());
-    const sessionsList = await listSessions();
-    const now = Date.now();
-    const MAX_AGE = Number.POSITIVE_INFINITY;
+    const sessionsList: any[] = [];
+    const allSessions = await listSessions();
+    const explicitDevicesBySignature = new Map<string, Set<string>>();
+    const deviceSignature = (session: any) => `${String(session.userAgent || '').trim().toLowerCase().replace(/\s+/g, ' ')}|${String(session.ipAddress || '').trim()}`;
 
-    const accountsMap = new Map<string, any>();
+    for (const session of allSessions) {
+      const deviceId = String((session as any).deviceId || '').trim();
+      if (!deviceId) continue;
+      const signature = deviceSignature(session);
+      const deviceIds = explicitDevicesBySignature.get(signature) || new Set<string>();
+      deviceIds.add(deviceId);
+      explicitDevicesBySignature.set(signature, deviceIds);
+    }
 
-    for (const s of sessionsList) {
-      if (!s || (now - s.createdAt) >= MAX_AGE) continue;
-      const accountKey = `${s.role}:${s.userId}`;
+    const accountMap = new Map<string, {
+      userId: string;
+      role: string;
+      name: string;
+      identifier: string;
+      deviceIds: Set<string>;
+      earliestCreated: number;
+      latestCreated: number;
+      ipAddresses: Set<string>;
+      userAgents: Set<string>;
+    }>();
 
-      if (!accountsMap.has(accountKey)) {
-        let cleanMobile = '';
-        let cleanIdentifier = s.identifier || '';
-
-        if (String(s.role).toUpperCase() === 'CUSTOMER') {
-          const cust = (db.customers || []).find(c => c.id === s.userId || c.username === s.userId || c.mobile === s.userId);
-          if (cust) {
-            cleanMobile = cust.mobile || '';
-          }
-        } else {
-          const member = (db.members || []).find(m => m.id === s.userId || m.memberId === s.userId);
-          const rep = (db.salesReps || []).find(r => r.id === s.userId || r.mobile === s.userId);
-          cleanMobile = member?.mobile || rep?.mobile || '';
-          cleanIdentifier = member?.memberId || rep?.employeeId || s.identifier;
-        }
-
-        accountsMap.set(accountKey, {
-          accountKey,
-          userId: s.userId,
-          name: s.name || 'User Account',
-          role: s.role,
-          identifier: cleanIdentifier,
-          mobile: cleanMobile,
-          activeSessionCount: 0,
-          validSessionsCount: 0,
-          recentlyActiveCount: 0,
-          sessions: []
+    for (const session of allSessions) {
+      const key = `${session.role}:${session.userId}`;
+      const signature = deviceSignature(session);
+      const explicitId = String((session as any).deviceId || '').trim();
+      const knownDeviceIds = explicitDevicesBySignature.get(signature);
+      const deviceKey = explicitId
+        ? `device:${explicitId}`
+        : knownDeviceIds?.size === 1
+          ? `device:${Array.from(knownDeviceIds)[0]}`
+          : `legacy:${signature || 'unknown'}`;
+      const existing = accountMap.get(key);
+      if (existing) {
+        existing.deviceIds.add(deviceKey);
+        existing.earliestCreated = Math.min(existing.earliestCreated, session.createdAt);
+        existing.latestCreated = Math.max(existing.latestCreated, session.createdAt);
+        if (session.ipAddress) existing.ipAddresses.add(session.ipAddress);
+        if (session.userAgent) existing.userAgents.add(session.userAgent);
+      } else {
+        accountMap.set(key, {
+          userId: session.userId,
+          role: session.role,
+          name: sessionDisplayName(db, session),
+          identifier: session.identifier,
+          deviceIds: new Set([deviceKey]),
+          earliestCreated: session.createdAt,
+          latestCreated: session.createdAt,
+          ipAddresses: new Set(session.ipAddress ? [session.ipAddress] : []),
+          userAgents: new Set(session.userAgent ? [session.userAgent] : [])
         });
       }
 
-      const acc = accountsMap.get(accountKey);
-      acc.activeSessionCount += 1;
-      const isValid = (now - s.createdAt) < Number.POSITIVE_INFINITY;
-      const isRecentlyActive = (now - ((s as any).lastSeenAt || s.createdAt)) < (15 * 60 * 1000);
-      if (isValid) acc.validSessionsCount += 1;
-      if (isRecentlyActive) acc.recentlyActiveCount += 1;
-
-      acc.sessions.push({
-        token: s.token ? `${s.token.substring(0, 6)}...` : 'N/A',
-        createdAt: new Date(s.createdAt).toISOString(),
-        lastSeenAt: new Date((s as any).lastSeenAt || s.createdAt).toISOString(),
-        ipAddress: s.ipAddress || getClientIp(req),
-        userAgent: s.userAgent || String(req.headers['user-agent'] || 'Web Browser')
+      sessionsList.push({
+        userId: session.userId,
+        role: session.role,
+        name: sessionDisplayName(db, session),
+        identifier: session.identifier,
+        createdAt: session.createdAt,
+        ipAddress: session.ipAddress || '127.0.0.1',
+        userAgent: session.userAgent || 'Web Browser'
       });
     }
 
-    const accounts = Array.from(accountsMap.values());
-    const totalValidSessions = sessionsList.filter(s => (now - s.createdAt) < Number.POSITIVE_INFINITY).length;
-    const totalRecentlyActive = sessionsList.filter(s => (now - ((s as any).lastSeenAt || s.createdAt)) < (15 * 60 * 1000)).length;
+    const accounts = Array.from(accountMap.values()).map(acc => ({
+      userId: acc.userId,
+      role: acc.role,
+      name: acc.name,
+      identifier: acc.identifier,
+      sessionCount: acc.deviceIds.size,
+      createdAt: new Date(acc.earliestCreated).toISOString(),
+      ipAddresses: Array.from(acc.ipAddresses),
+      userAgents: Array.from(acc
+.userAgents)
+    }));
 
     return res.json({
       success: true,
-      totalValidSessions,
-      totalRecentlyActive,
+      totalActiveSessions: Array.from(accountMap.values()).reduce((total, account) => total + account.deviceIds.size, 0),
       totalAccounts: accounts.length,
-      totalActiveSessions: sessionsList.length,
-      accounts
+      accounts,
+      sessions: sessionsList
     });
   });
 
@@ -15979,7 +15911,7 @@ identifier, password } = req.body;
   });
 
   // Admin / Sales Rep / Sales Head: Item-by-item Modification of running orders & triggering fullscreen blocking alerts
-  router.put('/admin/orders/:id/modify-items', requireRoles('MAIN_ADMIN', 'ADMIN', 'SALES_HEAD', 'SALES_REPRESENTATIVE'), (req: Request, res: Response) => {
+  router.put('/admin/orders/:id/modify-items', requireRoles('MAIN_ADMIN', 'ADMIN', 'SALES_HEAD', 'SALES_REPRESENTATIVE'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const {
@@ -16017,9 +15949,9 @@ identifier, password } = req.body;
       return res.status(400).json({ error: 'This order is locked for non-admin edits after packing or dispatch.' });
     }
 
-    const isRepEdit = Boolean(req.body.isSalesRep || ['SALES_REPRESENTATIVE', 'SALES_REP', 'SALES_HEAD'].includes(actorRole));
-    const editorName = updatedBy || (isRepEdit ? 'Sales Representative' : 'Super Admin');
-    const editorRole = isRepEdit ? 'SALES_REPRESENTATIVE' : 'MAIN_ADMIN';
+    const isRepEdit = ['SALES_REPRESENTATIVE', 'SALES_REP', 'SALES_HEAD'].includes(actorRole);
+    const editorName = String((req as any).user?.name || (req as any).user?.identifier || (req as any).user?.userId || (isRepEdit ? 'Sales Representative' : 'Administrator'));
+    const editorRole = actorRole;
 
     const selectedCustomer = customerId
       ? (db.customers || []).find(customer => String(customer.id) === String(customerId))
@@ -16027,6 +15959,7 @@ identifier, password } = req.body;
     if (customerId && !selectedCustomer) return res.status(400).json({ error: 'Selected customer was not found.' });
     const selectedRep = salesRepId !== undefined ? (db.salesReps || []).find((rep: any) => String(rep.id) === String(salesRepId)) : undefined;
     if (salesRepId && !selectedRep) return res.status(400).json({ error: 'Selected sales representative was not found.' });
+    const beforeOrderSnapshot = JSON.parse(JSON.stringify(order));
     if (!checkAndBumpOrderVersionRequest(req, res, db, order)) return;
     const selectedShopName = selectedCustomer ? String(selectedCustomer.shopName || selectedCustomer.fullName || '').trim() : customerShopName;
     const previousItemSnapshot = JSON.stringify(order.items || []);
@@ -16095,90 +16028,98 @@ identifier, password } = req.body;
     }
     order.modifiedAt = new Date().toISOString();
 
-    // Determine target department name and division
-    const division = order.factoryDivision || 'PRODUCTION_LINE';
+    // Keep the existing department context for audit history. The blocking review
+    // event itself is stored per order change and addressed to assigned recipients.
+    const division = String(order.factoryDivision || 'PRODUCTION_LINE').toUpperCase();
     const targetDepartmentName = division === 'RAW_MATERIAL' ? 'Storehouse / Storekeeper' : 'Production Line';
-
-    // Create a fullscreen blocking alert for the active running department (EXCLUDING ADMIN & SALES REP)
-    if (!db.settings) db.settings = {};
-    if (!db.settings.dashboardAlerts) {
-      db.settings.dashboardAlerts = [];
-    }
-    
-    const alertId = `alert-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
-    db.settings.dashboardAlerts.push({
-      id: alertId,
-      eventType: 'ORDER_MODIFIED',
-      orderId: order.masterOrderId || order.id,
-      masterOrderId: order.masterOrderId || order.id,
-      message: `Changes to Order #${order.masterOrderId || order.id}`,
-      customerShopName: order.customerShopName || order.customerName || 'Customer',
-      customerName: order.customerName || '',
-      division: division,
-      targetDivision: division,
-      targetStage: String(order.factoryStage || 'running'),
-      targetDepartment: targetDepartmentName,
-      updatedBy: editorName,
-      details: [
-        `Customer: ${order.customerShopName || order.customerName || 'Customer'}`,
-        `Changed by: ${editorName} (${isRepEdit ? 'Sales' : 'Admin'})`,
-        `Active stage: ${String(order.factoryStage || 'running')} · ${targetDepartmentName}`,
-        `Before: ${(JSON.parse(previousItemSnapshot) as any[]).map((item: any) => `${item.productName || item.modelNumber || item.itemName || 'Item'} · ${item.quantity || 0} ${item.unit || 'pcs'}`).join('; ') || 'No items'}`,
-        `After: ${(order.items || []).map((item: any) => `${item.productName || item.modelNumber || item.itemName || 'Item'} · ${item.quantity || 0} ${item.unit || 'pcs'}`).join('; ') || 'No items'}`
-      ],
-      updatedByRole: isRepEdit ? 'SALES_REPRESENTATIVE' : 'MAIN_ADMIN',
-      colorVariant: isRepEdit ? 'rep-edit' : 'admin-edit',
-      recipientIds: (db.members || [])
-        .filter((member: any) => member.status !== 'inactive' && (
-          (division === 'RAW_MATERIAL' ? member.role === 'STORE_KEEPER_WAREHOUSE' : member.role === 'PRODUCTION_TEAM') ||
-          ['FACTORY_MANAGER', 'FACTORY_HEAD', 'SALES_HEAD'].includes(String(member.role || '').toUpperCase())
-        ))
-        .map((member: any) => String(member.id)),
-      createdAt: new Date().toISOString(),
-      acknowledgedBy: []
-    });
-    // Preserve the existing blocking popup audience, but also record a
-    // durable notification entry for relevant operating/accounting teams.
-    const orderNumber = order.masterOrderId || order.id;
-    const editedMessage = `Order #${orderNumber} was modified by ${editorName}. Review the updated line items before continuing work.`;
-    for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive')) {
-      const relevantLine = division === 'RAW_MATERIAL'
-        ? member.role === 'STORE_KEEPER_WAREHOUSE'
-        : member.role === 'PRODUCTION_TEAM';
-      const accountingActive = member.role === 'ACCOUNTING' && (
-        String(order.stockJournalStatus || '').toUpperCase() === 'PENDING' ||
-        String(order.billingStatus || '').toUpperCase() === 'BILLING_PENDING' ||
-        (Boolean(order.piRequired) && ['PI_PENDING', 'PI_CREATED', 'PI_VERIFICATION_PENDING', 'PI_APPROVED', 'PI_REVISION_REQUIRED'].includes(String(order.piStatus || '').toUpperCase()))
-      );
-      const requiredObserver = ['FACTORY_MANAGER', 'SALES_HEAD'].includes(String(member.role || '').toUpperCase());
-      if (relevantLine || accountingActive || requiredObserver) {
-        addUserNotification(db, member.id, member.role, 'Order items modified', editedMessage, {
-          type: 'order', masterOrderId: orderNumber, targetStage: String(order.factoryStage || 'running'),
-          targetDivision: division, customerShopName: order.customerShopName, customerName: order.customerName
-        });
-      }
-    }
 
     const actorLabel = isRepEdit ? `Sales Representative ${editorName}` : `Admin ${editorName}`;
     if (!generatePiHere) recommendPiReviewAfterChange(db, order, editorName, previousItemSnapshot);
     if (needChangeInPi && !generatePiHere) {
       markPiRevisionPendingFromEdit(db, order, editorName, editorRole);
     }
-    reopenAccountingReviewAfterOrderEdit(db, order, editorName, previousOrderRevisionSnapshot);
+    reopenAccountingReviewAfterOrderEdit(db, order, editorName, previousOrderRevisionSnapshot, false);
+    const eventId = crypto.randomUUID();
+    const changeDetails = describeOrderEditDiff(beforeOrderSnapshot, order);
     appendOrderAudit(
       order,
       'ORDER_MODIFIED',
       isRepEdit ? 'Order Items Modified by Sales Representative' : 'Order Items Modified by Admin',
       `${actorLabel} modified order items. Notification sent to ${targetDepartmentName}.`,
       editorName,
-      isRepEdit ? 'SALES_REPRESENTATIVE' : 'MAIN_ADMIN',
-      { itemsCount: order.items.length, totalQuantity: order.totalQuantity }
+      actorRole,
+      { eventId, changes: changeDetails, itemsCount: order.items.length, totalQuantity: order.totalQuantity }
     );
 
-    logAudit(db, editorName, isRepEdit ? 'sales_rep' : 'admin', 'ADMIN_ACTION', `${actorLabel} edited items of order ${id} and triggered dashboard alert ${alertId} for ${targetDepartmentName}`, getClientIp(req));
-    saveDatabase(db);
+    const reviewRecipients = getOrderEditReviewRecipients(db.members || [], beforeOrderSnapshot, order);
+    if (reviewRecipients.length > 0) {
+      if (!db.settings) db.settings = {};
+      if (!Array.isArray(db.settings.dashboardAlerts)) db.settings.dashboardAlerts = [];
+      const editedAt = new Date().toISOString();
+      pendingOrderEditReviewEventIds.add(eventId);
+      db.settings.dashboardAlerts.unshift({
+        id: eventId,
+        eventId,
+        eventType: 'ORDER_MODIFIED',
+        title: `Order #${order.masterOrderId || order.id} changed · Review required`,
+        orderId: order.masterOrderId || order.id,
+        masterOrderId: order.masterOrderId || order.id,
+        customerShopName: order.customerShopName || order.customerName || 'Customer',
+        customerName: order.customerName || '',
+        message: `Order #${order.masterOrderId || order.id} was edited by ${editorName}. Review every listed change before continuing.`,
+        division,
+        targetDepartment: targetDepartmentName,
+        targetStage: String(order.factoryStage || 'running'),
+        targetDivision: division,
+        updatedBy: editorName,
+        updatedByRole: actorRole,
+        createdAt: editedAt,
+        details: [
+          `Editor: ${editorName} (${actorRole})`,
+          `Edited at: ${new Date(editedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} (Asia/Kolkata)`,
+          ...(changeDetails.length ? changeDetails : ['No business fields changed.'])
+        ],
+        colorVariant: isRepEdit ? 'rep-edit' : 'admin-edit',
+        recipientIds: reviewRecipients.map(recipient => recipient.id),
+        recipientDetails: reviewRecipients,
+        acknowledgedBy: [],
+        requiresAcknowledgement: true
+      });
+      // Preserve the existing per-user notification history. The
+      // Notification Center owns the single blocking dialog/siren for this event.
+      // These rows are committed with the order; browser delivery follows commit
+      // through the same database-revision SSE and replayable alert endpoint.
+      for (const recipient of reviewRecipients) {
+        if (!Array.isArray(db.notifications)) db.notifications = [];
+        db.notifications.unshift({
+          id: `notif-order-edit-${eventId}-${recipient.id}`,
+          recipientId: recipient.id,
+          recipientRole: recipient.role as AppNotificationRecord['recipientRole'],
+          title: `Order #${order.masterOrderId || order.id} changed · Review required`,
+          message: `Edited by ${editorName} (${actorRole}). ${changeDetails.join('; ') || 'No business fields changed.'}`,
+            type: 'modification', masterOrderId: order.masterOrderId || order.id,
+            customerShopName: order.customerShopName || order.customerName || 'Customer',
+            customerName: order.customerName || '',
+            eventKey: `order-edit:${eventId}:${recipient.id}`,
+            details: changeDetails,
+            colorVariant: isRepEdit ? 'rep-edit' : 'admin-edit',
+            read: false, readBy: [], acknowledgedBy: [], createdAt: editedAt
+        });
+      }
+      db.notifications = db.notifications.slice(0, 5000);
+      db.settings.dashboardAlerts = db.settings.dashboardAlerts.slice(0, 5000);
+    }
 
-    return res.json({ success: true, order, targetDepartmentName });
+    logAudit(db, editorName, isRepEdit ? 'sales_rep' : 'admin', 'ADMIN_ACTION', `${actorLabel} edited order ${id}; review event ${eventId} targets ${reviewRecipients.length} operational user(s).`, getClientIp(req));
+    let persisted: boolean | void;
+    try {
+      persisted = await saveDatabase(db);
+    } finally {
+      if (reviewRecipients.length > 0) pendingOrderEditReviewEventIds.delete(eventId);
+    }
+    if (persisted === false) return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'Order edit was not confirmed in storage. Refresh before retrying.' });
+
+    return res.json({ success: true, order, targetDepartmentName, reviewEventId: eventId, reviewRecipientIds: reviewRecipients.map(recipient => recipient.id) });
   });
 
   // Get active alerts for a given department / role (Admin NEVER receives these alerts)
@@ -16193,10 +16134,11 @@ identifier, password } = req.body;
       const alerts = db.settings?.dashboardAlerts || [];
       
       const activeAlerts = alerts.filter((alert: any) => {
-        if (!alert) return false;
+        if (!alert || !['ORDER_CANCELLED', 'ORDER_MODIFIED'].includes(String(alert.eventType || ''))) return false;
+        if (alert.eventType === 'ORDER_MODIFIED' && pendingOrderEditReviewEventIds.has(String(alert.eventId || alert.id))) return false;
         if (alert.eventType === 'ORDER_CANCELLED' && ['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'CUSTOMER'].includes(role)) return false;
         const alreadyAcked = Array.isArray(alert.acknowledgedBy) &&
-          (alert.acknowledgedBy.includes(userId) || alert.acknowledgedBy.includes(role));
+          (alert.acknowledgedBy.includes(userId) || (alert.eventType !== 'ORDER_MODIFIED' && alert.acknowledgedBy.includes(role)));
         if (alreadyAcked) return false;
 
         if (Array.isArray(alert.recipientIds)) return alert.recipientIds.includes(userId);
@@ -16243,11 +16185,26 @@ identifier, password } = req.body;
         if (!alert.acknowledgedBy.includes(userId)) {
           alert.acknowledgedBy.push(userId);
         }
+        if (alert.eventType === 'ORDER_MODIFIED') {
+          const notification = (db.notifications || []).find((item: any) =>
+            item.eventKey === `order-edit:${alert.eventId || alert.id}:${userId}`
+          );
+          if (notification) {
+            if (!Array.isArray(notification.readBy)) notification.readBy = [];
+            if (!notification.readBy.includes(userId)) notification.readBy.push(userId);
+            if (!Array.isArray(notification.acknowledgedBy)) notification.acknowledgedBy = [];
+            if (!notification.acknowledgedBy.includes(userId)) notification.acknowledgedBy.push(userId);
+            notification.read = true;
+          }
+        }
         saveDatabase(db);
         return res.json({ success: true, alert: {
           id: alert.id,
           eventType: alert.eventType,
+          eventId: alert.eventId || alert.id,
           orderId: alert.orderId || alert.masterOrderId,
+          updatedBy: alert.updatedBy,
+          createdAt: alert.createdAt,
           targetDepartment: alert.targetDepartment,
           targetStage: alert.targetStage,
           targetDivision: alert.targetDivision
