@@ -30,10 +30,10 @@ import { readFileSync } from 'node:fs';
 export const developmentTests = [
   { name: 'startup fallback appearance has one canonical override block', run: () => {
     const index = readFileSync('index.html', 'utf8');
-    assert.equal((index.match(/background:\\s*#f8fafc\\s*!important/g) || []).length, 1);
-    assert.equal((index.match(/color:\\s*#111827\\s*!important/g) || []).length, 1);
-    assert.equal((index.match(/#hoc-startup-boot-network\\s*\\{\\s*display:\\s*none\\s*!important;/g) || []).length, 1);
-    assert.equal((index.match(/#hoc-startup-boot-mark\\s*\\{\\s*width:/g) || []).length, 0,
+    assert.equal((index.match(/background:\s*#f8fafc\s*!important/g) || []).length, 1);
+    assert.equal((index.match(/color:\s*#111827\s*!important/g) || []).length, 1);
+    assert.equal((index.match(/#hoc-startup-boot-network\s*\{\s*display:\s*none\s*!important;/g) || []).length, 1);
+    assert.equal((index.match(/#hoc-startup-boot-mark\s*\{\s*width:/g) || []).length, 0,
       'the obsolete mark box dimensions should stay removed because the image is the visible fallback');
   }},
   { name: 'order edit review diffs preserve exact old/new fields, item changes, and stage-specific recipients', run: () => {
