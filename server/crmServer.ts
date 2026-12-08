@@ -16199,8 +16199,7 @@ identifier, password } = req.body;
             if (!notification.readBy.includes(userId)) notification.readBy.push(userId);
             if (!Array.isArray(notification.acknowledgedBy)) notification.acknowledgedBy = [];
             if (!notification.acknowledgedBy.includes(userId)) notification.acknowledgedBy.push(userId);
-            notification.read = true;
-          }
+          notification.read = true;
         }
         const restoreAcknowledgement = () => {
           if (originalAcknowledgedBy) alert.acknowledgedBy = originalAcknowledgedBy;
