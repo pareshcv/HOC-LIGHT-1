@@ -717,7 +717,8 @@ export const developmentTests = [
       const finalAlertsForFactory: any[] = await (await request('factory', '/admin/alerts')).json();
       assert(finalAlertsForFactory.some(alert => alert.id === finalCancellationAlert.id), 'final approval remains blocking after reload/replay');
       assert.equal((await request('factory', `/admin/alerts/${finalCancellationAlert.id}/acknowledge`, 'POST', {})).status, 200);
-      assert(!finalAlertsForFactory.some(alert => alert.id === finalCancellationAlert.id));
+      const finalAlertsAfterAck: any[] = await (await request('factory', '/admin/alerts')).json();
+      assert(!finalAlertsAfterAck.some(alert => alert.id === finalCancellationAlert.id));
       const names: any = await (await request('admin', '/admin/active-sessions')).json(); assert(JSON.stringify(names).includes('Dealer A'));
       assert.equal((await request('standardAdmin', '/admin/active-sessions')).status, 403, 'the active sessions route must remain strictly MAIN_ADMIN only');
       const orderCountBeforeIdempotencyCheck = db.orders.length;
