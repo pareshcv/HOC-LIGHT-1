@@ -1584,6 +1584,15 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     return (str || '').toLowerCase().includes(searchQuery.toLowerCase());
   };
 
+  const filteredBillingHistoryOrders = completedBillingOrders.filter(order =>
+    [order.id, order.masterOrderId, order.customerShopName, order.customerName, order.invoiceNumber, order.city]
+      .some(value => matchesSearch(String(value || '')))
+  );
+  const filteredBillingHistoryTotal = filteredBillingHistoryOrders.reduce((sum, order) =>
+    sum + (Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount || order.totalAmount) || 0), 0
+  );
+  const hasBillingHistorySearch = Boolean(searchQuery.trim());
+
   return (
     <OperationalDashboardLayout
       enableRenderErrorFallback
@@ -2518,6 +2527,16 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   <span className="px-2.5 py-1 bg-blue-50 text-blue-900 border border-blue-200 rounded-full text-xs font-bold font-mono">
                     Total: ₹{accountingOrderCounts.billingTotalAmount.toLocaleString('en-IN')}
                   </span>
+                  {hasBillingHistorySearch && (
+                    <>
+                      <span className="px-2.5 py-1 bg-amber-50 text-amber-900 border border-amber-200 rounded-full text-xs font-bold font-mono">
+                        Search results: {filteredBillingHistoryOrders.length} invoices
+                      </span>
+                      <span className="px-2.5 py-1 bg-violet-50 text-violet-900 border border-violet-200 rounded-full text-xs font-bold font-mono">
+                        Filtered total: ₹{filteredBillingHistoryTotal.toLocaleString('en-IN')}
+                      </span>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -2544,11 +2563,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {completedBillingOrders
-                          .filter(o => {
-                            if (!matchesSearch(o.id) && !matchesSearch(o.masterOrderId) && !matchesSearch(o.customerShopName) && !matchesSearch(o.customerName) && !matchesSearch(o.invoiceNumber) && !matchesSearch(o.city)) return false;
-                            return true;
-                          })
+                        {filteredBillingHistoryOrders
                           .map((order, orderIndex) => {
                             const invAmt = Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount || order.totalAmount) || 0;
                             const deliverableQty = calculateOrderDeliverableQty(order);
