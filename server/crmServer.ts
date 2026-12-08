@@ -16181,15 +16181,20 @@ identifier, password } = req.body;
           if (alert.eventType === 'ORDER_CANCELLED' && ['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'CUSTOMER'].includes(role)) {
             return res.status(403).json({ error: 'This cancellation notice is not assigned to your dashboard.' });
           }
+        const originalAcknowledgedBy = Array.isArray(alert.acknowledgedBy) ? [...alert.acknowledgedBy] : null;
         if (!alert.acknowledgedBy) alert.acknowledgedBy = [];
         if (!alert.acknowledgedBy.includes(userId)) {
           alert.acknowledgedBy.push(userId);
         }
-        if (alert.eventType === 'ORDER_MODIFIED') {
-          const notification = (db.notifications || []).find((item: any) =>
-            item.eventKey === `order-edit:${alert.eventId || alert.id}:${userId}`
-          );
-          if (notification) {
+        const notification = alert.eventType === 'ORDER_MODIFIED'
+          ? (db.notifications || []).find((item: any) => item.eventKey === `order-edit:${alert.eventId || alert.id}:${userId}`)
+          : undefined;
+        const originalNotificationState = notification ? {
+          read: notification.read,
+          readBy: Array.isArray(notification.readBy) ? [...notification.readBy] : null,
+          acknowledgedBy: Array.isArray(notification.acknowledgedBy) ? [...notification.acknowledgedBy] : null
+        } : null;
+        if (alert.eventType === 'ORDER_MODIFIED' && notification) {
             if (!Array.isArray(notification.readBy)) notification.readBy = [];
             if (!notification.readBy.includes(userId)) notification.readBy.push(userId);
             if (!Array.isArray(notification.acknowledgedBy)) notification.acknowledgedBy = [];
@@ -16197,8 +16202,26 @@ identifier, password } = req.body;
             notification.read = true;
           }
         }
-        const persisted = await saveDatabase(db);
+        const restoreAcknowledgement = () => {
+          if (originalAcknowledgedBy) alert.acknowledgedBy = originalAcknowledgedBy;
+          else delete alert.acknowledgedBy;
+          if (notification && originalNotificationState) {
+            notification.read = originalNotificationState.read;
+            if (originalNotificationState.readBy) notification.readBy = originalNotificationState.readBy;
+            else delete notification.readBy;
+            if (originalNotificationState.acknowledgedBy) notification.acknowledgedBy = originalNotificationState.acknowledgedBy;
+            else delete notification.acknowledgedBy;
+          }
+        };
+        let persisted: boolean | void;
+        try {
+          persisted = await saveDatabase(db);
+        } catch (error) {
+          restoreAcknowledgement();
+          throw error;
+        }
         if (persisted === false) {
+          restoreAcknowledgement();
           return res.status(503).json({ error: 'PERSISTENCE_FAILED', message: 'Could not save the alert acknowledgement. Please retry.' });
         }
         return res.json({ success: true, alert: {
