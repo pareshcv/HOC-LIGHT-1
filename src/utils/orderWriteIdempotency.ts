@@ -60,7 +60,20 @@ export function beginOrderWriteAttempt(scope: string, payload: unknown): { key: 
  */
 export async function fetchOrderWrite(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
   const method = String(init.method || 'GET').toUpperCase();
-  if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) return fetch(input, init);
+  if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+    if (method !== 'GET') return fetch(input, init);
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        const response = await fetch(input, init);
+        if (response.status < 500 || attempt === 2) return response;
+      } catch (error) {
+        if (init.signal?.aborted || attempt === 2) throw error;
+      }
+      await new Promise(resolve => window.setTimeout(resolve, 250 * (attempt + 1)));
+      if (init.signal?.aborted) throw new DOMException('The operation was aborted.', 'AbortError');
+    }
+    throw new Error('GET request did not return a response.');
+  }
 
   const originalBody = init.body;
   let payload: unknown = originalBody;
