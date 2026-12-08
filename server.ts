@@ -377,11 +377,22 @@ app.use((req: Request, res: Response, next: NextFunction) => {
     const pendingWrites = [...context.writePromises];
     context.writePromises.length = 0;
 
-    // In resilient local storage mode without an active remote MySQL connection,
-    // local disk persistence is already completed synchronously.
+    // In resilient local storage mode, await the atomic local file write and
+    // continue to serve data even when the configured remote DB is offline.
     if (!getMySQLStatusInfo().connected &&
         !(isOrdersSqlCutoverEnabled() && context.domains.includes('orders'))) {
-      return originalJson(body);
+      void Promise.all(pendingWrites).then(results => {
+        if (results.every(Boolean)) originalJson(body);
+        else {
+          originalStatus(503);
+          originalJson({ success: false, error: 'PERSISTENCE_FAILED', message: 'Could not save the local database snapshot.' });
+        }
+      }).catch(error => {
+        console.error('[Database API] Local snapshot confirmation failed:', error);
+        originalStatus(503);
+        originalJson({ success: false, error: 'PERSISTENCE_FAILED', message: 'Could not save the local database snapshot.' });
+      });
+      return res;
     }
 
     const confirmationStartedAt = Date.now();
@@ -1663,6 +1674,7 @@ function getDatabaseReadOnlyForConversion(): DatabaseSchema {
 // Real-Time Database Revision Counter & Timestamp
 let dbRevision = 1;
 let dbLastModified = new Date().toISOString();
+let localSnapshotWriteTail: Promise<void> = Promise.resolve();
 
 export function getDbRevisionInfo() {
   return {
@@ -1716,31 +1728,52 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
       return pendingWrite;
     }
 
-    if (!fs.existsSync(DB_DIR)) {
-      fs.mkdirSync(DB_DIR, { recursive: true });
-    }
-    
-    // Atomic JSON file write using temporary file to prevent file corruption
-    const tempFile = path.join(DB_DIR, `.hoc_db_write_${Date.now()}.tmp`);
     const startedAt = performance.now();
     const ordersCutover = isOrdersSqlCutoverEnabled();
     const snapshotForPersistence = ordersCutover ? { ...db, orders: undefined } : db;
     const serializedSnapshot = JSON.stringify(snapshotForPersistence);
     const serializedAt = performance.now();
-    fs.writeFileSync(tempFile, serializedSnapshot, 'utf-8');
-    fs.renameSync(tempFile, DB_FILE);
-    
+    const localSnapshotWrite = localSnapshotWriteTail.then(async () => {
+      const queueStartedAt = performance.now();
+      const tempFile = path.join(DB_DIR, `.hoc_db_write_${Date.now()}_${Math.random().toString(36).slice(2)}.tmp`);
+      try {
+        await fs.promises.mkdir(DB_DIR, { recursive: true });
+        await fs.promises.writeFile(tempFile, serializedSnapshot, 'utf-8');
+        await fs.promises.rename(tempFile, DB_FILE);
+        const localWriteMs = performance.now() - queueStartedAt;
+        const serializeMs = serializedAt - startedAt;
+        if (localWriteMs >= 100 || serializeMs >= 100) {
+          console.info('[Database Perf] Local snapshot write', JSON.stringify({
+            snapshotBytes: Buffer.byteLength(serializedSnapshot),
+            serializeMs: Math.round(serializeMs),
+            queueAndWriteMs: Math.round(localWriteMs),
+            requestId: persistenceRequestContext.getStore()?.requestId
+          }));
+        }
+        return true;
+      } catch (error: any) {
+        try { await fs.promises.unlink(tempFile); } catch { /* Best-effort cleanup after a failed atomic write. */ }
+        console.error('[Database Persistence] Local snapshot write failed:', error?.message || error);
+        return false;
+      }
+    });
+    localSnapshotWriteTail = localSnapshotWrite.then(() => undefined, () => undefined);
+    pendingWrite = localSnapshotWrite;
     // Increment real-time revision
     dbRevision++;
     dbLastModified = new Date().toISOString();
     const savedRevision = dbRevision;
     const savedAt = dbLastModified;
 
-    // Save instantly to Hostinger MySQL Database if configured
+    // Save instantly to Hostinger MySQL Database if configured. While MySQL is
+    // disconnected, local disk remains the established fallback and is still awaited.
+    const context = persistenceRequestContext.getStore();
+    if (context) context.writePromises.push(localSnapshotWrite);
     if (isMySQLConfigured()) {
-      pendingWrite = saveToMySQL('hoc_app_db', snapshotForPersistence, serializedSnapshot, ordersSnapshot, false, undefined, persistenceRequestContext.getStore()?.requestId);
-      const context = persistenceRequestContext.getStore();
-      if (context) context.writePromises.push(pendingWrite);
+      const mysqlWrite = saveToMySQL('hoc_app_db', snapshotForPersistence, serializedSnapshot, ordersSnapshot, false, undefined, context?.requestId);
+      const mysqlConnected = getMySQLStatusInfo().connected;
+      pendingWrite = Promise.all([localSnapshotWrite, mysqlWrite]).then(([localSaved, mysqlSaved]) => localSaved && mysqlSaved);
+      if (context && mysqlConnected) context.writePromises.push(mysqlWrite);
       pendingWrite.then(success => {
         if (success) {
           console.log(`[Hostinger MySQL Real-Time] Synced database revision ${dbRevision} to Hostinger MySQL`);
@@ -1752,16 +1785,6 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
       });
     }
 
-    const saveElapsedMs = performance.now() - startedAt;
-    if (saveElapsedMs >= 100) {
-      console.info('[Database Perf] Local snapshot cost', JSON.stringify({
-        snapshotBytes: Buffer.byteLength(serializedSnapshot),
-        serializeMs: Math.round(serializedAt - startedAt),
-        localAndQueueCaptureMs: Math.round(saveElapsedMs),
-        requestId: persistenceRequestContext.getStore()?.requestId
-      }));
-    }
-
     const changedDomains = persistenceRequestContext.getStore()?.domains || ['global'];
     pendingWrite.then(success => {
       if (!success) return;
@@ -1770,7 +1793,9 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
         refreshOrdersSqlCutoverCache(db);
       }
       broadcastDatabaseRevision(savedRevision, savedAt, changedDomains);
-    }).catch(() => {});
+    }).catch(err => {
+      console.error('[Database Persistence] Revision broadcast failed:', err?.message || err);
+    });
 
     // Critical access-control changes are sent to Firestore only after MySQL
     // confirms the primary write.

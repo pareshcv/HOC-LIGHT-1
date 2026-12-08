@@ -534,7 +534,7 @@ export function formatUniversalItemLine(
 
   if (u.isCustom) {
     // Format B: [Supply Type] [Custom Name / Technical Spec] [Quantity][Unit]
-    let spec = stripSupplyTypePrefix(u.customName || 'Custom Luminaire Specification').replace(/^Custom\s*[·•|-]?\s*/i, '').trim();
+    let spec = stripMatchingSupplyTypePrefix(u.customName || 'Custom Luminaire Specification', u.supplyType).replace(/^Custom\s*[·•|-]?\s*/i, '').trim();
     if (!spec) spec = 'Custom Luminaire Specification';
     parts.push(spec);
   } else {

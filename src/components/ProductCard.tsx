@@ -150,6 +150,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpenProduct
                 alt={`${product.modelNumber} - ${product.name}`}
                 className="w-full h-full object-contain rounded-xl p-0.5 transition-transform duration-300 group-hover/media:scale-104"
                 loading="lazy"
+                decoding="async"
               />
             ) : (
               <div className="w-full h-full flex items-center justify-center text-slate-300">

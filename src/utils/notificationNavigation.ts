@@ -148,7 +148,7 @@ export function highlightNotificationTarget(target: NotificationTarget): void {
             { backgroundColor: '#fde047', offset: 0.8 },
             { backgroundColor }
           ],
-          { duration: 3000, easing: 'ease-in-out' }
+          { duration: 700, iterations: 5, easing: 'ease-in-out' }
         );
       } catch {
         element.classList.add('bg-amber-200');

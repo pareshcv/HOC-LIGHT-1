@@ -56,6 +56,16 @@ let lastFailedAttempt = 0;
 let lastErrorMsg: string | null = null;
 let lastAccessDeniedIp: string | null = null;
 const RETRY_COOLDOWN_MS = 15000;
+const USER_CONNECTION_QUOTA_COOLDOWN_MS = 60 * 60 * 1000;
+let lastFailedRetryCooldownMs = RETRY_COOLDOWN_MS;
+
+export function getMySQLPoolRetryCooldownMs(error: any): number {
+  const code = String(error?.code || '').toUpperCase();
+  const message = String(error?.message || error || '');
+  return code === 'ER_USER_LIMIT_REACHED' || /max_connections_per_hour/i.test(message)
+    ? USER_CONNECTION_QUOTA_COOLDOWN_MS
+    : RETRY_COOLDOWN_MS;
+}
 
 type RelationalSnapshotSignatures = Map<string, Map<string, string>>;
 const AUXILIARY_DOMAIN_TABLES = [
@@ -168,6 +178,7 @@ export function resetMySQLPool() {
   }
   pool = null;
   lastFailedAttempt = 0;
+  lastFailedRetryCooldownMs = RETRY_COOLDOWN_MS;
   lastErrorMsg = null;
   lastAccessDeniedIp = null;
 }
@@ -375,7 +386,9 @@ export async function testMySQLConnection(customConfig?: Partial<PersistentMySQL
       if (Array.isArray(pRows) && pRows[0]) {
         productCount = Number(pRows[0].cnt) || 0;
       }
-    } catch (e) {}
+    } catch (error) {
+      console.warn('[Hostinger MySQL] Optional product-count verification query failed:', error);
+    }
 
     conn.release();
     await testPool.end();
@@ -531,7 +544,7 @@ async function createMySQLPool(force = false): Promise<mysql.Pool | null> {
     }
   }
 
-  if (!force && Date.now() - lastFailedAttempt < RETRY_COOLDOWN_MS) {
+  if (!force && Date.now() - lastFailedAttempt < lastFailedRetryCooldownMs) {
     return null;
   }
 
@@ -555,7 +568,8 @@ async function createMySQLPool(force = false): Promise<mysql.Pool | null> {
         database: config.database,
         port: config.port,
         waitForConnections: true,
-        connectionLimit: 10,
+        connectionLimit: 5,
+        maxIdle: 5,
         queueLimit: 0,
         connectTimeout: 4000,
         enableKeepAlive: true,
@@ -1070,6 +1084,7 @@ async function createMySQLPool(force = false): Promise<mysql.Pool | null> {
       const code = error?.code || '';
       const msg = error?.message || String(error);
       lastErrorMsg = msg;
+      lastFailedRetryCooldownMs = getMySQLPoolRetryCooldownMs(error);
       
       lastAccessDeniedIp = null;
 
@@ -2652,7 +2667,11 @@ async function runOrderListColumnBackfill(): Promise<void> {
              ON DUPLICATE KEY UPDATE checkpoint_value = VALUES(checkpoint_value), status = 'pending', processed_count = VALUES(processed_count)`,
             [ORDER_LIST_BACKFILL_KEY, checkpoint, processedCount]
           );
-        } catch {}
+        } catch (checkpointError) {
+          console.error('[Hostinger MySQL] Could not persist the order-list backfill retry checkpoint:', {
+            checkpoint, processedCount, error: checkpointError
+          });
+        }
       }
     } finally {
       orderListBackfillRunning = false;
@@ -2721,7 +2740,7 @@ export async function loadOrdersForCustomer(customerId: string): Promise<any[] |
         return [];
       }
     });
-    await hydrateOrderItems(currentPool, orders);
+    await retryTransientOrderSqlRead(() => hydrateOrderItems(currentPool, orders), 'staff order item details');
     return orders;
   } catch (error) {
     console.error('[Hostinger MySQL] Customer-scoped order read failed; using the in-memory fallback:', error);
@@ -2729,11 +2748,38 @@ export async function loadOrdersForCustomer(customerId: string): Promise<any[] |
   }
 }
 
+const TRANSIENT_ORDER_SQL_READ_CODES = new Set([
+  'ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EPIPE', 'EHOSTUNREACH', 'ENETUNREACH',
+  'PROTOCOL_CONNECTION_LOST', 'PROTOCOL_ENQUEUE_AFTER_FATAL_ERROR', 'ER_CON_COUNT_ERROR', 'ER_SERVER_SHUTDOWN'
+]);
+
+/** Retry only transient connection failures around idempotent SQL reads; never retry writes. */
+export async function retryTransientOrderSqlRead<T>(
+  read: () => Promise<T>,
+  operation: string,
+  maxAttempts = 2
+): Promise<T> {
+  let lastError: any;
+  for (let attempt = 1; attempt <= Math.max(1, maxAttempts); attempt += 1) {
+    try {
+      return await read();
+    } catch (error: any) {
+      lastError = error;
+      const code = String(error?.code || '').toUpperCase();
+      if (!TRANSIENT_ORDER_SQL_READ_CODES.has(code) || attempt >= maxAttempts) throw error;
+      console.warn('[Hostinger MySQL] Retrying transient order read', JSON.stringify({ operation, code, attempt }));
+      await new Promise(resolve => setTimeout(resolve, 100 * attempt));
+    }
+  }
+  throw lastError;
+}
+
 /** Read one SQL order set without making list-column backfill readiness a read prerequisite. */
 export async function loadOrdersFromPool(currentPool: mysql.Pool): Promise<any[] | null> {
   try {
-    const [rows]: any = await currentPool.execute(
-      'SELECT id, data_json, version FROM orders ORDER BY created_at DESC, id DESC'
+    const [rows]: any = await retryTransientOrderSqlRead(
+      () => currentPool.execute('SELECT id, data_json, version FROM orders ORDER BY created_at DESC, id DESC'),
+      'staff order list'
     );
     const orders = (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
       try {
@@ -2782,9 +2828,10 @@ const monthlySummaryFields = [
   'isCancelled', 'cancelled', 'canceled'
 ] as const;
 
-export async function loadMonthlyOrderSummaryRows(): Promise<{
+export async function loadMonthlyOrderSummaryRows(scope = 'all'): Promise<{
   orders: any[];
   timing: { pool: number; acquire: number; sql: number; decode: number };
+  metrics: { rows: number; projectedBytes: number };
 } | null> {
   const started = performance.now();
   const pool = await initMySQLPool();
@@ -2798,9 +2845,31 @@ export async function loadMonthlyOrderSummaryRows(): Promise<{
     ).join(', ');
     let rows: mysql.RowDataPacket[];
     try {
+      const normalizedScope = String(scope || 'all').toLowerCase();
+      // Push a conservative candidate filter into MySQL to avoid transferring
+      // and decoding every order for the two supported monthly summary queues.
+      // The route still applies the canonical TypeScript predicate to each row.
+      const scopePredicate = normalizedScope === 'accounting'
+        ? `AND (
+            UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.accountingQueue.billingStatus')))) = 'BILLING_COMPLETED'
+            OR UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.billingStatus')))) = 'BILLING_COMPLETED'
+            OR JSON_EXTRACT(data_json, '$.accountingQueue.hasInvoiceNumber') IS NOT NULL
+            OR NULLIF(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.invoiceNumber'))), '') IS NOT NULL
+          )`
+        : normalizedScope === 'store'
+          ? `AND (
+              UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.factoryDivision')))) = 'RAW_MATERIAL'
+              OR UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.orderSource')))) = 'DIRECT_SKD'
+              OR LOWER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.factoryStage')))) IN ('material_requested', 'material_issued')
+              OR UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.materialStatus')))) IN ('REQUESTED', 'PARTIAL_ISSUED', 'PARTIALLY_ISSUED', 'FULL_ISSUED', 'ISSUED')
+              OR JSON_EXTRACT(data_json, '$.materialAcceptedByFactory') IS NOT NULL
+              OR JSON_EXTRACT(data_json, '$.storeCompleted') IS NOT NULL
+            )`
+          : '';
       [rows] = await connection.query<mysql.RowDataPacket[]>(
         `SELECT id, ${fields} FROM orders
          WHERE JSON_TYPE(IF(JSON_VALID(data_json), data_json, NULL)) = 'OBJECT'
+         ${scopePredicate}
          ORDER BY created_at DESC, id DESC`
       );
     } finally {
@@ -2814,10 +2883,18 @@ export async function loadMonthlyOrderSummaryRows(): Promise<{
       }
       return order;
     });
-    return { orders, timing: {
+    const timing = {
       pool: poolReady - started, acquire: acquired - poolReady,
       sql: fetched - acquired, decode: performance.now() - fetched
-    } };
+    };
+    const projectedBytes = Buffer.byteLength(JSON.stringify(orders));
+    if (timing.sql >= 100 || timing.decode >= 100) {
+      console.info('[Orders Perf] Monthly summary projection', JSON.stringify({
+        scope: String(scope || 'all').toLowerCase(), rows: rows.length, projectedBytes,
+        sqlMs: Math.round(timing.sql), decodeMs: Math.round(timing.decode)
+      }));
+    }
+    return { orders, timing, metrics: { rows: rows.length, projectedBytes } };
   } catch (error) {
     console.error('[Hostinger MySQL] Monthly order summary read failed:', error);
     return null;
@@ -2849,16 +2926,19 @@ export async function loadOrderByIdFromRelational(id: string): Promise<{ order: 
       OR (JSON_VALID(data_json) AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.masterOrderId')) IN (${marks}))
       OR (JSON_VALID(data_json) AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.orderNumber')) IN (${marks}))
       OR (JSON_VALID(data_json) AND JSON_UNQUOTE(JSON_EXTRACT(data_json, '$.orderNo')) IN (${marks}))`;
-    const [rows]: any = await currentPool.execute(
-      `SELECT id, data_json, version FROM orders WHERE ${lookup}
-       ORDER BY (id IN (${marks})) DESC, created_at DESC, id DESC LIMIT 1`,
-      [...references, ...references, ...references, ...references, ...references]
+    const [rows]: any = await retryTransientOrderSqlRead(
+      () => currentPool.execute(
+        `SELECT id, data_json, version FROM orders WHERE ${lookup}
+         ORDER BY (id IN (${marks})) DESC, created_at DESC, id DESC LIMIT 1`,
+        [...references, ...references, ...references, ...references, ...references]
+      ),
+      'single order detail'
     );
     if (!Array.isArray(rows) || !rows.length) return { order: null, available: true };
     const order = JSON.parse(String(rows[0].data_json || 'null'));
     if (!order || typeof order !== 'object') return { order: null, available: false };
     const canonicalOrder = applySqlOrderVersion(order, rows[0]);
-    await hydrateOrderItems(currentPool, [canonicalOrder]);
+    await retryTransientOrderSqlRead(() => hydrateOrderItems(currentPool, [canonicalOrder]), 'single order item details');
     return { order: canonicalOrder, available: true };
   } catch (error) {
     console.error('[Hostinger MySQL] Order detail read failed.', error);
@@ -2878,8 +2958,9 @@ export async function loadOrderSideEffectRecordsFromMySQL(
   const currentPool = await initMySQLPool();
   if (!currentPool) return null;
   try {
-    const [rows]: any = await currentPool.execute(
-      `SELECT id, data_json FROM ${tables[collection]} ORDER BY created_at DESC, id DESC`
+    const [rows]: any = await retryTransientOrderSqlRead(
+      () => currentPool.execute(`SELECT id, data_json FROM ${tables[collection]} ORDER BY created_at DESC, id DESC`),
+      `${collection} side effects`
     );
     return (Array.isArray(rows) ? rows : []).flatMap((row: any) => {
       try {
@@ -3529,7 +3610,9 @@ async function startSnapshotDomainBackfill(snapshot: any, currentPool: mysql.Poo
            ON DUPLICATE KEY UPDATE checkpoint_value = 'start', status = 'pending'`,
           [SNAPSHOT_DOMAIN_BACKFILL_KEY]
         );
-      } catch {}
+      } catch (checkpointError) {
+        console.error('[Hostinger MySQL] Could not persist the snapshot-domain retry checkpoint:', checkpointError);
+      }
     } finally {
       snapshotDomainBackfillRunning = false;
     }

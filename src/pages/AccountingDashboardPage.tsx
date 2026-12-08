@@ -1584,6 +1584,15 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     return (str || '').toLowerCase().includes(searchQuery.toLowerCase());
   };
 
+  const filteredBillingHistoryOrders = completedBillingOrders.filter(order =>
+    [order.id, order.masterOrderId, order.customerShopName, order.customerName, order.invoiceNumber, order.city]
+      .some(value => matchesSearch(String(value || '')))
+  );
+  const filteredBillingHistoryTotal = filteredBillingHistoryOrders.reduce((sum, order) =>
+    sum + (Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount || order.totalAmount) || 0), 0
+  );
+  const hasBillingHistorySearch = Boolean(searchQuery.trim());
+
   return (
     <OperationalDashboardLayout
       enableRenderErrorFallback
@@ -1884,7 +1893,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                         : (order.totalOrderedQty || 0);
 
                       return (
-                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-order-edit-actor={order.isModifiedBySalesRep ? 'sales' : order.isModifiedByAdmin ? 'admin' : undefined} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
+                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-order-edit-actor={!isOrderCancelled(order) && order.isModifiedBySalesRep ? 'sales' : !isOrderCancelled(order) && order.isModifiedByAdmin ? 'admin' : undefined} className={`${isOrderCancelled(order) ? '!bg-rose-100 !border-rose-400' : order.isModifiedBySalesRep ? '!bg-sky-100' : order.isModifiedByAdmin ? '!bg-emerald-100' : getAlternatingOrderCardClass(orderIndex)} accounting-card-neutral py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
                           <div className="space-y-2 flex-1">
                             {/* Primary Card Title: Shop Logo + Big Shop Name */}
                             <div className="pb-1.5 border-b border-slate-100">
@@ -2518,6 +2527,16 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                   <span className="px-2.5 py-1 bg-blue-50 text-blue-900 border border-blue-200 rounded-full text-xs font-bold font-mono">
                     Total: ₹{accountingOrderCounts.billingTotalAmount.toLocaleString('en-IN')}
                   </span>
+                  {hasBillingHistorySearch && (
+                    <>
+                      <span className="px-2.5 py-1 bg-amber-50 text-amber-900 border border-amber-200 rounded-full text-xs font-bold font-mono">
+                        Search results: {filteredBillingHistoryOrders.length} invoices
+                      </span>
+                      <span className="px-2.5 py-1 bg-violet-50 text-violet-900 border border-violet-200 rounded-full text-xs font-bold font-mono">
+                        Filtered total: ₹{filteredBillingHistoryTotal.toLocaleString('en-IN')}
+                      </span>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -2544,11 +2563,7 @@ shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {completedBillingOrders
-                          .filter(o => {
-                            if (!matchesSearch(o.id) && !matchesSearch(o.masterOrderId) && !matchesSearch(o.customerShopName) && !matchesSearch(o.customerName) && !matchesSearch(o.invoiceNumber) && !matchesSearch(o.city)) return false;
-                            return true;
-                          })
+                        {filteredBillingHistoryOrders
                           .map((order, orderIndex) => {
                             const invAmt = Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount || order.totalAmount) || 0;
                             const deliverableQty = calculateOrderDeliverableQty(order);

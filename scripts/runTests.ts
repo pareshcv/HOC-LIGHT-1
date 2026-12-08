@@ -1592,7 +1592,8 @@ const tests: Test[] = [
         members: [
           { id: 'member-rep-1', memberId: '9000000001', name: 'Rep One', role: 'SALES_REPRESENTATIVE', mobile: '9000000001', status: 'active' },
           { id: 'member-rep-2', memberId: '9000000002', name: 'Rep Two', role: 'SALES_REPRESENTATIVE', mobile: '9000000002', status: 'active' },
-          { id: 'member-factory-1', memberId: 'factory-1', name: 'Factory Head', role: 'FACTORY_MANAGER', mobile: '9000000003', status: 'active' }
+          { id: 'member-factory-1', memberId: 'factory-1', name: 'Factory Head', role: 'FACTORY_MANAGER', mobile: '9000000003', status: 'active' },
+          { id: 'head-1', memberId: 'head-1', name: 'Sales Head', role: 'SALES_HEAD', mobile: '9000000004', status: 'active' }
         ],
         orders: [
           { id: 'order-1', masterOrderId: 'ORD-1', customerId: 'c1', salesRepId: 'rep-1', customerName: 'Customer One', customerShopName: 'Shop One', factoryStage: 'new_order', items: [{ id: 'i1', productName: 'Fixture', modelNumber: 'M1', quantity: 10 }] },
@@ -1625,6 +1626,9 @@ const tests: Test[] = [
       });
       activeSessions.set('token-factory', {
         token: 'token-factory', userId: 'member-factory-1', role: 'FACTORY_MANAGER', name: 'Factory Head', identifier: 'factory-1', createdAt: Date.now()
+      });
+      activeSessions.set('token-sales-head', {
+        token: 'token-sales-head', userId: 'head-1', role: 'SALES_HEAD', name: 'Sales Head', identifier: 'head-1', createdAt: Date.now()
       });
 
       try {
@@ -1673,7 +1677,28 @@ const tests: Test[] = [
           body: JSON.stringify({ customerShopName: 'Shop One Corrected' })
         });
         assert.equal(ownEdit.status, 200, 'Owner pre-factory edit succeeds');
+        const ownEditBody = await ownEdit.json() as any;
         assert.equal(db.orders[0].customerShopName, 'Shop One Corrected');
+        const ownEditReview = db.settings.dashboardAlerts.find((alert: any) => alert.eventId === ownEditBody.reviewEventId);
+        assert(ownEditReview && ownEditReview.requiresAcknowledgement, 'authorized Sales Representative edits must create a blocking review event');
+        assert.equal(ownEditReview.updatedBy, 'Rep One', 'review editor identity must come from the authenticated session');
+        assert.equal(ownEditReview.updatedByRole, 'SALES_REPRESENTATIVE');
+        assert(ownEditReview.details.some((detail: string) => detail.includes('Party name: Shop One → Shop One Corrected')));
+        assert.deepEqual(ownEditReview.recipientIds, ['member-factory-1'], 'pre-factory edit must notify the Factory Head without unrelated staff');
+        assert(db.notifications.some((notification: any) => notification.eventKey === `order-edit:${ownEditReview.eventId}:member-factory-1`));
+
+        const headEdit = await fetch(base + '/orders/order-2/edit-pre-factory', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-sales-head' },
+          body: JSON.stringify({ customerShopName: 'Head Reviewed Shop' })
+        });
+        assert.equal(headEdit.status, 200, 'authorized Sales Head pre-factory edit succeeds');
+        const headEditBody = await headEdit.json() as any;
+        assert.notEqual(headEditBody.reviewEventId, ownEditReview.eventId, 'each edit must have a unique review event ID');
+        const headReview = db.settings.dashboardAlerts.find((alert: any) => alert.eventId === headEditBody.reviewEventId);
+        assert.equal(headReview.updatedBy, 'Sales Head');
+        assert.equal(headReview.updatedByRole, 'SALES_HEAD');
+        assert(headReview.details.some((detail: string) => detail.includes('Party name: Shop Two → Head Reviewed Shop')));
 
         // 7. Dispatch-done without authorization (Customer or Rep) returns 403
         const repDispatch = await fetch(base + '/orders/order-1/dispatch-done', {
@@ -1709,6 +1734,7 @@ const tests: Test[] = [
         activeSessions.delete('token-rep-2');
         activeSessions.delete('token-cust-1');
         activeSessions.delete('token-factory');
+        activeSessions.delete('token-sales-head');
         await new Promise<void>((resolve, reject) => server.close(err => err ? reject(err) : resolve()));
       }
     }
@@ -1865,6 +1891,7 @@ const tests: Test[] = [
       const db: any = {
         products: [], categories: [], settings: {}, customers: [], members: [
           { id: 'admin-1', name: 'Main Admin', role: 'MAIN_ADMIN', status: 'active' },
+          { id: 'admin-2', name: 'Standard Admin', role: 'ADMIN', status: 'active' },
           { id: 'staff-1', name: 'Staff', role: 'PRODUCTION_TEAM', status: 'active' }
         ],
         salesReps: [], orders: [], notifications: [
@@ -1889,6 +1916,9 @@ const tests: Test[] = [
       activeSessions.set('tok-staff', {
         token: 'tok-staff', userId: 'staff-1', role: 'PRODUCTION_TEAM', name: 'Staff', createdAt: Date.now()
       });
+      activeSessions.set('tok-standard-admin', {
+        token: 'tok-standard-admin', userId: 'admin-2', role: 'ADMIN', name: 'Standard Admin', createdAt: Date.now()
+      });
 
       try {
         // 1. VAPID Public Key
@@ -1911,6 +1941,8 @@ const tests: Test[] = [
           headers: { Authorization: 'Bearer tok-staff' }
         });
         assert.equal(staffSessionsRes.status, 403, 'Non-MAIN_ADMIN must be forbidden from active sessions monitor');
+        const standardAdminSessionsRes = await fetch(base + '/admin/active-sessions', { headers: { Authorization: 'Bearer tok-standard-admin' } });
+        assert.equal(standardAdminSessionsRes.status, 403, 'ADMIN bypasses in requireRoles must not expose the strict MAIN_ADMIN-only sessions route');
 
         const adminSessionsRes = await fetch(base + '/admin/active-sessions', {
           headers: { Authorization: 'Bearer tok-main-admin' }
@@ -1923,6 +1955,7 @@ const tests: Test[] = [
       } finally {
         activeSessions.delete('tok-main-admin');
         activeSessions.delete('tok-staff');
+        activeSessions.delete('tok-standard-admin');
         await new Promise<void>((resolve, reject) => server.close(err => err ? reject(err) : resolve()));
       }
     }

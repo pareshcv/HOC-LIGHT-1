@@ -28,7 +28,9 @@ interface DashboardNotification {
 
 interface BlockingAlert extends DashboardNotification {
   eventType?: string;
+  eventId?: string;
   orderId?: string;
+  updatedBy?: string;
 }
 
 export const NotificationCenter: React.FC = () => {
@@ -266,7 +268,7 @@ export const NotificationCenter: React.FC = () => {
       }
       if (alertResponse.ok) {
         const data = await alertResponse.json();
-        if (Array.isArray(data)) setBlockingAlerts(data.filter((item: BlockingAlert) => item.eventType === 'ORDER_CANCELLED'));
+        if (Array.isArray(data)) setBlockingAlerts(data.filter((item: BlockingAlert) => ['ORDER_CANCELLED', 'ORDER_CANCELLATION_REQUESTED', 'ORDER_MODIFIED'].includes(String(item.eventType || ''))));
         setAlertStateReady(true);
       }
     } catch {
@@ -579,25 +581,49 @@ export const NotificationCenter: React.FC = () => {
   };
 
   const pendingAlert = blockingAlerts[0];
+  useEffect(() => {
+    if (!pendingAlert?.id || typeof window === 'undefined') return;
+    const AudioContextConstructor = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioContextConstructor) return;
+    const context = new AudioContextConstructor();
+    let toneIndex = 0;
+    const playTone = () => {
+      if (context.state === 'suspended') void context.resume().catch(() => {});
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = 'sawtooth';
+      oscillator.frequency.setValueAtTime(toneIndex++ % 2 === 0 ? 740 : 980, context.currentTime);
+      gain.gain.setValueAtTime(0.045, context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.22);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start();
+      oscillator.stop(context.currentTime + 0.23);
+    };
+    playTone();
+    const timer = window.setInterval(playTone, 500);
+    return () => {
+      window.clearInterval(timer);
+      void context.close().catch(() => {});
+    };
+  }, [pendingAlert?.id]);
   const pending = pendingAlert || notifications.find(n => n.requiresAcknowledgement && !n.acknowledged);
   const blockingPending = alertStateReady ? pending : null;
-  const pendingColor = pendingAlert ? 'cancellation' : (pending?.colorVariant || 'cancellation');
+  const pendingColor = pendingAlert?.eventType === 'ORDER_MODIFIED' ? (pendingAlert.colorVariant || 'admin-edit') : pendingAlert?.eventType === 'ORDER_CANCELLATION_REQUESTED' ? 'cancel-request' : pendingAlert?.eventType === 'ORDER_CANCELLED' ? 'cancellation' : (pending?.colorVariant || 'cancellation');
   const unread = unreadCount;
 
   const acknowledge = async (notification: DashboardNotification) => {
     setBusyId(notification.id);
     try {
-      const endpoint = 'eventType' in notification && notification.eventType === 'ORDER_CANCELLED'
+      const endpoint = 'eventType' in notification && ['ORDER_CANCELLED', 'ORDER_CANCELLATION_REQUESTED', 'ORDER_MODIFIED'].includes(String(notification.eventType || ''))
         ? `/api/admin/alerts/${encodeURIComponent(notification.id)}/acknowledge`
         : `/api/notifications/${encodeURIComponent(notification.id)}/acknowledge`;
       const response = await fetch(endpoint, { method: 'POST', headers: authHeaders, credentials: 'same-origin' });
       if (!response.ok) throw new Error('Could not acknowledge notification');
-      if ('eventType' in notification && notification.eventType === 'ORDER_CANCELLED') {
+      if ('eventType' in notification) {
         const data = await response.json();
         const alert = data?.alert;
-        if (alert?.orderId) {
-          openNotificationTarget({ ...alert, role: identity?.role });
-        }
+        if (alert?.orderId) openNotificationTarget({ ...alert, role: identity?.role });
       }
       await load();
     } catch {
@@ -859,19 +885,21 @@ export const NotificationCenter: React.FC = () => {
 
       {/* Fullscreen Blocking Alert for Critical Orders (Requirement 2) */}
       {blockingPending && (
-        <div className={`fixed inset-0 z-[10000] flex items-center justify-center p-4 sm:p-8 ${pendingColor === 'admin-edit' ? 'bg-emerald-100' : pendingColor === 'rep-edit' ? 'bg-sky-100' : 'bg-rose-700'}`} role="alertdialog" aria-modal="true" aria-labelledby="required-order-alert-title" aria-describedby="required-order-alert-message">
-          <div className={`w-full max-w-3xl rounded-2xl border-4 p-5 shadow-2xl sm:p-8 ${pendingColor === 'admin-edit' ? 'border-emerald-700 bg-emerald-50 text-emerald-950' : pendingColor === 'rep-edit' ? 'border-sky-700 bg-sky-50 text-sky-950' : 'border-white bg-rose-600 text-white'}`}>
-            <div className={`mb-4 inline-flex rounded-full border-2 px-4 py-1.5 text-sm font-black uppercase tracking-widest ${pendingColor === 'admin-edit' ? 'border-emerald-800 bg-emerald-200 text-emerald-950' : pendingColor === 'rep-edit' ? 'border-sky-800 bg-sky-200 text-sky-950' : 'border-white bg-white text-rose-800'}`}>{pendingColor === 'cancellation' ? 'Action Required · Order Cancelled' : pendingColor === 'admin-edit' ? 'Order Updated by Admin' : pendingColor === 'rep-edit' ? 'Order Updated by Sales Representative' : 'Action Required'}</div>
+        <div className={`fixed inset-0 z-[10000] flex items-center justify-center p-4 sm:p-8 ${pendingColor === 'admin-edit' ? 'bg-emerald-100' : pendingColor === 'rep-edit' ? 'bg-sky-100' : pendingColor === 'cancel-request' ? 'bg-rose-100' : 'bg-rose-700'}`} role="alertdialog" aria-modal="true" aria-labelledby="required-order-alert-title" aria-describedby="required-order-alert-message">
+          <div className={`w-full max-w-3xl rounded-2xl border-4 p-5 shadow-2xl sm:p-8 ${pendingColor === 'admin-edit' ? 'border-emerald-700 bg-emerald-50 text-emerald-950' : pendingColor === 'rep-edit' ? 'border-sky-700 bg-sky-50 text-sky-950' : pendingColor === 'cancel-request' ? 'border-rose-600 bg-rose-50 text-rose-950' : 'border-white bg-rose-600 text-white'}`}>
+            <div className={`mb-4 inline-flex rounded-full border-2 px-4 py-1.5 text-sm font-black uppercase tracking-widest ${pendingColor === 'admin-edit' ? 'border-emerald-800 bg-emerald-200 text-emerald-950' : pendingColor === 'rep-edit' ? 'border-sky-800 bg-sky-200 text-sky-950' : pendingColor === 'cancel-request' ? 'border-rose-700 bg-rose-200 text-rose-950' : 'border-white bg-white text-rose-800'}`}>{pendingAlert?.eventType === 'ORDER_MODIFIED' ? 'Order Edit · Review Required' : pendingAlert?.eventType === 'ORDER_CANCELLATION_REQUESTED' ? 'Order Cancellation Request · Review Required' : pendingColor === 'cancellation' ? 'Action Required · Order Cancelled' : pendingColor === 'admin-edit' ? 'Order Updated by Admin' : pendingColor === 'rep-edit' ? 'Order Updated by Sales Representative' : 'Action Required'}</div>
             <h1 id="required-order-alert-title" className="text-2xl font-black sm:text-4xl" style={pendingColor === 'cancellation' ? { WebkitTextStroke: '0.55px #111827', paintOrder: 'stroke fill' } : undefined}>{blockingPending.title}</h1>
-            <div id="required-order-alert-message" className={`mt-4 max-h-[48dvh] overflow-y-auto whitespace-pre-wrap rounded-xl border-2 p-4 text-sm font-semibold leading-relaxed sm:p-6 sm:text-base ${pendingColor === 'admin-edit' ? 'border-emerald-300 bg-white text-slate-950' : pendingColor === 'rep-edit' ? 'border-sky-300 bg-white text-slate-950' : 'border-white bg-white text-slate-950'}`}>
+            <div id="required-order-alert-message" className={`mt-4 max-h-[48dvh] overflow-y-auto whitespace-pre-wrap rounded-xl border-2 p-4 text-sm font-semibold leading-relaxed sm:p-6 sm:text-base ${pendingColor === 'admin-edit' ? 'border-emerald-300 bg-white text-slate-950' : pendingColor === 'rep-edit' ? 'border-sky-300 bg-white text-slate-950' : pendingColor === 'cancel-request' ? 'border-rose-300 bg-white text-slate-950' : 'border-white bg-white text-slate-950'}`}>
               {blockingPending.message}
               {(blockingPending.masterOrderId || ('orderId' in blockingPending ? blockingPending.orderId : undefined)) && <p className="mt-3"><strong>Order ID:</strong> {String(blockingPending.masterOrderId || ('orderId' in blockingPending ? blockingPending.orderId : ''))}</p>}
               {blockingPending.customerShopName && <p><strong>Customer:</strong> {blockingPending.customerShopName}{blockingPending.customerName ? ` · ${blockingPending.customerName}` : ''}</p>}
+              {'updatedBy' in blockingPending && typeof blockingPending.updatedBy === 'string' && blockingPending.updatedBy && <p><strong>Editor / requester:</strong> {blockingPending.updatedBy}</p>}
+              {blockingPending.createdAt && <p><strong>Time:</strong> {new Date(blockingPending.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} (Asia/Kolkata)</p>}
               {(blockingPending.details || []).map((line, index) => <p key={index}>{line}</p>)}
             </div>
-            <p className={`mt-4 text-sm font-bold ${pendingColor === 'admin-edit' ? 'text-emerald-950' : pendingColor === 'rep-edit' ? 'text-sky-950' : 'text-white'}`}>{pendingColor === 'cancellation' ? 'Review the cancellation details, then acknowledge to continue.' : 'Review the order update, then acknowledge to continue.'}</p>
-            {pending && <button type="button" disabled={busyId === pending.id} onClick={() => void acknowledge(pending)} className={`mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 px-5 py-3 font-black disabled:cursor-wait disabled:opacity-60 ${pendingColor === 'admin-edit' ? 'border-emerald-800 bg-emerald-700 text-white hover:bg-emerald-800' : pendingColor === 'rep-edit' ? 'border-sky-800 bg-sky-700 text-white hover:bg-sky-800' : 'border-white bg-white text-rose-800 hover:bg-rose-50'}`}>
-              <Check className="h-5 w-5" />{busyId === pending.id ? 'Saving acknowledgement…' : 'OK — I have read this notice'}
+            <p className={`mt-4 text-sm font-bold ${pendingColor === 'admin-edit' ? 'text-emerald-950' : pendingColor === 'rep-edit' ? 'text-sky-950' : pendingColor === 'cancel-request' ? 'text-rose-950' : 'text-white'}`}>{pendingAlert?.eventType === 'ORDER_MODIFIED' ? 'Review the exact old → new changes, then acknowledge before continuing work.' : pendingAlert?.eventType === 'ORDER_CANCELLATION_REQUESTED' ? 'Review the request; it remains pending until Admin decides. Acknowledge to continue.' : pendingColor === 'cancellation' ? 'Review the cancellation details, then acknowledge to continue.' : 'Review the order update, then acknowledge to continue.'}</p>
+            {pending && <button type="button" disabled={busyId === pending.id} onClick={() => void acknowledge(pending)} className={`mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 px-5 py-3 font-black disabled:cursor-wait disabled:opacity-60 ${pendingColor === 'admin-edit' ? 'border-emerald-800 bg-emerald-700 text-white hover:bg-emerald-800' : pendingColor === 'rep-edit' ? 'border-sky-800 bg-sky-700 text-white hover:bg-sky-800' : pendingColor === 'cancel-request' ? 'border-rose-800 bg-rose-700 text-white hover:bg-rose-800' : 'border-white bg-white text-rose-800 hover:bg-rose-50'}`}>
+              <Check className="h-5 w-5" />{busyId === pending.id ? 'Saving acknowledgement…' : 'Review / Acknowledge'}
             </button>}
           </div>
         </div>

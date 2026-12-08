@@ -23,9 +23,118 @@ import { appendInstructionHistory, formatInstructionByline, getInstructionAuthor
 import { canGoBackFromAppState, createAppNavigationState } from '../src/utils/appNavigationHistory';
 import { createCrmReportPdf } from '../server/crmReportPdf';
 import { getStableOrderItemId } from '../server/persistenceUtils';
+import { getMySQLPoolRetryCooldownMs, retryTransientOrderSqlRead } from '../server/mysqlAdapter';
 import { buildFactoryOrderWhatsAppUrl } from '../src/utils/factoryOrderWhatsApp';
+import { describeOrderEditDiff, getOrderEditReviewRecipients } from '../src/utils/orderEditReview';
+import { readFileSync } from 'node:fs';
 
 export const developmentTests = [
+  { name: 'startup fallback appearance has one canonical override block', run: () => {
+    const index = readFileSync('index.html', 'utf8');
+    assert.equal((index.match(/background:\s*#f8fafc\s*!important/g) || []).length, 1);
+    assert.equal((index.match(/color:\s*#111827\s*!important/g) || []).length, 1);
+    assert.equal((index.match(/#hoc-startup-boot-network\s*\{\s*display:\s*none\s*!important;/g) || []).length, 1);
+    assert.equal((index.match(/#hoc-startup-boot-mark\s*\{\s*width:/g) || []).length, 0,
+      'the obsolete mark box dimensions should stay removed because the image is the visible fallback');
+  }},
+  { name: 'order edit review diffs preserve exact old/new fields, item changes, and stage-specific recipients', run: () => {
+    const before = { factoryDivision: 'RAW_MATERIAL', factoryStage: 'material_requested', materialStoreKeeperId: 'store-a', stockJournalStatus: 'POSTED', invoiceNumber: 'INV-1', paymentMode: 'CASH', items: [{ id: 'line-a', modelNumber: 'OLD', quantity: 2, supplierCode: 'A' }] };
+    const after = { ...before, factoryStage: 'material_requested', billingStatus: 'BILLING_PENDING', paymentMode: 'BANK', items: [{ id: 'line-a', modelNumber: 'NEW', quantity: 3, supplierCode: 'B' }, { id: 'line-b', modelNumber: 'ADDED', quantity: 1 }] };
+    const changes = describeOrderEditDiff(before, after);
+    assert(changes.some(change => change === 'Payment Mode: CASH → BANK'), 'unlisted order-level business fields must still appear in the review diff');
+    assert(changes.some(change => change === 'NEW · Model: OLD → NEW'));
+    assert(changes.some(change => change === 'NEW · Quantity: 2 → 3'));
+    assert(changes.some(change => change === 'NEW · Supplier Code: A → B'));
+    assert(changes.some(change => change.includes('Item added: ADDED')));
+    const recipients = getOrderEditReviewRecipients([
+      { id: 'factory', role: 'FACTORY_HEAD', status: 'active' },
+      { id: 'store-a', role: 'STORE_KEEPER_WAREHOUSE', status: 'active' },
+      { id: 'store-b', role: 'STORE_KEEPER_WAREHOUSE', status: 'active' },
+      { id: 'production', role: 'PRODUCTION_TEAM', status: 'active' },
+      { id: 'accounting', role: 'ACCOUNTING', status: 'active' },
+      { id: 'inactive-accounting', role: 'ACCOUNTING', status: 'inactive' }
+    ], before, after);
+    assert.deepEqual(recipients.map(user => user.id).sort(), ['accounting', 'factory', 'store-a']);
+  }},
+  { name: 'order edit blocking alert uses a responsive full-screen accessible Notification Center with one modal owner', run: () => {
+    const notificationCenter = readFileSync('src/components/dashboard/NotificationCenter.tsx', 'utf8');
+    const app = readFileSync('src/App.tsx', 'utf8');
+    assert.match(notificationCenter, /role="alertdialog"/);
+    assert.match(notificationCenter, /fixed inset-0/);
+    assert.match(notificationCenter, /max-h-\[48dvh\] overflow-y-auto/);
+    assert.match(notificationCenter, /sm:p-8/);
+    assert.match(notificationCenter, /bg-rose-700/);
+    assert.doesNotMatch(app, /DashboardAlerts|ORDER_MODIFIED/);
+  }},
+  { name: 'filtered billing totals and cancellation review alerts remain event-specific and durable', run: () => {
+    const accounting = readFileSync('src/pages/AccountingDashboardPage.tsx', 'utf8');
+    const notificationCenter = readFileSync('src/components/dashboard/NotificationCenter.tsx', 'utf8');
+    const navigation = readFileSync('src/utils/notificationNavigation.ts', 'utf8');
+    const crm = readFileSync('src/components/admin/CrmManagementTab.tsx', 'utf8');
+    const salesRep = readFileSync('src/pages/SalesRepDashboardPage.tsx', 'utf8');
+    const orderWrites = readFileSync('src/utils/orderWriteIdempotency.ts', 'utf8');
+    const server = readFileSync('server/crmServer.ts', 'utf8');
+    assert.match(accounting, /filteredBillingHistoryOrders/);
+    assert.match(accounting, /filteredBillingHistoryTotal/);
+    assert.match(accounting, /Search results:/);
+    assert.match(accounting, /Filtered total:/);
+    assert.match(notificationCenter, /ORDER_CANCELLATION_REQUESTED/);
+    assert.match(notificationCenter, /cancel-request/);
+    assert.match(notificationCenter, /ORDER_MODIFIED/);
+    assert.match(server, /createCancellationReviewAlert/);
+    assert.match(server, /ORDER_CANCELLATION_REQUESTED/);
+    assert.match(server, /ORDER_CANCELLATION_REVIEW_PENDING/);
+    assert.match(server, /eventType: 'ORDER_CANCELLED'/);
+    assert.match(crm, /attempt < 3/);
+    assert.match(orderWrites, /method !== 'GET'/);
+    assert.match(orderWrites, /response.status < 500/);
+    assert.match(crm, /Filtered billed value:/);
+    assert.match(salesRep, /Filtered billed value:/);
+    assert.match(salesRep, /!bg-sky-100/);
+    assert.match(navigation, /iterations: 5/);
+  }},
+  { name: 'Finish Driver text survives suggestion formatting, stage display, and order JSON round trips', run: () => {
+    const exact = 'Finish Driver 12W 300MA HPF';
+    const selected: any = {
+      id: 'finish-driver-line', supplyType: 'Driver', itemType: 'Driver',
+      modelNumber: 'Driver', productName: exact, customName: exact, variant: exact,
+      orderLine: exact, quantity: 20, unit: 'Pcs'
+    };
+    assert.equal(formatUniversalItemLine(selected, { includeSupplyType: false, includeQuantity: false }), exact);
+    assert.equal(formatOrderItemLine(selected, { includeSupplyType: false }), exact);
+    const persisted = JSON.parse(JSON.stringify(selected));
+    for (const stage of ['new_order', 'order_confirmed', 'material_requested', 'in_production', 'qc_inspection', 'packing', 'dispatch', 'completed']) {
+      const stagedOrder = JSON.parse(JSON.stringify({ id: stage, factoryStage: stage, items: [persisted] }));
+      const html = renderToStaticMarkup(React.createElement(OrderItemMatrixTable, { items: stagedOrder.items }));
+      assert(html.includes(exact), `Finish Driver wording must remain visible at ${stage}`);
+    }
+  }},
+  { name: 'transient SQL order reads retry once while permanent errors fail without retry', run: async () => {
+    let attempts = 0;
+    const value = await retryTransientOrderSqlRead(async () => {
+      attempts += 1;
+      if (attempts === 1) throw Object.assign(new Error('temporary socket reset'), { code: 'ECONNRESET' });
+      return 'read successfully';
+    }, 'regression fixture');
+    assert.equal(value, 'read successfully');
+    assert.equal(attempts, 2, 'one transient failure should permit exactly one retry');
+
+    let permanentAttempts = 0;
+    await assert.rejects(() => retryTransientOrderSqlRead(async () => {
+      permanentAttempts += 1;
+      throw Object.assign(new Error('bad SQL'), { code: 'ER_BAD_FIELD_ERROR' });
+    }, 'permanent regression fixture'));
+    assert.equal(permanentAttempts, 1, 'SQL/schema errors must fail immediately without retry');
+
+    let quotaAttempts = 0;
+    await assert.rejects(() => retryTransientOrderSqlRead(async () => {
+      quotaAttempts += 1;
+      throw Object.assign(new Error("User has exceeded the 'max_connections_per_hour' resource"), { code: 'ER_USER_LIMIT_REACHED' });
+    }, 'connection quota regression fixture'));
+    assert.equal(quotaAttempts, 1, 'Hostinger connection quota errors must not trigger another query attempt');
+    assert.equal(getMySQLPoolRetryCooldownMs({ code: 'ER_USER_LIMIT_REACHED' }), 60 * 60 * 1000);
+    assert.equal(getMySQLPoolRetryCooldownMs(new Error('socket reset')), 15000);
+  }},
   { name: 'Stock planning names and order counts follow physical stock families', run: () => {
     const line = (productName: string, supplyType: string) => ({
       productName, supplyType, variant: supplyType + ' · ' + productName, quantity: 2
@@ -331,12 +440,16 @@ export const developmentTests = [
         { id: 'member-dev-a', memberId: 'employee-dev-a', name: 'Rep A', role: 'SALES_REPRESENTATIVE', status: 'active', canViewOrderHistoryTimeline: false },
         { id: 'dev-head', memberId: 'employee-dev-head', name: 'Head', role: 'SALES_HEAD', status: 'active', canViewOrderHistoryTimeline: false },
         { id: 'dev-accounting', memberId: 'accounting', name: 'Full Accounting Staff Name', role: 'ACCOUNTING', status: 'active', canViewOrderHistoryTimeline: false },
-        { id: 'dev-factory', memberId: 'factory', name: 'Factory Staff', role: 'FACTORY_MANAGER', status: 'active', canViewOrderHistoryTimeline: false }
+        { id: 'dev-factory', memberId: 'factory', name: 'Factory Staff', role: 'FACTORY_MANAGER', status: 'active', canViewOrderHistoryTimeline: false },
+        { id: 'standard-admin', memberId: 'standard-admin', name: 'Standard Admin', role: 'ADMIN', status: 'active' },
+        { id: 'dev-prod-assigned', memberId: 'prod-assigned', name: 'Assigned Production Manager', role: 'PRODUCTION_TEAM', status: 'active' },
+        { id: 'dev-prod-other', memberId: 'prod-other', name: 'Other Production Manager', role: 'PRODUCTION_TEAM', status: 'active' },
+        { id: 'dev-store', memberId: 'store', name: 'Store Keeper', role: 'STORE_KEEPER_WAREHOUSE', status: 'active' }
       ], salesReps: [{ id: 'dev-a', name: 'Rep A', employeeId: 'employee-dev-a', status: 'active', monthlyTarget: 0 }],
       customers: [{ id: 'dev-customer', shopName: 'Dealer A', fullName: 'Person A', assignedSalesRepId: 'dev-a', createdAt: '2020-01-01', passwordHash: 'secret', plainPassword: 'secret' }],
       orders: [
-        { id: 'dev-order-a', salesRepId: 'dev-a', customerId: 'dev-customer', createdAt: '2026-10-01', orderStatus: 'pending', factoryDivision: 'PRODUCTION_LINE', items: [{ id: 'dev-item', modelNumber: 'LED', quantity: 2, quotedPrice: 99, issuedQuantity: 2 }], currentApprovedPi: pi, piRevisions: [pi, { id: 'draft', revisionNumber: 2 }], stockJournalStatus: 'PENDING' },
-        { id: 'dev-order-b', salesRepId: 'dev-b', createdAt: '2026-10-01', items: [], invoiceAmount: 123, orderAuditTrail: [{ metadata: { invoiceAmount: 123 } }] },
+        { id: 'dev-order-a', salesRepId: 'dev-a', customerId: 'dev-customer', createdAt: '2026-10-01', orderStatus: 'pending', factoryDivision: 'PRODUCTION_LINE', responsibleMemberId: 'dev-prod-assigned', items: [{ id: 'dev-item', modelNumber: 'LED', quantity: 2, quotedPrice: 99, issuedQuantity: 2 }], currentApprovedPi: pi, piRevisions: [pi, { id: 'draft', revisionNumber: 2 }], stockJournalStatus: 'PENDING' },
+        { id: 'dev-order-b', salesRepId: 'dev-b', createdAt: '2026-10-01', factoryDivision: 'PRODUCTION_LINE', factoryStage: 'new_order', responsibleMemberId: 'dev-prod-assigned', items: [], invoiceAmount: 123, orderAuditTrail: [{ metadata: { invoiceAmount: 123 } }] },
         { id: 'dev-ready-production', createdAt: '2026-10-01', readyStockQty: 6, toManufactureQty: 6, items: [{ id: 'ready-production-item', modelNumber: 'LED', productName: 'Finished lamp', supplyType: 'Finish', quantity: 6 }] },
         { id: 'dev-ready-legacy', createdAt: '2026-10-01', readyStockQty: 6, toManufactureQty: 0, materialStatus: 'FULL_ISSUED', materialIssuedQty: 6, stockJournalStatus: 'PENDING', items: [{ id: 'ready-legacy-item', modelNumber: 'LED', quantity: 6, readyStockQty: 6, issuedQuantity: 0 }] }
       ],
@@ -352,11 +465,17 @@ export const developmentTests = [
       ], orderRequests: [], approvalRequests: []
     };
     let saves = 0;
-    const app = express(); app.use(express.json()); app.use('/api', createCrmRouter(() => db, () => { saves++; }));
+    let failNextSave = false;
+    const app = express(); app.use(express.json()); app.use('/api', createCrmRouter(() => db, async () => {
+      saves++;
+      const shouldFail = failNextSave;
+      failNextSave = false;
+      return !shouldFail;
+    }));
     const server = app.listen(0, '127.0.0.1');
     await new Promise<void>(resolve => server.once('listening', resolve));
     const address: any = server.address();
-    const sessions: any = { a: ['member-dev-a', 'SALES_REPRESENTATIVE'], b: ['dev-b', 'SALES_REPRESENTATIVE'], orphan: ['missing-member', 'SALES_REPRESENTATIVE'], head: ['dev-head', 'SALES_HEAD'], admin: ['admin', 'MAIN_ADMIN'], factory: ['dev-factory', 'FACTORY_MANAGER'], accounting: ['dev-accounting', 'ACCOUNTING'], customer: ['dev-customer', 'customer'] };
+    const sessions: any = { a: ['member-dev-a', 'SALES_REPRESENTATIVE'], b: ['dev-b', 'SALES_REPRESENTATIVE'], orphan: ['missing-member', 'SALES_REPRESENTATIVE'], head: ['dev-head', 'SALES_HEAD'], admin: ['admin', 'MAIN_ADMIN'], standardAdmin: ['standard-admin', 'ADMIN'], factory: ['dev-factory', 'FACTORY_MANAGER'], production: ['dev-prod-assigned', 'PRODUCTION_TEAM'], productionOther: ['dev-prod-other', 'PRODUCTION_TEAM'], store: ['dev-store', 'STORE_KEEPER_WAREHOUSE'], accounting: ['dev-accounting', 'ACCOUNTING'], customer: ['dev-customer', 'customer'] };
     const tokens: string[] = [];
     for (const [key, [userId, role]] of Object.entries(sessions) as any) {
       const token = `development-${key}-test-session-token`; tokens.push(token);
@@ -516,10 +635,69 @@ export const developmentTests = [
         assert(event.date); assert(event.time); assert.equal(event.timeZone, 'Asia/Kolkata');
         assert.equal(event.formattedDate, formatAuditTimestamp(event.timestamp));
       }
+      const persistedOrderBeforeFailedEdit = JSON.stringify(db.orders.find((order: any) => order.id === 'dev-order-a'));
+      const alertsBeforeFailedEdit = (db.settings.dashboardAlerts || []).length;
+      failNextSave = true;
+      const failedOrderEdit = await request('admin', '/admin/orders/dev-order-a/modify-items', 'PUT', {
+        items: [{ id: 'dev-item', variant: 'This edit must roll back', quantity: 2 }]
+      });
+      assert.equal(failedOrderEdit.status, 503, 'an order edit must fail closed when persistence declines the commit');
+      assert.equal(JSON.stringify(db.orders.find((order: any) => order.id === 'dev-order-a')), persistedOrderBeforeFailedEdit,
+        'a failed order save must restore the complete order and version');
+      assert.equal((db.settings.dashboardAlerts || []).length, alertsBeforeFailedEdit,
+        'a failed order save must not publish a blocking review event');
+      const alertsAfterFailedEdit: any[] = await (await request('factory', '/admin/alerts')).json();
+      assert(!alertsAfterFailedEdit.some(alert => alert.details?.some((detail: string) => detail.includes('This edit must roll back'))));
+
       const ledgerBeforeEdit = JSON.stringify(db.stockJvRecords);
       const approvalBeforeEdit = JSON.stringify(db.orders[0].piRevisions);
       assert.equal((await request('factory', '/admin/orders/dev-order-a/modify-items', 'PUT', { items: [{ id: 'dev-item', variant: 'Forged operational edit' }] })).status, 403);
-      assert.equal((await request('admin', '/admin/orders/dev-order-a/modify-items', 'PUT', { items: [{ id: 'dev-item', variant: '213 12w bk G.bk 3k', quantity: 2 }] })).status, 200);
+      const orderEditResponse = await request('admin', '/admin/orders/dev-order-a/modify-items', 'PUT', { updatedBy: 'Forged Request Editor', items: [{ id: 'dev-item', variant: '213 12w bk G.bk 3k', quantity: 2 }] });
+      assert.equal(orderEditResponse.status, 200);
+      const orderEditResult: any = await orderEditResponse.json();
+      const firstReviewEvent = db.settings.dashboardAlerts.find((alert: any) => alert.id === orderEditResult.reviewEventId);
+      assert(firstReviewEvent && firstReviewEvent.eventId && firstReviewEvent.requiresAcknowledgement);
+      assert.equal(firstReviewEvent.updatedBy, 'admin', 'editor identity must come from the authenticated session, not the request body');
+      assert.equal(firstReviewEvent.updatedByRole, 'MAIN_ADMIN');
+      assert(firstReviewEvent.details.some((detail: string) => detail.includes('Variant: — → 213 12w bk G.bk 3k')));
+      assert(firstReviewEvent.details.some((detail: string) => detail.includes('Edited at:')));
+      assert(firstReviewEvent.recipientIds.includes('dev-factory'));
+      assert(firstReviewEvent.recipientIds.includes('dev-prod-assigned'));
+      assert(!firstReviewEvent.recipientIds.includes('dev-prod-other'), 'assigned production user must be the only production recipient');
+      assert(!firstReviewEvent.recipientIds.includes('dev-store'), 'unrelated store staff must not receive a production order alert');
+      assert(firstReviewEvent.recipientIds.includes('dev-accounting'), 'accounting must review an order with a posted journal or completed billing');
+      assert(!firstReviewEvent.recipientIds.includes('dev-head'), 'unrelated sales staff must not receive the blocking alert');
+      const factoryAlertsBeforeAck: any[] = await (await request('factory', '/admin/alerts')).json();
+      assert(factoryAlertsBeforeAck.some(alert => alert.id === firstReviewEvent.id));
+      const factoryAlertsInSecondTab: any[] = await (await request('factory', '/admin/alerts')).json();
+      assert(factoryAlertsInSecondTab.some(alert => alert.eventId === firstReviewEvent.eventId), 'reconnects and additional tabs must replay the durable unacknowledged event');
+      const unrelatedAlerts: any[] = await (await request('productionOther', '/admin/alerts')).json();
+      assert(!unrelatedAlerts.some(alert => alert.id === firstReviewEvent.id));
+      const storeAlerts: any[] = await (await request('store', '/admin/alerts')).json();
+      assert(!storeAlerts.some(alert => alert.id === firstReviewEvent.id));
+      const accountingAlerts: any[] = await (await request('accounting', '/admin/alerts')).json();
+      assert(accountingAlerts.some(alert => alert.id === firstReviewEvent.id));
+      failNextSave = true;
+      const failedAcknowledgement = await request('factory', `/admin/alerts/${firstReviewEvent.id}/acknowledge`, 'POST', {});
+      assert.equal(failedAcknowledgement.status, 503, 'acknowledgement must not report success when persistence fails');
+      assert.deepEqual(firstReviewEvent.acknowledgedBy, [], 'failed persistence must restore the pending per-user acknowledgement');
+      const stillPendingAlerts: any[] = await (await request('factory', '/admin/alerts')).json();
+      assert(stillPendingAlerts.some(alert => alert.eventId === firstReviewEvent.eventId), 'failed acknowledgement must remain pending for retry');
+      assert.equal((await request('factory', `/admin/alerts/${firstReviewEvent.id}/acknowledge`, 'POST', {})).status, 200);
+      assert.deepEqual(firstReviewEvent.acknowledgedBy, ['dev-factory']);
+      const factoryNotification = db.notifications.find((notification: any) => notification.eventKey === `order-edit:${firstReviewEvent.eventId}:dev-factory`);
+      assert(factoryNotification.readBy.includes('dev-factory'), 'acknowledgement must clear this user’s matching Notification Center item');
+      assert.equal((await request('factory', `/admin/alerts/${firstReviewEvent.id}/acknowledge`, 'POST', {})).status, 200, 'replayed acknowledgement must be idempotent');
+      const assignedAlertsAfterOtherUserAck: any[] = await (await request('production', '/admin/alerts')).json();
+      assert(assignedAlertsAfterOtherUserAck.some(alert => alert.id === firstReviewEvent.id), "one recipient acknowledgement must not clear another user's alert");
+      assert.equal((await request('production', `/admin/alerts/${firstReviewEvent.id}/acknowledge`, 'POST', {})).status, 200);
+      assert.deepEqual(firstReviewEvent.acknowledgedBy, ['dev-factory', 'dev-prod-assigned']);
+      const factoryAlertsAfterAck: any[] = await (await request('factory', '/admin/alerts')).json();
+      assert(!factoryAlertsAfterAck.some(alert => alert.id === firstReviewEvent.id));
+      const assignedAlertsAfterAck: any[] = await (await request('production', '/admin/alerts')).json();
+      assert(!assignedAlertsAfterAck.some(alert => alert.id === firstReviewEvent.id));
+      const accountingAlertsStillPending: any[] = await (await request('accounting', '/admin/alerts')).json();
+      assert(accountingAlertsStillPending.some(alert => alert.id === firstReviewEvent.id));
       assert.equal(db.orders[0].items[0].orderLine, '213 12w bk G.bk 3k');
       const journalBeforeEdit = JSON.parse(ledgerBeforeEdit);
       assert.equal(db.stockJvRecords.length, journalBeforeEdit.length);
@@ -545,7 +723,47 @@ export const developmentTests = [
         assert.equal(formatOrderItemLine(updated.items[0], { includeSupplyType: false }), '213 12w bk G.bk 3k');
         assert.equal(updated.items[0].issuedQuantity, 2);
       }
+      const cancellationRequestResponse = await request('b', '/orders/dev-order-b/request-approval', 'POST', {
+        type: 'CANCEL', reason: 'Customer requested cancellation', requestedBy: 'Forged requester', requestedByRole: 'ADMIN'
+      });
+      assert.equal(cancellationRequestResponse.status, 200);
+      const cancellationRequestResult: any = await cancellationRequestResponse.json();
+      const cancellationRequestAlert = db.settings.dashboardAlerts.find((alert: any) =>
+        alert.eventId === cancellationRequestResult.approvalRequest.id || (alert.eventType === 'ORDER_CANCELLATION_REQUESTED' && alert.orderId === 'dev-order-b')
+      );
+      assert(cancellationRequestAlert?.eventId);
+      assert.equal(cancellationRequestAlert.eventType, 'ORDER_CANCELLATION_REQUESTED');
+      assert.equal(cancellationRequestAlert.colorVariant, 'cancel-request');
+      assert.notEqual(cancellationRequestAlert.updatedBy, 'Forged requester');
+      assert(cancellationRequestAlert.recipientIds.includes('dev-head'), 'Sales Head receives cancellation request review');
+      assert(cancellationRequestAlert.recipientIds.includes('dev-factory'), 'Factory Head receives cancellation request review');
+      assert(cancellationRequestAlert.recipientIds.includes('dev-prod-assigned'), 'assigned production receives cancellation request review');
+      assert(!cancellationRequestAlert.recipientIds.includes('dev-store'), 'unrelated store staff do not receive this production-order request');
+      const requestAlertsForSales: any[] = await (await request('head', '/admin/alerts')).json();
+      assert(requestAlertsForSales.some(alert => alert.id === cancellationRequestAlert.id));
+      const requestAlertsForFactory: any[] = await (await request('factory', '/admin/alerts')).json();
+      assert(requestAlertsForFactory.some(alert => alert.id === cancellationRequestAlert.id));
+      const blockedFactoryTransition = await request('factory', '/orders/dev-order-b/route-division', 'POST', { division: 'PRODUCTION_LINE' });
+      assert.equal(blockedFactoryTransition.status, 409, 'running order stage transitions pause while cancellation is pending');
+      assert.equal((await request('head', `/admin/alerts/${cancellationRequestAlert.id}/acknowledge`, 'POST', {})).status, 200);
+      const requestAlertStillForFactory: any[] = await (await request('factory', '/admin/alerts')).json();
+      assert(requestAlertStillForFactory.some(alert => alert.id === cancellationRequestAlert.id), 'acknowledgement is per recipient user');
+      const approvedCancellation = await request('admin', '/orders/dev-order-b/admin-approval-decision', 'POST', { decision: 'APPROVE', adminName: 'Main Admin' });
+      assert.equal(approvedCancellation.status, 200);
+      const finalCancellationAlert = db.settings.dashboardAlerts.find((alert: any) =>
+        alert.eventType === 'ORDER_CANCELLED' && alert.orderId === 'dev-order-b'
+      );
+      assert(finalCancellationAlert?.eventId);
+      assert.notEqual(finalCancellationAlert.eventId, cancellationRequestAlert.eventId, 'request and approval use distinct event IDs and acknowledgements');
+      assert(finalCancellationAlert.details.some((detail: string) => detail.includes('Cancellation requested by:')));
+      assert(finalCancellationAlert.details.some((detail: string) => detail.includes('Admin approved by:')));
+      const finalAlertsForFactory: any[] = await (await request('factory', '/admin/alerts')).json();
+      assert(finalAlertsForFactory.some(alert => alert.id === finalCancellationAlert.id), 'final approval remains blocking after reload/replay');
+      assert.equal((await request('factory', `/admin/alerts/${finalCancellationAlert.id}/acknowledge`, 'POST', {})).status, 200);
+      const finalAlertsAfterAck: any[] = await (await request('factory', '/admin/alerts')).json();
+      assert(!finalAlertsAfterAck.some(alert => alert.id === finalCancellationAlert.id));
       const names: any = await (await request('admin', '/admin/active-sessions')).json(); assert(JSON.stringify(names).includes('Dealer A'));
+      assert.equal((await request('standardAdmin', '/admin/active-sessions')).status, 403, 'the active sessions route must remain strictly MAIN_ADMIN only');
       const orderCountBeforeIdempotencyCheck = db.orders.length;
       const repMember = db.members.find((member: any) => member.id === 'member-dev-a');
       const linkedRep = db.salesReps.find((rep: any) => rep.id === 'dev-a');

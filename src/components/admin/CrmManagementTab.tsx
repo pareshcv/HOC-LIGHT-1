@@ -902,6 +902,14 @@ export const CrmManagementTab: React.FC = () => {
     }), orderSortBy);
   }, [orders, isOrdersViewLoaded, factoryOrderTab, orderSearchQuery, orderRepFilter, orderCustomerFilter, orderStatusFilter, orderSortBy]);
 
+  const filteredBilledValue = filteredOrders.reduce((sum, order: any) => {
+    const invoiceValue = Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount) || 0;
+    const splitInvoiceValue = Array.isArray(order.deliveryParts)
+      ? order.deliveryParts.reduce((partSum: number, part: any) => partSum + (Number(part.invoiceAmount) || 0), 0)
+      : 0;
+    return sum + (invoiceValue || splitInvoiceValue);
+  }, 0);
+
   const hasActiveOrderFilters = orderSearchQuery.trim() !== '' || orderRepFilter !== 'ALL' || orderCustomerFilter !== 'ALL' || orderStatusFilter !== 'ALL' || orderSortBy !== 'NEWEST_FIRST';
 
   const resetOrderFilters = () => {
@@ -1262,7 +1270,21 @@ export const CrmManagementTab: React.FC = () => {
         q: orderSearchQuery.trim()
       });
       if (append && olderOrdersCursor) params.set('cursor', olderOrdersCursor);
-      const res = await fetch(`/api/orders?${params.toString()}`, { signal: controller.signal });
+      let res: Response | undefined;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          const response = await fetch(`/api/orders?${params.toString()}`, { signal: controller.signal });
+          if (response.status < 500 || attempt === 2) {
+            res = response;
+            break;
+          }
+        } catch (error) {
+          if (controller.signal.aborted || attempt === 2) throw error;
+        }
+        await new Promise(resolve => window.setTimeout(resolve, 250 * (attempt + 1)));
+        if (controller.signal.aborted) return null;
+      }
+      if (!res) throw new Error('Orders request did not return a response.');
       if (!res.ok) {
         if (orderRequestSequence === crmOrderRequestSequenceRef.current) setOrdersFeedError(`CRM orders could not be read (HTTP ${res.status}). Retry the request.`);
         return res.status >= 500 ? null : false;
@@ -2635,11 +2657,14 @@ export const CrmManagementTab: React.FC = () => {
                 )}
               </div>
 
+              <div className="flex flex-wrap items-center justify-end gap-3">
               <div className="font-mono text-[11px] font-bold text-slate-700">
                 Filtered Total Quantity:{' '}
                 <span className="text-amber-600 font-black">
                   {filteredOrders.reduce((sum, o) => sum + (o.totalOrderedQty || parseInt(String(o.totalQuantity), 10) || 0), 0)} Units
                 </span>
+              </div>
+                <div className="font-mono text-[11px] font-bold text-slate-700">Filtered billed value: <span className="text-emerald-700 font-black">₹{filteredBilledValue.toLocaleString('en-IN')}</span></div>
               </div>
             </div>
           </div>
@@ -2664,8 +2689,8 @@ export const CrmManagementTab: React.FC = () => {
                     id={`order-card-mobile-${ord.id}`}
                     data-theme-order-card="true"
                     data-order-id={ord.masterOrderId || ord.id}
-                    data-order-edit-actor={(ord as any).isModifiedBySalesRep ? 'sales' : (ord as any).isModifiedByAdmin ? 'admin' : undefined}
-                    className={`rounded-xl border border-slate-200 p-2.5 shadow-sm ${isOrderCancelled(ord) ? getAlternatingOrderCardClass(orderIndex, true) : (ord as any).isModifiedBySalesRep ? 'bg-sky-100' : (ord as any).isModifiedByAdmin ? 'bg-emerald-100' : getAlternatingOrderCardClass(orderIndex)}`}
+                    data-order-edit-actor={!isOrderCancelled(ord) && (ord as any).isModifiedBySalesRep ? 'sales' : !isOrderCancelled(ord) && (ord as any).isModifiedByAdmin ? 'admin' : undefined}
+                    className={`rounded-xl border border-slate-200 p-2.5 shadow-sm ${isOrderCancelled(ord) ? '!bg-rose-100 !border-rose-400' : (ord as any).isModifiedBySalesRep ? '!bg-sky-100' : (ord as any).isModifiedByAdmin ? '!bg-emerald-100' : getAlternatingOrderCardClass(orderIndex)}`}
                   >
                     <div className="flex min-w-0 items-start justify-between gap-2">
                       <a
