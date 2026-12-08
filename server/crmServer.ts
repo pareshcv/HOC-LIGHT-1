@@ -1717,6 +1717,10 @@ export function createCrmRouter(
       res.status(403).json({ error: 'You are not allowed to perform this workflow step.' });
       return false;
     }
+    if (['PENDING', 'PENDING_CANCELLATION'].includes(String(order?.cancellationStatus || order?.approvalPendingStatus || '').trim().toUpperCase())) {
+      res.status(409).json({ error: 'Order is paused while its cancellation request awaits Admin review.', code: 'ORDER_CANCELLATION_REVIEW_PENDING' });
+      return false;
+    }
     const currentStage = String(order?.factoryStage || '').trim().toLowerCase();
     const enforceSequence = Boolean(order?.orderEntrySource || order?.workflowGuardVersion === 1);
     if (enforceSequence && currentStage && !allowedStages.includes(currentStage)) {
@@ -12908,6 +12912,45 @@ identifier, password } = req.body;
   const isCancellationType = (value: unknown) =>
     ['CANCEL', 'CANCELLATION', 'CANCEL_ORDER'].includes(String(value || '').trim().toUpperCase());
 
+  const createCancellationReviewAlert = (db: any, order: any, request: any) => {
+    if (!db.settings) db.settings = {};
+    if (!Array.isArray(db.settings.dashboardAlerts)) db.settings.dashboardAlerts = [];
+    const operational = getOrderEditReviewRecipients(db.members || [], order, order);
+    const salesHeads = (db.members || [])
+      .filter((member: any) => member && member.status !== 'inactive' && String(member.role || '').toUpperCase() === 'SALES_HEAD')
+      .map((member: any) => ({ id: String(member.id), role: String(member.role), name: String(member.name || member.memberId || member.id) }));
+    const recipients = Array.from(new Map([...operational, ...salesHeads].filter(member => member.id).map(member => [member.id, member])).values());
+    const eventId = crypto.randomUUID();
+    const orderNumber = order.masterOrderId || order.id;
+    const requestedAt = request.requestedAt || request.createdAt || new Date().toISOString();
+    const requestor = request.requestedBy || request.requesterName || 'Order requester';
+    const requestorRole = request.requestedByRole || request.requesterRole || 'Staff';
+    const details = [
+      `Customer: ${order.customerShopName || order.customerName || 'Customer'}`,
+      `Requested by: ${requestor} (${requestorRole})`,
+      `Requested at: ${new Date(requestedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} (Asia/Kolkata)`,
+      `Reason: ${request.reason || 'No reason recorded'}`,
+      `Current stage: ${order.factoryStage || 'unknown'} · ${order.factoryDivision || 'operations'}`,
+      'Order processing is paused until Admin decides this request.'
+    ];
+    db.settings.dashboardAlerts.unshift({
+      id: eventId, eventId, eventType: 'ORDER_CANCELLATION_REQUESTED',
+      orderId: orderNumber, masterOrderId: orderNumber,
+      customerShopName: order.customerShopName || order.customerName || 'Customer',
+      customerName: order.customerName || '', updatedBy: requestor, updatedByRole: requestorRole,
+      message: `Cancellation requested for Order #${orderNumber}. The order is paused pending Admin approval.`,
+      details, division: order.factoryDivision || 'PRODUCTION_LINE',
+      targetDivision: order.factoryDivision || 'PRODUCTION_LINE',
+      targetDepartment: 'Sales Head and assigned operational teams',
+      targetStage: order.factoryStage || 'running', createdAt: requestedAt,
+      colorVariant: 'cancel-request', recipientIds: recipients.map(member => member.id),
+      recipientDetails: recipients, acknowledgedBy: [], requiresAcknowledgement: true,
+      requestId: request.id
+    });
+    db.settings.dashboardAlerts = db.settings.dashboardAlerts.slice(0, 5000);
+    return eventId;
+  };
+
   // A cancellation has one pending request per order across both legacy request stores.
   // This prevents different dashboards/endpoints from creating parallel cancellation cards.
   const deduplicatePendingCancellationRequests = (db: any, order: any) => {
@@ -13045,9 +13088,17 @@ identifier, password } = req.body;
     order.modificationRequests.unshift(newRequest);
     db.orderRequests.unshift(newRequest);
 
-    if (requestType === 'CANCELLATION') {
+    if (isCancellationRequest) {
       order.cancellationStatus = 'PENDING';
       order.cancellationReason = newRequest.reason;
+      const actor = (req as any).user || {};
+      newRequest.requesterId = String(actor.userId || newRequest.requesterId || '');
+      newRequest.requesterName = String(actor.name || actor.identifier || newRequest.requesterName || 'Order requester');
+      newRequest.requesterRole = String(actor.role || newRequest.requesterRole || 'CUSTOMER');
+      newRequest.requestedBy = newRequest.requesterName;
+      newRequest.requestedByRole = newRequest.requesterRole;
+      newRequest.requestedAt = newRequest.createdAt;
+      createCancellationReviewAlert(db, order, newRequest);
     }
 
     // Notify Main Admin
@@ -15416,6 +15467,11 @@ identifier, password } = req.body;
     };
 
     order.approvalPendingStatus = statusMap[reqType];
+    if (reqType === 'CANCEL') {
+      order.cancellationStatus = 'PENDING';
+      order.cancellationReason = approvalReq.reason;
+      createCancellationReviewAlert(db, order, approvalReq);
+    }
     order.pendingApproval = approvalReq;
     if (!order.approvalHistory) order.approvalHistory = [];
     order.approvalHistory.push(approvalReq);
@@ -15616,7 +15672,9 @@ identifier, password } = req.body;
           `Customer: ${customerLabel}${order.customerName ? ` · ${order.customerName}` : ''}`,
           `Order items: ${(order.items || []).map((item: any) => `${item.productName || item.modelNumber || item.itemName || 'Item'}${item.modelNumber && item.productName !== item.modelNumber ? ` (${item.modelNumber})` : ''} · ${item.quantity || 0} ${item.unit || 'pcs'}${item.supplyType ? ` · ${item.supplyType}` : ''}`).join('; ') || 'No item details recorded'}`,
           `Active departments at cancellation: ${Array.from(activeRoles).filter(role => activeDepartmentNames[role]).map(role => activeDepartmentNames[role]).join(', ')}`,
+          `Cancellation requested by: ${currentReq.requestedBy || currentReq.requestedByRole || 'Staff'}`,
           `Reason: ${currentReq.reason || order.cancellationReason || 'Cancellation approved by Admin'}`,
+          `Admin approved by: ${reviewer}`,
           `Admin note: ${notes}`,
           'This order is terminal. Do not produce, issue material, bill, dispatch, edit, or forward it.'
         ];
@@ -15625,6 +15683,7 @@ identifier, password } = req.body;
         const cancelAlertId = `alert-cancel-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
         db.settings.dashboardAlerts.unshift({
           id: cancelAlertId,
+          eventId: cancelAlertId,
           eventType: 'ORDER_CANCELLED',
           orderId: orderNumber,
           masterOrderId: orderNumber,
@@ -16229,7 +16288,7 @@ identifier, password } = req.body;
       const alerts = db.settings?.dashboardAlerts || [];
       
       const activeAlerts = alerts.filter((alert: any) => {
-        if (!alert || !['ORDER_CANCELLED', 'ORDER_MODIFIED'].includes(String(alert.eventType || ''))) return false;
+        if (!alert || !['ORDER_CANCELLED', 'ORDER_CANCELLATION_REQUESTED', 'ORDER_MODIFIED'].includes(String(alert.eventType || ''))) return false;
         if (alert.eventType === 'ORDER_MODIFIED' && pendingOrderEditReviewEventIds.has(String(alert.eventId || alert.id))) return false;
         if (alert.eventType === 'ORDER_CANCELLED' && ['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'CUSTOMER'].includes(role)) return false;
         const alreadyAcked = Array.isArray(alert.acknowledgedBy) &&
@@ -16273,7 +16332,7 @@ identifier, password } = req.body;
           return res.status(403).json({ error: 'This alert is not assigned to your account.' });
         }
           const role = String((req as any).user?.role || '').toUpperCase();
-          if (alert.eventType === 'ORDER_CANCELLED' && ['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'CUSTOMER'].includes(role)) {
+          if (['ORDER_CANCELLED', 'ORDER_CANCELLATION_REQUESTED'].includes(String(alert.eventType || '')) && ['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'CUSTOMER'].includes(role) && !Array.isArray(alert.recipientIds)) {
             return res.status(403).json({ error: 'This cancellation notice is not assigned to your dashboard.' });
           }
         const originalAcknowledgedBy = Array.isArray(alert.acknowledgedBy) ? [...alert.acknowledgedBy] : null;
