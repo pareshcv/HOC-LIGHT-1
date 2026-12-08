@@ -375,7 +375,9 @@ export async function testMySQLConnection(customConfig?: Partial<PersistentMySQL
       if (Array.isArray(pRows) && pRows[0]) {
         productCount = Number(pRows[0].cnt) || 0;
       }
-    } catch (e) {}
+    } catch (error) {
+      console.warn('[Hostinger MySQL] Optional product-count verification query failed:', error);
+    }
 
     conn.release();
     await testPool.end();
@@ -2652,7 +2654,11 @@ async function runOrderListColumnBackfill(): Promise<void> {
              ON DUPLICATE KEY UPDATE checkpoint_value = VALUES(checkpoint_value), status = 'pending', processed_count = VALUES(processed_count)`,
             [ORDER_LIST_BACKFILL_KEY, checkpoint, processedCount]
           );
-        } catch {}
+        } catch (checkpointError) {
+          console.error('[Hostinger MySQL] Could not persist the order-list backfill retry checkpoint:', {
+            checkpoint, processedCount, error: checkpointError
+          });
+        }
       }
     } finally {
       orderListBackfillRunning = false;
@@ -3560,7 +3566,9 @@ async function startSnapshotDomainBackfill(snapshot: any, currentPool: mysql.Poo
            ON DUPLICATE KEY UPDATE checkpoint_value = 'start', status = 'pending'`,
           [SNAPSHOT_DOMAIN_BACKFILL_KEY]
         );
-      } catch {}
+      } catch (checkpointError) {
+        console.error('[Hostinger MySQL] Could not persist the snapshot-domain retry checkpoint:', checkpointError);
+      }
     } finally {
       snapshotDomainBackfillRunning = false;
     }
