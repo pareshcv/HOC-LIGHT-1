@@ -9068,7 +9068,7 @@ identifier, password } = req.body;
         division: String(order.factoryDivision || (order as any).division || 'PRODUCTION_LINE').toUpperCase(),
         targetDepartment: String(order.factoryDivision || '').toUpperCase() === 'RAW_MATERIAL' ? 'Storehouse / Storekeeper' : 'Production Line',
         targetStage: String(order.factoryStage || 'new_order'),
-        targetDivision: String(order.factoryDivision || order.division || 'PRODUCTION_LINE').toUpperCase(),
+        targetDivision: String(order.factoryDivision || (order as any).division || 'PRODUCTION_LINE').toUpperCase(),
         updatedBy: editorName,
         updatedByRole: actorRole,
         createdAt: editedAt,
