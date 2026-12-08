@@ -37,9 +37,10 @@ export const developmentTests = [
       'the obsolete mark box dimensions should stay removed because the image is the visible fallback');
   }},
   { name: 'order edit review diffs preserve exact old/new fields, item changes, and stage-specific recipients', run: () => {
-    const before = { factoryDivision: 'RAW_MATERIAL', factoryStage: 'material_requested', materialStoreKeeperId: 'store-a', stockJournalStatus: 'POSTED', invoiceNumber: 'INV-1', items: [{ id: 'line-a', modelNumber: 'OLD', quantity: 2, supplierCode: 'A' }] };
-    const after = { ...before, factoryStage: 'material_requested', billingStatus: 'BILLING_PENDING', items: [{ id: 'line-a', modelNumber: 'NEW', quantity: 3, supplierCode: 'B' }, { id: 'line-b', modelNumber: 'ADDED', quantity: 1 }] };
+    const before = { factoryDivision: 'RAW_MATERIAL', factoryStage: 'material_requested', materialStoreKeeperId: 'store-a', stockJournalStatus: 'POSTED', invoiceNumber: 'INV-1', paymentMode: 'CASH', items: [{ id: 'line-a', modelNumber: 'OLD', quantity: 2, supplierCode: 'A' }] };
+    const after = { ...before, factoryStage: 'material_requested', billingStatus: 'BILLING_PENDING', paymentMode: 'BANK', items: [{ id: 'line-a', modelNumber: 'NEW', quantity: 3, supplierCode: 'B' }, { id: 'line-b', modelNumber: 'ADDED', quantity: 1 }] };
     const changes = describeOrderEditDiff(before, after);
+    assert(changes.some(change => change === 'Payment Mode: CASH → BANK'), 'unlisted order-level business fields must still appear in the review diff');
     assert(changes.some(change => change === 'NEW · Model: OLD → NEW'));
     assert(changes.some(change => change === 'NEW · Quantity: 2 → 3'));
     assert(changes.some(change => change === 'NEW · Supplier Code: A → B'));
