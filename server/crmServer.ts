@@ -16085,7 +16085,6 @@ identifier, password } = req.body;
       targetStage: previousStage || 'running',
       updatedBy: actorName,
       colorVariant: 'cancellation',
-      updatedBy: actorName,
       updatedByRole: 'MAIN_ADMIN',
       recipientIds: Array.from(new Set([
         ...(db.members || [])
