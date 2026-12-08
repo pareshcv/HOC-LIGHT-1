@@ -537,6 +537,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                   id={`order-card-${ord.id}`}
                   data-theme-order-card="true"
                   data-order-id={ord.masterOrderId || ord.id}
+                  data-order-cancelled={isOrderCancelled(ord) || ord.approvalPendingStatus === 'PENDING_CANCELLATION' ? 'true' : undefined}
                   data-order-edit-actor={(ord as any).isModifiedBySalesRep ? 'sales' : (ord as any).isModifiedByAdmin ? 'admin' : undefined}
                   className={`rounded-2xl border hover:border-amber-400 shadow-sm hover:shadow-md transition-all p-2.5 sm:p-5 space-y-0.5 sm:space-y-3.5 ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}
                 >

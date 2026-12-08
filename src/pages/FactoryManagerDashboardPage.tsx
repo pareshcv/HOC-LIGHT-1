@@ -907,7 +907,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 <div
                   key={order.id}
                   id={`order-card-${order.id}`}
-                  data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-order-edit-actor={order.isModifiedBySalesRep ? 'sales' : order.isModifiedByAdmin ? 'admin' : undefined}
+                  data-order-id={order.masterOrderId || order.id} data-theme-order-card="true" data-order-cancelled={isOrderCancelled(order) || order.approvalPendingStatus === 'PENDING_CANCELLATION' ? 'true' : undefined} data-order-edit-actor={!isOrderCancelled(order) && order.isModifiedBySalesRep ? 'sales' : !isOrderCancelled(order) && order.isModifiedByAdmin ? 'admin' : undefined}
                   className={`${isOrderCancelled(order) ? getAlternatingOrderCardClass(orderIndex, true) : order.isModifiedBySalesRep ? 'bg-sky-100' : order.isModifiedByAdmin ? 'bg-emerald-100' : getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-3 hover:border-amber-400 hover:shadow-xs transition-all space-y-2 relative overflow-hidden`}
                 >
                   {(order as any).responsibleMemberName && <div className="absolute right-3 top-2 z-10 rounded-full border border-cyan-300 bg-cyan-50 px-2 py-1 text-[10px] font-bold text-cyan-900">Assigned: {(order as any).responsibleMemberName}</div>}

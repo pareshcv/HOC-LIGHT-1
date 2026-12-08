@@ -25,7 +25,7 @@ import { createCrmReportPdf } from '../server/crmReportPdf';
 import { getStableOrderItemId } from '../server/persistenceUtils';
 import { getMySQLPoolRetryCooldownMs, retryTransientOrderSqlRead } from '../server/mysqlAdapter';
 import { buildFactoryOrderWhatsAppUrl } from '../src/utils/factoryOrderWhatsApp';
-import { describeOrderEditDiff, getOrderEditReviewRecipients } from '../src/utils/orderEditReview';
+import { buildOrderEditReviewRows, describeOrderEditDiff, getOrderEditReviewRecipients, isOrderEditPriceOnly } from '../src/utils/orderEditReview';
 import { readFileSync } from 'node:fs';
 
 export const developmentTests = [
@@ -56,6 +56,31 @@ export const developmentTests = [
     ], before, after);
     assert.deepEqual(recipients.map(user => user.id).sort(), ['accounting', 'factory', 'store-a']);
   }},
+  { name: 'order review shows changed rows, routes price-only events to Accounting, and keeps prices private', run: () => {
+    const before = { factoryDivision: 'PRODUCTION_LINE', factoryStage: 'in_production', items: [
+      { id: 'line-1', supplyType: 'Driver', orderLine: 'Finish Driver 12W 300MA HPF', productName: 'Finish Driver 12W 300MA HPF', quantity: 20, unit: 'Pcs', quotedPrice: 95 },
+      { id: 'line-2', supplyType: 'Housing', orderLine: '221 3W CP', quantity: 10, unit: 'Pcs', quotedPrice: 41 }
+    ] };
+    const priceOnly = { ...before, billingStatus: 'BILLING_PENDING', billingReviewRequired: true, stockJournalStatus: 'PENDING', items: before.items.map((line, index) => index ? line : { ...line, quotedPrice: 99 }) };
+    const members = [
+      { id: 'factory', role: 'FACTORY_HEAD', status: 'active' },
+      { id: 'production', role: 'PRODUCTION_TEAM', status: 'active' },
+      { id: 'accounting', role: 'ACCOUNTING', status: 'active' }
+    ];
+    assert.equal(isOrderEditPriceOnly(before, priceOnly), true);
+    assert.deepEqual(getOrderEditReviewRecipients(members, before, priceOnly).map(user => user.id), ['accounting']);
+    const accountingRows = buildOrderEditReviewRows(before, priceOnly, true);
+    assert.equal(accountingRows.length, 1);
+    assert.equal(accountingRows[0].rowNumber, 1);
+    assert.equal(accountingRows[0].oldLine?.specification, 'Finish Driver 12W 300MA HPF');
+    assert.equal(accountingRows[0].oldLine?.price, '95');
+    assert.equal(accountingRows[0].newLine?.price, '99');
+    const operationsRows = buildOrderEditReviewRows(before, priceOnly, false);
+    assert.deepEqual(operationsRows, [], 'operations do not receive a price-only alert or disclosure');
+    const quantityEdit = { ...priceOnly, items: priceOnly.items.map((line, index) => index ? line : { ...line, quantity: 25 }) };
+    assert.equal(isOrderEditPriceOnly(before, quantityEdit), false);
+    assert.deepEqual(getOrderEditReviewRecipients(members, before, quantityEdit).map(user => user.id).sort(), ['accounting', 'factory', 'production']);
+  }},
   { name: 'order edit blocking alert uses a responsive full-screen accessible Notification Center with one modal owner', run: () => {
     const notificationCenter = readFileSync('src/components/dashboard/NotificationCenter.tsx', 'utf8');
     const app = readFileSync('src/App.tsx', 'utf8');
@@ -67,7 +92,7 @@ export const developmentTests = [
     ];
     assert.match(notificationCenter, /role="alertdialog"/);
     assert.match(notificationCenter, /fixed inset-0/);
-    assert.match(notificationCenter, /max-h-\[48dvh\] overflow-y-auto/);
+    assert.match(notificationCenter, /max-h-\[45dvh\] overflow-y-auto/);
     assert.match(notificationCenter, /sm:p-8/);
     assert.match(notificationCenter, /bg-rose-700/);
     assert.match(notificationCenter, /ReactDOM\.createPortal/);
@@ -80,6 +105,24 @@ export const developmentTests = [
         'only NotificationCenter may own and acknowledge the full-screen alert');
     }
     assert.doesNotMatch(app, /DashboardAlerts|ORDER_MODIFIED/);
+  }},
+  { name: 'order review checks stay silent and acknowledgements navigate with theme-safe five-flash highlighting', run: () => {
+    const notificationCenter = readFileSync('src/components/dashboard/NotificationCenter.tsx', 'utf8');
+    const navigation = readFileSync('src/utils/notificationNavigation.ts', 'utf8');
+    const themeFixes = readFileSync('src/theme-ui-fixes.css', 'utf8');
+    const server = readFileSync('server/crmServer.ts', 'utf8');
+    assert.doesNotMatch(notificationCenter, /order-alert-status-unverified|Checking required order reviews/);
+    assert.match(notificationCenter, /Review polling is intentionally silent/);
+    assert.match(notificationCenter, /openNotificationTarget\(target\)/);
+    assert.match(notificationCenter, /row\.oldLine\.price/);
+    assert.match(notificationCenter, /identity\?\.role\?\.toUpperCase\(\) === 'ACCOUNTING'/);
+    assert.match(navigation, /Five alternating flashes/);
+    assert.match(navigation, /duration: 2200, iterations: 1/);
+    assert.match(themeFixes, /data-order-cancelled="true"/);
+    assert.match(server, /changeRows: buildOrderEditReviewRows/);
+    assert.match(server, /if \(role === 'ACCOUNTING'\) return alert/);
+    assert.match(notificationCenter, /gain\.gain\.setValueAtTime\(0\.32/);
+    assert.match(notificationCenter, /navigator\.vibrate\?\.\(\[650, 120, 650, 120, 650\]\)/);
   }},
   { name: 'filtered billing totals and cancellation review alerts remain event-specific and durable', run: () => {
     const accounting = readFileSync('src/pages/AccountingDashboardPage.tsx', 'utf8');
@@ -106,7 +149,7 @@ export const developmentTests = [
     assert.match(crm, /Filtered billed value:/);
     assert.match(salesRep, /Filtered billed value:/);
     assert.match(salesRep, /!bg-sky-100/);
-    assert.match(navigation, /iterations: 5/);
+    assert.match(navigation, /duration: 2200, iterations: 1/);
   }},
   { name: 'Finish Driver text survives suggestion formatting, stage display, and order JSON round trips', run: () => {
     const exact = 'Finish Driver 12W 300MA HPF';

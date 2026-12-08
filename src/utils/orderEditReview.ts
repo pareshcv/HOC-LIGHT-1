@@ -21,6 +21,120 @@ const ITEM_FIELDS: Array<[string, string]> = [
   ['gstRate', 'GST'], ['taxMode', 'Tax mode'], ['isRejected', 'Rejected']
 ];
 
+const PRICE_FIELD_KEYS = new Set(['quotedPrice', 'price', 'unitPrice', 'sellingPrice', 'rate', 'amount', 'gstRate', 'taxRate']);
+
+export interface OrderEditReviewRow {
+  rowNumber: number;
+  oldLine: { supplyType: string; specification: string; quantity: string; unit: string; price?: string } | null;
+  newLine: { supplyType: string; specification: string; quantity: string; unit: string; price?: string } | null;
+  changedFields: string[];
+}
+
+const lineValue = (item: any, keys: string[], fallback = '—'): string => {
+  for (const key of keys) {
+    const value = item?.[key];
+    if (value !== undefined && value !== null && value !== '') return display(value);
+  }
+  return fallback;
+};
+
+function reviewLine(item: any, includePrice: boolean) {
+  if (!item) return null;
+  const supplyType = lineValue(item, ['supplyType', 'itemType', 'category']);
+  const specificationParts = ['orderLine', 'productName', 'description', 'modelNumber', 'wattage', 'variant', 'itemName']
+    .map(key => item?.[key] == null ? '' : String(item[key]).trim())
+    .filter(Boolean)
+    .filter((value, index, values) => values.indexOf(value) === index);
+  const specification = specificationParts.reduce((result, value) => {
+    if (!result) return value;
+    if (result.toLowerCase().includes(value.toLowerCase())) return result;
+    return `${result} · ${value}`;
+  }, '');
+  const quantity = lineValue(item, ['quantity', 'qty']);
+  const unit = lineValue(item, ['unit', 'unitName', 'uom'], 'Units');
+  return {
+    supplyType,
+    specification,
+    quantity,
+    unit,
+    ...(includePrice ? { price: lineValue(item, ['quotedPrice', 'unitPrice', 'price', 'rate']) } : {})
+  };
+}
+
+/** Returns row-level old/new snapshots for changed order lines, without derived order totals. */
+export function buildOrderEditReviewRows(before: any, after: any, includePrice = false): OrderEditReviewRow[] {
+  const oldItems: any[] = Array.isArray(before?.items) ? before.items : [];
+  const newItems: any[] = Array.isArray(after?.items) ? after.items : [];
+  const oldById = new Map(oldItems.filter(item => item?.id != null).map((item, index) => [String(item.id), { item, index }]));
+  const matchedOld = new Set<number>();
+  const rows: OrderEditReviewRow[] = [];
+
+  newItems.forEach((newItem, index) => {
+    const matched = newItem?.id != null ? oldById.get(String(newItem.id)) : (oldItems[index] ? { item: oldItems[index], index } : undefined);
+    const oldItem = matched?.item;
+    if (matched) matchedOld.add(matched.index);
+    const oldLine = reviewLine(oldItem, includePrice);
+    const newLine = reviewLine(newItem, includePrice);
+    const changedFields = oldItem ? [
+      ['Supply type', oldLine?.supplyType, newLine?.supplyType],
+      ['Specification', oldLine?.specification, newLine?.specification],
+      ['Quantity', oldLine?.quantity, newLine?.quantity],
+      ['Unit', oldLine?.unit, newLine?.unit],
+      ...(includePrice ? [['Price', oldLine?.price, newLine?.price] as [string, string | undefined, string | undefined]] : [])
+    ].filter(([, oldValue, newValue]) => oldValue !== newValue).map(([label]) => label) : ['Added'];
+    if (changedFields.length) rows.push({ rowNumber: index + 1, oldLine, newLine, changedFields });
+  });
+
+  oldItems.forEach((oldItem, index) => {
+    if (!matchedOld.has(index)) rows.push({
+      rowNumber: index + 1,
+      oldLine: reviewLine(oldItem, includePrice),
+      newLine: null,
+      changedFields: ['Removed']
+    });
+  });
+  return rows;
+}
+
+/** Distinguishes a price-only edit from changes to order lines or other business fields. */
+export function isOrderEditPriceOnly(before: any, after: any): boolean {
+  let priceChanged = false;
+  const orderKeys = new Set([...Object.keys(before || {}), ...Object.keys(after || {})]);
+  const ignoredDerived = new Set([
+    'items', 'totalQuantity', 'totalOrderedQty', 'totalDeliverableQty', 'acceptedQuantity', 'toManufactureQty',
+    'updatedAt', 'modifiedAt', 'version', 'orderAuditTrail', 'auditTrail', 'orderHistory', 'history', 'approvalHistory',
+    'billingStatus', 'stockJournalStatus', 'billingReviewRequired', 'billingReviewRequiredAt', 'billingReviewRequiredBy',
+    'billingReviewPreviousInvoiceNumber', 'billingReviewPreviousAmount', 'billingReviewReason', 'stockJournalReviewRequired',
+    'stockJournalReviewRequiredAt', 'stockJournalReviewRequiredBy', 'stockJournalReviewVoucherNumber', 'stockJournalReviewVoucherDate',
+    'stockJournalReviewReason', 'piStatus', 'piRevisionPending', 'piRevisionStatus', 'piRevisionHistory'
+  ]);
+  for (const key of orderKeys) {
+    if (ignoredDerived.has(key) || ORDER_INTERNAL_FIELDS.has(key)) continue;
+    if (JSON.stringify(before?.[key]) === JSON.stringify(after?.[key])) continue;
+    if (PRICE_FIELD_KEYS.has(key)) priceChanged = true;
+    else return false;
+  }
+
+  const oldItems: any[] = Array.isArray(before?.items) ? before.items : [];
+  const newItems: any[] = Array.isArray(after?.items) ? after.items : [];
+  if (oldItems.length !== newItems.length) return false;
+  for (let index = 0; index < oldItems.length; index++) {
+    const oldItem = oldItems[index] || {};
+    const newItem = oldItem.id != null
+      ? newItems.find(item => String(item?.id ?? '') === String(oldItem.id))
+      : newItems[index];
+    if (!newItem) return false;
+    const keys = new Set([...Object.keys(oldItem), ...Object.keys(newItem)]);
+    for (const key of keys) {
+      if (key === 'id' || ['readyStockQty', 'issuedQuantity', 'actualIssuedQty', 'producedQuantity', 'qcPassedQuantity', 'actualQuantity', 'materialRequestedQty', 'toManufactureQty'].includes(key)) continue;
+      if (JSON.stringify(oldItem[key]) === JSON.stringify(newItem[key])) continue;
+      if (PRICE_FIELD_KEYS.has(key)) priceChanged = true;
+      else return false;
+    }
+  }
+  return priceChanged;
+}
+
 const display = (value: unknown): string => {
   if (value === undefined || value === null || value === '') return '—';
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
@@ -119,14 +233,16 @@ export function getOrderEditReviewRecipients(members: any[], before: any, after:
   const source = String(after?.orderSource || before?.orderSource || '').toUpperCase();
   const stage = String(after?.factoryStage || before?.factoryStage || '').toLowerCase();
   const materialStatus = String(after?.materialStatus || before?.materialStatus || '').toUpperCase();
-  const relatedRoles = new Set<string>(['FACTORY_MANAGER']); // Factory Head is canonicalized to FACTORY_MANAGER.
+  const priceOnly = isOrderEditPriceOnly(before, after);
+  const priceChanged = hasOrderEditPriceChange(before, after);
+  const relatedRoles = new Set<string>(priceOnly ? [] : ['FACTORY_MANAGER']); // Factory Head is canonicalized to FACTORY_MANAGER.
   const productionOrder = division === 'PRODUCTION_LINE' || ['PRODUCTION', 'PRODUCTION_LINE'].includes(source);
   const storeOrder = division === 'RAW_MATERIAL' || source === 'DIRECT_SKD' ||
     ['material_requested', 'material_issued'].includes(stage) ||
     ['REQUESTED', 'PARTIAL_ISSUED', 'PARTIALLY_ISSUED', 'FULL_ISSUED', 'ISSUED'].includes(materialStatus);
-  if (productionOrder) relatedRoles.add('PRODUCTION_TEAM');
-  if (storeOrder) relatedRoles.add('STORE_KEEPER_WAREHOUSE');
-  if (isAccountingRelated(before) || isAccountingRelated(after)) relatedRoles.add('ACCOUNTING');
+  if (!priceOnly && productionOrder) relatedRoles.add('PRODUCTION_TEAM');
+  if (!priceOnly && storeOrder) relatedRoles.add('STORE_KEEPER_WAREHOUSE');
+  if (priceChanged || isAccountingRelated(before) || isAccountingRelated(after)) relatedRoles.add('ACCOUNTING');
 
   return (Array.isArray(members) ? members : [])
     .filter(member => member && String(member.status || '').trim().toLowerCase() !== 'inactive' && relatedRoles.has(normalizedRole(member)))
@@ -140,4 +256,17 @@ export function getOrderEditReviewRecipients(members: any[], before: any, after:
     })
     .map(member => ({ id: String(member.id), role: String(member.role), name: String(member.name || member.memberId || member.id) }))
     .filter(member => member.id);
+}
+
+export function hasOrderEditPriceChange(before: any, after: any): boolean {
+  const orderKeys = new Set([...Object.keys(before || {}), ...Object.keys(after || {})]);
+  for (const key of orderKeys) {
+    if (PRICE_FIELD_KEYS.has(key) && JSON.stringify(before?.[key]) !== JSON.stringify(after?.[key])) return true;
+  }
+  const oldItems: any[] = Array.isArray(before?.items) ? before.items : [];
+  const newItems: any[] = Array.isArray(after?.items) ? after.items : [];
+  return oldItems.some((oldItem, index) => {
+    const newItem = oldItem?.id != null ? newItems.find(item => String(item?.id ?? '') === String(oldItem.id)) : newItems[index];
+    return Boolean(newItem && Array.from(PRICE_FIELD_KEYS).some(key => JSON.stringify(oldItem?.[key]) !== JSON.stringify(newItem?.[key])));
+  });
 }
