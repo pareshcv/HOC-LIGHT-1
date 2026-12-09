@@ -708,6 +708,9 @@ export const NotificationCenter: React.FC = () => {
   // Review polling is intentionally silent; only durable recipient alerts block work.
   const blockingPending = pendingAlert;
   const pendingColor = pendingAlert?.eventType === 'ORDER_MODIFIED' ? (pendingAlert.colorVariant || 'admin-edit') : pendingAlert?.eventType === 'ORDER_CANCELLATION_REQUESTED' ? 'cancel-request' : pendingAlert?.eventType === 'ORDER_CANCELLED' ? 'cancellation' : (pending?.colorVariant || 'cancellation');
+  const blockingCardClassName = blockingPending?.eventType === 'ORDER_MODIFIED'
+    ? `w-full max-w-5xl p-0 sm:p-1 shadow-none ${pendingColor === 'admin-edit' ? 'text-emerald-950' : 'text-sky-950'}`
+    : `w-full max-w-3xl rounded-2xl border-4 p-5 shadow-2xl sm:p-8 ${pendingColor === 'admin-edit' ? 'border-emerald-700 bg-emerald-50 text-emerald-950' : pendingColor === 'rep-edit' ? 'border-sky-700 bg-sky-50 text-sky-950' : pendingColor === 'cancel-request' ? 'border-rose-600 bg-rose-50 text-rose-950' : 'border-white bg-rose-600 text-white'}`;
   const unread = unreadCount;
 
   useEffect(() => {
@@ -1036,34 +1039,34 @@ export const NotificationCenter: React.FC = () => {
 
       {/* Fullscreen blocking alert for durable order events. Review polling stays silent. */}
       {blockingPending && typeof document !== 'undefined' && ReactDOM.createPortal(
-        <div ref={alertDialogRef} onKeyDown={handleBlockingDialogKeyDown} className={`fixed inset-0 z-[2147483647] flex items-center justify-center overscroll-contain p-4 sm:p-8 ${pendingColor === 'admin-edit' ? 'bg-emerald-100' : pendingColor === 'rep-edit' ? 'bg-sky-100' : pendingColor === 'cancel-request' ? 'bg-rose-100' : 'bg-rose-700'}`} role="alertdialog" aria-modal="true" aria-labelledby="required-order-alert-title" aria-describedby="required-order-alert-message">
-          <div className={`w-full max-w-3xl rounded-2xl border-4 p-5 shadow-2xl sm:p-8 ${pendingColor === 'admin-edit' ? 'border-emerald-700 bg-emerald-50 text-emerald-950' : pendingColor === 'rep-edit' ? 'border-sky-700 bg-sky-50 text-sky-950' : pendingColor === 'cancel-request' ? 'border-rose-600 bg-rose-50 text-rose-950' : 'border-white bg-rose-600 text-white'}`}>
+        <div ref={alertDialogRef} onKeyDown={handleBlockingDialogKeyDown} className={`fixed inset-0 z-[2147483647] flex items-center justify-center overscroll-contain p-3 sm:p-8 ${pendingColor === 'admin-edit' ? 'bg-emerald-100' : pendingColor === 'rep-edit' ? 'bg-sky-100' : pendingColor === 'cancel-request' ? 'bg-rose-100' : 'bg-rose-700'}`} role="alertdialog" aria-modal="true" aria-labelledby="required-order-alert-title" aria-describedby="required-order-alert-message">
+          <div className={blockingCardClassName}>
             <div className={`mb-3 inline-flex rounded-full border-2 px-4 py-1.5 text-sm font-black uppercase tracking-widest ${pendingColor === 'admin-edit' ? 'border-emerald-800 bg-emerald-200 text-emerald-950' : pendingColor === 'rep-edit' ? 'border-sky-800 bg-sky-200 text-sky-950' : pendingColor === 'cancel-request' ? 'border-rose-700 bg-rose-200 text-rose-950' : 'border-white bg-white text-rose-800'}`}>
               {pendingAlert?.eventType === 'ORDER_MODIFIED' ? 'Order Edit · Review Required' : pendingAlert?.eventType === 'ORDER_CANCELLATION_REQUESTED' ? 'Order Cancellation Request · Review Required' : 'Order Cancelled · Review Required'}
             </div>
             <h1 id="required-order-alert-title" className="text-2xl font-black sm:text-4xl">{String(blockingPending.masterOrderId || blockingPending.orderId || blockingPending.title)}</h1>
             {blockingPending.customerShopName && <p className="mt-1 text-xl font-black sm:text-2xl">{blockingPending.customerShopName}</p>}
             <p className="mt-2 text-sm font-bold">Review required</p>
-            <div id="required-order-alert-message" className={`mt-4 max-h-[45dvh] overflow-y-auto rounded-xl border-2 p-3 text-sm font-semibold leading-relaxed sm:p-5 sm:text-base ${pendingColor === 'admin-edit' ? 'border-emerald-300 bg-white text-slate-950' : pendingColor === 'rep-edit' ? 'border-sky-300 bg-white text-slate-950' : pendingColor === 'cancel-request' ? 'border-rose-300 bg-white text-slate-950' : 'border-white bg-white text-slate-950'}`}>
+            <div id="required-order-alert-message" className={`mt-2 max-h-[45dvh] overflow-y-auto rounded-xl border-2 p-1.5 text-xs font-semibold leading-snug sm:p-2 sm:text-sm ${pendingColor === 'admin-edit' ? 'border-emerald-300 bg-white text-slate-950' : pendingColor === 'rep-edit' ? 'border-sky-300 bg-white text-slate-950' : pendingColor === 'cancel-request' ? 'border-rose-300 bg-white text-slate-950' : 'border-white bg-white text-slate-950'}`}>
               {blockingPending.eventType === 'ORDER_MODIFIED' ? <>
                 {(() => {
                   const editor = getOrderEditEditor(blockingPending);
                   return <p><strong>Edited by:</strong> {editor.name}{editor.role ? ` (${editor.role})` : ''}</p>;
                 })()}
                 {blockingPending.createdAt && <p><strong>Time:</strong> {new Date(blockingPending.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} (Asia/Kolkata)</p>}
-                <div className="mt-3 space-y-3">
-                  {(blockingPending.changeRows || []).some(row => row.oldLine) && <section className="rounded-lg border border-rose-300 bg-rose-50 p-2">
-                    <strong className="mb-1 block">Old order line</strong>
+                <div className="mt-2 space-y-1.5">
+                  {(blockingPending.changeRows || []).some(row => row.oldLine) && <section className="w-full overflow-x-auto rounded-lg border border-rose-300 bg-rose-50 p-1">
+                    <strong className="mb-0.5 block text-xs sm:text-sm">Old order line</strong>
                     <div className="space-y-0.5">
-                      {(blockingPending.changeRows || []).map(row => row.oldLine && <p key={`old-${row.rowNumber}`} className="m-0 break-words text-sm leading-tight">
+                      {(blockingPending.changeRows || []).map(row => row.oldLine && <p key={`old-${row.rowNumber}`} className="m-0 min-w-max whitespace-nowrap text-xs leading-tight sm:text-sm">
                         <strong>Row {row.rowNumber}</strong> · {row.oldLine.supplyType} · {getOrderReviewSpecification(row.oldLine)} · {row.oldLine.quantity} {row.oldLine.unit}{identity?.role?.toUpperCase() === 'ACCOUNTING' && row.oldLine.price && row.oldLine.price !== '—' && <> · Price {row.oldLine.price}</>}
                       </p>)}
                     </div>
                   </section>}
-                  {(blockingPending.changeRows || []).some(row => row.newLine) && <section className="rounded-lg border border-emerald-300 bg-emerald-50 p-2">
-                    <strong className="mb-1 block">New order line</strong>
+                  {(blockingPending.changeRows || []).some(row => row.newLine) && <section className="w-full overflow-x-auto rounded-lg border border-emerald-300 bg-emerald-50 p-1">
+                    <strong className="mb-0.5 block text-xs sm:text-sm">New order line</strong>
                     <div className="space-y-0.5">
-                      {(blockingPending.changeRows || []).map(row => row.newLine && <p key={`new-${row.rowNumber}`} className="m-0 break-words text-sm leading-tight">
+                      {(blockingPending.changeRows || []).map(row => row.newLine && <p key={`new-${row.rowNumber}`} className="m-0 min-w-max whitespace-nowrap text-xs leading-tight sm:text-sm">
                         <strong>Row {row.rowNumber}</strong> · {row.newLine.supplyType} · {getOrderReviewSpecification(row.newLine)} · {row.newLine.quantity} {row.newLine.unit}{identity?.role?.toUpperCase() === 'ACCOUNTING' && row.newLine.price && row.newLine.price !== '—' && <> · Price {row.newLine.price}</>}
                       </p>)}
                     </div>
