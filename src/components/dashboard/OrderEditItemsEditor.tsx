@@ -184,6 +184,7 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
                     onChange={value => updateDescription(index, value)}
                     taxPercentage={taxPercentage}
                     onTaxPercentageChange={value => update(index, { taxPercentage: value })}
+                    onUnitChange={value => update(index, { unit: value })}
                     placeholder="Item Name / Technical Specification"
                     className="relative w-full min-w-0 flex-1 sm:flex-1"
                     inputClassName={rejected ? "line-through decoration-rose-600 text-rose-800" : "text-slate-900"}
