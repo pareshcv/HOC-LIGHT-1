@@ -3561,7 +3561,22 @@ async function startSnapshotDomainBackfill(snapshot: any, currentPool: mysql.Poo
   if (snapshotDomainBackfillReady || snapshotDomainBackfillRunning) return;
   snapshotDomainBackfillRunning = true;
   void (async () => {
+    let backfillConnection: mysql.PoolConnection | null = null;
+    let backfillLockAcquired = false;
     try {
+      // Hostinger may start more than one Node worker for the same deployment.
+      // Serialize the cross-domain backfill across workers, then re-check parity
+      // because another worker may have completed it while this one was waiting.
+      backfillConnection = await currentPool.getConnection();
+      const [lockRows]: any = await backfillConnection.execute(
+        'SELECT GET_LOCK(?, ?) AS acquired',
+        ['hoc_snapshot_domain_backfill_v1', 60]
+      );
+      backfillLockAcquired = Number(lockRows?.[0]?.acquired) === 1;
+      if (!backfillLockAcquired) {
+        console.warn('[Hostinger MySQL] Snapshot-to-domain backfill lock was not acquired; canonical snapshot retained for a later startup.');
+        return;
+      }
       if (await hasSnapshotDomainParity(snapshot, currentPool)) {
         snapshotDomainBackfillReady = true;
         return;
@@ -3652,6 +3667,17 @@ async function startSnapshotDomainBackfill(snapshot: any, currentPool: mysql.Poo
         console.error('[Hostinger MySQL] Could not persist the snapshot-domain retry checkpoint:', checkpointError);
       }
     } finally {
+      if (backfillConnection) {
+        try {
+          if (backfillLockAcquired) {
+            await backfillConnection.execute('SELECT RELEASE_LOCK(?)', ['hoc_snapshot_domain_backfill_v1']);
+          }
+        } catch (releaseError: any) {
+          console.warn('[Hostinger MySQL] Could not release snapshot-to-domain backfill lock:', releaseError?.message || releaseError);
+        } finally {
+          backfillConnection.release();
+        }
+      }
       snapshotDomainBackfillRunning = false;
     }
   })();
