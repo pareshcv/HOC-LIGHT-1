@@ -101,6 +101,7 @@ import { getAppNavigationSnapshotValue, isAppNavigationState, pushAppNavigationS
 import { UserAvatar } from '../components/common/UserAvatar';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
 import { OrderEditItemsEditor } from '../components/dashboard/OrderEditItemsEditor';
+import { getDefaultOrderUnit } from '../utils/orderItemUnits';
 import { GenerateHerePIFlow, type GenerateHerePiTarget } from '../components/dashboard/GenerateHerePIFlow';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
@@ -110,7 +111,6 @@ import {
   tryNormalizeSupplyType,
   stripSupplyTypePrefix,
   normalizeShortUnit,
-  getOrderUnitOptions,
   sanitizeIntegerQuantityInput,
   blockNonIntegerQuantityKeys,
   ORDER_SUPPLY_TYPES,
@@ -2811,6 +2811,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                                 value={editInquirySupplyType} onChange={event => {
                                                   setEditInquirySupplyType(event.target.value);
                                                   setEditInquiryTax(null);
+                                                  setEditItemUnit(getDefaultOrderUnit(event.target.value, editItemFullString));
                                                 }}>
                                                 {[...new Set([...orderSupplyTypes, editInquirySupplyType])].map(type => <option key={type}>{type}</option>)}
                                               </select>
@@ -2822,6 +2823,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                                 onChange={setEditItemFullString}
                                                 taxPercentage={editInquiryTax}
                                                 onTaxPercentageChange={setEditInquiryTax}
+                                                onUnitChange={setEditItemUnit}
                                                 placeholder="Item description / specifications"
                                                 className="relative min-w-0 flex-1"
                                               />
@@ -2845,16 +2847,13 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
                                               {/* 4. Unit Dropdown */}
                                               <div className="w-[4.75rem] shrink-0">
-                                                <select
+                                                <input
                                                   data-unit-select="true"
+                                                  aria-label="Inquiry item unit"
                                                   value={normalizeShortUnit(editItemUnit)}
-                                                  onChange={(e) => setEditItemUnit(e.target.value)}
-                                                  className="w-full px-2 py-1 bg-white border border-amber-300 rounded text-xs font-bold text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-amber-500 cursor-pointer"
-                                                >
-                                                  {getOrderUnitOptions(editItemUnit).map(u => (
-                                                    <option key={u} value={u}>{u}</option>
-                                                  ))}
-                                                </select>
+                                                  readOnly
+                                                  className="w-full px-2 py-1 bg-white border border-amber-300 rounded text-xs font-bold text-center text-slate-800 cursor-default"
+                                                />
                                               </div>
 
                                               {/* 5. Same Row Right Buttons: Cancel, Save, Reject */}
@@ -4496,7 +4495,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 <select
                   aria-label="New inquiry item supply type"
                   value={newItemSupplyType}
-                  onChange={(e) => setNewItemSupplyType(normalizeSupplyType(e.target.value))}
+                  onChange={(e) => {
+                    const supplyType = normalizeSupplyType(e.target.value);
+                    setNewItemSupplyType(supplyType);
+                    setNewItemUnit(getDefaultOrderUnit(supplyType, newItemVariant));
+                  }}
                   className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500 font-black uppercase tracking-wide text-slate-900 cursor-pointer"
                 >
                   {orderSupplyTypes.map(st => (
@@ -4524,7 +4527,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 <label className="block text-xs font-bold text-slate-800 mb-1">
                   Specifications / Variant (Optional)
                 </label>
-                <OrderItemSuggestionInput supplyType={newItemSupplyType} value={newItemVariant} onChange={setNewItemVariant} placeholder="e.g. 18W · Round · White Body · 3IN1 CCT" className="relative w-full" />
+                <OrderItemSuggestionInput supplyType={newItemSupplyType} value={newItemVariant} onChange={setNewItemVariant} onUnitChange={setNewItemUnit} placeholder="e.g. 18W · Round · White Body · 3IN1 CCT" className="relative w-full" />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -4549,16 +4552,13 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                   <label className="block text-xs font-bold text-slate-800 mb-1">
                     Unit *
                   </label>
-                  <select
+                  <input
                     data-unit-select="true"
+                    aria-label="New inquiry item unit"
                     value={normalizeShortUnit(newItemUnit)}
-                    onChange={(e) => setNewItemUnit(e.target.value)}
-                    className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500 font-bold text-slate-800 cursor-pointer"
-                  >
-                    {DEFAULT_UNITS.map(u => (
-                      <option key={u} value={u}>{u}</option>
-                    ))}
-                  </select>
+                    readOnly
+                    className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-xl font-bold text-center text-slate-800 cursor-default"
+                  />
                 </div>
               </div>
 
@@ -4778,80 +4778,3 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               {/* Instructions */}
               <div>
                 <label className="font-extrabold text-slate-900 text-xs block mb-1">
-                  Production, Packaging & Delivery Instructions
-                </label>
-                <textarea
-                  rows={3}
-                  value={editOrderInstructions}
-                  onChange={(e) => setEditOrderInstructions(e.target.value)}
-                  placeholder="Add specific packaging, dispatch dates, or custom remarks..."
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-slate-800 font-medium focus:bg-white focus:ring-1 focus:ring-amber-500 outline-none text-xs"
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-200 pt-2 text-xs font-bold">
-                <label className="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={needChangeInPi} onChange={event => { setNeedChangeInPi(event.target.checked); if (!event.target.checked) setGeneratePiHere(false); }} className="h-4 w-4" />Need to Change in Proforma Invoice</label>
-                <label className="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={generatePiHere} onChange={event => { setGeneratePiHere(event.target.checked); if (event.target.checked) setNeedChangeInPi(true); }} className="h-4 w-4" />Generate PI Here</label>
-              </div>
-
-              {/* Footer */}
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setEditingOrder(null)}
-                  disabled={isSavingOrderEdit}
-                  data-theme-button="danger" className="px-4 py-2 rounded-xl border border-rose-700 bg-rose-600 text-white hover:bg-rose-700 font-bold text-xs cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSavingOrderEdit || editOrderItems.length === 0}
-                  className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-xl shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5 transition-all"
-                >
-                  {isSavingOrderEdit ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                  <span>Save Order Updates</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Follow-up Alarm & Reminder Modal */}
-      <EnquiryReminderModal
-        isOpen={isReminderModalOpen}
-        onClose={() => {
-          setIsReminderModalOpen(false);
-          setReminderInquiry(null);
-        }}
-        inquiry={reminderInquiry}
-        onSaveReminder={handleSaveReminder}
-        onCompleteReminder={handleCompleteReminder}
-        onClearReminder={handleClearReminder}
-      />
-
-      {copyToast && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-950 text-amber-300 border border-amber-500/50 px-4 py-3 rounded-2xl shadow-2xl text-xs font-bold flex items-center gap-2.5 animate-in slide-in-from-bottom duration-200">
-          <Copy className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span>{copyToast}</span>
-        </div>
-      )}
-
-      {/* Floating Place Custom Order Modal for Sales Representative */}
-      <CustomOrderFloatingModal />
-      {piFlowTarget && (
-        <GenerateHerePIFlow
-          target={piFlowTarget}
-          actorName={salesRepUser?.name || 'Sales Representative'}
-          onComplete={() => loadRepData(false)}
-          onDismiss={() => setPiFlowTarget(null)}
-        />
-      )}
-      <NotificationCenter />
-      </div>
-    </div>
-  );
-};
-
-
