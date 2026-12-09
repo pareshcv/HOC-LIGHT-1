@@ -8177,3 +8177,10 @@ html[data-theme-preset] #root button[data-month-picker-trigger] {
 #root button[data-month-picker-trigger]::after {
   content: none;
 }
+
+
+/* Configured order units are read-only and should not show an editable text caret. */
+#root input[data-unit-select="true"][readonly] {
+  pointer-events: none;
+  caret-color: transparent;
+}
