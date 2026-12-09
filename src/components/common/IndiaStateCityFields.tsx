@@ -117,8 +117,16 @@ const SearchableListInput: React.FC<SearchableListInputProps> = ({
               role="option"
               aria-selected={option.toLowerCase() === value.trim().toLowerCase()}
               key={option}
-              onPointerDown={event => event.preventDefault()}
-              onClick={() => chooseOption(option)}
+              onPointerDown={event => {
+                // Select at pointer-down so mobile touch cannot blur the input and
+                // close the portal before the synthesized click is delivered.
+                event.preventDefault();
+                chooseOption(option);
+              }}
+              onClick={event => {
+                // Keyboard activation produces click without a pointer event.
+                if (event.detail === 0) chooseOption(option);
+              }}
               className="block w-full whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-amber-50 focus:bg-amber-50"
             >
               {option}
