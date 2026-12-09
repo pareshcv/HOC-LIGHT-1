@@ -7,9 +7,11 @@ import { X, MessageSquare, Send, CheckCircle2, Phone, Mail, Building, MapPin, Ha
 import {
   formatUniversalItemLine,
   normalizeSupplyType,
+  tryNormalizeSupplyType,
   sanitizeIntegerQuantityInput,
   blockNonIntegerQuantityKeys
 } from '../utils/universalOrderItemUtils';
+import { getDefaultOrderUnit } from '../utils/orderItemUnits';
 
 import { WhatsAppToggleCheckbox } from './common/WhatsAppToggleCheckbox';
 
@@ -37,10 +39,12 @@ export const EnquiryModal: React.FC = () => {
   const [quantity, setQuantity] = useState('');
   const [message, setMessage] = useState('');
   const [selectedVariant, setSelectedVariant] = useState(selectedVariantText || '');
+  const [orderUnit, setOrderUnit] = useState('Pcs');
   const [inquiryPiRequired, setInquiryPiRequired] = useState(false);
   const [inquiryPiInstructions, setInquiryPiInstructions] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const currentProduct = products.find(p => p.id === selectedProductId) || selectedEnquiryProduct || null;
 
   useEffect(() => {
     if (currentUser) {
@@ -71,11 +75,29 @@ export const EnquiryModal: React.FC = () => {
     }
   }, [selectedVariantText, isEnquiryModalOpen]);
 
+  useEffect(() => {
+    const rawType = currentProduct?.categoryName || selectedVariant;
+    const supplyType = tryNormalizeSupplyType(rawType) || (selectedVariant.toLowerCase().includes('housing') ? 'Housing' : 'Finish');
+    const query = (selectedVariant || currentProduct?.name || '').trim();
+    setOrderUnit(getDefaultOrderUnit(supplyType, query));
+    if (!isEnquiryModalOpen || !currentUser?.id || query.length < 2) return;
+    const controller = new AbortController();
+    const params = new URLSearchParams({ supplyType, q: query });
+    fetch(`/api/crm/order-item-suggestions?${params.toString()}`, { signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(payload => {
+        const match = Array.isArray(payload?.suggestions)
+          ? payload.suggestions.find((item: any) => String(item?.value || '').trim().toLocaleLowerCase('en') === query.toLocaleLowerCase('en'))
+          : null;
+        if (match?.unit) setOrderUnit(String(match.unit));
+      })
+      .catch(error => { if (error?.name !== 'AbortError') return; });
+    return () => controller.abort();
+  }, [currentProduct?.categoryName, currentProduct?.name, selectedVariant, isEnquiryModalOpen]);
+
   if (!isEnquiryModalOpen) return null;
 
   // Active product: either from dropdown selection or initial prop
-  const currentProduct = products.find(p => p.id === selectedProductId) || selectedEnquiryProduct || null;
-
   // Target routing seller
   const isDirectAdmin = !currentUser || !currentUser.referenceId;
   const routingRepName = isDirectAdmin 
@@ -119,6 +141,7 @@ export const EnquiryModal: React.FC = () => {
             productName: prodTitle,
             variant: selectedVariant || undefined,
             quantity: cleanNumQty,
+            unit: orderUnit,
             status: 'active'
           }],
           message,
@@ -142,7 +165,7 @@ export const EnquiryModal: React.FC = () => {
         configSummary: selectedVariant,
         supplyType: normalizeSupplyType(rawSupply),
         quantity: cleanNumQty,
-        unit: 'Pcs'
+        unit: orderUnit
       },
       {
         index: 1,
@@ -212,6 +235,7 @@ export const EnquiryModal: React.FC = () => {
             productName: prodTitle,
             variant: selectedVariant || undefined,
             quantity: cleanNumQty,
+            unit: orderUnit,
             status: 'active'
           }],
           message,
@@ -493,17 +517,20 @@ export const EnquiryModal: React.FC = () => {
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Required Quantity
                   </label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    autoComplete="off"
-                    placeholder="Required Quantity"
-                    value={quantity}
-                    onKeyDown={blockNonIntegerQuantityKeys}
-                    onChange={(e) => setQuantity(sanitizeIntegerQuantityInput(e.target.value))}
-                    className="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:border-amber-500 focus:outline-hidden"
-                  />
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      autoComplete="off"
+                      placeholder="Required Quantity"
+                      value={quantity}
+                      onKeyDown={blockNonIntegerQuantityKeys}
+                      onChange={(e) => setQuantity(sanitizeIntegerQuantityInput(e.target.value))}
+                      className="w-full min-w-0 flex-1 text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:border-amber-500 focus:outline-hidden"
+                    />
+                    <input aria-label="Enquiry unit" value={orderUnit} readOnly className="w-16 shrink-0 text-xs p-2.5 text-center font-bold bg-slate-100 border border-slate-200 rounded-xl cursor-default" />
+                  </div>
                 </div>
               </div>
 
@@ -568,7 +595,7 @@ export const EnquiryModal: React.FC = () => {
                               {selectedVariant || currentProduct?.wattage || 'Standard Specification'}
                             </td>
                             <td className="p-2 text-right font-mono font-bold text-slate-900">
-                              {quantity} Pcs
+                              {quantity} {orderUnit}
                             </td>
                           </tr>
                         </tbody>
@@ -587,36 +614,3 @@ export const EnquiryModal: React.FC = () => {
               </div>
 
               {/* WhatsApp Toggle Option */}
-              <WhatsAppToggleCheckbox
-                checked={sendWhatsapp}
-                onChange={setSendWhatsapp}
-                label="Send WhatsApp Notification"
-              />
-
-              {/* Action Buttons */}
-              <div className="pt-1 space-y-2">
-                <button
-                  type="button"
-                  onClick={(e) => sendWhatsapp ? handleWhatsAppSubmit(e) : handleOnlineSubmit(e)}
-                  disabled={submitting}
-                  data-theme-button={sendWhatsapp ? "whatsapp" : "primary"}
-                  className={`w-full py-3 px-4 ${sendWhatsapp ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-slate-900 hover:bg-slate-800'} text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all cursor-pointer`}
-                  id="submit-whatsapp-enquiry-btn"
-                >
-                  {sendWhatsapp ? <MessageSquare className="w-4 h-4 fill-white" /> : <Send className="w-4 h-4 text-white" />}
-                  <span>{sendWhatsapp ? 'Send Inquiry on WhatsApp' : 'Submit Inquiry directly to CRM'}</span>
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
-
-        {/* Modal Footer */}
-        <div data-theme-dialog-footer="true" className="bg-slate-50 p-3 px-6 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between shrink-0">
-          <span>HOC Lighting Solution • B2B Desk</span>
-          <span>Response time: under 1 hour</span>
-        </div>
-      </div>
-    </div>
-  );
-};
