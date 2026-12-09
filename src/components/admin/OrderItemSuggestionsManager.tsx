@@ -1,5 +1,7 @@
 import './OrderItemSuggestionsManager.css';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ChevronDown } from 'lucide-react';
 import { Download, RefreshCw, Upload, Save, ListFilter, Plus, Trash2, Copy, Search } from 'lucide-react';
 import { ORDER_SUPPLY_TYPES, tryNormalizeSupplyType } from '../../utils/universalOrderItemUtils';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../../utils/orderItemTax';
@@ -75,6 +77,95 @@ const housingMatchKey = (value: string) => normalized(value)
   .replace(/^\s*(finish|housing)\b\s*/i, '')
   .replace(/\b(?:3000k|3500k|4000k|5000k|5700k|6000k|6500k|2700k|3k|4k|5k|6k|ww|nw|cw|daylight|warm\s+white|natural\s+white|cool\s+white|3\s*in\s*1|tunable|dnt|rgb)\b/gi, ' ')
   .replace(/\s+/g, ' ').trim();
+
+type ViewportDropdownPosition = { top?: number; bottom?: number; left: number; width: number; maxHeight: number; placement: 'above' | 'below' };
+
+function getViewportDropdownPosition(anchor: HTMLElement, optionCount: number): ViewportDropdownPosition | null {
+  const rect = anchor.getBoundingClientRect();
+  const viewport = window.visualViewport;
+  const top = (viewport?.offsetTop ?? 0) + 8;
+  const left = (viewport?.offsetLeft ?? 0) + 8;
+  const bottom = top + (viewport?.height ?? window.innerHeight) - 16;
+  const right = left + (viewport?.width ?? window.innerWidth) - 16;
+  const gap = 4;
+  if (!rect.width || rect.bottom <= top || rect.top >= bottom) return null;
+  const desiredHeight = Math.min(240, optionCount * 36 + 8);
+  const spaceAbove = Math.max(0, rect.top - top - gap);
+  const spaceBelow = Math.max(0, bottom - rect.bottom - gap);
+  const openAbove = spaceBelow < desiredHeight && spaceAbove > spaceBelow;
+  const maxHeight = Math.min(desiredHeight, openAbove ? spaceAbove : spaceBelow);
+  if (!maxHeight) return null;
+  const width = Math.min(Math.max(rect.width, 112), right - left);
+  const bounds = { left: Math.min(Math.max(left, rect.left), right - width), width, maxHeight };
+  return openAbove
+    ? { ...bounds, bottom: window.innerHeight - rect.top + gap, placement: 'above' }
+    : { ...bounds, top: rect.bottom + gap, placement: 'below' };
+}
+
+const ViewportSelect: React.FC<{
+  value: string;
+  options: string[];
+  ariaLabel: string;
+  disabled?: boolean;
+  onChange: (value: string) => void;
+}> = ({ value, options, ariaLabel, disabled = false, onChange }) => {
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState<ViewportDropdownPosition | null>(null);
+
+  useLayoutEffect(() => {
+    if (!open) { setPosition(null); return; }
+    const update = () => setPosition(buttonRef.current ? getViewportDropdownPosition(buttonRef.current, options.length) : null);
+    update();
+    window.addEventListener('scroll', update, true);
+    window.addEventListener('resize', update);
+    window.visualViewport?.addEventListener('resize', update);
+    window.visualViewport?.addEventListener('scroll', update);
+    return () => {
+      window.removeEventListener('scroll', update, true);
+      window.removeEventListener('resize', update);
+      window.visualViewport?.removeEventListener('resize', update);
+      window.visualViewport?.removeEventListener('scroll', update);
+    };
+  }, [open, options.length]);
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOutside = (event: MouseEvent | TouchEvent) => {
+      const target = event.target as Node | null;
+      if (target && (buttonRef.current?.contains(target) || menuRef.current?.contains(target))) return;
+      setOpen(false);
+    };
+    document.addEventListener('mousedown', closeOutside, true);
+    document.addEventListener('touchstart', closeOutside, true);
+    return () => {
+      document.removeEventListener('mousedown', closeOutside, true);
+      document.removeEventListener('touchstart', closeOutside, true);
+    };
+  }, [open]);
+
+  const menu = open && position && typeof document !== 'undefined'
+    ? createPortal(
+        <div ref={menuRef} role="listbox" aria-label={ariaLabel} data-placement={position.placement}
+          style={{ position: 'fixed', zIndex: 10050, left: position.left, width: position.width, maxHeight: position.maxHeight,
+            ...(position.placement === 'above' ? { bottom: position.bottom } : { top: position.top }) }}
+          className="overflow-y-auto overscroll-contain rounded-md border border-slate-400 bg-white p-1 shadow-xl">
+          {options.map(option => <button key={option} type="button" role="option" aria-selected={option === value}
+            onMouseDown={event => event.preventDefault()}
+            onClick={() => { onChange(option); setOpen(false); }}
+            className={'block w-full rounded px-2 py-2 text-left text-xs ' + (option === value ? 'bg-slate-800 text-white' : 'text-slate-900 hover:bg-slate-100')}>{option}</button>)}
+        </div>,
+        document.body
+      )
+    : null;
+
+  return <><button ref={buttonRef} type="button" role="combobox" aria-label={ariaLabel} aria-expanded={open} disabled={disabled}
+    onClick={() => setOpen(current => !current)}
+    className="flex h-4 w-full items-center justify-between gap-1 rounded-none border-0 bg-transparent px-1 py-0 text-left text-[10px] text-black disabled:bg-white">
+    <span className="truncate">{value}</span><ChevronDown aria-hidden="true" className="h-3 w-3 shrink-0" />
+  </button>{menu}</>;
+};
 
 export const OrderItemSuggestionsManager: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<SuggestionType>('Housing');
@@ -518,10 +609,10 @@ export const OrderItemSuggestionsManager: React.FC = () => {
                   }} /></td>
                   <td className="border border-slate-950 bg-white px-1 py-0 font-mono text-black">{visibleIndex + 1}</td>
                   <td className="border border-slate-950 bg-white px-1 py-0 text-black"><input aria-label="Suggestion ID" value={row.id || ''} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, id: event.target.value } : item))} className="h-4 w-16 rounded-none border-0 bg-white px-1 py-0 text-[10px] text-black disabled:bg-white" /></td>
-                  <td className="border border-slate-950 bg-white px-1 py-0 text-black"><select aria-label="Suggestion supply type" value={row.supplyType} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, supplyType: event.target.value } : item))} className="h-4 w-28 rounded-none border-0 bg-white px-1 py-0 text-black text-[10px] disabled:bg-white">{supplyTypes.map(type => <option key={type} value={type}>{type}</option>)}</select></td>
+                  <td className="border border-slate-950 bg-white px-1 py-0 text-black"><ViewportSelect ariaLabel={`Suggestion supply type for ${row.value || 'new item'}`} value={row.supplyType} options={supplyTypes} disabled={!rowEditable || busy} onChange={value => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, supplyType: value } : item))} /></td>
                   <td className="border border-slate-950 bg-white px-1 py-0 text-black"><input ref={row.draftId !== undefined && row.draftId === focusedDraftId ? draftDescriptionRef : undefined} aria-label={`Description for ${row.supplyType} row ${visibleIndex + 1}`} value={row.value} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, value: event.target.value } : item))} className="h-4 w-full rounded-none border-0 bg-white px-1 py-0 text-black text-[10px] disabled:bg-white" /></td>
                   <td className="border border-slate-950 bg-white px-1 py-0 text-black"><select aria-label={`Tax percentage for ${row.value || 'new item'}`} value={[5,18].includes(Number(row.taxPercentage)) ? Number(row.taxPercentage) : 18} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, taxPercentage: Number(event.target.value) as ItemTaxPercentage } : item))} className="h-4 rounded-none border-0 bg-white px-1 py-0 text-black text-[10px] disabled:bg-white"><option value={5}>5%</option><option value={18}>18%</option></select></td>
-                  <td className="border border-slate-950 bg-white px-1 py-0 text-black"><select aria-label={`Unit for ${row.value || 'new item'}`} value={normalizeOrderUnit(row.unit, getDefaultOrderUnit(row.supplyType, row.value))} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, unit: event.target.value } : item))} className="h-4 rounded-none border-0 bg-white px-1 py-0 text-black text-[10px] disabled:bg-white">{DEFAULT_UNITS.map(unit => <option key={unit} value={unit}>{unit}</option>)}</select></td>
+                  <td className="border border-slate-950 bg-white px-1 py-0 text-black"><ViewportSelect ariaLabel={`Unit for ${row.value || 'new item'}`} value={normalizeOrderUnit(row.unit, getDefaultOrderUnit(row.supplyType, row.value))} options={DEFAULT_UNITS} disabled={!rowEditable || busy} onChange={value => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, unit: value } : item))} /></td>
                   <td className="border border-slate-950 bg-white px-1 py-0 text-black">{row.supplyType === 'Finish' ? <input aria-label={`Parent housing for ${row.value || 'item'}`} list="order-item-parent-housing-options" value={row.parentHousingValue || ''} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, parentHousingValue: event.target.value, parentHousingId: undefined } : item))} className="h-4 w-40 rounded-none border-0 bg-white px-1 py-0 text-black text-[10px] text-black disabled:bg-white" /> : '—'}</td>
                   {customColumns.map(column => <td key={column.key} className="border border-slate-950 bg-white px-1 py-0 text-black"><input aria-label={column.label + ' for ' + (row.value || 'new item')} value={row.customFields?.[column.key] || ''} disabled={!rowEditable || busy} onChange={event => setManagedRows(rows => rows.map((item, i) => i === index ? { ...item, customFields: { ...(item.customFields || {}), [column.key]: event.target.value } } : item))} className="h-4 w-full rounded-none border-0 bg-white px-1 py-0 text-[10px] text-black disabled:bg-white" /></td>)}
                 </tr>
