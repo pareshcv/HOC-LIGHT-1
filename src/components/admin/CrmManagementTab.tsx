@@ -47,6 +47,7 @@ import {
 import { EnquiryReminderModal } from '../EnquiryReminderModal';
 import { sortByOldestFirst, sortByNewestFirst, getItemTimestamp, formatShortInquiryId } from '../../utils/pipelineDateUtils';
 import { sortOrdersUniversally, UNIVERSAL_SORT_OPTIONS, UniversalOrderSortOption } from '../../utils/orderSortingUtils';
+import { sortCustomersAZ } from '../../utils/customerDirectoryUtils';
 import { getOrderStatusDistribution, getOrderStatusPresentation, classifyFactoryOrderTab } from '../../utils/crmOrderStatusUtils';
 import { highlightNotificationTarget, NotificationTarget, useNotificationTargetListener } from '../../utils/notificationNavigation';
 import { FollowupReminderBanner } from '../dashboard/FollowupReminderBanner';
@@ -1564,7 +1565,7 @@ export const CrmManagementTab: React.FC = () => {
   };
 
   // Filtered Customers
-  const filteredCustomers = customers.filter(c => {
+  const filteredCustomers = sortCustomersAZ(customers.filter(c => {
     const matchesSearch = 
       c.fullName.toLowerCase().includes(customerSearch.toLowerCase()) ||
       c.shopName.toLowerCase().includes(customerSearch.toLowerCase()) ||
@@ -1572,7 +1573,7 @@ export const CrmManagementTab: React.FC = () => {
       c.city.toLowerCase().includes(customerSearch.toLowerCase());
     const matchesRep = selectedRepFilter === 'all' || c.assignedSalesRepId === selectedRepFilter;
     return matchesSearch && matchesRep;
-  });
+  }));
 
   return (
     <div className="space-y-6 w-full max-w-full overflow-x-hidden" id="crm-management-page">
@@ -2726,7 +2727,7 @@ order-detail/${ord.id}`;
                       </div>
                     </div>
 
-                    <OrderCardItemMatrix order={ord} compact />
+                    <OrderCardItemMatrix order={ord} compact showQuotedPrice />
 
                     <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-slate-200 pt-2 text-xs">
                       <div className="min-w-0">
