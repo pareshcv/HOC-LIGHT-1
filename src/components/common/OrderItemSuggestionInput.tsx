@@ -538,3 +538,5 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
     </div>
   );
 };
+
+export default OrderItemSuggestionInput;
