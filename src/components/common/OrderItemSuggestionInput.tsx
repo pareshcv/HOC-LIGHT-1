@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom';
 import { Percent, Plus } from 'lucide-react';
 import { ORDER_SUPPLY_TYPES, SupplyType, resolveOrderItemSuggestionInput, tryNormalizeSupplyType } from '../../utils/universalOrderItemUtils';
-import { getDefaultOrderUnit } from '../../utils/orderItemUnits';
+import { DEFAULT_UNITS, getDefaultOrderUnit } from '../../utils/orderItemUnits';
 import { useOrderSupplyTypes } from '../../utils/useOrderSupplyTypes';
 
 type SuggestionType = SupplyType;
@@ -102,6 +102,8 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const taxButtonRef = useRef<HTMLButtonElement | null>(null);
   const taxDropdownRef = useRef<HTMLDivElement | null>(null);
+  const unitButtonRef = useRef<HTMLButtonElement | null>(null);
+  const unitDropdownRef = useRef<HTMLDivElement | null>(null);
   const dismissedByOutsideRef = useRef(false);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const resolvedInput = resolveOrderItemSuggestionInput(value, supplyType);
@@ -120,8 +122,11 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   const [justAdded, setJustAdded] = useState(false);
   const [addError, setAddError] = useState('');
   const [newSuggestionTax, setNewSuggestionTax] = useState('');
+  const [newSuggestionUnit, setNewSuggestionUnit] = useState('');
   const [taxMenuOpen, setTaxMenuOpen] = useState(false);
   const [taxDropdownPos, setTaxDropdownPos] = useState<DropdownPosition | null>(null);
+  const [unitMenuOpen, setUnitMenuOpen] = useState(false);
+  const [unitDropdownPos, setUnitDropdownPos] = useState<DropdownPosition | null>(null);
   const gstRates: ItemTaxPercentage[] = [5, 18];
 
   useEffect(() => {
@@ -152,6 +157,27 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
     };
   }, [taxMenuOpen, updateTaxDropdownPosition]);
 
+  const updateUnitDropdownPosition = useCallback(() => {
+    const button = unitButtonRef.current;
+    setUnitDropdownPos(button ? getDropdownPosition(button, Math.min(240, DEFAULT_UNITS.length * 36 + 8), 112, true) : null);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!unitMenuOpen) { setUnitDropdownPos(null); return; }
+    updateUnitDropdownPosition();
+    const handleReposition = () => updateUnitDropdownPosition();
+    window.addEventListener('scroll', handleReposition, true);
+    window.addEventListener('resize', handleReposition);
+    window.visualViewport?.addEventListener('resize', handleReposition);
+    window.visualViewport?.addEventListener('scroll', handleReposition);
+    return () => {
+      window.removeEventListener('scroll', handleReposition, true);
+      window.removeEventListener('resize', handleReposition);
+      window.visualViewport?.removeEventListener('resize', handleReposition);
+      window.visualViewport?.removeEventListener('scroll', handleReposition);
+    };
+  }, [unitMenuOpen, updateUnitDropdownPosition]);
+
   useEffect(() => {
     if (!taxMenuOpen) return;
     const closeTaxMenuOutside = (event: MouseEvent | TouchEvent) => {
@@ -166,6 +192,21 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
       document.removeEventListener('touchstart', closeTaxMenuOutside, true);
     };
   }, [taxMenuOpen]);
+
+  useEffect(() => {
+    if (!unitMenuOpen) return;
+    const closeUnitMenuOutside = (event: MouseEvent | TouchEvent) => {
+      const target = event.target as Node | null;
+      if (!target || unitButtonRef.current?.contains(target) || unitDropdownRef.current?.contains(target)) return;
+      setUnitMenuOpen(false);
+    };
+    document.addEventListener('mousedown', closeUnitMenuOutside, true);
+    document.addEventListener('touchstart', closeUnitMenuOutside, true);
+    return () => {
+      document.removeEventListener('mousedown', closeUnitMenuOutside, true);
+      document.removeEventListener('touchstart', closeUnitMenuOutside, true);
+    };
+  }, [unitMenuOpen]);
 
   const exactMatch = suggestions.some(item => normalizeText(item.value) === normalizeText(query));
   useEffect(() => {
@@ -198,7 +239,10 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   }, [totalOptions]);
 
   useLayoutEffect(() => {
-    if (!showList || !canShowAdd) setTaxMenuOpen(false);
+    if (!showList || !canShowAdd) {
+      setTaxMenuOpen(false);
+      setUnitMenuOpen(false);
+    }
   }, [showList, canShowAdd]);
 
   useLayoutEffect(() => {
@@ -229,10 +273,13 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
       const inDropdown = Boolean(dropdownRef.current?.contains(target));
       const inTaxButton = Boolean(taxButtonRef.current?.contains(target));
       const inTaxDropdown = Boolean(taxDropdownRef.current?.contains(target));
-      if (!inContainer && !inDropdown && !inTaxButton && !inTaxDropdown) {
+      const inUnitButton = Boolean(unitButtonRef.current?.contains(target));
+      const inUnitDropdown = Boolean(unitDropdownRef.current?.contains(target));
+      if (!inContainer && !inDropdown && !inTaxButton && !inTaxDropdown && !inUnitButton && !inUnitDropdown) {
         dismissedByOutsideRef.current = true;
         setFocused(false);
         setTaxMenuOpen(false);
+        setUnitMenuOpen(false);
       }
     };
     const handleKeyDownGlobal = (event: KeyboardEvent) => {
@@ -240,6 +287,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
         dismissedByOutsideRef.current = true;
         setFocused(false);
         setTaxMenuOpen(false);
+        setUnitMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handlePointerDownOutside, true);
@@ -317,21 +365,22 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
   };
 
   const addSuggestion = async () => {
-    if (!resolvedType || query.length < 2 || saving || exactMatch || (!gstRates.some(rate => String(rate) === newSuggestionTax))) return;
+    if (!resolvedType || query.length < 2 || saving || exactMatch || !gstRates.some(rate => String(rate) === newSuggestionTax) || !DEFAULT_UNITS.includes(newSuggestionUnit)) return;
     setSaving(true);
     setAddError('');
     try {
       const response = await fetch('/api/crm/order-item-suggestions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ supplyType: resolvedType, value: query, taxPercentage: Number(newSuggestionTax), unit: getDefaultOrderUnit(resolvedType, query), source: 'manual' })
+        body: JSON.stringify({ supplyType: resolvedType, value: query, taxPercentage: Number(newSuggestionTax), unit: newSuggestionUnit, source: 'manual' })
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Could not add suggestion.');
       setSuggestions(current => current.some(item => item.supplyType === resolvedType && normalizeText(item.value) === normalizeText(query))
         ? current
-        : [{ supplyType: resolvedType, value: query, taxPercentage: Number(newSuggestionTax) as ItemTaxPercentage, unit: getDefaultOrderUnit(resolvedType, query) }, ...current]);
+        : [{ supplyType: resolvedType, value: query, taxPercentage: Number(newSuggestionTax) as ItemTaxPercentage, unit: newSuggestionUnit }, ...current]);
       onTaxPercentageChange?.(Number(newSuggestionTax) as ItemTaxPercentage);
+      onUnitChange?.(newSuggestionUnit);
       setJustAdded(true);
       window.setTimeout(() => setJustAdded(false), 1800);
     } catch (error: any) {
@@ -438,7 +487,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
           })}
           {resolvedType && !exactMatch && suggestions.length > 0 && <p className="border-t px-2.5 py-2 text-[10px] font-semibold text-amber-800">Similar saved items are shown above. Select one to avoid a duplicate suggestion.</p>}
           {canShowAdd && (
-            <div className="mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 border-t px-2.5 py-2">
+            <div className="mt-1 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-1.5 border-t px-2 py-2">
               <div className="relative min-w-0 text-[10px] font-semibold">
                 <span className="mb-1 flex items-center gap-1 whitespace-nowrap">Tax <Percent aria-hidden="true" className="h-3 w-3" /></span>
                 <button ref={taxButtonRef} type="button" aria-label="Choose GST tax rate for new suggestion" aria-expanded={taxMenuOpen}
@@ -449,6 +498,15 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
                 </button>
 
               </div>
+              <div className="relative min-w-0 text-[9px] font-semibold">
+                <span className="mb-1 block whitespace-nowrap">Unit</span>
+                <button ref={unitButtonRef} type="button" aria-label="Choose unit for new suggestion" aria-expanded={unitMenuOpen}
+                  onMouseDown={event => event.stopPropagation()}
+                  onClick={() => setUnitMenuOpen(open => !open)}
+                  className="flex min-h-8 w-full items-center justify-between gap-1 whitespace-nowrap rounded-md border bg-white px-2 py-1 text-xs text-slate-900">
+                  <span className="truncate">{newSuggestionUnit || "Select"}</span><span aria-hidden="true">⌄</span>
+                </button>
+              </div>
               <button
                 ref={el => { optionRefs.current[suggestions.length] = el; }}
                 type="button"
@@ -456,14 +514,14 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
                 aria-selected={activeIndex === suggestions.length}
                 data-suggestion-add="true"
                 data-active={activeIndex === suggestions.length ? 'true' : 'false'}
-                disabled={saving || !gstRates.some(rate => String(rate) === newSuggestionTax)}
+                disabled={saving || !gstRates.some(rate => String(rate) === newSuggestionTax) || !DEFAULT_UNITS.includes(newSuggestionUnit)}
                 onMouseEnter={() => setActiveIndex(suggestions.length)}
                 onMouseDown={event => event.preventDefault()}
                 onClick={() => void addSuggestion()}
-                className={`flex items-center gap-1 rounded-lg border px-2.5 py-2 text-left text-[11px] font-bold transition-colors ${gstRates.some(rate => String(rate) === newSuggestionTax) ? 'border-slate-800 bg-slate-800 text-white hover:bg-slate-700' : 'border-slate-300 bg-slate-100 text-slate-500'} disabled:opacity-50`}
+                className={`flex min-h-8 items-center justify-center gap-1 whitespace-nowrap rounded-lg border px-2 py-1 text-center text-[10px] font-bold transition-colors ${gstRates.some(rate => String(rate) === newSuggestionTax) && DEFAULT_UNITS.includes(newSuggestionUnit) ? 'border-slate-800 bg-slate-800 text-white hover:bg-slate-700' : 'border-slate-300 bg-slate-100 text-slate-500'} disabled:opacity-50`}
               >
                 <Plus className="h-3.5 w-3.5 shrink-0" />
-                <span>{saving ? 'Adding…' : 'Add to suggestions'}</span>
+                <span>{saving ? 'Adding…' : 'Add to List'}</span>
               </button>
             </div>
           )}
@@ -500,6 +558,34 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
       )
     : null;
 
+  const unitDropdownPortal = showList && canShowAdd && dropdownPos && unitMenuOpen && unitDropdownPos && typeof document !== 'undefined'
+    ? createPortal(
+        <div
+          ref={unitDropdownRef}
+          role="listbox"
+          aria-label="Suggestion units"
+          data-unit-dropdown="true"
+          data-placement={unitDropdownPos.placement}
+          style={{
+            position: 'fixed',
+            zIndex: 10001,
+            left: unitDropdownPos.left + 'px',
+            width: unitDropdownPos.width + 'px',
+            maxHeight: unitDropdownPos.maxHeight + 'px',
+            ...(unitDropdownPos.placement === 'above'
+              ? { bottom: unitDropdownPos.bottom + 'px' }
+              : { top: unitDropdownPos.top + 'px' })
+          }}
+          className="overflow-y-auto overscroll-contain touch-pan-y rounded-lg border bg-white p-1 shadow-2xl"
+        >
+          {DEFAULT_UNITS.map(unit => <button key={unit} type="button" role="option" aria-selected={newSuggestionUnit === unit}
+            onMouseDown={event => event.preventDefault()} onClick={() => { setNewSuggestionUnit(unit); setUnitMenuOpen(false); }}
+            className={'block w-full rounded-md px-2 py-2 text-left text-xs ' + (newSuggestionUnit === unit ? 'bg-slate-800 text-white' : 'text-slate-900 hover:bg-slate-100')}>{unit}</button>)}
+        </div>,
+        document.body
+      )
+    : null;
+
   return (
     <div ref={containerRef} className={className || 'relative flex-1 min-w-0'}>
       <input
@@ -512,7 +598,9 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
         onChange={event => {
           onChange(event.target.value);
           setNewSuggestionTax('');
+          setNewSuggestionUnit('');
           setTaxMenuOpen(false);
+          setUnitMenuOpen(false);
           onTaxPercentageChange?.(null);
           dismissedByOutsideRef.current = false;
           setFocused(true);
@@ -533,6 +621,7 @@ const OrderItemSuggestionInput: React.FC<Props> = ({
       />
       {dropdownPortal}
       {taxDropdownPortal}
+      {unitDropdownPortal}
       {justAdded && <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] font-semibold text-emerald-700">Added</span>}
       {addError && <span role="alert" className="absolute left-0 top-full z-[71] mt-1 rounded bg-rose-50 px-2 py-1 text-[10px] font-semibold text-rose-700">{addError}</span>}
     </div>

@@ -131,6 +131,7 @@ import {
   normalizeOrderSuggestionType,
   ORDER_SUGGESTION_CATEGORIES
 } from './orderItemSuggestionUtils';
+import { normalizeOrderUnit } from '../src/utils/orderItemUnits';
 import { addDeletedRecordIds, filterDeletedRecords, addDeletedCustomerIds } from './customerDeletionUtils';
 import { buildDirectOrderRecoveryDraft, DIRECT_ORDER_RECOVERY_TEMPLATES } from './directOrderRecovery';
 import { INVALID_LOGIN_MESSAGE } from '../src/utils/authMessages';
@@ -2701,15 +2702,15 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
   router.post('/crm/order-item-suggestions', requireRoles(...suggestionRoles), async (req: Request, res: Response) => {
     const rawEntries = Array.isArray(req.body?.items)
       ? req.body.items.slice(0, 50)
-      : [{ supplyType: req.body?.supplyType, value: req.body?.value, taxPercentage: req.body?.taxPercentage }];
+      : [{ supplyType: req.body?.supplyType, value: req.body?.value, taxPercentage: req.body?.taxPercentage, unit: req.body?.unit }];
     const source = req.body?.source === 'order' ? 'order' : 'manual';
     const items = await Promise.all(rawEntries.map(async (item: any) => ({
       supplyType: await resolveOrderItemSuggestionType(item?.supplyType),
       value: String(item?.value ?? '').trim(),
       taxPercentage: item?.taxPercentage,
-      unit: item?.unit
+      unit: item?.unit === undefined ? undefined : normalizeOrderUnit(item?.unit, '')
     })));
-    if (items.some((item: any) => !item.supplyType || item.value.length > 255 || (source === 'manual' && ![5, 18].includes(Number(item.taxPercentage))))) {
+    if (items.some((item: any) => !item.supplyType || item.value.length > 255 || (source === 'manual' && (![5, 18].includes(Number(item.taxPercentage)) || !item.unit)))) {
       return res.status(400).json({ error: 'Each suggestion needs a valid supply type and must be 255 characters or fewer.' });
     }
     const user = (req as any).user || {};
