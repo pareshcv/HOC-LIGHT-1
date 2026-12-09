@@ -14237,6 +14237,11 @@ identifier, password } = req.body;
         assignedSalesRepRole: member?.role === 'SALES_HEAD' || rep?.role === 'SALES_HEAD' ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE'
       };
     });
+    const accountTotals = {
+      total: customers.length,
+      active: customers.filter((customer: any) => customer.status !== 'inactive').length,
+      reps: new Set(customers.map((customer: any) => customer.assignedSalesRepId).filter(Boolean)).size
+    };
     const query = String(req.query.q || '').trim().toLowerCase();
     const filteredCustomers = query
       ? customers.filter((customer: any) => [
@@ -14250,9 +14255,9 @@ identifier, password } = req.body;
       const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
       const page = filteredCustomers.slice(offset, offset + pageSize);
       const hasMore = offset + pageSize < filteredCustomers.length;
-      return res.json({ customers: page, salesReps: reps, totalMatches: filteredCustomers.length, hasMore, nextCursor: hasMore ? String(offset + pageSize) : null });
+      return res.json({ customers: page, salesReps: reps, totalMatches: filteredCustomers.length, accountTotals, hasMore, nextCursor: hasMore ? String(offset + pageSize) : null });
     }
-    return res.json({ customers, salesReps: reps });
+    return res.json({ customers, salesReps: reps, accountTotals });
   });
 
   const saveAccountingCustomer = (req: Request, res: Response, isNew: boolean) => {

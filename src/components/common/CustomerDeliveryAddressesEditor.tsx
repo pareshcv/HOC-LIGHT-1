@@ -28,7 +28,7 @@ export const CustomerDeliveryAddressesEditor: React.FC<CustomerDeliveryAddresses
     onChange(addresses.map((address, addressIndex) => addressIndex === index ? { ...address, ...changes } : address));
   };
 
-  const inputClass = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-100';
+  const inputClass = 'h-9 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-800 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-100';
   const labelClass = 'mb-1 block text-xs font-semibold text-slate-600';
 
   return (
@@ -95,7 +95,7 @@ export const CustomerDeliveryAddressesEditor: React.FC<CustomerDeliveryAddresses
             <div><label className={labelClass}>Contact person *</label><input required value={address.contactPerson} onChange={event => update(index, { contactPerson: event.target.value })} className={inputClass} /></div>
             <div><label className={labelClass}>Contact mobile *</label><input required inputMode="numeric" pattern="[0-9]{10}" title="Enter a 10-digit mobile number" maxLength={10} value={address.mobile} onChange={event => update(index, { mobile: event.target.value.replace(/[^0-9]/g, '').slice(0, 10) })} className={inputClass} /></div>
           </div>
-          <div><label className={labelClass}>Shop address *</label><textarea required rows={2} value={address.address} onChange={event => update(index, { address: event.target.value })} className={inputClass} /></div>
+          <div><label className={labelClass}>Shop address *</label><textarea required rows={2} value={address.address} onChange={event => update(index, { address: event.target.value })} className={`${inputClass} h-auto min-h-16 py-2`} /></div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <IndiaStateCityFields
               state={address.state}

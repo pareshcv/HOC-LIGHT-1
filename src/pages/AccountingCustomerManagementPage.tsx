@@ -59,6 +59,7 @@ export const AccountingCustomerManagementPage: React.FC = () => {
   const [customerCursor, setCustomerCursor] = useState<string | null>(null);
   const [customerHasMore, setCustomerHasMore] = useState(false);
   const [customerTotal, setCustomerTotal] = useState(0);
+  const [accountTotals, setAccountTotals] = useState({ total: 0, active: 0, reps: 0 });
   const [loadingMore, setLoadingMore] = useState(false);
   const [salesReps, setSalesReps] = useState<SalesPerson[]>([]);
   const [query, setQuery] = useState('');
@@ -98,6 +99,11 @@ export const AccountingCustomerManagementPage: React.FC = () => {
       setCustomerCursor(payload.nextCursor || null);
       setCustomerHasMore(Boolean(payload.hasMore));
       setCustomerTotal(Number(payload.totalMatches) || 0);
+      setAccountTotals({
+        total: Number(payload.accountTotals?.total) || 0,
+        active: Number(payload.accountTotals?.active) || 0,
+        reps: Number(payload.accountTotals?.reps) || 0
+      });
     } catch (loadError: any) {
       setError(loadError?.message || 'Could not load customer directory.');
     } finally {
@@ -341,12 +347,6 @@ export const AccountingCustomerManagementPage: React.FC = () => {
 
   const inputClass = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-100';
   const labelClass = 'mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-500';
-  const counts = {
-    total: customers.length,
-    active: customers.filter(customer => customer.status !== 'inactive').length,
-    reps: new Set(customers.map(customer => customer.assignedSalesRepId).filter(Boolean)).size
-  };
-
   return (
     <section className="mx-auto w-full max-w-none space-y-4 p-2 sm:p-4 md:p-6">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -369,9 +369,9 @@ export const AccountingCustomerManagementPage: React.FC = () => {
       </header>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-bold uppercase text-slate-500">All customer accounts</p><p className="mt-1 text-2xl font-black text-slate-900">{counts.total}</p></div>
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm"><p className="text-xs font-bold uppercase text-emerald-800">Active accounts</p><p className="mt-1 text-2xl font-black text-emerald-900">{counts.active}</p></div>
-        <div className="col-span-2 rounded-2xl border border-blue-200 bg-blue-50 p-4 shadow-sm lg:col-span-1"><p className="text-xs font-bold uppercase text-blue-800">Representatives with accounts</p><p className="mt-1 flex items-center gap-2 text-2xl font-black text-blue-900"><Users className="h-5 w-5" />{counts.reps}</p></div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-bold uppercase text-slate-500">All customer accounts</p><p className="mt-1 text-2xl font-black text-slate-900">{accountTotals.total}</p><p className="mt-1 text-xs font-medium text-slate-500">Loaded {customers.length} of {customerTotal} matching accounts</p></div>
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm"><p className="text-xs font-bold uppercase text-emerald-800">Active accounts</p><p className="mt-1 text-2xl font-black text-emerald-900">{accountTotals.active}</p></div>
+        <div className="col-span-2 rounded-2xl border border-blue-200 bg-blue-50 p-4 shadow-sm lg:col-span-1"><p className="text-xs font-bold uppercase text-blue-800">Representatives with accounts</p><p className="mt-1 flex items-center gap-2 text-2xl font-black text-blue-900"><Users className="h-5 w-5" />{accountTotals.reps}</p></div>
       </div>
 
       {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">{notice}</div>}
