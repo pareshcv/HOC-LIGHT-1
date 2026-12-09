@@ -1,8 +1,7 @@
 import './OrderItemSuggestionsManager.css';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown } from 'lucide-react';
-import { Download, RefreshCw, Upload, Save, ListFilter, Plus, Trash2, Copy, Search } from 'lucide-react';
+import { ChevronDown, Download, RefreshCw, Upload, Save, ListFilter, Plus, Trash2, Copy, Search } from 'lucide-react';
 import { ORDER_SUPPLY_TYPES, tryNormalizeSupplyType } from '../../utils/universalOrderItemUtils';
 import { getDefaultItemTaxPercentage, parseItemTaxPercentage, type ItemTaxPercentage } from '../../utils/orderItemTax';
 import { refreshOrderSupplyTypes } from '../../utils/useOrderSupplyTypes';
